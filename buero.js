@@ -4383,7 +4383,7 @@ function renderPersonen() {
   return `<div class="karte"><div class="karte-kopf"><h2>Büro-Personen und PIN (${aktiv.length})</h2>${darf ? '<button class="knopf" id="pNeu" type="button">+ Person</button>' : ""}</div>
       <p class="leise klein">Alle im Büro nutzen das gemeinsame Konto. Wer gerade bedient, tippt seinen Namen an und gibt seine eigene 4-stellige PIN ein. Neue Person oder PIN vergessen: ${esc(verwalterNamen())} drückt „PIN freigeben“ bzw. „PIN zurücksetzen“. Danach hat die Person 24 Stunden Zeit, selbst eine neue PIN festzulegen.</p>
       ${S.personen.length ? `<table class="tabelle"><thead><tr><th>Name</th><th>Telefon</th><th>PIN</th><th>Rechte</th><th></th></tr></thead><tbody>${aktiv.concat(weg).map(zeile).join("")}</tbody></table>` : `<p class="leer">Noch keine Büro-Personen angelegt.</p>`}
-      ${darf ? "" : `<p class="leise klein">Personen anlegen und PINs zurücksetzen dürfen ${esc(verwalterNamen())}.</p>`}</div>`;
+      ${darf ? "" : `<p class="leise klein">Personen anlegen und PINs zurücksetzen: ${esc(verwalterNamen())}.</p>`}</div>`;
 }
 const PERSON_FEHLER = { doppelt: "Diesen Namen gibt es schon.", name: "Bitte einen Namen eintragen (höchstens 30 Zeichen).", telefon: "Die Telefonnummer ist zu lang.", keine_berechtigung: "Dafür fehlt die Berechtigung. Bitte zuerst mit deiner PIN anmelden.", unbekannt: "Diese Person gibt es nicht mehr." };
 async function personRpc(name, args) {
