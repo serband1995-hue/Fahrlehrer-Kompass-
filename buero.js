@@ -5206,7 +5206,7 @@ function darfPersonenVerwalten() { return istAdmin() || !!(S.sitzung && S.sitzun
 function verwalterNamen(ohneId) {
   // W29: kein fester Personenname im Code. Der Betreiber (Super-Admin) kommt aus den geladenen Profilen, dazu die Büro-Personen mit Verwalten-Recht.
   const betreiber = [...(S.team || []), S.profil].filter((p, i, a) => p && p.rolle === "super_admin" && p.aktiv !== false && p.name && a.findIndex((q) => q && q.id === p.id) === i).map((p) => p.name);
-  const n = aktivePersonen().filter((p) => p.darf_verwalten && p.id !== ohneId).map((p) => p.name);
+  const n = aktivePersonen().filter((p) => p.darf_verwalten && p.id !== ohneId && p.name).map((p) => p.name);
   const alle = [...new Set([...betreiber, ...n])];
   return (alle.length ? alle : ["die Verwaltung"]).join(", ").replace(/, ([^,]*)$/, " oder $1");
 }
