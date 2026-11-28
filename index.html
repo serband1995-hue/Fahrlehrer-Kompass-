@@ -9973,6 +9973,7 @@ function routeDetail(id){
           ${_zahlungGesperrt(s.id)?`<span class="chip chip-zahl" data-zahlung-chip>Zahlung ausstehend</span>`:""}
           ${s.sehhilfe?`<span class="chip sehhilfe on" data-akte-zustand="sehhilfe">${_li("brille")} Sehhilfe</span>`:""}
           ${s.pruefungsreifManuell&&!s.ready?`<span class="chip sehhilfe on" data-akte-zustand="pruefungsreif" style="border-color:var(--gruen-line);color:var(--gruen);">${_li("flagge")} Prüfungsreif</span>`:""}
+          ${s.umschreiber?`<span class="chip" data-akte-zustand="umschreiber" style="color:var(--muted);">Umschreiber</span>`:""}
           ${!pl.theorie&&s.theorieWait?`<span class="chip" data-akte-zustand="pausiert" style="color:var(--orange);border-color:var(--orange-line);">Pausiert</span>`:""}
           ${s.telefon?`<a class="chip" href="tel:${esc(s.telefon.replace(/\s+/g,''))}" style="color:var(--gruen);text-decoration:none;"><span class="ic" style="font-size:12px;">${ICN.phone}</span> ${esc(s.telefon)}</a>`:`<button class="chip" id="telFehltBtn" style="border-color:var(--orange-line);color:var(--orange);">📵 Nummer fehlt – eintragen</button>`}
         </div>

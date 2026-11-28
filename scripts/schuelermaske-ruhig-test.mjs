@@ -87,10 +87,10 @@ await pruefe("R6", "Sehhilfe an → Chip oben im Kopf, Bereich bleibt offen", as
   const r = await page.evaluate(() => ({ chip: !!document.querySelector('.detail-line [data-akte-zustand="sehhilfe"]'), daten: DB.students[0].sehhilfe, offen: document.querySelector('[data-klapp="ausbildung"]').classList.contains("open") }));
   if (!r.daten) return "Sehhilfe nicht gespeichert"; if (!r.chip) return "kein Chip oben"; if (!r.offen) return "Bereich zu";
 });
-await pruefe("R7", "Prüfungsreif und Pausiert erscheinen oben als Chip", async () => {
-  await oeffne({ extra: { pruefungsreifManuell: true, theorieWait: "2026-10-01T08:00:00Z" } });
+await pruefe("R7", "Prüfungsreif, Pausiert und Umschreiber erscheinen oben als Chip", async () => {
+  await oeffne({ extra: { pruefungsreifManuell: true, theorieWait: "2026-10-01T08:00:00Z", umschreiber: true } });
   const r = await page.evaluate(() => [...document.querySelectorAll(".detail-line [data-akte-zustand]")].map((c) => c.dataset.akteZustand).join(","));
-  if (!/pruefungsreif/.test(r) || !/pausiert/.test(r)) return "gefunden: " + r;
+  if (!/pruefungsreif/.test(r) || !/pausiert/.test(r) || !/umschreiber/.test(r)) return "gefunden: " + r;
 });
 await pruefe("R8", "zuklappen merkt sich auch", async () => {
   await page.click('#view .akte-klapp[data-klapp="ausbildung"] > .acc-h'); await page.waitForTimeout(300);
