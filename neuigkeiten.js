@@ -4,6 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.28.2", datum: "2026-11-28", kurz: "Neues Aussehen: heller, ruhiger und feiner.",
+    punkte: ["App und Büro sehen jetzt gleich aus: heller Hintergrund mit einem Hauch Grün, weiße Karten ohne Rahmen, feinere Schrift.",
+             "Überall dieselbe Schrift. Überschriften sind nicht mehr so dick, Texte sind ruhiger und gut lesbar.",
+             "Ausgewählte Knöpfe, Reiter und Filter erkennst du an hellem Grün mit feinem grünem Rand.",
+             "Wer das Design noch nie umgestellt hat, sieht jetzt das helle Design. Über den Knopf oben (Sonne/Mond) kannst du jederzeit auf dunkel oder automatisch wechseln.",
+             "Rot, Gelb und Grün für Warnungen und Ampeln bleiben kräftig wie bisher.",
+             "Im Büro: Der Druck des Wochenkalenders beginnt wieder auf Seite 1, das Logo fehlt in Ausdrucken nicht mehr, und das QR-Blatt hat einen richtigen Titel."] },
   { version: "2026.11.28.1", datum: "2026-11-28", kurz: "Büro: neue Terminarten, Filter und Link je Termin.",
     punkte: ["Im Büro gibt es die Terminarten Vortest, Simulator, Beratungsgespräch vor Ort und MPU-Termin. Man legt sie an, ändert, verschiebt und löscht sie wie andere Termine. Die Warnung bei Überschneidungen gilt auch hier.",
              "Diese vier Arten sieht nur das Büro. Sie stehen nicht in der App der Fahrlehrer und zählen nicht für Lohn, Unterrichtseinheiten, Fahrcheck oder Statistik.",
