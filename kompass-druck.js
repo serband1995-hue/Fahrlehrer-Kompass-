@@ -90,26 +90,36 @@ body{font:10pt/1.5 ${FONT};color:#1c1c1c;margin:0;background:#fff}
 
   /* Ganzes Dokument. o: titel, body (HTML), quer, fahrschule, zeilen, logo, untertitel, bezug, mitte, extraCss, leiste (Knöpfe „Drucken“/„Schließen“) */
   function dokument(o) {
-    const titel = o.titel || "Dokument";
+    // W29: ein bewusst leerer Titel (titel: "") zeigt keine Überschrift mehr („Dokument“ stand sonst im Blatt); der Fenstertitel ist nie „Dokument“
+    const titel = o.titel == null ? "Ausdruck" : o.titel;
+    const fenstertitel = o.fenstertitel || o.fussTitel || o.titel || [o.fahrschule, "Ausdruck"].filter(Boolean).join(" – ");
     const kopfHtml = kopf({ fahrschule: o.fahrschule, zeilen: o.zeilen, logo: o.logo, titel, untertitel: o.untertitel, bezug: o.bezug });
-    return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.fenstertitel || titel)}</title>
+    return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(fenstertitel)}</title>
 <style>${css({ quer: o.quer, titel: o.fussTitel || titel, mitte: o.mitte, links: o.links, rechts: o.rechts, rand: o.rand })}${o.extraCss || ""}</style></head><body>
 ${o.leiste ? `<div class="nicht-drucken"><button class="haupt" id="dDruck" type="button">Drucken / als PDF speichern</button><button id="dZu" type="button">Schließen</button></div>` : ""}
 <div class="dseite">${kopfHtml}<div class="dok">${o.body || ""}</div></div></body></html>`;
   }
 
-  /* Bilder (Logo) müssen geladen sein, bevor gedruckt wird: höchstens ~1,5 s warten; fehlt ein Bild, wird es entfernt (keine Lücke) */
+  /* Bilder (Logo) müssen geladen sein, bevor gedruckt wird: höchstens ~2,5 s warten (ein kaputtes oder hängendes Bild blockiert den Druck nie);
+     fehlt ein Bild, wird es entfernt (keine Lücke) */
+  const BILD_WARTEN_MS = 2500;
   function bereit(doc, ms) {
     const bilder = [...(doc.images || [])];
     if (!bilder.length) return Promise.resolve();
     const aufraeumen = () => bilder.forEach((img) => { if (!(img.complete && img.naturalWidth > 0)) img.remove(); });
+    let uhr = null;
     return Promise.race([
       Promise.all(bilder.map((img) => new Promise((ok) => {
         const fertig = () => { if (!(img.complete && img.naturalWidth > 0)) img.remove(); ok(); };
         if (img.complete) fertig(); else { img.addEventListener("load", fertig, { once: true }); img.addEventListener("error", fertig, { once: true }); }
       }))),
-      new Promise((ok) => setTimeout(() => { aufraeumen(); ok(); }, ms || 1500)),
-    ]);
+      new Promise((ok) => { uhr = setTimeout(() => { aufraeumen(); ok(); }, ms || BILD_WARTEN_MS); }),
+    ]).then(() => clearTimeout(uhr));
+  }
+
+  /* Gemeinsam für alle Druckfenster: erst auf die Bilder warten (höchstens ~2,5 s), dann drucken. fenster: Fenster oder Rahmenfenster. */
+  function drucken(fenster, ms) {
+    return bereit(fenster.document, ms).then(() => { try { fenster.focus(); fenster.print(); return true; } catch (e) { return false; /* Fenster zu */ } });
   }
 
   /* Eigenes Fenster: schreibt html, wartet auf Bilder, druckt (opts.auto !== false) oder zeigt nur die Leiste mit Knöpfen (opts.auto === false).
@@ -120,7 +130,7 @@ ${o.leiste ? `<div class="nicht-drucken"><button class="haupt" id="dDruck" type=
     if (!w) { if (typeof W.toast === "function") W.toast(opts.blockiert || "Pop-up blockiert – bitte im Browser-Menü erlauben", true); return null; }
     w.document.write(html); w.document.close();
     const k = (id, f) => { const b = w.document.getElementById && w.document.getElementById(id); if (b) b.addEventListener("click", f); };
-    k("dDruck", () => w.print()); k("dZu", () => w.close());
+    k("dDruck", () => drucken(w)); k("dZu", () => w.close());
     if (opts.auto !== false) bereit(w.document).then(() => new Promise((ok) => setTimeout(ok, 120))).then(() => { try { w.focus(); w.print(); } catch (e) { /* Fenster zu */ } });
     else { try { w.focus(); } catch (e) { /* egal */ } bereit(w.document); }
     return w;
@@ -139,6 +149,6 @@ ${o.leiste ? `<div class="nicht-drucken"><button class="haupt" id="dDruck" type=
     return bereit(d).then(() => new Promise((ok) => setTimeout(ok, 150))).then(() => { try { f.contentWindow.focus(); f.contentWindow.print(); return true; } catch (e) { if (typeof W.toast === "function") W.toast("Drucken ging nicht. Bitte noch einmal versuchen.", true); return false; } });
   }
 
-  W.DRUCK = { esc, logoUrl, seite, css, kopf, dokument, bereit, fenster, rahmen, jetztText };
+  W.DRUCK = { esc, logoUrl, seite, css, kopf, dokument, bereit, drucken, fenster, rahmen, jetztText };
   if (typeof module !== "undefined" && module.exports) module.exports = W.DRUCK;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -19308,8 +19308,8 @@ function _bqDrucken(link,typ,name){
   window.addEventListener("afterprint",weg);
   const los=()=>{ if(!d.isConnected)return; /* schon von einem neueren Druck ersetzt */ try{ window.print(); }catch(e){ weg(); toast("Drucken ging nicht – bitte „Bild speichern“ nutzen"); } uhr=setTimeout(weg,60000); };
   const bild=d.querySelector("img"); // erst drucken, wenn das Bild fertig ist (sonst bleibt es auf manchen Handys leer)
-  const logo=d.querySelector(".bqd-logo"); // Logo fehlt oder lädt nicht: weglassen, nicht warten (höchstens ~1,5 s)
-  const logoBereit=logo?Promise.race([logo.decode().catch(()=>{ logo.remove(); }),new Promise(ok=>setTimeout(()=>{ if(!(logo.complete&&logo.naturalWidth>0))logo.remove(); ok(); },1500))]):null;
+  const logo=d.querySelector(".bqd-logo"); // Logo fehlt oder lädt nicht: weglassen, nicht ewig warten (gemeinsame Hilfe DRUCK.bereit, höchstens ~2,5 s)
+  const logoBereit=logo?(window.DRUCK?DRUCK.bereit({images:[logo]}):Promise.race([logo.decode().catch(()=>{ logo.remove(); }),new Promise(ok=>setTimeout(()=>{ if(!(logo.complete&&logo.naturalWidth>0))logo.remove(); ok(); },2500))])):null;
   Promise.all([bild&&bild.decode?bild.decode().catch(()=>{}):null,logoBereit]).then(()=>setTimeout(los,60));
 }
 function routeNeuigkeiten(){
