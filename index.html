@@ -1819,7 +1819,7 @@ body.light .vd-offen.vd-wartet,body.light .vd-offen.vd-wartet b{color:var(--txt)
 /* W32: Klappbereiche der Schülermaske */
 .akte-klapp .acc-h{padding:14px 16px;min-height:52px;gap:10px;}
 .akte-klapp .acc-h .ti{font-size:15px;}
-.akte-klapp .acc-h .su{font-size:13px;color:var(--muted);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%;}
+.akte-klapp .acc-h .su{font-size:13px;color:var(--muted);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%;}
 .akte-klapp-inhalt{padding:0 12px 14px;}
 .akte-klapp.open .acc-h .su{visibility:hidden;}
 .akte-klapp .theo-edit-btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;margin:-10px -8px -10px 0;}
@@ -9905,7 +9905,15 @@ async function _fillAkademieFortschritt(s){
 }
 // W32: Klappbereich der Schülermaske (Baustein .acc wie im Plan). Offen/zu merkt sich nur dieses Gerät.
 const _AKTE_KLAPP_KEY="serband-akte-klapp";
-function _akteKlappStand(){ try{ return JSON.parse(localStorage.getItem(_AKTE_KLAPP_KEY)||"{}")||{}; }catch(e){ return {}; } }
+function _akteKlappStand(){ try{ const v=JSON.parse(localStorage.getItem(_AKTE_KLAPP_KEY)||"{}"); return v&&typeof v==="object"&&!Array.isArray(v)?v:{}; }catch(e){ return {}; } }
+// Akte neu zeichnen, Scrollstelle halten und ungespeicherte Büro-Notiz/To-do der Leitung (Gesamtansicht) nicht verlieren
+function _akteNeuZeichnen(id){
+  const y=view.scrollTop, n=document.getElementById("fsDetailBueroNotiz"), td=document.getElementById("fsDetailBueroTodo");
+  const nv=n?n.value:null, tv=td?td.value:null;
+  routeDetail(id); view.scrollTop=y;
+  const n2=document.getElementById("fsDetailBueroNotiz"), t2=document.getElementById("fsDetailBueroTodo");
+  if(n2&&nv!==null)n2.value=nv; if(t2&&tv!==null)t2.value=tv;
+}
 function _akteKlapp(key,titel,su,inhalt){
   if(!String(inhalt||"").trim())return "";
   const offen=_akteKlappStand()[key]===1;
@@ -9948,8 +9956,8 @@ function routeDetail(id){
   // pausiert, Umschreiber), stehen weiter oben als Chip.
   const tbHTML=theorieCard(s), pkHTML=paketCard(s), puHTML=punkteCard(s), bhHTML=behoerdeCard(s), anHTML=anschriftCard(s), ueHTML=uebernahmeCard(s);
   const empfHTML=simCard(s)+akademieCard(s);
-  const ausbSu=[formLabel(s.form||"B"),pl.theorie?"Theorie bestanden":"Theorie offen",s.umschreiber?"Umschreiber":""].filter(Boolean).join(" · ");
-  const empfSu=[sichtbar("simulator")?(s.simEmpf?"Simulator ✓":"Simulator"):"",sichtbar("akademie")?(s.akademieEmpf?"Videoakademie ✓":"Videoakademie"):""].filter(Boolean).join(" · ");
+  const ausbSu=[s.umschreiber?"Umschreiber":formLabel(s.form||"B"),pl.theorie?"Theorie bestanden":"Theorie offen"].join(" · ");
+  const empfSu=(s.simEmpf||s.akademieEmpf)?[s.simEmpf&&sichtbar("simulator")?"Simulator ✓":"",s.akademieEmpf&&sichtbar("akademie")?"Akademie ✓":""].filter(Boolean).join(" · "):"Simulator · Akademie";
   const datenSu=[pkHTML?"Paket":"",puHTML?"Punkte":"",bhHTML?"Behörde":"",anHTML?"Anschrift":"",s.email?"E-Mail":"",ueHTML?"Übernahme":""].filter(Boolean).slice(0,3).join(" · ")||"Kontakt";
   view.innerHTML=`<div class="view-inner view-wide fade-up">
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Alle Schüler</button></div>
@@ -10042,7 +10050,7 @@ function routeDetail(id){
   if(!done&&gefeiert[s.id]){ delete gefeiert[s.id]; try{localStorage.setItem("serband-gefeiert",JSON.stringify(gefeiert));}catch(e){} }
   $("#backBtn").addEventListener("click",routeHome);
   $("#editBtn").addEventListener("click",()=>routeSchuelerForm(s.id));
-  const prb=$("#pruefReifBtn"); if(prb)prb.addEventListener("click",()=>{ s.pruefungsreifManuell=!s.pruefungsreifManuell; save(); const y=view.scrollTop; routeDetail(id); view.scrollTop=y; });
+  const prb=$("#pruefReifBtn"); if(prb)prb.addEventListener("click",()=>{ s.pruefungsreifManuell=!s.pruefungsreifManuell; save(); _akteNeuZeichnen(id); });
   const tfb=$("#telFehltBtn"); if(tfb)tfb.addEventListener("click",()=>routeSchuelerForm(s.id));
   _fillAkademieFortschritt(s);
   const dlb=$("#delBtn"); if(dlb)dlb.addEventListener("click",()=>schuelerAusblenden(id));
@@ -10053,7 +10061,7 @@ function routeDetail(id){
     s.sehhilfe=!s.sehhilfe; s._sehhilfeOffen=true; save();
     _schuelerServerSetzen(s.id,{sehhilfe:s.sehhilfe}).then(ok=>{ if(ok){ delete s._sehhilfeOffen; save(); } });
     toast(s.sehhilfe?"Sehhilfe eingetragen ✓":"Sehhilfe entfernt");
-    const y=view.scrollTop; routeDetail(id); view.scrollTop=y; // W32: Chip oben im Kopf mitziehen
+    _akteNeuZeichnen(id); // W32: Chip oben im Kopf mitziehen
   });
   const wl=$("#wlLeiste"); if(wl)wl.addEventListener("click",routeWaitlist);
   const bhB=$("#behoerdeBearb"); if(bhB)bhB.addEventListener("click",()=>openBehoerdeSheet(s));
