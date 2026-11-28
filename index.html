@@ -1819,8 +1819,10 @@ body.light .vd-offen.vd-wartet,body.light .vd-offen.vd-wartet b{color:var(--txt)
 /* W32: Klappbereiche der Schülermaske */
 .akte-klapp .acc-h{padding:14px 16px;min-height:52px;gap:10px;}
 .akte-klapp .acc-h .ti{font-size:15px;}
-.akte-klapp .acc-h .su{font-size:12px;color:var(--muted);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%;}
+.akte-klapp .acc-h .su{font-size:13px;color:var(--muted);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%;}
 .akte-klapp-inhalt{padding:0 12px 14px;}
+.akte-klapp.open .acc-h .su{visibility:hidden;}
+.akte-klapp .theo-edit-btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;margin:-10px -8px -10px 0;}
 .akte-klapp-inhalt > :first-child{margin-top:0 !important;}
 .akte-blick-termine .mini-dash-row:first-child{border-top:1px solid var(--line-soft);padding-top:6px;}
 .akte-schnell{margin-bottom:0;}
@@ -9933,9 +9935,10 @@ function routeDetail(id){
   let sonderDoneD=0,sonderTotD=0;
   sonderDefFuer(s).forEach(d=>{ sonderTotD+=d.soll; sonderDoneD+=Math.min(sfCount(pl.sonder[d.key]),d.soll); });
   const sonderOffenD=sonderTotD-sonderDoneD;
+  // W32: Die Prozent stehen schon im Ring, hier nur noch die Sonderfahrten (keine Doppelung)
   const standortSatz=s.umschreiber
-    ?`${pct}% Ausbildungsstand · Umschreiber – Sonderfahrten entfallen`
-    :`${pct}% Ausbildungsstand${sonderOffenD>0?` · ${sonderOffenD} Sonderfahrt${sonderOffenD===1?'':'en'} offen`:' · Sonderfahrten komplett'}`;
+    ?`Umschreiber – Sonderfahrten entfallen`
+    :(sonderOffenD>0?`${sonderOffenD} Sonderfahrt${sonderOffenD===1?'':'en'} offen`:'Sonderfahrten komplett');
   // Warteliste-Leiste: Platz + Tage, schmal, tippt zur Warteliste (Umbau Abschnitt C/E)
   const wlIdx=s.ready?waitlist().findIndex(x=>x.id===s.id):-1;
   const wlPos=wlIdx>=0?wlIdx+1:null;
@@ -10008,10 +10011,10 @@ function routeDetail(id){
         <button class="theo-edit-btn ic ic-blau" id="theoEdit">${ICN.pencil}</button>
       </div>
       ${tbHTML}
-      <div class="detail-line" style="margin-top:10px;">
-        <button class="chip sehhilfe${s.sehhilfe?' on':''}" id="sehhilfeBtn">${_li("brille")} ${s.sehhilfe?'Sehhilfe':'keine'}</button>
+      <div class="form-pick" style="margin-top:10px;"><div class="fpc-label">Merkmale</div><div class="detail-line" style="margin:0;">
+        <button class="chip sehhilfe${s.sehhilfe?' on':''}" id="sehhilfeBtn">${_li("brille")} ${s.sehhilfe?'Sehhilfe: ja':'Sehhilfe: nein'}</button>
         ${(s.ready&&!s.pruefungsreifManuell)?'':`<button class="chip sehhilfe${s.pruefungsreifManuell?' on':''}" id="pruefReifBtn" style="${s.pruefungsreifManuell?'border-color:var(--gruen-line);color:var(--gruen);':''}">${_li("flagge")} ${s.pruefungsreifManuell?'Prüfungsreif':'Prüfungsreif markieren'}</button>`}<!-- auf der Warteliste ausgeblendet -->
-      </div>`)}
+      </div></div>`)}
     ${empfHTML?_akteKlapp("empfehlungen","Empfehlungen",empfSu,`<div id="dashEmpfehlungen">${empfHTML}</div>`):`<div id="dashEmpfehlungen"></div>`}
     ${_akteKlapp("daten","Daten & Fahrschule",datenSu,`
       <div class="mini-dash" style="margin:0;">

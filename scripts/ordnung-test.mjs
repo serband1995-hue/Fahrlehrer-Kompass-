@@ -180,7 +180,7 @@ const EMOJI_STELLEN = [
   {"k": "settings", "kl": "acc-h", "label": "Verdienst & Sicherheit"},
   {"k": "settings", "kl": "acc-h", "label": "Daten"},
   {"k": "settings", "kl": "acc-h", "label": "Sonstiges"},
-  {"k": "detail", "kl": "chip", "label": "keine"},
+  {"k": "detail", "kl": "chip", "label": "Sehhilfe: nein"},
   {"k": "detail", "kl": "chip", "label": "Prüfungsreif markieren"},
   {"k": "detail", "kl": "akte-btn", "label": "Bogen"},
   {"k": "detail", "kl": "akte-btn", "label": "Historie"},
