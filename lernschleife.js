@@ -131,6 +131,8 @@
     // eigene Codes der Kompass-Brücke
     nicht_eingeloggt: { ampel: "gelb", text: "Bitte neu anmelden · der Auftrag wartet und geht danach raus", aktion: "wiederholen" },
     nicht_zustaendig: ROT("Nicht geschickt · nur für eigene Schüler (oder Leitung/Büro)"),
+    // Schüler steht (noch) nicht in der Cloud, z. B. gerade offline angelegt: später nochmal (höchstens 24 Stunden)
+    schueler_unbekannt: { ampel: "gelb", text: "Schüler noch nicht gesichert · wird später geschickt", aktion: "wiederholen" },
     konto_gesperrt: ROT("Nicht geschickt · dein Konto ist für die Akademie nicht frei"),
     keine_fahrschule: ROT("Nicht geschickt · dein Konto ist für die Akademie nicht frei"),
   };
@@ -157,6 +159,7 @@
     }
     if (b.error && FEHLER[b.error]) return FEHLER[b.error];
     if (status === 401) return FEHLER.nicht_eingeloggt;
+    if (status === 200) return SPAETER; // 200 ohne ok: vielleicht angekommen -> mit demselben Schlüssel nochmal fragen
     return { ampel: "rot", text: "Nicht geschickt · unbekannte Antwort der Akademie", aktion: "fertig" };
   }
 
@@ -182,7 +185,9 @@
 
   // ---------- Warteschlange ----------
   // opts.speicher: {get(k), set(k,v)} (Standard localStorage), opts.senden(payload) -> Promise<{status, body}>
-  // (Netzfehler: status 0), opts.jetzt() -> ms, opts.onErgebnis(eintrag, meldung), opts.zufall() -> uuid (Tests).
+  // (Netzfehler: status 0), opts.jetzt() -> ms, opts.onErgebnis(eintrag, meldung), opts.zufall() -> uuid (Tests),
+  // opts.konto() -> Promise<Kennung des angemeldeten Kontos | null>: jeder Eintrag gehört einem Konto und geht nur mit
+  // dessen Anmeldung raus (Kontowechsel am selben Gerät; beim Abmelden löscht die App den Speicher ganz).
   function warteschlange(opts) {
     const o = opts || {};
     const jetzt = o.jetzt || (() => Date.now());
@@ -226,8 +231,10 @@
         await null; // erst nach der Zuweisung weiterlaufen, sonst setzt finally laeuft zu früh zurück
         const fertig = [];
         try {
+          let konto;
+          if (o.konto) { try { konto = await o.konto(); } catch (x) { konto = null; } if (!konto) return fertig; }
           let d = lesen();
-          const faellig = d.offen.filter((e) => alle || !e.naechster || e.naechster <= jetzt()).map((e) => e.schluessel);
+          const faellig = d.offen.filter((e) => (!o.konto || e.konto === konto) && (alle || !e.naechster || e.naechster <= jetzt())).map((e) => e.schluessel);
           for (const schl of faellig) {
             d = lesen();
             const e = d.offen.find((x) => x.schluessel === schl);
@@ -235,13 +242,22 @@
             const r = await einenSenden(e);
             let m = meldung(r.status, r.body);
             d = lesen();
-            const e2 = d.offen.find((x) => x.schluessel === schl) || e;
+            const e2 = d.offen.find((x) => x.schluessel === schl);
+            if (!e2) { fertig.push({ eintrag: e, meldung: m, verworfen: true }); continue; } // anderer Tab hat ihn schon erledigt
             e2.versuche = (e2.versuche || 0) + 1;
             e2.letzte = { ampel: m.ampel, text: m.text, status: r.status || 0 };
             if (r.body && r.body.auftrag_id) e2.auftrag_id = r.body.auftrag_id;
             if (m.aktion === "neuer_schluessel") {
               if (e2.konflikt) m = { ampel: "rot", text: "Nicht geschickt · bitte den Auftrag neu geben", aktion: "fertig" };
               else { e2.alter_schluessel = e2.schluessel; e2.schluessel = neuerSchluessel(o.zufall); e2.konflikt = true; e2.naechster = 0; }
+            }
+            // Frist lief ab, während der Auftrag wartete: ohne Frist mit demselben Schlüssel nochmal (die Akademie hat nichts angelegt)
+            if (r.body && r.body.error === "faellig_am_ungueltig" && e2.inhalt.faellig_am && !e2.frist_entfernt) {
+              delete e2.inhalt.faellig_am; e2.frist_entfernt = true; e2.naechster = 0;
+              m = { ampel: "gelb", text: "Frist war schon vorbei · wird ohne Frist geschickt", aktion: "neuer_versuch" };
+            }
+            if (m.aktion === "wiederholen" && r.body && r.body.error === "schueler_unbekannt" && jetzt() - e2.erstellt > 86400000) {
+              m = { ampel: "rot", text: "Nicht geschickt · Schüler ist nicht in der Cloud. Bitte Sicherung prüfen.", aktion: "fertig" };
             }
             if (m.aktion === "wiederholen" && jetzt() - e2.erstellt > MAX_ALTER_MS) {
               m = { ampel: "rot", text: "Nicht angekommen · zu lange keine Verbindung. Bitte neu geben.", aktion: "fertig" };
@@ -256,7 +272,7 @@
             schreiben(d);
             fertig.push({ eintrag: e2, meldung: m });
             if (o.onErgebnis) { try { o.onErgebnis(e2, m); } catch (x) { /* Anzeige-Fehler stoppen die Warteschlange nicht */ } }
-            if (m.aktion === "neuer_schluessel") { faellig.push(e2.schluessel); }
+            if (m.aktion === "neuer_schluessel" || m.aktion === "neuer_versuch") { faellig.push(e2.schluessel); }
           }
         } finally { laeuft = null; }
         return fertig;
@@ -269,6 +285,8 @@
     async function auftragGeben(inhalt) {
       const fehler = auftragPruefen(inhalt, new Date(jetzt()));
       if (fehler) return Object.assign({ schluessel: null }, FEHLER[fehler] || ROT(PROGRAMMFEHLER));
+      let konto;
+      if (o.konto) { try { konto = await o.konto(); } catch (x) { konto = null; } if (!konto) return Object.assign({ schluessel: null }, ROT("Nicht geschickt · bitte neu anmelden")); }
       const sauber = { kompass_schueler_id: String(inhalt.kompass_schueler_id), grund: inhalt.grund };
       if (inhalt.video_id) sauber.video_id = String(inhalt.video_id); else sauber.tag_id = String(inhalt.tag_id);
       const satz = satzBereinigen(inhalt.satz);
@@ -276,8 +294,9 @@
       if (inhalt.faellig_am) sauber.faellig_am = String(inhalt.faellig_am);
       const d = lesen();
       // Doppeltipp: derselbe Inhalt wartet schon -> kein zweiter Auftrag
-      const gleich = d.offen.find((e) => JSON.stringify(e.inhalt) === JSON.stringify(sauber));
+      const gleich = d.offen.find((e) => e.konto === konto && JSON.stringify(e.inhalt) === JSON.stringify(sauber));
       const e = gleich || { schluessel: neuerSchluessel(o.zufall), inhalt: sauber, erstellt: jetzt(), versuche: 0, naechster: 0 };
+      if (!gleich && konto) e.konto = konto;
       if (!gleich) { d.offen.push(e); schreiben(d); }
       if (laeuft) await laeuft;
       const schl = e.schluessel;
@@ -328,7 +347,11 @@
     const holen = () => {
       if (ws) return ws;
       if (typeof root.getSupa !== "function") return null;
-      try { ws = warteschlange({ senden: sendenUeberBruecke(root.getSupa()) }); } catch (e) { ws = null; }
+      try {
+        const supa = root.getSupa();
+        const konto = async () => { const r = await supa.auth.getSession(); return (r && r.data && r.data.session && r.data.session.user && r.data.session.user.id) || null; };
+        ws = warteschlange({ senden: sendenUeberBruecke(supa), konto });
+      } catch (e) { ws = null; }
       return ws;
     };
     const nachschicken = () => {
@@ -341,6 +364,8 @@
       } catch (e) { /* still */ }
     };
     api.warteschlangeApp = holen; // für die späteren Bildschirme: dieselbe Warteschlange
+    // Für die Abmelde-Warnung der App: liegen noch nicht angekommene Aufträge auf dem Gerät?
+    api.offeneVorhanden = () => { try { const d = JSON.parse(root.localStorage.getItem(SPEICHER_KEY) || "null"); return !!(d && Array.isArray(d.offen) && d.offen.length); } catch (e) { return false; } };
     root.addEventListener("online", nachschicken);
     root.addEventListener("load", () => setTimeout(nachschicken, 8000));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) nachschicken(); });

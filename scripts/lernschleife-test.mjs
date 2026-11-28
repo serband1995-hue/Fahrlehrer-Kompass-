@@ -216,6 +216,54 @@ pruefe("M23", "Texte der Spezifikation", M(409, { error: "zuordnung_unklar" }).t
   const r = await ws.abarbeiten();
   pruefe("K2", "kaputte Einträge im Speicher werden nie gesendet", ak.rufe.length === 0 && r.length === 0 && ws.offene().length === 0 || j(ak.rufe));
 }
+// --- Funde Daten-Prüfer (W31) ---
+{
+  uhr = Date.parse("2026-11-28T10:00:00");
+  let wer = "konto-a";
+  const sp = speicher(), ak = akademie(["netz"]);
+  const ws = L.warteschlange({ speicher: sp, senden: ak.senden, jetzt, zufall, konto: async () => wer });
+  await ws.auftragGeben(INH);
+  pruefe("D1", "Eintrag gehört dem Konto", ws.offene()[0]?.konto === "konto-a" || j(ws.offene()));
+  wer = "konto-b"; uhr += 31000; let r = await ws.abarbeiten();
+  pruefe("D2", "anderes Konto am Gerät: fremder Auftrag wird nicht gesendet und bleibt", r.length === 0 && ak.rufe.length === 1 && ws.offene().length === 1 || j(r));
+  wer = null; r = await ws.abarbeiten();
+  pruefe("D3", "abgemeldet: nichts gesendet", r.length === 0 && ak.rufe.length === 1 || j(r));
+  const m = await ws.auftragGeben({ ...INH, grund: "spiegel" });
+  pruefe("D4", "abgemeldet Auftrag geben: rot, nichts gespeichert", m.ampel === "rot" && ws.offene().length === 1 || j(m));
+  wer = "konto-a"; r = await ws.abarbeiten();
+  pruefe("D5", "wieder Konto A: geht raus", r.length === 1 && r[0].meldung.ampel === "gruen" || j(r));
+}
+{
+  uhr = Date.parse("2026-11-28T10:00:00");
+  const ak = akademie(["netz", { status: 400, body: { ok: false, error: "faellig_am_ungueltig" } }]);
+  const ws = L.warteschlange({ speicher: speicher(), senden: ak.senden, jetzt, zufall });
+  await ws.auftragGeben({ ...INH, faellig_am: "2026-11-29" });
+  uhr += 2 * 86400000; const r = await ws.abarbeiten();
+  pruefe("D6", "Frist während des Wartens abgelaufen: ohne Frist mit demselben Schlüssel nochmal, kommt an", ak.rufe.length === 3 && !("faellig_am" in ak.rufe[2]) && ak.rufe[2].idempotenz_schluessel === ak.rufe[0].idempotenz_schluessel && r.pop().meldung.ampel === "gruen" && ws.offene().length === 0 || j([r, ak.rufe]));
+}
+{
+  uhr = Date.parse("2026-11-28T10:00:00");
+  const ak = akademie(Array(30).fill({ status: 404, body: { ok: false, error: "schueler_unbekannt" } }));
+  const ws = L.warteschlange({ speicher: speicher(), senden: ak.senden, jetzt, zufall });
+  const m = await ws.auftragGeben(INH);
+  pruefe("D7", "Schüler noch nicht in der Cloud: gelb, wartet", m.ampel === "gelb" && ws.offene().length === 1 || j(m));
+  uhr += 25 * 3600000; const r = await ws.abarbeiten();
+  pruefe("D8", "nach 24 Stunden: rot, aus der Warteschlange", r[0].meldung.ampel === "rot" && ws.offene().length === 0 || j(r));
+}
+{
+  // zwei Tabs: Tab A erledigt den Eintrag, während Tab B noch auf eine Netzfehler-Antwort wartet
+  uhr = Date.parse("2026-11-28T10:00:00");
+  const sp = speicher();
+  const wsA = L.warteschlange({ speicher: sp, senden: akademie([]).senden, jetzt, zufall });
+  let freigabe; const langsam = () => new Promise((res) => { freigabe = () => res({ status: 0, body: null }); });
+  const wsB = L.warteschlange({ speicher: sp, senden: langsam, jetzt, zufall });
+  sp.set(L.SPEICHER_KEY, JSON.stringify({ offen: [{ schluessel: "kmp-tab-0000001", inhalt: { kompass_schueler_id: "s-1", grund: "abstand", video_id: "v" }, erstellt: uhr, versuche: 0, naechster: 0 }], ergebnisse: [] }));
+  const pB = wsB.abarbeiten(); await new Promise((r) => setTimeout(r, 5));
+  await wsA.abarbeiten(); freigabe(); await pB;
+  pruefe("D9", "erledigter Eintrag kommt in Tab B nicht wieder", wsB.offene().length === 0 || j(wsB.offene()));
+}
+pruefe("D10", "200 ohne ok: nochmal fragen statt wegwerfen", L.meldung(200, { komisch: 1 }).aktion === "wiederholen" || j(L.meldung(200, {})));
+pruefe("D11", "404 schueler_unbekannt: wiederholen", L.meldung(404, { ok: false, error: "schueler_unbekannt" }).aktion === "wiederholen" || "nein");
 pruefe("G1", "14 Gründe, gleiche Schlüssel wie der Server", L.GRUENDE.length === 14 && L.GRUENDE[13].key === "sonstiges" || L.GRUENDE.length);
 pruefe("K1", "Schlüssel 8–100 Zeichen, erlaubte Zeichen", /^[A-Za-z0-9_.:\-]{8,100}$/.test(L.neuerSchluessel()) || L.neuerSchluessel());
 

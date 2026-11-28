@@ -76,9 +76,12 @@ export function berlinHeute(jetzt = new Date()): string {
 
 // ---------- Zuständigkeit ----------
 // Liefert null (darf) oder einen Fehlercode. Ein Schüler einer anderen Fahrschule und ein gelöschter Schüler werden
-// gleich beantwortet wie ein fremder Schüler, damit niemand über die Brücke herausfindet, welche Kennungen es gibt.
+// gleich beantwortet (nicht_zustaendig), damit niemand über die Brücke etwas über fremde Fahrschulen erfährt.
 export function zustaendig(p: Profil, s: Schueler | null, art: "auftrag" | "lesen"): string | null {
-  if (!s || !p.fahrschule_id || s.fahrschule_id !== p.fahrschule_id || s.status === "geloescht") return "nicht_zustaendig";
+  // Nicht in der Kompass-Cloud (z. B. gerade offline angelegt, noch nicht hochgeladen): eigener Code, damit die App es
+  // später nochmal versucht. Verrät nichts: es gibt die Kennung dann in keiner Fahrschule.
+  if (!s) return "schueler_unbekannt";
+  if (!p.fahrschule_id || s.fahrschule_id !== p.fahrschule_id || s.status === "geloescht") return "nicht_zustaendig";
   if (p.rolle === "entfernt") return "nicht_zustaendig"; // gelöschter Zugang (live vorhanden), auch wenn noch aktiv markiert
   if (art === "lesen") return null; // Stand lesen: wie heute jede Person der Fahrschule (Aufträge filtert die Akademie nach Kürzel)
   if (s.fahrlehrer_id && s.fahrlehrer_id === p.id) return null;                 // eigener Schüler (Fahrlehrer oder Leitung, die selbst fährt)
@@ -89,6 +92,7 @@ export function zustaendig(p: Profil, s: Schueler | null, art: "auftrag" | "lese
 // ---------- Aufbau der Anfragen an die Akademie ----------
 
 const f = (status: number, error: string, extra: Record<string, unknown> = {}): Antwort => ({ status, body: { ok: false, error, ...extra } });
+const zf = (code: string): Antwort => f(code === "schueler_unbekannt" ? 404 : 403, code);
 
 // Neuer Aufbau (Auftrag). Prüft die Eingaben mit denselben Fehlercodes wie die Akademie, damit der Kompass sie gleich übersetzt.
 export function auftragPayload(body: Record<string, unknown>, p: Profil, s: Schueler, heute: string): { payload?: Record<string, unknown>; fehler?: Antwort } {
@@ -178,7 +182,7 @@ export async function bearbeitePush(token: string, body: unknown, deps: Deps): P
     const l = await schuelerLaden(b.kompass_schueler_id, deps);
     if (l.fehler) return l.fehler;
     const z = zustaendig(p, l.s!, "auftrag");
-    if (z) return f(403, z);
+    if (z) return zf(z);
     const { payload, fehler } = auftragPayload(b, p, l.s!, deps.heute());
     if (fehler) return fehler;
     return await deps.akademie("academy-send-notification", payload!);
@@ -192,7 +196,7 @@ export async function bearbeitePush(token: string, body: unknown, deps: Deps): P
     const l = await schuelerLaden(b.kompass_schueler_id, deps);
     if (l.fehler) return l.fehler;
     const z = zustaendig(p, l.s!, "auftrag");
-    if (z) return f(403, z);
+    if (z) return zf(z);
     s = l.s!;
   }
   return await deps.akademie("academy-send-notification", tippPayload(b, p, telefon, s));
@@ -214,7 +218,7 @@ export async function bearbeiteFortschritt(token: string, body: unknown, deps: D
   const l = await schuelerLaden(b.kompass_schueler_id, deps);
   if (l.fehler) return l.fehler;
   const z = zustaendig(p, l.s!, "lesen");
-  if (z) return f(403, z);
+  if (z) return zf(z);
   const s = l.s!;
   const payload: Record<string, unknown> = { kompass_schueler_id: kennung(s.id) };
   const tel = telefonnummer(s.telefon);
@@ -234,7 +238,7 @@ export function videoListeFiltern(body: Record<string, unknown>): Record<string,
     .map((v: any) => ({
       id: kennung(v.id),
       titel: txt(v.titel) || "",
-      reihenfolge: Number.isFinite(Number(v.reihenfolge)) ? Number(v.reihenfolge) : null,
+      reihenfolge: typeof v.reihenfolge === "number" && Number.isFinite(v.reihenfolge) ? v.reihenfolge : null,
       tag_ids: (Array.isArray(v.tag_ids) ? v.tag_ids : []).map((t: unknown) => kennung(t)).filter(Boolean),
     }));
   const themen = (Array.isArray(body.themen) ? body.themen : []).filter((t) => t && typeof t === "object" && kennung((t as any).id))

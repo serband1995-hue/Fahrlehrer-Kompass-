@@ -45,7 +45,7 @@ pruefe("Z3", "Leitung derselben Schule darf", zustaendig(PROFILE.leitung, SCHUEL
 pruefe("Z4", "Büro derselben Schule darf", zustaendig(PROFILE.buero, SCHUELER["s-1"], "auftrag") === null || "nein");
 pruefe("Z5", "Leitung einer anderen Schule darf nicht", zustaendig(PROFILE.fremd, SCHUELER["s-1"], "auftrag") === "nicht_zustaendig" || "darf");
 pruefe("Z6", "gelöschter Schüler: nicht zuständig", zustaendig(PROFILE.fl, SCHUELER["s-weg"], "auftrag") === "nicht_zustaendig" || "darf");
-pruefe("Z7", "unbekannter Schüler: nicht zuständig (gleiche Antwort)", zustaendig(PROFILE.fl, null, "auftrag") === "nicht_zustaendig" || "darf");
+pruefe("Z7", "Schüler nicht in der Cloud: eigener Code schueler_unbekannt (App versucht es später)", zustaendig(PROFILE.fl, null, "auftrag") === "schueler_unbekannt" || "falsch");
 pruefe("Z8", "Stand lesen: jeder der Schule, aber nicht fremde Schule", zustaendig(PROFILE.fl2, SCHUELER["s-1"], "lesen") === null && zustaendig(PROFILE.fremd, SCHUELER["s-1"], "lesen") === "nicht_zustaendig" || "falsch");
 pruefe("Z9", "Leitung, die selbst fährt, für eigenen Schüler", zustaendig({ ...PROFILE.leitung, faehrt_selbst: true }, SCHUELER["s-lt"], "auftrag") === null || "nein");
 
@@ -96,7 +96,7 @@ const faelle = [
   ["F4", "keine Kennung", { kompass_schueler_id: "" }, 400, "kennung_fehlt"],
   ["F5", "Kennung mit Sonderzeichen", { kompass_schueler_id: "s-1'; drop" }, 400, "kennung_ungueltig"],
   ["F6", "fremder Schüler (andere Schule)", { kompass_schueler_id: "s-fs2" }, 403, "nicht_zustaendig"],
-  ["F7", "unbekannter Schüler", { kompass_schueler_id: "s-gibtsnicht" }, 403, "nicht_zustaendig"],
+  ["F7", "Schüler nicht in der Cloud", { kompass_schueler_id: "s-gibtsnicht" }, 404, "schueler_unbekannt"],
   ["F8", "Video und Thema zugleich", { tag_id: "vorfahrt" }, 400, "video_oder_thema"],
   ["F9", "weder Video noch Thema", { video_id: undefined }, 400, "video_oder_thema"],
   ["F10", "Video-id mit Leerzeichen", { video_id: "vid 1" }, 400, "video_oder_thema"],
@@ -211,6 +211,11 @@ for (const [st, body] of [[403, { ok: false, error: "fahrlehrer_stimmt_nicht" }]
   pruefe("N4", "kein Geheimnis: 500 secret_nicht_konfiguriert", r.status === 500 && r.body.error === "secret_nicht_konfiguriert" || j(r));
   r = await akademieRufer("https://a", async () => "g", async () => new Response("<html>", { status: 502 }))("x", {});
   pruefe("N5", "keine JSON-Antwort: Status bleibt, Fehler ungueltige_antwort_von_akademie", r.status === 502 && r.body.error === "ungueltige_antwort_von_akademie" || j(r));
+}
+{
+  const d = deps("fl", { status: 200, body: { ok: true, videos: [{ id: "v", titel: "t", reihenfolge: null, tag_ids: [] }], themen: [] } });
+  const r = await bearbeiteVideos("gut", d);
+  pruefe("V6", "reihenfolge null bleibt null", r.body.videos[0].reihenfolge === null || j(r.body));
 }
 pruefe("S1", "satzBereinigen: Steuerzeichen", satzBereinigen("a\u0000b\u2028c  d") === "a b c d" || satzBereinigen("a\u0000b\u2028c  d"));
 pruefe("S2", "fristGueltig: Schaltjahr-Unsinn abgewiesen", fristGueltig("2027-02-29", "2026-11-28") === false || "angenommen");

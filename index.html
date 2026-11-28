@@ -4395,7 +4395,7 @@ function _lokalerDatenEigentuemer() {
 // Entfernt alle personenbezogenen App-Daten vom Gerät (nicht die App-Version und Geräte-Einstellungen).
 function _lokaleNutzerdatenLoeschen() {
   ["serband-app-v1", "serband-sync-stamp", "serband-restore-stamp", "serband-session-cache", "serband-backup-stamp",
-   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", OWNER_KEY].forEach(k => {
+   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", OWNER_KEY].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
@@ -4408,7 +4408,8 @@ function _lokaleNutzerdatenLoeschen() {
 // Hat das Gerät überhaupt eigene Einträge, die beim Abmelden verloren gehen könnten?
 function _lokaleDatenVorhanden() {
   const d = _persoenlicheDaten() || {};
-  return !!((d.students || []).length || (d.lessons || []).length || (d.exams || []).length);
+  return !!((d.students || []).length || (d.lessons || []).length || (d.exams || []).length
+    || (window.Lernschleife && Lernschleife.offeneVorhanden && Lernschleife.offeneVorhanden())); // W31: noch nicht angekommene Akademie-Aufträge
 }
 /* Die von supabase-js lokal gespeicherte Sitzung (ohne Netz lesbar). Sie besteht nur, solange sich auf
    diesem Gerät niemand abgemeldet hat - daran hängt der Offline-Zugang, nie an einem eingetippten Passwort. */
