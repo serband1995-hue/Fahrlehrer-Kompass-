@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.28.1", datum: "2026-11-28", kurz: "Vorbereitet: Video-Aufträge an die Akademie.",
+    punkte: ["Im Hintergrund vorbereitet: Bald kannst du deinen Schülern ein Video aus der Fahr-Akademie als Auftrag geben, mit Grund und Frist bis zur nächsten Fahrstunde.",
+             "Ist das Netz weg, merkt sich die App den Auftrag und schickt ihn später von selbst. Er kommt nur einmal an.",
+             "Zu sehen ist davon noch nichts. Die Knöpfe kommen mit dem neuen Aussehen."] },
   { version: "2026.11.27.8", datum: "2026-11-27", kurz: "Neu: Kundennummer, Anschrift und schönere Ausdrucke.",
     punkte: ["Jeder Schüler hat jetzt eine eigene Kundennummer, zum Beispiel K-00012. Sie wird automatisch vergeben und ändert sich nie. Du siehst sie in der Schülerliste und in der Akte. Ist das Handy offline, steht dort „wird vergeben“, bis die Nummer da ist.",
              "Beim Anlegen und Bearbeiten kannst du die Anschrift eintragen: Straße und Hausnummer, Postleitzahl und Ort. Nichts davon ist Pflicht.",

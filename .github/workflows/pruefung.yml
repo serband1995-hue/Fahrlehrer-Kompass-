@@ -38,6 +38,8 @@ jobs:
         run: node scripts/fristen-test.mjs
       - name: "W15 S4: Nachrichten-Vorlagen (eine Datei für Büro und Server, Mail maskiert, Betreff fest)"
         run: node scripts/vorlagen-test.mjs
+      - name: "W31 Lernschleife: Akademie-Brücke (Zuständigkeit, Auftrag, alter Tipp) und App-Kern (Warteschlange, Meldungen)"
+        run: node --experimental-strip-types scripts/lernschleife-bruecke-test.mjs && node scripts/lernschleife-test.mjs
       - name: Cache-Test (nur eigene Caches löschen)
         run: node scripts/cache-test.mjs
       - name: Zugang-Regeln (bearbeiten/löschen, Rechte)
@@ -56,6 +58,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/punkte-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w19-3-probe-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/kunden-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/w31-sql-test.mjs
           bash scripts/kunden-parallel-test.sh
 
   # 🗣 Serband 21.11.2026: „sorge dafür, dass solche Fehler nicht nochmal vorkommen“ (Jelena: Leitung, die selbst fährt,
