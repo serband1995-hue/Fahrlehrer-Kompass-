@@ -113,6 +113,16 @@ const INH = { kompass_schueler_id: "s-1", video_id: "vid_1", grund: "abstand", s
   pruefe("Q6", "ohne Speicher: trotzdem gesendet, Hinweis speicher_kaputt", m.ampel === "gruen" && m.speicher_kaputt === true || j(m));
 }
 {
+  // Speicher voll (Richter 1): set wirft, get liefert einen alten Stand -> der neue Auftrag geht trotzdem genau einmal raus
+  uhr = Date.parse("2026-11-28T10:00:00");
+  const alt = JSON.stringify({ offen: [], ergebnisse: [{ schluessel: "kmp-alt-0000001", kompass_schueler_id: "s-9", ampel: "gruen", text: "alt", zeit: uhr }] });
+  const voll = { get: () => alt, set: () => { throw new Error("QuotaExceededError"); } };
+  const ak = akademie([]);
+  const ws = L.warteschlange({ speicher: voll, senden: ak.senden, jetzt, zufall });
+  const m = await ws.auftragGeben(INH);
+  pruefe("Q6b", "Speicher voll mit altem Stand: Auftrag einmal gesendet, grün", ak.rufe.length === 1 && m.ampel === "gruen" && m.speicher_kaputt === true || j({ rufe: ak.rufe.length, m }));
+}
+{
   // gleichzeitiges Abarbeiten: kein doppeltes Senden
   let offen = null; const rufe = [];
   const senden = (p) => { rufe.push(p); return new Promise((res) => { offen = () => res({ status: 200, body: { ok: true, auftrag_id: "x" } }); }); };

@@ -6090,6 +6090,11 @@ async function doLogout(opts) {
   // die nächste Person nichts davon sieht - klappt das Sichern nicht, wird vorher gewarnt.
   let gesichert = false;
   if (!opts.gesperrt) { try { gesichert = await pushToCloud(); } catch (e) {} }
+  // W31: noch nicht angekommene Akademie-Aufträge zuerst nachschicken; warten sie danach noch, auch bei geglückter Sicherung fragen
+  // (sie liegen nur auf diesem Gerät und gehen beim Abmelden verloren). Ohne Sicherung fragt die Warnung darunter (zählt sie mit).
+  let akademieOffen = false;
+  if (!opts.gesperrt && window.Lernschleife && Lernschleife.vorAbmelden) { try { akademieOffen = await Lernschleife.vorAbmelden(4000); } catch (e) {} }
+  if (gesichert && akademieOffen && !confirm("Es warten noch Aufträge an die Akademie (keine Verbindung?).\n\nBeim Abmelden gehen sie verloren. Trotzdem abmelden?")) return false;
   if (!gesichert && _lokaleDatenVorhanden()) {
     const frage = opts.gesperrt
       ? "Abmelden löscht alle Daten dieses Kontos von diesem Gerät. Änderungen, die noch nicht in der Cloud gesichert sind, gehen dabei verloren.\n\nWirklich abmelden?"

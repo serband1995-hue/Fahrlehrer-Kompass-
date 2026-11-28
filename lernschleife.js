@@ -197,6 +197,8 @@
       set: (k, v) => root.localStorage.setItem(k, v),
     };
     function lesen() {
+      // Speicher voll/gesperrt: der Stand im Arbeitsspeicher ist der neueste (sonst würde ein alter Stand ihn überschreiben)
+      if (speicherKaputt) return imSpeicher;
       try {
         const roh = speicher.get(SPEICHER_KEY);
         const d = roh ? JSON.parse(roh) : null;
@@ -365,7 +367,19 @@
     };
     api.warteschlangeApp = holen; // für die späteren Bildschirme: dieselbe Warteschlange
     // Für die Abmelde-Warnung der App: liegen noch nicht angekommene Aufträge auf dem Gerät?
-    api.offeneVorhanden = () => { try { const d = JSON.parse(root.localStorage.getItem(SPEICHER_KEY) || "null"); return !!(d && Array.isArray(d.offen) && d.offen.length); } catch (e) { return false; } };
+    api.offeneVorhanden = () => {
+      try { if (ws && ws.offene().length) return true; } catch (e) { /* weiter mit dem Speicher */ }
+      try { const d = JSON.parse(root.localStorage.getItem(SPEICHER_KEY) || "null"); return !!(d && Array.isArray(d.offen) && d.offen.length); } catch (e) { return false; }
+    };
+    // Vor dem Abmelden: wartende Aufträge noch einmal (höchstens ms lang) schicken. true = es wartet danach noch etwas.
+    api.vorAbmelden = async (ms) => {
+      try {
+        if (!api.offeneVorhanden()) return false;
+        const w = holen();
+        if (w) await Promise.race([w.abarbeiten(true).catch(() => {}), new Promise((r) => setTimeout(r, ms || 4000))]);
+      } catch (e) { /* still */ }
+      return api.offeneVorhanden();
+    };
     root.addEventListener("online", nachschicken);
     root.addEventListener("load", () => setTimeout(nachschicken, 8000));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) nachschicken(); });
