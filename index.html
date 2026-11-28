@@ -2966,7 +2966,7 @@ body:not(.light){--clay-text:#e8a283;}
   --fh-schrift:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
   /* Variablen der Umbau-Schritte (Heute, Seite 2) */
   --k-grund:var(--fh-g50); --k-tinte:var(--fh-text); --k-text2:var(--fh-gedaempft); --k-rand:var(--fh-linie); --k-karte:var(--fh-flaeche);
-  --k-akzent:var(--fh-g700); --k-akzent-hell:var(--fh-g100); --k-jetzt:var(--fh-g900); --k-mint:var(--fh-g200); --k-mint-hell:var(--fh-g200);
+  --k-akzent:var(--fh-g700); --k-akzent-hell:var(--fh-g100); --k-jetzt:var(--fh-g900); --k-mint:var(--fh-g200); --k-mint-hell:#9CD3B5;
   --k-font-titel:var(--fh-schrift); --k-font-text:var(--fh-schrift); --k-radius:var(--fh-r-karte);
 }
 /* Hell (Standard des Designs) */
@@ -2998,7 +2998,7 @@ body:not(.light){
   --glass:#17221C; --glass-2:#17221C; --glass-brd:#2A3830; --glass-brd-top:#2A3830; --glass-glow:transparent;
   --elev-1:none; --elev-2:none; --elev-3:0 1px 2px rgba(0,0,0,.3); --inset-top:none;
   --r-card:var(--fh-r-karte); --r-tile:var(--fh-r-karte); --r-field:var(--fh-r-feld);
-  --k-jetzt:#133D2C; --k-mint:var(--fh-g200); --k-mint-hell:var(--fh-g200);
+  --k-jetzt:#133D2C; --k-mint:var(--fh-g200); --k-mint-hell:#9CD3B5;
   --k-font-titel:var(--fh-schrift); --k-font-text:var(--fh-schrift); --k-radius:var(--fh-r-karte);
 }
 /* Schrift: Barlow überall (ersetzt Source Serif / Playfair / Manrope / Anton) */
@@ -3127,9 +3127,14 @@ body:not(.light) .h2-jetzt{background:var(--fh-g900) !important;border-color:tra
 body.light .dt-n{background:none !important;-webkit-background-clip:initial !important;background-clip:initial !important;color:var(--txt) !important;-webkit-text-fill-color:var(--txt) !important;}
 /* „+ frei“ im Wochenkalender: winzige Schrift braucht dunkleres Grün (≥4,5:1) */
 body.light .cw-free-p{color:var(--fh-g700) !important;}
+/* „läuft“-Punkt und Statuszeile im Fahrmodus/Jetzt-dran klar grün (Symbole = Grün 400, Text hellgrün auf Dunkel) */
+.h2-live,.fm-punkt{background:var(--fh-g400) !important;}
+/* Knöpfe in Fenstern: Text dunkelgrün auf getönter Fläche (≥4,5:1) */
+body.light .es-act.primary{color:var(--fh-g900) !important;}
 </style>
 </head>
 <body>
+<script>/* W29: Standard hell ohne Aufblitzen – applyTheme() übernimmt danach wie bisher */try{var _t=localStorage.getItem("serband-theme");if(!_t||_t==="light")document.body.classList.add("light");}catch(e){document.body.classList.add("light");}</script>
 
 <!-- ===== LOGIN OVERLAY ===== -->
 <div id="loginOverlay">

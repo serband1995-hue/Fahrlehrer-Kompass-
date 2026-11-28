@@ -1370,3 +1370,4 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 /* Löschen als reiner Text in Rot: nicht mit „Bearbeiten“/„Erledigt“ zu verwechseln */
 .knopf[data-agweg],.knopf[data-hagweg],.knopf[data-notizweg]{background:transparent;color:var(--pill-rot);}
 .knopf[data-agweg]:hover,.knopf[data-hagweg]:hover,.knopf[data-notizweg]:hover{background:var(--rot-soft);}
+@media (prefers-color-scheme:dark){ .es-inhalt{background:var(--surface);border-color:transparent;} .es-thema[aria-current="page"]{background:var(--surface-2);box-shadow:inset 0 0 0 1.5px var(--sel-ring);} .es-wert{background:var(--bg);} }
