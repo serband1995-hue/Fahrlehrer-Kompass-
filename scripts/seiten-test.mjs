@@ -546,7 +546,7 @@ for (const g of GROESSEN) {
           if (f.length) merk("S5a", `${wo}: ${k.sel} „${k.text}“ ${f.join(", ")}`);
         } else if (k.bg === "rgb(255, 255, 255)") merk("S5b", `${wo}: ${k.sel} „${k.text}“ weiß`);
       }
-      if (theme === "light") for (const c of m.chipsOn) if (c.bg !== "rgb(36, 36, 42)" || c.farbe !== "rgb(255, 255, 255)") merk("S6", `${wo}: ${c.sel} „${c.text}“ Grund ${c.bg}, Schrift ${c.farbe}`);
+      if (theme === "light") for (const c of m.chipsOn) if (c.bg !== "rgb(207, 229, 216)" || c.farbe !== "rgb(19, 61, 44)") merk("S6", `${wo}: ${c.sel} „${c.text}“ Grund ${c.bg}, Schrift ${c.farbe}`);
       if (m.tipp.length) merk("S7", `${wo}: ${erste(m.tipp, 4)}`);
       if (m.ueberlapp.length) merk("S8", `${wo}: ${erste(m.ueberlapp, 3)}`);
       if (m.wisch) merk("S9a", `${wo}: seitlich wischbar`);
@@ -655,7 +655,7 @@ await pruefe("S3", "Seitentitel (h1/h2/.sec-h/.display/.detail-name/.plan-title)
 await pruefe("S4", "Text in #view .view-inner in Barlow (Fein & Hell, W29)", () => kurz(sammel.S4 || []));
 await pruefe("S5a", "hell: Karten weiß, Rahmen 1px, Ecken 14–24 px", () => kurz(sammel.S5a || [], 12));
 await pruefe("S5b", "dunkel: Karten nicht weiß", () => kurz(sammel.S5b || []));
-await pruefe("S6", "hell: aktive Chips/Reiter (.pill/.f-chip/.pr-chip/.pt-tab/.seg-i .on) Grund rgb(36, 36, 42), Schrift weiß (Farbe B)", () => kurz(sammel.S6 || []));
+await pruefe("S6", "hell: aktive Chips/Reiter (.pill/.f-chip/.pr-chip/.pt-tab/.seg-i .on) Grund #CFE5D8, Schrift #133D2C (Fein & Hell, W29)", () => kurz(sammel.S6 || []));
 await pruefe("S7", "Tippflächen (.btn/.pill/.f-chip/.pr-chip/.pt-tab/.mini-btn/.seg-i/.chip/.back-btn) ≥ 44 px", () => kurz(sammel.S7 || [], 12));
 await pruefe("S8", "kein Text über anderem Text (> 2 px)", () => kurz(sammel.S8 || [], 12));
 
