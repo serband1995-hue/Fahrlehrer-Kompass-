@@ -50,8 +50,13 @@ export function idemSchluessel(v: unknown): string | undefined {
 // Gezählt wird in Zeichen (nicht Bytes), Emoji zählt als eines.
 export function satzBereinigen(v: unknown): string {
   if (typeof v !== "string") return "";
-  // deno-lint-ignore no-control-regex
-  return v.replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+  // Ohne Backslash-Schreibweise (vorlagen-test: der Deploy-Weg verdirbt sie): Zeichencodes prüfen.
+  let t = "";
+  for (const ch of v) {
+    const c = ch.codePointAt(0) || 0;
+    t += c < 32 || (c >= 127 && c <= 159) || c === 8232 || c === 8233 ? " " : ch;
+  }
+  return t.replace(/\s+/g, " ").trim();
 }
 export function zeichen(s: string): number { return Array.from(s).length; }
 function plusTage(iso: string, n: number): string {
