@@ -431,7 +431,7 @@ function nwDrucken(x, d, st, teil) {
   const w = DRUCK.fenster("Ausbildungsnachweis", nwDruckHTML(x, d, st, teil), { auto: false, blockiert: "Bitte Pop-ups für den Ausbildungsnachweis erlauben." });
   if (!w) return;
   const k = (id, f) => { const b = w.document.getElementById(id); if (b) b.addEventListener("click", f); };
-  k("nwDruck", () => w.print()); k("nwZu", () => w.close());
+  k("nwDruck", () => DRUCK.drucken(w)); k("nwZu", () => w.close());
 }
 
 /* ---------- K7: Papierkorb der ganzen Fahrschule (unten im Kalender, einklappbar) ----------

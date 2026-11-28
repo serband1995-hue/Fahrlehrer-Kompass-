@@ -575,7 +575,7 @@ async function arbeitstag(page, u, davor, tief) {
     });
   }
   await pruefe("A10", `${P} Kalender öffnen: eigener Termin und eigene Stunde vom Büro sichtbar`, async () => {
-    const ziel = await page.evaluate(([lid]) => { const l = DB.lessons.find((x) => x.id === lid); _calView = "woche"; _calDate = l ? l.date : todayISO(); routeKalender(); return l ? l.date : null; }, [lid]); await warte(page, 400);
+    const ziel = await page.evaluate(([lid]) => { const l = DB.lessons.find((x) => x.id === lid); _calDate = l ? l.date : todayISO(); /* Die Wochenansicht zeigt keinen Sonntag (gewollt): liegt die Stunde an einem Sonntag (A8 legt sie auf „heute“), die Tagesansicht nehmen */ _calView = new Date(_calDate + "T12:00:00").getDay() === 0 ? "tag" : "woche"; routeKalender(); return l ? l.date : null; }, [lid]); await warte(page, 400);
     const f = [];
     const hat = await page.evaluate(([lid]) => !!document.querySelector(`[data-evedit^="lesson|${lid}|"]`), [lid]);
     if (!hat) f.push("angelegter Termin fehlt im Kalender");

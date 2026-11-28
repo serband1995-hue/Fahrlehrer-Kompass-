@@ -3894,7 +3894,7 @@ function renderVerkaeufe() {
   const splitText = KR.aufteilung(100, c.splitKollege)
     ? (istAdmin() ? `Aufteilung je Verkauf: Fahrlehrer ${c.splitKollege.fahrlehrer} %, Fahrschule ${c.splitKollege.fahrschule} %, Plattform ${c.splitKollege.plattform} %, Akademie ${c.splitKollege.akademie} %.`
       : `Provision für den vermittelnden Fahrlehrer: ${c.splitKollege.fahrlehrer} % des Betrags.`)
-    : "Die Aufteilung (Fahrlehrer, Fahrschule, Serband) ist noch nicht festgelegt. Bis dahin wird nur der Betrag gespeichert, ohne Provision.";
+    : "Die Aufteilung (Fahrlehrer, Fahrschule, Betreiber) ist noch nicht festgelegt. Bis dahin wird nur der Betrag gespeichert, ohne Provision.";
   const sel = (id, opts) => `<select class="suche" id="${id}">${opts}</select>`;
   return `<div class="kacheln">
       <div class="kachel gruen"><div class="wert">${bezahltMonat.length}</div><div class="name">verkauft (bezahlt) im ${esc(monatName(monat))}</div></div>
@@ -4383,7 +4383,7 @@ function renderPersonen() {
   return `<div class="karte"><div class="karte-kopf"><h2>Büro-Personen und PIN (${aktiv.length})</h2>${darf ? '<button class="knopf" id="pNeu" type="button">+ Person</button>' : ""}</div>
       <p class="leise klein">Alle im Büro nutzen das gemeinsame Konto. Wer gerade bedient, tippt seinen Namen an und gibt seine eigene 4-stellige PIN ein. Neue Person oder PIN vergessen: ${esc(verwalterNamen())} drückt „PIN freigeben“ bzw. „PIN zurücksetzen“. Danach hat die Person 24 Stunden Zeit, selbst eine neue PIN festzulegen.</p>
       ${S.personen.length ? `<table class="tabelle"><thead><tr><th>Name</th><th>Telefon</th><th>PIN</th><th>Rechte</th><th></th></tr></thead><tbody>${aktiv.concat(weg).map(zeile).join("")}</tbody></table>` : `<p class="leer">Noch keine Büro-Personen angelegt.</p>`}
-      ${darf ? "" : `<p class="leise klein">Personen anlegen und PINs zurücksetzen dürfen ${esc(verwalterNamen())}.</p>`}</div>`;
+      ${darf ? "" : `<p class="leise klein">Personen anlegen und PINs zurücksetzen: ${esc(verwalterNamen())}.</p>`}</div>`;
 }
 const PERSON_FEHLER = { doppelt: "Diesen Namen gibt es schon.", name: "Bitte einen Namen eintragen (höchstens 30 Zeichen).", telefon: "Die Telefonnummer ist zu lang.", keine_berechtigung: "Dafür fehlt die Berechtigung. Bitte zuerst mit deiner PIN anmelden.", unbekannt: "Diese Person gibt es nicht mehr." };
 async function personRpc(name, args) {
@@ -4746,7 +4746,7 @@ function renderFlotte() {
       ${(S.fahrzeugeWeg || []).length ? `<details class="fz-weg"><summary>Entfernte Fahrzeuge (${S.fahrzeugeWeg.length})</summary><table class="tabelle"><tbody>${S.fahrzeugeWeg.map((f) => `<tr>
         <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>
         <td class="aktionen"><div class="aktionen-box">${admin ? `<button class="knopf klein" data-fzzurueck="${esc(f.id)}" type="button">Zurückholen</button>` : ""}</div></td></tr>`).join("")}</tbody></table></details>` : ""}
-      ${admin ? "" : `<p class="leise klein">Fahrzeuge anlegen und entfernen dürfen die Fahrschul-Leitung, ${esc(verwalterNamen())}.</p>`}</div>`;
+      ${admin ? "" : `<p class="leise klein">Fahrzeuge anlegen und entfernen dürfen die Fahrschul-Leitung und ${esc(verwalterNamen())}.</p>`}</div>`;
 }
 // Fahrzeug-Arten (Pkw wie bisher, dazu Lkw, Transporter C1 und Anhänger je Klasse)
 const FZ_TYPEN = { schalt: "Schaltung", schalter: "Schaltung", automatik: "Automatik", lkw: "Lkw", transporter: "Transporter", anhaenger: "Anhänger" };
@@ -5204,8 +5204,11 @@ function werNoetig() { return !!(S.profil && S.profil.rolle === "buero"); }
 function aktivePersonen() { return (S.personen || []).filter((p) => p.aktiv !== false); }
 function darfPersonenVerwalten() { return istAdmin() || !!(S.sitzung && S.sitzung.verwalten); }
 function verwalterNamen(ohneId) {
-  const n = aktivePersonen().filter((p) => p.darf_verwalten && p.id !== ohneId).map((p) => p.name);
-  return ["Serband", ...n].join(", ").replace(/, ([^,]*)$/, " oder $1");
+  // W29: kein fester Personenname im Code. Der Betreiber (Super-Admin) kommt aus den geladenen Profilen, dazu die Büro-Personen mit Verwalten-Recht.
+  const betreiber = [...(S.team || []), S.profil].filter((p, i, a) => p && p.rolle === "super_admin" && p.aktiv !== false && p.name && a.findIndex((q) => q && q.id === p.id) === i).map((p) => p.name);
+  const n = aktivePersonen().filter((p) => p.darf_verwalten && p.id !== ohneId && p.name).map((p) => p.name);
+  const alle = [...new Set([...betreiber, ...n])];
+  return (alle.length ? alle : ["die Verwaltung"]).join(", ").replace(/, ([^,]*)$/, " oder $1");
 }
 // Gleiche Regel wie in der Datenbank: keine 0000, 1234, 9876, 1212, 1122
 function pinZuEinfach(p) {
@@ -5568,7 +5571,7 @@ async function starte(user) {
   }
   S.profil = profil;
   if (!profil || profil.aktiv === false) {
-    zeigeHinweis("Zugang gesperrt", "Dein Zugang ist aktuell gesperrt. Bitte wende dich an die Fahrschul-Leitung oder an Serband.");
+    zeigeHinweis("Zugang gesperrt", "Dein Zugang ist aktuell gesperrt. Bitte wende dich an die Fahrschul-Leitung oder an die Verwaltung.");
     return;
   }
   if (!ROLLEN[profil.rolle]) {
@@ -5596,7 +5599,7 @@ async function starte(user) {
     $("schulWahlWrap").hidden = S.schulen.length < 2;
   } else {
     S.fsId = profil.fahrschule_id;
-    if (!S.fsId) { zeigeHinweis("Keine Fahrschule", "Deinem Zugang ist keine Fahrschule zugeordnet. Bitte wende dich an Serband."); return; }
+    if (!S.fsId) { zeigeHinweis("Keine Fahrschule", "Deinem Zugang ist keine Fahrschule zugeordnet. Bitte wende dich an die Verwaltung."); return; }
     const fsRow = (await supa.from("fahrschulen").select("aktiv,name").eq("id", S.fsId).maybeSingle()).data;
     if (fsRow && fsRow.aktiv === false) {
       zeigeHinweis("Fahrschule deaktiviert", `${fsRow.name || "Diese Fahrschule"} ist aktuell deaktiviert. Bitte wende dich an die Fahrschul-Leitung.`);

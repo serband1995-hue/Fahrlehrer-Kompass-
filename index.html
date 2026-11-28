@@ -8332,7 +8332,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.28.2";
+const APP_VERSION="2026.11.28.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -19276,8 +19276,8 @@ function _bqDrucken(link,typ,name){
   window.addEventListener("afterprint",weg);
   const los=()=>{ if(!d.isConnected)return; /* schon von einem neueren Druck ersetzt */ try{ window.print(); }catch(e){ weg(); toast("Drucken ging nicht – bitte „Bild speichern“ nutzen"); } uhr=setTimeout(weg,60000); };
   const bild=d.querySelector("img"); // erst drucken, wenn das Bild fertig ist (sonst bleibt es auf manchen Handys leer)
-  const logo=d.querySelector(".bqd-logo"); // Logo fehlt oder lädt nicht: weglassen, nicht warten (höchstens ~1,5 s)
-  const logoBereit=logo?Promise.race([logo.decode().catch(()=>{ logo.remove(); }),new Promise(ok=>setTimeout(()=>{ if(!(logo.complete&&logo.naturalWidth>0))logo.remove(); ok(); },1500))]):null;
+  const logo=d.querySelector(".bqd-logo"); // Logo fehlt oder lädt nicht: weglassen, nicht ewig warten (gemeinsame Hilfe DRUCK.bereit, höchstens ~2,5 s)
+  const logoBereit=logo?(window.DRUCK?DRUCK.bereit({images:[logo]}):Promise.race([logo.decode().catch(()=>{ logo.remove(); }),new Promise(ok=>setTimeout(()=>{ if(!(logo.complete&&logo.naturalWidth>0))logo.remove(); ok(); },2500))])):null;
   Promise.all([bild&&bild.decode?bild.decode().catch(()=>{}):null,logoBereit]).then(()=>setTimeout(los,60));
 }
 function routeNeuigkeiten(){

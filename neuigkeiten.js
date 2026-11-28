@@ -4,10 +4,16 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.11.28.2", datum: "2026-11-28", kurz: "Vorbereitet: Video-Aufträge an die Akademie.",
+  { version: "2026.11.28.3", datum: "2026-11-28", kurz: "Vorbereitet: Video-Aufträge an die Akademie.",
     punkte: ["Im Hintergrund vorbereitet: Bald kannst du deinen Schülern ein Video aus der Fahr-Akademie als Auftrag geben, mit Grund und Frist bis zur nächsten Fahrstunde.",
              "Ist das Netz weg, merkt sich die App den Auftrag und schickt ihn später von selbst. Er kommt nur einmal an.",
              "Zu sehen ist davon noch nichts, im Büro ändert sich nichts. Die Knöpfe in der App kommen mit dem neuen Aussehen."] },
+  { version: "2026.11.28.2", datum: "2026-11-28", kurz: "Büro: Drucken klappt jetzt besser.",
+    punkte: ["Der Wochenkalender wird beim Drucken nicht mehr mit einer leeren ersten Seite gedruckt.",
+             "Der Hinweis „Wiederholung frühestens ab …“ bei Prüfungen steht jetzt gut lesbar in einer eigenen Zeile.",
+             "Das Blatt mit dem QR-Code zum Buchen hat jetzt einen richtigen Titel statt „Dokument“.",
+             "Beim Drucken wartet das Büro kurz, bis das Logo geladen ist. So fehlt es nicht mehr auf dem Blatt.",
+             "Bei Hinweisen, wer etwas ändern darf, steht kein fester Name mehr. Es stehen dort die Personen der Fahrschule oder „die Verwaltung“."] },
   { version: "2026.11.28.1", datum: "2026-11-28", kurz: "Büro: neue Terminarten, Filter und Link je Termin.",
     punkte: ["Im Büro gibt es die Terminarten Vortest, Simulator, Beratungsgespräch vor Ort und MPU-Termin. Man legt sie an, ändert, verschiebt und löscht sie wie andere Termine. Die Warnung bei Überschneidungen gilt auch hier.",
              "Diese vier Arten sieht nur das Büro. Sie stehen nicht in der App der Fahrlehrer und zählen nicht für Lohn, Unterrichtseinheiten, Fahrcheck oder Statistik.",
