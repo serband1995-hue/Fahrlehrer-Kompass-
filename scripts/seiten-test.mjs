@@ -213,7 +213,7 @@ function messenImBrowser(arg) {
   for (const e of traeger) {
     if (!inner.contains(e)) continue;
     const f = cs(e).fontFamily.replace(/["']/g, "").trim();
-    if (/^Manrope\b/i.test(f)) continue;
+    if (/^Barlow\b/i.test(f)) continue; // Fein & Hell (W29): Barlow überall
     const titelArtig = e.closest(TITEL_ERLAUBT) || parseFloat(cs(e).fontSize) >= 22;
     if (titelArtig && /^Playfair Display\b/i.test(f)) continue;
     out.schrift.push(`„${kurzT(e.textContent)}“ ${sel(e)} ${f.split(",")[0]}`);
@@ -336,7 +336,7 @@ function messenImBrowser(arg) {
   }
 
   // --- S12 Reiterleiste unten
-  out.tabbar = [...document.querySelectorAll(".tabbar .tab-i, .tabbar .tab-i *")].filter((e) => hatText(e) || e.matches(".tab-i")).map((e) => cs(e).fontFamily.replace(/["']/g, "")).filter((f) => !/^Manrope\b/i.test(f));
+  out.tabbar = [...document.querySelectorAll(".tabbar .tab-i, .tabbar .tab-i *")].filter((e) => hatText(e) || e.matches(".tab-i")).map((e) => cs(e).fontFamily.replace(/["']/g, "")).filter((f) => !/^Barlow\b/i.test(f));
   out.tabbarDa = !!document.querySelector(".tabbar .tab-i");
 
   // --- S13 Archiv-Chips einzeilig
@@ -529,10 +529,10 @@ for (const g of GROESSEN) {
         auslesen[seite.k] = m.bedien;
         if (process.env.SEITEN_AUSLESEN && m.kartenArtig.length) console.log(`KARTENARTIG ${seite.n}: ${m.kartenArtig.join(" | ")}`);
       }
-      if (theme === "light" && !/^rgb\(241, 241, 244\)$/.test(m.bodyBg)) merk("S2", `${wo}: ${m.bodyBg}`);
+      if (theme === "light" && !/^rgb\(243, 248, 245\)$/.test(m.bodyBg)) merk("S2", `${wo}: ${m.bodyBg}`);
       for (const t of m.titel) {
         const f = [];
-        if (!/^["']?Playfair Display/i.test(t.font)) f.push(`Schrift ${t.font.split(",")[0]}`);
+        if (!/^["']?Barlow/i.test(t.font)) f.push(`Schrift ${t.font.split(",")[0]}`);
         if (t.farben.length > 1) f.push(`zweifarbig ${t.farben.join(" / ")}`);
         if (f.length) merk("S3", `${wo}: ${t.sel} „${t.text}“ ${f.join(", ")}`);
       }
@@ -650,9 +650,9 @@ await pruefe("S16", "Akte mit unbekannter ID leitet zur Liste: dort kein data-se
   await p.evaluate(() => routeDetail("gibt-es-nicht")); await warte(p, 300);
   return (await seite2(p)) ? "Liste hat data-seite2" : [];
 });
-await pruefe("S2", "hell: Grund von body rgb(241, 241, 244) auf allen Seiten (Farbe B, 23.11.2026)", () => kurz(sammel.S2 || []));
-await pruefe("S3", "Seitentitel (h1/h2/.sec-h/.display/.detail-name/.plan-title) in Playfair Display und einfarbig (.o wie der Rest)", () => kurz(sammel.S3 || []));
-await pruefe("S4", "Text in #view .view-inner in Manrope (Playfair nur Titel/große Zahlen ≥ 22 px)", () => kurz(sammel.S4 || []));
+await pruefe("S2", "hell: Grund von body rgb(243, 248, 245) auf allen Seiten (Fein & Hell, 28.11.2026)", () => kurz(sammel.S2 || []));
+await pruefe("S3", "Seitentitel (h1/h2/.sec-h/.display/.detail-name/.plan-title) in Barlow und einfarbig (.o wie der Rest)", () => kurz(sammel.S3 || []));
+await pruefe("S4", "Text in #view .view-inner in Barlow (Fein & Hell, W29)", () => kurz(sammel.S4 || []));
 await pruefe("S5a", "hell: Karten weiß, Rahmen 1px, Ecken 14–24 px", () => kurz(sammel.S5a || [], 12));
 await pruefe("S5b", "dunkel: Karten nicht weiß", () => kurz(sammel.S5b || []));
 await pruefe("S6", "hell: aktive Chips/Reiter (.pill/.f-chip/.pr-chip/.pt-tab/.seg-i .on) Grund rgb(36, 36, 42), Schrift weiß (Farbe B)", () => kurz(sammel.S6 || []));
@@ -681,7 +681,7 @@ await pruefe("S9a", "360/412 hoch und 915 quer, hell+dunkel: nicht seitlich wisc
 await pruefe("S9b", "keine JS-Fehler, jede Seite öffnet sich", () => kurz(sammel.S9b || []));
 await pruefe("S10", "Kopfleisten-Titel #tbTitle: kein Wort mitten im Wort umbrochen, höchstens 2 Zeilen, nicht abgeschnitten", () => kurz(sammel.S10 || []));
 await pruefe("S11", "Kontrast Text gegen Grund ≥ 4.5:1 (≥ 24 px: 3:1), hell und dunkel", () => kurz(sammel.S11 || [], 12));
-await pruefe("S12", "Reiterleiste unten (.tabbar .tab-i): Schrift Manrope", () => kurz([...new Set((sammel.S12 || []).map((x) => x.replace(/^\S+ \S+ [^:]+: /, "")))].map((x) => "alle Seiten: " + x)));
+await pruefe("S12", "Reiterleiste unten (.tabbar .tab-i): Schrift Barlow", () => kurz([...new Set((sammel.S12 || []).map((x) => x.replace(/^\S+ \S+ [^:]+: /, "")))].map((x) => "alle Seiten: " + x)));
 await pruefe("S13", "Archiv: Filter-Chips stehen einzeilig", () => kurz(sammel.S13 || []));
 
 // ===== S14 Gesamtansicht: routeDashboard → routeFahrschuleDashboard, ein Zurück genügt =====

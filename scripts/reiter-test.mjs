@@ -424,30 +424,30 @@ await pruefe("D5", "Fenster „Neuer Termin“: Lücken als Knöpfe → „Termi
 // E. CSS-Variablen und Schrift
 await pruefe("E1", "Farb- und Schrift-Variablen --k-* auf :root", async () => {
   const soll = {
-    // Farbe B „sehr hell und ruhig“ (Serband, 23.11.2026): neutrale Flächen, Grün nur als Akzent
-    "--k-grund": "#F1F1F4", "--k-tinte": "#24242A", "--k-text2": "#5A5A65", "--k-rand": "#CDCDD5", "--k-karte": "#FFFFFF",
-    "--k-akzent": "#2F6B47", "--k-akzent-hell": "#E9E9EE", "--k-jetzt": "#1F3A2C", "--k-mint": "#5BD18E", "--k-mint-hell": "#9FD3B4",
+    // „Fein & Hell“ v1 (Serband, 28.11.2026, W29): Grundwerte gleich für Kompass und Akademie
+    "--k-grund": "#F3F8F5", "--k-tinte": "#17201B", "--k-text2": "#5E6A64", "--k-rand": "#E4E9E5", "--k-karte": "#FFFFFF",
+    "--k-akzent": "#1F5E45", "--k-akzent-hell": "#E6F1EA", "--k-jetzt": "#133D2C", "--k-mint": "#CFE5D8", "--k-mint-hell": "#CFE5D8",
     "--k-gelb": "#FBEFD9", "--k-gelb-text": "#7A4508", "--k-rot": "#F8E3DF", "--k-rot-text": "#8E2A1E", "--k-whatsapp": "#0F7D6E",
-    "--k-radius": "16px", "--k-tipp": "44px",
+    "--k-radius": "14px", "--k-tipp": "44px",
   };
   const ist = await page.evaluate((namen) => { const cs = getComputedStyle(document.documentElement); return Object.fromEntries(namen.map((n) => [n, cs.getPropertyValue(n)])); },
     [...Object.keys(soll), "--k-font-titel", "--k-font-text"]);
   const norm = (v) => String(v || "").replace(/\s+/g, "").toLowerCase();
   const f = Object.entries(soll).filter(([k, v]) => norm(ist[k]) !== norm(v)).map(([k, v]) => `${k}=„${(ist[k] || "").trim() || "fehlt"}“ statt ${v}`);
-  if (!/playfairdisplay/.test(norm(ist["--k-font-titel"]))) f.push(`--k-font-titel ohne Playfair Display („${(ist["--k-font-titel"] || "").trim() || "fehlt"}“)`);
-  if (!/manrope/.test(norm(ist["--k-font-text"]))) f.push(`--k-font-text ohne Manrope („${(ist["--k-font-text"] || "").trim() || "fehlt"}“)`);
+  if (!/barlow/.test(norm(ist["--k-font-titel"]))) f.push(`--k-font-titel ohne Barlow („${(ist["--k-font-titel"] || "").trim() || "fehlt"}“)`);
+  if (!/barlow/.test(norm(ist["--k-font-text"]))) f.push(`--k-font-text ohne Barlow („${(ist["--k-font-text"] || "").trim() || "fehlt"}“)`);
   if (f.length > 4) return `${f.length} Variablen falsch/fehlen, z. B. ${f.slice(0, 3).join(" · ")}`;
   return f;
 });
 
-await pruefe("E2", "Manrope kommt aus den lokalen Schriften (fonts/fonts.css)", async () => {
+await pruefe("E2", "Barlow kommt aus den lokalen Schriften (fonts/fonts.css)", async () => {
   const da = await page.evaluate(async () => {
     const l = [...document.head.querySelectorAll("link[href]")].find((x) => /fonts\/fonts\.css$/.test(x.href));
     if (!l) return false;
     const t = await (await fetch(l.href)).text();
-    return /font-family:'Manrope'/.test(t);
+    return /font-family:'Barlow'/.test(t);
   });
-  if (!da) return "kein <link> auf fonts/fonts.css mit Manrope im <head>";
+  if (!da) return "kein <link> auf fonts/fonts.css mit Barlow im <head>";
 });
 
 // F. Nichts kaputt

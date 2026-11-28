@@ -243,7 +243,7 @@ await pruefe("H1b", "Kopf: .h2-datum mit „Mittwoch“ und „14. Oktober“, h
   else if (t !== "Heute") f.push(`Überschrift „${t}“`);
   return f;
 });
-await pruefe("H1c", "Schrift: h1.h2-titel Playfair, .heute2 Manrope", async () => {
+await pruefe("H1c", "Schrift: h1.h2-titel und .heute2 in Barlow (Fein & Hell, W29)", async () => {
   const e = await brauchtHeute2(page); if (e) return e;
   const r = await page.evaluate(() => ({
     titel: (() => { const e = document.querySelector(".heute2 h1.h2-titel"); return e ? getComputedStyle(e).fontFamily : null; })(),
@@ -251,19 +251,19 @@ await pruefe("H1c", "Schrift: h1.h2-titel Playfair, .heute2 Manrope", async () =
   }));
   const f = [];
   if (r.titel === null) f.push("h1.h2-titel fehlt");
-  else if (!/Playfair/i.test(r.titel)) f.push(`Titel-Schrift „${r.titel}“`);
-  if (!/Manrope/i.test(r.text)) f.push(`Text-Schrift „${r.text}“`);
+  else if (!/Barlow/i.test(r.titel)) f.push(`Titel-Schrift „${r.titel}“`);
+  if (!/Barlow/i.test(r.text)) f.push(`Text-Schrift „${r.text}“`);
   return f;
 });
 // 🗣 23.11.2026: Serband hat Farbe B gewählt (neutrale Flächen statt Grün): Hell-Hintergrund jetzt #F1F1F4, „Jetzt dran“-Karte dunkel grau-blau statt dunkelgrün.
-await pruefe("H1d", "Hell: Hintergrund .heute2 bzw. Seite = #F1F1F4", async () => {
+await pruefe("H1d", "Hell: Hintergrund .heute2 bzw. Seite = #F3F8F5 (Fein & Hell, W29)", async () => {
   const e = await brauchtHeute2(page); if (e) return e;
   const bg = await page.evaluate(() => {
     let el = document.querySelector(".heute2");
     while (el) { const c = getComputedStyle(el).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c; el = el.parentElement; }
     return "transparent";
   });
-  if (bg.replace(/\s+/g, "") !== "rgb(241,241,244)") return `Hintergrund ${bg}`;
+  if (bg.replace(/\s+/g, "") !== "rgb(243,248,245)") return `Hintergrund ${bg}`;
 });
 
 // H2 „Jetzt dran“-Karte

@@ -281,12 +281,12 @@ await pruefe("L3b", "Standard-Sortierung ist „Als Nächstes dran“ (.sl-sort[
   const ids = await listenIds(page);
   if (ids.join(",") !== SOLL.naechste.join(",")) return `Reihenfolge ${ids.join(",")} statt ${SOLL.naechste.join(",")}`;
 });
-await pruefe("L1a", "Kopf: h1.sl-titel „Schüler“ in Playfair", async () => {
+await pruefe("L1a", "Kopf: h1.sl-titel „Schüler“ in Barlow (Fein & Hell, W29)", async () => {
   const r = await page.evaluate(() => { const e = document.querySelector("#view h1.sl-titel"); return e ? { t: e.textContent.trim(), f: getComputedStyle(e).fontFamily } : null; });
   if (!r) return "h1.sl-titel fehlt";
   const f = [];
   if (r.t !== "Schüler") f.push(`Text „${r.t}“`);
-  if (!/Playfair/i.test(r.f)) f.push(`Schrift ${r.f}`);
+  if (!/Barlow/i.test(r.f)) f.push(`Schrift ${r.f}`);
   return f;
 });
 await pruefe("L1b", "Kopf: .sl-zahl „7 aktiv · 1 warten“", async () => {
