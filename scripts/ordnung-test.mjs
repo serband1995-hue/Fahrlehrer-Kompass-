@@ -184,9 +184,9 @@ const EMOJI_STELLEN = [
   {"k": "detail", "kl": "chip", "label": "Prüfungsreif markieren"},
   {"k": "detail", "kl": "akte-btn", "label": "Bogen"},
   {"k": "detail", "kl": "akte-btn", "label": "Historie"},
-  {"k": "detail", "kl": "vortest-big", "label": "Stand teilen Aktuellen Ausbildungsstand per WhatsApp schicken ›"},
-  {"k": "detail", "kl": "vortest-big", "label": "WhatsApp öffnen Frei schreiben, ohne festen Text ›"},
-  {"k": "detail", "kl": "vortest-big", "label": "Vortest-Termin buchen Öffnet den Boost-Kalender ›"},
+  {"k": "detail", "kl": "akte-btn", "label": "Stand teilen"},
+  {"k": "detail", "kl": "akte-btn", "label": "WhatsApp"},
+  {"k": "detail", "kl": "akte-btn", "label": "Vortest buchen"},
   {"k": "plan", "kl": "mini-btn", "label": "Als PDF"},
   {"k": "plan", "kl": "btn", "label": "Zur Verkehrstafel"},
   {"k": "plan", "kl": "szBtn", "label": ""},
@@ -458,7 +458,7 @@ const aus = { bedien: {}, titel: {}, emoji: [], zaehler: null };
 // Emoji-Bereiche (O6)
 const EMOJI_BEREICHE = [
   { seite: SETTINGS, bereich: "#view .acc-h" },
-  { seite: AKTE[0], bereich: "#view .chip, #view .vortest-big, #view .akte-nav button, #view .btn" },
+  { seite: AKTE[0], bereich: "#view .chip, #view .vortest-big, #view .akte-nav button, #view .akte-nav a, #view .btn" },
   { seite: AKTE[1], bereich: "#view button" },
 ];
 

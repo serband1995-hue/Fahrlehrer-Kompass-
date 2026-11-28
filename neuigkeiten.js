@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.28.2", datum: "2026-11-28", kurz: "Schülerdatei: ruhiger, Wichtiges steht oben.",
+    punkte: ["In der Schülerdatei steht oben nur noch das Wichtigste: Stand, nächster Fokus, letzte und nächste Fahrstunde.",
+             "„Stand teilen“, „WhatsApp“ und „Vortest buchen“ sind jetzt drei kleine Knöpfe in einer Reihe.",
+             "Alles andere liegt in drei Bereichen zum Aufklappen: Ausbildung, Empfehlungen sowie Daten und Fahrschule. Es ist nichts weggefallen.",
+             "Die App merkt sich, welche Bereiche du offen lässt.",
+             "Sehhilfe, Prüfungsreif und Pausiert stehen oben als kleines Zeichen, sobald sie eingeschaltet sind."] },
   { version: "2026.11.28.1", datum: "2026-11-28", kurz: "Büro: neue Terminarten, Filter und Link je Termin.",
     punkte: ["Im Büro gibt es die Terminarten Vortest, Simulator, Beratungsgespräch vor Ort und MPU-Termin. Man legt sie an, ändert, verschiebt und löscht sie wie andere Termine. Die Warnung bei Überschneidungen gilt auch hier.",
              "Diese vier Arten sieht nur das Büro. Sie stehen nicht in der App der Fahrlehrer und zählen nicht für Lohn, Unterrichtseinheiten, Fahrcheck oder Statistik.",
