@@ -1315,7 +1315,7 @@ details[data-ergapphinweis][open]>summary .knopf{display:inline-flex;}
   --bg:var(--fh-g50); --surface:var(--fh-flaeche); --surface-2:var(--fh-g100);
   --line:var(--fh-linie); --line-soft:var(--fh-linie); --feld:var(--fh-feld);
   --txt:var(--fh-text); --muted:var(--fh-gedaempft); --faint:var(--fh-gedaempft);
-  --akzent:var(--fh-g700); --akzent-dark:var(--fh-g600); --akzent-soft:var(--fh-g100); --fokus:var(--fh-g700);
+  --akzent:var(--fh-g700); --akzent-dark:var(--fh-g700); --akzent-soft:var(--fh-g100); /* Text auf getönten Flächen ≥4,5:1 */ --fokus:var(--fh-g700);
   --sel-bg:var(--fh-g200); --sel-txt:var(--fh-g900); --sel-ring:var(--fh-g600);
   --schatten:var(--fh-schatten); --r:var(--fh-r-karte); --r-klein:var(--fh-r-feld);
   --diagramm:var(--fh-g600);
@@ -1365,3 +1365,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 a{color:var(--akzent-dark);}
 /* Alle Textfelder und Auswahllisten gleich: weiße Fläche, 1 px Rahmen (Element-Stärke, damit besondere Felder ihre Regeln behalten) */
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{background-color:var(--surface);border-color:var(--feld);}
+/* Aufgaben: Dringlichkeit nur über Streifen und Tönung (kein Rahmen), Streifen 4 px */
+.aufgabe-zeile,.aufgabe-zeile.rot,.aufgabe-zeile.heute{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;border-left-width:4px;}
+/* Löschen als reiner Text in Rot: nicht mit „Bearbeiten“/„Erledigt“ zu verwechseln */
+.knopf[data-agweg],.knopf[data-hagweg],.knopf[data-notizweg]{background:transparent;color:var(--pill-rot);}
+.knopf[data-agweg]:hover,.knopf[data-hagweg]:hover,.knopf[data-notizweg]:hover{background:var(--rot-soft);}
