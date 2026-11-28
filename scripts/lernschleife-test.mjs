@@ -209,6 +209,13 @@ pruefe("M23", "Texte der Spezifikation", M(409, { error: "zuordnung_unklar" }).t
   await L.sendenUeberBruecke({ functions: { invoke: async (f, o) => { welche = [f, o]; return { data: {}, error: null }; } } })({ a: 1 });
   pruefe("B5", "ruft trigger-akademie-push mit dem Auftrag", welche[0] === "trigger-akademie-push" && j(welche[1].body) === j({ a: 1 }) || j(welche));
 }
+{
+  const sp = speicher(JSON.stringify({ offen: [{ schluessel: "kmp-x" }, null, { schluessel: "kmp-yyyyyyyy", inhalt: {} }], ergebnisse: [] }));
+  const ak = akademie([]);
+  const ws = L.warteschlange({ speicher: sp, senden: ak.senden, jetzt, zufall });
+  const r = await ws.abarbeiten();
+  pruefe("K2", "kaputte Einträge im Speicher werden nie gesendet", ak.rufe.length === 0 && r.length === 0 && ws.offene().length === 0 || j(ak.rufe));
+}
 pruefe("G1", "14 Gründe, gleiche Schlüssel wie der Server", L.GRUENDE.length === 14 && L.GRUENDE[13].key === "sonstiges" || L.GRUENDE.length);
 pruefe("K1", "Schlüssel 8–100 Zeichen, erlaubte Zeichen", /^[A-Za-z0-9_.:\-]{8,100}$/.test(L.neuerSchluessel()) || L.neuerSchluessel());
 

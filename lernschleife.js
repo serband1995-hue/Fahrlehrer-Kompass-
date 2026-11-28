@@ -195,7 +195,9 @@
       try {
         const roh = speicher.get(SPEICHER_KEY);
         const d = roh ? JSON.parse(roh) : null;
-        if (d && Array.isArray(d.offen)) { imSpeicher = { offen: d.offen, ergebnisse: Array.isArray(d.ergebnisse) ? d.ergebnisse : [] }; }
+        // nur heile Einträge übernehmen (kaputter Speicher darf nichts ohne Schüler senden)
+        const heil = (e) => e && typeof e.schluessel === "string" && e.inhalt && typeof e.inhalt === "object" && e.inhalt.kompass_schueler_id && e.inhalt.grund;
+        if (d && Array.isArray(d.offen)) { imSpeicher = { offen: d.offen.filter(heil), ergebnisse: Array.isArray(d.ergebnisse) ? d.ergebnisse : [] }; }
       } catch (e) { /* kaputter Eintrag: mit dem Stand im Speicher weiter */ }
       return imSpeicher;
     }
@@ -333,7 +335,7 @@
       try {
         let roh = null;
         try { roh = root.localStorage.getItem(SPEICHER_KEY); } catch (e) { return; }
-        if (!roh || roh.indexOf('"schluessel"') < 0) return; // nichts offen: keine Anfrage
+        if (!roh || roh.indexOf('"inhalt"') < 0) return; // nichts offen: keine Anfrage (nur offene Einträge haben "inhalt")
         const w = holen();
         if (w && w.offene().length) w.abarbeiten().catch(() => {});
       } catch (e) { /* still */ }
