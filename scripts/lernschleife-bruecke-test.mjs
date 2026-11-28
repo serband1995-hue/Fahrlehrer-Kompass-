@@ -49,6 +49,9 @@ pruefe("Z7", "unbekannter Schüler: nicht zuständig (gleiche Antwort)", zustaen
 pruefe("Z8", "Stand lesen: jeder der Schule, aber nicht fremde Schule", zustaendig(PROFILE.fl2, SCHUELER["s-1"], "lesen") === null && zustaendig(PROFILE.fremd, SCHUELER["s-1"], "lesen") === "nicht_zustaendig" || "falsch");
 pruefe("Z9", "Leitung, die selbst fährt, für eigenen Schüler", zustaendig({ ...PROFILE.leitung, faehrt_selbst: true }, SCHUELER["s-lt"], "auftrag") === null || "nein");
 
+pruefe("Z10", "Super-Admin derselben Schule darf", zustaendig({ ...PROFILE.fl, id: "u-sa", rolle: "super_admin" }, SCHUELER["s-1"], "auftrag") === null || "nein");
+pruefe("Z11", "Rolle „entfernt“ darf nichts, auch nicht für frühere eigene Schüler", zustaendig({ ...PROFILE.fl, rolle: "entfernt" }, SCHUELER["s-1"], "auftrag") === "nicht_zustaendig" && zustaendig({ ...PROFILE.fl, rolle: "entfernt" }, SCHUELER["s-1"], "lesen") === "nicht_zustaendig" || "darf");
+
 // --- Anmeldung ---
 {
   let r = await bearbeitePush("", A(), deps("fl")); pruefe("L1", "ohne Anmeldung 401 nicht_eingeloggt", r.status === 401 && r.body.error === "nicht_eingeloggt" || j(r));

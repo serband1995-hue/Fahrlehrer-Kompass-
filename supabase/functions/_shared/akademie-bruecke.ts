@@ -79,6 +79,7 @@ export function berlinHeute(jetzt = new Date()): string {
 // gleich beantwortet wie ein fremder Schüler, damit niemand über die Brücke herausfindet, welche Kennungen es gibt.
 export function zustaendig(p: Profil, s: Schueler | null, art: "auftrag" | "lesen"): string | null {
   if (!s || !p.fahrschule_id || s.fahrschule_id !== p.fahrschule_id || s.status === "geloescht") return "nicht_zustaendig";
+  if (p.rolle === "entfernt") return "nicht_zustaendig"; // gelöschter Zugang (live vorhanden), auch wenn noch aktiv markiert
   if (art === "lesen") return null; // Stand lesen: wie heute jede Person der Fahrschule (Aufträge filtert die Akademie nach Kürzel)
   if (s.fahrlehrer_id && s.fahrlehrer_id === p.id) return null;                 // eigener Schüler (Fahrlehrer oder Leitung, die selbst fährt)
   if (p.rolle === "fahrschule_admin" || p.rolle === "buero" || p.rolle === "super_admin") return null; // Leitung/Büro der Fahrschule
