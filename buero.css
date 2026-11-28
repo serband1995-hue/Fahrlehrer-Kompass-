@@ -569,7 +569,9 @@ details summary{cursor:pointer;font-weight:600;margin:6px 0;}
   .nur-schmal,.nur-unter{display:none !important;}
   .marke-pill{border:.5pt solid #999;background:#fff !important;color:#111 !important;padding:1pt 6pt !important;font-size:8.5pt !important;line-height:1.3 !important;border-radius:8pt !important;}
   .karte-kopf{margin-bottom:4pt !important;}
-  .kalender{zoom:.5;break-inside:avoid;}
+  /* W29: kein „break-inside:avoid“ am ganzen Raster: war es höher als der Rest von Seite 1 (Bereich z. B. 06–22 Uhr), rutschte es komplett auf Seite 2 und Seite 1 blieb leer */
+  .kalender{zoom:.5;break-inside:auto;}
+  .k-termin,.k-kopf{break-inside:avoid;}
   p.leise.klein,summary,.hinweis{display:none !important;}
   .nur-druck{display:block !important;font-size:9pt;color:#333;}
   .jahr{gap:6pt !important;}
@@ -624,6 +626,9 @@ a.kachel:hover,a.kachel:focus-visible{border-color:var(--akzent);}
 .ergebnis-tabelle col.c-ergebnis{width:360px;}
 .ergebnis-tabelle .aktionen{white-space:nowrap;}
 @media (max-width:1200px){.ergebnis-knoepfe{flex-wrap:wrap;}}
+/* W29: der Hinweis „Wiederholung … frühestens ab …“ wurde in der Knopfreihe auf ~120 px gequetscht (Wort für Wort umbrochen): eigene Zeile in voller Breite */
+.ergebnis-knoepfe:has(.wiederholung-hinweis){flex-wrap:wrap;}
+.ergebnis-knoepfe .wiederholung-hinweis{flex:1 1 100%;max-width:none;min-width:0;margin-top:0;text-align:right;}
 .knopf.ergebnis-ja{border-color:var(--gruen);color:var(--pill-gruen);font-weight:600;}
 .knopf.ergebnis-ja:hover{background:var(--gruen-soft);}
 .knopf.ergebnis-nein{border-color:var(--rot);color:var(--rot);font-weight:600;}

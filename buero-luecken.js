@@ -91,7 +91,7 @@ function luBuchungsDialog(lehrerId, typWahl) {
     const url = luQrBlatt(link, typ, name); if (!url) return;
     // Das Bild enthält Überschrift, Code und Typ schon (luQrBlatt); der Kopf mit Fahrschule und Logo kommt aus dem gemeinsamen Druckbild
     const body = `<div class="qr-blatt"><img class="qr-bild" src="${url}" alt="QR-Code zum Buchen"></div>`;
-    const html = DRUCK.dokument({ titel: "", fenstertitel: "Buchungs-QR " + luTypName(typ), fussTitel: "Buchungs-QR " + luTypName(typ), fahrschule: (S.fs && S.fs.name) || "", logo: DRUCK.logoUrl(S.fs && S.fs.slug), body, leiste: true,
+    const html = DRUCK.dokument({ titel: "", fenstertitel: "QR-Code zum Buchen (" + luTypName(typ) + ")" + ((S.fs && S.fs.name) ? " – " + S.fs.name : ""), fussTitel: "Buchungs-QR " + luTypName(typ), fahrschule: (S.fs && S.fs.name) || "", logo: DRUCK.logoUrl(S.fs && S.fs.slug), body, leiste: true,
       extraCss: ".qr-blatt{text-align:center;break-inside:avoid}.qr-bild{width:min(100%,150mm);height:auto}" });
     DRUCK.fenster("Buchungs-QR", html, { auto: false, blockiert: "Bitte Pop-ups für das Drucken erlauben oder „Bild speichern“ nutzen." });
   });

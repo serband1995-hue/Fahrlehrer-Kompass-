@@ -3894,7 +3894,7 @@ function renderVerkaeufe() {
   const splitText = KR.aufteilung(100, c.splitKollege)
     ? (istAdmin() ? `Aufteilung je Verkauf: Fahrlehrer ${c.splitKollege.fahrlehrer} %, Fahrschule ${c.splitKollege.fahrschule} %, Plattform ${c.splitKollege.plattform} %, Akademie ${c.splitKollege.akademie} %.`
       : `Provision für den vermittelnden Fahrlehrer: ${c.splitKollege.fahrlehrer} % des Betrags.`)
-    : "Die Aufteilung (Fahrlehrer, Fahrschule, Serband) ist noch nicht festgelegt. Bis dahin wird nur der Betrag gespeichert, ohne Provision.";
+    : "Die Aufteilung (Fahrlehrer, Fahrschule, Betreiber) ist noch nicht festgelegt. Bis dahin wird nur der Betrag gespeichert, ohne Provision.";
   const sel = (id, opts) => `<select class="suche" id="${id}">${opts}</select>`;
   return `<div class="kacheln">
       <div class="kachel gruen"><div class="wert">${bezahltMonat.length}</div><div class="name">verkauft (bezahlt) im ${esc(monatName(monat))}</div></div>
@@ -5204,8 +5204,11 @@ function werNoetig() { return !!(S.profil && S.profil.rolle === "buero"); }
 function aktivePersonen() { return (S.personen || []).filter((p) => p.aktiv !== false); }
 function darfPersonenVerwalten() { return istAdmin() || !!(S.sitzung && S.sitzung.verwalten); }
 function verwalterNamen(ohneId) {
+  // W29: kein fester Personenname im Code. Der Betreiber (Super-Admin) kommt aus den geladenen Profilen, dazu die Büro-Personen mit Verwalten-Recht.
+  const betreiber = [...(S.team || []), S.profil].filter((p, i, a) => p && p.rolle === "super_admin" && p.aktiv !== false && p.name && a.findIndex((q) => q && q.id === p.id) === i).map((p) => p.name);
   const n = aktivePersonen().filter((p) => p.darf_verwalten && p.id !== ohneId).map((p) => p.name);
-  return ["Serband", ...n].join(", ").replace(/, ([^,]*)$/, " oder $1");
+  const alle = [...new Set([...betreiber, ...n])];
+  return (alle.length ? alle : ["die Verwaltung"]).join(", ").replace(/, ([^,]*)$/, " oder $1");
 }
 // Gleiche Regel wie in der Datenbank: keine 0000, 1234, 9876, 1212, 1122
 function pinZuEinfach(p) {
@@ -5568,7 +5571,7 @@ async function starte(user) {
   }
   S.profil = profil;
   if (!profil || profil.aktiv === false) {
-    zeigeHinweis("Zugang gesperrt", "Dein Zugang ist aktuell gesperrt. Bitte wende dich an die Fahrschul-Leitung oder an Serband.");
+    zeigeHinweis("Zugang gesperrt", "Dein Zugang ist aktuell gesperrt. Bitte wende dich an die Fahrschul-Leitung oder an die Verwaltung.");
     return;
   }
   if (!ROLLEN[profil.rolle]) {
@@ -5596,7 +5599,7 @@ async function starte(user) {
     $("schulWahlWrap").hidden = S.schulen.length < 2;
   } else {
     S.fsId = profil.fahrschule_id;
-    if (!S.fsId) { zeigeHinweis("Keine Fahrschule", "Deinem Zugang ist keine Fahrschule zugeordnet. Bitte wende dich an Serband."); return; }
+    if (!S.fsId) { zeigeHinweis("Keine Fahrschule", "Deinem Zugang ist keine Fahrschule zugeordnet. Bitte wende dich an die Verwaltung."); return; }
     const fsRow = (await supa.from("fahrschulen").select("aktiv,name").eq("id", S.fsId).maybeSingle()).data;
     if (fsRow && fsRow.aktiv === false) {
       zeigeHinweis("Fahrschule deaktiviert", `${fsRow.name || "Diese Fahrschule"} ist aktuell deaktiviert. Bitte wende dich an die Fahrschul-Leitung.`);
