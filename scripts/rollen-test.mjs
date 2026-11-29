@@ -325,11 +325,11 @@ for (const R of ROLLEN) {
       }, R.eigen));
     }
     // K3 (22.11.2026): Menüpunkt „Buchungs-QR fürs Auto“ nur mit eigenem Buchungslink und nur in der eigenen Ansicht
-    // R27 (W34, 🗣 Serband 29.11.2026): Prüfungsseite hat den grünen Plus-Knopf wie Schüler/Kalender, er öffnet „Prüfungstermin“
+    // R29 (W34, 🗣 Serband 29.11.2026): Prüfungsseite hat den grünen Plus-Knopf wie Schüler/Kalender, er öffnet „Prüfungstermin“
     await maskeWeg();
     await page.evaluate(() => { try { closeSheet(); } catch (e) {} window._pruefTab = "termine"; tabGo("pruefungen"); }); await warte(page, 400);
     const pfWait = await page.evaluate(() => { window._pruefTab = "wait"; routePruefungen(); const sichtbar = getComputedStyle(document.getElementById("fab")).display !== "none"; window._pruefTab = "termine"; routePruefungen(); return sichtbar; });
-    await pruefe("R27", `${P} Prüfungsseite, Reiter „Wartet auf Theorie“: kein Plus-Knopf (dort „+ Schüler“)`, () => (pfWait ? "Plus-Knopf sichtbar" : null));
+    await pruefe("R29", `${P} Prüfungsseite, Reiter „Wartet auf Theorie“: kein Plus-Knopf (dort „+ Schüler“)`, () => (pfWait ? "Plus-Knopf sichtbar" : null));
     const pf = await page.evaluate(() => {
       const b = document.getElementById("fab"); if (!b || getComputedStyle(b).display === "none") return { fehler: "kein Plus-Knopf" };
       const r = b.getBoundingClientRect();
@@ -341,7 +341,7 @@ for (const R of ROLLEN) {
       try { closeSheet(); } catch (e) {}
       return ok ? { h: Math.round(r.height), aria: b.getAttribute("aria-label") } : { fehler: "öffnet „" + t + "“" };
     });
-    await pruefe("R27", `${P} Prüfungsseite: grüner Plus-Knopf frei, öffnet „Prüfungstermin“ oder „Neuer Prüfungstag“`, () => (pf.fehler || (pf.h < 43.5 ? `nur ${pf.h} px hoch` : !/^Neuer Prüfungs(termin|tag)$/.test(pf.aria || "") ? "Beschriftung " + pf.aria : null)));
+    await pruefe("R29", `${P} Prüfungsseite: grüner Plus-Knopf frei, öffnet „Prüfungstermin“ oder „Neuer Prüfungstag“`, () => (pf.fehler || (pf.h < 43.5 ? `nur ${pf.h} px hoch` : !/^Neuer Prüfungs(termin|tag)$/.test(pf.aria || "") ? "Beschriftung " + pf.aria : null)));
     await page.evaluate(() => { try { routeDashboard(); } catch (e) {} }); await warte(page, 200);
     // (Fahrlehrer, fahrende Leitung, Super-Admin); Leitung ohne Fahren und Büro haben ihn nie.
     await maskeWeg();
