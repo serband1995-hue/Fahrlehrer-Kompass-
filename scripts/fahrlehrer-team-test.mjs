@@ -649,8 +649,19 @@ if (!process.env.W18_NUR || /A/.test(process.env.W18_NUR)) {
     // Die Fahrlehrer-Filterung im Schüler-Überblick merkt sich einen Fahrlehrer-NAMEN im Gerät (schueler-ueberblick.js SORT_KEY). Hier wird so ein Wert
     // eines Kollegen eingesetzt (die Attrappe kann den Überblick nicht liefern) – nach dem Abmelden darf er nicht bleiben.
     if (u.k === "anna") await page.evaluate(() => localStorage.setItem("kompass-su-sort-v1", JSON.stringify({ sort: "fahrlehrer", fl: "Carl Muster" })));
-    await pruefe("A12", `[${u.name.slice(0, 22)}] Abmelden (Menü unten): Sicherung klappt (keine „nicht gesichert“-Frage), Anmeldemaske kommt`, async () => {
-      const dl = await abmelden(page).then((d) => d.filter((x) => !/^Wirklich abmelden\?/.test(x))); return dl.length ? "unerwartete Rückfrage (Sicherung gescheitert?): " + dl.join(" | ") : null;
+    // W31 (Richter 2): ein wartender Akademie-Auftrag dieses Kontos (die Attrappe antwortet 200 ohne ok = „später nochmal“)
+    // darf beim Abmelden nicht still verschwinden, auch wenn die Sicherung klappt.
+    const mitAuftrag = u.k === "anna";
+    if (mitAuftrag) await page.evaluate(async () => {
+      const r = await getSupa().auth.getSession(); const konto = r.data.session.user.id;
+      localStorage.setItem("fk_lernschleife_v1", JSON.stringify({ offen: [{ schluessel: "kmp-test-abmelden-01", konto, inhalt: { kompass_schueler_id: "s-test", grund: "abstand", video_id: "v1" }, erstellt: Date.now(), versuche: 0, naechster: 0 }], ergebnisse: [] }));
+    });
+    await pruefe("A12", `[${u.name.slice(0, 22)}] Abmelden (Menü unten): Sicherung klappt (keine „nicht gesichert“-Frage), Anmeldemaske kommt` + (mitAuftrag ? "; wartender Akademie-Auftrag: eigene Rückfrage" : ""), async () => {
+      const alle = await abmelden(page).then((d) => d.filter((x) => !/^Wirklich abmelden\?/.test(x)));
+      const akad = alle.filter((x) => /Aufträge an die Akademie/.test(x)), dl = alle.filter((x) => !/Aufträge an die Akademie/.test(x));
+      if (mitAuftrag && akad.length !== 1) return "keine Rückfrage zum wartenden Akademie-Auftrag";
+      if (!mitAuftrag && akad.length) return "Akademie-Rückfrage ohne wartenden Auftrag";
+      return dl.length ? "unerwartete Rückfrage (Sicherung gescheitert?): " + dl.join(" | ") : null;
     });
     await pruefe("R0", `[${u.name.slice(0, 22)}] nach dem Abmelden: nichts von diesem Konto mehr auf dem Gerät (Speicher, IndexedDB, Cache, Seite)`, async () => {
       const dump = await geraeteDump(page); return reste(dump, fl2(u));

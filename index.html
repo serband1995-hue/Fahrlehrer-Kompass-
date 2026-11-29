@@ -2109,6 +2109,7 @@ body:has(#view .fahrmodus) .sync-btn{--sync-gelb:#e0a73e;--sync-gruen:#4caf72;--
 <script src="kompass-fehler.js"></script>
 <script src="kompass-sync.js"></script>
 <script src="neuigkeiten.js"></script>
+<script src="lernschleife.js" defer></script><!-- W31: Lernschleife-Kern ohne Oberfläche, schickt nur liegengebliebene Aufträge nach -->
 <script src="startseite.js"></script>
 <script src="lernszenen.js" defer></script>
 <script src="lernszenen-stadt.js" defer></script>
@@ -4405,7 +4406,7 @@ function _lokalerDatenEigentuemer() {
 // Entfernt alle personenbezogenen App-Daten vom Gerät (nicht die App-Version und Geräte-Einstellungen).
 function _lokaleNutzerdatenLoeschen() {
   ["serband-app-v1", "serband-sync-stamp", "serband-restore-stamp", "serband-session-cache", "serband-backup-stamp",
-   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", OWNER_KEY].forEach(k => {
+   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", OWNER_KEY].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
@@ -4418,7 +4419,8 @@ function _lokaleNutzerdatenLoeschen() {
 // Hat das Gerät überhaupt eigene Einträge, die beim Abmelden verloren gehen könnten?
 function _lokaleDatenVorhanden() {
   const d = _persoenlicheDaten() || {};
-  return !!((d.students || []).length || (d.lessons || []).length || (d.exams || []).length);
+  return !!((d.students || []).length || (d.lessons || []).length || (d.exams || []).length
+    || (window.Lernschleife && Lernschleife.offeneVorhanden && Lernschleife.offeneVorhanden())); // W31: noch nicht angekommene Akademie-Aufträge
 }
 /* Die von supabase-js lokal gespeicherte Sitzung (ohne Netz lesbar). Sie besteht nur, solange sich auf
    diesem Gerät niemand abgemeldet hat - daran hängt der Offline-Zugang, nie an einem eingetippten Passwort. */
@@ -6099,6 +6101,11 @@ async function doLogout(opts) {
   // die nächste Person nichts davon sieht - klappt das Sichern nicht, wird vorher gewarnt.
   let gesichert = false;
   if (!opts.gesperrt) { try { gesichert = await pushToCloud(); } catch (e) {} }
+  // W31: noch nicht angekommene Akademie-Aufträge zuerst nachschicken; warten sie danach noch, auch bei geglückter Sicherung fragen
+  // (sie liegen nur auf diesem Gerät und gehen beim Abmelden verloren). Ohne Sicherung fragt die Warnung darunter (zählt sie mit).
+  let akademieOffen = false;
+  if (!opts.gesperrt && window.Lernschleife && Lernschleife.vorAbmelden) { try { akademieOffen = await Lernschleife.vorAbmelden(4000); } catch (e) {} }
+  if (gesichert && akademieOffen && !confirm("Es warten noch Aufträge an die Akademie (keine Verbindung?).\n\nBeim Abmelden gehen sie verloren. Trotzdem abmelden?")) return false;
   if (!gesichert && _lokaleDatenVorhanden()) {
     const frage = opts.gesperrt
       ? "Abmelden löscht alle Daten dieses Kontos von diesem Gerät. Änderungen, die noch nicht in der Cloud gesichert sind, gehen dabei verloren.\n\nWirklich abmelden?"
@@ -8336,7 +8343,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.28.3";
+const APP_VERSION="2026.11.29.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.

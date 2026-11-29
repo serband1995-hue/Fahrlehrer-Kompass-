@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.29.1", datum: "2026-11-29", kurz: "Vorbereitet: Video-Aufträge an die Akademie.",
+    punkte: ["Im Hintergrund vorbereitet: Bald kannst du deinen Schülern ein Video aus der Fahr-Akademie als Auftrag geben, mit Grund und Frist bis zur nächsten Fahrstunde.",
+             "Ist das Netz weg, merkt sich die App den Auftrag und schickt ihn später von selbst. Er kommt nur einmal an.",
+             "Zu sehen ist davon noch nichts, im Büro ändert sich nichts. Die Knöpfe in der App kommen mit dem neuen Aussehen."] },
   { version: "2026.11.28.3", datum: "2026-11-28", kurz: "Schülerdatei: ruhiger, Wichtiges steht oben.",
     punkte: ["In der Schülerdatei steht oben nur noch das Wichtigste: Stand, nächster Fokus, letzte und nächste Fahrstunde.",
              "„Stand teilen“, „WhatsApp“ und „Vortest buchen“ sind jetzt drei kleine Knöpfe in einer Reihe.",
