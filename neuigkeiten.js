@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.30.3", datum: "2026-11-30", kurz: "Prüfung planen: Hinweis, wenn du zur Zeit schon fährst.",
+    punkte: ["Teilst du eine Prüfung ein, verschiebst oder tauschst sie, kommt jetzt dieselbe Frage wie bei Fahrstunden, wenn du (oder der Schüler) zu der Zeit schon einen Termin hast. Ist alles frei, kommt keine Frage.",
+             "Im Büro gilt das auch beim Ziehen auf ein anderes Fenster und beim Wechsel des Fahrlehrers.",
+             "Gedruckte Akte und Ausbildungsplan: die Anschrift steht jetzt in zwei Zeilen, „Straße“ und „PLZ und Ort“.",
+             "Büro: Werden nur die neuesten Einträge geladen, steht das jetzt sichtbar oben bei „Stand“ (gelber Punkt). Auch bei den Verschiebungen und den geteilten Tafelbildern steht dabei, wenn nicht alles gezeigt wird.",
+             "Verkehrs-Szenen im flachen Querformat: Das Auto bleibt unter dem Erklärkasten sichtbar."] },
   { version: "2026.11.29.3", datum: "2026-11-29", kurz: "Prüfungen: neu anlegen über den grünen Plus-Knopf.",
     punkte: ["Auf der Seite „Prüfungen“ ist unten rechts jetzt der grüne Plus-Knopf, wie bei Schülern und Kalender.",
              "Ein Tipp öffnet gleich das Fenster für einen neuen Prüfungstermin (oder Prüfungstag).",

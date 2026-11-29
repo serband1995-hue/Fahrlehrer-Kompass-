@@ -58,7 +58,7 @@
   }
   // Ein Text ohne Fehler-Anfang darf nur ersetzt werden, wenn er nicht deutsch ist (sonst träfe z. B. ein Schülername ein Muster)
   var FEHLER_ANFANG = /fehler|nicht|fehlgeschlagen|konnte|kein|abgelehnt|problem|abgebrochen|ging|geht|unmöglich|möglich/i;
-  var DEUTSCH = /[äöüßÄÖÜ]|\b(der|die|das|den|dem|nicht|und|ist|wurde|wird|gespeichert|bitte|kein|keine|schon|noch|mit|für|von|zum|zur|auf|im|bei|ein|eine|gesendet|verschickt|gebucht|verkauft|eingetragen|angelegt|gespeichert|erledigt|vermerkt|zurückgenommen)\b/i;
+  var DEUTSCH = /[äöüßÄÖÜ]|\b(der|die|das|den|dem|nicht|und|ist|wurde|wird|gespeichert|bitte|kein|keine|schon|noch|mit|für|von|zum|zur|auf|im|bei|ein|eine|gesendet|verschickt|gebucht|verkauft|eingetragen|angelegt|gespeichert|erledigt|vermerkt|zurückgenommen|erstellt|entfernt|storniert|zugeordnet)\b/i;
   function original(was) { try { if (typeof console !== "undefined") console.warn("[Kompass] Fehler im Original:", was); } catch (e) {} }
 
   // Ein Fehler (Objekt oder Text) → deutscher Satz

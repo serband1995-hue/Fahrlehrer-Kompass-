@@ -165,11 +165,30 @@
     return { ok, fehler };
   }
 
+  // W36: Zeit einer Prüfung für die Überschneidungs-Frage {datum, von, bis}, genau wie der Kalender-Spiegel des Servers
+  // (pt_kalender_spiegel: ab Fenster-Beginn bzw. Uhrzeit 55 Min, Lkw oder zwei Fenster 85 Min)
+  function zeitraum(tag, fenster, anzahl, datum, von, klasse) {
+    const v = tag && fenster != null ? fensterVon(tag, fenster) : hm(von) || "09:00";
+    const lang = Number(anzahl) === 2 || istLkwKlasse(klasse) ? 85 : FENSTER_MIN;
+    return { datum: tag && fenster != null ? tag.datum : datum, von: v, bis: min2hm(hm2min(v) + lang) };
+  }
+  // W36: Vorschau für „Mehrere einteilen“: dieselbe Reihenfolge wie mehrereEinplanen, ohne zu speichern. [{sid, fenster, anzahl}]
+  function planVorschau(tag, termine, schueler) {
+    const liste = (termine || []).slice(), out = [];
+    for (const s of schueler || []) {
+      const anzahl = fensterAnzahlFuer(s.klasse), frei = freieFenster(tag, liste, anzahl);
+      if (!frei.length) continue;
+      out.push({ sid: s.id, fenster: frei[0], anzahl });
+      liste.push({ id: "_v" + out.length, fenster: frei[0], fenster_anzahl: anzahl, status: "geplant" });
+    }
+    return out;
+  }
+
   const PT = {
     FENSTER_MIN, FENSTER_ZAHL, START,
     hm2min, min2hm, hm, istLkwKlasse, istFensterKlasse, nurFreieUhrzeit, fensterAnzahlFuer, dauerFuer,
     tagStart, tagZahl, fensterVon, fensterBis, fensterListe, belegung, passt, tauschPasst, startOk, startMax, freieFenster, zaehle, zaehlText, statusInfo, STATUS, fehlerText,
-    ladeBelegung, tagAnlegen, tagAendern, tagLoeschen, einplanen, aendern, verschieben, fahrlehrerAendern, ergebnis, absagen, tauschen, mehrereEinplanen,
+    zeitraum, planVorschau, ladeBelegung, tagAnlegen, tagAendern, tagLoeschen, einplanen, aendern, verschieben, fahrlehrerAendern, ergebnis, absagen, tauschen, mehrereEinplanen,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = PT;
   root.PT = PT;
