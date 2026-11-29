@@ -50,6 +50,7 @@ function mockSupa() {
 async function oeffneApp({ w = 360, h = 780, mitFahrschule = true, neu = true } = {}, ctxAlt) {
   const ctx = ctxAlt || await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage();
+  await page.addInitScript(() => { try { localStorage.setItem("serband-akte-klapp", JSON.stringify({ ausbildung: 1, empfehlungen: 1, daten: 1 })); } catch (e) {} }); // W32: Klappbereiche der Akte offen
   const jsFehler = [];
   page.on("pageerror", (e) => jsFehler.push(e.message));
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
