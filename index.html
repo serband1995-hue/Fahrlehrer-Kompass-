@@ -16329,7 +16329,7 @@ function _ptTageHTML(){
   let h=`<div class="blk-h">Prüfungstage</div>`;
   if(_pt.fehler)h+=`<p class="muted-p" style="font-size:12.5px;margin:-4px 0 8px;">${esc(_pt.fehler)} Angezeigt ist der Stand von vorhin.</p>`;
   if(_ptTausch)h+=`<div class="pt-tausch"><span>Tauschen: tippe die zweite Prüfung oder ein freies Fenster an.</span><button class="mini-btn ghost" id="ptTauschAus">Abbrechen</button></div>`;
-  if(!tage.length)h+=`<p class="muted-p">Noch kein Prüfungstag. Oben „+ Prüfungstag“ antippen.</p>`;
+  if(!tage.length)h+=`<p class="muted-p">Noch kein Prüfungstag. Unten rechts auf das grüne Plus tippen.</p>`;
   tage.forEach(tag=>{
     const termine=_ptTagTermine(tag), offen=!!_ptOffen[tag.id], frei=PT.zaehle(tag,termine).frei;
     h+=`<div class="pt-tag${offen?" offen":""}"><button class="pt-kopf" data-ptday="${esc(tag.id)}" aria-expanded="${offen}"><span class="pt-k-t">${_ptTagTitel(tag)}</span><span class="pt-k-z">${esc(PT.zaehlText(tag,termine))}</span><span class="pt-pf">›</span></button>`;
