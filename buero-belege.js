@@ -34,7 +34,7 @@ async function belegeLaden(erzwingen) {
   if (!belegDarf() || !S.fsId) return;
   if (!erzwingen && S.belege && S.belegeFs === S.fsId && Date.now() - (S.belegeAm || 0) < 60000) return; // höchstens 1 Minute alt (zweiter Büro-PC)
   const fs = S.fsId;
-  const res = await supa.from("zahlungsbelege").select("*").eq("fahrschule_id", fs).order("nummer", { ascending: false }).limit(1000);
+  const res = await alleSeiten(() => supa.from("zahlungsbelege").select("*").eq("fahrschule_id", fs).order("nummer", { ascending: false }).order("id")); // W33: alle Belege (vorher still höchstens 1000)
   if (S.fsId !== fs) return; // inzwischen andere Fahrschule (Super-Admin)
   if (res.error) {
     S.belegeFehlt = belegFehltTabelle(res.error);

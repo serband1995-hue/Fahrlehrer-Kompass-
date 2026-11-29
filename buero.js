@@ -82,6 +82,7 @@ function zahlDE(n, stellen = 0) { return Number(n || 0).toLocaleString("de-DE", 
 function euro(n) { return Number(n || 0).toLocaleString("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }); }
 let _toastTimer = null;
 function toast(text, fehler = false) {
+  if (window.KMELD) text = KMELD.inText(text); // W33: englische Server-Fehler als einfacher deutscher Satz (Original in der Konsole)
   const t = $("toast");
   t.textContent = text;
   t.classList.toggle("fehler", !!fehler);
@@ -120,6 +121,7 @@ function undoAblaufen(ev) {
   if (u.nachAblauf) { try { const r = u.nachAblauf(keepalive); if (r && r.catch) r.catch(() => {}); } catch (e) { /* Zusatz, die Änderung selbst ist gespeichert */ } }
 }
 function toastUndo(text, rueckgaengig, optionen) {
+  if (window.KMELD) text = KMELD.inText(text); // W33
   const o = optionen || {};
   undoAblaufen(); // ein früherer Hinweis ist damit endgültig
   if (typeof zmKarteZu === "function") zmKarteZu(); // W15c: die Karte „Zahlungsaufforderung senden“ steht am selben Ort, nie übereinander
@@ -607,7 +609,7 @@ function dbFehlerText(err) {
   const m = (err && err.message) || "";
   if (/zahlung_gesperrt/.test(m) && /column|schema cache|does not exist|Could not find/i.test(m)) return "Datenbank noch nicht bereit (Zahlungssperre). Bitte später noch einmal versuchen.";
   if (/Zahlung ausstehend/.test(m)) return ZAHLUNG_MELDUNG;
-  return m;
+  return window.KMELD ? KMELD.text(err) : m; // W33: englische Server-Texte als einfacher deutscher Satz (Original in der Konsole)
 }
 function zahlungPill(s) {
   const z = zahlungSperre(s);
@@ -1253,7 +1255,8 @@ async function ladeProtokoll(tabelle, id) {
     const feld = p.tabelle === "schueler_eltern" ? ({ email: "E-Mail Eltern", mail_an: "Zahlungs-Mails an" }[p.feld] || p.feld) : (FELD_NAMEN[p.feld] || p.feld);
     return `<li>${esc(wann)} · ${esc(wer)}: ${esc(feld)} ${esc(wert(p.alt))} → ${esc(wert(p.neu))}</li>`;
   }).join("");
-  ziel.innerHTML = zeilen ? `<h3>Verlauf</h3><ul>${zeilen}</ul>` : `<p class="leise klein">Noch keine Änderungen protokolliert.</p>`;
+  const mehr = (res.data || []).length >= 20 ? `<p class="leise klein">Nur die letzten 20 Änderungen, ältere sind hier nicht gezeigt.</p>` : ""; // W33: sichtbar statt still
+  ziel.innerHTML = zeilen ? `<h3>Verlauf</h3><ul>${zeilen}</ul>${mehr}` : `<p class="leise klein">Noch keine Änderungen protokolliert.</p>`;
 }
 
 /* ---------- Prüfungstafel ---------- */
@@ -2566,7 +2569,7 @@ function bindeAkademieZugang(dlg, x) {
   // Meldungen stehen im Block selbst: das Fenster liegt über dem Toast der Seite
   const melde = (text, fehler) => {
     toast(text);
-    const m = dlg.querySelector("#akMeldung"); if (m) { m.textContent = text; m.hidden = false; m.classList.toggle("fehler", !!fehler); }
+    const m = dlg.querySelector("#akMeldung"); if (m) { m.textContent = window.KMELD ? KMELD.inText(text) : text; m.hidden = false; m.classList.toggle("fehler", !!fehler); }
     if (!fehler) { const alt = dlg.querySelector(".dialog-meldung"); if (alt) alt.remove(); } // alter Hinweis (z. B. Telefon fehlt) ist erledigt
   };
   knopf.addEventListener("click", () => {
@@ -4803,7 +4806,7 @@ async function konfGesehenSetzen(schluessel) {
   const res = await supa.from("fahrzeug_konflikt_gesehen").insert({ fahrschule_id: S.fsId, schluessel }).select("*");
   if (res.error && konfTabelleFehlt(res.error)) { S.konfGesehen = null; zeichne(); return; }
   if (res.error && res.error.code === "23505") { // schon von jemand anderem als gesehen markiert: frisch laden statt Fehler
-    const neu = await supa.from("fahrzeug_konflikt_gesehen").select("*").eq("fahrschule_id", S.fsId);
+    const neu = await alleSeiten(() => supa.from("fahrzeug_konflikt_gesehen").select("*").eq("fahrschule_id", S.fsId).order("gesehen_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX); // W33
     if (!neu.error && Array.isArray(neu.data)) S.konfGesehen = neu.data;
     zeichne(); toast("Schon als gesehen markiert"); return;
   }
@@ -5083,16 +5086,32 @@ function frageDrei(titel, text, jaText, neinText, abbrechenText) {
 
 /* ---------- Daten ---------- */
 // Supabase liefert höchstens 1000 Zeilen je Abfrage: seitenweise laden, damit nie still etwas fehlt
-async function alleSeiten(abfrage, seite = 1000) {
+// W33 (P1.5): max = gewollte Obergrenze (die neuesten max Zeilen). Wird sie erreicht, steht mehr: true im Ergebnis –
+// dann sagt die Seite sichtbar „es gibt mehr“ (gekapptHinweis), statt still abzuschneiden.
+async function alleSeiten(abfrage, seite = 1000, max = 50000) {
   const alle = [];
-  for (let von = 0; von < 50000; von += seite) {
-    const res = await abfrage().range(von, von + seite - 1);
+  let voll = false;
+  for (let von = 0; von < max; von += seite) {
+    const n = Math.min(seite, max - von);
+    const res = await abfrage().range(von, von + n - 1);
     if (res.error) return res;
     alle.push(...(res.data || []));
-    if (!res.data || res.data.length < seite) break;
+    voll = !!res.data && res.data.length >= n;
+    if (!voll) break;
   }
-  return { data: alle, error: null };
+  return { data: alle, error: null, mehr: voll && alle.length >= max };
 }
+// W33 (P1.5): Listen, die nur bis zu einer Obergrenze geladen werden. Einmal je Sitzung sichtbar melden, dazu im Stand-Hinweis.
+const GEKAPPT_NAMEN = { notizen: "Notizen", aufgaben: "Aufgaben", zahlungsMails: "Zahlungsmails", konfGesehen: "gesehene Fahrzeug-Überschneidungen", erinnerungsMails: "Erinnerungsmails" };
+function gekapptHinweis(ergebnisse) {
+  const namen = Object.keys(ergebnisse).filter((k) => ergebnisse[k] && ergebnisse[k].mehr).map((k) => GEKAPPT_NAMEN[k] || k);
+  S.gekappt = namen;
+  if (!namen.length) return "";
+  const text = "Sehr viele Einträge: Bei " + namen.join(", ") + " sind nur die neuesten " + GEKAPPT_MAX.toLocaleString("de-DE") + " geladen, ältere fehlen hier.";
+  if (!S.gekapptGemeldet) { S.gekapptGemeldet = true; console.warn("[Kompass] Obergrenze erreicht:", namen.join(", ")); toast(text); }
+  return text;
+}
+const GEKAPPT_MAX = 5000;
 async function ladeDaten() {
   const nr = ++S.ladeNr;
   const fsId = S.fsId;
@@ -5104,30 +5123,32 @@ async function ladeDaten() {
       supa.from("fahrschulen").select("*").eq("id", fsId).single(),
       // Fahrlehrer: auch die Leitung, die selbst fährt (faehrt_selbst), nicht die reine Leitung
       supa.from("profiles").select("*").eq("fahrschule_id", fsId).in("rolle", ["fahrlehrer", "super_admin", "fahrschule_admin"]).order("name"),
-      supa.from("schueler").select("*").eq("fahrschule_id", fsId).neq("status", "geloescht").order("name"),
+      alleSeiten(() => supa.from("schueler").select("*").eq("fahrschule_id", fsId).neq("status", "geloescht").order("name").order("id")),   // W33: seitenweise (sonst still höchstens 1000 Schüler)
       alleSeiten(() => supa.from("kalender_termine").select("*").eq("fahrschule_id", fsId).eq("geloescht", false).gte("datum", KR.addDaysISO(KR.todayISO(), -DATEN_TAGE)).order("datum").order("id")),
       // seitenweise (sonst schneidet die Datenbank bei 1000 Zeilen still ab – Durchfallgründe/Statistik würden fehlen)
       alleSeiten(() => supa.from("kalender_pruefungen").select("*").eq("fahrschule_id", fsId).eq("geloescht", false).order("id")),
       supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fsId).eq("aktiv", true).order("erstellt_am"),
       supa.from("fahrschule_pakete").select("*").eq("fahrschule_id", fsId),
-      supa.from("pruefungstermine").select("*").eq("fahrschule_id", fsId).gte("datum", KR.addDaysISO(KR.todayISO(), -DATEN_TAGE)).order("datum").order("von"),
-      supa.from("fc_abgaben").select("*").eq("fahrschule_id", fsId).gte("zeitraum_von", KR.addDaysISO(KR.todayISO(), -200)).order("bestaetigt_am", { ascending: false }),
-      supa.from("fahrschule_empfehlungen").select("*").eq("fahrschule_id", fsId).order("erstellt_am", { ascending: false }).limit(1000),
-      supa.from("provisionen").select("*").eq("fahrschule_id", fsId).order("erstellt_am", { ascending: false }).limit(2000),
+      alleSeiten(() => supa.from("pruefungstermine").select("*").eq("fahrschule_id", fsId).gte("datum", KR.addDaysISO(KR.todayISO(), -DATEN_TAGE)).order("datum").order("von").order("id")),
+      alleSeiten(() => supa.from("fc_abgaben").select("*").eq("fahrschule_id", fsId).gte("zeitraum_von", KR.addDaysISO(KR.todayISO(), -200)).order("bestaetigt_am", { ascending: false }).order("id")),
+      // W33: Verkäufe und Provisionen vollständig (Summen und Lohn rechnen damit; .limit(2000) wurde still bei 1000 abgeschnitten)
+      alleSeiten(() => supa.from("fahrschule_empfehlungen").select("*").eq("fahrschule_id", fsId).order("erstellt_am", { ascending: false }).order("id")),
+      alleSeiten(() => supa.from("provisionen").select("*").eq("fahrschule_id", fsId).order("erstellt_am", { ascending: false }).order("id")),
       supa.from("profiles").select("*").eq("fahrschule_id", fsId).order("name"),
-      supa.from("schueler_notizen").select("*").eq("fahrschule_id", fsId).order("erstellt_am", { ascending: false }).limit(2000),
-      supa.from("schueler_notiz_gelesen").select("*").limit(5000),
-      supa.from("schueler_aufgaben").select("*").eq("fahrschule_id", fsId).order("erstellt_am", { ascending: false }).limit(3000),
+      alleSeiten(() => supa.from("schueler_notizen").select("*").eq("fahrschule_id", fsId).order("erstellt_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX),
+      // W33: Gelesen-Marken vollständig – fehlt eine, erscheint eine alte Notiz wieder als ungelesen
+      alleSeiten(() => supa.from("schueler_notiz_gelesen").select("*").order("notiz_id").order("fahrlehrer_id")),
+      alleSeiten(() => supa.from("schueler_aufgaben").select("*").eq("fahrschule_id", fsId).order("erstellt_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX),
       supa.from("buero_personen").select("id,name,telefon,hat_pin,pin_neu_noetig,pin_frei_bis,darf_verwalten,aktiv,gesperrt_bis").eq("fahrschule_id", fsId).order("name"),
       alleSeiten(() => supa.from("theorie_teilnahme").select("id,schueler_id,lektion,datum,bearbeiter").eq("fahrschule_id", fsId).is("entfernt_am", null).order("datum").order("id")).catch(() => null),
       supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fsId).eq("aktiv", false).order("erstellt_am"),
       supa.from("fahrschule_preise").select("*").eq("fahrschule_id", fsId).order("gueltig_ab").order("angelegt_am"),   // K9; fehlt die Tabelle → null
       supa.from("fahrschule_zahlungsdaten").select("*").eq("fahrschule_id", fsId).maybeSingle(),   // Werkstatt 11 (Zahlungsmail); fehlt die Tabelle → Abschnitt „noch nicht eingerichtet“
-      supa.from("zahlungs_mails").select("*").eq("fahrschule_id", fsId).order("angelegt_am", { ascending: false }).limit(2000),
-      supa.from("fahrzeug_konflikt_gesehen").select("*").eq("fahrschule_id", fsId).order("gesehen_am", { ascending: false }).limit(2000),   // K18; fehlt die Tabelle → null, kein „Gesehen“-Knopf
+      alleSeiten(() => supa.from("zahlungs_mails").select("*").eq("fahrschule_id", fsId).order("angelegt_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX),
+      alleSeiten(() => supa.from("fahrzeug_konflikt_gesehen").select("*").eq("fahrschule_id", fsId).order("gesehen_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX),   // K18; fehlt die Tabelle → null, kein „Gesehen“-Knopf
       alleSeiten(() => supa.from("schueler_pakete").select("*").eq("fahrschule_id", fsId).is("storniert_am", null).order("id")),   // Werkstatt 13: aktive verkaufte Pakete; fehlt die Tabelle → null
-      supa.from("schueler_eltern").select("*").eq("fahrschule_id", fsId),   // W14 Eltern-Mail; fehlt die Tabelle → kein Eltern-Feld
-      supa.from("erinnerungs_mails").select("*").eq("fahrschule_id", fsId).order("angelegt_am", { ascending: false }).limit(2000),   // W15 S5; fehlt die Tabelle → keine Erinnerungs-Knöpfe
+      alleSeiten(() => supa.from("schueler_eltern").select("*").eq("fahrschule_id", fsId).order("schueler_id")),   // W14 Eltern-Mail; fehlt die Tabelle → kein Eltern-Feld
+      alleSeiten(() => supa.from("erinnerungs_mails").select("*").eq("fahrschule_id", fsId).order("angelegt_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX),   // W15 S5; fehlt die Tabelle → keine Erinnerungs-Knöpfe
       holeReaktRegel(fsId),   // W15: Regel der Reaktivierung (entfällt, Monate); fehlt die Funktion → alte Regel
       typeof ptLaden === "function" ? ptLaden(fsId) : null,   // W21: Prüfungstage (Fenster); null = Migration fehlt → alte Tafel
     ]);
@@ -5170,7 +5191,8 @@ async function ladeDaten() {
     $("schulName").title = S.fs ? S.fs.name : ""; // W16 Teil 3: Name kann gekürzt sein (Glocke daneben)
     S.ladeFehlerGemeldet = false; // W23: nach einem Fehler wieder melden
     setStatus("ok", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }));
-    $("status").title = "Daten von " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Wird alle 2 Minuten neu geladen.";
+    const gekappt = gekapptHinweis({ notizen, aufgaben, zahlungsMails, konfGesehen: konfGes, erinnerungsMails }); // W33: sichtbar statt still abgeschnitten
+    $("status").title = "Daten von " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Wird alle 2 Minuten neu geladen." + (gekappt ? " " + gekappt : "");
     zeichne();
     if (typeof bkPruefeSpalten === "function") bkPruefeSpalten(); // Werkstatt 13: alte Datenbank ohne Vorlagen erkennen
     pruefeSitzungNoch(); // alle 2 Minuten mit: PIN zurückgesetzt oder Person ausgetreten → neu anmelden
@@ -5337,7 +5359,7 @@ function zeichnePunkte() {
   $("pinPunkte").querySelectorAll("span").forEach((sp, i) => sp.classList.toggle("voll", i < PIN.eingabe.length));
 }
 function pinWackeln(text) {
-  $("pinFehler").textContent = text;
+  $("pinFehler").textContent = window.KMELD ? KMELD.inText(text) : text;
   const p = $("pinPunkte");
   p.classList.remove("wackeln"); void p.offsetWidth; p.classList.add("wackeln");
   PIN.eingabe = ""; zeichnePunkte();
@@ -5686,7 +5708,7 @@ function loginFehlerText(error) {
   if (/not confirmed/i.test(m)) return "Die E-Mail-Adresse ist noch nicht bestätigt. Bitte den Link in der E-Mail anklicken.";
   if (/rate limit|too many/i.test(m)) return "Zu viele Versuche. Bitte ein paar Minuten warten.";
   if (/fetch|network/i.test(m)) return "Keine Internetverbindung.";
-  return "Anmeldung fehlgeschlagen: " + m;
+  return "Anmeldung fehlgeschlagen: " + (window.KMELD ? KMELD.text(error) : m);
 }
 $("loginZeig").addEventListener("change", (e) => { $("loginPw").type = e.target.checked ? "text" : "password"; });
 $("loginForm").addEventListener("submit", async (e) => {
