@@ -56,7 +56,9 @@ async function nwLaden(sid) {
   const ids = alle.map((t) => t.id);
   let spur = [], spurFehlt = false;
   for (let i = 0; i < ids.length; i += 150) {
-    const r = await supa.from("aenderungsprotokoll").select("*").eq("tabelle", "kalender_termine").in("datensatz_id", ids.slice(i, i + 150)).order("geaendert_am", { ascending: false }).limit(500);
+    // W33: seitenweise – vorher höchstens 500 Änderungen je 150 Termine, der Rest fehlte still im Nachweis
+    const teil = ids.slice(i, i + 150);
+    const r = await alleSeiten(() => supa.from("aenderungsprotokoll").select("*").eq("tabelle", "kalender_termine").in("datensatz_id", teil).order("geaendert_am", { ascending: false }).order("id"));
     if (r.error) { spurFehlt = true; break; }
     spur.push(...(r.data || []));
   }
@@ -198,7 +200,7 @@ async function nachweisDialog(sid) {
     d = await nwLaden(sid);
     nwAlle = d.aktiv || [];
     if (!ziel.isConnected) return;
-    if (d.fehler) { ziel.innerHTML = `<p class="fl-warnung">Fahrstunden konnten nicht geladen werden: ${esc(d.fehler)}</p>`; d = null; return; }
+    if (d.fehler) { ziel.innerHTML = `<p class="fl-warnung">Fahrstunden konnten nicht geladen werden: ${esc(window.KMELD ? KMELD.inText(d.fehler) : d.fehler)}</p>`; d = null; return; }
     const teil = !!dlg.querySelector("#nwTeil:checked");
     st = nwStand(x, d);
     ziel.innerHTML = nwUebersichtHTML(x, d, st);

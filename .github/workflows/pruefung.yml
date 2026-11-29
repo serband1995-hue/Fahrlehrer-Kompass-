@@ -40,6 +40,8 @@ jobs:
         run: node scripts/vorlagen-test.mjs
       - name: "W31 Lernschleife: Akademie-Brücke (Zuständigkeit, Auftrag, alter Tipp) und App-Kern (Warteschlange, Meldungen)"
         run: node --experimental-strip-types scripts/lernschleife-bruecke-test.mjs && node scripts/lernschleife-test.mjs
+      - name: "W33 Fehlermeldungen: englische Server-Texte werden zu einfachen deutschen Sätzen"
+        run: node scripts/meldung-test.mjs
       - name: Cache-Test (nur eigene Caches löschen)
         run: node scripts/cache-test.mjs
       - name: Zugang-Regeln (bearbeiten/löschen, Rechte)

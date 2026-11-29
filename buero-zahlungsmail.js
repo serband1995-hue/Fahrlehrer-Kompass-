@@ -319,7 +319,7 @@ function zmBinde(block, dlg, sid) {
   }));
   block.querySelectorAll("[data-zmart]").forEach((zeile) => {
     const art = zeile.dataset.zmart, schluessel = sid + "|" + art, melde = zeile.querySelector("[data-zmmeldung]");
-    const zeigeFehler = (t) => { melde.textContent = t; melde.hidden = !t; };
+    const zeigeFehler = (t) => { melde.textContent = t && window.KMELD ? KMELD.inText(t) : t; melde.hidden = !t; };
     const form = zeile.querySelector("[data-zmform]"), betragFeld = zeile.querySelector("[data-zmbetrag]"), wofuerFeld = zeile.querySelector("[data-zmwofuer]");
     const senden = zeile.querySelector("[data-zmsenden]");
     zeile.querySelector("[data-zmoeffne]").addEventListener("click", () => {
