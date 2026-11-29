@@ -93,8 +93,14 @@ async function starteApp(page, prof, { behalte = false, vorher = "" } = {}) {
         if (tab === "fahrschulen" && einzeln) return { data: { id: FS, name: "Fahrschule Muster", aktiv: true, konfiguration: {} }, error: null };
         if (tab === "profiles" && einzeln) return { data: Object.assign({ id: "u-ich", name: "Ich Muster", email: user.email, fahrschule_id: FS, aktiv: true, agb_akzeptiert_version: typeof AGB_VERSION !== "undefined" ? AGB_VERSION : "1.0" }, prof), error: null };
         if (tab === "profiles") return { data: [{ id: "u-ich", name: "Ich Muster", fahrschule_id: FS, aktiv: true, ...prof }, { id: "u-anna", name: "Anna Muster", rolle: "fahrlehrer", fahrschule_id: FS, aktiv: true }], error: null };
+        // W34: ein geteiltes Auto der Fahrschule (für R28)
+        if (tab === "fahrschule_fahrzeuge" && !einzeln) return { data: [{ id: "fz-q2", fahrschule_id: FS, name: "Q2 Muster", typ: "schalt", aktiv: true, fahrlehrer_ids: ["u-ich", "u-anna"] }], error: null };
         return { data: einzeln ? null : [], error: null, count: 0 };
       };
+      // W34: Kollegen und Belegung (fremder Termin mit Schülerfeldern, die die App NIE zeigen darf)
+      const heuteIso = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
+      const rpcAntwort = (name) => name === "fs_kollegen" ? [{ id: "u-anna", name: "Anna Muster", klassen: ["B"] }]
+        : name === "fs_fahrzeug_belegung" ? [{ id: "fremd-1", datum: heuteIso, von: "10:00", bis: "11:30", art: "fahrstunde", fahrzeug: "Q2 Muster", fahrlehrer_id: "u-anna", fahrlehrer_name: "Anna Muster", eigen: false, schueler_name: "GEHEIM Schüler", payload: { note: "GEHEIM" } }] : null;
       const baue = (tab) => {
         const st = { tab, art: "select", einzeln: false, werte: null };
         const q = new Proxy(function () {}, {
@@ -112,7 +118,7 @@ async function starteApp(page, prof, { behalte = false, vorher = "" } = {}) {
         return q;
       };
       const auth = { getUser: async () => ({ data: { user }, error: null }), getSession: async () => ({ data: { session: { user, access_token: "x" } }, error: null }), signOut: async () => ({ error: null }), updateUser: async () => ({ data: { user }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) };
-      const supa = { from: baue, rpc: async () => ({ data: null, error: null }), auth, functions: { invoke: async () => ({ data: {}, error: null }) }, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {} };
+      const supa = { from: baue, rpc: async (name) => ({ data: rpcAntwort(name), error: null }), auth, functions: { invoke: async () => ({ data: {}, error: null }) }, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {} };
       window.getSupa = () => supa;
       // Gerätespeicher gehört diesem Konto (wie nach einer echten Anmeldung), sonst startet die App zum Schutz neu
       try { const ks = localStorage.getItem("kompass-startseite"); localStorage.clear(); if (behalte && ks) localStorage.setItem("kompass-startseite", ks); localStorage.setItem(OWNER_KEY, user.id); } catch (e) {}
@@ -325,6 +331,34 @@ for (const R of ROLLEN) {
       }, R.eigen));
     }
     // K3 (22.11.2026): Menüpunkt „Buchungs-QR fürs Auto“ nur mit eigenem Buchungslink und nur in der eigenen Ansicht
+    // R30 (W34, 🗣 Serband 29.11.2026): Kalender-Filter mit allen Autos und Fahrlehrern; fremde Termine nur Zeit/Auto/Fahrlehrer
+    await maskeWeg();
+    const w34 = await page.evaluate(async () => {
+      try { closeSheet(); } catch (e) {}
+      const f = [];
+      if (_fsAgg) {
+        routeKalender(); await new Promise((k) => setTimeout(k, 400));
+        const fz = [...document.querySelectorAll("[data-fsfz]")].map((x) => x.dataset.fsfz), fl = [...document.querySelectorAll("[data-fslehrer]")].length;
+        if (!fz.includes("Q2 Muster")) f.push("Gesamtansicht: Auto fehlt im Filter (" + fz.join("/") + ")");
+        if (fl < 1) f.push("Gesamtansicht: keine Fahrlehrer im Filter");
+        try { _fsFilterWeg(); } catch (e) {}
+        return f;
+      }
+      _calFzFilter = null; _calLehrerFilter = null; routeKalender("tag", todayISO()); openCalFilterSheet(); await new Promise((k) => setTimeout(k, 700));
+      const fz = [...document.querySelectorAll("[data-fzf]")].map((x) => x.dataset.fzf), fl = [...document.querySelectorAll("[data-flf]")].map((x) => x.textContent.trim());
+      if (!fz.includes("Q2 Muster")) f.push("Auto der Fahrschule fehlt im Filter (" + fz.join("/") + ")");
+      if (!fl.includes("Anna Muster")) f.push("Kollegin fehlt im Filter (" + fl.join("/") + ")");
+      try { closeSheet(); } catch (e) {}
+      _calFzFilter = "Q2 Muster"; routeKalender("tag", todayISO()); await new Promise((k) => setTimeout(k, 900));
+      const fremd = [...document.querySelectorAll(".cw-fremd,.ct-fremd")];
+      if (!fremd.length) f.push("fremder Termin mit dem Auto nicht zu sehen");
+      if (/GEHEIM/.test(document.body.innerText)) f.push("Schülerdaten eines fremden Termins sichtbar");
+      if ((DB.lessons || []).some((l) => l.id === "fremd-1" || /GEHEIM/.test(JSON.stringify(l)))) f.push("fremder Termin in den eigenen Daten");
+      _calFzFilter = null; _calLehrerFilter = null;
+      return f;
+    });
+    await pruefe("R30", `${P} Kalender: alle Autos + Fahrlehrer im Filter, fremde Termine ohne Schülerdaten, nicht in eigenen Daten`, () => (w34.length ? w34.join("; ") : null));
+    await page.evaluate(() => { try { routeDashboard(); } catch (e) {} }); await warte(page, 200);
     // (Fahrlehrer, fahrende Leitung, Super-Admin); Leitung ohne Fahren und Büro haben ihn nie.
     await maskeWeg();
     const bq = await page.evaluate(() => {
