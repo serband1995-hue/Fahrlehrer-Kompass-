@@ -170,7 +170,7 @@
   function zeitraum(tag, fenster, anzahl, datum, von, klasse) {
     const v = tag && fenster != null ? fensterVon(tag, fenster) : hm(von) || "09:00";
     const lang = Number(anzahl) === 2 || istLkwKlasse(klasse) ? 85 : FENSTER_MIN;
-    return { datum: tag && fenster != null ? tag.datum : datum, von: v, bis: min2hm(hm2min(v) + lang) };
+    return { datum: tag && fenster != null ? tag.datum : datum, von: v, bis: min2hm(Math.min(hm2min(v) + lang, 23 * 60 + 59)) };   // wie der Server: spätestens 23:59
   }
   // W36: Vorschau für „Mehrere einteilen“: dieselbe Reihenfolge wie mehrereEinplanen, ohne zu speichern. [{sid, fenster, anzahl}]
   function planVorschau(tag, termine, schueler) {

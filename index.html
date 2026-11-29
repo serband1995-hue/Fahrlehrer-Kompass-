@@ -16315,7 +16315,7 @@ function _ptKfFrage(pr){
   const ids=new Set(liste.map(p=>p.id).filter(Boolean)), kts=new Set(liste.map(p=>p.kt).filter(Boolean)), sids=new Set(liste.map(p=>p.sid));
   const eigen=l=>(l.art==="pruefung"&&sids.has(l.sid))||(_ptIstSpiegel(l)&&(kts.has(l.id)||ids.has(l.pruefungstermin_id)||ids.has((l.payload||{}).pruefungstermin_id))); // wie im Büro
   const alle=(DB.lessons||[]).filter(l=>!eigen(l)).map(_kfAusLesson), out=[], schon=new Set();
-  liste.forEach((p,i)=>{ const n=_kfAusLesson({id:"_ptneu"+i,date:p.datum,von:p.von,bis:p.bis,art:"pruefung",sid:p.sid,_fahrlehrerId:p.fahrlehrer||null}); if(_fsAgg&&!n.fahrlehrer)n.fahrlehrer=_kfLehrerNeu();
+  liste.forEach((p,i)=>{ const n=_kfAusLesson({id:"_ptneu"+i,date:p.datum,von:p.von,bis:p.bis,art:"pruefung",sid:p.sid,_fahrlehrerId:p.fahrlehrer||null}); if(_fsAgg&&!n.fahrlehrer&&p.fahrlehrer===undefined)n.fahrlehrer=_kfLehrerNeu(); // Prüfung ohne Fahrlehrer (null) bleibt ohne
     KR.terminKonflikte(n,alle).forEach(k=>{ const key=k.t.id+"|"+n.datum; if(schon.has(key))return; schon.add(key); k.datumNeu=n.datum; out.push(k); }); });
   if(!out.length)return Promise.resolve(true);
   return new Promise(ok=>_kfFrage(out,()=>ok(true),()=>{ if(sheetZurueck(true)==="leer")closeSheet(); ok(false); }));
@@ -16541,7 +16541,7 @@ function ptMehrereSheet(tagId){
     _ptBusy=false;
     const vorschau=!PT.planVorschau?[]:PT.planVorschau(tag,termine,ok.map(s=>({id:s.id,klasse:_ptKlasse(s)})));
     if(!(await _ptKfFrage(vorschau.map(v=>Object.assign({sid:v.sid,fahrlehrer:_authUser.id},_ptZeit(tag,v.fenster,v.anzahl,null,null,null)))))){ go.disabled=false; return; }
-    if(_ptBusy)return; _ptBusy=true;
+    if(_ptBusy){ closeSheet(); toast("Bitte kurz warten und dann nochmal einteilen."); return; } _ptBusy=true;
     let erg={ok:[],fehler:[]};
     try{ erg=await PT.mehrereEinplanen(getSupa(),tag,termine,ok.map(s=>({id:s.id,klasse:_ptKlasse(s),fahrlehrer_id:_authUser.id})),{fahrschule_id:_authProfile.fahrschule_id,art:"praxis",quelle:"app"}); }
     catch(e){ erg.fehler.push({sid:null,text:PT.fehlerText(e)}); }
@@ -16572,7 +16572,7 @@ function _ptPlanSheet(s,tagVor){
   _ptFensterWahl($("#epWahl"),{anzahl,ignoriere:curRow?curRow.id:null,tagId:tagVor||(curRow&&curRow.pruefungstag_id)||null,beiWahl:async(tag,i)=>{
     if(_zahlungStopp(s.id,tag.datum,"pruefung"))return;
     if(!_ptFruehFrage(s,tag.datum))return;
-    if(!(await _ptKfFrage([curRow?_ptKfAus(curRow,tag,i):Object.assign({sid:s.id,fahrlehrer:_authUser.id},_ptZeit(tag,i,anzahl,null,null,s.form))])))return; // W36
+    if(!(await _ptKfFrage([curRow?_ptKfAus(Object.assign({},curRow,{fenster_anzahl:anzahl,klasse:s.form}),tag,i):Object.assign({sid:s.id,fahrlehrer:_authUser.id},_ptZeit(tag,i,anzahl,null,null,s.form))])))return; // W36
     const ok=await _ptSchreiben(()=>curRow?PT.aendern(getSupa(),curRow.id,{pruefungstag_id:tag.id,fenster:i,fenster_anzahl:anzahl}):PT.einplanen(getSupa(),Object.assign(_ptSupaBasis(),{schueler_id:s.id,klasse:_ptKlasse(s),pruefungstag_id:tag.id,fenster:i,fenster_anzahl:anzahl})),null);
     if(ok){ if(!s.ready&&!s.passed)setReady(s); save(); toast("Prüfungstermin am "+isoDE(tag.datum)+" um "+PT.fensterVon(tag,i)+" gesetzt"); routeDetail(s.id); }
   }});
