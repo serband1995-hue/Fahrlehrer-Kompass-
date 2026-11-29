@@ -31,7 +31,7 @@ await db.exec(`
   create schema auth;
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   grant usage on schema auth to public;
-  create table public.profiles (id uuid primary key, fahrschule_id uuid, rolle text, aktiv boolean default true, name text, email text, slug text);
+  create table public.profiles (id uuid primary key, fahrschule_id uuid, rolle text, aktiv boolean default true, name text, email text, slug text, ohne_app boolean default false);
   create table public.fahrschule_fahrzeuge (id uuid primary key, fahrschule_id uuid, name text, typ text, aktiv boolean default true, erstellt_am timestamptz default now(), klasse text);
   create table public.kalender_termine (id text primary key, fahrschule_id uuid, fahrlehrer_id uuid, schueler_id text, datum date, von text, bis text, art text,
     fahrzeug text, status text, geloescht boolean default false, payload jsonb, interessent_name text, admin_entfernt_am timestamptz);
@@ -60,7 +60,9 @@ await db.exec(`
     ('${LA}','${A}','fahrschule_admin',true,'Lea Leitung','l@x.de','lea'),
     ('${WEG}','${A}','entfernt',false,'Weg Muster','w@x.de','weg'),
     ('${OHNE}','${A}','fahrlehrer',true,'Olaf Ohnelink','o@x.de',null),
+    ('aaaaaaaa-0000-4000-8000-000000000008','${A}','fahrlehrer',true,'Cem OhneApp','c@x.de','cem'),
     ('${FREMD}','${B}','fahrlehrer',true,'Fremd Muster','f@x.de','fremd');
+  update public.profiles set ohne_app = true where id = 'aaaaaaaa-0000-4000-8000-000000000008';
   insert into public.fahrschule_fahrzeuge (id, fahrschule_id, name, typ, aktiv) values
     ('${Q2}','${A}','Q2 Schalter','schalt',true), ('${A1}','${A}','A1 Schalter','schalt',true),
     ('${ALT}','${A}','Altes Auto','schalt',false), ('${FZB}','${B}','Fremdes Auto','automatik',true);
@@ -101,15 +103,15 @@ await db.exec("reset role");
 
 // Zuordnung schreiben
 ok("Fahrlehrer ordnet nicht zu (0 Zeilen)", 0, await als(PA, async () => (await db.query(`update public.fahrschule_fahrzeuge set fahrlehrer_ids = array['${PA}']::uuid[] where id = '${Q2}'`)).affectedRows));
-ok("Büro ordnet Q2 Patrick + Rami (+ Entfernter, Ohne-Link, Fremder) zu", 1, await als(BU, async () => (await db.query(`update public.fahrschule_fahrzeuge set fahrlehrer_ids = array['${PA}','${RA}','${WEG}','${OHNE}','${FREMD}']::uuid[] where id = '${Q2}'`)).affectedRows));
+ok("Büro ordnet Q2 Patrick + Rami (+ Entfernter, Ohne-Link, Fremder) zu", 1, await als(BU, async () => (await db.query(`update public.fahrschule_fahrzeuge set fahrlehrer_ids = array['${PA}','${RA}','${WEG}','${OHNE}','${FREMD}','aaaaaaaa-0000-4000-8000-000000000008']::uuid[] where id = '${Q2}'`)).affectedRows));
 ok("Leitung ordnet A1 Patrick zu", 1, await als(LA, async () => (await db.query(`update public.fahrschule_fahrzeuge set fahrlehrer_ids = array['${PA}']::uuid[] where id = '${A1}'`)).affectedRows));
-ok("Fahrlehrer liest die Zuordnung", [PA, RA, WEG, OHNE, FREMD], await als(PA, async () => (await q(`select fahrlehrer_ids from public.fahrschule_fahrzeuge where id = '${Q2}'`))[0].fahrlehrer_ids));
+ok("Fahrlehrer liest die Zuordnung", [PA, RA, WEG, OHNE, FREMD, "aaaaaaaa-0000-4000-8000-000000000008"], await als(PA, async () => (await q(`select fahrlehrer_ids from public.fahrschule_fahrzeuge where id = '${Q2}'`))[0].fahrlehrer_ids));
 ok("neues Auto ohne Angabe: leere Zuordnung", [], await als(BU, async () => { await q(`insert into public.fahrschule_fahrzeuge (id, fahrschule_id, name, typ) values ('bbbbbbbb-0000-4000-8000-000000000009','${A}','Neu','automatik')`); return (await q(`select fahrlehrer_ids from public.fahrschule_fahrzeuge where name = 'Neu'`))[0].fahrlehrer_ids; }));
 
 // Buchungs-Info ohne Anmeldung
 await db.exec("set role anon");
 const info = async (id) => (await q(`select public.fahrzeug_buchung_info('${id}') as i`))[0].i;
-ok("anon: Q2 → nur aktive mit Link, nur Vorname + slug", { fahrzeug: "Q2 Schalter", typ: "schalt", lehrer: [{ name: "Patrick", slug: "patrick" }, { name: "Rami", slug: "rami" }] }, await info(Q2).then((i) => ({ fahrzeug: i.fahrzeug, typ: i.typ, lehrer: i.lehrer })));
+ok("anon: Q2 → nur aktive mit Link (nicht ohne App, auch mit slug), nur Vorname + slug", { fahrzeug: "Q2 Schalter", typ: "schalt", lehrer: [{ name: "Patrick", slug: "patrick" }, { name: "Rami", slug: "rami" }] }, await info(Q2).then((i) => ({ fahrzeug: i.fahrzeug, typ: i.typ, lehrer: i.lehrer })));
 ok("anon: entferntes Auto → null", null, await info(ALT));
 ok("anon: unbekanntes Auto → null", null, await info("bbbbbbbb-0000-4000-8000-0000000000ff"));
 ok("anon: Auto ohne Zuordnung → leere Liste", [], (await info(FZB)).lehrer);

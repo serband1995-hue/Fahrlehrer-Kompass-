@@ -42,7 +42,7 @@ const T = {
     { id: A4, name: "A4 Schalter", typ: "schalt", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [CE, PA] },
   ],
   kalender_termine: [
-    { fahrlehrer_id: RA, fahrschule_id: FS, datum: TAG, von: "08:00", bis: "09:30", art: "fahrstunde", fahrzeug: "Q2 Schalter", geloescht: false },   // belegt 08:00
+    { fahrlehrer_id: RA, fahrschule_id: FS, datum: TAG, von: "08:00", bis: "09:30", art: "fahrstunde", fahrzeug: " q2  SCHALTER", geloescht: false },   // belegt 08:00 (andere Schreibweise, doppeltes Leerzeichen)
     { fahrlehrer_id: RA, fahrschule_id: FS, datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", fahrzeug: null, geloescht: false },            // ohne Auto, Stamm → belegt 09:30
     { fahrlehrer_id: RA, fahrschule_id: FS, datum: TAG, von: "11:00", bis: "12:30", art: "block", fahrzeug: null, geloescht: false },                 // Blocker → frei
     { fahrlehrer_id: RA, fahrschule_id: FS, datum: TAG, von: "13:00", bis: "14:30", art: "fahrstunde", fahrzeug: "A1 Schalter", geloescht: false },  // anderes Auto → frei

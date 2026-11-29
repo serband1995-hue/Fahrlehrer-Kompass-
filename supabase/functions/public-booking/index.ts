@@ -225,7 +225,7 @@ type AutoBelegung = Record<string, { von: number; bis: number }[]>;
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OHNE_AUTO_NICHT = ["block", "theorie", "vortest", "simulator", "beratung", "mpu", "ersthilfe", "urlaub", "krank", "buero"];
 class AutoFehler extends Error {}
-function autoName(s: unknown): string { return String(s || "").trim().toLowerCase(); }
+function autoName(s: unknown): string { return String(s || "").trim().replace(/\s+/g, " ").toLowerCase(); } // wie KR.fahrzeugNorm in App und Büro
 
 async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: string, bis: string): Promise<AutoBelegung | null> {
   if (!autoId) return null;

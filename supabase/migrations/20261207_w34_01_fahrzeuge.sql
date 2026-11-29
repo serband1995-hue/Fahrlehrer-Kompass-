@@ -10,7 +10,7 @@
 --    Nur-Büro-Arten (W28). Höchstens 62 Tage je Aufruf. Die Tabellen-Regeln für kalender_termine bleiben unverändert:
 --    ein Fahrlehrer liest die fremden Zeilen selbst weiterhin nicht.
 -- 3) fahrzeug_buchung_info(fahrzeug_id): für die öffentliche Buchungsseite (ohne Anmeldung, Rolle anon).
---    Gibt nur Autoname, Typ und je zugeordnetem aktivem Fahrlehrer mit Buchungslink den Vornamen und den Link-Namen (slug) zurück.
+--    Gibt nur Autoname, Typ und je zugeordnetem aktivem Fahrlehrer mit Buchungslink (nicht „ohne App“) den Vornamen und den Link-Namen (slug) zurück.
 --    Der slug steht ohnehin in jedem Buchungslink des Fahrlehrers. Unbekanntes oder entferntes Auto → null.
 -- Alle Funktionen SECURITY DEFINER mit fester search_path und eigener Prüfung. Einmal ausführbar und wiederholbar.
 -- Rückweg: supabase/rueckweg/20261207_w34_01_rueckweg.sql
@@ -64,6 +64,7 @@ as $function$
               where p.id = any (f.fahrlehrer_ids)
                 and p.fahrschule_id = f.fahrschule_id
                 and coalesce(p.aktiv, true)
+                and not coalesce(p.ohne_app, false) -- ohne App kein Kalender-Stand: online buchen geht bei ihnen nicht
                 and coalesce(p.rolle, '') in ('fahrlehrer', 'fahrschule_admin', 'super_admin')
                 and nullif(btrim(p.slug), '') is not null), '[]'::jsonb))
     from public.fahrschule_fahrzeuge f
