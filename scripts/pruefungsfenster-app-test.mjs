@@ -58,9 +58,10 @@ const tabelle = (page, n) => page.evaluate((n) => JSON.parse(JSON.stringify(wind
   const eigene = await page.evaluate(() => { const l = DB.students.filter((s) => !s.passed).slice(0, 6); l.forEach((s) => { s.ready = new Date().toISOString(); s.form = s.form === "CE" ? "B" : s.form || "B"; }); save(); return l.map((s) => s.name); });
   pruefe("W2 Anton hat Schüler in der App", eigene.length >= 4, String(eigene.length));
   await page.evaluate(() => { _pruefTab = "termine"; routePruefungen(); }); await warte(page);
-  pruefe("W3 Knopf „+ Prüfungstag“", /\+ Prüfungstag/.test(await page.textContent("#addTermin")));
+  // W34: statt „+ Prüfungstag“ oben der grüne Plus-Knopf unten rechts
+  pruefe("W3 Plus-Knopf „Neuer Prüfungstag“", await page.evaluate(() => getComputedStyle(document.getElementById("fab")).display !== "none" && document.getElementById("fab").getAttribute("aria-label") === "Neuer Prüfungstag"));
   // Tag anlegen (Datum +3, Prüfer AB, Standard-Start 08:00)
-  await page.click("#addTermin"); await warte(page);
+  await page.click("#fab"); await warte(page);
   const vorschau = await page.textContent("#ptVorschau");
   pruefe("W4 Vorschau: 9 Fenster 08:00 bis 15:20–16:15", /9 Fenster/.test(vorschau) && /15:20–16:15/.test(vorschau), vorschau);
   await page.fill("#ptDatum", addTage(heute, 3)); await page.fill("#ptPruefer", "AB");
@@ -335,7 +336,7 @@ const tabelle = (page, n) => page.evaluate((n) => JSON.parse(JSON.stringify(wind
     await ptLaden();
     aus.ohneStandAktiv = _ptAktiv(); aus.ohneStandNurNeu = _ptNurNeu();
     _pruefTab = "termine"; routePruefungen();
-    aus.knopf = !!document.querySelector("#addTermin"); aus.hinweis = !!document.querySelector("#ptNurNeu") && /brauchen Internet/.test(document.querySelector("#ptNurNeu").textContent);
+    aus.knopf = getComputedStyle(document.getElementById("fab")).display !== "none"; aus.hinweis = !!document.querySelector("#ptNurNeu") && /brauchen Internet/.test(document.querySelector("#ptNurNeu").textContent);
     PT.ladeBelegung = echt; await ptLaden();
     aus.wiederAktiv = _ptAktiv() && _ptNurNeu() === false;
     // F5: nicht bestanden vor 3 Tagen

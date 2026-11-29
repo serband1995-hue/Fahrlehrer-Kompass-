@@ -356,16 +356,20 @@ await pruefe("D3", "Schüler: Plus „Neuer Schüler“ öffnet Formular", async
   return f;
 });
 
-await pruefe("D4", "Plus-Knopf aus auf Prüfungen, Einstellungen, Statistik, Schülerakte", async () => {
+// W34 (🗣 Serband 29.11.2026): Prüfungen haben jetzt den grünen Plus-Knopf (außer Reiter „Wartet auf Theorie“) – Gegenprobe unten
+await pruefe("D4", "Plus-Knopf aus auf Einstellungen, Statistik, Schülerakte und Prüfungen › „Wartet auf Theorie“; an auf Prüfungen › Termine", async () => {
   const f = [];
-  for (const a of ["routePruefungen()", "routeSettings()", "routeStats('cur')", "routeDetail('t1')"]) {
+  await aufraeumen(page);
+  const an = await page.evaluate(() => { window._pruefTab = "termine"; routePruefungen(); return getComputedStyle(document.getElementById("fab")).display !== "none"; });
+  if (!an) f.push("Prüfungen › Termine: Plus-Knopf fehlt");
+  for (const a of ["window._pruefTab='wait';routePruefungen()", "routeSettings()", "routeStats('cur')", "routeDetail('t1')"]) {
     await aufraeumen(page);
     await page.evaluate((x) => eval(x), a);
     await warte(page, 150);
     const vis = await page.evaluate(() => getComputedStyle(document.getElementById("fab")).display !== "none");
     if (vis) f.push(`${a}: sichtbar`);
   }
-  await page.evaluate(() => routeDashboard());
+  await page.evaluate(() => { window._pruefTab = "termine"; routeDashboard(); });
   return f;
 });
 
