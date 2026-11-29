@@ -9972,7 +9972,7 @@ function routeDetail(id){
           ${done?`<span class="chip chip-goal"><span class="ic ic-gold" style="font-size:11px;">${ICN.flag}</span> Am Ziel</span>`:""}
           ${_zahlungGesperrt(s.id)?`<span class="chip chip-zahl" data-zahlung-chip>Zahlung ausstehend</span>`:""}
           ${s.sehhilfe?`<span class="chip sehhilfe on" data-akte-zustand="sehhilfe">${_li("brille")} Sehhilfe</span>`:""}
-          ${s.pruefungsreifManuell&&!s.ready?`<span class="chip sehhilfe on" data-akte-zustand="pruefungsreif" style="border-color:var(--gruen-line);color:var(--gruen);">${_li("flagge")} Prüfungsreif</span>`:""}
+          ${s.pruefungsreifManuell&&!s.ready?`<span class="chip sehhilfe on" data-akte-zustand="pruefungsreif">${_li("flagge")} Prüfungsreif</span>`:""}
           ${s.umschreiber?`<span class="chip" data-akte-zustand="umschreiber" style="color:var(--muted);">Umschreiber</span>`:""}
           ${!pl.theorie&&s.theorieWait?`<span class="chip" data-akte-zustand="pausiert" style="color:var(--orange);border-color:var(--orange-line);">Pausiert</span>`:""}
           ${s.telefon?`<a class="chip" href="tel:${esc(s.telefon.replace(/\s+/g,''))}" style="color:var(--gruen);text-decoration:none;"><span class="ic" style="font-size:12px;">${ICN.phone}</span> ${esc(s.telefon)}</a>`:`<button class="chip" id="telFehltBtn" style="border-color:var(--orange-line);color:var(--orange);">📵 Nummer fehlt – eintragen</button>`}
@@ -10067,25 +10067,25 @@ function routeDetail(id){
   const wl=$("#wlLeiste"); if(wl)wl.addEventListener("click",routeWaitlist);
   const bhB=$("#behoerdeBearb"); if(bhB)bhB.addEventListener("click",()=>openBehoerdeSheet(s));
   // Fährt/Klasse
-  document.querySelectorAll("#dashFormPills .pill").forEach(b=>b.addEventListener("click",()=>{ s.form=b.dataset.form; save(); toast("Klasse: "+formLabel(s.form)); routeDetail(id); }));
-  document.querySelectorAll("#dashLkwWeg .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwWeg=b.dataset.weg; save(); toast("Sonderfahrten: "+sonderWerte(s).join(" / ")+" (Überland / Autobahn / Nacht)"); routeDetail(id); }));
-  document.querySelectorAll("#dashLkwZug .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwZug=s.lkwZug===b.dataset.zug?"":b.dataset.zug; save(); toast(s.lkwZug?"Grundfahraufgaben für "+LKW_ZUEGE.find(z=>z[0]===s.lkwZug)[1]:"Alle 4 Grundfahraufgaben"); routeDetail(id); }));
+  document.querySelectorAll("#dashFormPills .pill").forEach(b=>b.addEventListener("click",()=>{ s.form=b.dataset.form; save(); toast("Klasse: "+formLabel(s.form)); _akteNeuZeichnen(id); }));
+  document.querySelectorAll("#dashLkwWeg .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwWeg=b.dataset.weg; save(); toast("Sonderfahrten: "+sonderWerte(s).join(" / ")+" (Überland / Autobahn / Nacht)"); _akteNeuZeichnen(id); }));
+  document.querySelectorAll("#dashLkwZug .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwZug=s.lkwZug===b.dataset.zug?"":b.dataset.zug; save(); toast(s.lkwZug?"Grundfahraufgaben für "+LKW_ZUEGE.find(z=>z[0]===s.lkwZug)[1]:"Alle 4 Grundfahraufgaben"); _akteNeuZeichnen(id); }));
   // Theorie-/Umschreiber-/Pausiert-Toggles (aus dem Ausbildungsplan hierher verschoben)
   const dtt=$("#dashTheoToggle"); if(dtt)dtt.addEventListener("click",()=>{
-    theorieBestandenSetzen(s,!pl.theorie); save(); routeDetail(id);
+    theorieBestandenSetzen(s,!pl.theorie); save(); _akteNeuZeichnen(id);
   });
   const dwt=$("#dashTheorieWaitToggle"); if(dwt)dwt.addEventListener("click",()=>{
     if(s.theorieWait){ delete s.theorieWait; delete s.theorieWaitBis; toast("Fahrstunden wieder aufgenommen"); } else { s.theorieWait=new Date().toISOString(); toast("Pausiert – wartet auf Theorie"); }
-    save(); routeDetail(id);
+    save(); _akteNeuZeichnen(id);
   });
   const dut=$("#dashUmschreiberToggle"); if(dut)dut.addEventListener("click",()=>{
     const modus=umschreiberModus(s);
     if(modus==="buero"){ toast("Umschreiber stellt das Büro ein"); return; }
     s.umschreiber=!s.umschreiber; save();
     toast(s.umschreiber?"Umschreiber aktiv – Sonderfahrten entfallen":"Umschreiber aus");
-    routeDetail(id);
+    _akteNeuZeichnen(id);
   });
-  bindSim(s,()=>routeDetail(id)); bindAkademie(s,()=>routeDetail(id));
+  bindSim(s,()=>_akteNeuZeichnen(id)); bindAkademie(s,()=>_akteNeuZeichnen(id));
   // Theorie-Fortschritt bearbeiten
   $("#theoEdit").addEventListener("click",()=>{
     openSheet(`<div class="sheet-h">Theorie-Fortschritt</div>
@@ -10124,7 +10124,7 @@ function routeDetail(id){
     const url=phone?`https://wa.me/${phone}`:`https://wa.me/`;
     window.open(url,"_blank","noopener");
   });
-  bindExamReady(s,()=>routeDetail(id));
+  bindExamReady(s,()=>_akteNeuZeichnen(id));
   if(_fsAgg)_fsInjectDetailExtras(id);
   _akteKopf(id,"ueberblick");
 }

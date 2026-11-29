@@ -92,6 +92,22 @@ await pruefe("R7", "Prüfungsreif, Pausiert und Umschreiber erscheinen oben als 
   const r = await page.evaluate(() => [...document.querySelectorAll(".detail-line [data-akte-zustand]")].map((c) => c.dataset.akteZustand).join(","));
   if (!/pruefungsreif/.test(r) || !/pausiert/.test(r) || !/umschreiber/.test(r)) return "gefunden: " + r;
 });
+await pruefe("R7b", "Zustands-Chips oben lesbar (hell und dunkel, Kontrast ≥ 4,5:1)", async () => {
+  const f = [];
+  for (const th of ["light", "dark"]) {
+    await page.evaluate((th) => { localStorage.setItem(THEME_KEY, th); applyTheme(); routeDetail("r1"); }, th); await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+      const lum = ([r, g, b]) => { const k = [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; };
+      const grund = (e) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || (c[3] ?? 1) > 0.5) return c; } return [255, 255, 255]; };
+      return [...document.querySelectorAll(".detail-line [data-akte-zustand]")].map((c) => { const a = lum(rgb(getComputedStyle(c).color)), b = lum(grund(c)); return [c.dataset.akteZustand, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]; });
+    });
+    if (r.length < 3) f.push(`${th}: nur ${r.length} Chips`);
+    r.forEach(([k, v]) => { if (v < 4.5) f.push(`${th} ${k}: ${v.toFixed(2)}:1`); });
+  }
+  await page.evaluate(() => { localStorage.setItem(THEME_KEY, "light"); applyTheme(); routeDetail("r1"); }); await page.waitForTimeout(300);
+  return f;
+});
 await pruefe("R8", "zuklappen merkt sich auch", async () => {
   await page.click('#view .akte-klapp[data-klapp="ausbildung"] > .acc-h'); await page.waitForTimeout(300);
   const st = await page.evaluate(() => localStorage.getItem("serband-akte-klapp"));
