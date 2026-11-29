@@ -16313,7 +16313,7 @@ function _ptKfFrage(pr){
   if(!_kfDa())return Promise.resolve(true);
   const liste=[].concat(pr||[]).filter(p=>p&&p.datum&&p.von&&p.bis&&p.sid);
   const ids=new Set(liste.map(p=>p.id).filter(Boolean)), kts=new Set(liste.map(p=>p.kt).filter(Boolean)), sids=new Set(liste.map(p=>p.sid));
-  const eigen=l=>_ptIstSpiegel(l)&&(sids.has(l.sid)||kts.has(l.id)||ids.has(l.pruefungstermin_id)||ids.has((l.payload||{}).pruefungstermin_id));
+  const eigen=l=>(l.art==="pruefung"&&sids.has(l.sid))||(_ptIstSpiegel(l)&&(kts.has(l.id)||ids.has(l.pruefungstermin_id)||ids.has((l.payload||{}).pruefungstermin_id))); // wie im Büro
   const alle=(DB.lessons||[]).filter(l=>!eigen(l)).map(_kfAusLesson), out=[], schon=new Set();
   liste.forEach((p,i)=>{ const n=_kfAusLesson({id:"_ptneu"+i,date:p.datum,von:p.von,bis:p.bis,art:"pruefung",sid:p.sid,_fahrlehrerId:p.fahrlehrer||null}); if(_fsAgg&&!n.fahrlehrer)n.fahrlehrer=_kfLehrerNeu();
     KR.terminKonflikte(n,alle).forEach(k=>{ const key=k.t.id+"|"+n.datum; if(schon.has(key))return; schon.add(key); k.datumNeu=n.datum; out.push(k); }); });
