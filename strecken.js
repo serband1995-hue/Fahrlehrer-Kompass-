@@ -114,14 +114,15 @@ body:not(.light) #strVoll{background:var(--bg,#1b1f27);color:var(--txt,#eceff4);
 .sa-merken:active{transform:scale(.98);}
 .sa-fuss{display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));}
 .sa-fertig{flex:1;min-height:58px;border-radius:18px;border:2px solid var(--s2-tinte);background:var(--s2-karte);color:var(--s2-tinte);font-size:18px;font-weight:800;}
+.sa-hinweis.an{color:#7fcf9a;}
 .sa-hinweis{font-size:14px;font-weight:700;color:var(--s2-tinte);text-align:center;padding:8px 14px 0;line-height:1.35;}
 .sa-wach{font-size:12.5px;padding:8px 12px;margin:8px 14px 0;border-radius:12px;background:var(--k-gelb,#FBEFD9);color:var(--k-gelb-text,#7A4508);}
+.sa-rumpf{display:flex;flex-direction:column;flex:1;min-height:0;}
+.sa-links{display:flex;flex-direction:column;min-height:0;flex:1;}
 @media (orientation:landscape) and (max-height:520px){
   .sa-rumpf{display:grid;grid-template-columns:1fr 1fr;gap:0;flex:1;min-height:0;}
   .sa-merken{min-height:0;margin-top:10px;} .sa-linie{min-height:0;}
 }
-.sa-rumpf{display:flex;flex-direction:column;flex:1;min-height:0;}
-.sa-links{display:flex;flex-direction:column;min-height:0;flex:1;}
 /* Speichern */
 .ss-rumpf{flex:1;overflow-y:auto;padding:0 16px 20px;-webkit-overflow-scrolling:touch;}
 .ss-rumpf .str-feld{margin-top:4px;}
@@ -219,7 +220,8 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   /* ---------- Liste (Mehr › Strecken) ---------- */
   let unfertig = null; // { meta, punkte, merk } aus dem Handy-Speicher
   async function unfertigPruefen() {
-    try { const a = await IDB.alles(); unfertig = a && a.meta && (a.punkte.length || a.merk.length || a.meta.phase === "speichern") ? a : null; } catch (x) { unfertig = null; }
+    try { const a = await IDB.alles(); const u = ich() && ich().id;
+      unfertig = a && a.meta && (!a.meta.uid || a.meta.uid === u) && (a.punkte.length || a.merk.length || a.meta.phase === "speichern") ? a : null; } catch (x) { unfertig = null; }
     return unfertig;
   }
   function karteHTML(s) {
@@ -249,7 +251,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (filter.zweck && !zaehl[filter.zweck]) filter.zweck = "";
     const treffer = SK.filtern(alle, filter.q, filter.zweck);
     let rumpf;
-    if (!p || !p.fahrschule_id) rumpf = `<p class="str-leer">Strecken gibt es mit einem Konto der Fahrschule. Bitte anmelden.</p>`;
+    if (!p || !p.fahrschule_id) rumpf = `<p class="str-leer">Strecken gibt es je Fahrschule. Bitte mit einem Konto einer Fahrschule öffnen.</p>`;
     else if (st.fehlt) rumpf = `<p class="str-leer">Die Strecken werden gerade eingerichtet. Bald kannst du hier Strecken aufnehmen und mit allen Kollegen teilen.</p>`;
     else if (!alle.length) rumpf = `<p class="str-leer">Noch keine Strecken.<br>Tippe auf <b>Strecke aufnehmen</b> und fahre eine Runde. Alle Fahrlehrer der Fahrschule sehen sie danach.</p>`;
     else if (!treffer.length) rumpf = `<p class="str-leer">Keine Strecke passt zu dieser Suche.</p>`;
@@ -345,9 +347,16 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (typeof _fsAgg !== "undefined" && _fsAgg) { meldung("In der Gesamtansicht gibt es keine Aufnahme"); return; }
     if (!("geolocation" in navigator)) { meldung("Dieses Handy gibt keinen Standort her"); return; }
     if (A.laeuft) { aufnahmeZeichnen(); return; }
+    if (A.startet) return; // Prüf-Team: Doppeltipp startete sonst zwei GPS-Messungen (eine lief nach dem Speichern weiter)
+    A.startet = true;
+    try { await aufnahmeStarten(weiter); } finally { A.startet = false; }
+  };
+  async function aufnahmeStarten(weiter) {
     let alt = null; try { alt = await IDB.alles(); } catch (x) { alt = null; }
-    if (!weiter && alt && alt.meta && (alt.punkte.length || alt.merk.length)) {
-      if (!confirm("Es gibt noch eine unfertige Aufnahme. Diese verwerfen und neu anfangen?\n\n(Abbrechen = alte behalten)")) { routeStrecken(); return; }
+    const meinUid = ich() && ich().id;
+    const fremd = alt && alt.meta && alt.meta.uid && alt.meta.uid !== meinUid;
+    if (alt && alt.meta && (alt.punkte.length || alt.merk.length) && (fremd || !weiter)) {
+      if (!confirm(fremd ? "Auf diesem Handy liegt eine unfertige Aufnahme eines anderen Kontos. Verwerfen und neu anfangen?" : "Es gibt noch eine unfertige Aufnahme. Diese verwerfen und neu anfangen?\n\n(Abbrechen = alte behalten)")) { routeStrecken(); return; }
       alt = null; try { await IDB.leeren(); } catch (x) {}
     }
     A.punkte = alt && weiter ? alt.punkte.map((p) => ({ lat: p.lat, lon: p.lon, t: p.t })) : [];
@@ -355,13 +364,16 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     A.dauerVorher = alt && weiter && alt.meta ? Number(alt.meta.dauer) || 0 : 0;
     A.letzte = A.punkte[A.punkte.length - 1] || null; A.letzteGenau = null; A.letzteZeit = 0; A.verworfen = 0;
     A.start = Date.now(); A.laeuft = true;
-    try { await IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher }); } catch (x) {}
+    try { await IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher, uid: meinUid }); } catch (x) {}
     aufnahmeZeichnen();
     wachHalten();
+    if (A.watch != null) { try { navigator.geolocation.clearWatch(A.watch); } catch (x) {} }
+    clearInterval(A.takt);
     A.watch = navigator.geolocation.watchPosition(gpsPunkt, gpsFehler, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     A.takt = setInterval(aufnahmeZahlen, 1000);
-  };
+  }
   function gpsPunkt(pos) {
+    if (!A.laeuft) return; // nach „Fertig“ nichts mehr annehmen
     const c = pos.coords, p = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, t: pos.timestamp || Date.now() };
     A.letzteGenau = c.accuracy; A.letzteZeit = Date.now(); A.letzterFix = p;
     const urteil = SK.punktPruefen(p, A.letzte);
@@ -387,11 +399,21 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   function merken() {
     const f = A.letzterFix, frisch = f && Date.now() - A.letzteZeit < 10000;
     const p = frisch && f.acc <= 40 ? f : A.letzte;
-    if (!p) { meldung("Noch kein GPS – bitte kurz warten"); return; }
+    if (!p) { saHinweis("Noch kein GPS – bitte kurz warten"); return; }
+    const vor = A.merk[A.merk.length - 1];
+    if (vor && Date.now() - (A._merkZeit || 0) < 2500 && SK.abstand([vor.lat, vor.lon], [p.lat, p.lon]) < 15) { saHinweis(`Schon gemerkt (${A.merk.length})`); return; } // Doppeltipp
+    A._merkZeit = Date.now();
     const m = { lat: p.lat, lon: p.lon }; A.merk.push(m); IDB.merk(m).catch(() => {});
     try { if (navigator.vibrate) navigator.vibrate(40); } catch (x) {}
-    meldung(`Gemerkt (${A.merk.length}) – Schild später im Stand wählen`);
+    saHinweis(`✓ Gemerkt (${A.merk.length}) – Schild später im Stand wählen`);
     aufnahmeZahlen(); linieNeu();
+  }
+  // Meldungen während der Aufnahme in der Hinweiszeile (ein Toast läge auf dem Knopf „Hier merken“)
+  let hinweisT = null;
+  function saHinweis(t) {
+    const h = document.getElementById("saHinweis"); if (!h) { meldung(t); return; }
+    h.textContent = t; h.classList.add("an"); clearTimeout(hinweisT);
+    hinweisT = setTimeout(() => { h.textContent = "Handy in die Halterung. Nur im Stand bedienen."; h.classList.remove("an"); }, 2600);
   }
   function linieNeu() {
     const b = document.getElementById("saLinie"); if (!b) return;
@@ -407,7 +429,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     g.className = "sa-gps " + stufe; g.innerHTML = `<i></i>${stufe === "gut" ? "GPS gut" : stufe === "schwach" ? "GPS schwach" : "Kein GPS"}`;
     const w = document.getElementById("saWach"); if (w) w.hidden = !A.wachFehler;
     // Dauer im Handy-Speicher nachführen (alle 15 s reicht)
-    if (A.laeuft && Date.now() - (A._metaZeit || 0) > 15000) { A._metaZeit = Date.now(); IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher + (Date.now() - A.start) }).catch(() => {}); }
+    if (A.laeuft && Date.now() - (A._metaZeit || 0) > 15000) { A._metaZeit = Date.now(); IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher + (Date.now() - A.start), uid: ich() && ich().id }).catch(() => {}); }
   }
   function aufnahmeZeichnen() {
     const d = voll(); d.hidden = false; d.classList.add("sa-dunkel");
@@ -418,7 +440,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         <div class="sa-zahlen"><div class="sa-zahl"><b id="saKm">0,0</b><span>km</span></div><div class="sa-zahl"><b id="saDauer">0:00</b><span>Dauer</span></div><div class="sa-zahl"><b id="saMerk">0</b><span>gemerkt</span></div></div>
         <div class="sa-linie" id="saLinie"></div></div>
         <button class="sa-merken" id="saMerken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><path d="M12 7v5M9.5 9.5h5"/></svg>Hier merken<small>Schild später im Stand wählen</small></button></div>
-      <p class="sa-hinweis">Handy in die Halterung. Nur im Stand bedienen.</p>
+      <p class="sa-hinweis" id="saHinweis" role="status" aria-live="polite">Handy in die Halterung. Nur im Stand bedienen.</p>
       <div class="sa-fuss"><button class="sa-fertig" id="saFertig">✓ Fertig</button></div>`;
     linieNeu(); aufnahmeZahlen();
     document.getElementById("saMerken").addEventListener("click", merken);
@@ -445,16 +467,18 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   /* ---------- Speichern (nach „Fertig“ oder beim Bearbeiten) ---------- */
   let E = null; // Entwurf
   STR._entwurf = () => E;
-  function formMerken() { if (!E || E.id) return; IDB.meta({ phase: "speichern", dauer: A.dauerVorher, form: { name: E.name, zwecke: E.zwecke, vonM: E.vonM, bisM: E.bisM, merk: E.merk.map((m) => ({ typ: m.typ, notiz: m.notiz, bis: m.bis })) } }).catch(() => {}); }
+  function formMerken() { if (!E || E.id) return; IDB.meta({ phase: "speichern", dauer: A.dauerVorher, uid: ich() && ich().id, form: { name: E.name, zwecke: E.zwecke, vonM: E.vonM, bisM: E.bisM, merk: E.merk.map((m) => ({ typ: m.typ, notiz: m.notiz, bis: m.bis })) } }).catch(() => {}); }
   function speichernOeffnen(entwurf) {
     E = entwurf; if (!E.id) formMerken();
     speichernZeichnen();
   }
   STR._speichernOeffnen = speichernOeffnen;
   function vorschau() {
-    if (E.fest) return { punkte: E.punkte, markierungen: E.merk.map((m) => Object.assign({}, m, { m: SK.meterBei(E.punkte, [m.lat, m.lon]) })), laenge_m: Math.round(SK.laenge(E.punkte)), weg: 0 };
-    const k = SK.kuerzen(E.punkte, E.merk, E.vonM, E.bisM);
-    return { punkte: k.punkte, markierungen: k.markierungen.map((m) => Object.assign({}, m, { m: SK.meterBei(k.punkte, [m.lat, m.lon]) })), laenge_m: Math.round(SK.laenge(k.punkte)), weg: k.weg };
+    // _i = Platz in E.merk (zwei Stellen am selben Ort sind trotzdem zwei Zeilen)
+    const mitI = E.merk.map((m, i) => Object.assign({}, m, { _i: i }));
+    if (E.fest) return { punkte: E.punkte, markierungen: mitI.map((m) => Object.assign(m, { m: SK.meterBei(E.punkte, [m.lat, m.lon]) })).sort((a, b) => a.m - b.m), laenge_m: Math.round(SK.laenge(E.punkte)), weg: 0 };
+    const k = SK.kuerzen(E.punkte, mitI, E.vonM, E.bisM);
+    return { punkte: k.punkte, markierungen: k.markierungen.map((m) => Object.assign(m, { m: SK.meterBei(k.punkte, [m.lat, m.lon]) })).sort((a, b) => a.m - b.m), laenge_m: Math.round(SK.laenge(k.punkte)), weg: k.weg };
   }
   function speichernZeichnen() {
     const d = voll(); d.hidden = false; d.classList.remove("sa-dunkel");
@@ -472,7 +496,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
           <label>Ende <b id="ssBisT">${SK.meterText(E.bisM)}</b><input type="range" id="ssBis" min="0" max="${maxK}" step="10" value="${E.bisM}" aria-label="Ende kürzen in Metern"></label></div>
         ${vs.weg ? `<p class="ss-dsgvo" style="margin-top:8px;">${vs.weg} ${vs.weg === 1 ? "Markierung fällt" : "Markierungen fallen"} durch das Kürzen weg.</p>` : ""}` : ""}
         <span class="ss-lab">Gemerkte Stellen · Schild wählen</span>
-        ${E.merk.length ? vs.markierungen.map((m) => { const i = E.merk.indexOf(E.merk.find((x) => x.lat === m.lat && x.lon === m.lon)); const sc = SK.schild(m.typ); const zus = [SK.meterText(m.m || 0) + " nach dem Start", m.bis ? "bis " + SK.datumText(m.bis) : "", m.notiz || ""].filter(Boolean);
+        ${E.merk.length ? vs.markierungen.map((m) => { const i = m._i; const sc = SK.schild(m.typ); const zus = [SK.meterText(m.m || 0) + " nach dem Start", m.bis ? "bis " + SK.datumText(m.bis) : "", m.notiz || ""].filter(Boolean);
           return `<div class="ss-mk"><span class="str-mk-nr" style="--sk-mk:var(--s2-on)">${vs.markierungen.indexOf(m) + 1}</span><button class="ss-mk-wahl" data-ssmk="${i}">${SK.schildHTML(m.typ, 40)}<span>${sc ? `<b>${e(sc.t)}</b>` : `<b class="leer">Schild wählen ›</b>`}${zus.map((t) => `<span>${e(t)}</span>`).join("")}</span></button><button class="ss-mk-weg" data-ssweg="${i}" aria-label="Stelle ${vs.markierungen.indexOf(m) + 1} entfernen">✕</button></div>`; }).join("")
           : `<p class="ss-dsgvo" style="margin-top:0;">Keine Stelle gemerkt. Du kannst die Strecke trotzdem speichern.</p>`}
         <p class="ss-dsgvo">Gespeichert werden nur die Linie, die Schilder und das Datum – kein Schüler, keine Uhrzeit. Alle Fahrlehrer der Fahrschule sehen die Strecke.</p>

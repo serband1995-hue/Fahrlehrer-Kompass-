@@ -212,6 +212,32 @@ await page.waitForTimeout(700);
 { const t = await page.evaluate(() => document.getElementById("view").textContent.slice(0, 200)); pruefe("B27 ohne Tabelle: freundlicher Hinweis statt Fehler", /werden gerade eingerichtet/.test(t), t); }
 // Abmelden vergisst die Liste
 pruefe("B28 Liste wird beim Abmelden vergessen", (await readFile(join(ROOT, "index.html"), "utf8")).includes("if (window.STR) STR.vergessen()"));
+// Prüf-Team (Bedienung): Doppeltipp auf „Strecke aufnehmen“ startet nur EINE GPS-Messung; nach Fertig läuft keine mehr
+await page.evaluate(() => { STR.vergessen(); window.__T.zeilen = []; window.__T.gesendet = []; window.__watch = { an: 0, aus: 0 }; const g = navigator.geolocation, w = g.watchPosition.bind(g), c = g.clearWatch.bind(g);
+  g.watchPosition = (...a) => { window.__watch.an++; return w(...a); }; g.clearWatch = (id) => { window.__watch.aus++; return c(id); }; });
+await einrichten(SERBAN);
+await page.evaluate(() => { getSupa = () => ({ from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [], error: null }); } }) }); routeStrecken(); });
+await page.waitForTimeout(400);
+await page.evaluate(() => { document.getElementById("fab").click(); document.getElementById("fab").click(); }); await page.waitForTimeout(600);
+pruefe("B31 Doppeltipp: nur eine GPS-Messung", await page.evaluate(() => window.__watch.an === 1), await page.evaluate(() => window.__watch));
+await fahre(0, 40, 6);
+// Zweimal schnell „Hier merken“ = eine Stelle; zweimal mit Abstand am selben Ort = zwei Stellen, beide einzeln wählbar
+await page.evaluate(() => { document.getElementById("saMerken").click(); document.getElementById("saMerken").click(); });
+pruefe("B32 Doppeltipp auf „Hier merken“ zählt einmal", await page.evaluate(() => STR._a.merk.length === 1));
+await page.evaluate(() => { STR._a._merkZeit = 0; document.getElementById("saMerken").click(); });
+await page.click("#saFertig"); await page.waitForTimeout(500);
+pruefe("B33 nach Fertig keine GPS-Messung mehr", await page.evaluate(() => window.__watch.an === window.__watch.aus), await page.evaluate(() => window.__watch));
+pruefe("B34 zwei Stellen am selben Ort: zwei eigene Zeilen", await page.evaluate(() => [...document.querySelectorAll("[data-ssmk]")].map((b) => b.dataset.ssmk).sort().join() === "0,1"));
+await page.evaluate(() => { document.querySelector('[data-ssmk="1"]').click(); }); await page.waitForTimeout(300);
+await page.click('[data-swk="stopp"]'); await page.waitForTimeout(200); await page.click("#swOk"); await page.waitForTimeout(300);
+pruefe("B35 Schild für die zweite Stelle kommt dort an", await page.evaluate(() => { const e = STR._entwurf(); return e.merk[1].typ === "stopp" && !e.merk[0].typ; }));
+await page.evaluate(async () => { STR._idb && (await STR._idb.leeren()); });
+await page.evaluate(() => { document.getElementById("strVoll").hidden = true; });
+// Querformat: „Hier merken“ liegt nicht über den Zahlen
+await page.setViewportSize({ width: 740, height: 360 });
+await page.evaluate(() => { const A = STR._a; A.laeuft = true; A.start = Date.now(); STR._aufnahmeZeigen(); }); await page.waitForTimeout(300);
+pruefe("B36 Querformat: „Hier merken“ neben den Zahlen, nicht darüber", await page.evaluate(() => { const k = document.getElementById("saMerken").getBoundingClientRect(), z = document.querySelector(".sa-zahlen").getBoundingClientRect(); return k.left >= z.right - 1 || k.top >= z.bottom - 1; }));
+await page.evaluate(() => { STR._stopp(); document.getElementById("strVoll").hidden = true; });
 // Breiten: keine Seite seitlich wischbar
 for (const w of [360, 412]) {
   await page.setViewportSize({ width: w, height: 800 });
