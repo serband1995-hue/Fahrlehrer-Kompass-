@@ -92,12 +92,12 @@ body:not(.light) #strVoll{background:var(--bg,#1b1f27);color:var(--txt,#eceff4);
 #strVoll.sa-dunkel .sa-fertig{border-color:#eceff4;}
 #strVoll.sa-dunkel .sa-merken{box-shadow:0 8px 22px rgba(0,0,0,.4);}
 #strVoll,#strVoll *:not(svg):not(svg *){font-family:var(--k-font-text,"Manrope",system-ui,sans-serif) !important;}
-.sw-raster,.sw-raster *,.sw-zusatz label,.sw-rest{font-family:var(--k-font-text,"Manrope",system-ui,sans-serif);}
+.sw-blatt,.sw-blatt *:not(svg):not(svg *){font-family:var(--k-font-text,"Manrope",system-ui,sans-serif) !important;}
 .sa-kopf{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;}
 .sa-x{width:44px;height:44px;border-radius:22px;border:1px solid var(--s2-rand);background:var(--s2-karte);color:var(--s2-tinte);font-size:18px;font-weight:700;}
 .sa-titel{flex:1;font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;min-width:0;}
-.sa-live{width:10px;height:10px;border-radius:50%;background:#cf3a2a;flex:0 0 auto;animation:saPuls 1.4s infinite;}
-@keyframes saPuls{0%,100%{opacity:1}50%{opacity:.25}}
+.sa-live{width:13px;height:13px;border-radius:50%;background:#ff5a47;box-shadow:0 0 0 3px rgba(255,90,71,.28);flex:0 0 auto;animation:saPuls 1.4s infinite;}
+@keyframes saPuls{0%,100%{opacity:1}50%{opacity:.55}}
 .sa-gps{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:800;border:1px solid var(--s2-rand);background:var(--s2-karte);}
 .sa-gps i{width:10px;height:10px;border-radius:50%;background:#9aa0aa;}
 .sa-gps.gut i{background:#2e9d52;} .sa-gps.schwach i{background:#e0a020;} .sa-gps.kein i{background:#cf3a2a;}
@@ -114,7 +114,7 @@ body:not(.light) #strVoll{background:var(--bg,#1b1f27);color:var(--txt,#eceff4);
 .sa-merken:active{transform:scale(.98);}
 .sa-fuss{display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));}
 .sa-fertig{flex:1;min-height:58px;border-radius:18px;border:2px solid var(--s2-tinte);background:var(--s2-karte);color:var(--s2-tinte);font-size:18px;font-weight:800;}
-.sa-hinweis{font-size:12.5px;color:var(--s2-text2);text-align:center;padding:8px 14px 0;line-height:1.35;}
+.sa-hinweis{font-size:14px;font-weight:700;color:var(--s2-tinte);text-align:center;padding:8px 14px 0;line-height:1.35;}
 .sa-wach{font-size:12.5px;padding:8px 12px;margin:8px 14px 0;border-radius:12px;background:var(--k-gelb,#FBEFD9);color:var(--k-gelb-text,#7A4508);}
 @media (orientation:landscape) and (max-height:520px){
   .sa-rumpf{display:grid;grid-template-columns:1fr 1fr;gap:0;flex:1;min-height:0;}
@@ -132,7 +132,11 @@ body:not(.light) #strVoll{background:var(--bg,#1b1f27);color:var(--txt,#eceff4);
 .ss-kurz{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .ss-kurz label{background:var(--s2-karte);border:1px solid var(--s2-rand);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;color:var(--s2-text2);}
 .ss-kurz b{color:var(--s2-tinte);float:right;}
-.ss-kurz input{width:100%;margin-top:8px;accent-color:var(--k-akzent,#2F6B47);}
+.ss-kurz input{width:100%;height:44px;margin:4px 0 0;accent-color:var(--k-akzent,#2F6B47);background:transparent;-webkit-appearance:none;appearance:none;}
+.ss-kurz input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--s2-rand);}
+.ss-kurz input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:var(--k-akzent,#2F6B47);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);}
+.ss-kurz input::-moz-range-track{height:8px;border-radius:4px;background:var(--s2-rand);}
+.ss-kurz input::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--k-akzent,#2F6B47);border:3px solid #fff;}
 .ss-mk{display:flex;align-items:center;gap:10px;background:var(--s2-karte);border:1px solid var(--s2-rand);border-radius:16px;padding:8px 10px;margin-bottom:8px;}
 .ss-mk-wahl{flex:1;display:flex;align-items:center;gap:10px;min-height:52px;background:transparent;border:0;color:var(--s2-tinte);text-align:left;padding:0;min-width:0;}
 .ss-mk-wahl .leer{font-weight:800;color:var(--k-akzent,#2F6B47);}
@@ -256,7 +260,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       ${alle.length ? `<div class="search-wrap" style="margin:0 0 12px;"><span class="search-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><input id="strSuche" type="search" placeholder="Strecke suchen …" autocomplete="off" value="${e(filter.q)}"></div>
       <div class="str-zwecke" role="group" aria-label="Nach Zweck filtern"><button class="str-z${filter.zweck ? "" : " on"}" data-zweck="" aria-pressed="${!filter.zweck}">Alle<b>${alle.length}</b></button>${zwecke.map((z) => `<button class="str-z${filter.zweck === z.k ? " on" : ""}" data-zweck="${e(z.k)}" aria-pressed="${filter.zweck === z.k}">${e(z.t)}<b>${zaehl[z.k]}</b></button>`).join("")}</div>` : ""}
       <div id="strListe">${rumpf}</div>
-      <div style="height:96px"></div></div>`;
+      <div style="height:150px" aria-hidden="true"></div></div>`;
     vw.querySelectorAll("[data-str]").forEach((b) => b.addEventListener("click", () => routeStreckeDetail(b.dataset.str)));
     vw.querySelectorAll("[data-zweck]").forEach((b) => b.addEventListener("click", () => { filter.zweck = b.dataset.zweck; STR.liste(); }));
     const q = document.getElementById("strSuche");
@@ -289,7 +293,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       <div class="str-feld">${SK.svg(s.punkte, { w: 340, hAuto: [200, 360], markierungen: mk, label: "Form der Strecke mit " + mk.length + " Markierungen" })}
         <div class="str-legende"><span><i style="background:var(--sk-start,#4caf72)"></i>Start</span><span><i style="background:var(--sk-ziel);border-radius:2px"></i>Ziel</span>${mk.length ? `<span><i style="background:var(--sk-mk)"></i>Markierung</span>` : ""}</div></div>
       <button class="str-maps" id="strMaps">${MAPS_IC}In Google Maps öffnen</button>
-      <p class="str-ehrlich">Google kann die Route leicht anders legen. Die Linie oben ist so, wie sie gefahren wurde.</p>
+      <p class="str-ehrlich">Google legt die Route evtl. etwas anders als die Linie oben.</p>
       <button class="str-zweit" id="strAndere">${pf === "ios" ? "Start in Apple Karten" : "Start in anderer Karten-App"}</button>
       ${mk.length ? `<div class="str-abschnitt"><span>Markierungen</span><span>${mk.length}</span></div>
       ${mk.map((m, i) => { const sc = SK.schild(m.typ); const zus = [SK.meterText(m.m || 0) + " nach dem Start", m.bis ? "gilt bis " + SK.datumText(m.bis) : "", m.notiz || ""].filter(Boolean);
@@ -507,11 +511,11 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     const zeichne = () => {
       const sc = SK.schild(wahl);
       openSheet(`<div class="sheet-h">Welches Schild?</div>
-        <div class="sw-raster">${SK.SCHILDER.map((s) => `<button class="sw-s${wahl === s.k ? " on" : ""}" data-swk="${s.k}" aria-pressed="${wahl === s.k}">${SK.schildHTML(s.k, 46)}<span>${e(s.t)}</span></button>`).join("")}</div>
+        <div class="sw-blatt"><div class="sw-raster">${SK.SCHILDER.map((s) => `<button class="sw-s${wahl === s.k ? " on" : ""}" data-swk="${s.k}" aria-pressed="${wahl === s.k}">${SK.schildHTML(s.k, 46)}<span>${e(s.t)}</span></button>`).join("")}</div>
         <div class="sw-zusatz">${sc && sc.bis ? `<label class="ss-lab" for="swBis" style="margin-top:6px;">Gilt bis (Baustelle)</label><input type="date" id="swBis" value="${e(bis)}">` : ""}
           <label class="ss-lab" for="swNotiz" style="margin-top:12px;">${wahl === "notiz" ? "Notiz" : "Notiz (freiwillig)"}</label>
           <textarea id="swNotiz" maxlength="${SK.NOTIZ_MAX}" placeholder="z. B. Schild schlecht zu sehen">${e(notiz)}</textarea><div class="sw-rest" id="swRest">${notiz.length}/${SK.NOTIZ_MAX}</div></div>
-        <div class="btn-row sheet-knoepfe"><button class="btn btn-ghost" id="swAbbr">Abbrechen</button><button class="btn btn-primary" id="swOk">Übernehmen</button></div>`);
+        </div><div class="btn-row sheet-knoepfe sw-blatt"><button class="btn btn-ghost" id="swAbbr">Abbrechen</button><button class="btn btn-primary" id="swOk">Übernehmen</button></div>`);
       document.querySelectorAll("[data-swk]").forEach((b) => b.addEventListener("click", () => { notiz = document.getElementById("swNotiz").value; const bi = document.getElementById("swBis"); if (bi) bis = bi.value; wahl = b.dataset.swk; zeichne(); }));
       const nz = document.getElementById("swNotiz"); nz.addEventListener("input", () => { document.getElementById("swRest").textContent = nz.value.length + "/" + SK.NOTIZ_MAX; });
       document.getElementById("swAbbr").addEventListener("click", () => closeSheet());
