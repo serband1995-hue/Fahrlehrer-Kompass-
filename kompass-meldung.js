@@ -57,7 +57,8 @@
     return null;
   }
   // Ein Text ohne Fehler-Anfang darf nur ersetzt werden, wenn er nicht deutsch ist (sonst träfe z. B. ein Schülername ein Muster)
-  var DEUTSCH = /[äöüßÄÖÜ]|\b(der|die|das|den|dem|nicht|und|ist|wurde|wird|gespeichert|bitte|kein|keine|schon|noch|mit|für|von|zum|zur)\b/i;
+  var FEHLER_ANFANG = /fehler|nicht|fehlgeschlagen|konnte|kein|abgelehnt|problem|abgebrochen|ging|geht|unmöglich|möglich/i;
+  var DEUTSCH = /[äöüßÄÖÜ]|\b(der|die|das|den|dem|nicht|und|ist|wurde|wird|gespeichert|bitte|kein|keine|schon|noch|mit|für|von|zum|zur|auf|im|bei|ein|eine|gesendet|verschickt|gebucht|verkauft|eingetragen|angelegt|gespeichert|erledigt|vermerkt|zurückgenommen)\b/i;
   function original(was) { try { if (typeof console !== "undefined") console.warn("[Kompass] Fehler im Original:", was); } catch (e) {} }
 
   // Ein Fehler (Objekt oder Text) → deutscher Satz
@@ -90,7 +91,10 @@
     var ende = s.length;
     if (vorKlammer >= 0 && vorKlammer + 1 === start) { var zu = s.indexOf(")", pos); if (zu >= 0) ende = zu; }
     var teil = s.slice(start, ende);
-    if (start === 0 && ende === s.length && DEUTSCH.test(s)) return s; // ganzer Satz deutsch, kein Fehler-Anfang: so lassen
+    // Nur übersetzen, wenn ein Fehler-Anfang davor steht oder der ganze Text nicht deutsch ist – eine Erfolgsmeldung mit
+    // eingesetztem Wert („Mail an max@timeout.de gesendet“) bleibt immer, wie sie ist (Richter W33, E1)
+    var anfang = s.slice(0, start);
+    if (start === 0 ? DEUTSCH.test(s) : !FEHLER_ANFANG.test(anfang)) return s;
     var dt = text(teil);
     if (dt === teil) return s;
     if (ende < s.length) dt = dt.replace(/\.$/, ""); // in Klammern ohne Schlusspunkt

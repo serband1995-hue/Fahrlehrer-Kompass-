@@ -11230,12 +11230,15 @@ async function _fillUEProgFahrschule(bisher){
   try{
     const supa=getSupa();
     // W33: seitenweise – vorher still höchstens 1000 Zeilen (auch .limit(10000) schneidet bei 1000 ab), die Statistik war dann falsch
-    let examsRoh=null,e1=null; try{ examsRoh=await _alleSeiten(()=>supa.from("kalender_pruefungen").select("id,schueler_id,datum,payload").eq("fahrschule_id",_authProfile.fahrschule_id).eq("result","pass").eq("geloescht",false).not("schueler_id","is",null)); }catch(e){ e1=e; }
+    // W33 (Richter E2): Ergebnis 10 Minuten merken – sonst lädt jedes Öffnen alle Prüfungen und Fahrstunden der Fahrschule
+    const _ueC=window._ueProgCache, _ueFs=_authProfile.fahrschule_id, _ueFrisch=_ueC&&_ueC.fs===_ueFs&&Date.now()-_ueC.zeit<600000;
+    let examsRoh=_ueFrisch?_ueC.exams:null,e1=null; if(!_ueFrisch) try{ examsRoh=await _alleSeiten(()=>supa.from("kalender_pruefungen").select("id,schueler_id,datum,payload").eq("fahrschule_id",_authProfile.fahrschule_id).eq("result","pass").eq("geloescht",false).not("schueler_id","is",null)); }catch(e){ e1=e; }
     if(e1||!examsRoh)return;
     const examsData=examsRoh.filter(x=>!(x.payload&&x.payload.b197));
     if(!examsData.length)return;
-    let termineRoh=null,e2=null; try{ termineRoh=await _alleSeiten(()=>supa.from("kalender_termine").select("id,schueler_id,datum,von,bis,art,status").eq("fahrschule_id",_authProfile.fahrschule_id).eq("geloescht",false).in("art",["fahrstunde","sonder"])); }catch(e){ e2=e; }
+    let termineRoh=_ueFrisch?_ueC.termine:null,e2=null; if(!_ueFrisch) try{ termineRoh=await _alleSeiten(()=>supa.from("kalender_termine").select("id,schueler_id,datum,von,bis,art,status").eq("fahrschule_id",_authProfile.fahrschule_id).eq("geloescht",false).in("art",["fahrstunde","sonder"])); }catch(e){ e2=e; }
     if(e2||!termineRoh)return;
+    if(!_ueFrisch) window._ueProgCache={fs:_ueFs,zeit:Date.now(),exams:examsRoh,termine:termineRoh};
     const termineData=termineRoh.filter(t=>!["abgebrochen","nicht erschienen"].includes(t.status));
     const vals=[];
     examsData.forEach(ex=>{
