@@ -210,6 +210,11 @@ pruefe("B26 Löschen entfernt die Strecke", await page.evaluate(() => window.__T
 await page.evaluate(() => { getSupa = () => ({ from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: null, error: { code: "PGRST205", message: "Could not find the table 'public.fs_strecken'" } }); } }) }); STR.vergessen(); routeStrecken(); });
 await page.waitForTimeout(700);
 { const t = await page.evaluate(() => document.getElementById("view").textContent.slice(0, 200)); pruefe("B27 ohne Tabelle: freundlicher Hinweis statt Fehler", /werden gerade eingerichtet/.test(t), t); }
+pruefe("B40 ohne Tabelle: kein Knopf „Strecke aufnehmen“", await page.evaluate(() => document.getElementById("fab").style.display === "none"));
+await page.evaluate(() => STR.aufnahme()); await page.waitForTimeout(400);
+pruefe("B41 ohne Tabelle: Aufnahme startet nicht, klarer Hinweis", await page.evaluate(() => !STR.offen() && /eingerichtet/.test(document.getElementById("toast").textContent)));
+await page.evaluate(() => { _authProfile = Object.assign({}, _authProfile, { fahrschule_id: null }); STR.vergessen(); STR.aufnahme(); }); await page.waitForTimeout(300);
+pruefe("B42 ohne Fahrschule: Aufnahme startet nicht", await page.evaluate(() => !STR.offen() && /Fahrschule/.test(document.getElementById("toast").textContent)));
 // Abmelden vergisst die Liste
 pruefe("B28 Liste wird beim Abmelden vergessen", (await readFile(join(ROOT, "index.html"), "utf8")).includes("if (window.STR) STR.vergessen()"));
 // Prüf-Team (Bedienung): Doppeltipp auf „Strecke aufnehmen“ startet nur EINE GPS-Messung; nach Fertig läuft keine mehr
@@ -244,6 +249,16 @@ await page.evaluate(() => { const e = STR._entwurf(); e.merk.unshift({ lat: e.pu
 await page.waitForTimeout(300); await page.click("#ssOk"); await page.waitForTimeout(400);
 pruefe("B38 weggekürzte Stelle ohne Schild blockiert nicht", await page.evaluate(() => !/Schild wählen/.test(document.getElementById("toast").textContent)), await page.evaluate(() => document.getElementById("toast").textContent));
 pruefe("B39 neue Strecke hat feste Kennung (keine Doppelte nach Funkloch)", await page.evaluate(() => /^[0-9a-f-]{36}$/.test(STR._entwurf() ? STR._entwurf().neuId : "")));
+// Richter: Speichern-Seite schließen → „Weiter aufnehmen“ → Fertig: Name, Schild und Kennung bleiben
+const vorWeiter = await page.evaluate(() => { const e = STR._entwurf(); e.vonM = 0; e.merk = e.merk.filter((m) => m.typ); e.name = "Bleibt erhalten"; STR._speichernOeffnen(e); return e.neuId; });
+await page.waitForTimeout(600);
+await page.evaluate(() => { window.confirm = () => true; document.getElementById("ssZu").click(); }); await page.waitForTimeout(400);
+await page.evaluate(() => { getSupa = () => ({ from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [], error: null }); } }) }); STR.vergessen(); routeStrecken(); });
+await page.waitForTimeout(700);
+await page.click("#strWeiterAuf"); await page.waitForTimeout(500);
+await fahre(40, 60, 6);
+await page.click("#saFertig"); await page.waitForTimeout(500);
+pruefe("B43 Weiter aufnehmen behält Name, Schild und Kennung", await page.evaluate((id) => { const e = STR._entwurf(); return e.name === "Bleibt erhalten" && e.merk.some((m) => m.typ === "stopp") && e.neuId === id; }, vorWeiter), await page.evaluate(() => { const e = STR._entwurf(); return [e.name, e.merk.map((m) => m.typ), e.neuId]; }));
 await page.evaluate(async () => { STR._idb && (await STR._idb.leeren()); });
 await page.evaluate(() => { document.getElementById("strVoll").hidden = true; });
 // Querformat: „Hier merken“ liegt nicht über den Zahlen

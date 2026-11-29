@@ -116,6 +116,13 @@ drop trigger if exists trg_fs_strecken_schutz on public.fs_strecken;
 create trigger trg_fs_strecken_schutz before insert or update on public.fs_strecken
   for each row execute function public.fs_strecken_schutz();
 
+-- Ausführrechte der Hilfsfunktionen: nur angemeldete Konten (der Trigger läuft ohnehin als Besitzer)
+revoke execute on function public.fs_strecken_meine_fahrschule() from public, anon;
+revoke execute on function public.fs_strecken_darf_verwalten() from public, anon;
+revoke execute on function public.fs_strecken_schutz() from public, anon;
+grant execute on function public.fs_strecken_meine_fahrschule() to authenticated;
+grant execute on function public.fs_strecken_darf_verwalten() to authenticated;
+
 -- Prüf-Abfrage (Ergebnis nach dem Einspielen ansehen): 1 Tabelle, RLS an, 4 Regeln, 1 Trigger, anon ohne Rechte
 select
   (select count(*) from pg_tables where schemaname = 'public' and tablename = 'fs_strecken') as tabellen,

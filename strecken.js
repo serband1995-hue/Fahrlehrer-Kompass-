@@ -170,7 +170,9 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     const u = ich(), p = prof(); if (!u || !p || !p.fahrschule_id) return false;
     try { const o = JSON.parse(localStorage.getItem(CACHE) || "null"); if (!o || o.uid !== u.id || o.fs !== p.fahrschule_id) return false; st = Object.assign(st, { uid: o.uid, fs: o.fs, liste: o.liste || [], zeit: 0 }); return true; } catch (x) { return false; }
   }
-  function cacheSchreiben() { try { localStorage.setItem(CACHE, JSON.stringify({ uid: st.uid, fs: st.fs, liste: st.liste })); } catch (x) { try { localStorage.removeItem(CACHE); } catch (y) {} /* voll: lieber keinen als einen alten Stand */ } }
+  function cacheSchreiben() { try { const j = JSON.stringify({ uid: st.uid, fs: st.fs, liste: st.liste });
+      // Höchstens ~300 KB: der Platz im Handy-Speicher gehört vor allem den Schülerdaten
+      if (j.length > 300000) { localStorage.removeItem(CACHE); return; } localStorage.setItem(CACHE, j); } catch (x) { try { localStorage.removeItem(CACHE); } catch (y) {} /* voll: lieber keinen als einen alten Stand */ } }
   STR.vergessen = function () { st = { aktiv: false, fehlt: false, uid: null, fs: null, liste: [], zeit: 0, laedt: false }; try { localStorage.removeItem(CACHE); } catch (x) {} };
   STR.laden = async function (sofort) {
     const u = ich(), p = prof(), s = supa();
@@ -245,7 +247,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     try { $("#tbTitle").textContent = "Strecken"; } catch (x) {}
     const p = prof();
     // Aufnehmen nur in der eigenen Ansicht mit Fahrschule (Gesamtansicht und Super-Admin ohne Fahrschule: nur ansehen)
-    if (typeof setFab === "function") setFab(!(typeof _fsAgg !== "undefined" && _fsAgg) && p && p.fahrschule_id ? "strecke" : false);
+    if (typeof setFab === "function") setFab(!(typeof _fsAgg !== "undefined" && _fsAgg) && p && p.fahrschule_id && !st.fehlt ? "strecke" : false);
     const alle = st.liste || [];
     const zaehl = {}; alle.forEach((s) => (s.zwecke || []).forEach((k) => { zaehl[k] = (zaehl[k] || 0) + 1; }));
     const zwecke = SK.ZWECKE.filter((z) => zaehl[z.k]).concat(Object.keys(zaehl).filter((k) => !SK.ZWECKE.some((z) => z.k === k)).map((k) => ({ k, t: k })));
@@ -348,9 +350,16 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (typeof _fsAgg !== "undefined" && _fsAgg) { meldung("In der Gesamtansicht gibt es keine Aufnahme"); return; }
     if (!("geolocation" in navigator)) { meldung("Dieses Handy gibt keinen Standort her"); return; }
     if (A.laeuft) { aufnahmeZeichnen(); return; }
+    const pp = prof();
+    if (!pp || !pp.fahrschule_id) { meldung("Strecken gibt es nur mit einem Konto einer Fahrschule."); return; }
     if (A.startet) return; // Prüf-Team: Doppeltipp startete sonst zwei GPS-Messungen (eine lief nach dem Speichern weiter)
     A.startet = true;
-    try { await aufnahmeStarten(weiter); } finally { A.startet = false; }
+    try {
+      // Richter: nicht aufnehmen lassen, wenn Speichern sicher nicht geht (Tabelle fehlt). Ohne Netz darf man aufnehmen (bleibt im Handy).
+      if (!st.zeit && !st.fehlt) { try { await STR.laden(true); } catch (x) {} }
+      if (st.fehlt) { meldung("Strecken werden gerade eingerichtet – Aufnehmen geht bald."); STR.ausFahrstunde = false; return; }
+      await aufnahmeStarten(weiter);
+    } finally { A.startet = false; }
   };
   async function aufnahmeStarten(weiter) {
     let alt = null; try { alt = await IDB.alles(); } catch (x) { alt = null; }
@@ -363,9 +372,10 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     A.punkte = alt && weiter ? alt.punkte.map((p) => ({ lat: p.lat, lon: p.lon, t: p.t })) : [];
     A.merk = alt && weiter ? alt.merk.map((m) => ({ lat: m.lat, lon: m.lon })) : [];
     A.dauerVorher = alt && weiter && alt.meta ? Number(alt.meta.dauer) || 0 : 0;
+    A.form = alt && weiter && alt.meta && alt.meta.form ? alt.meta.form : null; // Richter: Name, Zwecke, Schilder beim Weiter-Aufnehmen behalten
     A.letzte = A.punkte[A.punkte.length - 1] || null; A.letzteGenau = null; A.letzteZeit = 0; A.verworfen = 0;
     A.start = Date.now(); A.laeuft = true;
-    try { await IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher, uid: meinUid }); } catch (x) {}
+    try { await IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher, uid: meinUid, form: A.form || undefined }); } catch (x) {}
     aufnahmeZeichnen();
     wachHalten();
     if (A.watch != null) { try { navigator.geolocation.clearWatch(A.watch); } catch (x) {} }
@@ -430,7 +440,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     g.className = "sa-gps " + stufe; g.innerHTML = `<i></i>${stufe === "gut" ? "GPS gut" : stufe === "schwach" ? "GPS schwach" : "Kein GPS"}`;
     const w = document.getElementById("saWach"); if (w) w.hidden = !A.wachFehler;
     // Dauer im Handy-Speicher nachführen (alle 15 s reicht)
-    if (A.laeuft && Date.now() - (A._metaZeit || 0) > 15000) { A._metaZeit = Date.now(); IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher + (Date.now() - A.start), uid: ich() && ich().id }).catch(() => {}); }
+    if (A.laeuft && Date.now() - (A._metaZeit || 0) > 15000) { A._metaZeit = Date.now(); IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher + (Date.now() - A.start), uid: ich() && ich().id, form: A.form || undefined }).catch(() => {}); }
   }
   function aufnahmeZeichnen() {
     const d = voll(); d.hidden = false; d.classList.add("sa-dunkel");
@@ -448,7 +458,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     document.getElementById("saFertig").addEventListener("click", fertig);
     document.getElementById("saAbbr").addEventListener("click", async () => {
       if ((A.punkte.length > 1 || A.merk.length) && !confirm("Aufnahme abbrechen und alles verwerfen?")) return;
-      aufnahmeStopp(); try { await IDB.leeren(); } catch (x) {} vollZu(); routeStrecken();
+      aufnahmeStopp(); try { await IDB.leeren(); } catch (x) {} vollZu(); danach(null);
     });
   }
   async function fertig() {
@@ -457,7 +467,9 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       if (confirm("Es wurde (noch) keine Strecke aufgenommen – das GPS war zu ungenau oder du bist nicht gefahren.\n\nWeiter aufnehmen? (Abbrechen = verwerfen)")) { STR.aufnahme(true); return; }
       try { await IDB.leeren(); } catch (x) {} vollZu(); routeStrecken(); return;
     }
-    speichernOeffnen({ punkte: A.punkte.map((p) => [p.lat, p.lon]), merk: A.merk.map((m) => ({ lat: m.lat, lon: m.lon, typ: "" })), name: "", zwecke: [], vonM: 0, bisM: 0 });
+    const f = A.form || {};
+    speichernOeffnen({ punkte: A.punkte.map((p) => [p.lat, p.lon]), merk: A.merk.map((m, i) => Object.assign({ lat: m.lat, lon: m.lon, typ: "" }, (f.merk || [])[i] || {})),
+      name: f.name || "", zwecke: f.zwecke || [], vonM: f.vonM || 0, bisM: f.bisM || 0, neuId: f.neuId || null });
   }
   function entwurfAusSpeicher(a) {
     const f = (a && a.meta && a.meta.form) || {};
@@ -525,7 +537,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (E && E.id) { vollZu(); E = null; return; }
     if (!confirm("Diese Aufnahme wirklich verwerfen? Sie ist dann weg.")) return;
     try { await IDB.leeren(); } catch (x) {}
-    E = null; unfertig = null; vollZu(); routeStrecken();
+    E = null; unfertig = null; vollZu(); danach(null);
   }
   /* Android-Zurück im Vollbild: Aufnahme nie still beenden; Speichern-Seite schließen (Entwurf bleibt im Handy) */
   STR.zurueck = function () {
@@ -560,6 +572,13 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     zeichne();
   }
   let laedtHoch = false;
+  // Nach Speichern/Verwerfen: aus dem Fahrstunden-Modus gestartet → zurück zur laufenden Fahrstunde, sonst Strecke bzw. Liste
+  function danach(id) {
+    const ausFs = STR.ausFahrstunde; STR.ausFahrstunde = false;
+    let fm = null; try { fm = ausFs && typeof _fmLaden === "function" ? _fmLaden() : null; } catch (x) { fm = null; }
+    if (fm && fm.lid && typeof routeFahrstunde === "function") { routeFahrstunde(fm.lid); return; }
+    if (id) routeStreckeDetail(id); else routeStrecken();
+  }
   function neueId() {
     try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (x) {}
     const h = [...Array(32)].map(() => Math.floor(Math.random() * 16).toString(16)).join("");
@@ -588,7 +607,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       if (!E.id) { try { await IDB.leeren(); } catch (x) {} unfertig = null; }
       const warBearb = !!E.id; E = null; vollZu();
       meldung(warBearb ? "Strecke geändert ✓" : "Strecke gespeichert ✓ – alle Kollegen sehen sie");
-      routeStreckeDetail(neu.id);
+      danach(neu.id);
     } catch (x) {
       const t = (x && x.message) || "";
       meldung(fehltTabelle(x) ? "Strecken sind noch nicht eingerichtet. Die Aufnahme bleibt im Handy." : /fetch|network|netz/i.test(t) ? "Kein Netz. Die Aufnahme bleibt im Handy – später nochmal speichern." : "Speichern ging nicht. Die Aufnahme bleibt im Handy.");
