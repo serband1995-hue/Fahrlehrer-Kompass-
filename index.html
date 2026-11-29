@@ -3085,6 +3085,9 @@ if(_tok&&!_bio){ document.getElementById("loginOverlay").classList.add("hidden")
     <button class="nav-item" data-nav="draw">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 16.5h-19z"/><path d="M12 10v4M12 17h.01"/></svg>
       Verkehrstafel</button>
+    <button class="nav-item" data-nav="strecken">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg>
+      Strecken</button>
     <a class="nav-item" href="theorie.html" onclick="return _seiteVerlassenOk()" style="text-decoration:none;">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/></svg>
       Theorieunterricht</a>
@@ -4417,6 +4420,7 @@ function _lokaleNutzerdatenLoeschen() {
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
   try { sessionStorage.removeItem("kompass-weiterleitung"); } catch (e) {} // W16: Schleifen-Merker gehört zur Sitzung
   try { if (window.PW) PW.vergessen(); } catch (e) {} // K5: gemeinsames Prüfer-Wissen dieses Kontos
+  try { if (window.STR) STR.vergessen(); } catch (e) {} // W35: Strecken-Liste dieses Kontos (Zwischenspeicher)
   try { localStorage.removeItem("kompass-su-v1"); } catch (e) {} // K6: Merker Schüler-Überblick
   try { localStorage.removeItem("kompass-su-sort-v1"); } catch (e) {} // W18: Sortierung/Filter (Fahrlehrer-Name) des Schüler-Überblicks
   try { if (window.SYNC) SYNC.vergessen(); } catch (e) {} // W23: Sync-Punkt dieses Kontos
@@ -8390,6 +8394,7 @@ const AGB_HTML=`
 <h3>§14 Datenschutz der Fahrschülerdaten</h3>
 <p>Alle in der App erfassten Schülerdaten werden ausschließlich innerhalb der App und der zugehörigen Datenbank verarbeitet und nicht an unbeteiligte Dritte weitergegeben. Für die datenschutzrechtliche Aufklärung der Fahrschüler ist die Datenschutzerklärung der jeweiligen Fahrschule maßgeblich; die App selbst stellt gegenüber den Fahrschülern keine eigene, gesonderte Datenschutzerklärung bereit. Der Nutzer versichert, personenbezogene Daten von Fahrschülern nur dann in die App einzugeben, wenn seine Fahrschule über eine gültige, den Einsatz digitaler Verwaltungssoftware abdeckende Datenschutzerklärung verfügt. Die Verantwortung hierfür liegt beim Nutzer bzw. dessen Fahrschule.</p>
 <p><b>Wetteranzeige:</b> Das Wetter kommt vom Deutschen Wetterdienst über den Dienst Bright Sky (api.brightsky.dev). Wer einen eigenen Ort einstellt, für den wird der Ort über OpenStreetMap (Nominatim) gesucht. Dabei wird die IP-Adresse des Geräts an diese Dienste übertragen, aber keine Schülerdaten und keine Namen. Das Wetter lässt sich unter Einstellungen › App › Wetter-Widget ausschalten.</p>
+<p><b>Strecken:</b> Unter Mehr › Strecken können Fahrlehrer Übungsstrecken per GPS aufnehmen. Gespeichert werden nur die Linie (GPS-Punkte der Straße), die gewählten Schilder mit kurzer Notiz, der Name der Strecke, der Vorname des Verfassers und das Erstelldatum – keine Uhrzeiten, kein Schüler, kein Termin. Alle Fahrlehrer, das Büro und die Leitung derselben Fahrschule sehen die Strecken; eine Auswertung je Fahrlehrer gibt es nicht. Während der Aufnahme liegen die Punkte nur im Gerät. Wer auf „In Google Maps öffnen“ oder eine andere Karten-App tippt, schickt Start, Ziel und einige Punkte der Strecke an diesen Dienst (Google bzw. den Anbieter der Karten-App).</p>
 <h3>§15 Meldepflicht bei erkennbaren Fehlern</h3>
 <p>Erkennt der Nutzer offensichtliche Fehler oder Fehlfunktionen der App (z. B. erkennbar fehlerhafte Berechnungen), ist er gehalten, dies dem Anbieter zeitnah mitzuteilen. Die Fortsetzung der Nutzung in Kenntnis eines solchen Fehlers erfolgt auf eigenes Risiko des Nutzers.</p>
 <h3>§16 Änderungen</h3>
@@ -9411,6 +9416,7 @@ document.querySelector(".drawer-nav").addEventListener("click",(e)=>{
     else if(nav==="stats")routeStats("cur");
     else if(nav==="archive")routeArchive();
     else if(nav==="draw")routeDraw();
+    else if(nav==="strecken")routeStrecken();
     else if(nav==="settings")routeSettings();
     else if(nav==="neuigkeiten")routeNeuigkeiten();
     else if(nav==="buchqr")routeBuchungsQR();
@@ -9426,13 +9432,16 @@ let _fabArt="schueler";
 function setFab(on){
   const f=$("#fab"); if(!f)return;
   if(on==="termin"&&_fsAgg)on=false; // Gesamtansicht: kein eigener Termin
-  _fabArt=on==="termin"?"termin":on==="pruefung"?"pruefung":"schueler"; // W34: "pruefung" = neuer Prüfungstermin/-tag (Prüfungsseite)
-  const txt={termin:"Termin",pruefung:"Prüfung",schueler:"Neuer Schüler"}, aria={termin:"Neuer Termin",pruefung:_pruefNeuText(),schueler:"Neuer Schüler"};
+  _fabArt=on==="termin"?"termin":on==="pruefung"?"pruefung":on==="strecke"?"strecke":"schueler"; // W34: "pruefung" = neuer Prüfungstermin/-tag (Prüfungsseite); W35: "strecke" = Strecke aufnehmen
+  const txt={termin:"Termin",pruefung:"Prüfung",schueler:"Neuer Schüler",strecke:"Strecke aufnehmen"}, aria={termin:"Neuer Termin",pruefung:_pruefNeuText(),schueler:"Neuer Schüler",strecke:"Strecke aufnehmen"};
   const t=f.querySelector("span"); if(t)t.textContent=txt[_fabArt];
   f.setAttribute("aria-label",aria[_fabArt]); // auch wenn nur das Plus sichtbar ist
   f.style.display=on?"flex":"none";
 }
-$("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSheet(); else if(_fabArt==="pruefung")_pruefNeu(); else routeSchuelerForm(null); });
+$("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSheet(); else if(_fabArt==="pruefung")_pruefNeu(); else if(_fabArt==="strecke"){ if(window.STR)STR.aufnahme(); } else routeSchuelerForm(null); });
+/* W35 Strecken per GPS (strecken.js, strecken-kern.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
+function routeStrecken(){ if(window.STR)STR.liste(); else { $("#tbTitle").textContent="Strecken"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Strecken laden … bitte die App neu öffnen.</p></div>`; } }
+function routeStreckeDetail(id){ if(window.STR)STR.detail(id); else routeStrecken(); }
 // W34 (🗣 Serband 29.11.2026): grüner Plus-Knopf auf „Prüfungen“. Gleiche Regeln wie der frühere Knopf oben:
 // neue Prüfungstage aktiv → „Prüfungstag“, nur noch neue Tage ohne Recht zum Anlegen → kein Knopf, sonst alter „Prüfungstermin“.
 function _pruefNeuArt(){ return _ptAktiv()?"tag":_ptNurNeu()?"":"termin"; }
@@ -20165,7 +20174,8 @@ function _navStelleZurueck(y){
 // Das Merkmal sitzt an #view, damit es ein Neuzeichnen innerhalb der Seite übersteht.
 const SEITE2_ROUTEN=new Set(["routeKalender","routePruefungen","routePruefungenWoche","routeTodos","routeStats","routeNichtBesteher","routeArchive","routeSettings",
   "routeWaitlist","routeArbeitszeit","routeDetail","routePlan","routeNotes","routeHistorie","routeExam","routeAkteTermine","routeAktePruefung",
-  "routePrueferListe","routePruefer","routePrueferAkte","routeFCMissing","routeFCAbgabe","routeSchuelerTexte","routePlanVorlagen","routePlanVorlageEdit","routeWetter"]);
+  "routePrueferListe","routePruefer","routePrueferAkte","routeFCMissing","routeFCAbgabe","routeSchuelerTexte","routePlanVorlagen","routePlanVorlageEdit","routeWetter",
+  "routeStrecken","routeStreckeDetail"]);
 let _seite2Zaehler=0;
 function _titelDoppeltPruefen(){
   // Steht derselbe Titel groß in der Seite, oben nur das Logo zeigen (wie auf Heute). Der Text bleibt für die Reiter-Markierung.
@@ -20246,6 +20256,7 @@ function _seite2Markieren(name){
     const sh=document.getElementById("sheet"), dr=document.getElementById("drawer"), ap=document.getElementById("adminPanel"), ff=document.getElementById("fsFilterDrawer");
     if(document.getElementById("bueroNotizPopup")){ sperre(); return; } // Büro-Nachricht muss bewusst bestätigt werden
     if(sh&&sh.classList.contains("open")){ sheetZurueck(); sperre(); return; } // genau eine Fenster-Ebene
+    if(window.STR&&STR.zurueck&&STR.zurueck()){ sperre(); return; } // W35: Strecken-Aufnahme/Speichern (Vollbild)
     if(ap&&ap.classList.contains("open")){ try{closeAdminPanel();}catch(e){} sperre(); return; }
     if(ff&&ff.classList.contains("open")){ try{_fsCloseFilterPanel();}catch(e){} sperre(); return; }
     if(typeof DRAW!=="undefined"&&DRAW&&DRAW.drawerOpen){ try{closeTafelDrawer();}catch(e){} sperre(); return; }
@@ -20280,6 +20291,8 @@ routeDashboard();
 })();
 </script>
 <script src="pruefer-wissen.js"></script>
+<script src="strecken-kern.js"></script>
+<script src="strecken.js"></script>
 <script src="schueler-ueberblick.js"></script>
 <script>
 /* Redesign v2: markiert nur den aktiven Tab anhand des Seitentitels — reine Anzeige, keine Logik. */

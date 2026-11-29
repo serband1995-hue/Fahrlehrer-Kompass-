@@ -15,7 +15,7 @@
   // Vorführung (buero.html?vorfuehrung): erfundene Daten statt Datenbank, nichts wird gespeichert
   window.BUERO_VORFUEHRUNG = /[?&]vorfuehrung\b/.test(location.search);
   document.write(window.BUERO_VORFUEHRUNG
-    ? '<script src="buero-vorfuehrung.js"><\/script>'
+    ? '<script src="buero-vorfuehrung.js"><\/script><script src="strecken-demo.js"><\/script>'
     : '<script src="vendor/supabase-js-2.119.2.js"><\/script>');
 </script>
 <script src="kompass-rechnen.js"></script>
@@ -39,6 +39,8 @@
 <script src="quiz-qrcode.js" defer></script>
 <script src="buero-luecken.js" defer></script>
 <script src="buero-pruefungstage.js" defer></script>
+<script src="strecken-kern.js" defer></script>
+<script src="buero-strecken.js" defer></script>
 <script src="buero.js" defer></script>
 <script src="buero-nachweis.js" defer></script>
 <script src="buero-fristen.js" defer></script>
