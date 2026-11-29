@@ -13362,7 +13362,7 @@ async function renderSharedBoardList(){
   _sharedBoardsCache=data||[];
   g.innerHTML=`<button class="btn btn-primary" style="width:100%;margin-bottom:10px;" id="sharedPush">Aktuelle Tafel teilen</button>`+
     (_sharedBoardsCache.length?_sharedBoardsCache.map(b=>`<div class="tb-load-row"><button class="tb-load" data-sload="${b.id}"><span class="tb-name">${esc(b.name)}</span><span class="tb-date">von ${esc(b.ersteller_name||"?")}</span></button>${(b.erstellt_von===_authUser.id||isSuperAdmin())?`<button class="tb-del ic ic-rot" data-sdel="${b.id}" aria-label="Löschen">${ICN.trash}</button>`:''}</div>`).join(""):`<div class="tb-empty">Noch keine geteilten Tafelbilder in deiner Fahrschule.</div>`)+
-    (_sharedBoardsCache.length>=60?`<div class="tb-empty" id="sharedMehr">Gezeigt werden höchstens die neuesten 60 Tafelbilder.</div>`:''); // W36 (E5): sichtbar, wenn die Grenze erreicht ist
+    (_sharedBoardsCache.length>=60?`<p class="muted-p" id="sharedMehr" style="font-size:12.5px;margin:8px 0 0;">Gezeigt werden höchstens die neuesten 60 Tafelbilder.</p>`:''); // W36 (E5): sichtbar, wenn die Grenze erreicht ist
   $("#sharedPush").addEventListener("click",shareBoardToLibrary);
   g.querySelectorAll(".tb-load[data-sload]").forEach(b=>b.addEventListener("click",()=>loadSharedBoard(b.dataset.sload)));
   g.querySelectorAll(".tb-del[data-sdel]").forEach(b=>b.addEventListener("click",()=>deleteSharedBoard(b.dataset.sdel)));
@@ -14228,7 +14228,7 @@ function _kfFrage(konflikte,weiter,abbruch){
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 8px;">Zur gleichen Zeit ist schon etwas eingetragen:</p>
     <ul class="kf-liste">${zeilen}${mehr}</ul>
     <p style="font-size:14px;margin:10px 0 14px;font-weight:600;">Trotzdem speichern?</p>
-    <div class="btn-row"><button class="btn btn-ghost" id="kfJa" style="flex:1;">Speichern</button><button class="btn btn-primary" id="kfNein" style="flex:1;">Abbrechen</button></div>`);
+    <div class="btn-row"><button class="btn btn-ghost" id="kfJa" style="flex:1;">Trotzdem speichern</button><button class="btn btn-primary" id="kfNein" style="flex:1;">Abbrechen</button></div>`);
   setTimeout(()=>{ const b=$("#kfNein"); if(b)try{ b.focus(); }catch(e){} },0);
   $("#kfNein").addEventListener("click",()=>{ if(abbruch)abbruch(); else if(sheetZurueck(true)==="leer")closeSheet(); });
   let erledigt=false; // ein zweites schnelles Tippen speichert nicht doppelt

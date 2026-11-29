@@ -143,7 +143,7 @@ function toastUndo(text, rueckgaengig, optionen) {
 window.addEventListener("pagehide", undoAblaufen); // die Absage-Mail wird dabei mit keepalive versucht, sonst holt sie der nächste Start nach
 function setStatus(art, text) {
   const s = $("status");
-  s.classList.remove("ok", "warn", "fehler");
+  s.classList.remove("ok", "warn", "fehler", "gekappt");
   if (art) s.classList.add(art);
   $("statusText").textContent = text;
   s.title = text; // bis 1400 px steht nur der Punkt (oder gekürzter Text): der ganze Text im Tooltip
@@ -5209,7 +5209,7 @@ async function ladeDaten() {
     S.ladeFehlerGemeldet = false; // W23: nach einem Fehler wieder melden
     setStatus("ok", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }));
     const gekappt = gekapptHinweis({ notizen, aufgaben, zahlungsMails, konfGesehen: konfGes, erinnerungsMails }); // W33: sichtbar statt still abgeschnitten
-    if (gekappt) setStatus("warn", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · nicht alles geladen"); // W36 (E3): sichtbar, nicht nur im Tooltip
+    if (gekappt) setStatus("warn", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · nicht alles geladen"), $("status").classList.add("gekappt"); // W36 (E3): sichtbar, nicht nur im Tooltip
     $("status").title = "Daten von " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Wird alle 2 Minuten neu geladen." + (gekappt ? " " + gekappt : "");
     zeichne();
     if (typeof bkPruefeSpalten === "function") bkPruefeSpalten(); // Werkstatt 13: alte Datenbank ohne Vorlagen erkennen
