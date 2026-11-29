@@ -42,6 +42,13 @@ gleich(K.inText("3 Termine übertragen ✓"), "3 Termine übertragen ✓", "inTe
 gleich(K.inText("Rechnung 503 gespeichert"), "Rechnung 503 gespeichert", "Zahl im Text ist kein Fehlercode");
 keinEnglisch(K.inText("Abmelden auf allen Geräten fehlgeschlagen: Auth session missing!"), "inText Auth");
 gleich(K.inText(""), "", "leer");
+// Prüf-Team W33: deutsche Server-Meldung mit Fehlercode bleibt; Namen in Erfolgsmeldungen lösen nichts aus
+gleich(K.text({ message: "Ein Beleg kann nicht geändert oder gelöscht werden. Bitte stornieren (Gegenbeleg).", code: "42501" }), "Ein Beleg kann nicht geändert oder gelöscht werden. Bitte stornieren (Gegenbeleg).", "deutsch mit 42501 bleibt");
+gleich(K.text({ message: "Dieser Termin ist schon belegt", code: "23505" }), "Dieser Termin ist schon belegt", "deutsch mit 23505 bleibt");
+enthaelt(K.text({ message: "", code: "42501" }), "Berechtigung", "nur Code ohne Text");
+gleich(K.inText("Lisa Not Allowed gespeichert"), "Lisa Not Allowed gespeichert", "Name mit Muster bleibt");
+gleich(K.inText("Der Schüler Relation Müller wurde gespeichert"), "Der Schüler Relation Müller wurde gespeichert", "Name mit englischem Wort bleibt");
+gleich(K.inText("Nicht gespeichert: Ein Beleg kann nicht geändert werden."), "Nicht gespeichert: Ein Beleg kann nicht geändert werden.", "deutscher Grund nach Präfix bleibt");
 gleich(K.inText("Fehler (TypeError): Failed to fetch"), "Fehler: Keine Verbindung zum Server. Bitte das Internet prüfen und gleich nochmal versuchen.", "Klassenname in Klammern weg");
 gleich(K.inText("Fehler: Error: JWT expired"), "Fehler: Anmeldung abgelaufen. Bitte einmal ab- und wieder anmelden (mit Internet).", "Error: davor weg");
 gleich(K.inText("Fehler (AbortError): abgebrochen"), "Fehler: abgebrochen", "Klassenname auch ohne englischen Text weg");

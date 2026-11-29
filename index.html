@@ -6664,13 +6664,16 @@ async function renderFsEmpfehlungenListe(){
   if(!data||!data.length){el2.innerHTML='<p class="muted-p" style="font-size:12.5px;">Noch keine Empfehlungen.</p>';return;}
   const STATUS_LABEL={empfohlen:"Empfohlen",zugangsdaten_ausgegeben:"Zugangsdaten ausgegeben",bezahlt:"Bezahlt ✓"};
   // Plattform-Einnahmen-Summe: bewusst nur für dich sichtbar (super_admin), nicht für Büro/andere Fahrlehrer.
+  // W33 (Prüf-Team): Summe über ALLE bezahlten Vermittlungen, nicht nur die 40 gezeigten
+  let alleBezahlt=null;
+  if(isSuperAdmin()){ try{ alleBezahlt=await _alleSeiten(()=>supa.from("fahrschule_empfehlungen").select("id,status,aufteilung").eq("fahrschule_id",_fsAgg.fahrschuleId).eq("status","bezahlt")); }catch(e){ alleBezahlt=null; } }
   const platSummeHTML=(()=>{
     if(!isSuperAdmin())return "";
-    const summe=data.filter(e=>e.status==="bezahlt"&&e.aufteilung&&e.aufteilung.plattform!=null).reduce((a,e)=>a+e.aufteilung.plattform,0);
+    const summe=(alleBezahlt||data).filter(e=>e.status==="bezahlt"&&e.aufteilung&&e.aufteilung.plattform!=null).reduce((a,e)=>a+e.aufteilung.plattform,0);
     if(!summe)return "";
-    return `<div class="fs-card" style="background:rgba(58,115,80,.12);border-color:rgba(58,115,80,.35);margin-bottom:8px;"><div class="fs-name">💰 Deine Plattform-Einnahmen</div><div class="fs-sub">${eur(summe)} aus bezahlten Vermittlungen ${data.length>=40?"(nur die neuesten 40)":"insgesamt"} — nur für dich sichtbar.</div></div>`;
+    return `<div class="fs-card" style="background:rgba(58,115,80,.12);border-color:rgba(58,115,80,.35);margin-bottom:8px;"><div class="fs-name">💰 Deine Plattform-Einnahmen</div><div class="fs-sub">${eur(summe)} aus bezahlten Vermittlungen ${alleBezahlt?"insgesamt":"(nur die neuesten 40)"} — nur für dich sichtbar.</div></div>`;
   })();
-  el2.innerHTML=platSummeHTML+(data.length>=40?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden die neuesten 40 Empfehlungen. Alle stehen auf der Büro-Seite.</p>':'')+data.map(e=>`<div class="fs-card" data-empf="${e.id}">
+  el2.innerHTML=platSummeHTML+(data.length>=40?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden höchstens die neuesten 40 Empfehlungen. Alle stehen auf der Büro-Seite.</p>':'')+data.map(e=>`<div class="fs-card" data-empf="${e.id}">
     <div class="fs-name">${e.typ==="simulator"?"🕹️":"🎓"} ${esc(e.schueler_name)} <span style="font-size:11px;color:var(--muted);font-weight:400;">· ${e.typ==="simulator"?"Simulator":"Videoakademie"}</span></div>
     <div class="fs-sub">${istKeineProvision(e)?"Büro (keine Provision)":"von "+esc(e.fahrlehrer_name)} · ${isoDE((e.erstellt_am||"").slice(0,10))} · <b>${esc(STATUS_LABEL[e.status]||e.status)}</b>${e.betrag!=null?` · ${eur(e.betrag)}`:''}</div>
     <div class="fs-actions">
@@ -7564,7 +7567,7 @@ async function routeFahrschuleVerschiebungsverlauf(){
   const wrap=document.getElementById("fsVerlaufWrap");
   if(wrap)wrap.innerHTML=`
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleStatistik()">← Zurück zur Statistik</button>
-    <div class="res-block" style="animation:none;"><h4>🔀 Verschiebungs-Verlauf (${(data||[]).length})</h4>${rows}${(data||[]).length>=100?'<p class="muted-p" style="font-size:12.5px;">Nur die letzten 100 Verschiebungen, ältere sind hier nicht gezeigt.</p>':''}</div>`;
+    <div class="res-block" style="animation:none;"><h4>🔀 Verschiebungs-Verlauf (${(data||[]).length})</h4>${rows}${(data||[]).length>=100?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden höchstens die letzten 100 Verschiebungen.</p>':''}</div>`;
 }
 
 /* ===== Backups (W24: jede Nacht automatisch + von Hand; Inhalt lesend, Zurückholen im Büro) ===== */

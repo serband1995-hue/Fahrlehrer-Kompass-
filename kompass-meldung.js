@@ -46,21 +46,26 @@
     var code = String(f.code || f.error_code || f.status || (f.context && f.context.status) || "");
     return { msg: String(msg), code: code, name: String(f.name || "") };
   }
-  function regelFuer(msg, code) {
-    for (var i = 0; i < REGELN.length; i++) {
-      var r = REGELN[i], treffer = r.m && msg ? msg.match(r.m) : null;
-      if (treffer || (code && r.c && r.c.indexOf(code) >= 0)) return typeof r.t === "function" ? r.t(treffer || []) : r.t;
+  // mitCode: Fehlercodes nur zählen, wenn der Text leer oder englisch ist – eine deutsche Server-Meldung mit Code 42501/23505 bleibt (Prüf-Team W33)
+  function regelFuer(msg, code, mitCode) {
+    var i, r, treffer;
+    for (i = 0; i < REGELN.length; i++) {
+      r = REGELN[i]; treffer = r.m && msg ? msg.match(r.m) : null;
+      if (treffer) return typeof r.t === "function" ? r.t(treffer) : r.t;
     }
+    if (mitCode && code) for (i = 0; i < REGELN.length; i++) { r = REGELN[i]; if (r.c && r.c.indexOf(code) >= 0) return typeof r.t === "function" ? r.t([]) : r.t; }
     return null;
   }
+  // Ein Text ohne Fehler-Anfang darf nur ersetzt werden, wenn er nicht deutsch ist (sonst träfe z. B. ein Schülername ein Muster)
+  var DEUTSCH = /[äöüßÄÖÜ]|\b(der|die|das|den|dem|nicht|und|ist|wurde|wird|gespeichert|bitte|kein|keine|schon|noch|mit|für|von|zum|zur)\b/i;
   function original(was) { try { if (typeof console !== "undefined") console.warn("[Kompass] Fehler im Original:", was); } catch (e) {} }
 
   // Ein Fehler (Objekt oder Text) → deutscher Satz
   function text(f) {
     var p = teile(f);
-    var dt = regelFuer(p.msg + (p.name ? " " + p.name : ""), p.code);
-    if (dt) { original(f); return dt; }
     var m = p.msg.trim();
+    var dt = regelFuer(p.msg + (p.name ? " " + p.name : ""), p.code, !m || ENGLISCH.test(m) || !DEUTSCH.test(m));
+    if (dt) { original(f); return dt; }
     if (!m) { if (p.code) original(f); return ALLGEMEIN; }
     if (ENGLISCH.test(m)) { original(f); return ALLGEMEIN; }
     return m; // schon deutsch (z. B. eigene Server-Meldung) – bleibt unverändert
@@ -85,6 +90,7 @@
     var ende = s.length;
     if (vorKlammer >= 0 && vorKlammer + 1 === start) { var zu = s.indexOf(")", pos); if (zu >= 0) ende = zu; }
     var teil = s.slice(start, ende);
+    if (start === 0 && ende === s.length && DEUTSCH.test(s)) return s; // ganzer Satz deutsch, kein Fehler-Anfang: so lassen
     var dt = text(teil);
     if (dt === teil) return s;
     if (ende < s.length) dt = dt.replace(/\.$/, ""); // in Klammern ohne Schlusspunkt

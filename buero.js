@@ -1255,7 +1255,7 @@ async function ladeProtokoll(tabelle, id) {
     const feld = p.tabelle === "schueler_eltern" ? ({ email: "E-Mail Eltern", mail_an: "Zahlungs-Mails an" }[p.feld] || p.feld) : (FELD_NAMEN[p.feld] || p.feld);
     return `<li>${esc(wann)} · ${esc(wer)}: ${esc(feld)} ${esc(wert(p.alt))} → ${esc(wert(p.neu))}</li>`;
   }).join("");
-  const mehr = (res.data || []).length >= 20 ? `<p class="leise klein">Nur die letzten 20 Änderungen, ältere sind hier nicht gezeigt.</p>` : ""; // W33: sichtbar statt still
+  const mehr = (res.data || []).length >= 20 ? `<p class="leise klein">Gezeigt werden höchstens die letzten 20 Änderungen.</p>` : ""; // W33: sichtbar statt still
   ziel.innerHTML = zeilen ? `<h3>Verlauf</h3><ul>${zeilen}</ul>${mehr}` : `<p class="leise klein">Noch keine Änderungen protokolliert.</p>`;
 }
 

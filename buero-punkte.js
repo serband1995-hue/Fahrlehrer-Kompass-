@@ -59,7 +59,7 @@ async function punkteDialog(sid) {
   // Design: Name im Titel, Verlauf gleich unter dem Kontostand, Buchen darunter
   const body = `<div class="punkte-dialog"><div class="punkte-kopf"><div class="punkte-stand" id="punkteStand"><b>${esc(kontostand.toLocaleString("de-DE"))}</b> Punkte</div></div>
     <h3 class="punkte-titel">Verlauf</h3>
-    ${zeilen ? `<ul class="punkte-liste">${zeilen}</ul>${(verlauf.data || []).length >= 200 ? `<p class="leise klein">Nur die letzten 200 Buchungen; der Kontostand oben zählt alle.</p>` : ""}` : `<p class="leer">Noch keine Buchungen.</p>`}
+    ${zeilen ? `<ul class="punkte-liste">${zeilen}</ul>${(verlauf.data || []).length >= 200 ? `<p class="leise klein">Gezeigt werden höchstens die letzten 200 Buchungen; der Kontostand oben zählt alle.</p>` : ""}` : `<p class="leer">Noch keine Buchungen.</p>`}
     <h3 class="punkte-titel">Buchen</h3>
     <div class="formular">
       <fieldset class="voll"><legend>Was soll gebucht werden?</legend>
