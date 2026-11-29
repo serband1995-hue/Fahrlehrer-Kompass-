@@ -170,7 +170,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     const u = ich(), p = prof(); if (!u || !p || !p.fahrschule_id) return false;
     try { const o = JSON.parse(localStorage.getItem(CACHE) || "null"); if (!o || o.uid !== u.id || o.fs !== p.fahrschule_id) return false; st = Object.assign(st, { uid: o.uid, fs: o.fs, liste: o.liste || [], zeit: 0 }); return true; } catch (x) { return false; }
   }
-  function cacheSchreiben() { try { localStorage.setItem(CACHE, JSON.stringify({ uid: st.uid, fs: st.fs, liste: st.liste })); } catch (x) { /* voll */ } }
+  function cacheSchreiben() { try { localStorage.setItem(CACHE, JSON.stringify({ uid: st.uid, fs: st.fs, liste: st.liste })); } catch (x) { try { localStorage.removeItem(CACHE); } catch (y) {} /* voll: lieber keinen als einen alten Stand */ } }
   STR.vergessen = function () { st = { aktiv: false, fehlt: false, uid: null, fs: null, liste: [], zeit: 0, laedt: false }; try { localStorage.removeItem(CACHE); } catch (x) {} };
   STR.laden = async function (sofort) {
     const u = ich(), p = prof(), s = supa();
@@ -214,6 +214,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     const [m, p, k] = await Promise.all([anfrage(t.objectStore("meta").get("a")), anfrage(t.objectStore("punkte").getAll()), anfrage(t.objectStore("merk").getAll())]);
     return { meta: m || null, punkte: p || [], merk: k || [] };
   });
+  IDB.merkErsetzen = (liste) => IDB.tun(["merk"], "readwrite", (t) => { const o = t.objectStore("merk"); o.clear(); liste.forEach((m) => o.add({ lat: m.lat, lon: m.lon })); });
   IDB.leeren = () => IDB.tun(["meta", "punkte", "merk"], "readwrite", (t) => { ["meta", "punkte", "merk"].forEach((n) => t.objectStore(n).clear()); });
   STR._idb = IDB;
 
@@ -461,15 +462,18 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   function entwurfAusSpeicher(a) {
     const f = (a && a.meta && a.meta.form) || {};
     const merk = (a ? a.merk : []).map((m, i) => Object.assign({ lat: m.lat, lon: m.lon, typ: "" }, (f.merk || [])[i] || {}));
-    return { punkte: (a ? a.punkte : []).map((p) => [p.lat, p.lon]), merk, name: f.name || "", zwecke: f.zwecke || [], vonM: f.vonM || 0, bisM: f.bisM || 0 };
+    return { punkte: (a ? a.punkte : []).map((p) => [p.lat, p.lon]), merk, name: f.name || "", zwecke: f.zwecke || [], vonM: f.vonM || 0, bisM: f.bisM || 0, neuId: f.neuId || null };
   }
 
   /* ---------- Speichern (nach „Fertig“ oder beim Bearbeiten) ---------- */
   let E = null; // Entwurf
   STR._entwurf = () => E;
-  function formMerken() { if (!E || E.id) return; IDB.meta({ phase: "speichern", dauer: A.dauerVorher, uid: ich() && ich().id, form: { name: E.name, zwecke: E.zwecke, vonM: E.vonM, bisM: E.bisM, merk: E.merk.map((m) => ({ typ: m.typ, notiz: m.notiz, bis: m.bis })) } }).catch(() => {}); }
+  function formMerken() { if (!E || E.id) return; IDB.meta({ phase: "speichern", dauer: A.dauerVorher, uid: ich() && ich().id, form: { neuId: E.neuId, name: E.name, zwecke: E.zwecke, vonM: E.vonM, bisM: E.bisM, merk: E.merk.map((m) => ({ typ: m.typ, notiz: m.notiz, bis: m.bis })) } }).catch(() => {}); }
   function speichernOeffnen(entwurf) {
-    E = entwurf; if (!E.id) formMerken();
+    E = entwurf;
+    // Feste Kennung für die neue Strecke: geht die Antwort im Funkloch verloren, entsteht beim zweiten Speichern keine Doppelte
+    if (!E.id && !E.neuId) E.neuId = neueId();
+    if (!E.id) formMerken();
     speichernZeichnen();
   }
   STR._speichernOeffnen = speichernOeffnen;
@@ -509,7 +513,9 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (von) { von.addEventListener("input", () => { document.getElementById("ssVonT").textContent = SK.meterText(+von.value); }); von.addEventListener("change", () => { E.vonM = +von.value; formMerken(); speichernZeichnen(); }); }
     if (bis) { bis.addEventListener("input", () => { document.getElementById("ssBisT").textContent = SK.meterText(+bis.value); }); bis.addEventListener("change", () => { E.bisM = +bis.value; formMerken(); speichernZeichnen(); }); }
     d.querySelectorAll("[data-ssmk]").forEach((b) => b.addEventListener("click", () => schildWahl(+b.dataset.ssmk)));
-    d.querySelectorAll("[data-ssweg]").forEach((b) => b.addEventListener("click", () => { if (!confirm("Diese Stelle entfernen?")) return; E.merk.splice(+b.dataset.ssweg, 1); formMerken(); speichernZeichnen(); }));
+    d.querySelectorAll("[data-ssweg]").forEach((b) => b.addEventListener("click", () => { if (!confirm("Diese Stelle entfernen?")) return; E.merk.splice(+b.dataset.ssweg, 1);
+      // Prüf-Team Daten: auch im Handy-Speicher entfernen, sonst sitzen nach einem Neustart die Schilder an falschen Stellen
+      if (!E.id) IDB.merkErsetzen(E.merk).then(formMerken, formMerken); speichernZeichnen(); }));
     document.getElementById("ssZu").addEventListener("click", () => STR.zurueck());
     document.getElementById("ssWeg").addEventListener("click", verwerfen);
     document.getElementById("ssOk").addEventListener("click", hochladen);
@@ -554,10 +560,15 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     zeichne();
   }
   let laedtHoch = false;
+  function neueId() {
+    try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (x) {}
+    const h = [...Array(32)].map(() => Math.floor(Math.random() * 16).toString(16)).join("");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  }
   async function hochladen() {
     if (laedtHoch) return;
     E.name = (document.getElementById("ssName") || {}).value || E.name;
-    if (E.merk.some((m) => !SK.schild(m.typ))) { meldung("Bitte für jede gemerkte Stelle ein Schild wählen (oder die Stelle mit ✕ entfernen)."); return; }
+    if (vorschau().markierungen.some((m) => !SK.schild(m.typ))) { meldung("Bitte für jede gemerkte Stelle ein Schild wählen (oder die Stelle mit ✕ entfernen)."); return; }
     const fertigS = E.fest
       ? { punkte: E.punkte, markierungen: SK.zumSpeichern(E.punkte, E.merk, { toleranz: 0 }).markierungen, laenge_m: Math.round(SK.laenge(E.punkte)) }
       : SK.zumSpeichern(E.punkte, E.merk, { vonM: E.vonM, bisM: E.bisM });
@@ -567,7 +578,9 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (!p || !p.fahrschule_id || !sb) { meldung("Ohne Anmeldung oder Netz geht Speichern nicht. Die Aufnahme bleibt im Handy."); return; }
     laedtHoch = true; const knopf = document.getElementById("ssOk"); if (knopf) { knopf.disabled = true; knopf.textContent = "Speichert …"; }
     try {
-      const r = E.id ? await sb.from("fs_strecken").update(zeile).eq("id", E.id).select("*") : await sb.from("fs_strecken").insert(Object.assign({ fahrschule_id: p.fahrschule_id, verfasser_id: ich().id }, zeile)).select("*");
+      let r = E.id ? await sb.from("fs_strecken").update(zeile).eq("id", E.id).select("*") : await sb.from("fs_strecken").insert(Object.assign({ id: E.neuId, fahrschule_id: p.fahrschule_id, verfasser_id: ich().id }, zeile)).select("*");
+      // Schon da (erstes Speichern kam an, nur die Antwort ging verloren): die gespeicherte Strecke holen
+      if (r.error && r.error.code === "23505" && !E.id) r = await sb.from("fs_strecken").select("*").eq("id", E.neuId);
       if (r.error) throw r.error;
       const neu = Array.isArray(r.data) ? r.data[0] : r.data;
       if (!neu) throw new Error("keine Zeile");
@@ -582,6 +595,5 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     } finally { laedtHoch = false; const k2 = document.getElementById("ssOk"); if (k2) { k2.disabled = false; k2.textContent = "Speichern"; } }
   }
 
-  // Abmelden: Liste des Kontos vergessen (unfertige Aufnahme bleibt: sie gehört zum Gerät, nicht zu einem Schüler)
-  window.addEventListener("kompass:abgemeldet", () => STR.vergessen());
+  // Abmelden: index.html ruft STR.vergessen() (in _lokaleNutzerdatenLoeschen). Die unfertige Aufnahme bleibt im Gerät, ist aber dem Konto zugeordnet (meta.uid).
 })();

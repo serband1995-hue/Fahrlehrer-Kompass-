@@ -76,8 +76,10 @@ begin
     if jsonb_typeof(z) <> 'string' or length(z #>> '{}') not between 1 and 40 then raise exception 'Zwecke: nur kurze Texte.'; end if;
   end loop;
   for m in select * from jsonb_array_elements(new.markierungen) loop
-    if jsonb_typeof(m) <> 'object' or jsonb_typeof(m->'lat') <> 'number' or jsonb_typeof(m->'lon') <> 'number'
-       or length(coalesce(m->>'typ', '')) not between 1 and 40 then
+    if jsonb_typeof(m) <> 'object' or coalesce(jsonb_typeof(m->'lat'), '') <> 'number' or coalesce(jsonb_typeof(m->'lon'), '') <> 'number'
+       or abs((m->>'lat')::numeric) > 90 or abs((m->>'lon')::numeric) > 180
+       or (m ? 'm' and coalesce(jsonb_typeof(m->'m'), '') <> 'number')
+       or coalesce(m->>'typ', '') !~ '^[a-z0-9_]{1,40}$' then
       raise exception 'Markierung ungültig.';
     end if;
     if length(coalesce(m->>'notiz', '')) > 140 then raise exception 'Notiz zu lang (höchstens 140 Zeichen).'; end if;

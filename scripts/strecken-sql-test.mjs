@@ -82,6 +82,13 @@ ok("nur ein Punkt abgelehnt", true, /check|violates/.test(await fehler(() => als
 ok("leerer Name abgelehnt", true, /check|violates/.test(await fehler(() => als(FL, () => neu(A, "   ")))));
 ok("Zweck als Zahl abgelehnt", true, /Zwecke/.test(await fehler(() => als(FL, () => neu(A, "x", { zwecke: "[5]" })))));
 ok("Baustelle mit falschem Datum abgelehnt", true, /Datum/.test(await fehler(() => als(FL, () => neu(A, "x", { mk: JSON.stringify([{ typ: "baustelle", lat: 50, lon: 8, bis: "morgen" }]) })))));
+ok("Markierung ohne lat abgelehnt", true, /Markierung ungültig/.test(await fehler(() => als(FL, () => neu(A, "x", { mk: JSON.stringify([{ typ: "stopp", lon: 8.7 }]) })))));
+ok("Markierung mit m als Text abgelehnt", true, /Markierung ungültig/.test(await fehler(() => als(FL, () => neu(A, "x", { mk: JSON.stringify([{ typ: "stopp", lat: 50, lon: 8, m: "viel" }]) })))));
+ok("Schild-Typ nur Kleinbuchstaben/Ziffern/_", true, /Markierung ungültig/.test(await fehler(() => als(FL, () => neu(A, "x", { mk: JSON.stringify([{ typ: "<script>", lat: 50, lon: 8 }]) })))));
+const fest = "bbbbbbbb-0000-4000-8000-000000000099";
+await als(FL, () => q(`insert into public.fs_strecken (id, fahrschule_id, name, punkte) values ('${fest}','${A}','Feste Kennung','${P}')`));
+ok("zweites Speichern mit derselben Kennung: Duplikat-Fehler (App holt dann die Zeile)", true, /duplicate key|23505|unique/.test(await fehler(() => als(FL, () => q(`insert into public.fs_strecken (id, fahrschule_id, name, punkte) values ('${fest}','${A}','Feste Kennung','${P}')`)))));
+await q(`delete from public.fs_strecken where id='${fest}'`);
 // Löschen
 const s2 = (await als(FL2, () => neu(A, "Jelenas Runde")))[0];
 ok("Kollege darf fremde nicht löschen", 0, (await als(FL, () => q(`delete from public.fs_strecken where id=$1 returning id`, [s2.id]))).length);

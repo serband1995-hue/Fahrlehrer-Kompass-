@@ -231,6 +231,19 @@ pruefe("B34 zwei Stellen am selben Ort: zwei eigene Zeilen", await page.evaluate
 await page.evaluate(() => { document.querySelector('[data-ssmk="1"]').click(); }); await page.waitForTimeout(300);
 await page.click('[data-swk="stopp"]'); await page.waitForTimeout(200); await page.click("#swOk"); await page.waitForTimeout(300);
 pruefe("B35 Schild für die zweite Stelle kommt dort an", await page.evaluate(() => { const e = STR._entwurf(); return e.merk[1].typ === "stopp" && !e.merk[0].typ; }));
+// Prüf-Team Daten: Stelle mit ✕ entfernen, dann Absturz → Schilder bleiben an der richtigen Stelle
+await page.evaluate(() => { window.confirm = () => true; document.querySelector('[data-ssweg="0"]').click(); }); await page.waitForTimeout(500);
+await page.reload({ waitUntil: "load" }); await page.waitForTimeout(700);
+await einrichten(SERBAN);
+await page.evaluate(() => { getSupa = () => ({ from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [], error: null }); } }) }); routeStrecken(); });
+await page.waitForTimeout(700);
+await page.click("#strWeiterSp"); await page.waitForTimeout(500);
+pruefe("B37 nach ✕ und Absturz: entfernte Stelle bleibt weg, Schild an der richtigen Stelle", await page.evaluate(() => { const e = STR._entwurf(); return e.merk.length === 1 && e.merk[0].typ === "stopp"; }), await page.evaluate(() => STR._entwurf().merk.map((m) => m.typ)));
+// Weggekürzte Stelle ohne Schild blockiert das Speichern nicht
+await page.evaluate(() => { const e = STR._entwurf(); e.merk.unshift({ lat: e.punkte[1][0], lon: e.punkte[1][1], typ: "" }); e.vonM = 100; e.name = "Kurz"; STR._speichernOeffnen(e); });
+await page.waitForTimeout(300); await page.click("#ssOk"); await page.waitForTimeout(400);
+pruefe("B38 weggekürzte Stelle ohne Schild blockiert nicht", await page.evaluate(() => !/Schild wählen/.test(document.getElementById("toast").textContent)), await page.evaluate(() => document.getElementById("toast").textContent));
+pruefe("B39 neue Strecke hat feste Kennung (keine Doppelte nach Funkloch)", await page.evaluate(() => /^[0-9a-f-]{36}$/.test(STR._entwurf() ? STR._entwurf().neuId : "")));
 await page.evaluate(async () => { STR._idb && (await STR._idb.leeren()); });
 await page.evaluate(() => { document.getElementById("strVoll").hidden = true; });
 // Querformat: „Hier merken“ liegt nicht über den Zahlen
