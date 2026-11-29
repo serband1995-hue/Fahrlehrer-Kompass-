@@ -4,10 +4,14 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.11.29.2", datum: "2026-11-29", kurz: "Prüfungen: neu anlegen über den grünen Plus-Knopf.",
+  { version: "2026.11.29.3", datum: "2026-11-29", kurz: "Prüfungen: neu anlegen über den grünen Plus-Knopf.",
     punkte: ["Auf der Seite „Prüfungen“ ist unten rechts jetzt der grüne Plus-Knopf, wie bei Schülern und Kalender.",
              "Ein Tipp öffnet gleich das Fenster für einen neuen Prüfungstermin (oder Prüfungstag).",
              "Der kleine Knopf oben dafür ist weg. Im Reiter „Wartet auf Theorie“ bleibt oben „+ Schüler“, dort gibt es keinen Plus-Knopf.", "Wer bisher keine Prüfung anlegen durfte, sieht auch jetzt keinen Plus-Knopf."] },
+  { version: "2026.11.29.2", datum: "2026-11-29", kurz: "Fehlermeldungen jetzt auf Deutsch und verständlich.",
+    punkte: ["Geht etwas schief, steht jetzt ein einfacher deutscher Satz da, mit einem Tipp, was du tun kannst (zum Beispiel: Internet prüfen oder neu anmelden).",
+             "Große Fahrschulen: Das Büro lädt jetzt alle Schüler, Belege, Provisionen und Prüfungstermine. Vorher fehlten ab 1000 Einträgen still welche.",
+             "Wo eine Liste bewusst nur die neuesten Einträge zeigt, steht das jetzt dabei."] },
   { version: "2026.11.29.1", datum: "2026-11-29", kurz: "Vorbereitet: Video-Aufträge an die Akademie.",
     punkte: ["Im Hintergrund vorbereitet: Bald kannst du deinen Schülern ein Video aus der Fahr-Akademie als Auftrag geben, mit Grund und Frist bis zur nächsten Fahrstunde.",
              "Ist das Netz weg, merkt sich die App den Auftrag und schickt ihn später von selbst. Er kommt nur einmal an.",

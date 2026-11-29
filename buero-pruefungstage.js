@@ -38,7 +38,7 @@ async function ptNeuLaden(ohneZeichnen) {
   try {
     const [tage, pt] = await Promise.all([
       ptLaden(fs),
-      supa.from("pruefungstermine").select("*").eq("fahrschule_id", fs).gte("datum", KR.addDaysISO(KR.todayISO(), -DATEN_TAGE)).order("datum").order("von"),
+      alleSeiten(() => supa.from("pruefungstermine").select("*").eq("fahrschule_id", fs).gte("datum", KR.addDaysISO(KR.todayISO(), -DATEN_TAGE)).order("datum").order("von").order("id")), // W33: seitenweise wie beim Laden
     ]);
     if (fs !== S.fsId) return;
     if (pt && !pt.error && pt.data) S.pruefungstermine = pt.data;

@@ -2107,6 +2107,7 @@ body:has(#view .fahrmodus) .sync-btn{--sync-gelb:#e0a73e;--sync-gruen:#4caf72;--
 <script src="kompass-sicherung.js"></script>
 <script src="kompass-pruefungstage.js"></script>
 <script src="kompass-fehler.js"></script>
+<script src="kompass-meldung.js"></script><!-- W33: englische Server-Fehler → einfache deutsche Sätze -->
 <script src="kompass-sync.js"></script>
 <script src="neuigkeiten.js"></script>
 <script src="lernschleife.js" defer></script><!-- W31: Lernschleife-Kern ohne Oberfläche, schickt nur liegengebliebene Aufträge nach -->
@@ -4575,6 +4576,7 @@ async function doLogin() {
 function showLoginErr(msg, ok) {
   _loginZeigen(); // eine Meldung (z. B. „Zugang gesperrt“) muss sichtbar sein, auch wenn die Anmeldeseite beim Start versteckt wurde
   const el = document.getElementById("loErr");
+  if (!ok && window.KMELD) msg = KMELD.inText(msg); // W33: englische Fehler als einfacher deutscher Satz
   el.textContent = msg; el.classList.add("show");
   el.classList.toggle("ok", !!ok);   // Erfolgsmeldung grün statt rot
 }
@@ -4915,10 +4917,12 @@ function _abglWertVon(art, e) {
 }
 // Liest alle Zeilen seitenweise. Supabase liefert pro Abfrage höchstens 1000 Zeilen - ohne Seiten
 // sähe ein großer Kalender abgeschnitten aus und der Rest würde als "gelöscht" behandelt.
-async function _alleSeiten(bau) {
+// W33: sortierung = Spalten für eine feste Reihenfolge (Tabellen ohne „id“), z. B. ["notiz_id"]
+async function _alleSeiten(bau, sortierung) {
   const out = [];
   for (let von = 0; ; von += 500) {
-    const { data, error } = await bau().order("id").range(von, von + 499);
+    let q = bau(); (sortierung || ["id"]).forEach(sp => { q = q.order(sp); });
+    const { data, error } = await q.range(von, von + 499);
     if (error) throw error;
     if (!Array.isArray(data)) throw new Error("keine Antwort");
     out.push(...data);
@@ -5666,9 +5670,9 @@ let _bueroNotizen = {};   // schueler_id -> [Notiz]
 let _notizSpaeterBis = 0; // „Später erinnern“: bis dahin kein Popup
 async function pullBueroNotizen(supa, ids){
   if(!ids.length){ _bueroNotizen={}; return; }
-  const {data:nz,error}=await supa.from("schueler_notizen").select("*").in("schueler_id",ids).is("erledigt_am",null).order("erstellt_am",{ascending:true});
+  let nz=null,error=null; try{ nz=await _alleSeiten(()=>supa.from("schueler_notizen").select("*").in("schueler_id",ids).is("erledigt_am",null),["erstellt_am","id"]); }catch(e){ error=e; } // W33: seitenweise
   if(error||!Array.isArray(nz)) return; // z. B. offline oder Datenbank noch ohne Notizen: nichts ändern
-  const {data:gel}=await supa.from("schueler_notiz_gelesen").select("notiz_id").eq("fahrlehrer_id",_authUser.id);
+  let gel=null; try{ gel=await _alleSeiten(()=>supa.from("schueler_notiz_gelesen").select("notiz_id").eq("fahrlehrer_id",_authUser.id),["notiz_id"]); }catch(e){ gel=null; } // W33: alle Marken (sonst ab 1000 wieder „ungelesen“)
   const gelesen=new Set((gel||[]).map(g=>g.notiz_id));
   const map={};
   nz.forEach(n=>{ (map[n.schueler_id]=map[n.schueler_id]||[]).push(Object.assign({gelesen:gelesen.has(n.id)},n)); });
@@ -6299,7 +6303,7 @@ async function renderAdminPanel() {
         </div>` : ''}
       </div>`;
     }).join("");
-  } catch(e) { el.innerHTML = `<div style="color:#f08080;font-size:13px">Fehler: ${esc(e.message)}</div>`; }
+  } catch(e) { el.innerHTML = `<div style="color:#f08080;font-size:13px">Fehler: ${esc(window.KMELD?KMELD.text(e):e.message)}</div>`; }
 }
 
 async function toggleUser(userId, aktiv) {
@@ -6664,13 +6668,16 @@ async function renderFsEmpfehlungenListe(){
   if(!data||!data.length){el2.innerHTML='<p class="muted-p" style="font-size:12.5px;">Noch keine Empfehlungen.</p>';return;}
   const STATUS_LABEL={empfohlen:"Empfohlen",zugangsdaten_ausgegeben:"Zugangsdaten ausgegeben",bezahlt:"Bezahlt ✓"};
   // Plattform-Einnahmen-Summe: bewusst nur für dich sichtbar (super_admin), nicht für Büro/andere Fahrlehrer.
+  // W33 (Prüf-Team): Summe über ALLE bezahlten Vermittlungen, nicht nur die 40 gezeigten
+  let alleBezahlt=null;
+  if(isSuperAdmin()){ try{ alleBezahlt=await _alleSeiten(()=>supa.from("fahrschule_empfehlungen").select("id,status,aufteilung").eq("fahrschule_id",_fsAgg.fahrschuleId).eq("status","bezahlt")); }catch(e){ alleBezahlt=null; } }
   const platSummeHTML=(()=>{
     if(!isSuperAdmin())return "";
-    const summe=data.filter(e=>e.status==="bezahlt"&&e.aufteilung&&e.aufteilung.plattform!=null).reduce((a,e)=>a+e.aufteilung.plattform,0);
+    const summe=(alleBezahlt||data).filter(e=>e.status==="bezahlt"&&e.aufteilung&&e.aufteilung.plattform!=null).reduce((a,e)=>a+e.aufteilung.plattform,0);
     if(!summe)return "";
-    return `<div class="fs-card" style="background:rgba(58,115,80,.12);border-color:rgba(58,115,80,.35);margin-bottom:8px;"><div class="fs-name">💰 Deine Plattform-Einnahmen</div><div class="fs-sub">${eur(summe)} aus bezahlten Vermittlungen insgesamt — nur für dich sichtbar.</div></div>`;
+    return `<div class="fs-card" style="background:rgba(58,115,80,.12);border-color:rgba(58,115,80,.35);margin-bottom:8px;"><div class="fs-name">💰 Deine Plattform-Einnahmen</div><div class="fs-sub">${eur(summe)} aus bezahlten Vermittlungen ${alleBezahlt?"insgesamt":"(nur die neuesten 40)"} — nur für dich sichtbar.</div></div>`;
   })();
-  el2.innerHTML=platSummeHTML+data.map(e=>`<div class="fs-card" data-empf="${e.id}">
+  el2.innerHTML=platSummeHTML+(data.length>=40?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden höchstens die neuesten 40 Empfehlungen. Alle stehen auf der Büro-Seite.</p>':'')+data.map(e=>`<div class="fs-card" data-empf="${e.id}">
     <div class="fs-name">${e.typ==="simulator"?"🕹️":"🎓"} ${esc(e.schueler_name)} <span style="font-size:11px;color:var(--muted);font-weight:400;">· ${e.typ==="simulator"?"Simulator":"Videoakademie"}</span></div>
     <div class="fs-sub">${istKeineProvision(e)?"Büro (keine Provision)":"von "+esc(e.fahrlehrer_name)} · ${isoDE((e.erstellt_am||"").slice(0,10))} · <b>${esc(STATUS_LABEL[e.status]||e.status)}</b>${e.betrag!=null?` · ${eur(e.betrag)}`:''}</div>
     <div class="fs-actions">
@@ -6848,7 +6855,7 @@ async function routeFahrschuleDetail(fahrschuleId){
     supa.from("fahrschulen").select("*").eq("id",fahrschuleId).single(),
     supa.from("profiles").select("*").eq("fahrschule_id",fahrschuleId).in("rolle",["fahrlehrer","super_admin","fahrschule_admin"]).order("email").then(_fsNurUnterrichtende),
     supa.from("profiles").select("*").eq("fahrschule_id",fahrschuleId).eq("rolle","fahrschule_admin"),
-    supa.from("schueler").select("*").eq("fahrschule_id",fahrschuleId).neq("status","geloescht").order("name"),
+    _alleSeiten(()=>supa.from("schueler").select("*").eq("fahrschule_id",fahrschuleId).neq("status","geloescht"),["name","id"]).then(data=>({data}),()=>({data:null})), // W33: seitenweise (sonst still höchstens 1000)
     supa.from("fahrschule_pakete").select("*").eq("fahrschule_id",fahrschuleId).order("reihenfolge")
   ]);
   const fs=fsR.data, lehrer=lehrerR.data||[], admins=adminR.data||[], schueler=schuelerR.data||[], pakete=paketeR.data||[];
@@ -7564,7 +7571,7 @@ async function routeFahrschuleVerschiebungsverlauf(){
   const wrap=document.getElementById("fsVerlaufWrap");
   if(wrap)wrap.innerHTML=`
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleStatistik()">← Zurück zur Statistik</button>
-    <div class="res-block" style="animation:none;"><h4>🔀 Verschiebungs-Verlauf (${(data||[]).length})</h4>${rows}</div>`;
+    <div class="res-block" style="animation:none;"><h4>🔀 Verschiebungs-Verlauf (${(data||[]).length})</h4>${rows}${(data||[]).length>=100?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden höchstens die letzten 100 Verschiebungen.</p>':''}</div>`;
 }
 
 /* ===== Backups (W24: jede Nacht automatisch + von Hand; Inhalt lesend, Zurückholen im Büro) ===== */
@@ -7590,7 +7597,7 @@ async function _fsLadeBackups(){
     <div class="fs-name">${esc(new Date(b.erstellt_am).toLocaleString("de-DE"))}</div>
     <div class="fs-sub">${esc(art)}${inhalt?`<br>${esc(inhalt)}`:""}</div>${bereiche}
     <div class="fs-actions"><button class="fs-btn-activate" onclick="_fsBackupHerunterladen(${_jsArg(b.id)})">Herunterladen</button></div>
-  </div>`;}).join("")||(error?`<p class="muted-p">Liste nicht geladen (${esc(error.message||"Fehler")}). <button class="btn btn-ghost" onclick="_fsLadeBackups()">Nochmal laden</button></p>`:'<p class="muted-p">Noch keine Backups vorhanden.</p>');
+  </div>`;}).join("")||(error?`<p class="muted-p">Liste nicht geladen (${esc(window.KMELD?KMELD.text(error).replace(/\.$/,""):(error.message||"Fehler"))}). <button class="btn btn-ghost" onclick="_fsLadeBackups()">Nochmal laden</button></p>`:'<p class="muted-p">Noch keine Backups vorhanden.</p>');
   const wrap=document.getElementById("fsBackupWrap");
   if(wrap)wrap.innerHTML=`
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button>
@@ -8050,7 +8057,7 @@ async function routeFahrschuleProvisionen(){
   $("#tbTitle").textContent="Provisionen"; setFab(false); view.scrollTop=0;
   view.innerHTML=`<div class="view-inner view-read fade-up" id="fsProvWrap"><div class="res-block" style="animation:none;text-align:center;color:var(--muted);">Lade…</div></div>`;
   const supa=getSupa();
-  const {data}=await supa.from("provisionen").select("*").eq("fahrschule_id",_fsAgg.fahrschuleId).order("erstellt_am",{ascending:false});
+  let data=null; try{ data=(await _alleSeiten(()=>supa.from("provisionen").select("*").eq("fahrschule_id",_fsAgg.fahrschuleId),["erstellt_am","id"])).reverse(); }catch(e){ data=null; } // W33: alle Provisionen (Summen), neueste zuerst
   const lehrer=_fsAgg.lehrer||[];
   const lehrerName=id=>{const l=lehrer.find(x=>x.id===id);return l?(l.name||l.email):_fsNameAusAlle(id,"—");};
   const gesamt={};
@@ -8191,7 +8198,7 @@ async function routeFahrschuleKalender(fahrschuleId,weekStart){
     supa.from("profiles").select("*").eq("fahrschule_id",fahrschuleId).in("rolle",["fahrlehrer","super_admin","fahrschule_admin"]).order("email").then(_fsNurUnterrichtende),
     supa.from("kalender_termine").select("*").eq("fahrschule_id",fahrschuleId).eq("geloescht",false)
         .gte("datum",_fsFmtDate(monday)).lte("datum",_fsFmtDate(sonntag)).order("von"),
-    supa.from("schueler").select("id,name").eq("fahrschule_id",fahrschuleId)
+    _alleSeiten(()=>supa.from("schueler").select("id,name").eq("fahrschule_id",fahrschuleId)).then(data=>({data}),()=>({data:null})) // W33: alle Namen
   ]);
   const lehrer=lehrerR.data||[], termine=(termineR.data||[]).filter(t=>!istNurBueroArt(t.art)); // W28
   const schuelerNamen={};
@@ -8347,7 +8354,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.29.2";
+const APP_VERSION="2026.11.29.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -9082,7 +9089,7 @@ function countUp(el,target,suffix){
     if(k<1)requestAnimationFrame(step);}
   requestAnimationFrame(step);
 }
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
+function toast(m){if(window.KMELD)m=KMELD.inText(m);const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
 /* Undo-Toast: zeigt kurz eine Aktion + "Rückgängig"-Link (ca. 5s). onUndo wird bei Klick ausgeführt. */
 // Lädt den aktuellen Stand als Backup-Datei herunter (zusatz landet im Dateinamen).
 function _backupHerunterladen(zusatz){
@@ -9212,7 +9219,7 @@ function theorieBestandenSetzen(s,an,leise){
   }catch(e){}
   if(an){ delete s.wartelisteRaus; if(!s.theoryPassed)s.theoryPassed=new Date().toISOString(); if(!(s.hist||[]).some(h=>h.typ==="theorie"||h.type==="theorie"))logHist(s,"theorie","Theorieprüfung bestanden"); if(stand(s)>=90&&!s.ready&&!s.passed){ s.ready=s.theoryPassed; if(!leise)toast("Theorie bestanden – auf die Praxis-Warteliste gesetzt"); } else if(stand(s)<90&&!s.ready&&!s.passed){ if(!leise)toast("Theorie bestanden – erst ab 90 % kommt er auf die Warteliste"); } if(s.theorieWait)s.theorieWaitBis=new Date().toISOString(); delete s.theorieWait; } else { if(s.ready&&s.ready===s.theoryPassed&&!s.pruefungsreifManuell)delete s.ready; delete s.theoryPassed; delete s.theorieWaitBis; }
 }
-function toastUndo(msg,onUndo,ms,knopf){ // knopf: eigene Beschriftung (nur wenn nicht mit einem früheren Hinweis zusammengefasst)
+function toastUndo(msg,onUndo,ms,knopf){ if(window.KMELD)msg=KMELD.inText(msg); // W33. knopf: eigene Beschriftung (nur wenn nicht mit einem früheren Hinweis zusammengefasst)
   const t=$("#toast"); ms=ms||_undoMs(); t.classList.remove("t-ok","t-info","t-fehler");
   // Läuft noch ein Rückgängig: zusammenfassen, ein Tipp macht beides rückgängig (neueste zuerst)
   // Hinweise mit eigenem Knopf (z. B. „Meine nehmen“) nie zusammenfassen: ein Tipp darf nur das tun, was dort steht
@@ -11232,12 +11239,16 @@ async function _fillUEProgFahrschule(bisher){
   if(!_authUser||!_authProfile||!_authProfile.fahrschule_id)return;
   try{
     const supa=getSupa();
-    const{data:examsRoh,error:e1}=await supa.from("kalender_pruefungen").select("schueler_id,datum,payload").eq("fahrschule_id",_authProfile.fahrschule_id).eq("result","pass").eq("geloescht",false).not("schueler_id","is",null);
+    // W33: seitenweise – vorher still höchstens 1000 Zeilen (auch .limit(10000) schneidet bei 1000 ab), die Statistik war dann falsch
+    // W33 (Richter E2): Ergebnis 10 Minuten merken – sonst lädt jedes Öffnen alle Prüfungen und Fahrstunden der Fahrschule
+    const _ueC=window._ueProgCache, _ueFs=_authProfile.fahrschule_id, _ueFrisch=_ueC&&_ueC.fs===_ueFs&&Date.now()-_ueC.zeit<600000;
+    let examsRoh=_ueFrisch?_ueC.exams:null,e1=null; if(!_ueFrisch) try{ examsRoh=await _alleSeiten(()=>supa.from("kalender_pruefungen").select("id,schueler_id,datum,payload").eq("fahrschule_id",_authProfile.fahrschule_id).eq("result","pass").eq("geloescht",false).not("schueler_id","is",null)); }catch(e){ e1=e; }
     if(e1||!examsRoh)return;
     const examsData=examsRoh.filter(x=>!(x.payload&&x.payload.b197));
     if(!examsData.length)return;
-    const{data:termineRoh,error:e2}=await supa.from("kalender_termine").select("schueler_id,datum,von,bis,art,status").eq("fahrschule_id",_authProfile.fahrschule_id).eq("geloescht",false).in("art",["fahrstunde","sonder"]).limit(10000);
+    let termineRoh=_ueFrisch?_ueC.termine:null,e2=null; if(!_ueFrisch) try{ termineRoh=await _alleSeiten(()=>supa.from("kalender_termine").select("id,schueler_id,datum,von,bis,art,status").eq("fahrschule_id",_authProfile.fahrschule_id).eq("geloescht",false).in("art",["fahrstunde","sonder"])); }catch(e){ e2=e; }
     if(e2||!termineRoh)return;
+    if(!_ueFrisch) window._ueProgCache={fs:_ueFs,zeit:Date.now(),exams:examsRoh,termine:termineRoh};
     const termineData=termineRoh.filter(t=>!["abgebrochen","nicht erschienen"].includes(t.status));
     const vals=[];
     examsData.forEach(ex=>{
@@ -13981,7 +13992,7 @@ function routeSettings(){
       raus.innerHTML=`<img src="${qrBild(txt,640)}" alt="QR-Code" style="width:100%;max-width:280px;border-radius:10px;">
         <p class="muted-p" style="font-size:12.5px;margin-top:8px;">Lange auf das Bild tippen → „Bild speichern“. Danach in die Präsentation einfügen.<br>Vorher selbst einmal scannen — und nie auf dunklen Hintergrund legen.</p>`;
     }catch(e){
-      raus.innerHTML=`<p class="muted-p" style="font-size:13px;color:var(--orange);">${esc(e.message)}</p>`;
+      raus.innerHTML=`<p class="muted-p" style="font-size:13px;color:var(--orange);">${esc(window.KMELD?KMELD.text(e):e.message)}</p>`;
     }
   });
   const adLogout=$("#allDevicesLogoutBtn");
