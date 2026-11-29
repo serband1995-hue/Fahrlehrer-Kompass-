@@ -68,7 +68,7 @@ for (const thema of ["light", "dark"]) {
       A.laeuft = true; A.start = t0; A.dauerVorher = 0; A.letzteGenau = 6; A.letzteZeit = Date.now(); A.letzterFix = A.punkte[A.punkte.length - 1];
       STR._aufnahmeZeigen();
     });
-    await foto(page, `2-aufnahme-${n}.png`);
+    await foto(page, `2-aufnahme-dunkel.png`);
     await page.evaluate(() => { STR._a.laeuft = false; });
     // (3) Nach „Fertig“: Speichern mit Name, Zwecken, Schild-Auswahl
     await page.evaluate(() => {

@@ -87,6 +87,10 @@ body:not(.light) .str-fuss button.rot{color:#f6b0a3;}
   --sk-linie:var(--k-akzent,#2F6B47);--sk-mk:var(--k-tinte,#24242A);--sk-ziel:var(--k-tinte,#24242A);--sk-linie-rand:#fff;--s2-karte:#fff;--s2-rand:#CDCDD5;--s2-tinte:#24242A;--s2-text2:#5A5A65;--s2-on:#24242A;--s2-on-t:#fff;}
 body:not(.light) #strVoll{background:var(--bg,#1b1f27);color:var(--txt,#eceff4);--sk-linie:#7fcf9a;--sk-ziel-t:#1b1f27;--sk-mk:#3d4a5e;--sk-ziel:#eceff4;--sk-linie-rand:#232933;--s2-karte:var(--surface);--s2-rand:var(--line);--s2-tinte:var(--txt);--s2-text2:#b2bac7;--s2-on:#3d4a5e;--s2-on-t:#fff;}
 #strVoll[hidden]{display:none;}
+/* Aufnahme immer dunkel wie der Fahrstunden-Modus (Empfehlung a, HS10 29.11.2026): blendet beim Fahren nicht, auch nachts */
+#strVoll.sa-dunkel{background:#1b1f27;color:#eceff4;--sk-linie:#7fcf9a;--sk-mk:#3d4a5e;--sk-ziel:#eceff4;--sk-ziel-t:#1b1f27;--sk-linie-rand:#232933;--s2-karte:#232933;--s2-rand:#38414f;--s2-tinte:#eceff4;--s2-text2:#b2bac7;--k-akzent:#3f7f58;}
+#strVoll.sa-dunkel .sa-fertig{border-color:#eceff4;}
+#strVoll.sa-dunkel .sa-merken{box-shadow:0 8px 22px rgba(0,0,0,.4);}
 #strVoll,#strVoll *:not(svg):not(svg *){font-family:var(--k-font-text,"Manrope",system-ui,sans-serif) !important;}
 .sw-raster,.sw-raster *,.sw-zusatz label,.sw-rest{font-family:var(--k-font-text,"Manrope",system-ui,sans-serif);}
 .sa-kopf{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;}
@@ -286,7 +290,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         <div class="str-legende"><span><i style="background:var(--sk-start,#4caf72)"></i>Start</span><span><i style="background:var(--sk-ziel);border-radius:2px"></i>Ziel</span>${mk.length ? `<span><i style="background:var(--sk-mk)"></i>Markierung</span>` : ""}</div></div>
       <button class="str-maps" id="strMaps">${MAPS_IC}In Google Maps öffnen</button>
       <p class="str-ehrlich">Google kann die Route leicht anders legen. Die Linie oben ist so, wie sie gefahren wurde.</p>
-      <button class="str-zweit" id="strAndere">${pf === "ios" ? "In Apple Karten öffnen (Start)" : "In anderer Karten-App öffnen (Start)"}</button>
+      <button class="str-zweit" id="strAndere">${pf === "ios" ? "Start in Apple Karten" : "Start in anderer Karten-App"}</button>
       ${mk.length ? `<div class="str-abschnitt"><span>Markierungen</span><span>${mk.length}</span></div>
       ${mk.map((m, i) => { const sc = SK.schild(m.typ); const zus = [SK.meterText(m.m || 0) + " nach dem Start", m.bis ? "gilt bis " + SK.datumText(m.bis) : "", m.notiz || ""].filter(Boolean);
         return `<div class="str-mk"><span class="str-mk-nr">${i + 1}</span><span class="str-mk-bild">${SK.schildHTML(m.typ, 36)}</span><span class="str-mk-t"><b>${e(sc ? sc.t : "Markierung")}</b>${zus.map((t) => `<span>${e(t)}</span>`).join("")}</span><button class="str-mk-karte" data-mkkarte="${i}" aria-label="Markierung ${i + 1} in der Karte zeigen">Karte ›</button></div>`; }).join("")}` : ""}
@@ -319,7 +323,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     return d;
   }
   STR.offen = () => { const d = document.getElementById("strVoll"); return !!(d && !d.hidden); };
-  function vollZu() { const d = document.getElementById("strVoll"); if (d) { d.hidden = true; d.innerHTML = ""; } }
+  function vollZu() { const d = document.getElementById("strVoll"); if (d) { d.hidden = true; d.innerHTML = ""; d.classList.remove("sa-dunkel"); } }
 
   /* ---------- Aufnahme ---------- */
   const A = { laeuft: false, watch: null, takt: null, wach: null, wachFehler: false, start: 0, dauerVorher: 0, punkte: [], merk: [], letzte: null, letzteZeit: 0, letzteGenau: null, verworfen: 0 };
@@ -402,7 +406,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (A.laeuft && Date.now() - (A._metaZeit || 0) > 15000) { A._metaZeit = Date.now(); IDB.meta({ phase: "aufnahme", dauer: A.dauerVorher + (Date.now() - A.start) }).catch(() => {}); }
   }
   function aufnahmeZeichnen() {
-    const d = voll(); d.hidden = false;
+    const d = voll(); d.hidden = false; d.classList.add("sa-dunkel");
     d.innerHTML = `<div class="sa-kopf"><button class="sa-x" id="saAbbr" aria-label="Aufnahme abbrechen">✕</button>
         <div class="sa-titel"><span class="sa-live"></span><span>Strecke wird aufgenommen</span></div><span class="sa-gps kein" id="saGps" role="status"><i></i>Kein GPS</span></div>
       <div class="sa-wach" id="saWach" hidden>Der Bildschirm bleibt evtl. nicht an. Bitte die App offen lassen – sonst stoppt das GPS.</div>
@@ -449,7 +453,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     return { punkte: k.punkte, markierungen: k.markierungen.map((m) => Object.assign({}, m, { m: SK.meterBei(k.punkte, [m.lat, m.lon]) })), laenge_m: Math.round(SK.laenge(k.punkte)), weg: k.weg };
   }
   function speichernZeichnen() {
-    const d = voll(); d.hidden = false;
+    const d = voll(); d.hidden = false; d.classList.remove("sa-dunkel");
     const vs = vorschau(), ges = Math.round(SK.laenge(E.punkte)), maxK = Math.max(0, Math.floor(ges / 2 / 10) * 10);
     const scrollAlt = (document.querySelector("#strVoll .ss-rumpf") || {}).scrollTop || 0;
     d.innerHTML = `<div class="sa-kopf"><button class="sa-x" id="ssZu" aria-label="Schließen">‹</button><div class="sa-titel">${E.id ? "Strecke bearbeiten" : "Strecke speichern"}</div><span class="sa-gps" style="border:0;background:transparent;">${SK.kmText(vs.laenge_m)}</span></div>
