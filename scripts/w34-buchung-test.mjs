@@ -22,6 +22,7 @@ const js = typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptT
 // ---- Attrappe Datenbank ----
 const FS = "11111111-1111-4111-8111-111111111111";
 const PA = "aaaaaaaa-0000-4000-8000-000000000002", RA = "aaaaaaaa-0000-4000-8000-000000000003", EM = "aaaaaaaa-0000-4000-8000-000000000004", CE = "aaaaaaaa-0000-4000-8000-000000000005";
+const FREMD = "aaaaaaaa-0000-4000-8000-000000000009";
 const Q2 = "bbbbbbbb-0000-4000-8000-000000000001", A1 = "bbbbbbbb-0000-4000-8000-000000000002", CU = "bbbbbbbb-0000-4000-8000-000000000003", ALT = "bbbbbbbb-0000-4000-8000-000000000004", A3 = "bbbbbbbb-0000-4000-8000-000000000005", A4 = "bbbbbbbb-0000-4000-8000-000000000006";
 // Datum: ein Werktag in der Zukunft (Montag in 3 Wochen)
 const d0 = new Date(); d0.setDate(d0.getDate() + 21); while (d0.getDay() !== 1) d0.setDate(d0.getDate() + 1);
@@ -29,10 +30,10 @@ const TAG = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-$
 const workCfg = { blockMin: 90, vorMittag: { von: "08:00", bis: "12:30" }, nachMittag: { von: "13:00", bis: "17:30" } };
 // freie Fenster je Fahrlehrer: 08:00, 09:30, 11:00, 13:00, 14:30, 16:00
 const T = {
-  profiles: [{ id: PA, slug: "patrick" }, { id: RA, slug: "rami" }, { id: EM, slug: "emel" }, { id: CE, slug: "cesar" }],
+  profiles: [{ id: PA, slug: "patrick", fahrschule_id: FS }, { id: RA, slug: "rami", fahrschule_id: FS }, { id: EM, slug: "emel", fahrschule_id: FS }, { id: CE, slug: "cesar", fahrschule_id: FS }, { id: FREMD, slug: "fremd", fahrschule_id: "fremde-schule" }],
   snapshots: [PA, RA, EM, CE].map((id) => ({ user_id: id, data: { workCfg, lessons: [], termine: [] } })),
   fahrschule_fahrzeuge: [
-    { id: Q2, name: "Q2 Schalter", typ: "schalt", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [PA, RA] },
+    { id: Q2, name: "Q2 Schalter", typ: "schalt", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [PA, RA, FREMD] }, // FREMD: falsch eingetragene fremde Kennung
     { id: A1, name: "A1 Schalter", typ: "schalt", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [EM] },
     { id: CU, name: "Cupra", typ: "automatik", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [EM] },
     { id: ALT, name: "Altes Auto", typ: "schalt", aktiv: false, fahrschule_id: FS, fahrlehrer_ids: [PA] },
@@ -49,9 +50,12 @@ const T = {
     { fahrlehrer_id: RA, fahrschule_id: FS, datum: TAG, von: "16:00", bis: "17:30", art: "fahrstunde", fahrzeug: "q2 schalter ", status: "abgebrochen", geloescht: false }, // abgebrochen → frei
     { fahrlehrer_id: CE, fahrschule_id: FS, datum: TAG, von: "13:00", bis: "14:30", art: "fahrstunde", fahrzeug: null, geloescht: false },            // Cesar ohne Auto: für A4 kein Stamm → frei
     { fahrlehrer_id: CE, fahrschule_id: FS, datum: TAG, von: "14:30", bis: "16:00", art: "fahrstunde", fahrzeug: "A4 Schalter", geloescht: false },  // A4 belegt 14:30
-    { fahrlehrer_id: PA, fahrschule_id: FS, datum: TAG, von: "16:00", bis: "17:30", art: "fahrstunde", fahrzeug: "Q2 Schalter", geloescht: false },  // Patricks eigener (in kalender_termine, nicht im Snapshot) → zählt nicht als „Kollege“
+    { fahrlehrer_id: PA, fahrschule_id: FS, datum: TAG, von: "16:00", bis: "17:30", art: "fahrstunde", fahrzeug: "Q2 Schalter", geloescht: false },
+    { fahrlehrer_id: FREMD, fahrschule_id: FS, datum: TAG, von: "11:00", bis: "12:30", art: "fahrstunde", fahrzeug: null, geloescht: false },          // fremde Kennung, ohne Auto → zählt nicht
+    { fahrlehrer_id: null, fahrschule_id: FS, datum: TAG, von: "13:00", bis: "14:30", art: "fahrstunde", fahrzeug: "A4 Schalter", geloescht: false },   // ohne Fahrlehrer, mit A4 → belegt A4 13:00  // Patricks eigener (in kalender_termine, nicht im Snapshot) → zählt nicht als „Kollege“
   ],
   public_bookings: [
+    { id: "pbF", fahrlehrer_id: FREMD, datum: TAG, von: "11:00", bis: "12:30", fahrzeug_typ: "schalt", status: "bestaetigt", merged_lesson_id: null }, // fremde Schule → zählt nie
     { id: "pb1", fahrlehrer_id: RA, datum: TAG, von: "14:30", bis: "16:00", fahrzeug_typ: "schalt", status: "bestaetigt", merged_lesson_id: null }, // offene Buchung Rami → belegt 14:30
     { id: "pb2", fahrlehrer_id: RA, datum: TAG, von: "13:00", bis: "14:30", fahrzeug_typ: "schalt", status: "bestaetigt", merged_lesson_id: "L1" }, // schon im Kalender → nicht doppelt
   ],
@@ -96,7 +100,7 @@ ok("ohne auto: keine zusätzliche Abfrage (nur Profil + Kalender-Stand)", ["prof
 ok("auto=Q2, Patrick: Ramis Q2-Termin, Ramis Termin ohne Auto (Stamm), Ramis offene Online-Buchung belegt", ["11:00", "13:00", "16:00"], await zeiten("&lehrer=patrick&auto=" + Q2));
 ok("auto=Q2, Rami: Patricks Q2-Termin 16:00 belegt (Ramis eigene über seinen Kalender-Stand)", ["08:00", "09:30", "11:00", "13:00", "14:30"], await zeiten("&lehrer=rami&auto=" + Q2));
 ok("auto=A1, Emel (allein): nichts von Kollegen außer Ramis Termin mit A1 13:00", ["08:00", "09:30", "11:00", "14:30", "16:00"], await zeiten("&lehrer=emel&auto=" + A1));
-ok("auto=A4, Patrick: Cesar hat zwei Schalter → Termin ohne Auto zählt nicht, mit A4 schon", ["08:00", "09:30", "11:00", "13:00", "16:00"], await zeiten("&lehrer=patrick&auto=" + A4));
+ok("auto=A4, Patrick: Cesar hat zwei Schalter → Termin ohne Auto zählt nicht, mit A4 schon; Termin ohne Fahrlehrer mit A4 zählt", ["08:00", "09:30", "11:00", "16:00"], await zeiten("&lehrer=patrick&auto=" + A4));
 ok("auto=A1, Patrick nicht zugeordnet → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=patrick&auto=" + A1));
 ok("auto entfernt → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=patrick&auto=" + ALT));
 ok("auto unbekannt → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=patrick&auto=bbbbbbbb-0000-4000-8000-0000000000ff"));

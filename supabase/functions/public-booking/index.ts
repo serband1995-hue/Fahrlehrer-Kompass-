@@ -234,7 +234,10 @@ async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: st
   const { data: auto } = await supa.from("fahrschule_fahrzeuge").select("id, name, typ, aktiv, fahrschule_id, fahrlehrer_ids").eq("id", autoId).maybeSingle();
   const mit: string[] = (auto && Array.isArray(auto.fahrlehrer_ids)) ? auto.fahrlehrer_ids : [];
   if (!auto || auto.aktiv === false || !mit.includes(fahrlehrerId)) throw new AutoFehler();
-  const kollegen = mit.filter((x) => x !== fahrlehrerId);
+  // Nur Kollegen derselben Fahrschule zählen (falls in der Zuordnung eine fremde Kennung steht)
+  const andere = mit.filter((x) => x !== fahrlehrerId);
+  const { data: profile } = andere.length ? await supa.from("profiles").select("id, fahrschule_id").in("id", andere) : { data: [] };
+  const kollegen = andere.filter((k) => (profile || []).some((p: any) => p.id === k && p.fahrschule_id === auto.fahrschule_id));
   const out: AutoBelegung = {};
   const dazu = (d: string, v: unknown, b: unknown) => {
     if (!gueltigesDatum(d) || !gueltigeZeit(v) || !gueltigeZeit(b)) return;
@@ -244,9 +247,10 @@ async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: st
   const { data: alleAutos } = await supa.from("fahrschule_fahrzeuge").select("id, typ, aktiv, fahrlehrer_ids").eq("fahrschule_id", auto.fahrschule_id).eq("aktiv", true);
   const stamm = new Set(kollegen.filter((k) => !(alleAutos || []).some((a: any) => a.id !== auto.id && a.typ === auto.typ && Array.isArray(a.fahrlehrer_ids) && a.fahrlehrer_ids.includes(k))));
   const { data: termine, error } = await supa.from("kalender_termine").select("fahrlehrer_id, datum, von, bis, art, fahrzeug, status, admin_entfernt_am")
-    .eq("fahrschule_id", auto.fahrschule_id).eq("geloescht", false).gte("datum", von).lte("datum", bis).neq("fahrlehrer_id", fahrlehrerId).limit(5000);
+    .eq("fahrschule_id", auto.fahrschule_id).eq("geloescht", false).gte("datum", von).lte("datum", bis).limit(5000);
   if (error) throw new Error("Belegung nicht geladen");
   for (const t of termine || []) {
+    if (t.fahrlehrer_id === fahrlehrerId) continue; // eigene Termine stehen schon in seinem Kalender-Stand; Termine ohne Fahrlehrer zählen mit
     if (t.admin_entfernt_am || ["abgebrochen", "storniert", "abgesagt"].includes(String(t.status || ""))) continue;
     const fz = autoName(t.fahrzeug);
     if (fz ? fz === autoName(auto.name) : (stamm.has(t.fahrlehrer_id) && !OHNE_AUTO_NICHT.includes(String(t.art || "fahrstunde")))) dazu(String(t.datum), t.von, t.bis);
