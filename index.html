@@ -9430,7 +9430,7 @@ $("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSh
 // neue Prüfungstage aktiv → „Prüfungstag“, nur noch neue Tage ohne Recht zum Anlegen → kein Knopf, sonst alter „Prüfungstermin“.
 function _pruefNeuArt(){ return _ptAktiv()?"tag":_ptNurNeu()?"":"termin"; }
 function _pruefNeuText(){ return _pruefNeuArt()==="tag"?"Neuer Prüfungstag":"Neuer Prüfungstermin"; }
-function _pruefNeu(){ const a=_pruefNeuArt(); if(a==="tag")ptTagSheet(null); else if(a==="termin")openTerminSheet(); }
+function _pruefNeu(){ const a=_pruefNeuArt(); if(a==="tag")ptTagSheet(null); else if(a==="termin")openTerminSheet(); else _ptNurNeuHinweis(); }
 // Reiter unten. In der Gesamtansicht (Büro/Leitung) führt "Heute" zur Fahrschul-Startseite.
 function tabGo(k){
   if(k==="mehr"){ openDrawer(); return; }
@@ -17187,7 +17187,7 @@ function renderExam(s){
 /* ---------- Prüfungen-Hub ---------- */
 function routePruefungen(){
   ensureDB();
-  $("#tbTitle").textContent="Prüfungen"; setFab(_pruefNeuArt()?"pruefung":false); view.scrollTop=0; // W34: grüner Plus-Knopf wie auf Schüler/Kalender
+  $("#tbTitle").textContent="Prüfungen"; setFab((window._pruefTab||"termine")!=="wait"&&_pruefNeuArt()?"pruefung":false); view.scrollTop=0; // W34: grüner Plus-Knopf wie auf Schüler/Kalender; nicht bei „Wartet auf Theorie“ (dort „+ Schüler“)
   syncTheoriePraxis(); // automatischer Wechsel bei 90%
   const wl=waitlist(); const ptNeu=_ptAktiv(), nurNeu=_ptNurNeu(); const ts=(ptNeu||nurNeu)?[]:futureTermine();
   if(_ptMoeglich()&&Date.now()-_pt.zeit>20000)ptLaden();

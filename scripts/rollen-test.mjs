@@ -328,6 +328,8 @@ for (const R of ROLLEN) {
     // R27 (W34, 🗣 Serband 29.11.2026): Prüfungsseite hat den grünen Plus-Knopf wie Schüler/Kalender, er öffnet „Prüfungstermin“
     await maskeWeg();
     await page.evaluate(() => { try { closeSheet(); } catch (e) {} window._pruefTab = "termine"; tabGo("pruefungen"); }); await warte(page, 400);
+    const pfWait = await page.evaluate(() => { window._pruefTab = "wait"; routePruefungen(); const sichtbar = getComputedStyle(document.getElementById("fab")).display !== "none"; window._pruefTab = "termine"; routePruefungen(); return sichtbar; });
+    await pruefe("R27", `${P} Prüfungsseite, Reiter „Wartet auf Theorie“: kein Plus-Knopf (dort „+ Schüler“)`, () => (pfWait ? "Plus-Knopf sichtbar" : null));
     const pf = await page.evaluate(() => {
       const b = document.getElementById("fab"); if (!b || getComputedStyle(b).display === "none") return { fehler: "kein Plus-Knopf" };
       const r = b.getBoundingClientRect();
