@@ -10,12 +10,14 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const require = createRequire(import.meta.url);
-const ts = require("typescript");
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 let quelle = readFileSync(join(ROOT, "supabase/functions/public-booking/index.ts"), "utf8");
 quelle = quelle.replace(/^import \{ createClient \} from .*$/m, "const { createClient } = globalThis.__supa;")
   .replace(/^import webpush from .*$/m, "const webpush = { setVapidDetails() {}, async sendNotification() {} };");
-const js = ts.transpileModule(quelle, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+// Typen entfernen: Node (ab 22.13) kann das selbst; sonst TypeScript (global installiert)
+const mod = await import("node:module");
+const js = typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(quelle, { mode: "strip" })
+  : (() => { const ts = require("typescript"); return ts.transpileModule(quelle, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText; })();
 
 // ---- Attrappe Datenbank ----
 const FS = "11111111-1111-4111-8111-111111111111";
