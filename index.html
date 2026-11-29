@@ -2829,7 +2829,8 @@ body.light #view[data-seite2] .todo-item.done .todo-txt{color:#66666f !important
 #view[data-seite2] .cal-wrap > .cal-nav{order:4;}
 #view[data-seite2] .cal-wrap > #calBody{order:5;}
 #view[data-seite2] .cal-wrap > .cal-legend-bar{order:6;margin:12px 0 0;padding-bottom:72px;}
-#view[data-seite2] .cal-wrap > :not(.cal-head):not(.cal-filters):not(.cal-counter):not(.cal-nav):not(#calBody):not(.cal-legend-bar){order:7;}
+#view[data-seite2] .cal-wrap > :not(.cal-head):not(.cal-filters):not(.cal-counter):not(.cal-nav):not(#calBody):not(#w34Kopf):not(.cal-legend-bar){order:7;}
+#view[data-seite2] .cal-wrap > #w34Kopf{order:4;} /* W34: Kopfzeile „Zeigt zusätzlich“ direkt unter Datum/Navigation, über dem Raster */
 #view[data-seite2] .cal-wrap > #fsKeineAuswahl{order:2 !important;} /* K2: Karte „Noch kein Fahrlehrer gewählt“ oben, vor den Art-Knöpfen */
 #view[data-seite2] .cal-viewbtn{font-size:22px !important;}
 #view[data-seite2] .cal-counter{grid-template-columns:1fr !important;gap:6px;margin-bottom:8px;}
@@ -14243,12 +14244,13 @@ function _kfIdsAmTag(iso){
    onPick(fahrzeugNameOderNull) wird nach der Wahl aufgerufen. Ohne konfigurierte Fahrzeuge: sofort null. */
 function openVehiclePicker(ctx,onPick){
   ctx=ctx||{};
+  if(openVehiclePicker._wartet){ toast("Autos werden geladen …"); return; } // W34: während des Wartens ein zweiter Aufruf = nichts (kein Doppel-Termin)
   // W34: eigene Autos + alle aktiven Autos der Fahrschule (ohne Doppelte nach Name, Groß/Klein egal). Gewählt wird wie bisher nur der Name.
   const alleAutos=()=>{ const l=(DB.workCfg.fahrzeuge||[]).filter(f=>f&&f.name).slice(), k=new Set(l.map(f=>_w34Norm(f.name)));
     if(_w34Aktiv()) (_w34.fz||[]).forEach(f=>{ const n=_w34Norm(f.name); if(!k.has(n)){ k.add(n); l.push({id:"w34-"+(f.id||n),name:f.name,typ:f.typ}); } });
     return l; };
   let fzList=alleAutos();
-  const render=()=>{
+  const render=(neu)=>{
   const fzSchalt=fzList.filter(f=>f.typ==="schalt");
   const fzAuto=fzList.filter(f=>f.typ==="automatik");
   const fzGroup=(grp,label,col)=>grp.length?`<div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:${col};padding:10px 4px 4px;text-transform:uppercase;">${label}</div>${grp.map(fz=>`<button class="es-act fz-opt" data-fzid="${esc(fz.id)}" style="border-left:3px solid ${col};">${esc(fz.name)}</button>`).join("")}`:"";
@@ -14258,7 +14260,7 @@ function openVehiclePicker(ctx,onPick){
       ${fzGroup(fzSchalt,`<span class="ic" style="font-size:11px;">${ICN.gear}</span> Schalter`,"#c4607d")}
       ${fzGroup(fzAuto,"⚡ Automatik","#4a8b45")}
       <button class="es-act" id="fzSkip" style="margin-top:8px;">Kein Fahrzeug (überspringen)</button>
-    </div>`);
+    </div>`,neu?{neu:true}:undefined);
   document.querySelectorAll(".fz-opt").forEach(b=>b.addEventListener("click",()=>{ const fz=fzList.find(f=>f.id===b.dataset.fzid); onPick(fz?fz.name:null); }));
   $("#fzSkip").addEventListener("click",()=>onPick(null));
   markiereBelegt();
@@ -14278,7 +14280,8 @@ function openVehiclePicker(ctx,onPick){
   if(!fzList.length){
     // Keine eigenen Autos: erst kurz (höchstens 1,5 s) die Fahrschul-Liste laden, dann entscheiden. Offline/Fehler: wie heute „kein Auto“.
     if(_w34Aktiv()&&_w34.fz===null){
-      Promise.race([_w34LadeListen(60000),new Promise(r=>setTimeout(r,1500))]).catch(()=>{}).then(()=>{ fzList=alleAutos(); if(fzList.length)render(); else onPick(null); });
+      openVehiclePicker._wartet=true; toast("Autos werden geladen …");
+      Promise.race([_w34LadeListen(60000),new Promise(r=>setTimeout(r,1500))]).catch(()=>{}).then(()=>{ openVehiclePicker._wartet=false; fzList=alleAutos(); if(fzList.length)render(); else onPick(null); },()=>{ openVehiclePicker._wartet=false; });
     } else onPick(null);
     return;
   }
@@ -14286,7 +14289,7 @@ function openVehiclePicker(ctx,onPick){
   // Fahrschul-Autos nachladen (5-Min-Zwischenspeicher); nur neu zeichnen, wenn die Auswahl noch offen ist und sich die Liste ändert
   // Liste höchstens ~60 s alt: alte Liste sofort zeigen, still neu laden, neu zeichnen wenn anders (z. B. nach Umbenennen im Büro)
   const sig=l=>l.map(f=>_w34Norm(f.name)).join("|");
-  if(_w34Aktiv()) _w34LadeListen(60000).then(()=>{ const n=alleAutos(); if(sig(n)!==sig(fzList)&&$("#fzSkip")){ fzList=n; render(); } }).catch(()=>{});
+  if(_w34Aktiv()) _w34LadeListen(60000).then(()=>{ const n=alleAutos(); if(sig(n)!==sig(fzList)&&$("#fzSkip")){ fzList=n; render(true); } }).catch(()=>{});
 }
 function openAddLessonSheet(art){
   ensureDB();

@@ -279,6 +279,8 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     if (o.some((x) => /^Altname/.test(x))) f.push("alter Name noch wählbar: " + o.join("|"));
     if (!o.some((x) => /^Auto C/.test(x))) f.push("neue Liste fehlt: " + o.join("|"));
     if (o.filter((x) => /^auto\s+a/i.test(x)).length !== 1) f.push("Auto A doppelt: " + o.join("|"));
+    const tiefe = await page.evaluate(() => _sheetStapel.length);
+    if (tiefe) f.push("Nachladen legt eine Ebene auf den Zurück-Stapel: " + tiefe);
     return f;
   });
   await pruefe("F12", `${P} Gesamtansicht: ein vorher gewählter Kollege zählt nicht als Filter (keine „+ frei“ weg); eigene Ansicht schon`, () => page.evaluate(() => {
@@ -289,6 +291,26 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     try { if (calFilterAktiv()) f.push("Gesamtansicht: Filter aktiv"); } finally { _fsAgg = alt; _calLehrerFilter = null; }
     return f;
   }));
+  await pruefe("F13", `${P} Auto-Wahl ohne eigene Autos: Doppeltipp während des Ladens bucht nur einmal, Toast „Autos werden geladen“`, async () => {
+    await page.evaluate(() => { closeSheet(); _w34.fz = null; _w34.fzT = 0; DB.workCfg.fahrzeuge = []; window.__n = 0; const pick = () => openVehiclePicker({ sub: "x" }, () => { window.__n++; }); window.__pick = pick; pick(); });
+    await warte(page, 50);
+    const t = await page.evaluate(() => { const toastText = document.getElementById("toast").textContent; window.__pick(); return toastText; });
+    await warte(page, 1200);
+    await page.evaluate(() => { const b = document.querySelector(".fz-opt"); if (b) b.click(); });
+    const n = await page.evaluate(() => window.__n);
+    const f = [];
+    if (!/Autos werden geladen/.test(t)) f.push("kein Toast: " + t);
+    if (n !== 1) f.push("Auswahl-Aufrufe: " + n);
+    return f;
+  });
+  for (const ans of ["tag", "woche", "monat"]) await pruefe("F9b", `${P} ${ans}: Kopfzeile „Zeigt zusätzlich“ steht über dem Raster (nicht darunter)`, async () => {
+    await page.evaluate(() => closeSheet());
+    await page.evaluate(({ ans }) => { _calFzFilter = "Auto C"; _calLehrerFilter = null; _calView = ans; routeKalender(ans, window.__tag); }, { ans }); await warte(page, 800);
+    const r = await page.evaluate(() => { const i = document.querySelector(".w34-info"), b = document.getElementById("calBody"), n = document.querySelector(".cal-nav"); if (!document.getElementById("view").hasAttribute("data-seite2")) return { i: 1, b: 0, n: 0 }; return i && b && n ? { i: i.getBoundingClientRect().top, b: b.getBoundingClientRect().top, n: n.getBoundingClientRect().bottom } : null; });
+    await page.evaluate(() => { _calFzFilter = null; });
+    if (!r) return "Elemente fehlen";
+    return r.i < r.b && r.i >= r.n - 2 ? null : `Info y=${Math.round(r.i)}, Kalender y=${Math.round(r.b)}, Navigation unten ${Math.round(r.n)}`;
+  });
   await pruefe("R5", `${P} keine JS-Fehler (neue Datenbank)`, () => jsFehler);
 
   // ---------- alte Datenbank: Funktionen fehlen ----------
