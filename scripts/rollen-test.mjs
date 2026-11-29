@@ -325,6 +325,22 @@ for (const R of ROLLEN) {
       }, R.eigen));
     }
     // K3 (22.11.2026): Menüpunkt „Buchungs-QR fürs Auto“ nur mit eigenem Buchungslink und nur in der eigenen Ansicht
+    // R27 (W34, 🗣 Serband 29.11.2026): Prüfungsseite hat den grünen Plus-Knopf wie Schüler/Kalender, er öffnet „Prüfungstermin“
+    await maskeWeg();
+    await page.evaluate(() => { try { closeSheet(); } catch (e) {} window._pruefTab = "termine"; tabGo("pruefungen"); }); await warte(page, 400);
+    const pf = await page.evaluate(() => {
+      const b = document.getElementById("fab"); if (!b || getComputedStyle(b).display === "none") return { fehler: "kein Plus-Knopf" };
+      const r = b.getBoundingClientRect();
+      const frei = r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 && [[r.left + r.width / 2, r.top + r.height / 2]].every(([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e === b || b.contains(e)); });
+      if (!frei) return { fehler: "Plus-Knopf verdeckt oder außerhalb" };
+      b.click();
+      const h = document.querySelector(".sheet-h"); const t = h ? h.textContent.trim() : "";
+      const ok = (t === "Prüfungstermin" && !!document.getElementById("ntSave")) || t === "Neuer Prüfungstag"; // alte Tafel oder neue Prüfungstage
+      try { closeSheet(); } catch (e) {}
+      return ok ? { h: Math.round(r.height), aria: b.getAttribute("aria-label") } : { fehler: "öffnet „" + t + "“" };
+    });
+    await pruefe("R27", `${P} Prüfungsseite: grüner Plus-Knopf frei, öffnet „Prüfungstermin“ oder „Neuer Prüfungstag“`, () => (pf.fehler || (pf.h < 43.5 ? `nur ${pf.h} px hoch` : !/^Neuer Prüfungs(termin|tag)$/.test(pf.aria || "") ? "Beschriftung " + pf.aria : null)));
+    await page.evaluate(() => { try { routeDashboard(); } catch (e) {} }); await warte(page, 200);
     // (Fahrlehrer, fahrende Leitung, Super-Admin); Leitung ohne Fahren und Büro haben ihn nie.
     await maskeWeg();
     const bq = await page.evaluate(() => {

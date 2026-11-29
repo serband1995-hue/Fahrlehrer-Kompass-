@@ -2735,6 +2735,10 @@ body.light #view[data-seite2] span[style*="color:var(--rot)"]{color:#9E2F22 !imp
 #view[data-seite2] .cal-legend-bar{gap:4px 12px;margin-bottom:10px;}
 body:has(#view[data-seite2] #calBody) #fab{width:56px;height:56px !important;padding:0 !important;justify-content:center;}
 body:has(#view[data-seite2] #calBody) #fab span{display:none;}
+/* W34: Prüfungen bekommen denselben runden grünen Plus-Knopf wie der Kalender; unten Platz, damit er die letzte Karte nicht verdeckt */
+body:has(#view .pruef-tabs) #fab{width:56px;height:56px !important;padding:0 !important;justify-content:center;}
+body:has(#view .pruef-tabs) #fab span{display:none;}
+#view:has(.pruef-tabs) .view-inner{padding-bottom:calc(96px + env(safe-area-inset-bottom));}
 /* Suchfeld: nur eine Pille (das Eingabefeld darin randlos) */
 #view[data-seite2] .view-inner .search-wrap input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),.schueler2 .search-wrap input{border:0 !important;background:transparent !important;box-shadow:none !important;}
 /* Einstellungen: Abschnittsnamen in normaler Schreibweise, fett */
@@ -8343,7 +8347,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.29.1";
+const APP_VERSION="2026.11.29.2";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -9415,12 +9419,18 @@ let _fabArt="schueler";
 function setFab(on){
   const f=$("#fab"); if(!f)return;
   if(on==="termin"&&_fsAgg)on=false; // Gesamtansicht: kein eigener Termin
-  _fabArt=on==="termin"?"termin":"schueler";
-  const t=f.querySelector("span"); if(t)t.textContent=_fabArt==="termin"?"Termin":"Neuer Schüler";
-  f.setAttribute("aria-label",_fabArt==="termin"?"Neuer Termin":"Neuer Schüler"); // auch wenn nur das Plus sichtbar ist
+  _fabArt=on==="termin"?"termin":on==="pruefung"?"pruefung":"schueler"; // W34: "pruefung" = neuer Prüfungstermin/-tag (Prüfungsseite)
+  const txt={termin:"Termin",pruefung:"Prüfung",schueler:"Neuer Schüler"}, aria={termin:"Neuer Termin",pruefung:_pruefNeuText(),schueler:"Neuer Schüler"};
+  const t=f.querySelector("span"); if(t)t.textContent=txt[_fabArt];
+  f.setAttribute("aria-label",aria[_fabArt]); // auch wenn nur das Plus sichtbar ist
   f.style.display=on?"flex":"none";
 }
-$("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSheet(); else routeSchuelerForm(null); });
+$("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSheet(); else if(_fabArt==="pruefung")_pruefNeu(); else routeSchuelerForm(null); });
+// W34 (🗣 Serband 29.11.2026): grüner Plus-Knopf auf „Prüfungen“. Gleiche Regeln wie der frühere Knopf oben:
+// neue Prüfungstage aktiv → „Prüfungstag“, nur noch neue Tage ohne Recht zum Anlegen → kein Knopf, sonst alter „Prüfungstermin“.
+function _pruefNeuArt(){ return _ptAktiv()?"tag":_ptNurNeu()?"":"termin"; }
+function _pruefNeuText(){ return _pruefNeuArt()==="tag"?"Neuer Prüfungstag":"Neuer Prüfungstermin"; }
+function _pruefNeu(){ const a=_pruefNeuArt(); if(a==="tag")ptTagSheet(null); else if(a==="termin")openTerminSheet(); }
 // Reiter unten. In der Gesamtansicht (Büro/Leitung) führt "Heute" zur Fahrschul-Startseite.
 function tabGo(k){
   if(k==="mehr"){ openDrawer(); return; }
@@ -14005,7 +14015,7 @@ function openAddSheet(){
       `}
     </div>`);
   document.querySelectorAll(".add-opt").forEach(b=>b.addEventListener("click",()=>{ const t=b.dataset.add; closeSheet();
-    if(t==="pruefung"){ _pruefTab="termine"; routePruefungen(); setTimeout(()=>{ const a=$("#addTermin"); if(a)a.click(); },120); }
+    if(t==="pruefung"){ _pruefTab="termine"; routePruefungen(); setTimeout(_pruefNeu,120); }
     else if(t==="block"){ openBlockSheet(); }
     else if(t==="theorie"){ openTheorieSheet(); }
     else if(t==="multi"){ openMultiTerminMitWem(); }
@@ -17177,7 +17187,7 @@ function renderExam(s){
 /* ---------- Prüfungen-Hub ---------- */
 function routePruefungen(){
   ensureDB();
-  $("#tbTitle").textContent="Prüfungen"; setFab(false); view.scrollTop=0;
+  $("#tbTitle").textContent="Prüfungen"; setFab(_pruefNeuArt()?"pruefung":false); view.scrollTop=0; // W34: grüner Plus-Knopf wie auf Schüler/Kalender
   syncTheoriePraxis(); // automatischer Wechsel bei 90%
   const wl=waitlist(); const ptNeu=_ptAktiv(), nurNeu=_ptNurNeu(); const ts=(ptNeu||nurNeu)?[]:futureTermine();
   if(_ptMoeglich()&&Date.now()-_pt.zeit>20000)ptLaden();
@@ -17185,7 +17195,7 @@ function routePruefungen(){
   const theorieList=theorieBestanden(); const praxisList=bereitFuerPraxis(); const waitList=theorieAusstehend();
   let html=`<div class="view-inner view-read fade-up">
     <div class="row-between" style="margin-bottom:14px;"><div class="sec-h">Prüf<span class="o">ungen</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;"><button class="mini-btn ghost" id="openPruefWoche">Diese Woche</button><button class="mini-btn ghost" id="openPruefer">Prüfer</button>${_pruefTab==='wait'?'<button class="mini-btn" id="addTheorieWait">+ Schüler</button>':(ptNeu?'<button class="mini-btn" id="addTermin">+ Prüfungstag</button>':(nurNeu?'':'<button class="mini-btn" id="addTermin">+ Termin</button>'))}</div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;"><button class="mini-btn ghost" id="openPruefWoche">Diese Woche</button><button class="mini-btn ghost" id="openPruefer">Prüfer</button>${_pruefTab==='wait'?'<button class="mini-btn" id="addTheorieWait">+ Schüler</button>':''}</div></div>
     <div class="pruef-tabs">
       <button class="pt-tab${_pruefTab==='termine'?' on':''}" data-pt="termine">Termine</button>
       <button class="pt-tab${_pruefTab==='wait'?' on':''}" data-pt="wait">Wartet auf Theorie <span class="pt-cnt">${waitList.length}</span></button>
@@ -17250,7 +17260,6 @@ function routePruefungen(){
   }
   html+=`</div>`; view.innerHTML=html;
   document.querySelectorAll(".pt-tab").forEach(t=>t.addEventListener("click",()=>{ _pruefTab=t.dataset.pt; routePruefungen(); }));
-  const _at=$("#addTermin"); if(_at)_at.addEventListener("click",ptNeu?()=>ptTagSheet(null):openTerminSheet);
   if(ptNeu)_ptBinden();
   const _atw=$("#addTheorieWait"); if(_atw)_atw.addEventListener("click",openTheorieWaitHinzufuegen);
   $("#openPruefWoche").addEventListener("click",routePruefungenWoche);
