@@ -189,7 +189,7 @@
   /* ---------- Rechte (die Datenbank prüft dasselbe) ---------- */
   SK.VERWALTEN = ["buero", "fahrschule_admin", "super_admin"];
   SK.darfAendern = function (strecke, profil, uid) {
-    if (!strecke || !profil || profil.rolle === "entfernt" || profil.aktiv === false) return false;
+    if (!strecke || !profil || !profil.rolle || profil.rolle === "entfernt" || profil.aktiv === false) return false;
     if (profil.rolle === "super_admin") return true;
     if (strecke.fahrschule_id && profil.fahrschule_id !== strecke.fahrschule_id) return false;
     return strecke.verfasser_id === uid || SK.VERWALTEN.includes(profil.rolle);
