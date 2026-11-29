@@ -70,6 +70,8 @@
   function inText(s) {
     if (s == null) return s;
     s = String(s);
+    // „Fehler (TypeError): …“ / „Fehler: Error: …“ – englische Klassennamen der Fehler nie zeigen
+    s = s.replace(/\s*\((?:[A-Z][a-z]+)?Error\)(?=:)/g, "").replace(/(^|: )(?:(?:[A-Z][a-z]+)?Error: )+/g, "$1");
     var pos = -1;
     for (var i = 0; i < REGELN.length; i++) {
       var t = REGELN[i].m ? s.search(REGELN[i].m) : -1;

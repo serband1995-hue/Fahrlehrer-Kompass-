@@ -42,6 +42,9 @@ gleich(K.inText("3 Termine übertragen ✓"), "3 Termine übertragen ✓", "inTe
 gleich(K.inText("Rechnung 503 gespeichert"), "Rechnung 503 gespeichert", "Zahl im Text ist kein Fehlercode");
 keinEnglisch(K.inText("Abmelden auf allen Geräten fehlgeschlagen: Auth session missing!"), "inText Auth");
 gleich(K.inText(""), "", "leer");
+gleich(K.inText("Fehler (TypeError): Failed to fetch"), "Fehler: Keine Verbindung zum Server. Bitte das Internet prüfen und gleich nochmal versuchen.", "Klassenname in Klammern weg");
+gleich(K.inText("Fehler: Error: JWT expired"), "Fehler: Anmeldung abgelaufen. Bitte einmal ab- und wieder anmelden (mit Internet).", "Error: davor weg");
+gleich(K.inText("Fehler (AbortError): abgebrochen"), "Fehler: abgebrochen", "Klassenname auch ohne englischen Text weg");
 // Original landet in der Konsole
 let konsole = 0; console.warn = () => { konsole++; }; K.text({ message: "JWT expired" }); console.warn = () => {};
 n++; if (konsole !== 1) { fehler++; leise("FEHLER: Original nicht in der Konsole"); }

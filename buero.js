@@ -5090,16 +5090,17 @@ function frageDrei(titel, text, jaText, neinText, abbrechenText) {
 // dann sagt die Seite sichtbar „es gibt mehr“ (gekapptHinweis), statt still abzuschneiden.
 async function alleSeiten(abfrage, seite = 1000, max = 50000) {
   const alle = [];
-  let voll = false;
-  for (let von = 0; von < max; von += seite) {
-    const n = Math.min(seite, max - von);
+  const ziel = max + 1; // eine Zeile mehr holen: nur dann gibt es wirklich mehr (bei genau max kein Hinweis)
+  for (let von = 0; von < ziel; von += seite) {
+    const n = Math.min(seite, ziel - von);
     const res = await abfrage().range(von, von + n - 1);
     if (res.error) return res;
     alle.push(...(res.data || []));
-    voll = !!res.data && res.data.length >= n;
-    if (!voll) break;
+    if (!res.data || res.data.length < n) break;
   }
-  return { data: alle, error: null, mehr: voll && alle.length >= max };
+  const mehr = alle.length > max;
+  if (mehr) alle.length = max;
+  return { data: alle, error: null, mehr };
 }
 // W33 (P1.5): Listen, die nur bis zu einer Obergrenze geladen werden. Einmal je Sitzung sichtbar melden, dazu im Stand-Hinweis.
 const GEKAPPT_NAMEN = { notizen: "Notizen", aufgaben: "Aufgaben", zahlungsMails: "Zahlungsmails", konfGesehen: "gesehene Fahrzeug-Überschneidungen", erinnerungsMails: "Erinnerungsmails" };

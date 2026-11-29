@@ -5666,7 +5666,7 @@ let _bueroNotizen = {};   // schueler_id -> [Notiz]
 let _notizSpaeterBis = 0; // „Später erinnern“: bis dahin kein Popup
 async function pullBueroNotizen(supa, ids){
   if(!ids.length){ _bueroNotizen={}; return; }
-  const {data:nz,error}=await supa.from("schueler_notizen").select("*").in("schueler_id",ids).is("erledigt_am",null).order("erstellt_am",{ascending:true});
+  let nz=null,error=null; try{ nz=await _alleSeiten(()=>supa.from("schueler_notizen").select("*").in("schueler_id",ids).is("erledigt_am",null),["erstellt_am","id"]); }catch(e){ error=e; } // W33: seitenweise
   if(error||!Array.isArray(nz)) return; // z. B. offline oder Datenbank noch ohne Notizen: nichts ändern
   let gel=null; try{ gel=await _alleSeiten(()=>supa.from("schueler_notiz_gelesen").select("notiz_id").eq("fahrlehrer_id",_authUser.id),["notiz_id"]); }catch(e){ gel=null; } // W33: alle Marken (sonst ab 1000 wieder „ungelesen“)
   const gelesen=new Set((gel||[]).map(g=>g.notiz_id));
