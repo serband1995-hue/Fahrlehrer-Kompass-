@@ -235,6 +235,60 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     if (e.n !== 2) f.push("workCfg.fahrzeuge verändert: " + e.n);
     return f;
   });
+  await pruefe("F8", `${P} Zurück-Taste: nach mehreren Tipps im Filter schließt EIN Zurück das Fenster`, async () => {
+    await zeigeKalender(page, "tag"); await page.evaluate(() => { _w34.fzT = 0; _w34.fz = null; openCalFilterSheet(); }); await warte(page, 700);
+    for (const sel of ['[data-fzf="Auto B"]', '[data-flf="u-anna"]', "#cfNurFrei", "#cfNurFrei", "#cfFcOffen", '[data-fzf=""]']) { await klick(page, sel); await warte(page, 150); }
+    const tiefe = await page.evaluate(() => _sheetStapel.length);
+    await page.evaluate(() => window.dispatchEvent(new PopStateEvent("popstate"))); await warte(page, 400);
+    const offen = await page.evaluate(() => document.getElementById("sheet").classList.contains("open"));
+    return tiefe || offen ? `Stapel ${tiefe}, Fenster ${offen ? "noch offen" : "zu"}` : null;
+  });
+  await pruefe("F9", `${P} Kopfzeile „Zeigt zusätzlich: Bernd · Auto C“ mit Zurücksetzen ≥ 44 px; Zähler heißt „deine“`, async () => {
+    await page.evaluate(() => { _calFcOffen = false; _calNurFrei = false; _calFzFilter = "Auto C"; _calLehrerFilter = "u-bernd"; routeKalender("tag", window.__tag); }); await warte(page, 800);
+    const r = await page.evaluate(() => { const i = document.querySelector(".w34-info"), b = document.getElementById("w34Reset"); return { t: i && i.textContent.replace(/\s+/g, " ").trim(), h: b && b.getBoundingClientRect().height, sum: (document.querySelector(".cd-summary") || {}).textContent, warn: !!document.querySelector(".w34-warn") }; });
+    const f = [];
+    if (!r.t || !/Zeigt zusätzlich: Bernd · Auto C/.test(r.t)) f.push("Zeile: " + r.t);
+    if (!r.h || r.h < 43.5) f.push("Knopf " + r.h + " px");
+    if (!/deine/.test(r.sum || "")) f.push("Zähler ohne „deine“: " + r.sum);
+    if (r.warn) f.push("Warnzeile trotz geladener Belegung");
+    if (await seitlich(page) > 1) f.push("seitlich");
+    await klick(page, "#w34Reset"); await warte(page, 500);
+    const nach = await page.evaluate(() => ({ z: !!document.querySelector(".w34-info"), a: _calFzFilter, k: _calLehrerFilter }));
+    if (nach.z || nach.a || nach.k) f.push("Zurücksetzen wirkt nicht: " + JSON.stringify(nach));
+    return f;
+  });
+  await pruefe("F10", `${P} Auto-Wahl ohne eigene Autos: lädt kurz die Fahrschul-Liste statt sofort „kein Auto“; Hinweis groß/klein-unabhängig`, async () => {
+    const f = [];
+    await page.evaluate(() => { closeSheet(); _w34.fz = null; _w34.fzT = 0; _w34.bel = {}; DB.workCfg.fahrzeuge = []; window.__gewaehlt = "nichts"; openVehiclePicker({ sub: "x", date: window.__tag, von: "13:00", bis: "14:30" }, (n) => { window.__gewaehlt = n; }); });
+    await warte(page, 1200);
+    const r = await page.evaluate(() => ({ g: window.__gewaehlt, o: [...document.querySelectorAll(".fz-opt")].map((b) => b.textContent.replace(/\s+/g, " ").trim()) }));
+    if (r.g !== "nichts") f.push("sofort entschieden: " + r.g);
+    if (!r.o.some((x) => /^Auto C.*belegt von Bernd/.test(x))) f.push("Liste: " + r.o.join("|"));
+    // Großschreibung weicht ab
+    await page.evaluate(() => { closeSheet(); _w34.bel = {}; DB.workCfg.fahrzeuge = [{ id: "f9", name: "AUTO c", typ: "schalt" }]; openVehiclePicker({ sub: "x", date: window.__tag, von: "13:00", bis: "14:30" }, () => {}); });
+    await warte(page, 800);
+    const o2 = await page.evaluate(() => [...document.querySelectorAll(".fz-opt")].map((b) => b.textContent.replace(/\s+/g, " ").trim()));
+    if (!o2.some((x) => /^AUTO c.*belegt von Bernd/.test(x))) f.push("kein Hinweis bei abweichender Schreibweise: " + o2.join("|"));
+    return f;
+  });
+  await pruefe("F11", `${P} Umbenanntes Auto im Büro: Auto-Wahl lädt nach (Liste höchstens ~60 s alt) und zeichnet neu; Schreibweise mit Leerzeichen/Groß-Klein gilt als gleich`, async () => {
+    const f = [];
+    await page.evaluate(() => { closeSheet(); DB.workCfg.fahrzeuge = [{ id: "f1", name: "Auto  A", typ: "schalt" }]; _w34.fz = [{ id: "f2", name: "Altname", typ: "automatik" }]; _w34.fzT = Date.now() - 120000; openVehiclePicker({ sub: "x" }, () => {}); });
+    await warte(page, 1000);
+    const o = await page.evaluate(() => [...document.querySelectorAll(".fz-opt")].map((b) => b.textContent.replace(/\s+/g, " ").trim()));
+    if (o.some((x) => /^Altname/.test(x))) f.push("alter Name noch wählbar: " + o.join("|"));
+    if (!o.some((x) => /^Auto C/.test(x))) f.push("neue Liste fehlt: " + o.join("|"));
+    if (o.filter((x) => /^auto\s+a/i.test(x)).length !== 1) f.push("Auto A doppelt: " + o.join("|"));
+    return f;
+  });
+  await pruefe("F12", `${P} Gesamtansicht: ein vorher gewählter Kollege zählt nicht als Filter (keine „+ frei“ weg); eigene Ansicht schon`, () => page.evaluate(() => {
+    const alt = _fsAgg, f = [];
+    _calLehrerFilter = "u-anna"; _calFzFilter = null; _calNurFrei = false; _calFcOffen = false;
+    if (!calFilterAktiv()) f.push("eigene Ansicht: Kollegen-Filter zählt nicht");
+    _fsAgg = { fahrzeuge: [], lehrer: [] };
+    try { if (calFilterAktiv()) f.push("Gesamtansicht: Filter aktiv"); } finally { _fsAgg = alt; _calLehrerFilter = null; }
+    return f;
+  }));
   await pruefe("R5", `${P} keine JS-Fehler (neue Datenbank)`, () => jsFehler);
 
   // ---------- alte Datenbank: Funktionen fehlen ----------
@@ -254,6 +308,8 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
   await pruefe("F5b", `${P} Funktion fehlt: Auto/Kollege gewählt → keine grauen Blöcke, eigener Kalender wie gehabt`, async () => {
     const b = await fremde(page), f = [];
     if (b.length) f.push("Blöcke trotz fehlender Funktion");
+    const w = await page.evaluate(() => (document.querySelector(".w34-warn") || {}).textContent || "");
+    if (!/Belegung der Kollegen gerade nicht ladbar/.test(w)) f.push("Hinweiszeile fehlt: " + w);
     const sieht = await page.evaluate(() => /toast|Fehler/i.test((document.getElementById("toast").className.includes("show") && document.getElementById("toast").textContent) || ""));
     if (sieht) f.push("Meldung sichtbar");
     return f;
@@ -261,12 +317,19 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
   await pruefe("F5c", `${P} ohne Auto-Filter: Kalender unverändert gegenüber vorher`, async () => {
     await page.evaluate(() => { _calFzFilter = null; _calLehrerFilter = null; routeKalender("tag", window.__tag); }); await warte(page, 500);
     const nachher = await page.evaluate(() => document.getElementById("calBody").innerHTML);
+    if (await page.evaluate(() => !!document.querySelector(".w34-warn,.w34-info"))) return "Hinweis ohne Filter sichtbar";
     return nachher === vorherAlt ? null : "Kalender hat sich verändert";
   });
   await pruefe("F6d", `${P} Funktion/Tabelle fehlt: Auto-Fenster zeigt nur die eigene Liste wie heute`, async () => {
     await page.evaluate(() => { closeSheet(); openVehiclePicker({ sub: "x", date: window.__tag, von: "10:00", bis: "11:30" }, () => {}); }); await warte(page, 800);
     const r = await page.evaluate(() => [...document.querySelectorAll(".fz-opt")].map((b) => b.textContent.replace(/\s+/g, " ").trim()));
     return r.join("|") === "Auto A|Privat 1" ? null : "Liste: " + r.join("|");
+  });
+  await pruefe("F10b", `${P} alte Datenbank, keine eigenen Autos: Auto-Wahl entscheidet „kein Auto“ (wie heute)`, async () => {
+    await page.evaluate(() => { closeSheet(); DB.workCfg.fahrzeuge = []; window.__gewaehlt = "nichts"; openVehiclePicker({ sub: "x" }, (n) => { window.__gewaehlt = n; }); });
+    await warte(page, 1200);
+    const g = await page.evaluate(() => window.__gewaehlt);
+    return g === null ? null : "gewählt: " + g;
   });
   await pruefe("R5", `${P} keine JS-Fehler (alte Datenbank)`, () => jsFehler);
   await ctx.close();

@@ -58,6 +58,7 @@ for (const ansicht of ["", "woche", "monat", "jahr"]) {
   const autos = await page.evaluate(() => S.fahrzeuge.filter((f) => f.aktiv !== false).length);
   const chips = await page.locator("[data-kauto]").count();
   pruefe(chips === autos && chips > 0, `Kalender ${ansicht || "tag"}: ${chips} Auto-Chips = ${autos} aktive Autos`);
+  pruefe(/Autos:/.test(await page.textContent("#ansicht")) && (ansicht === "woche" || /Fahrlehrer:/.test(await page.textContent(".k-lehrer-chips"))), `Kalender ${ansicht || "tag"}: Beschriftungen „Fahrlehrer:“ und „Autos:“`);
   if (ansicht !== "woche") {
     const lehrerChips = await page.locator("[data-klehrer]").count();
     const aktive = await page.evaluate(() => S.lehrer.filter((l) => l.aktiv !== false).length);
@@ -73,6 +74,11 @@ for (const ansicht of ["", "woche", "monat", "jahr"]) {
     const nachher = await page.evaluate(() => ({ n: S.termine.filter((t) => t.datum === kTag() && kArtSichtbar(t)).length, falsch: S.termine.filter((t) => t.datum === kTag() && kArtSichtbar(t) && t.fahrzeug !== "Golf Schalter 1").length }));
     pruefe(nachher.falsch === 0 && nachher.n < vorher, `Kalender: nur Termine mit gewähltem Auto (${vorher} -> ${nachher.n})`);
     const dom = await page.locator(".k-termin").count();
+    await page.locator('[data-kauto="fz-1"]').check(); await page.locator('[data-kauto="fz-3"]').check(); await page.locator('[data-kauto="fz-4"]').check(); await page.locator('[data-kauto="fz-2"]').check(); await page.waitForTimeout(250);
+    const alle = await page.evaluate(() => ({ h: location.hash, n: S.termine.filter((t) => t.datum === kTag() && kArtSichtbar(t)).length }));
+    pruefe(!/auto=/.test(alle.h) && alle.n === vorher, `Kalender: alle Autos = kein Filter, alles sichtbar (${alle.n} = ${vorher})`);
+    for (const id of ["fz-2", "fz-3", "fz-4"]) { await page.locator(`[data-kauto="${id}"]`).uncheck(); await page.waitForTimeout(250); }
+    await page.locator('[data-kauto="fz-2"]').check(); await page.waitForTimeout(250);
     pruefe(dom === nachher.n || dom <= vorher, `Kalender: Anzeige folgt dem Filter (${dom} Termine sichtbar)`);
     await page.locator('[data-kauto="fz-2"]').check(); await page.waitForTimeout(250);
     pruefe(/auto=fz-1%2Cfz-2|auto=fz-1,fz-2/.test(await page.evaluate(() => location.hash)), "Kalender: Mehrfachauswahl");
@@ -87,14 +93,16 @@ for (const ansicht of ["", "woche", "monat", "jahr"]) {
   const txt = await page.textContent("#ansicht");
   pruefe(/Fahrlehrer/.test(await page.locator("thead").first().textContent()), "Fahrzeuge: Spalte „Fahrlehrer“");
   pruefe(/Golf Schalter 1 · Anton, Berta/.test(txt), "Fahrzeuge: Beschriftung „Auto · Vornamen“ beim Link");
-  pruefe(txt.includes("buchen.html?typ=schalt&auto=fz-1"), "Fahrzeuge: Link mit typ=schalt und auto-ID");
-  pruefe(txt.includes("buchen.html?typ=automatik&auto=fz-3"), "Fahrzeuge: Link Automatik");
+  pruefe((await page.innerHTML("#ansicht")).includes("buchen.html?typ=schalt&amp;auto=fz-1"), "Fahrzeuge: Link mit typ=schalt und auto-ID");
+  pruefe((await page.innerHTML("#ansicht")).includes("buchen.html?typ=automatik&amp;auto=fz-3"), "Fahrzeuge: Link Automatik (title)");
   pruefe(/Erst Fahrlehrer zuordnen/.test(txt), "Fahrzeuge: Hinweis „Erst Fahrlehrer zuordnen“ bei Auto ohne Zuordnung");
   // Zuordnung speichern
   await page.click('[data-fzbearb="fz-2"]'); await page.waitForTimeout(250);
   const boxen = await page.locator("dialog[open] input[name=fahrlehrer]").count();
   const aktive = await page.evaluate(() => S.lehrer.filter((l) => l.aktiv !== false).length);
   pruefe(boxen === aktive && boxen > 0, `Fahrzeug-Dialog: ${boxen} Fahrlehrer zur Wahl`);
+  const zeilen = await page.evaluate(() => [...document.querySelectorAll("dialog[open] label.wahl input[name=fahrlehrer]")].map((i) => { const r = i.getBoundingClientRect(), t = i.parentElement.getBoundingClientRect(); return { links: r.right <= t.left + 40, ac: getComputedStyle(i).accentColor }; }));
+  pruefe(zeilen.length === boxen && zeilen.every((z) => z.links && z.ac !== "auto"), "Fahrzeug-Dialog: eine Zeile je Fahrlehrer, Häkchen links, Farbschema " + (zeilen[0] || {}).ac);
   await page.locator('dialog[open] input[name=fahrlehrer][value="fl-2"]').check();
   await page.locator('dialog[open] input[name=fahrlehrer][value="fl-3"]').check();
   await page.click("dialog button[value=ok]"); await page.waitForTimeout(350);
@@ -117,12 +125,24 @@ for (const ansicht of ["", "woche", "monat", "jahr"]) {
   pruefe(!konsole.length, "Fahrzeuge: keine Konsolenfehler " + konsole.join(" | "));
   await ctx.close();
 }
+// D) leere Liste, Spalte da: erstes Auto kann gleich Fahrlehrer bekommen
+{
+  const { page, ctx, konsole } = await oeffne({ hash: "#flotte", vorbereiten: function () { F.tabellen.fahrschule_fahrzeuge.length = 0; } });
+  await page.click("#fzNeu"); await page.waitForTimeout(250);
+  pruefe((await page.locator("dialog[open] input[name=fahrlehrer]").count()) > 0, "Leere Liste, Spalte da: Zuordnung im Dialog sichtbar");
+  await page.fill("dialog input[name=name]", "Erstes Auto"); await page.locator("dialog[open] input[name=fahrlehrer]").first().check();
+  await page.click("dialog button[value=ok]"); await page.waitForTimeout(350);
+  const neu = await page.evaluate(() => window.__FAKE.tabellen.fahrschule_fahrzeuge[0]);
+  pruefe(neu && neu.fahrlehrer_ids && neu.fahrlehrer_ids.length === 1, "Leere Liste: erstes Auto mit Zuordnung gespeichert");
+  pruefe(!konsole.length, "Leere Liste: keine Konsolenfehler " + konsole.join(" | "));
+  await ctx.close();
+}
 // D) Spalte fehlt (Migration noch nicht live): keine Zuordnung, Link trotzdem, kein Fehler, Speichern ohne fahrlehrer_ids
 {
   const { page, ctx, konsole } = await oeffne({ hash: "#flotte" });
   const txt = await page.textContent("#ansicht");
   pruefe(!/Wer fährt/.test(txt) && !/Erst Fahrlehrer zuordnen/.test(txt) && !/<th>Fahrlehrer<\/th>/.test(await page.innerHTML("#ansicht")), "Spalte fehlt: keine Zuordnung sichtbar");
-  pruefe(txt.includes("buchen.html?typ=schalt&auto=fz-1"), "Spalte fehlt: Link trotzdem da");
+  pruefe((await page.innerHTML("#ansicht")).includes("buchen.html?typ=schalt&amp;auto=fz-1"), "Spalte fehlt: Link trotzdem da");
   await page.click('[data-fzbearb="fz-2"]'); await page.waitForTimeout(250);
   pruefe((await page.locator("dialog[open] input[name=fahrlehrer]").count()) === 0, "Spalte fehlt: Dialog ohne Fahrlehrer-Auswahl");
   await page.selectOption("dialog select[name=klasse]", "BE"); await page.click("dialog button[value=ok]"); await page.waitForTimeout(350);
@@ -186,6 +206,30 @@ const sichtbar = (page, id) => page.evaluate((i) => { const e = document.getElem
   pruefe(await sichtbar(page, "step1") && /Q2 Schalter · Fahrlehrer Rami/.test(await page.textContent("#autoZeile")), "buchen auto: nach der Wahl Kalender, Kopf „Q2 Schalter · Fahrlehrer Rami“");
   pruefe(anfragen.length > 0 && anfragen.every((u) => /lehrer=rami(&|$)/.test(u) && u.includes("auto=" + AUTO)), "buchen auto: nach Wahl lehrer=rami und auto");
   pruefe(!js.length, "buchen auto (2 Lehrer): keine JS-Fehler " + js.join(" | "));
+  await ctx.close();
+}
+{ // 1) Auskunft schlägt fehl: kein Kalender, Pfeile schicken nichts
+  const { page, ctx, anfragen } = await buchen(`buchen.html?auto=${AUTO}`, "500");
+  pruefe(!(await page.locator("#mNext").isVisible()) && /Nochmal versuchen/.test(await page.textContent("#monthErr")), "buchen auto 500: Kalenderpfeile nicht sichtbar, nur Meldung");
+  await page.evaluate(() => document.getElementById("mNext").click()); await page.waitForTimeout(400);
+  pruefe(anfragen.length === 0, "buchen auto 500: Pfeil schickt keine Buchungsanfrage (" + anfragen.length + ")");
+  await ctx.close();
+}
+{ // 2) anderen Fahrlehrer wählen
+  const { page, ctx, anfragen } = await buchen(`buchen.html?auto=${AUTO}`, { fahrzeug: "Q2 Schalter", typ: "schalt", lehrer: [{ name: "Patrick", slug: "patrick" }, { name: "Rami", slug: "rami" }] });
+  pruefe(!(await page.locator("#andererLehrer").isVisible()), "buchen auto: Wechsel-Knopf vor der Wahl nicht da");
+  await page.click('#wahlListe button:has-text("Patrick")'); await page.waitForTimeout(400);
+  pruefe(await page.locator("#andererLehrer").isVisible(), "buchen auto: „anderen Fahrlehrer wählen“ sichtbar");
+  await page.click("#andererLehrer"); await page.waitForTimeout(300);
+  pruefe(await sichtbar(page, "stepWahl") && !(await sichtbar(page, "step1")), "buchen auto: zurück zur Auswahl, Kalender weg");
+  const n = anfragen.length;
+  await page.click('#wahlListe button:has-text("Rami")'); await page.waitForTimeout(500);
+  pruefe(anfragen.slice(n).length > 0 && anfragen.slice(n).every((u) => /lehrer=rami(&|$)/.test(u)), "buchen auto: nach Wechsel nur noch Rami");
+  await ctx.close();
+}
+{ // 2b) ein Fahrlehrer: kein Wechsel-Knopf
+  const { page, ctx } = await buchen(`buchen.html?auto=${AUTO}`, { fahrzeug: "Q2", typ: "schalt", lehrer: [{ name: "Patrick", slug: "patrick" }] });
+  pruefe(!(await page.locator("#andererLehrer").isVisible()), "buchen auto (1 Lehrer): kein Wechsel-Knopf");
   await ctx.close();
 }
 for (const [name, rpc] of [["kein Fahrlehrer", { fahrzeug: "Q2", typ: "schalt", lehrer: [] }], ["unbekannt (null)", null], ["Serverfehler 500", "500"]]) {

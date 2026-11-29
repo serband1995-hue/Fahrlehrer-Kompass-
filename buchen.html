@@ -35,6 +35,7 @@
     <div class="meta" id="meta">1,5 Std. (90 Min.) · Europe/Berlin</div>
     <div class="fz-chip" id="fzChip">🚗 …</div>
     <div class="meta" id="autoZeile" style="display:none;margin-top:8px;font-weight:700;font-size:15px;color:#eaf1ec;"></div>
+    <button class="back" id="andererLehrer" type="button" style="display:none;margin:6px 0 0;text-decoration:underline;">anderen Fahrlehrer wählen</button>
   </div>
   <div id="stepWahl" style="display:none;text-align:center;">
     <h2 style="font-size:18px;margin:0 0 14px;">Bei wem fährst du?</h2>
@@ -45,7 +46,7 @@
     <div class="cal-grid" id="calWd"></div>
     <div class="cal-grid" id="calGrid"></div>
     <div class="netz" id="monthErr" style="display:none;" role="alert"></div>
-    <div class="hint">Grün markierte Tage haben freie Termine.</div>
+    <div class="hint" id="hintFrei">Grün markierte Tage haben freie Termine.</div>
   </div>
   <div id="step2" style="display:none;">
     <button class="back" id="backToCal">‹ Anderen Tag wählen</button>
@@ -162,18 +163,31 @@ function waehleLehrer(l){
   document.getElementById("stepWahl").style.display = "none";
   document.getElementById("step1").style.display = "block";
   autoZeileSetzen(l.name);
+  document.getElementById("andererLehrer").style.display = autoInfo.lehrer.length > 1 ? "inline-block" : "none";
   startKalender();
 }
+function zurueckZurWahl(){
+  LEHRER = ""; LQ = "";
+  selDate = null; selSlot = null;
+  ["step1","step2","step3","step4"].forEach(id => { document.getElementById(id).style.display = "none"; });
+  document.getElementById("andererLehrer").style.display = "none";
+  document.getElementById("monthErr").style.display = "none";
+  autoZeileSetzen("");
+  document.getElementById("stepWahl").style.display = "block";
+}
+document.getElementById("andererLehrer").addEventListener("click", zurueckZurWahl);
 async function startAuto(){
   const box = document.getElementById("monthErr");
   document.getElementById("step1").style.display = "none";
   document.getElementById("stepWahl").style.display = "none";
   box.style.display = "none";
+  ["month-nav","calWd","calGrid","hintFrei"].forEach(c => { const el = document.querySelector("#step1 ." + c) || document.getElementById(c); if (el) el.style.display = ""; });
   try { autoInfo = await holeAutoInfo(); }
   catch (e) {
     if (e.message === "link") { zeigeSeiteFalsch(); return; }
+    // Fehlerfall: Kalender NICHT zeigen (sonst gehen Anfragen ohne Fahrlehrer raus), nur Meldung mit „Nochmal versuchen“
     document.getElementById("step1").style.display = "block";
-    document.getElementById("calGrid").innerHTML = ""; 
+    ["month-nav","calWd","calGrid","hintFrei"].forEach(c => { const el = document.querySelector("#step1 ." + c) || document.getElementById(c); if (el) el.style.display = "none"; });
     netzMeldung(box, e.message === "netz" ? "Keine Verbindung – bitte prüfe dein Internet und versuche es nochmal." : "Das Auto konnte gerade nicht geladen werden. Bitte versuche es gleich nochmal.", startAuto);
     return;
   }
@@ -202,6 +216,7 @@ function monthKey(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart
 function pad(n){ return String(n).padStart(2,"0"); }
 
 async function loadMonth(){
+  if (AUTO && !LEHRER) { startAuto(); return; }
   document.getElementById("mLabel").textContent = curMonth.toLocaleDateString("de-DE",{month:"long",year:"numeric"});
   document.getElementById("calWd").innerHTML = WD.map(w=>'<div class="cal-wd">'+w+'</div>').join("");
   const errBox = document.getElementById("monthErr"); errBox.style.display = "none";
@@ -226,6 +241,7 @@ async function loadMonth(){
 }
 
 async function openDay(iso){
+  if (AUTO && !LEHRER) { startAuto(); return; }
   selDate = iso;
   document.getElementById("step1").style.display="none";
   document.getElementById("step2").style.display="block";
@@ -287,7 +303,7 @@ if(AUTO || TYP === "schalt" || TYP === "automatik"){
           ? "Buchung gerade nicht möglich – bitte ruf kurz in der Fahrschule an." : st;
         btn.disabled=false; btn.textContent="Termin buchen"; return; }
       document.getElementById("step3").style.display="none";
-      document.getElementById("step4").style.display="block";
+      document.getElementById("step4").style.display="block"; document.getElementById("andererLehrer").style.display="none";
       const d = new Date(selDate+"T00:00:00");
       document.getElementById("doneText").textContent = d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})+" · "+selSlot.von+" – "+selSlot.bis+" Uhr";
       const stornoUrl = window.location.origin + window.location.pathname.replace(/buchen\.html$/, "storno.html") + "?token=" + data.storno_token;

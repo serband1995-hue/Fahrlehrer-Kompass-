@@ -2956,7 +2956,7 @@ function kopfKalender(ansicht, tag, titel, schritt) {
     ${kSuchErgebnis()}`;
 }
 function kLehrerChips(gewaehlt) {
-  return `<div class="chips">${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="chip"><input type="checkbox" data-klehrer="${esc(l.id)}"${!gewaehlt.length || gewaehlt.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}</div>`;
+  return `<div class="chips k-lehrer-chips" role="group" aria-label="Fahrlehrer zeigen"><span class="chip-titel leise klein">Fahrlehrer:</span>${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="chip"><input type="checkbox" data-klehrer="${esc(l.id)}"${!gewaehlt.length || gewaehlt.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}</div>`;
 }
 // Am Handy steht im Spaltenkopf nur der Vorname (ohne „Fahrlehrer“/„Fahrlehrerin“ davor)
 function kVorname(l) {
@@ -2978,8 +2978,9 @@ function kAutoName(f) { return String(f.name || f.bezeichnung || "").trim(); }
 function kAutoSichtbar(t) {
   const w = kAutoWahl();
   if (!w.length) return true;
-  const namen = S.fahrzeuge.filter((f) => w.includes(f.id)).map(kAutoName);
-  return !!t.fahrzeug && namen.includes(String(t.fahrzeug).trim());
+  const norm = (n) => (KR.fahrzeugNorm ? KR.fahrzeugNorm(n) : String(n == null ? "" : n).trim().toLowerCase().replace(/\s+/g, " "));
+  const namen = S.fahrzeuge.filter((f) => w.includes(f.id)).map((f) => norm(kAutoName(f)));
+  return !!t.fahrzeug && namen.includes(norm(t.fahrzeug));
 }
 function kArtSichtbar(t) { const w = kArtAktiv(); return (!w.length || w.includes(t.art)) && kAutoSichtbar(t); }
 function kAutoChips(gewaehlt) {
@@ -4749,11 +4750,22 @@ function konfGesehenListe() {
 // W34: Zuordnung „Wer fährt das Auto?“ und Buchungslink je Auto (https://…/buchen.html?typ=…&auto=<id>)
 const FZ_BUCHUNG_URL = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/buchen.html";
 // Spalte fahrlehrer_ids da? (Migration W34 noch nicht live: dann keine Zuordnung, nur der Link)
-function fzHatZuordnung() { return S.fahrzeuge.concat(S.fahrzeugeWeg || []).some((f) => f && Object.prototype.hasOwnProperty.call(f, "fahrlehrer_ids")); }
+// Probe nur bei leerer Liste (sonst sieht man es an den Zeilen); Fehler still = Spalte fehlt
+async function fzSpalteProbe() {
+  if (S.fzSpalte != null || S.fahrzeuge.length || (S.fahrzeugeWeg || []).length || !S.fsId) return;
+  try {
+    const r = await supa.from("fahrschule_fahrzeuge").select("fahrlehrer_ids").eq("fahrschule_id", S.fsId).limit(1);
+    S.fzSpalte = !r.error;
+  } catch (e) { S.fzSpalte = false; }
+  if (S.fzSpalte && /^#flotte/.test(location.hash)) zeichne();
+}
+function fzHatZuordnung() { return S.fzSpalte === true || S.fahrzeuge.concat(S.fahrzeugeWeg || []).some((f) => f && Object.prototype.hasOwnProperty.call(f, "fahrlehrer_ids")); }
 function fzTypKurz(f) { const t = String(f.typ || "").toLowerCase(); return t === "automatik" ? "automatik" : (["schalt", "schalter"].includes(t) ? "schalt" : null); }
 function fzLehrerListe(f) { return (Array.isArray(f.fahrlehrer_ids) ? f.fahrlehrer_ids : []).map((id) => S.lehrer.find((l) => l.id === id)).filter((l) => l && l.aktiv !== false); }
 function fzVornamen(f) { return fzLehrerListe(f).map(kVorname).join(", "); }
 function fzLink(f) { const t = fzTypKurz(f); return t ? `${FZ_BUCHUNG_URL}?typ=${t}&auto=${encodeURIComponent(f.id)}` : null; }
+// Kurzform für die Tabelle (eine Zeile); die ganze Adresse steht im title und beim Kopieren
+function fzLinkKurz(f) { const l = fzLink(f) || ""; const k = l.replace(/^https?:\/\/[^/]+\/[^/]+\//, ""); return k.length > 34 ? k.slice(0, 33) + "…" : k; }
 // „Q2 Schalter · Patrick, Rami“: damit man sieht, welcher Link zu wem gehört
 function fzBeschriftung(f) { const v = fzVornamen(f); return (f.name || f.bezeichnung || "") + (v ? " · " + v : ""); }
 async function fzLinkKopieren(f) {
@@ -4800,7 +4812,7 @@ function renderFlotte() {
     <div class="karte"><div class="karte-kopf"><h2>Fahrzeuge (${S.fahrzeuge.length})</h2>${admin ? '<button class="knopf haupt" id="fzNeu" type="button">+ Fahrzeug</button>' : ""}</div>
       ${S.fahrzeuge.length ? `<table class="tabelle"><thead><tr><th>Fahrzeug</th><th>Typ</th>${zuord ? "<th>Fahrlehrer</th>" : ""}<th class="zahlspalte">Termine in 7 Tagen</th><th>Buchungslink</th><th></th></tr></thead><tbody>${S.fahrzeuge.map((f) => `<tr>
         <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>${zuord ? `<td class="fz-lehrer">${esc(fzVornamen(f)) || '<span class="leise">–</span>'}</td>` : ""}<td class="zahlspalte">${nutzung[f.name || f.bezeichnung] || 0}</td>
-        <td class="fz-link">${fzLink(f) ? `<div class="fz-link-name"><b>${esc(fzBeschriftung(f))}</b></div>${zuord && !fzLehrerListe(f).length ? '<div class="leise klein">Erst Fahrlehrer zuordnen</div>' : ""}<div class="leise klein fz-link-url">${esc(fzLink(f))}</div><div class="knopfreihe"><button class="knopf klein" data-fzlink="${esc(f.id)}" type="button">Link kopieren</button><button class="knopf klein" data-fzqr="${esc(f.id)}" type="button">QR drucken</button></div>` : '<span class="leise klein">Nur für Pkw (Schaltung, Automatik)</span>'}</td>
+        <td class="fz-link">${fzLink(f) ? `<div class="fz-link-name"><b>${esc(fzBeschriftung(f))}</b></div>${zuord && !fzLehrerListe(f).length ? '<div class="leise klein">Erst Fahrlehrer zuordnen</div>' : ""}<div class="leise klein fz-link-url" title="${esc(fzLink(f))}">${esc(fzLinkKurz(f))}</div><div class="knopfreihe"><button class="knopf klein" data-fzlink="${esc(f.id)}" type="button">Link kopieren</button><button class="knopf klein" data-fzqr="${esc(f.id)}" type="button">QR drucken</button></div>` : '<span class="leise klein">Nur für Pkw (Schaltung, Automatik)</span>'}</td>
         <td class="aktionen"><div class="aktionen-box">${admin ? `<button class="knopf klein" data-fzbearb="${esc(f.id)}" type="button">Bearbeiten</button><button class="knopf klein" data-fzweg="${esc(f.id)}" type="button">Entfernen</button>` : ""}</div></td></tr>`).join("")}</tbody></table>` : `<p class="leer">Noch keine Fahrzeuge eingetragen.</p>`}
       ${(S.fahrzeugeWeg || []).length ? `<details class="fz-weg"><summary>Entfernte Fahrzeuge (${S.fahrzeugeWeg.length})</summary><table class="tabelle"><tbody>${S.fahrzeugeWeg.map((f) => `<tr>
         <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>
@@ -4823,7 +4835,7 @@ function fahrzeugDialog(f) {
       <label class="voll">Bezeichnung (z. B. „Golf Schalter“)<input type="text" name="name" required maxlength="60" value="${esc(f ? (f.name || f.bezeichnung || "") : "")}"></label>
       <label>Art<select name="typ">${typen.map(([k, n]) => `<option value="${k}"${k === typAlt ? " selected" : ""}>${n}</option>`).join("")}</select></label>
       <label>Für Klasse<select name="klasse">${["B", "BE", "C1", "C1E", "C", "CE"].map((k) => `<option value="${k}"${f && f.klasse === k ? " selected" : ""}>${k}</option>`).join("")}</select></label>
-      ${zuordnen ? `<fieldset class="voll fz-zuordnung"><legend>Wer fährt das Auto?</legend><div class="chips">${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="chip"><input type="checkbox" name="fahrlehrer" value="${esc(l.id)}"${f && Array.isArray(f.fahrlehrer_ids) && f.fahrlehrer_ids.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}</div><p class="leise klein">Schüler, die den Link dieses Autos öffnen, buchen bei diesen Fahrlehrern.</p></fieldset>` : ""}</div>
+      ${zuordnen ? `<fieldset class="voll fz-zuordnung"><legend>Wer fährt das Auto?</legend>${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="wahl"><input type="checkbox" name="fahrlehrer" value="${esc(l.id)}"${f && Array.isArray(f.fahrlehrer_ids) && f.fahrlehrer_ids.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}<p class="leise klein">Schüler, die den Link dieses Autos öffnen, buchen bei diesen Fahrlehrern.</p></fieldset>` : ""}</div>
       <p class="leise klein">Anhänger: die Klasse wählen, für die er gebraucht wird (BE, C1E oder CE).${f ? " Bei einer Umbenennung wirst du gefragt, ob künftige Termine mitgehen." : ""}</p>`, async (form) => {
     const name = form.name.value.trim();
     if (!name) { toast("Bitte eine Bezeichnung eintragen.", true); return false; }
@@ -5205,6 +5217,7 @@ async function ladeDaten() {
     S.pruefungen = pruefe(pruefungen, "Prüfungen") || [];
     S.fahrzeuge = pruefe(fahrzeuge, "Fahrzeuge") || [];
     S.fahrzeugeWeg = (fahrzeugeWeg && !fahrzeugeWeg.error && fahrzeugeWeg.data) || [];   // entfernte Fahrzeuge: Zusatz, zum Zurückholen
+    fzSpalteProbe(); // W34: nur wenn die Liste leer ist: gibt es die Spalte fahrlehrer_ids schon? (still, ohne Warten)
     S.pakete = pruefe(pakete, "Pakete") || [];
     S.pruefungstermine = pruefe(pTermine, "Prüfungstafel") || [];
     S.pruefungstage = ptTage || []; S.ptFehlt = !ptTage; // W21
