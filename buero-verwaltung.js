@@ -68,12 +68,14 @@ function vwSchule() {
   VW.fsId = S.fsId; VW.urlaub = null; VW.schichten = null; VW.backups = null; VW.verlauf = null; VW.fehler = {}; VW.lauf = {}; VW.stand = {}; VW.zeitraum = null;
   Object.keys(VW.nr).forEach((k) => { VW.nr[k]++; }); // Antworten für die vorige Fahrschule zählen nie mehr
 }
+// W33: englische Server-Texte nie zeigen
+function vwFehlerText(was) { const t = String(VW.fehler[was] || ""); return window.KMELD ? KMELD.inText(t).replace(/\.$/, "") : t; }
 function vwFehlerKarte(was, titel) {
-  return `<p class="leer">${VW.fehler[was] ? `${esc(titel)} konnte nicht geladen werden (${esc(VW.fehler[was])}). <button class="knopf klein" type="button" data-vwneu="${was}">Nochmal laden</button>` : "Lade …"}</p>`;
+  return `<p class="leer">${VW.fehler[was] ? `${esc(titel)} konnte nicht geladen werden (${esc(vwFehlerText(was))}). <button class="knopf klein" type="button" data-vwneu="${was}">Nochmal laden</button>` : "Lade …"}</p>`;
 }
 // Liste da, aber das Auffrischen ging nicht: alten Stand zeigen und das sagen
 function vwAltHinweis(was) {
-  return VW.fehler[was] ? `<p class="leise klein" role="status">Nicht aktuell: Neu laden ging nicht (${esc(VW.fehler[was])}). <button class="knopf klein" type="button" data-vwneu="${was}">Nochmal laden</button></p>` : "";
+  return VW.fehler[was] ? `<p class="leise klein" role="status">Nicht aktuell: Neu laden ging nicht (${esc(vwFehlerText(was))}). <button class="knopf klein" type="button" data-vwneu="${was}">Nochmal laden</button></p>` : "";
 }
 // Nachladen nötig? (noch nichts da, älter als VW_FRISCH_MS; nach einem Fehler ohne Liste nicht bei jedem Zeichnen,
 // aber nach 2 Minuten von selbst im Takt – oder sofort mit „Nochmal laden“)

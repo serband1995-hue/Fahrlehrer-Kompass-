@@ -98,7 +98,7 @@
     if (/W21:(nicht_gefunden|keine_berechtigung)/.test(m) || /row-level security|permission denied/i.test(m)) return "Dafür fehlt die Berechtigung.";
     if (/Zahlung ausstehend/.test(m)) return m.replace(/^.*?(Zahlung ausstehend)/, "$1") + " – bitte zuerst im Büro klären.";
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Keine Verbindung. Bitte gleich nochmal versuchen.";
-    return m || "Nicht gespeichert.";
+    return m ? (typeof window !== "undefined" && window.KMELD ? window.KMELD.text(e) : m) : "Nicht gespeichert."; // W33
   }
 
   // ---------- Datenzugriff (supa = Supabase-Client) ----------

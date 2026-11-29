@@ -49,7 +49,7 @@
     if (!m) return;
     clearTimeout(Z.melde);
     m.className = "es-meldung " + (["ok", "fehler", "info"].includes(art) ? art : "info");
-    m.textContent = text || "";
+    m.textContent = (window.KMELD ? KMELD.inText(text) : text) || ""; // W33
     m.hidden = !text;
     if (text && art === "ok") Z.melde = setTimeout(() => { m.hidden = true; }, 5000);
   }
