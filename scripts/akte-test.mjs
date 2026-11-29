@@ -112,6 +112,7 @@ const ROUTE = { ueberblick: "routeDetail", plan: "routePlan", termine: "routeAkt
 async function neueSeite(width, height) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage();
+  await page.addInitScript(() => { try { localStorage.setItem("serband-akte-klapp", JSON.stringify({ ausbildung: 1, empfehlungen: 1, daten: 1 })); } catch (e) {} }); // W32: Klappbereiche der Akte offen
   const jsFehler = [];
   page.on("pageerror", (e) => jsFehler.push(e.message));
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -580,7 +581,7 @@ await pruefe("P3", "Gesamtansicht: Termine-Reiter ohne „Termin vergeben“ (Pr
 });
 await pruefe("A4a", "Überblick: .akte-nav ohne „Plan“, mit Bogen und Historie", async () => {
   await oeffne(page, "ueberblick", "s1");
-  const r = await page.evaluate(() => { const n = document.querySelector("#view .akte-nav"); return n ? [...n.querySelectorAll("[data-go]")].map((b) => b.dataset.go) : null; });
+  const r = await page.evaluate(() => { const n = document.querySelector("#view .akte-nav:not(.akte-schnell)"); return n ? [...n.querySelectorAll("[data-go]")].map((b) => b.dataset.go) : null; });
   if (!r) return ".akte-nav fehlt";
   const f = [];
   if (r.includes("plan")) f.push("Kachel „Plan“ noch da");

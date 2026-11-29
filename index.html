@@ -1816,6 +1816,17 @@ body.light .fc-grp-eur{color:#8a3a2c;}
 body.light .vd-offen.vd-wartet,body.light .vd-offen.vd-wartet b{color:var(--txt);}
 /* ===== AKTE-NAV (Icon-Leiste Schülerakte) ===== */
 .akte-nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;}
+/* W32: Klappbereiche der Schülermaske */
+.akte-klapp .acc-h{padding:14px 16px;min-height:52px;gap:10px;}
+.akte-klapp .acc-h .ti{font-size:15px;}
+.akte-klapp .acc-h .su{font-size:13px;color:var(--muted);font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%;}
+.akte-klapp-inhalt{padding:0 12px 14px;}
+.akte-klapp.open .acc-h .su{display:none;}
+.akte-klapp .theo-edit-btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;margin:-10px -8px -10px 0;}
+.akte-klapp-inhalt > :first-child{margin-top:0 !important;}
+.akte-blick-termine .mini-dash-row:first-child{border-top:1px solid var(--line-soft);padding-top:6px;}
+.akte-schnell{margin-bottom:0;}
+.akte-schnell .ab-lab{font-weight:700;}
 .akte-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px;background:var(--surface);border:1px solid var(--line);border-radius:13px;transition:transform .12s var(--pop);}
 .akte-btn:active{background:var(--surface-2);transform:scale(.94);}
 .ab-ic{font-size:21px;line-height:1;}
@@ -8332,7 +8343,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.28.3";
+const APP_VERSION="2026.11.29.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -9899,6 +9910,29 @@ async function _fillAkademieFortschritt(s){
     box2.innerHTML=`<div class="mini-dash-row"><span>🎓 Fahr-Akademie</span><b>${txt}</b></div>`;
   }catch(e){ /* still - Akademie-Fortschritt ist ein Bonus, kein Muss */ }
 }
+// W32: Klappbereich der Schülermaske (Baustein .acc wie im Plan). Offen/zu merkt sich nur dieses Gerät.
+const _AKTE_KLAPP_KEY="serband-akte-klapp";
+function _akteKlappStand(){ try{ const v=JSON.parse(localStorage.getItem(_AKTE_KLAPP_KEY)||"{}"); return v&&typeof v==="object"&&!Array.isArray(v)?v:{}; }catch(e){ return {}; } }
+// Akte neu zeichnen, Scrollstelle halten und ungespeicherte Büro-Notiz/To-do der Leitung (Gesamtansicht) nicht verlieren
+function _akteNeuZeichnen(id){
+  const y=view.scrollTop, n=document.getElementById("fsDetailBueroNotiz"), td=document.getElementById("fsDetailBueroTodo");
+  const nv=n?n.value:null, tv=td?td.value:null;
+  routeDetail(id); view.scrollTop=y;
+  const n2=document.getElementById("fsDetailBueroNotiz"), t2=document.getElementById("fsDetailBueroTodo");
+  if(n2&&nv!==null)n2.value=nv; if(t2&&tv!==null)t2.value=tv;
+}
+function _akteKlapp(key,titel,su,inhalt){
+  if(!String(inhalt||"").trim())return "";
+  const offen=_akteKlappStand()[key]===1;
+  return `<div class="acc akte-klapp${offen?" open":""}" data-klapp="${key}" style="margin:12px 0 0;"><button class="acc-h" type="button" aria-expanded="${offen}"><span class="ti">${esc(titel)}</span><span class="su">${esc(su||"")}</span><span class="chev">${ICN.chev}</span></button><div class="acc-body"><div class="acc-inner"><div class="akte-klapp-inhalt">${inhalt}</div></div></div></div>`;
+}
+function _akteKlappBinden(){
+  document.querySelectorAll("#view .akte-klapp > .acc-h").forEach(h=>h.addEventListener("click",()=>{
+    const a=h.closest(".akte-klapp"), offen=a.classList.toggle("open"); h.setAttribute("aria-expanded",String(offen));
+    const st=_akteKlappStand(); if(offen)st[a.dataset.klapp]=1; else delete st[a.dataset.klapp];
+    try{ localStorage.setItem(_AKTE_KLAPP_KEY,JSON.stringify(st)); }catch(e){}
+  }));
+}
 function routeDetail(id){
   const s=DB.students.find(x=>x.id===id);if(!s){routeHome();return;}
   ensure(s);
@@ -9916,13 +9950,22 @@ function routeDetail(id){
   let sonderDoneD=0,sonderTotD=0;
   sonderDefFuer(s).forEach(d=>{ sonderTotD+=d.soll; sonderDoneD+=Math.min(sfCount(pl.sonder[d.key]),d.soll); });
   const sonderOffenD=sonderTotD-sonderDoneD;
+  // W32: Die Prozent stehen schon im Ring, hier nur noch die Sonderfahrten (keine Doppelung)
   const standortSatz=s.umschreiber
-    ?`${pct}% Ausbildungsstand · Umschreiber – Sonderfahrten entfallen`
-    :`${pct}% Ausbildungsstand${sonderOffenD>0?` · ${sonderOffenD} Sonderfahrt${sonderOffenD===1?'':'en'} offen`:' · Sonderfahrten komplett'}`;
+    ?`Umschreiber – Sonderfahrten entfallen`
+    :(sonderOffenD>0?`${sonderOffenD} Sonderfahrt${sonderOffenD===1?'':'en'} offen`:'Sonderfahrten komplett');
   // Warteliste-Leiste: Platz + Tage, schmal, tippt zur Warteliste (Umbau Abschnitt C/E)
   const wlIdx=s.ready?waitlist().findIndex(x=>x.id===s.id):-1;
   const wlPos=wlIdx>=0?wlIdx+1:null;
   const wlTage=s.ready?daysSince(s.ready):null;
+  // W32 (🗣 Serband 28.11.): Überblick ruhiger. Oben nur, was man vor jeder Fahrstunde braucht; Seltenes in drei Klappbereichen.
+  // Nichts entfällt: alle Knöpfe und Angaben bleiben, nur eine Ebene tiefer. Zustände, die gerade gelten (Sehhilfe, Prüfungsreif,
+  // pausiert, Umschreiber), stehen weiter oben als Chip.
+  const tbHTML=theorieCard(s), pkHTML=paketCard(s), puHTML=punkteCard(s), bhHTML=behoerdeCard(s), anHTML=anschriftCard(s), ueHTML=uebernahmeCard(s);
+  const empfHTML=simCard(s)+akademieCard(s);
+  const ausbSu=[s.umschreiber?"Umschreiber":formLabel(s.form||"B"),pl.theorie?"Theorie bestanden":"Theorie offen"].join(" · ");
+  const empfSu=(s.simEmpf||s.akademieEmpf)?[s.simEmpf&&sichtbar("simulator")?"Simulator ✓":"",s.akademieEmpf&&sichtbar("akademie")?"Akademie ✓":""].filter(Boolean).join(" · "):"Simulator · Akademie";
+  const datenSu=[pkHTML?"Paket":"",puHTML?"Punkte":"",bhHTML?"Behörde":"",anHTML?"Anschrift":"",s.email?"E-Mail":"",ueHTML?"Übernahme":""].filter(Boolean).slice(0,3).join(" · ")||"Kontakt";
   view.innerHTML=`<div class="view-inner view-wide fade-up">
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Alle Schüler</button></div>
     <div class="detail-hero">
@@ -9932,79 +9975,76 @@ function routeDetail(id){
         ${(()=>{ const k=_kundenNrInfo(s.id); return k?`<div class="detail-kn${k.offen?" offen":""}" id="kundennrAkte">${esc(k.text)}</div>`:""; })()}
         <div class="detail-line">
           <span class="chip chip-form">${esc(s.form||"B")}</span>
-          ${E?`<span class="chip"><span class="cdot" style="background:${PROFILE[E.top].hex}"></span>${profSub}</span>`:`<span class="chip" style="color:var(--muted)">Profil noch offen</span>`}
+          ${E?`<span class="chip"><span class="cdot" style="background:${PROFILE[E.top].hex}"></span>${profSub}</span>`:""}
           ${done?`<span class="chip chip-goal"><span class="ic ic-gold" style="font-size:11px;">${ICN.flag}</span> Am Ziel</span>`:""}
           ${_zahlungGesperrt(s.id)?`<span class="chip chip-zahl" data-zahlung-chip>Zahlung ausstehend</span>`:""}
-          ${s.beginn?`<span class="chip" style="color:var(--muted)">seit ${esc(s.beginn)}</span>`:""}
+          ${s.sehhilfe?`<span class="chip sehhilfe on" data-akte-zustand="sehhilfe">${_li("brille")} Sehhilfe</span>`:""}
+          ${s.pruefungsreifManuell&&!s.ready?`<span class="chip sehhilfe on" data-akte-zustand="pruefungsreif">${_li("flagge")} Prüfungsreif</span>`:""}
+          ${s.umschreiber?`<span class="chip" data-akte-zustand="umschreiber" style="color:var(--muted);">Umschreiber</span>`:""}
+          ${!pl.theorie&&s.theorieWait?`<span class="chip" data-akte-zustand="pausiert" style="color:var(--orange);border-color:var(--orange-line);">Pausiert</span>`:""}
           ${s.telefon?`<a class="chip" href="tel:${esc(s.telefon.replace(/\s+/g,''))}" style="color:var(--gruen);text-decoration:none;"><span class="ic" style="font-size:12px;">${ICN.phone}</span> ${esc(s.telefon)}</a>`:`<button class="chip" id="telFehltBtn" style="border-color:var(--orange-line);color:var(--orange);">📵 Nummer fehlt – eintragen</button>`}
-          <button class="chip sehhilfe${s.sehhilfe?' on':''}" id="sehhilfeBtn">${_li("brille")} ${s.sehhilfe?'Sehhilfe':'keine'}</button>
-          ${(s.ready&&!s.pruefungsreifManuell)?'':`<button class="chip sehhilfe${s.pruefungsreifManuell?' on':''}" id="pruefReifBtn" style="${s.pruefungsreifManuell?'border-color:var(--gruen-line);color:var(--gruen);':''}">${_li("flagge")} ${s.pruefungsreifManuell?'Prüfungsreif':'Prüfungsreif markieren'}</button>`}<!-- auf der Warteliste ausgeblendet -->
         </div>
       </div>
     </div>
     ${fristenHinweisHTML(s.id)}
-    <div class="lage-focus" style="margin-top:10px;"><div class="lage-lab">Stand</div><div class="lage-val">${esc(standortSatz)}</div></div>
-    <div class="lage-focus" style="margin-top:8px;"><div class="lage-lab">Nächster Fokus</div><div class="lage-val">${esc(ns.text)}</div></div>
+    <div class="lage-focus akte-blick" style="margin-top:10px;">
+      <div class="lage-lab">Stand</div><div class="lage-val">${esc(standortSatz)}</div>
+      <div class="lage-lab" style="margin-top:10px;">Nächster Fokus</div><div class="lage-val">${esc(ns.text)}</div>
+      ${letzteStunde||naechsteStunde?`<div class="akte-blick-termine" style="margin-top:10px;">
+        ${letzteStundeHTML}
+        ${naechsteStunde?`<div class="mini-dash-row"><span>${_li("kalender")} Nächster Termin</span><b>${isoDE(naechsteStunde.date)} · ${esc(naechsteStunde.von)} Uhr</b></div>`:""}
+      </div>`:""}
+    </div>
     ${wlPos?`<button class="wait-card-wrap" id="wlLeiste" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px;cursor:pointer;">
       <span style="font-size:13px;color:var(--orange);font-weight:700;">⏳ Warteliste</span>
       <span style="font-size:12.5px;color:var(--muted);">Platz ${wlPos} · seit ${wlTage} ${wlTage===1?'Tag':'Tagen'}</span>
     </button>`:""}
-    <div class="form-pick" style="margin-top:10px;"><div class="fpc-label">Fährt</div><div class="pills" id="dashFormPills">${formsFuer(s).map(f=>`<button class="pill ${s.form===f?'sel':''}" data-form="${f}">${formLabel(f)}</button>`).join("")}</div></div>${lkwWegHTML(s)}
-    <div class="theorie-card" style="margin-top:9px;">
-      <div class="tc-body"><div class="tc-name">Theorieprüfung</div><div class="tc-sub">bestanden – einfach umschalten</div></div>
-      <button class="check-toggle ${pl.theorie?'on':''}" id="dashTheoToggle" aria-label="Theorie bestanden"></button>
-    </div>
-    ${umschreiberKarteHTML(s)}
-    ${!pl.theorie?`<div class="theorie-card" id="dashTheorieWaitCard" style="margin-top:9px;">
-      <div class="tc-body"><div class="tc-name">Pausiert – wartet auf Theorie</div><div class="tc-sub">Keine Fahrstunden, bis die Theorie bestanden ist</div></div>
-      <button class="check-toggle ${s.theorieWait?'on':''}" id="dashTheorieWaitToggle" aria-label="Wartet auf Theorie"></button>
-    </div>`:''}
-    <div id="dashEmpfehlungen" style="margin-top:9px;">${simCard(s)}${akademieCard(s)}</div>
-    ${uebernahmeCard(s)}
-    ${behoerdeCard(s)}
-    ${anschriftCard(s)}
-    ${theorieCard(s)}
-    ${paketCard(s)}
-    ${punkteCard(s)}
-    <!-- Mini-Dashboard: alles Wichtige auf einen Blick (Bereich 3, Punkt 8) -->
-    <div class="mini-dash">
-      <div class="mini-dash-row"><span>📊 Ausbildungsstand</span><b>${pct}%</b></div>
-      ${letzteStundeHTML}
-      ${naechsteStunde?`<div class="mini-dash-row"><span>${_li("kalender")} Nächster Termin</span><b>${isoDE(naechsteStunde.date)} · ${esc(naechsteStunde.von)} Uhr</b></div>`:""}
-      ${s.email?`<div class="mini-dash-row"><span>✉️ E-Mail</span><b>${esc(s.email)}</b></div>`:""}
-      ${s.geburtsdatum?`<div class="mini-dash-row"><span>🎂 Geburtstag</span><b>${isoDE(s.geburtsdatum).slice(0,5)}</b></div>`:""}
-      <div id="akademieFortschrittSlot" data-sid="${esc(String(s.id))}"></div>
-    </div>
-    <div class="theo-row">
-      <div class="theo-label">📚 Lernstand Theorie</div>
-      <div class="theo-track"><div class="theo-fill" id="theoFill" style="width:${Number(s.theoriePct)||0}%"></div></div>
-      <div class="theo-pct" id="theoPct">${Number(s.theoriePct)||0} %</div>
-      <button class="theo-edit-btn ic ic-blau" id="theoEdit">${ICN.pencil}</button>
-    </div>
-    <div class="akte-nav">
-      <button class="akte-btn" data-go="profil"><div class="ab-ic">${_li("bogen")}</div><div class="ab-lab">Bogen</div></button>
-      <button class="akte-btn" data-go="hist"><div class="ab-ic">${_li("uhr")}</div><div class="ab-lab">Historie</div></button>
-    </div>
-    ${(letzteStunde&&themenDesTages(s,letzteStunde.date).gut.length+themenDesTages(s,letzteStunde.date).ueben.length>0)?`<button class="vortest-big" id="protokollBtn" style="background:#0f7d6e;border:none;width:100%;cursor:pointer;">
+    ${(letzteStunde&&themenDesTages(s,letzteStunde.date).gut.length+themenDesTages(s,letzteStunde.date).ueben.length>0)?`<button class="vortest-big" id="protokollBtn" style="background:#0f7d6e;border:none;width:100%;cursor:pointer;margin-top:12px;">
       <div class="vb-ic">${_li("teilen")}</div>
       <div class="vb-body"><div class="vb-name">Protokoll der letzten Stunde</div><div class="vb-sub">${isoDE(letzteStunde.date)} · was lief gut, was üben wir weiter</div></div>
       <div class="vb-arr">›</div>
     </button>`:""}
-    <button class="vortest-big" id="shareStandBtn" style="background:#0f7d6e;border:none;width:100%;cursor:pointer;">
-      <div class="vb-ic">${_li("teilen")}</div>
-      <div class="vb-body"><div class="vb-name">Stand teilen</div><div class="vb-sub">Aktuellen Ausbildungsstand per WhatsApp schicken</div></div>
-      <div class="vb-arr">›</div>
-    </button>
-    <button class="vortest-big" id="waKontaktBtn" style="background:#0f7d6e;border:none;width:100%;cursor:pointer;">
-      <div class="vb-ic">${_li("sprechblase")}</div>
-      <div class="vb-body"><div class="vb-name">WhatsApp öffnen</div><div class="vb-sub">Frei schreiben, ohne festen Text</div></div>
-      <div class="vb-arr">›</div>
-    </button>
-    ${sichtbar("vortest")?`<a class="vortest-big" href="https://fahrschule-boost.de/kalender-vortest/" target="_blank" rel="noopener">
-      <div class="vb-ic">${_li("kalender")}</div>
-      <div class="vb-body"><div class="vb-name">Vortest-Termin buchen</div><div class="vb-sub">Öffnet den Boost-Kalender</div></div>
-      <div class="vb-arr">›</div>
-    </a>`:""}
+    <div class="akte-nav akte-schnell" style="margin-top:12px;grid-template-columns:repeat(${sichtbar("vortest")?3:2},1fr);">
+      <button class="akte-btn" id="shareStandBtn"><div class="ab-ic">${_li("teilen")}</div><div class="ab-lab">Stand teilen</div></button>
+      <button class="akte-btn" id="waKontaktBtn"><div class="ab-ic">${_li("sprechblase")}</div><div class="ab-lab">WhatsApp</div></button>
+      ${sichtbar("vortest")?`<a class="akte-btn" href="https://fahrschule-boost.de/kalender-vortest/" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;"><div class="ab-ic">${_li("kalender")}</div><div class="ab-lab">Vortest buchen</div></a>`:""}
+    </div>
+    ${_akteKlapp("ausbildung","Ausbildung",ausbSu,`
+      <div class="form-pick"><div class="fpc-label">Fährt</div><div class="pills" id="dashFormPills">${formsFuer(s).map(f=>`<button class="pill ${s.form===f?'sel':''}" data-form="${f}">${formLabel(f)}</button>`).join("")}</div></div>${lkwWegHTML(s)}
+      <div class="theorie-card" style="margin-top:9px;">
+        <div class="tc-body"><div class="tc-name">Theorieprüfung</div><div class="tc-sub">bestanden – einfach umschalten</div></div>
+        <button class="check-toggle ${pl.theorie?'on':''}" id="dashTheoToggle" aria-label="Theorie bestanden"></button>
+      </div>
+      ${umschreiberKarteHTML(s)}
+      ${!pl.theorie?`<div class="theorie-card" id="dashTheorieWaitCard" style="margin-top:9px;">
+        <div class="tc-body"><div class="tc-name">Pausiert – wartet auf Theorie</div><div class="tc-sub">Keine Fahrstunden, bis die Theorie bestanden ist</div></div>
+        <button class="check-toggle ${s.theorieWait?'on':''}" id="dashTheorieWaitToggle" aria-label="Wartet auf Theorie"></button>
+      </div>`:''}
+      <div class="theo-row" style="margin-top:9px;">
+        <div class="theo-label">📚 Lernstand Theorie</div>
+        <div class="theo-track"><div class="theo-fill" id="theoFill" style="width:${Number(s.theoriePct)||0}%"></div></div>
+        <div class="theo-pct" id="theoPct">${Number(s.theoriePct)||0} %</div>
+        <button class="theo-edit-btn ic ic-blau" id="theoEdit">${ICN.pencil}</button>
+      </div>
+      ${tbHTML}
+      <div class="form-pick" style="margin-top:10px;"><div class="fpc-label">Merkmale</div><div class="detail-line" style="margin:0;">
+        <button class="chip sehhilfe${s.sehhilfe?' on':''}" id="sehhilfeBtn">${_li("brille")} ${s.sehhilfe?'Sehhilfe: ja':'Sehhilfe: nein'}</button>
+        ${(s.ready&&!s.pruefungsreifManuell)?'':`<button class="chip sehhilfe${s.pruefungsreifManuell?' on':''}" id="pruefReifBtn" style="${s.pruefungsreifManuell?'border-color:var(--gruen-line);color:var(--gruen);':''}">${_li("flagge")} ${s.pruefungsreifManuell?'Prüfungsreif':'Prüfungsreif markieren'}</button>`}<!-- auf der Warteliste ausgeblendet -->
+      </div></div>`)}
+    ${empfHTML?_akteKlapp("empfehlungen","Empfehlungen",empfSu,`<div id="dashEmpfehlungen">${empfHTML}</div>`):`<div id="dashEmpfehlungen"></div>`}
+    ${_akteKlapp("daten","Daten & Fahrschule",datenSu,`
+      <div class="mini-dash" style="margin:0;">
+        ${s.email?`<div class="mini-dash-row"><span>✉️ E-Mail</span><b>${esc(s.email)}</b></div>`:""}
+        ${s.geburtsdatum?`<div class="mini-dash-row"><span>🎂 Geburtstag</span><b>${isoDE(s.geburtsdatum).slice(0,5)}</b></div>`:""}
+        ${s.beginn?`<div class="mini-dash-row"><span>Ausbildung seit</span><b>${esc(s.beginn)}</b></div>`:""}
+        ${!E?`<div class="mini-dash-row"><span>Profil</span><b style="color:var(--muted);">noch offen</b></div>`:""}
+        <div id="akademieFortschrittSlot" data-sid="${esc(String(s.id))}"></div>
+      </div>
+      ${ueHTML}${pkHTML}${puHTML}${bhHTML}${anHTML}`)}
+    <div class="akte-nav" style="margin-top:12px;">
+      <button class="akte-btn" data-go="profil"><div class="ab-ic">${_li("bogen")}</div><div class="ab-lab">Bogen</div></button>
+      <button class="akte-btn" data-go="hist"><div class="ab-ic">${_li("uhr")}</div><div class="ab-lab">Historie</div></button>
+    </div>
     <div class="btn-row" style="margin-top:18px;">
       <button class="btn btn-ghost" id="editBtn">Bearbeiten</button>
       ${s.ausgeblendetAm?`<button class="btn btn-primary" id="einblendBtn">Wieder einblenden</button>`:`<button class="btn btn-danger" id="delBtn">Bei mir ausblenden</button>`}
@@ -10018,7 +10058,7 @@ function routeDetail(id){
   if(!done&&gefeiert[s.id]){ delete gefeiert[s.id]; try{localStorage.setItem("serband-gefeiert",JSON.stringify(gefeiert));}catch(e){} }
   $("#backBtn").addEventListener("click",routeHome);
   $("#editBtn").addEventListener("click",()=>routeSchuelerForm(s.id));
-  const prb=$("#pruefReifBtn"); if(prb)prb.addEventListener("click",()=>{ s.pruefungsreifManuell=!s.pruefungsreifManuell; save(); routeDetail(id); });
+  const prb=$("#pruefReifBtn"); if(prb)prb.addEventListener("click",()=>{ s.pruefungsreifManuell=!s.pruefungsreifManuell; save(); _akteNeuZeichnen(id); });
   const tfb=$("#telFehltBtn"); if(tfb)tfb.addEventListener("click",()=>routeSchuelerForm(s.id));
   _fillAkademieFortschritt(s);
   const dlb=$("#delBtn"); if(dlb)dlb.addEventListener("click",()=>schuelerAusblenden(id));
@@ -10028,33 +10068,31 @@ function routeDetail(id){
   $("#sehhilfeBtn").addEventListener("click",()=>{
     s.sehhilfe=!s.sehhilfe; s._sehhilfeOffen=true; save();
     _schuelerServerSetzen(s.id,{sehhilfe:s.sehhilfe}).then(ok=>{ if(ok){ delete s._sehhilfeOffen; save(); } });
-    const b=$("#sehhilfeBtn");
-    b.classList.toggle("on",s.sehhilfe);
-    b.innerHTML=_li("brille")+" "+(s.sehhilfe?"Sehhilfe":"keine");
     toast(s.sehhilfe?"Sehhilfe eingetragen ✓":"Sehhilfe entfernt");
+    _akteNeuZeichnen(id); // W32: Chip oben im Kopf mitziehen
   });
   const wl=$("#wlLeiste"); if(wl)wl.addEventListener("click",routeWaitlist);
   const bhB=$("#behoerdeBearb"); if(bhB)bhB.addEventListener("click",()=>openBehoerdeSheet(s));
   // Fährt/Klasse
-  document.querySelectorAll("#dashFormPills .pill").forEach(b=>b.addEventListener("click",()=>{ s.form=b.dataset.form; save(); toast("Klasse: "+formLabel(s.form)); routeDetail(id); }));
-  document.querySelectorAll("#dashLkwWeg .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwWeg=b.dataset.weg; save(); toast("Sonderfahrten: "+sonderWerte(s).join(" / ")+" (Überland / Autobahn / Nacht)"); routeDetail(id); }));
-  document.querySelectorAll("#dashLkwZug .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwZug=s.lkwZug===b.dataset.zug?"":b.dataset.zug; save(); toast(s.lkwZug?"Grundfahraufgaben für "+LKW_ZUEGE.find(z=>z[0]===s.lkwZug)[1]:"Alle 4 Grundfahraufgaben"); routeDetail(id); }));
+  document.querySelectorAll("#dashFormPills .pill").forEach(b=>b.addEventListener("click",()=>{ s.form=b.dataset.form; save(); toast("Klasse: "+formLabel(s.form)); _akteNeuZeichnen(id); }));
+  document.querySelectorAll("#dashLkwWeg .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwWeg=b.dataset.weg; save(); toast("Sonderfahrten: "+sonderWerte(s).join(" / ")+" (Überland / Autobahn / Nacht)"); _akteNeuZeichnen(id); }));
+  document.querySelectorAll("#dashLkwZug .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwZug=s.lkwZug===b.dataset.zug?"":b.dataset.zug; save(); toast(s.lkwZug?"Grundfahraufgaben für "+LKW_ZUEGE.find(z=>z[0]===s.lkwZug)[1]:"Alle 4 Grundfahraufgaben"); _akteNeuZeichnen(id); }));
   // Theorie-/Umschreiber-/Pausiert-Toggles (aus dem Ausbildungsplan hierher verschoben)
   const dtt=$("#dashTheoToggle"); if(dtt)dtt.addEventListener("click",()=>{
-    theorieBestandenSetzen(s,!pl.theorie); save(); routeDetail(id);
+    theorieBestandenSetzen(s,!pl.theorie); save(); _akteNeuZeichnen(id);
   });
   const dwt=$("#dashTheorieWaitToggle"); if(dwt)dwt.addEventListener("click",()=>{
     if(s.theorieWait){ delete s.theorieWait; delete s.theorieWaitBis; toast("Fahrstunden wieder aufgenommen"); } else { s.theorieWait=new Date().toISOString(); toast("Pausiert – wartet auf Theorie"); }
-    save(); routeDetail(id);
+    save(); _akteNeuZeichnen(id);
   });
   const dut=$("#dashUmschreiberToggle"); if(dut)dut.addEventListener("click",()=>{
     const modus=umschreiberModus(s);
     if(modus==="buero"){ toast("Umschreiber stellt das Büro ein"); return; }
     s.umschreiber=!s.umschreiber; save();
     toast(s.umschreiber?"Umschreiber aktiv – Sonderfahrten entfallen":"Umschreiber aus");
-    routeDetail(id);
+    _akteNeuZeichnen(id);
   });
-  bindSim(s,()=>routeDetail(id)); bindAkademie(s,()=>routeDetail(id));
+  bindSim(s,()=>_akteNeuZeichnen(id)); bindAkademie(s,()=>_akteNeuZeichnen(id));
   // Theorie-Fortschritt bearbeiten
   $("#theoEdit").addEventListener("click",()=>{
     openSheet(`<div class="sheet-h">Theorie-Fortschritt</div>
@@ -10076,7 +10114,8 @@ function routeDetail(id){
     $("#theoCancel").addEventListener("click",closeSheet);
   });
   // Akte-Nav Buttons
-  document.querySelectorAll(".akte-btn").forEach(b=>b.addEventListener("click",()=>{
+  _akteKlappBinden();
+  document.querySelectorAll(".akte-btn[data-go]").forEach(b=>b.addEventListener("click",()=>{
     const go=b.dataset.go;
     if(go==="plan")routePlan(id);
     else if(go==="hist")routeHistorie(id);
@@ -10092,7 +10131,7 @@ function routeDetail(id){
     const url=phone?`https://wa.me/${phone}`:`https://wa.me/`;
     window.open(url,"_blank","noopener");
   });
-  bindExamReady(s,()=>routeDetail(id));
+  bindExamReady(s,()=>_akteNeuZeichnen(id));
   if(_fsAgg)_fsInjectDetailExtras(id);
   _akteKopf(id,"ueberblick");
 }
