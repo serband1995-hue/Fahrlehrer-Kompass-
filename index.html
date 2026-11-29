@@ -9441,7 +9441,7 @@ function setFab(on){
   f.setAttribute("aria-label",aria[_fabArt]); // auch wenn nur das Plus sichtbar ist
   f.style.display=on?"flex":"none";
 }
-$("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSheet(); else if(_fabArt==="pruefung")_pruefNeu(); else if(_fabArt==="strecke"){ if(window.STR)STR.aufnahme(); } else routeSchuelerForm(null); });
+$("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSheet(); else if(_fabArt==="pruefung")_pruefNeu(); else if(_fabArt==="strecke"){ if(window.STR){ STR.ausFahrstunde=false; STR.aufnahme(); } } else routeSchuelerForm(null); });
 /* W35 Strecken per GPS (strecken.js, strecken-kern.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
 function routeStrecken(){ if(window.STR)STR.liste(); else { $("#tbTitle").textContent="Strecken"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Strecken laden … bitte die App neu öffnen.</p></div>`; } }
 function routeStreckeDetail(id){ if(window.STR)STR.detail(id); else routeStrecken(); }

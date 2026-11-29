@@ -272,7 +272,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (q) q.addEventListener("input", () => { filter.q = q.value; const t = SK.filtern(alle, filter.q, filter.zweck); const l = document.getElementById("strListe"); if (l) { l.innerHTML = t.length ? t.map(karteHTML).join("") : `<p class="str-leer">Keine Strecke passt zu dieser Suche.</p>`; l.querySelectorAll("[data-str]").forEach((b) => b.addEventListener("click", () => routeStreckeDetail(b.dataset.str))); } });
     const w1 = document.getElementById("strWeiterSp"), w2 = document.getElementById("strWeiterAuf"), w3 = document.getElementById("strWeiterWeg");
     if (w1) w1.addEventListener("click", () => speichernOeffnen(entwurfAusSpeicher(unfertig)));
-    if (w2) w2.addEventListener("click", () => STR.aufnahme(true));
+    if (w2) w2.addEventListener("click", () => { STR.ausFahrstunde = false; STR.aufnahme(true); });
     if (w3) w3.addEventListener("click", async () => { if (!confirm("Die unfertige Aufnahme wirklich verwerfen?")) return; try { await IDB.leeren(); } catch (x) {} unfertig = null; STR.liste(); });
     // Im Hintergrund: unfertige Aufnahme suchen und frischen Stand holen (danach einmal neu zeichnen, wenn die Seite noch offen ist)
     const vorher = JSON.stringify([unfertig && unfertig.meta, st.liste.length, st.zeit, st.fehlt]);
@@ -356,7 +356,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     A.startet = true;
     try {
       // Richter: nicht aufnehmen lassen, wenn Speichern sicher nicht geht (Tabelle fehlt). Ohne Netz darf man aufnehmen (bleibt im Handy).
-      if (!st.zeit && !st.fehlt) { try { await STR.laden(true); } catch (x) {} }
+      if (!st.zeit && !st.fehlt) { try { await Promise.race([STR.laden(true), new Promise((r) => setTimeout(r, 4000))]); } catch (x) {} } // schlechtes Netz: höchstens 4 s warten
       if (st.fehlt) { meldung("Strecken werden gerade eingerichtet – Aufnehmen geht bald."); STR.ausFahrstunde = false; return; }
       await aufnahmeStarten(weiter);
     } finally { A.startet = false; }
