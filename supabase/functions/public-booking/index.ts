@@ -201,13 +201,62 @@ function occupiedIntervals(iso: string, dbData: any): { von: number; bis: number
   return out;
 }
 
-function freeSlotsForDay(iso: string, dbData: any): { von: string; bis: string }[] {
+// W34: extra = belegte Zeiten des geteilten Autos durch Kollegen (nur beim Buchungslink je Auto, sonst leer).
+function freeSlotsForDay(iso: string, dbData: any, extra?: AutoBelegung | null): { von: string; bis: string }[] {
   const slots = daySlotsPublic(iso, dbData.workCfg);
-  const occ = occupiedIntervals(iso, dbData);
+  const occ = occupiedIntervals(iso, dbData).concat((extra && extra[iso]) || []);
   return slots.filter((s) => {
     const sv = hm2min(s.von), sb = hm2min(s.bis);
     return !occ.some((o) => sv < o.bis && sb > o.von);
   });
+}
+
+// ===== W34 (🗣 Serband 29.11.2026): Buchungslink je Auto (?auto=<fahrzeug-id>) =====
+// Autos werden geteilt (z. B. Q2 Schalter: Patrick + Rami). Die Buchung bleibt beim gewählten Fahrlehrer (freie Zeiten
+// aus SEINEM Kalender wie bisher), zusätzlich fallen Zeiten weg, in denen ein Kollege dasselbe Auto fährt:
+//   * Termin eines Kollegen (kalender_termine) mit genau diesem Auto → belegt.
+//   * Termin eines Kollegen OHNE Auto → belegt, wenn der Kollege diesem Auto zugeordnet ist (fahrlehrer_ids) und dies sein
+//     einziges Auto dieses Typs ist („Stamm-Auto“). Viele App-Termine haben kein Auto eingetragen; so wird nichts doppelt vergeben.
+//     Nicht gezählt ohne Auto: Blocker, Theorie und Büro-Arten (da fährt niemand).
+//   * Online-Buchung eines Kollegen, die noch nicht in seinem Kalender steht (public_bookings, merged_lesson_id leer):
+//     gleiche Stamm-Auto-Regel, Typ der Buchung muss zum Auto passen.
+// Ohne ?auto bleibt alles wie vorher. Unbekanntes/entferntes Auto oder Fahrlehrer nicht zugeordnet → 404 „Fahrzeug nicht gefunden“.
+type AutoBelegung = Record<string, { von: number; bis: number }[]>;
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OHNE_AUTO_NICHT = ["block", "theorie", "vortest", "simulator", "beratung", "mpu", "ersthilfe", "urlaub", "krank", "buero"];
+class AutoFehler extends Error {}
+function autoName(s: unknown): string { return String(s || "").trim().toLowerCase(); }
+
+async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: string, bis: string): Promise<AutoBelegung | null> {
+  if (!autoId) return null;
+  if (!RE_UUID.test(autoId)) throw new AutoFehler();
+  const supa = svc();
+  const { data: auto } = await supa.from("fahrschule_fahrzeuge").select("id, name, typ, aktiv, fahrschule_id, fahrlehrer_ids").eq("id", autoId).maybeSingle();
+  const mit: string[] = (auto && Array.isArray(auto.fahrlehrer_ids)) ? auto.fahrlehrer_ids : [];
+  if (!auto || auto.aktiv === false || !mit.includes(fahrlehrerId)) throw new AutoFehler();
+  const kollegen = mit.filter((x) => x !== fahrlehrerId);
+  const out: AutoBelegung = {};
+  const dazu = (d: string, v: unknown, b: unknown) => {
+    if (!gueltigesDatum(d) || !gueltigeZeit(v) || !gueltigeZeit(b)) return;
+    (out[d] = out[d] || []).push({ von: hm2min(v as string), bis: hm2min(b as string) });
+  };
+  // Stamm-Auto: Kollegen, für die dieses Auto das einzige aktive Auto dieses Typs ist
+  const { data: alleAutos } = await supa.from("fahrschule_fahrzeuge").select("id, typ, aktiv, fahrlehrer_ids").eq("fahrschule_id", auto.fahrschule_id).eq("aktiv", true);
+  const stamm = new Set(kollegen.filter((k) => !(alleAutos || []).some((a: any) => a.id !== auto.id && a.typ === auto.typ && Array.isArray(a.fahrlehrer_ids) && a.fahrlehrer_ids.includes(k))));
+  const { data: termine, error } = await supa.from("kalender_termine").select("fahrlehrer_id, datum, von, bis, art, fahrzeug, status, admin_entfernt_am")
+    .eq("fahrschule_id", auto.fahrschule_id).eq("geloescht", false).gte("datum", von).lte("datum", bis).neq("fahrlehrer_id", fahrlehrerId).limit(5000);
+  if (error) throw new Error("Belegung nicht geladen");
+  for (const t of termine || []) {
+    if (t.admin_entfernt_am || ["abgebrochen", "storniert", "abgesagt"].includes(String(t.status || ""))) continue;
+    const fz = autoName(t.fahrzeug);
+    if (fz ? fz === autoName(auto.name) : (stamm.has(t.fahrlehrer_id) && !OHNE_AUTO_NICHT.includes(String(t.art || "fahrstunde")))) dazu(String(t.datum), t.von, t.bis);
+  }
+  if (stamm.size) {
+    const { data: buchungen } = await supa.from("public_bookings").select("fahrlehrer_id, datum, von, bis, fahrzeug_typ")
+      .in("fahrlehrer_id", [...stamm]).eq("status", "bestaetigt").is("merged_lesson_id", null).gte("datum", von).lte("datum", bis);
+    for (const b of buchungen || []) if (!auto.typ || !b.fahrzeug_typ || b.fahrzeug_typ === auto.typ) dazu(String(b.datum), b.von, b.bis);
+  }
+  return out;
 }
 
 // Die Funktion läuft in UTC, Termine gelten aber in deutscher Ortszeit (Sommer-/Winterzeit).
@@ -268,6 +317,7 @@ Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
   const action = url.searchParams.get("action");
   const lehrer = url.searchParams.get("lehrer");
+  const autoId = url.searchParams.get("auto"); // W34: Buchungslink je Auto
 
   try {
     if (action === "availability") {
@@ -279,12 +329,13 @@ Deno.serve(async (req: Request) => {
       const dbData = await getSnapshot(fahrlehrerId);
       const [y, m] = month.split("-").map(Number);
       const dim = new Date(y, m, 0).getDate();
+      const extra = await autoBelegung(autoId, fahrlehrerId, `${month}-01`, `${month}-${String(dim).padStart(2, "0")}`);
       const today = todayISO();
       const days: Record<string, boolean> = {};
       for (let d = 1; d <= dim; d++) {
         const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
         if (iso < today) continue;
-        if (kuenftigeSlots(iso, freeSlotsForDay(iso, dbData)).length) days[iso] = true;
+        if (kuenftigeSlots(iso, freeSlotsForDay(iso, dbData, extra)).length) days[iso] = true;
       }
       return json({ days });
     }
@@ -296,7 +347,8 @@ Deno.serve(async (req: Request) => {
       const fahrlehrerId = await getFahrlehrerId(lehrer);
       if (!fahrlehrerId) return json({ error: "Fahrlehrer nicht gefunden" }, 500);
       const dbData = await getSnapshot(fahrlehrerId);
-      return json({ slots: kuenftigeSlots(date as string, freeSlotsForDay(date as string, dbData)) });
+      const extra = await autoBelegung(autoId, fahrlehrerId, date as string, date as string);
+      return json({ slots: kuenftigeSlots(date as string, freeSlotsForDay(date as string, dbData, extra)) });
     }
 
     if (action === "book" && req.method === "POST") {
@@ -312,7 +364,8 @@ Deno.serve(async (req: Request) => {
       const fahrlehrerId = await getFahrlehrerId(lehrer);
       if (!fahrlehrerId) return json({ error: "Fahrlehrer nicht gefunden" }, 500);
       const dbData = await getSnapshot(fahrlehrerId);
-      const stillFree = freeSlotsForDay(date, dbData).some((s) => s.von === von && s.bis === bis);
+      const extra = await autoBelegung(autoId || (typeof body?.auto === "string" ? body.auto : null), fahrlehrerId, date, date);
+      const stillFree = freeSlotsForDay(date, dbData, extra).some((s) => s.von === von && s.bis === bis);
       if (!stillFree) return json({ error: "Dieser Termin ist leider nicht mehr frei. Bitte wähle einen anderen." }, 409);
       const supa = svc();
       // Schutz gegen Massenbuchungen: pro Kontakt höchstens 3 offene Termine, pro Fahrlehrer höchstens
@@ -468,6 +521,7 @@ Deno.serve(async (req: Request) => {
 
     return json({ error: "Unbekannte Aktion" }, 400);
   } catch (e) {
+    if (e instanceof AutoFehler) return json({ error: "Fahrzeug nicht gefunden" }, 404);
     console.error("public-booking Fehler:", String(e));
     return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500);
   }
