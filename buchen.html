@@ -34,6 +34,11 @@
     <h1>Fahrstunde buchen</h1>
     <div class="meta" id="meta">1,5 Std. (90 Min.) · Europe/Berlin</div>
     <div class="fz-chip" id="fzChip">🚗 …</div>
+    <div class="meta" id="autoZeile" style="display:none;margin-top:8px;font-weight:700;font-size:15px;color:#eaf1ec;"></div>
+  </div>
+  <div id="stepWahl" style="display:none;text-align:center;">
+    <h2 style="font-size:18px;margin:0 0 14px;">Bei wem fährst du?</h2>
+    <div class="slots" id="wahlListe"></div>
   </div>
   <div id="step1">
     <div class="month-nav"><button id="mPrev">‹</button><div id="mLabel" style="font-weight:700;"></div><button id="mNext">›</button></div>
@@ -79,12 +84,18 @@
 <script>
 const API = "https://oectrvkjunntzsggyhxv.supabase.co/functions/v1/public-booking";
 const params = new URLSearchParams(window.location.search);
-const TYP = params.get("typ");
+let TYP = params.get("typ");
 // Buchungslink eines Fahrlehrers: ?lehrer=<slug>. Geht an jede Anfrage mit (sonst bucht man beim Standard-Fahrlehrer, Z5).
-const LEHRER = (params.get("lehrer") || "").trim();
-const LQ = LEHRER ? "&lehrer=" + encodeURIComponent(LEHRER) : "";
+let LEHRER = (params.get("lehrer") || "").trim();
+// W34: Buchungslink eines Autos: ?auto=<id>. Der Server lässt dann Termine der Kollegen mit demselben Auto aus.
+const AUTO = (params.get("auto") || "").trim();
+const AQ = AUTO ? "&auto=" + encodeURIComponent(AUTO) : "";
+let LQ = LEHRER ? "&lehrer=" + encodeURIComponent(LEHRER) : "";
+let autoInfo = null;
+const SUPA_URL = "https://oectrvkjunntzsggyhxv.supabase.co";
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9lY3RydmtqdW5udHpzZ2d5aHh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1ODkyMjYsImV4cCI6MjA5ODE2NTIyNn0.8zmIzvyKh9x_WvykSO9LJczhff_eztl3rSycqmlPHPY";
 function linkFalsch(){
-  ["step1","step2","step3","fzChip"].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display="none"; });
+  ["step1","step2","step3","stepWahl","fzChip","autoZeile"].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display="none"; });
   document.getElementById("stepErr").style.display="block";
 }
 // Name aus der Antwort der Buchungs-Schnittstelle (falls sie ihn liefert), sonst kein fester Name im Kopf
@@ -98,7 +109,7 @@ async function holeJson(url, opt){
   try { res = await fetch(url, opt); } catch (e) { throw new Error("netz"); }
   let data = null; try { data = await res.json(); } catch (e) {}
   if (!res.ok) {
-    if (data && /nicht gefunden/i.test(data.error || "")) throw new Error("link");
+    if (data && /nicht gefunden/i.test(data.error || "")) throw new Error("link"); // auch „Fahrzeug nicht gefunden“
     const err = new Error("server"); err.data = data; err.status = res.status; throw err;
   }
   return data || {};
@@ -109,12 +120,79 @@ function netzMeldung(el, text, nochmal){
   const b = document.createElement("button"); b.type = "button"; b.textContent = "Nochmal versuchen"; b.addEventListener("click", nochmal); el.appendChild(b);
   el.style.display = "block";
 }
-if(TYP !== "schalt" && TYP !== "automatik"){
-  document.getElementById("step1").style.display="none";
+function typKopf(){
+  document.getElementById("fzChip").textContent = "🚗 " + (TYP==="schalt" ? "Schaltfahrzeug" : "Automatikfahrzeug");
+}
+function zeigeSeiteFalsch(){
+  ["step1","stepWahl"].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display="none"; });
   document.getElementById("stepErr").style.display="block";
   document.getElementById("fzChip").style.display="none";
-} else {
-  document.getElementById("fzChip").textContent = "🚗 " + (TYP==="schalt" ? "Schaltfahrzeug" : "Automatikfahrzeug");
+  document.getElementById("autoZeile").style.display="none";
+}
+const AUTO_START = !!AUTO;
+if(!AUTO && TYP !== "schalt" && TYP !== "automatik"){
+  zeigeSeiteFalsch();
+} else if(!AUTO) {
+  typKopf();
+}
+
+// W34: ?auto=<id>: Auto und zugeordnete Fahrlehrer von der Datenbank holen, dann je Fahrlehrer wie ?lehrer=<slug>
+async function holeAutoInfo(){
+  let res;
+  try {
+    res = await fetch(SUPA_URL + "/rest/v1/rpc/fahrzeug_buchung_info", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": SUPA_KEY, "Authorization": "Bearer " + SUPA_KEY },
+      body: JSON.stringify({ p_fahrzeug: AUTO })
+    });
+  } catch (e) { throw new Error("netz"); }
+  if (!res.ok) { if (res.status === 400 || res.status === 404) throw new Error("link"); throw new Error("server"); }
+  let d = null; try { d = await res.json(); } catch (e) { throw new Error("server"); }
+  if (!d || typeof d !== "object" || !Array.isArray(d.lehrer) || !d.lehrer.length) throw new Error("link");
+  return d;
+}
+function autoZeileSetzen(lehrerName){
+  const z = document.getElementById("autoZeile");
+  const namen = (autoInfo.lehrer || []).map(l => l.name).join(", ");
+  z.textContent = autoInfo.fahrzeug + " · " + (lehrerName ? "Fahrlehrer " + lehrerName : (namen ? "Fahrlehrer " + namen : ""));
+  z.style.display = "block";
+}
+function waehleLehrer(l){
+  LEHRER = l.slug; LQ = "&lehrer=" + encodeURIComponent(l.slug);
+  document.getElementById("stepWahl").style.display = "none";
+  document.getElementById("step1").style.display = "block";
+  autoZeileSetzen(l.name);
+  startKalender();
+}
+async function startAuto(){
+  const box = document.getElementById("monthErr");
+  document.getElementById("step1").style.display = "none";
+  document.getElementById("stepWahl").style.display = "none";
+  box.style.display = "none";
+  try { autoInfo = await holeAutoInfo(); }
+  catch (e) {
+    if (e.message === "link") { zeigeSeiteFalsch(); return; }
+    document.getElementById("step1").style.display = "block";
+    document.getElementById("calGrid").innerHTML = ""; 
+    netzMeldung(box, e.message === "netz" ? "Keine Verbindung – bitte prüfe dein Internet und versuche es nochmal." : "Das Auto konnte gerade nicht geladen werden. Bitte versuche es gleich nochmal.", startAuto);
+    return;
+  }
+  if (TYP !== "schalt" && TYP !== "automatik") TYP = autoInfo.typ === "automatik" ? "automatik" : (autoInfo.typ === "schalt" || autoInfo.typ === "schalter" ? "schalt" : null);
+  if (TYP !== "schalt" && TYP !== "automatik") { zeigeSeiteFalsch(); return; }
+  typKopf();
+  const liste = autoInfo.lehrer.filter(l => l && l.slug);
+  if (!liste.length) { zeigeSeiteFalsch(); return; }
+  autoInfo.lehrer = liste;
+  if (liste.length === 1) { waehleLehrer(liste[0]); return; }
+  autoZeileSetzen("");
+  const wl = document.getElementById("wahlListe"); wl.innerHTML = "";
+  liste.forEach(l => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "slot-btn"; b.textContent = l.name; b.setAttribute("data-slug", l.slug);
+    b.style.fontSize = "17px"; b.style.textAlign = "center";
+    b.addEventListener("click", () => waehleLehrer(l));
+    wl.appendChild(b);
+  });
+  document.getElementById("stepWahl").style.display = "block";
 }
 
 let curMonth = new Date();
@@ -128,7 +206,7 @@ async function loadMonth(){
   document.getElementById("calWd").innerHTML = WD.map(w=>'<div class="cal-wd">'+w+'</div>').join("");
   const errBox = document.getElementById("monthErr"); errBox.style.display = "none";
   let days = null;
-  try { const d = await holeJson(API+"?action=availability&typ="+TYP+"&month="+monthKey(curMonth)+LQ); nameAusAntwort(d); days = d.days; }
+  try { const d = await holeJson(API+"?action=availability&typ="+TYP+"&month="+monthKey(curMonth)+LQ+AQ); nameAusAntwort(d); days = d.days; }
   catch (e) {
     if (e.message === "link") { linkFalsch(); return; }
     netzMeldung(errBox, e.message === "netz" ? "Keine Verbindung – bitte prüfe dein Internet und versuche es nochmal." : "Die freien Termine konnten gerade nicht geladen werden. Bitte versuche es gleich nochmal.", loadMonth);
@@ -155,7 +233,7 @@ async function openDay(iso){
   const d = new Date(iso+"T00:00:00");
   document.getElementById("dayLabel").textContent = d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
   let slots;
-  try { const d = await holeJson(API+"?action=slots&typ="+TYP+"&date="+iso+LQ); nameAusAntwort(d); slots = d.slots; }
+  try { const d = await holeJson(API+"?action=slots&typ="+TYP+"&date="+iso+LQ+AQ); nameAusAntwort(d); slots = d.slots; }
   catch (e) {
     if (e.message === "link") { linkFalsch(); return; }
     const box = document.getElementById("slotList"); box.innerHTML = '<div class="netz" role="alert"></div>';
@@ -176,7 +254,8 @@ function chooseSlot(von,bis){
   document.getElementById("chosenLabel").textContent = d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"long"})+" · "+von+" – "+bis+" Uhr";
 }
 
-if(TYP === "schalt" || TYP === "automatik"){
+function startKalender(){ loadMonth(); }
+if(AUTO || TYP === "schalt" || TYP === "automatik"){
   document.getElementById("mPrev").addEventListener("click",()=>{ curMonth.setMonth(curMonth.getMonth()-1); loadMonth(); });
   document.getElementById("mNext").addEventListener("click",()=>{ curMonth.setMonth(curMonth.getMonth()+1); loadMonth(); });
   document.getElementById("backToCal").addEventListener("click",()=>{ document.getElementById("step2").style.display="none"; document.getElementById("step1").style.display="block"; });
@@ -190,10 +269,10 @@ if(TYP === "schalt" || TYP === "automatik"){
     const btn = document.getElementById("bookBtn");
     btn.disabled = true; btn.textContent = "Buchen …";
     try{
-      const res = await fetch(API+"?action=book"+LQ, {
+      const res = await fetch(API+"?action=book"+LQ+AQ, {
         method:"POST", headers:{"Content-Type":"application/json"},
         body: JSON.stringify({
-          typ: TYP, subtyp: document.getElementById("fSubtyp").value,
+          typ: TYP, auto: AUTO || undefined, subtyp: document.getElementById("fSubtyp").value,
           date: selDate, von: selSlot.von, bis: selSlot.bis,
           name, telefon: document.getElementById("fTel").value.trim(),
           email: document.getElementById("fEmail").value.trim()
@@ -219,7 +298,7 @@ if(TYP === "schalt" || TYP === "automatik"){
       btn.disabled=false; btn.textContent="Termin buchen";
     }
   });
-  loadMonth();
+  if (AUTO) startAuto(); else loadMonth();
 }
 </script>
 </body></html>
