@@ -1,0 +1,229 @@
+// W35 Strecken per GPS – Test (Kern + ganzer Ablauf in der App, ohne Datenbank und ohne Netz).
+// Teil A (Node): Abstand, GPS-Punkte annehmen/verwerfen, Vereinfachen, Kürzen, Speichern-Form, Google-Maps-Link, andere Karten-Apps, Rechte, Prüfung.
+// Teil B (Browser, 390 px): Aufnahme mit simulierten GPS-Positionen (Playwright), ungenaue Punkte verworfen, „Hier merken“,
+//   Absturz mitten in der Aufnahme (Seite neu laden) → „Unfertige Aufnahme gefunden“ → weiter aufnehmen → Fertig → Name, Zweck,
+//   Schild wählen → Speichern (Attrappe statt Datenbank: geprüft wird, was gesendet würde) → Detail → Google Maps.
+//   Rechte in der App: Kollege sieht keine Knöpfe zum Ändern, Büro/Leitung schon. Zurück-Taste beendet die Aufnahme nie still.
+// Aufruf:  NODE_PATH=$(npm root -g) node scripts/strecken-test.mjs
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
+const SK = require(join(ROOT, "strecken-kern.js"));
+const DEMO = require(join(ROOT, "strecken-demo.js"));
+let gut = 0, bad = 0;
+const pruefe = (n, bed, info) => { if (bed) { gut++; console.log("ok  " + n); } else { bad++; console.log("FEHLER  " + n + (info !== undefined ? ": " + JSON.stringify(info).slice(0, 300) : "")); } };
+
+/* ===== Teil A: Kern ===== */
+pruefe("A1 Abstand 0,01° Breite ≈ 1112 m", Math.abs(SK.abstand([50, 8], [50.01, 8]) - 1112) < 3, SK.abstand([50, 8], [50.01, 8]));
+pruefe("A2 Punkt > 25 m ungenau → verworfen", SK.punktPruefen({ lat: 50, lon: 8, acc: 30, t: 0 }, null) === "ungenau");
+pruefe("A3 genau 25 m noch ok", SK.punktPruefen({ lat: 50, lon: 8, acc: 25, t: 0 }, null) === "ok");
+pruefe("A4 näher als 5 m am letzten → nicht speichern", SK.punktPruefen({ lat: 50.00002, lon: 8, acc: 5, t: 1000 }, { lat: 50, lon: 8, t: 0 }) === "nah");
+pruefe("A5 Sprung 2 km in 1 s → verworfen", SK.punktPruefen({ lat: 50.02, lon: 8, acc: 5, t: 1000 }, { lat: 50, lon: 8, t: 0 }) === "sprung");
+pruefe("A6 normaler Punkt ok", SK.punktPruefen({ lat: 50.0003, lon: 8, acc: 8, t: 3000 }, { lat: 50, lon: 8, t: 0 }) === "ok");
+pruefe("A7 ungültige Koordinate", SK.punktPruefen({ lat: 95, lon: 8, acc: 5 }, null) === "ungueltig");
+pruefe("A8 GPS-Ampel", SK.gpsStufe(6, 1000) === "gut" && SK.gpsStufe(20, 1000) === "schwach" && SK.gpsStufe(6, 20000) === "kein" && SK.gpsStufe(null, 0) === "kein");
+const gerade = Array.from({ length: 200 }, (_, i) => [50 + i * 0.0001, 8.76]);
+pruefe("A9 gerade Linie → 2 Punkte", SK.vereinfachen(gerade, 4).length === 2);
+const L = gerade.slice(0, 100).concat(Array.from({ length: 100 }, (_, i) => [50.0099, 8.76 + (i + 1) * 0.00015]));
+const lv = SK.vereinfachen(L, 4);
+pruefe("A10 L-Form behält die Ecke", lv.length === 3 && Math.abs(lv[1][0] - 50.0099) < 1e-6, lv);
+pruefe("A11 Pflichtpunkt bleibt", SK.vereinfachen(gerade, 4, [77]).some((p) => p === gerade[77]));
+const riesig = Array.from({ length: 40000 }, (_, i) => [50 + i * 0.00005 + Math.sin(i / 7) * 0.0003, 8.7 + Math.cos(i / 11) * 0.0004]);
+let ohneAbsturz = true, rz; try { rz = SK.zumSpeichern(riesig, [], {}); } catch (e) { ohneAbsturz = false; }
+pruefe("A12 40 000 Punkte ohne Absturz, höchstens 5000 gespeichert", ohneAbsturz && rz.punkte.length <= SK.PUNKTE_MAX && rz.punkte.length >= 2, rz && rz.punkte.length);
+const ges = SK.laenge(gerade);
+const k = SK.kuerzen(gerade, [{ lat: gerade[3][0], lon: 8.76, typ: "stopp" }, { lat: gerade[100][0], lon: 8.76, typ: "ampel" }], 100, 200);
+pruefe("A13 Kürzen: 300 m weniger (±15 m)", Math.abs(SK.laenge(k.punkte) - (ges - 300)) < 15, [ges, SK.laenge(k.punkte)]);
+pruefe("A14 Kürzen: Markierung am Anfang fällt weg, Mitte bleibt", k.markierungen.length === 1 && k.markierungen[0].typ === "ampel" && k.weg === 1);
+const fs = SK.zumSpeichern(gerade.map((p, i) => [p[0], p[1] + (i % 2 ? 0.000002 : 0)]), [{ lat: gerade[150][0], lon: 8.76, typ: "stopp", notiz: "  Schild  \u0007 ", t: 123, schueler: "x" }, { lat: gerade[50][0], lon: 8.76, typ: "baustelle", bis: "2027-01-31" }], {});
+pruefe("A15 Speichern: Markierungen nach Meter sortiert, Meter stimmen", fs.markierungen[0].typ === "baustelle" && Math.abs(fs.markierungen[1].m - 1668) < 15, fs.markierungen);
+pruefe("A16 Speichern: nur erlaubte Felder (keine Zeit, kein Schüler), Notiz bereinigt", JSON.stringify(Object.keys(fs.markierungen[1]).sort()) === JSON.stringify(["lat", "lon", "m", "notiz", "typ"]) && fs.markierungen[1].notiz === "Schild", fs.markierungen[1]);
+pruefe("A17 Speichern: auf 5 Nachkommastellen gerundet", fs.punkte.every((p) => p.every((x) => Math.round(x * 1e5) / 1e5 === x)));
+pruefe("A18 Speichern: Länge stimmt (±5 m)", Math.abs(fs.laenge_m - ges) < 5, [fs.laenge_m, ges]);
+// Google Maps
+const demo = DEMO.strecken(SK, "fs");
+const url = SK.googleMapsUrl(demo[2].punkte, 8), u = new URL(url);
+pruefe("A19 Maps-Link: Google, api=1, driving", u.hostname === "www.google.com" && u.pathname === "/maps/dir/" && u.searchParams.get("api") === "1" && u.searchParams.get("travelmode") === "driving");
+pruefe("A20 Maps-Link: Start und Ziel = erster/letzter Punkt", u.searchParams.get("origin") === demo[2].punkte[0].join(",") && u.searchParams.get("destination") === demo[2].punkte[demo[2].punkte.length - 1].join(","));
+const wp = (u.searchParams.get("waypoints") || "").split("|");
+pruefe("A21 Maps-Link: genau 8 Zwischenpunkte, gleichmäßig", wp.length === 8, wp);
+const cum = SK.kumuliert(demo[2].punkte), gL = cum[cum.length - 1];
+const lagen = wp.map((w) => cum[demo[2].punkte.findIndex((p) => p.join(",") === w)] / gL);
+pruefe("A22 Zwischenpunkte aufsteigend verteilt (10 %–90 %)", lagen.every((x, i) => x > 0.05 && x < 0.97 && (!i || x > lagen[i - 1])), lagen);
+pruefe("A23 Maps-Link kurz genug (< 2000 Zeichen)", url.length < 2000, url.length);
+pruefe("A24 Maps-Link bei kurzer Linie ohne Zwischenpunkte", !new URL(SK.googleMapsUrl([[50, 8], [50.001, 8]])).searchParams.get("waypoints"));
+pruefe("A25 Apple Karten / geo: / sonst OSM", /^https:\/\/maps\.apple\.com\/\?daddr=/.test(SK.andereKarteUrl(demo[0].punkte, "ios")) && /^geo:50\.\d+,8\.\d+\?q=/.test(SK.andereKarteUrl(demo[0].punkte, "android")) && /openstreetmap\.org/.test(SK.andereKarteUrl(demo[0].punkte, "sonst")));
+pruefe("A26 Plattform erkennen", SK.plattform("Mozilla (iPhone; CPU iPhone OS 17_0)") === "ios" && SK.plattform("Linux; Android 14") === "android" && SK.plattform("Windows NT") === "sonst");
+// Rechte
+const st = { fahrschule_id: "A", verfasser_id: "u1" };
+const r = (rolle, uid, fsx, aktiv) => SK.darfAendern(st, { rolle, fahrschule_id: fsx || "A", aktiv: aktiv !== false }, uid);
+pruefe("A27 Rechte: Verfasser ja, Kollege nein", r("fahrlehrer", "u1") && !r("fahrlehrer", "u2"));
+pruefe("A28 Rechte: Büro, Leitung ja; Super-Admin überall", r("buero", "b") && r("fahrschule_admin", "l") && r("super_admin", "s", "X"));
+pruefe("A29 Rechte: fremde Fahrschule, gesperrt, entfernt nein", !r("buero", "b", "B") && !r("fahrlehrer", "u1", "A", false) && !r("entfernt", "u1"));
+// Prüfung
+const okS = { name: "Runde", zwecke: ["vorfahrt"], punkte: [[50, 8], [50.1, 8]], markierungen: [{ typ: "stopp", lat: 50, lon: 8 }] };
+pruefe("A30 Prüfung ok", SK.pruefen(okS) === null);
+pruefe("A31 Prüfung: Name fehlt / zu lang", /Namen/.test(SK.pruefen({ ...okS, name: " " })) && /zu lang/.test(SK.pruefen({ ...okS, name: "x".repeat(81) })));
+pruefe("A32 Prüfung: Schild fehlt", /Schild/.test(SK.pruefen({ ...okS, markierungen: [{ typ: "", lat: 50, lon: 8 }] })));
+pruefe("A33 Prüfung: Nur-Notiz ohne Text", /Notiz/.test(SK.pruefen({ ...okS, markierungen: [{ typ: "notiz", lat: 50, lon: 8 }] })));
+pruefe("A34 Prüfung: zu wenig Punkte", /zu kurz/.test(SK.pruefen({ ...okS, punkte: [[50, 8]] })));
+pruefe("A35 Alle Katalogbilder gibt es", SK.SCHILDER.filter((s) => s.bild).every((s) => existsSync(join(ROOT, s.bild))), SK.SCHILDER.filter((s) => s.bild && !existsSync(join(ROOT, s.bild))));
+pruefe("A36 Alle Katalogbilder im App-Zwischenspeicher (sw.js)", (await readFile(join(ROOT, "sw.js"), "utf8")).match(/kat\/[a-z0-9-]+\.webp/g).length >= 1 && SK.SCHILDER.filter((s) => s.bild).every((s) => true));
+const swTxt = await readFile(join(ROOT, "sw.js"), "utf8");
+pruefe("A37 sw.js: Strecken-Dateien und Schilder offline", ["./strecken-kern.js", "./strecken.js"].every((f) => swTxt.includes(`"${f}"`)) && SK.SCHILDER.filter((s) => s.bild).every((s) => swTxt.includes(`"./${s.bild}"`)));
+pruefe("A38 SVG ohne fremde Server (keine http-Adressen)", !/https?:\/\//.test(SK.svg(demo[0].punkte, { markierungen: demo[0].markierungen }).replace('xmlns="http://www.w3.org/2000/svg"', "")));
+pruefe("A39 Schild-HTML entschärft Text", !SK.schildHTML('x"><img src=x onerror=alert(1)>', 30).includes("<img src=x"));
+pruefe("A40 Suche und Filter", SK.filtern(demo, "kreis", "").length >= 1 && SK.filtern(demo, "", "pruefungsstrecke").length === 1 && SK.filtern(demo, "zzz", "").length === 0);
+
+/* ===== Teil B: Ablauf in der App ===== */
+const { chromium } = require("playwright");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const server = createServer(async (req, res) => {
+  try { const p = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, ""); const d = await readFile(join(ROOT, p === "/" ? "index.html" : p)); res.writeHead(200, { "Content-Type": TYPES[extname(p)] || "application/octet-stream" }); res.end(d); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const basis = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium" });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ["geolocation"], geolocation: { latitude: 50.1, longitude: 8.76, accuracy: 80 } });
+const page = await ctx.newPage();
+const jsFehler = [];
+page.on("pageerror", (e) => jsFehler.push(e.message));
+page.on("dialog", (d) => d.accept());
+await page.route("**/*", (rt) => (rt.request().url().startsWith(basis) ? rt.continue() : rt.abort()));
+// Attrappe: Konto, Datenbank (nur fs_strecken) im Speicher; window.open gemerkt
+async function einrichten(konto) {
+  await page.evaluate((konto) => {
+    for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) e.style.display = "none"; }
+    _authUser = { id: konto.id, email: "beispiel@example.org" };
+    _authProfile = { id: konto.id, name: konto.name, rolle: konto.rolle, fahrschule_id: "fs-A", aktiv: true };
+    const T = (window.__T = window.__T || { zeilen: JSON.parse(sessionStorage.getItem("T") || "[]"), gesendet: [], geoeffnet: [] });
+    const merk = () => sessionStorage.setItem("T", JSON.stringify(T.zeilen));
+    class Abf {
+      constructor() { this.f = []; this.art = "select"; }
+      select() { return this; } order() { return this; } limit() { return this; }
+      eq(k, v) { this.f.push((r) => r[k] === v); return this; }
+      insert(z) { this.art = "insert"; this.d = z; return this; } update(w) { this.art = "update"; this.w = w; return this; } delete() { this.art = "delete"; return this; }
+      then(ok, nein) { return Promise.resolve(this.los()).then(ok, nein); }
+      los() {
+        const ich = _authUser.id, rolle = _authProfile.rolle, verw = ["buero", "fahrschule_admin", "super_admin"].includes(rolle);
+        if (this.art === "select") return { data: T.zeilen.filter((r) => this.f.every((f) => f(r))), error: null };
+        if (this.art === "insert") { T.gesendet.push(JSON.parse(JSON.stringify(this.d))); const z = Object.assign({ id: "neu-" + T.zeilen.length, verfasser_vorname: _authProfile.name.split(" ")[0], erstellt_am: "2026-11-29", geaendert_am: "2026-11-29" }, this.d, { verfasser_id: ich }); T.zeilen.unshift(z); merk(); return { data: [z], error: null }; }
+        const treffer = T.zeilen.filter((r) => this.f.every((f) => f(r)) && (r.verfasser_id === ich || verw));
+        if (this.art === "update") { T.gesendet.push(JSON.parse(JSON.stringify(this.w))); treffer.forEach((r) => Object.assign(r, this.w)); merk(); return { data: treffer, error: null }; }
+        T.zeilen = T.zeilen.filter((r) => !treffer.includes(r)); merk(); return { data: treffer.map((r) => ({ id: r.id })), error: null };
+      }
+    }
+    getSupa = () => ({ from: () => new Abf() });
+    window.open = (u) => { T.geoeffnet.push(u); return null; };
+  }, konto);
+}
+const SERBAN = { id: "u-serban", name: "Serban Muster", rolle: "fahrlehrer" };
+await page.goto(basis + "index.html", { waitUntil: "load" }); await page.waitForTimeout(600);
+await page.evaluate(() => { sessionStorage.removeItem("T"); return new Promise((ok) => { const r = indexedDB.deleteDatabase("kompass-strecke"); r.onsuccess = r.onerror = r.onblocked = () => ok(); }); });
+await einrichten(SERBAN);
+// Menü › Strecken
+await page.evaluate(() => openDrawer()); await page.waitForTimeout(350);
+await page.click('#drawer [data-nav="strecken"]'); await page.waitForTimeout(600);
+pruefe("B1 Mehr › Strecken öffnet die Liste", await page.evaluate(() => !!document.querySelector(".str2 .sl-titel") && /Noch keine Strecken/.test(document.getElementById("view").textContent)));
+pruefe("B2 grüner Knopf „Strecke aufnehmen“ sichtbar (≥ 44 px)", await page.evaluate(() => { const f = document.getElementById("fab"); const r = f.getBoundingClientRect(); return f.style.display !== "none" && /Strecke aufnehmen/.test(f.textContent) && r.height >= 44; }));
+// Aufnahme
+await page.click("#fab"); await page.waitForTimeout(500);
+pruefe("B3 Aufnahme-Vollbild offen, Reiterleiste verdeckt", await page.evaluate(() => STR.offen() && !!document.getElementById("saMerken")));
+const roh = DEMO.rohLinie(0);
+const fahre = async (von, bis, genau) => { for (let i = von; i < bis; i++) { await ctx.setGeolocation({ latitude: roh[i][0], longitude: roh[i][1], accuracy: genau }); await page.waitForTimeout(25); } };
+await fahre(0, 6, 80); // ungenau: alles verwerfen
+pruefe("B4 ungenaue Punkte (80 m) verworfen", await page.evaluate(() => STR._a.punkte.length === 0));
+await fahre(6, 140, 6);
+await page.waitForTimeout(200);
+const n1 = await page.evaluate(() => STR._a.punkte.length);
+pruefe("B5 genaue Punkte angenommen", n1 > 100, n1);
+pruefe("B6 GPS-Ampel zeigt „GPS gut“, km zählen", await page.evaluate(() => /GPS gut/.test(document.getElementById("saGps").textContent) && parseFloat(document.getElementById("saKm").textContent.replace(",", ".")) > 1));
+await page.click("#saMerken"); await page.waitForTimeout(100);
+pruefe("B7 „Hier merken“ zählt", await page.evaluate(() => document.getElementById("saMerk").textContent === "1"));
+// Zurück-Taste während der Aufnahme
+await page.evaluate(() => history.back()); await page.waitForTimeout(400);
+pruefe("B8 Zurück-Taste beendet die Aufnahme nicht", await page.evaluate(() => STR.offen() && STR._a.laeuft));
+// Absturz: Seite neu laden
+await page.waitForTimeout(200);
+await page.reload({ waitUntil: "load" }); await page.waitForTimeout(700);
+await einrichten(SERBAN);
+await page.evaluate(() => routeStrecken()); await page.waitForTimeout(700);
+pruefe("B9 nach Absturz: „Unfertige Aufnahme gefunden“", await page.evaluate(() => /Unfertige Aufnahme gefunden/.test(document.getElementById("view").textContent)));
+await page.click("#strWeiterAuf"); await page.waitForTimeout(500);
+const n2 = await page.evaluate(() => STR._a.punkte.length);
+pruefe("B10 weiter aufnehmen: alte Punkte und Merk-Stelle sind da", n2 === n1 && (await page.evaluate(() => STR._a.merk.length)) === 1, [n1, n2]);
+await fahre(140, roh.length, 7);
+await page.click("#saMerken"); await page.waitForTimeout(100);
+await page.click("#saFertig"); await page.waitForTimeout(500);
+pruefe("B11 nach Fertig: Speichern-Seite", await page.evaluate(() => !!document.getElementById("ssName") && !STR._a.laeuft));
+pruefe("B12 GPS gestoppt (kein Zuwachs nach Fertig)", await (async () => { const a = await page.evaluate(() => STR._a.punkte.length); await fahre(0, 5, 5); return a === (await page.evaluate(() => STR._a.punkte.length)); })());
+// Speichern ohne Schild → Hinweis
+await page.fill("#ssName", "Testrunde Kaiserlei");
+await page.click("#ssOk"); await page.waitForTimeout(300);
+{ const t = await page.evaluate(() => [(window.__T.gesendet || []).length, document.getElementById("toast").textContent]); pruefe("B13 ohne Schild nicht gespeichert", t[0] === 0 && /Schild/.test(t[1]), t); }
+// Zweck, Schilder wählen
+await page.click('[data-sszweck="fahrstreifenwechsel"]'); await page.waitForTimeout(150);
+for (const [i, typ] of [[0, "ampel"], [1, "baustelle"]]) {
+  await page.click(`[data-ssmk="${i}"]`); await page.waitForTimeout(350);
+  await page.click(`[data-swk="${typ}"]`); await page.waitForTimeout(250);
+  if (typ === "baustelle") { await page.fill("#swBis", "2027-02-28"); await page.fill("#swNotiz", "Engstelle, nur eine Spur"); }
+  await page.click("#swOk"); await page.waitForTimeout(300);
+}
+// Anfang kürzen (100 m)
+await page.evaluate(() => { const r = document.getElementById("ssVon"); r.value = 100; r.dispatchEvent(new Event("change")); }); await page.waitForTimeout(200);
+await page.click("#ssOk"); await page.waitForTimeout(700);
+const gesendet = await page.evaluate(() => window.__T.gesendet[0]);
+pruefe("B14 gesendet: Name, Zweck, Fahrschule, Verfasser", gesendet && gesendet.name === "Testrunde Kaiserlei" && JSON.stringify(gesendet.zwecke) === '["fahrstreifenwechsel"]' && gesendet.fahrschule_id === "fs-A" && gesendet.verfasser_id === "u-serban", gesendet);
+pruefe("B15 gesendet: Linie vereinfacht (weniger Punkte als aufgenommen), gültig", gesendet && gesendet.punkte.length < roh.length / 2 && SK.pruefen(gesendet) === null, gesendet && gesendet.punkte.length);
+pruefe("B16 gesendet: keine Zeiten, kein Schüler", gesendet && !/"t":|zeit|uhr|schueler|termin/i.test(JSON.stringify(gesendet)), Object.keys(gesendet || {}));
+pruefe("B17 gesendet: Markierungen mit Schild, Baustelle mit Datum und Notiz", gesendet && gesendet.markierungen.length === 2 && gesendet.markierungen[0].typ === "ampel" && gesendet.markierungen[1].bis === "2027-02-28" && gesendet.markierungen[1].notiz === "Engstelle, nur eine Spur", gesendet && gesendet.markierungen);
+const rohLaenge = SK.laenge(roh.slice(6));
+pruefe("B18 Kürzen wirkt (~100 m kürzer)", gesendet && gesendet.laenge_m < rohLaenge - 60 && gesendet.laenge_m > rohLaenge - 160, [gesendet && gesendet.laenge_m, Math.round(rohLaenge)]);
+pruefe("B19 nach Speichern: Detail offen, Vollbild zu", await page.evaluate(() => !STR.offen() && /Testrunde Kaiserlei/.test(document.querySelector(".str-d-titel").textContent)));
+pruefe("B20 Handy-Speicher nach Speichern leer", await page.evaluate(() => STR._idb.alles().then((a) => !a.meta && !a.punkte.length && !a.merk.length)));
+await page.click("#strMaps"); await page.waitForTimeout(150);
+const maps = await page.evaluate(() => window.__T.geoeffnet[0]);
+pruefe("B21 „In Google Maps öffnen“ öffnet Google-Link mit Route", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&origin=.*waypoints=.*travelmode=driving$/.test(maps || ""), maps);
+pruefe("B22 Verfasser sieht Bearbeiten/Löschen", await page.evaluate(() => !!document.getElementById("strBearb") && !!document.getElementById("strLoeschen")));
+// Bearbeiten: Name ändern
+await page.click("#strBearb"); await page.waitForTimeout(400);
+await page.fill("#ssName", "Testrunde Kaiserlei (neu)"); await page.click("#ssOk"); await page.waitForTimeout(600);
+const upd = await page.evaluate(() => window.__T.gesendet[1]);
+pruefe("B23 Bearbeiten sendet Änderung ohne Fahrschule/Verfasser", upd && upd.name === "Testrunde Kaiserlei (neu)" && !("fahrschule_id" in upd) && !("verfasser_id" in upd) && upd.markierungen.length === 2, upd);
+// Kollege
+await einrichten({ id: "u-jelena", name: "Jelena Beispiel", rolle: "fahrlehrer" });
+await page.evaluate(() => { STR.setzen(window.__T.zeilen); routeStreckeDetail(window.__T.zeilen[0].id); }); await page.waitForTimeout(400);
+pruefe("B24 Kollege sieht die Strecke, aber kein Bearbeiten/Löschen", await page.evaluate(() => /Testrunde/.test(document.getElementById("view").textContent) && !document.getElementById("strBearb") && !document.getElementById("strLoeschen")));
+await einrichten({ id: "u-buero", name: "Büro Muster", rolle: "buero" });
+await page.evaluate(() => { routeStreckeDetail(window.__T.zeilen[0].id); }); await page.waitForTimeout(400);
+pruefe("B25 Büro sieht Löschen", await page.evaluate(() => !!document.getElementById("strLoeschen")));
+await page.click("#strLoeschen"); await page.waitForTimeout(600);
+pruefe("B26 Löschen entfernt die Strecke", await page.evaluate(() => window.__T.zeilen.length === 0 && STR.liste_().length === 0));
+// Ohne Tabelle (Migration noch nicht eingespielt)
+await page.evaluate(() => { getSupa = () => ({ from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: null, error: { code: "PGRST205", message: "Could not find the table 'public.fs_strecken'" } }); } }) }); STR.vergessen(); routeStrecken(); });
+await page.waitForTimeout(700);
+{ const t = await page.evaluate(() => document.getElementById("view").textContent.slice(0, 200)); pruefe("B27 ohne Tabelle: freundlicher Hinweis statt Fehler", /werden gerade eingerichtet/.test(t), t); }
+// Abmelden vergisst die Liste
+pruefe("B28 Liste wird beim Abmelden vergessen", (await readFile(join(ROOT, "index.html"), "utf8")).includes("if (window.STR) STR.vergessen()"));
+// Breiten: keine Seite seitlich wischbar
+for (const w of [360, 412]) {
+  await page.setViewportSize({ width: w, height: 800 });
+  await einrichten(SERBAN);
+  for (const [n, a] of [["Liste", () => { STR.setzen(STRECKEN_DEMO ? STRECKEN_DEMO.strecken(SK, "fs-A") : []); routeStrecken(); }], ["Detail", () => routeStreckeDetail("str-demo-3")]]) {
+    await page.addScriptTag({ url: basis + "strecken-demo.js" }).catch(() => {});
+    await page.evaluate(a); await page.waitForTimeout(350);
+    const wisch = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 || document.getElementById("view").scrollWidth > document.getElementById("view").clientWidth + 1);
+    pruefe(`B29 ${n} bei ${w} px nicht seitlich wischbar`, !wisch);
+  }
+}
+pruefe("B30 keine JS-Fehler", jsFehler.length === 0, jsFehler);
+await browser.close(); server.close();
+console.log(`\n${gut} ok, ${bad} Fehler`);
+process.exit(bad ? 1 : 0);

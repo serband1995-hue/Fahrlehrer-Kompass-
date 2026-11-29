@@ -8358,7 +8358,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.29.3";
+const APP_VERSION="2026.11.29.5";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -18486,6 +18486,7 @@ function routeFahrstunde(lid){
       ${FM_NOTIZEN.map(n=>`<button class="fm-notiz${(o.notizen||[]).includes(n)?" an":""}" data-notiz="${esc(n)}" aria-pressed="${(o.notizen||[]).includes(n)}">${esc(n)}</button>`).join("")}
       ${(o.notizen||[]).filter(n=>FM_NOTIZEN.indexOf(n)<0).map(n=>`<button class="fm-notiz an" data-notiz="${esc(n)}" aria-pressed="true">${esc(n)}</button>`).join("")}
       <button class="fm-notiz fm-sprechen" id="fmSprechen">${_li("mikro")} Sprechen</button></div></section>
+    ${window.STR?`<button class="fm-mehr" id="fmStrecke" style="margin-top:4px;">📍 Strecke aufnehmen (ohne Schülerbezug)</button>`:""}
     <footer class="fm-fuss"><button class="fm-abbrechen" id="fmAbbrechen">Abbrechen</button><button class="fm-fertig" id="fmFertig">✓ Fertig</button></footer>
   </div>`;
   clearInterval(_fmTimer);
@@ -18512,6 +18513,7 @@ function routeFahrstunde(lid){
     rec.onerror=()=>toast("Spracheingabe fehlgeschlagen");
     try{ rec.start(); toast("Sprich jetzt …"); }catch(e){}
   });
+  { const fst=$("#fmStrecke"); if(fst)fst.addEventListener("click",()=>STR.aufnahme()); } // W35: Strecke aufnehmen; nichts vom Schüler oder Termin wird gespeichert
   $("#fmMehr").addEventListener("click",()=>{
     const drin=new Set(_fmThemen(s,_fmLaden()||o).map(it=>it.id));
     const rest=_fmAlleItems(s).filter(it=>!drin.has(it.id)&&amp[it.id]!=="gruen");

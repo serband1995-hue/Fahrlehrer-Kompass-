@@ -232,8 +232,9 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   STR.liste = function () {
     const vw = v(); if (!vw) return;
     try { $("#tbTitle").textContent = "Strecken"; } catch (x) {}
-    if (typeof setFab === "function") setFab("strecke");
     const p = prof();
+    // Aufnehmen nur in der eigenen Ansicht mit Fahrschule (Gesamtansicht und Super-Admin ohne Fahrschule: nur ansehen)
+    if (typeof setFab === "function") setFab(!(typeof _fsAgg !== "undefined" && _fsAgg) && p && p.fahrschule_id ? "strecke" : false);
     const alle = st.liste || [];
     const zaehl = {}; alle.forEach((s) => (s.zwecke || []).forEach((k) => { zaehl[k] = (zaehl[k] || 0) + 1; }));
     const zwecke = SK.ZWECKE.filter((z) => zaehl[z.k]).concat(Object.keys(zaehl).filter((k) => !SK.ZWECKE.some((z) => z.k === k)).map((k) => ({ k, t: k })));
@@ -261,9 +262,9 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (w2) w2.addEventListener("click", () => STR.aufnahme(true));
     if (w3) w3.addEventListener("click", async () => { if (!confirm("Die unfertige Aufnahme wirklich verwerfen?")) return; try { await IDB.leeren(); } catch (x) {} unfertig = null; STR.liste(); });
     // Im Hintergrund: unfertige Aufnahme suchen und frischen Stand holen (danach einmal neu zeichnen, wenn die Seite noch offen ist)
-    const vorher = JSON.stringify([unfertig && unfertig.meta, st.liste.length, st.zeit]);
+    const vorher = JSON.stringify([unfertig && unfertig.meta, st.liste.length, st.zeit, st.fehlt]);
     Promise.all([unfertigPruefen(), STR.laden(false)]).then(() => {
-      const jetzt = JSON.stringify([unfertig && unfertig.meta, st.liste.length, st.zeit]);
+      const jetzt = JSON.stringify([unfertig && unfertig.meta, st.liste.length, st.zeit, st.fehlt]);
       if (jetzt !== vorher && document.getElementById("strListe") && !document.getElementById("strSuche")?.matches(":focus")) STR.liste();
     });
   };
@@ -524,6 +525,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   async function hochladen() {
     if (laedtHoch) return;
     E.name = (document.getElementById("ssName") || {}).value || E.name;
+    if (E.merk.some((m) => !SK.schild(m.typ))) { meldung("Bitte für jede gemerkte Stelle ein Schild wählen (oder die Stelle mit ✕ entfernen)."); return; }
     const fertigS = E.fest
       ? { punkte: E.punkte, markierungen: SK.zumSpeichern(E.punkte, E.merk, { toleranz: 0 }).markierungen, laenge_m: Math.round(SK.laenge(E.punkte)) }
       : SK.zumSpeichern(E.punkte, E.merk, { vonM: E.vonM, bisM: E.bisM });

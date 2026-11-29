@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.29.5", datum: "2026-11-29", kurz: "Neu: Übungsstrecken per GPS aufnehmen und teilen.",
+    punkte: ["Unter Mehr › Strecken nimmst du eine Strecke beim Fahren auf. Mit „Hier merken“ merkst du dir eine Stelle, das Schild wählst du später im Stand.",
+             "Jede Strecke bekommt einen Namen und einen Zweck, z. B. Grundfahraufgaben oder Fahrstreifenwechsel.",
+             "Alle Fahrlehrer der Fahrschule sehen alle Strecken – auch neue Kollegen sofort. Ein Tipp öffnet die Strecke in Google Maps.",
+             "Gespeichert werden nur die Linie, die Schilder und das Datum – kein Schüler, keine Uhrzeit."] },
   { version: "2026.11.29.3", datum: "2026-11-29", kurz: "Prüfungen: neu anlegen über den grünen Plus-Knopf.",
     punkte: ["Auf der Seite „Prüfungen“ ist unten rechts jetzt der grüne Plus-Knopf, wie bei Schülern und Kalender.",
              "Ein Tipp öffnet gleich das Fenster für einen neuen Prüfungstermin (oder Prüfungstag).",

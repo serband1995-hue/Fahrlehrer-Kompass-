@@ -156,7 +156,7 @@
     while (linie.length > SK.PUNKTE_MAX && tol < 200) { tol *= 2; linie = SK.vereinfachen(k.punkte, tol, behalten); }
     linie = linie.map((p) => [SK.runden(p[0]), SK.runden(p[1])]);
     const markierungen = k.markierungen.map((m) => {
-      const r = { typ: SK.schild(m.typ) ? m.typ : "notiz", lat: SK.runden(m.lat), lon: SK.runden(m.lon), m: Math.round(SK.meterBei(linie, [m.lat, m.lon])) };
+      const r = { typ: String(m.typ || ""), lat: SK.runden(m.lat), lon: SK.runden(m.lon), m: Math.round(SK.meterBei(linie, [m.lat, m.lon])) };
       const t = String(m.notiz || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, SK.NOTIZ_MAX); if (t) r.notiz = t;
       if (m.typ === "baustelle" && /^\d{4}-\d{2}-\d{2}$/.test(m.bis || "")) r.bis = m.bis;
       return r;

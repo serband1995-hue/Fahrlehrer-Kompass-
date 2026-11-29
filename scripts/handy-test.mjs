@@ -83,7 +83,7 @@ for (const seite of SEITEN) {
 // keine Knöpfe über den rechten Rand, Titel oben passt ganz hinein, keine JS-Fehler.
 if (process.argv.length <= 2) {
   const ANSICHTEN = ["routeDashboard()", "routeHome()", "routeDetail('t1')", "routePlan('t1')", "routeHistorie('t1')", "routeNotes('t1')", "routeExam('t1')",
-    "routeWaitlist()", "routeKalender()", "routePruefungen()", "routeStats()", "routeSettings()", "routeTodos()", "routeArchive()", "routeArbeitszeit()"];
+    "routeWaitlist()", "routeKalender()", "routePruefungen()", "routeStats()", "routeSettings()", "routeTodos()", "routeArchive()", "routeArbeitszeit()", "routeStrecken()"];
   const APPGROESSEN = [GROESSEN[0], { name: "384 hoch", width: 384, height: 830 }, { name: "393 hoch", width: 393, height: 850 }, GROESSEN[1], GROESSEN[2]];
   for (const g of APPGROESSEN) {
     const ctx = await browser.newContext({ viewport: { width: g.width, height: g.height }, isMobile: true, hasTouch: true });

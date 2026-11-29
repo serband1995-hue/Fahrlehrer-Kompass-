@@ -359,6 +359,27 @@ for (const R of ROLLEN) {
       if (!R.eigen && bq.mit) f.push("mit Link sichtbar, obwohl Gesamtansicht");
       return f.length ? f : null;
     });
+    // W35 (🗣 Serband 29.11.2026): Strecken für alle Fahrlehrer der Fahrschule. Mehr › Strecken öffnet die Liste;
+    // in der eigenen Ansicht (mit Fahrschule) gibt es den Knopf „Strecke aufnehmen“, in der Gesamtansicht nur ansehen.
+    {
+      await maskeWeg();
+      const st = await page.evaluate(async () => {
+        document.getElementById("bueroNotizPopup")?.remove();
+        openDrawer(); const b = document.querySelector('#drawer [data-nav="strecken"]'); const sichtbar = !!b && b.getBoundingClientRect().height > 0;
+        if (b) b.click(); await new Promise((r) => setTimeout(r, 700));
+        const f = document.getElementById("fab"), r = f.getBoundingClientRect(), mitte = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { sichtbar, seite: !!document.querySelector(".str2 .sl-titel"), text: (document.getElementById("view").textContent || "").replace(/\s+/g, " ").slice(0, 160),
+          fab: f.style.display !== "none" && /Strecke aufnehmen/.test(f.textContent), h: r.height, frei: !!mitte && f.contains(mitte), agg: !!_fsAgg, fs: !!(_authProfile && _authProfile.fahrschule_id) };
+      });
+      await pruefe("R30", `${P} Mehr › Strecken öffnet die Liste${st.agg || !st.fs ? " (nur ansehen)" : ", Knopf „Strecke aufnehmen“ frei"}`, () => {
+        const f = [];
+        if (!st.sichtbar) f.push("Menüpunkt fehlt"); if (!st.seite) f.push("Seite nicht offen: " + st.text);
+        if (!st.agg && st.fs) { if (!st.fab) f.push("kein Knopf „Strecke aufnehmen“"); else if (st.h < 43.5) f.push(`Knopf nur ${st.h} px`); else if (!st.frei) f.push("Knopf verdeckt"); }
+        else if (st.fab) f.push("Aufnahme-Knopf in der Gesamtansicht/ohne Fahrschule");
+        return f;
+      });
+      await page.evaluate(() => { try { routeDashboard(); } catch (e) {} }); await warte(page, 200);
+    }
     // W16: Leitung, die selbst fährt, und Super-Admin wechseln über die Startseite in den Einstellungen (statt Streifen und Menü)
     if (R.wahl.includes("eigen") && R.wahl.includes("gesamt")) {
       await maskeWeg();
@@ -693,6 +714,11 @@ for (const R of ROLLEN) {
     const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1200 }).catch(() => null);
     if (frage) { await page.click('#werListe button:has-text("Paula Muster")'); await page.keyboard.type("7352", { delay: 20 }); await warte(page, 500); }
     const r = await page.evaluate(() => ({ sperre: document.querySelectorAll("[data-zsperre]").length, bezahlt: document.querySelectorAll("[data-zbezahlt]").length, pill: document.querySelectorAll("[data-zahlungpill]").length, app: !!document.getElementById("app") && !document.getElementById("app").hidden }));
+    if (B.knoepfe) await pruefe("R31", `[${B.n}] Büro-Seite: Menüpunkt „Strecken“ öffnet die Liste`, async () => {
+      const a = await page.evaluate(async () => { const l = document.querySelector('#nav a[href="#strecken"]'); if (!l) return "kein Menüpunkt"; location.hash = "#strecken"; await new Promise((r) => setTimeout(r, 900));
+        const t = document.getElementById("ansicht").textContent; location.hash = "#schueler"; await new Promise((r) => setTimeout(r, 500)); return /Strecken|Noch keine Strecken/.test(t) ? null : "Seite leer: " + t.slice(0, 120); });
+      return a;
+    });
     await pruefe("R13", `[${B.n}] Büro-Seite: Knöpfe „Zahlung ausstehend“ / „Bezahlt“ ${B.knoepfe ? "sichtbar" : "nicht da (kein Zugang)"}`, () => {
       const f = [];
       if (B.knoepfe) { if (!r.app) f.push("Seite nicht offen"); if (!r.sperre) f.push("kein Knopf „Zahlung ausstehend“"); if (!r.bezahlt) f.push("kein Knopf „Bezahlt“ beim gesperrten Schüler"); if (!r.pill) f.push("keine Pill"); }
