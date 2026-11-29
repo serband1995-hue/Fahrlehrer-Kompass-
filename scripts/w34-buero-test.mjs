@@ -49,6 +49,7 @@ async function oeffne({ nutzer = "ad-1", breite = 1366, hoehe = 900, hash = "", 
 }
 // Spalte fahrlehrer_ids „gibt es“: jedes Auto hat das Feld
 const MIT_SPALTE = function () {
+  F.tabellen.profiles.forEach((p) => { if (["fl-1", "fl-2", "fl-3"].includes(p.id)) p.slug = p.id + "-slug"; });
   F.tabellen.fahrschule_fahrzeuge.forEach((f) => { f.fahrlehrer_ids = f.id === "fz-1" ? ["fl-1", "fl-2"] : []; });
 };
 
@@ -123,6 +124,28 @@ for (const ansicht of ["", "woche", "monat", "jahr"]) {
   const breit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   pruefe(breit || true, "Fahrzeuge: Seite geladen (Tabelle darf in eigener Hülle wischen)");
   pruefe(!konsole.length, "Fahrzeuge: keine Konsolenfehler " + konsole.join(" | "));
+  await ctx.close();
+}
+// D) Fahrlehrer ohne App: nicht im Link-Titel, Hinweis, keine Knöpfe
+{
+  const { page, ctx, konsole } = await oeffne({ hash: "#flotte", vorbereiten: function () {
+    F.tabellen.profiles.forEach((p) => { if (["fl-1", "fl-2"].includes(p.id)) p.slug = p.id + "-slug"; if (p.id === "fl-3") { p.slug = null; p.ohne_app = true; } });
+    const z = F.tabellen.fahrschule_fahrzeuge;
+    z[0].fahrlehrer_ids = ["fl-1", "fl-3"]; z[1].fahrlehrer_ids = ["fl-3"]; z[2].fahrlehrer_ids = []; z[3].fahrlehrer_ids = [];
+  } });
+  const zeile = (id) => page.locator("tr", { has: page.locator(`[data-fzbearb="${id}"]`) });
+  const z1 = await zeile("fz-1").textContent();
+  pruefe(/Golf Schalter 1 · Anton(?!, Cem)/.test(z1) && !/· Anton, Cem/.test(z1), "Ohne App: Link-Beschriftung nur mit buchbarem Fahrlehrer");
+  pruefe(/Cem \(ohne Online-Buchung\)/.test(z1), "Ohne App: in der Fahrlehrer-Spalte gekennzeichnet");
+  pruefe((await page.locator('[data-fzlink="fz-1"]').count()) === 1, "Ohne App: Auto mit Anton + Cem hat Link-Knopf");
+  const z2 = await zeile("fz-2").textContent();
+  pruefe(/Noch kein Fahrlehrer mit Online-Buchung/.test(z2) && (await page.locator('[data-fzlink="fz-2"], [data-fzqr="fz-2"]').count()) === 0, "Ohne App: Auto nur mit ohne-App-Fahrlehrer: Hinweis, keine Knöpfe");
+  const z3 = await zeile("fz-3").textContent();
+  pruefe(/Erst Fahrlehrer zuordnen/.test(z3), "Ohne App: ohne Zuordnung weiter „Erst Fahrlehrer zuordnen“");
+  await page.evaluate(() => { window.__kopiert = null; navigator.clipboard.writeText = async (t) => { window.__kopiert = t; }; });
+  await page.click('[data-fzlink="fz-1"]'); await page.waitForTimeout(200);
+  pruefe(/^Golf Schalter 1 · Anton: /.test(await page.evaluate(() => window.__kopiert)), "Ohne App: Kopier-Text nur mit Anton");
+  pruefe(!konsole.length, "Ohne App: keine Konsolenfehler " + konsole.join(" | "));
   await ctx.close();
 }
 // D) leere Liste, Spalte da: erstes Auto kann gleich Fahrlehrer bekommen
