@@ -1685,6 +1685,13 @@ body:not(.light) .fs-buero-link .fbl-ic,body:not(.light) .fs-buero-link .fbl-pfe
 .ct-ev.ct-schmal .ct-ev-n{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ct-ev.ct-schmal .ct-ev-a,.ct-ev.ct-schmal .ct-fl{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ct-ev.ct-blockhinten{z-index:0;opacity:.75;}
+/* W34: fremde Termine (nur Anzeige): grau, gestrichelt, nicht antippbar zum Bearbeiten */
+.cw-ev.cw-fremd,.ct-ev.ct-fremd{background:repeating-linear-gradient(135deg,rgba(128,128,140,.18) 0,rgba(128,128,140,.18) 5px,transparent 5px,transparent 10px),var(--bg) !important;border:1.5px dashed var(--feld) !important;border-left:4px solid var(--feld) !important;color:var(--muted);cursor:default;box-shadow:none !important;opacity:.9;font-style:italic;}
+.cw-fremd .cw-fz{color:var(--muted);}
+.w34-info{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg-soft);font-size:13px;color:var(--muted);font-weight:600;}
+.w34-info button{min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--txt);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;}
+.w34-warn{margin:0 0 8px;padding:9px 12px;border:1px dashed var(--feld);border-radius:12px;background:var(--bg-soft);font-size:13px;color:var(--muted);font-weight:600;}
+.ct-fremd .ct-ev-n{color:var(--muted);}
 .kf-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
 .kf-liste li{border:1px solid var(--line);border-left:3px solid var(--kf-farbe);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.35;}
 .kf-grund{font-size:12.5px;color:var(--muted);}
@@ -2826,7 +2833,8 @@ body.light #view[data-seite2] .todo-item.done .todo-txt{color:#66666f !important
 #view[data-seite2] .cal-wrap > .cal-nav{order:4;}
 #view[data-seite2] .cal-wrap > #calBody{order:5;}
 #view[data-seite2] .cal-wrap > .cal-legend-bar{order:6;margin:12px 0 0;padding-bottom:72px;}
-#view[data-seite2] .cal-wrap > :not(.cal-head):not(.cal-filters):not(.cal-counter):not(.cal-nav):not(#calBody):not(.cal-legend-bar){order:7;}
+#view[data-seite2] .cal-wrap > :not(.cal-head):not(.cal-filters):not(.cal-counter):not(.cal-nav):not(#calBody):not(#w34Kopf):not(.cal-legend-bar){order:7;}
+#view[data-seite2] .cal-wrap > #w34Kopf{order:4;} /* W34: Kopfzeile „Zeigt zusätzlich“ direkt unter Datum/Navigation, über dem Raster */
 #view[data-seite2] .cal-wrap > #fsKeineAuswahl{order:2 !important;} /* K2: Karte „Noch kein Fahrlehrer gewählt“ oben, vor den Art-Knöpfen */
 #view[data-seite2] .cal-viewbtn{font-size:22px !important;}
 #view[data-seite2] .cal-counter{grid-template-columns:1fr !important;gap:6px;margin-bottom:8px;}
@@ -8361,7 +8369,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.29.5";
+const APP_VERSION="2026.11.30.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -14258,8 +14266,13 @@ function _kfIdsAmTag(iso){
    onPick(fahrzeugNameOderNull) wird nach der Wahl aufgerufen. Ohne konfigurierte Fahrzeuge: sofort null. */
 function openVehiclePicker(ctx,onPick){
   ctx=ctx||{};
-  const fzList=DB.workCfg.fahrzeuge||[];
-  if(!fzList.length){ onPick(null); return; }
+  if(openVehiclePicker._wartet){ toast("Autos werden geladen …"); return; } // W34: während des Wartens ein zweiter Aufruf = nichts (kein Doppel-Termin)
+  // W34: eigene Autos + alle aktiven Autos der Fahrschule (ohne Doppelte nach Name, Groß/Klein egal). Gewählt wird wie bisher nur der Name.
+  const alleAutos=()=>{ const l=(DB.workCfg.fahrzeuge||[]).filter(f=>f&&f.name).slice(), k=new Set(l.map(f=>_w34Norm(f.name)));
+    if(_w34Aktiv()) (_w34.fz||[]).forEach(f=>{ const n=_w34Norm(f.name); if(!k.has(n)){ k.add(n); l.push({id:"w34-"+(f.id||n),name:f.name,typ:f.typ}); } });
+    return l; };
+  let fzList=alleAutos();
+  const render=(neu)=>{
   const fzSchalt=fzList.filter(f=>f.typ==="schalt");
   const fzAuto=fzList.filter(f=>f.typ==="automatik");
   const fzGroup=(grp,label,col)=>grp.length?`<div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:${col};padding:10px 4px 4px;text-transform:uppercase;">${label}</div>${grp.map(fz=>`<button class="es-act fz-opt" data-fzid="${esc(fz.id)}" style="border-left:3px solid ${col};">${esc(fz.name)}</button>`).join("")}`:"";
@@ -14269,9 +14282,36 @@ function openVehiclePicker(ctx,onPick){
       ${fzGroup(fzSchalt,`<span class="ic" style="font-size:11px;">${ICN.gear}</span> Schalter`,"#c4607d")}
       ${fzGroup(fzAuto,"⚡ Automatik","#4a8b45")}
       <button class="es-act" id="fzSkip" style="margin-top:8px;">Kein Fahrzeug (überspringen)</button>
-    </div>`);
+    </div>`,neu?{neu:true}:undefined);
   document.querySelectorAll(".fz-opt").forEach(b=>b.addEventListener("click",()=>{ const fz=fzList.find(f=>f.id===b.dataset.fzid); onPick(fz?fz.name:null); }));
   $("#fzSkip").addEventListener("click",()=>onPick(null));
+  markiereBelegt();
+  };
+  const markiereBelegt=()=>{
+  // Hinweis: Auto zur gleichen Zeit bei einem Kollegen gebucht? Nur Hinweis „belegt von <Vorname>“, nie gesperrt. Fehler/offline: bleibt wie heute.
+  if(ctx.date&&ctx.von&&ctx.bis&&_w34Aktiv()) _w34Hole(ctx.date,ctx.date).then(rows=>{
+    if(!rows||!rows.length)return;
+    const sv=hm2min(ctx.von), sb=hm2min(ctx.bis), ich=_authUser&&_authUser.id;
+    document.querySelectorAll(".fz-opt").forEach(b=>{
+      const fz=fzList.find(f=>f.id===b.dataset.fzid); if(!fz||!b.isConnected)return;
+      const r=rows.find(x=>!x.eigen&&x.fahrlehrer_id!==ich&&_w34Norm(x.fahrzeug)===_w34Norm(fz.name)&&sv<hm2min(x.bis)&&sb>hm2min(x.von)); if(!r)return;
+      b.insertAdjacentHTML("beforeend",` <span class="fz-belegt" style="font-size:12px;font-weight:600;color:var(--muted);">· belegt von ${esc(_w34Vorname(r))} (${esc(r.von)}–${esc(r.bis)})</span>`);
+    });
+  }).catch(()=>{});
+  };
+  if(!fzList.length){
+    // Keine eigenen Autos: erst kurz (höchstens 1,5 s) die Fahrschul-Liste laden, dann entscheiden. Offline/Fehler: wie heute „kein Auto“.
+    if(_w34Aktiv()&&_w34.fz===null){
+      openVehiclePicker._wartet=true; toast("Autos werden geladen …");
+      Promise.race([_w34LadeListen(60000),new Promise(r=>setTimeout(r,1500))]).catch(()=>{}).then(()=>{ openVehiclePicker._wartet=false; fzList=alleAutos(); if(fzList.length)render(); else onPick(null); },()=>{ openVehiclePicker._wartet=false; });
+    } else onPick(null);
+    return;
+  }
+  render();
+  // Fahrschul-Autos nachladen (5-Min-Zwischenspeicher); nur neu zeichnen, wenn die Auswahl noch offen ist und sich die Liste ändert
+  // Liste höchstens ~60 s alt: alte Liste sofort zeigen, still neu laden, neu zeichnen wenn anders (z. B. nach Umbenennen im Büro)
+  const sig=l=>l.map(f=>_w34Norm(f.name)).join("|");
+  if(_w34Aktiv()) _w34LadeListen(60000).then(()=>{ const n=alleAutos(); if(sig(n)!==sig(fzList)&&$("#fzSkip")){ fzList=n; render(true); } }).catch(()=>{});
 }
 function openAddLessonSheet(art){
   ensureDB();
@@ -14324,7 +14364,7 @@ function openAddLessonSheet(art){
         _kfFrage(_kfFinde(neue),()=>{ neue.forEach(o=>addLesson(o)); closeSheet(); toast(lab+" eingetragen ✓"); routeKalender(); });
       };
       const fzRelevant=["fahrstunde","sonder","nacht","schalt"].indexOf(art)>=0;
-      if(fzRelevant) openVehiclePicker({title:st?st.name:"",sub:`${isoDERoh(date)} · ${von}`},doBook);
+      if(fzRelevant) openVehiclePicker({title:st?st.name:"",sub:`${isoDERoh(date)} · ${von}`,date,von,bis:min2hm(hm2min(von)+(isSchalt?15:dur===0.5?45:dur*blockMin))},doBook);
       else doBook(null);
     });
   }
@@ -14639,7 +14679,7 @@ function openEventEdit(id,overrides){
   if(fzBtn)fzBtn.addEventListener("click",()=>{
     const snap={date:$("#esDate").value||cur.date,von:$("#esTime").value||cur.von,art:newArt,note:$("#esNote").value,fahrzeug:newFahrzeug};
     const st=DB.students.find(s=>s.id===l.sid);
-    openVehiclePicker({title:st?st.name:"",sub:`${isoDERoh(snap.date)} · ${snap.von}`},fzName=>{ snap.fahrzeug=fzName;
+    openVehiclePicker({title:st?st.name:"",sub:`${isoDERoh(snap.date)} · ${snap.von}`,date:snap.date,von:snap.von,bis:min2hm(hm2min(snap.von)+(l.bis&&l.von?Math.max(15,hm2min(l.bis)-hm2min(l.von)):(DB.workCfg.blockMin||90)))},fzName=>{ snap.fahrzeug=fzName;
       // Fahrzeug- und alte Bearbeiten-Ebene verlassen, Bearbeiten mit Fahrzeug neu öffnen (Zurück führt dann zum Termin)
       sheetZurueck(true); if(_sheetEbene)_sheetEbene.geaendert=false; sheetZurueck(true); openEventEdit(id,snap); });
   });
@@ -14702,7 +14742,7 @@ function openAssignSlotSheet(date,von,bis,art,opts){
     const fzRelevant=["fahrstunde","sonder","nacht","schalt"].indexOf(curArt)>=0;
     const doBook=(fzName)=>{ const neu={date,von,bis:effBis,art:curArt,sid,fahrzeug:fzName};
       _kfFrage(_kfFinde(neu),()=>{ addLesson(neu); closeSheet(); toast("Termin vergeben ✓"); if(opts.nachher)opts.nachher(); else routeKalender(); }); };
-    if(fzRelevant) openVehiclePicker({sub:`${isoDERoh(date)} · ${von}`},doBook);
+    if(fzRelevant) openVehiclePicker({sub:`${isoDERoh(date)} · ${von}`,date,von,bis:effBis},doBook);
     else doBook(null);
   };
   const bindAs=()=>{ document.querySelectorAll("#asList .as-item").forEach(b=>b.addEventListener("click",()=>finishBooking(b.dataset.sid))); };
@@ -15025,19 +15065,112 @@ function eventMatchesFilter(e,iso){
 // bei aktivem Fahrzeug- oder FC-Filter werden freie Slots daher ausgeblendet (kein Treffer möglich).
 function slotMatchesFilter(s){
   if(_fsKeineAuswahl())return false; // K2: Gesamtansicht ohne Fahrlehrer/Fahrzeug: keine „+ frei“-Felder (Termin ohne Fahrlehrer)
-  if(_calFzFilter||_calFcOffen)return false;
+  if(_calFzFilter||(!_fsAgg&&_calLehrerFilter)||_calFcOffen)return false; // W34: beim Blick auf Kollegen/Autos keine eigenen „+ frei“-Felder
   if(_calFilter!=="alle"&&s.art!==_calFilter)return false;
   return true;
 }
-function calFilterAktiv(){ return !!(_calFzFilter||_calNurFrei||_calFcOffen); }
+/* ===== W34 Fahrzeuge für alle (🗣 Serband 29.11.2026) =====
+   „Alle Buchungen müssen für alle Fahrlehrer sichtbar sein … In den Filtern der Kalender müssen alle Autos und alle Fahrlehrer zu sehen sein.“
+   Fremde Termine kommen NUR aus der Server-Funktion fs_fahrzeug_belegung (Zeit, Art, Auto, Fahrlehrer – nie ein Schüler) und werden
+   nur gezeichnet: nie in DB.lessons, nie gezählt, nie gespeichert, nie hochgeladen. Fehlt die Funktion oder ist man offline, bleibt alles wie bisher. */
+let _calLehrerFilter=null; // null = nur ich; sonst die ID eines Kollegen
+const _w34={uid:null,fz:null,fzT:0,koll:null,kollT:0,bel:{},lauf:{}};
+function _w34Norm(n){ return (window.KR&&KR.fahrzeugNorm)?KR.fahrzeugNorm(n):String(n==null?"":n).trim().toLowerCase().replace(/\s+/g," "); } // gleiche Schreibweise-Regel wie im Büro
+function _w34Aktiv(){ return !_fsAgg&&!!_authUser&&!!(_authProfile&&_authProfile.fahrschule_id); }
+function _w34Gebraucht(){ return _w34Aktiv()&&!_calNurFrei&&!!(_calFzFilter||_calLehrerFilter); }
+function _w34Konto(){ const u=_authUser&&_authUser.id||null; if(_w34.uid!==u){ _w34.uid=u; _w34.fz=null; _w34.koll=null; _w34.fzT=_w34.kollT=0; _w34.bel={}; _w34.lauf={}; _calLehrerFilter=null; } }
+function _w34Bereich(){
+  if(_calView==="tag")return [_calDate,_calDate];
+  if(_calView==="woche"){ const ws=isoWeekStart(_calDate); return [ws,addDays(ws,5)]; }
+  return isoMonthRange(_calDate);
+}
+// Alle aktiven Autos der Fahrschule + alle Kollegen (kurz zwischengespeichert; Fehler = still alte Liste behalten)
+async function _w34LadeListen(alter){
+  if(!_w34Aktiv())return false; _w34Konto();
+  const supa=getSupa(); if(!supa)return false;
+  const jetzt=Date.now(); let neu=false; const ttl=alter||300000;
+  if(!_w34.fz||jetzt-_w34.fzT>ttl){
+    _w34.fzT=jetzt-Math.max(0,ttl-60000); // bei Fehler in einer Minute erneut versuchen
+    try{ const r=await supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id",_authProfile.fahrschule_id).eq("aktiv",true);
+      if(r&&!r.error&&Array.isArray(r.data)){ _w34.fz=r.data.filter(f=>f&&f.name).map(f=>({id:f.id,name:String(f.name),typ:f.typ||null})).sort((a,b)=>a.name.localeCompare(b.name,"de")); _w34.fzT=Date.now(); neu=true; } }catch(e){}
+  }
+  if(!_w34.koll||jetzt-_w34.kollT>300000){
+    _w34.kollT=jetzt-240000;
+    try{ const r=await supa.rpc("fs_kollegen");
+      if(r&&!r.error&&Array.isArray(r.data)){ _w34.koll=r.data.filter(k=>k&&k.id&&k.id!==(_authUser&&_authUser.id)).map(k=>({id:k.id,name:String(k.name||"").split("@")[0].trim()||"Kollege"})).sort((a,b)=>a.name.localeCompare(b.name,"de")); _w34.kollT=Date.now(); neu=true; } }catch(e){}
+  }
+  return neu;
+}
+// Belegung für einen Zeitraum holen (höchstens 62 Tage); 60 s zwischenspeichern; Fehler/offline = null (still)
+async function _w34Hole(von,bis){
+  if(!_w34Aktiv())return null; _w34Konto();
+  const key=von+"|"+bis, c=_w34.bel[key];
+  if(c&&Date.now()-c.t<60000)return c.rows;
+  const supa=getSupa(); if(!supa||_w34.lauf[key])return c?c.rows:null;
+  _w34.lauf[key]=true; let rows=null;
+  try{
+    const r=await supa.rpc("fs_fahrzeug_belegung",{p_von:von,p_bis:bis});
+    // nur die erlaubten Felder übernehmen (nie Schülerdaten, selbst wenn der Server mehr schickte)
+    if(r&&!r.error&&Array.isArray(r.data)) rows=r.data.filter(x=>x&&x.datum&&x.von&&x.bis).map(x=>({id:String(x.id||""),datum:String(x.datum).slice(0,10),von:String(x.von).slice(0,5),bis:String(x.bis).slice(0,5),art:x.art||"fahrstunde",fahrzeug:x.fahrzeug||null,fahrlehrer_id:x.fahrlehrer_id||null,fahrlehrer_name:x.fahrlehrer_name||"",eigen:!!x.eigen}));
+  }catch(e){}
+  delete _w34.lauf[key];
+  if(rows===null){ _w34.bel[key]={t:Date.now()-30000,rows:c?c.rows:[],fehler:true}; return null; } // Fehler/offline: still leer, in 30 s neuer Versuch
+  _w34.bel[key]={t:Date.now(),rows,fehler:false};
+  return rows;
+}
+// Für den Kalender: laden und nur bei geänderten Daten neu zeichnen
+async function _w34LadeBelegung(){
+  if(!_w34Gebraucht())return;
+  const [von,bis]=_w34Bereich(), key=von+"|"+bis, alt=_w34.bel[key]?JSON.stringify(_w34.bel[key].rows):"[]";
+  const rows=await _w34Hole(von,bis);
+  _w34KopfNeu();
+  if(rows&&JSON.stringify(rows)!==alt&&_w34Gebraucht()&&_w34Bereich().join("|")===key&&$("#calBody"))routeKalenderRefresh();
+}
+function _w34Fehler(){ if(!_w34Gebraucht())return false; const [v,b]=_w34Bereich(), c=_w34.bel[v+"|"+b]; return !!(c&&c.fehler); }
+// Zeile unter dem Datum: wessen Termine man zusätzlich sieht (+ Zurücksetzen) und ggf. Hinweis „Belegung nicht ladbar“
+function _w34KopfHTML(){
+  if(!_w34Gebraucht())return "";
+  const k=_calLehrerFilter?((_w34.koll||[]).find(x=>x.id===_calLehrerFilter)||{name:"Kollege"}).name:"";
+  const teile=[k?firstName(k):"",_calFzFilter||""].filter(Boolean);
+  return `<div class="w34-info"><span>Zeigt zusätzlich: ${esc(teile.join(" · "))}</span><button type="button" id="w34Reset">× Zurücksetzen</button></div>${_w34Fehler()?'<div class="w34-warn" role="status">Belegung der Kollegen gerade nicht ladbar</div>':''}`;
+}
+function _w34KopfBind(){ const b=$("#w34Reset"); if(b)b.addEventListener("click",()=>{ _calFzFilter=null; _calLehrerFilter=null; routeKalender(); }); }
+function _w34KopfNeu(){ const k=$("#w34Kopf"); if(!k)return; const h=_w34KopfHTML(); if(k.innerHTML!==h){ k.innerHTML=h; _w34KopfBind(); } }
+function _w34Vorname(r){ const n=String(r.fahrlehrer_name||"").split("@")[0].trim(); return n?firstName(n):"Kollege"; }
+// Fremde Termine eines Tages für die Anzeige (nur gezeichnet, nie gespeichert oder gezählt)
+function _w34Fremde(iso){
+  if(!_w34Gebraucht())return [];
+  const [von,bis]=_w34Bereich(), c=_w34.bel[von+"|"+bis]; if(!c)return [];
+  const ich=_authUser&&_authUser.id;
+  return c.rows.filter(r=>r.datum===iso&&!r.eigen&&r.fahrlehrer_id!==ich&&!istNurBueroArt(r.art)
+    &&(!_calFzFilter||_w34Norm(r.fahrzeug)===_w34Norm(_calFzFilter))&&(!_calLehrerFilter||r.fahrlehrer_id===_calLehrerFilter)
+    &&(_calFilter==="alle"||r.art===_calFilter)&&!_calFcOffen).sort((a,b)=>hm2min(a.von)-hm2min(b.von));
+}
+function _w34Zeile(r){ // {haupt, fz, vn, info}
+  const vn=_w34Vorname(r), art=(CAL_ARTEN[r.art]||CAL_ARTEN.fahrstunde).lab;
+  return {vn, fz:r.fahrzeug||"", haupt:_calLehrerFilter?(r.fahrzeug||art):"belegt · "+(r.fahrzeug||art),
+    info:`${r.fahrzeug?r.fahrzeug+" · ":""}${r.von}–${r.bis} · ${_calLehrerFilter?vn:"belegt von "+vn}`};
+}
+function _w34ChipHTML(r){
+  const z=_w34Zeile(r);
+  return `<div class="cw-ev cw-fremd" data-fremd="${esc(z.info)}" role="note"><span class="cw-evt">${esc(r.von)}</span><span class="cw-evn">🔒 ${_calLehrerFilter?esc((CAL_ARTEN[r.art]||CAL_ARTEN.fahrstunde).lab):"belegt"}${z.fz?`<span class="cw-fz">${esc(z.fz)}</span>`:''}</span><span class="cw-fl">${esc(z.vn)}</span></div>`;
+}
+function calFilterAktiv(){ return !!(_calFzFilter||(!_fsAgg&&_calLehrerFilter)||_calNurFrei||_calFcOffen); }
 function openCalFilterSheet(){
-  const fzList=DB.workCfg.fahrzeuge||[];
-  const render=()=>`<div class="sheet-h">Filter</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">Zusätzlich zur Art-Auswahl oben.</p>
-    ${fzList.length?`<div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;margin:0 0 6px;">Fahrzeug</div>
+  // W34: alle aktiven Autos der Fahrschule (plus eigene Liste) und alle Kollegen; Einfachauswahl je Abschnitt
+  const fzNamen=()=>{ const n=[]; const k=new Set(); (_w34.fz||[]).concat(DB.workCfg.fahrzeuge||[]).forEach(f=>{ if(f&&f.name&&!k.has(_w34Norm(f.name))){ k.add(_w34Norm(f.name)); n.push(f.name); } }); return n; };
+  const kopf=t=>`<div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;margin:0 0 6px;">${t}</div>`;
+  const render=()=>{ const fzList=fzNamen(), koll=_w34.koll||[]; return `<div class="sheet-h">Filter</div>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">Zusätzlich zur Art-Auswahl oben.${(fzList.length||koll.length)&&_w34Aktiv()?' Fremde Termine erscheinen grau, ohne Schülernamen.':''}</p>
+    ${fzList.length?`${kopf("Fahrzeug")}
     <div class="es-actions" style="margin-bottom:14px;">
       <button class="es-act${!_calFzFilter?' primary':''}" data-fzf="">Alle Fahrzeuge</button>
-      ${fzList.map(fz=>`<button class="es-act${_calFzFilter===fz.name?' primary':''}" data-fzf="${esc(fz.name)}">${esc(fz.name)}</button>`).join("")}
+      ${fzList.map(n=>`<button class="es-act${_calFzFilter===n?' primary':''}" data-fzf="${esc(n)}">${esc(n)}</button>`).join("")}
+    </div>`:""}
+    ${koll.length?`${kopf("Fahrlehrer")}
+    <div class="es-actions" style="margin-bottom:14px;">
+      <button class="es-act${!_calLehrerFilter?' primary':''}" data-flf="">Nur ich</button>
+      ${koll.map(k=>`<button class="es-act${_calLehrerFilter===k.id?' primary':''}" data-flf="${esc(k.id)}">${esc(k.name)}</button>`).join("")}
     </div>`:""}
     <div class="es-actions">
       <button class="es-act${_calNurFrei?' primary':''}" id="cfNurFrei">${_calNurFrei?'✓ ':''}Nur freie Slots</button>
@@ -15046,15 +15179,18 @@ function openCalFilterSheet(){
     <div class="btn-row" style="margin-top:14px;">
       <button class="btn btn-ghost" id="cfReset" style="flex:0;padding:13px 16px;">Zurücksetzen</button>
       <button class="btn btn-primary" id="cfDone">Fertig</button>
-    </div>`;
+    </div>`; };
   const bind=()=>{
-    document.querySelectorAll("[data-fzf]").forEach(b=>b.addEventListener("click",()=>{ _calFzFilter=b.dataset.fzf||null; openSheet(render()); bind(); routeKalenderRefresh(); }));
-    $("#cfNurFrei").addEventListener("click",()=>{ _calNurFrei=!_calNurFrei; openSheet(render()); bind(); routeKalenderRefresh(); });
-    $("#cfFcOffen").addEventListener("click",()=>{ _calFcOffen=!_calFcOffen; openSheet(render()); bind(); routeKalenderRefresh(); });
-    $("#cfReset").addEventListener("click",()=>{ _calFzFilter=null; _calNurFrei=false; _calFcOffen=false; openSheet(render()); bind(); routeKalenderRefresh(); });
+    document.querySelectorAll("[data-fzf]").forEach(b=>b.addEventListener("click",()=>{ _calFzFilter=b.dataset.fzf||null; openSheet(render(),{neu:true}); bind(); routeKalenderRefresh(); _w34LadeBelegung(); }));
+    document.querySelectorAll("[data-flf]").forEach(b=>b.addEventListener("click",()=>{ _calLehrerFilter=b.dataset.flf||null; openSheet(render(),{neu:true}); bind(); routeKalenderRefresh(); _w34LadeBelegung(); }));
+    $("#cfNurFrei").addEventListener("click",()=>{ _calNurFrei=!_calNurFrei; openSheet(render(),{neu:true}); bind(); routeKalenderRefresh(); });
+    $("#cfFcOffen").addEventListener("click",()=>{ _calFcOffen=!_calFcOffen; openSheet(render(),{neu:true}); bind(); routeKalenderRefresh(); });
+    $("#cfReset").addEventListener("click",()=>{ _calFzFilter=null; _calLehrerFilter=null; _calNurFrei=false; _calFcOffen=false; openSheet(render(),{neu:true}); bind(); routeKalenderRefresh(); });
     $("#cfDone").addEventListener("click",()=>{ closeSheet(); routeKalender(); });
   };
   openSheet(render()); bind();
+  // Listen der Fahrschule nachladen; das Fenster nur neu zeichnen, wenn es noch offen ist. Fehler/offline: bleibt wie heute.
+  _w34LadeListen().then(neu=>{ if(neu&&$("#cfDone")&&$("#sheet")&&$("#sheet").classList.contains("open")){ openSheet(render(),{neu:true}); bind(); } }).catch(()=>{});
 }
 let _calZuletzt=null, _calSpringJetzt=false;
 function routeKalender(ansicht,datum){
@@ -15086,12 +15222,15 @@ function routeKalender(ansicht,datum){
       <div class="cal-title-wrap"><div class="cal-title" id="calTitle">${calTitle()}</div><div class="cal-kw" id="calKW">${calKW()}</div></div>
       <button class="cal-arrow" id="calNext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
     </div>
+    <div id="w34Kopf">${_fsAgg?'':_w34KopfHTML()}</div>
     <div id="calBody"${_fsKeineAuswahl()?' class="fs-leer"':''}>${_calView==="monat"?calMonthHTML():_calView==="woche"?calWeekHTML():calDayHTML()}</div>
     </div>
     ${_fsAgg&&!_fsKeineAuswahl()?`<button class="cal-fab" id="calFab" aria-label="Hinzufügen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`:''}`;
   view.innerHTML=html;
   bindCalControls();
   if(_fsAgg)_fsInjectFilterTiles();
+  else if(_w34Gebraucht())_w34LadeBelegung().catch(()=>{});
+  if(_w34Aktiv())_w34LadeListen().catch(()=>{}); // W34: Autoliste früh still laden (für die Auto-Wahl) // W34: fremde Belegung nur bei gewähltem Auto/Kollegen holen
   // K3 (GK23): Zur Jetzt-Linie nur beim Öffnen des Kalenders, beim Wechsel in die Tagesansicht und bei „Heute“.
   // Gleicher Tag neu gezeichnet (Abgleich, neue Buchung): Stelle halten. Mit ‹ › geblättert: oben (Datum und Pfeile sichtbar).
   const _calJetzt=_calView+"|"+_calDate;
@@ -15160,6 +15299,8 @@ function bindCalControls(){
   document.querySelectorAll("[data-freeslot]").forEach(s=>s.addEventListener("click",()=>{ const [date,von,bis,art]=s.dataset.freeslot.split("|"); openAssignSlotSheet(date,von,bis,art); }));
   // Termin antippen -> bearbeiten/verschieben/löschen (aber nicht direkt nach echtem Ziehen)
   document.querySelectorAll("[data-evedit]").forEach(b=>b.addEventListener("click",()=>{ if(_calDragHappened){_calDragHappened=false;return;} const [kind,id,sid]=b.dataset.evedit.split("|"); openEventSheet(kind,id,sid); }));
+  _w34KopfBind();
+  document.querySelectorAll("[data-fremd]").forEach(b=>b.addEventListener("click",()=>toast(b.dataset.fremd)));
   wireCalendarDrag();
   bindCalSwipe();
 }
@@ -15363,7 +15504,7 @@ function calMonthHTML(){
   const firstWd=wdOf(1); const leadEmpty=firstWd===6?0:firstWd; // Sonntag existiert in diesem Raster nicht
   let cells=""; for(let i=0;i<leadEmpty;i++)cells+=`<div class="cm-cell empty"></div>`;
   for(let day=1;day<=dim;day++){ const w=wdOf(day); if(w===6)continue; // Sonntag überspringen – findet eh nichts statt
-    const iso=dateISO(new Date(y,m,day)); const has=_calNurFrei?dayFreeSlots(iso).some(s=>slotMatchesFilter(s)):dayEvents(iso).some(e=>eventMatchesFilter(e,iso)); const isToday=iso===todayISO(); const hol=holidayName(iso);
+    const iso=dateISO(new Date(y,m,day)); const has=_calNurFrei?dayFreeSlots(iso).some(s=>slotMatchesFilter(s)):(dayEvents(iso).some(e=>eventMatchesFilter(e,iso))||_w34Fremde(iso).length>0); const isToday=iso===todayISO(); const hol=holidayName(iso);
     cells+=`<div class="cm-cell${isToday?' today':''}${hol?' holiday':''}" data-calday="${iso}"${hol?` title="${esc(hol)}"`:''}><span class="cm-num">${day}</span>${hol?'<span class="cm-hol"></span>':(has?'<span class="cm-dot"></span>':'')}</div>`; }
   return `<div class="cm-grid-h six">${["Mo","Di","Mi","Do","Fr","Sa"].map(w=>`<div>${w}</div>`).join("")}</div><div class="cm-grid six">${cells}</div>`; // Legende steht schon oben im Kalender – unten nicht doppelt
 }
@@ -15381,7 +15522,8 @@ function calWeekHTML(){
 // Kombinierte Zeilenliste für einen Tag in der Wochenansicht: Standard-Slots (frei→vergeben-Button, belegt→Chip) + Termine außerhalb des Rasters
 function weekDayRowsHTML(iso){
   const slots=daySlots(iso).filter(s=>slotMatchesFilter(s)); const evs=dayEvents(iso).filter(e=>eventMatchesFilter(e,iso));
-  if(!slots.length&&!evs.length)return `<div class="cw-empty">–</div>`;
+  const fremd=_w34Fremde(iso);
+  if(!slots.length&&!evs.length&&!fremd.length)return `<div class="cw-empty">–</div>`;
   const used=new Set();
   // "+ frei" nur, wenn der Slot wirklich frei ist: nicht an Feiertagen und nicht, wenn ein (durch den Filter
   // ausgeblendeter) Termin wie Theorie oder Urlaub ihn belegt - gleiche Regel wie die Tagesansicht (dayFreeSlots).
@@ -15401,6 +15543,7 @@ function weekDayRowsHTML(iso){
   });
   // Events außerhalb des Rasters ebenfalls nach Zeit einsortieren
   evs.forEach(e=>{ if(!used.has(e)) items.push({t:hm2min(e.von),html:calEventChip(e,iso)}); });
+  fremd.forEach(r=>items.push({t:hm2min(r.von),html:_w34ChipHTML(r)})); // W34: graue Blöcke fremder Termine (nur Anzeige)
   items.sort((a,b)=>a.t-b.t);
   if(!items.length)return `<div class="cw-empty">–</div>`;
   return items.map(i=>i.html).join("");
@@ -15463,6 +15606,7 @@ function calDayHTML(){
   const items=[];
   evs.forEach(e=>items.push({type:"ev",von:hm2min(e.von),bis:hm2min(e.bis),e}));
   free.forEach(s=>items.push({type:"free",von:hm2min(s.von),bis:hm2min(s.bis),s}));
+  _w34Fremde(iso).forEach(r=>items.push({type:"fremd",von:hm2min(r.von),bis:Math.max(hm2min(r.bis),hm2min(r.von)+15),r})); // W34: nur Anzeige
   // Zeitachse aus Konfiguration (individuell einstellbar)
   const ax=DB.workCfg.axis||{von:"08:00",bis:"24:00"};
   const startH=Math.floor(hm2min(ax.von)/60); let endH=Math.ceil(hm2min(ax.bis)/60); if(endH<=startH)endH=startH+1;
@@ -15477,7 +15621,7 @@ function calDayHTML(){
   let blocks="";
   items.sort((a,b)=>a.von-b.von);
   // P1.4b (W25): überlappende Termine nebeneinander (Spalten); ganze Blocktage (Urlaub) bleiben volle Breite dahinter
-  const spIds=new Map(); items.forEach((it,i)=>{ if(it.type==="ev"&&it.e.art!=="block")spIds.set("i"+i,it); });
+  const spIds=new Map(); items.forEach((it,i)=>{ if((it.type==="ev"&&it.e.art!=="block")||it.type==="fremd")spIds.set("i"+i,it); });
   const lay=!_kfDa()?new Map():KR.spaltenLayout([...spIds.entries()].map(([k,it])=>({id:k,von:min2hm(it.von),bis:min2hm(it.bis)})));
   const kfIds=_kfIdsAmTag(iso);
   // Gesamtprüfung (W18 × W25): viele Fahrlehrer gleichzeitig → jede Spalte mindestens CT_SPALTE_MIN breit, Zeitachse seitlich wischbar
@@ -15500,6 +15644,8 @@ function calDayHTML(){
       const sehrSchmal=sp&&sp.spalten>=3; // ab 3 Spalten: nur Zeit und Vorname, die Art-Zeile entfällt
       const dispNameDay=(e.art==="theorie"&&e.lektion)?esc("Lektion "+e.lektion):esc(sehrSchmal?firstName(e.name):e.name);
       blocks+=`<div class="ct-ev${off?' off':''}${examSoon?' exam-soon':''}${kfKl}${sp&&sp.spalten>1?' ct-schmal':''}${sehrSchmal?' ct-sehr-schmal':''}${e.art==='block'?' ct-blockhinten':''}" style="top:${top}px;height:${h}px;${spStil}border-left-color:${c.col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"><div class="${tKl}">${kfZ}${min2hm(it.von)}${flTxt}</div><div class="ct-ev-n">${dispNameDay}${sf}</div><div class="ct-ev-a">${c.lab}${stat}</div></div>`;
+    } else if(it.type==="fremd"){ const z=_w34Zeile(it.r);
+      blocks+=`<div class="ct-ev ct-fremd${sp&&sp.spalten>1?' ct-schmal':''}${sp&&sp.spalten>=3?' ct-sehr-schmal':''}" style="top:${top}px;height:${h}px;${spStil}" data-fremd="${esc(z.info)}" role="note"><div class="ct-ev-t">${esc(it.r.von)}–${esc(it.r.bis)}</div><div class="ct-ev-n">🔒 ${esc(z.haupt)}</div><div class="ct-ev-a">${esc(z.vn)}</div></div>`;
     } else if(it.type==="free"){ const s=it.s; const c=CAL_ARTEN[s.art]||CAL_ARTEN.fahrstunde;
       blocks+=`<button class="ct-free" style="top:${top}px;height:${h}px" data-freeslot="${esc(iso)}|${esc(s.von)}|${esc(s.bis)}|${esc(s.art)}"><span>${min2hm(it.von)} · frei</span><span class="ct-free-p">+ vergeben</span></button>`;
     } else { const c=CAL_ARTEN.theorie;
@@ -15509,7 +15655,7 @@ function calDayHTML(){
   const cnt=countRange(iso,iso);
   const doneUE=dayUE(iso,true), planUE=dayUE(iso,false);
   const hol=holidayName(iso);
-  return `${hol?`<div class="cd-holiday">🎌 ${esc(hol)} · Feiertag in Hessen</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
+  return `${hol?`<div class="cd-holiday">🎌 ${esc(hol)} · Feiertag in Hessen</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
     ${quer?`<div class="ct-quer-hinweis">${maxSp} Termine gleichzeitig – seitlich wischen ↔</div><div class="ct-quer">`:''}<div class="ct-wrap" style="height:${totalH}px${quer?`;min-width:${52+maxSp*CT_SPALTE_MIN}px`:''}">${quer?'<div class="ct-zeitspalte"></div>':''}${hourLines}${nowLine}<div class="ct-events">${blocks}</div></div>${quer?'</div>':''}`;
 }
 // UE eines Tages (done=nur absolvierte)
@@ -18348,6 +18494,7 @@ function routeDashboard(){
     routeFahrschuleDashboard(); return;
   }
   ensureDB();
+  try{ if(_w34Aktiv())_w34LadeListen().catch(()=>{}); }catch(e){} // W34: Autoliste früh still laden
   $("#tbTitle").textContent="Heute"; setFab("termin"); view.scrollTop=0;
   const heute=todayISO();
   const e=nextLessonEvents(1)[0]||null;

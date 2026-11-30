@@ -191,10 +191,16 @@ jobs:
         run: |
           NODE_PATH=$(npm root -g) node scripts/pruefungsfenster-app-test.mjs
           NODE_PATH=$(npm root -g) node scripts/pruefungstage-buero-test.mjs
+      - name: "W34 Autos für alle: App-Kalender (fremde Termine ohne Schülerdaten), Büro-Fahrzeuge/Links, Buchungslink je Auto (Server-Funktion mit Attrappe)"
+        run: |
+          NODE_PATH=$(npm root -g) node scripts/w34-app-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/w34-buero-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/w34-buchung-test.mjs
       - name: "W18 Live-Probe als Trockenlauf in PGlite (Rücknahme, Trennung, Migration Rolle im WITH CHECK)"
         run: |
           npm i --silent --no-save --prefix /tmp/w18-pg @electric-sql/pglite@0.2.17
           NODE_PATH=/tmp/w18-pg/node_modules node scripts/w18-probe-sql-test.mjs
+          NODE_PATH=/tmp/w18-pg/node_modules node scripts/w34-sql-test.mjs
       - name: "W20 anon-Rechte + Büro an mehreren PCs: Migrationen, Rückwege, Live-Probe als Trockenlauf in PGlite"
         run: |
           NODE_PATH=/tmp/w18-pg/node_modules node scripts/w20-sql-test.mjs
