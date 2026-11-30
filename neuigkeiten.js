@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.30.5", datum: "2026-11-30", kurz: "Büro und App: der Wechsel ist jetzt ein sichtbarer Knopf.",
+    punkte: ["Büro-Seite: Leitung und Betreiber sehen oben immer den Knopf „Zur Fahrlehrer-Ansicht“ (bei reiner Leitung „Zur Fahrschul-Ansicht“). Am Handy steht er gleich unter dem Menü.",
+             "Ein Tipp wechselt sofort. Danach startet dieses Gerät in der App, du wirst nicht mehr zur Büro-Seite zurückgeschickt.",
+             "App: Auf „Heute“ steht oben der Knopf „Zur Büro-Seite“. Vorher werden deine Daten gesichert.",
+             "Das Büro arbeitet weiter nur auf der Büro-Seite."] },
   { version: "2026.11.30.4", datum: "2026-11-30", kurz: "Neu: Übungsstrecken per GPS aufnehmen und teilen.",
     punkte: ["Unten gibt es den neuen Reiter „Strecken“. Dort nimmst du eine Strecke beim Fahren auf. Mit „Hier merken“ merkst du dir eine Stelle, das Schild wählst du später im Stand.",
              "Jede Strecke bekommt einen Namen und einen Zweck, z. B. Grundfahraufgaben oder Fahrstreifenwechsel.",

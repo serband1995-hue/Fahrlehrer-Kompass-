@@ -20,6 +20,10 @@
 //       sieht es nur einen Hinweis mit Knopf „Büro-Seite öffnen“, nie die Gesamtansicht (R27)
 //       Teil 2 (25.11.2026): Büro nur noch auf der Büro-Seite (R20), dort kein Weg in die App; Leitung und Super-Admin
 //       wählen die Startseite auf der Büro-Seite unter Einstellungen › Darstellung & Start (R23)
+//  (10) W37 (🗣 Serband 30.11.2026: „Das ist versteckt … muss bitte sofort sichtbar sein“): Büro-Seite zeigt Super-Admin, Leitung und
+//       Leitung fährt selbst immer den Knopf „Zur Fahrlehrer-/Fahrschul-Ansicht“ (360/412 hoch, quer, PC), das Büro (mit und ohne
+//       Verwalten-Recht der PIN-Person) nie; ein Tipp merkt die Startseite des Geräts und wechselt; die App schickt nicht zurück,
+//       auch nicht nach Ablauf der Schleifen-Sperre; App „Heute“ zeigt „Zur Büro-Seite“ (R37)
 // Die App läuft lokal mit einer Attrappe statt Datenbank (kein Netz, erfundene Namen „Muster“).
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs        (auch in der GitHub-Prüfung)
 // Gegenprobe: ROLLEN_SEITE=/tmp/alt/index.html … (alter Stand muss bei „Leitung fährt selbst“ durchfallen)
@@ -186,6 +190,25 @@ for (const R of ROLLEN) {
       const st = document.getElementById("saStreifen"); if (st && !st.hidden) f.push("Streifen oben sichtbar");
       return f;
     }));
+    // W37: auf „Heute“ der eigenen Ansicht oben der Knopf „Zur Büro-Seite“, genau bei denen, die auch die Büro-Seite haben
+    if (!R.zumBuero) {
+      const hbSoll = !!(R.wahl && R.wahl.includes("buero") && R.wahl.includes("eigen"));
+      await pruefe("R37", `${P} „Heute“: Knopf „Zur Büro-Seite“ ${hbSoll ? "sichtbar" : "nicht da"}`, () => page.evaluate((soll) => {
+        if (_fsAgg) return soll ? "Gesamtansicht statt Heute" : null;
+        routeDashboard();
+        const b = document.getElementById("h2Buero");
+        const r = b && b.getBoundingClientRect();
+        const da = !!(r && r.height > 0);
+        if (!soll) return da ? "Knopf sichtbar" : null;
+        if (!da) return "Knopf fehlt";
+        const f = [];
+        if (r.height < 43.5) f.push("nur " + Math.round(r.height) + " px hoch");
+        if (r.left < 0 || r.right > innerWidth + 0.5) f.push("ragt über den Rand");
+        if (r.top > innerHeight) f.push("erst nach Scrollen sichtbar");
+        if (!/Zur Büro-Seite/.test(b.textContent)) f.push("Text: " + b.textContent);
+        return f;
+      }, hbSoll));
+    }
     // W16: Startseite in den Einstellungen (in der Gesamtansicht über „Einstellungen“ im Menü)
     const startseite = () => page.evaluate(async () => {
       if (_fsAgg) {
@@ -708,6 +731,41 @@ for (const R of ROLLEN) {
   await ctx.close();
 }
 
+// R37 (W37): Wechsel hin und zurück ohne Schleife
+{
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
+  const page = await ctx.newPage();
+  const jsFehler = [];
+  page.on("pageerror", (e) => { if (!aufBuero(page.url())) jsFehler.push(e.message); });
+  page.on("dialog", (d) => d.dismiss().catch(() => {}));
+  await page.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
+  const neu = async () => { await page.goto(basis + "index.html", { waitUntil: "load", timeout: 20000 }); await warte(page, 600); };
+  const SA = { rolle: "super_admin" };
+  // a) Von der Büro-Seite per Knopf gekommen (Startseite jetzt „eigen“), die Schleifen-Sperre ist schon abgelaufen (Neuladen nach 30 s)
+  await neu();
+  await page.evaluate(() => { localStorage.setItem("kompass-startseite", JSON.stringify({ "u-ich": "eigen" }));
+    sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "app", t: Date.now() - 30000 }));
+    sessionStorage.setItem("kompass-start-hinweis", JSON.stringify({ t: Date.now(), text: "Startseite auf diesem Gerät: Fahrlehrer-Ansicht." })); });
+  let u = await starteApp(page, SA, { behalte: true });
+  await warte(page, 900);
+  await pruefe("R37", "[Super-Admin, per Knopf von der Büro-Seite] bleibt in der App, auch nach Ablauf der Schleifen-Sperre", async () => (aufBuero(u) || aufBuero(page.url()) ? "wieder zur Büro-Seite" : (await page.evaluate(() => !_fsAgg)) ? null : "nicht die Fahrlehrer-Ansicht"));
+  await pruefe("R37", "[Super-Admin] Hinweis „Startseite auf diesem Gerät: Fahrlehrer-Ansicht“ erscheint einmal", () => page.evaluate(() => {
+    const t = document.getElementById("toast").textContent; const rest = sessionStorage.getItem("kompass-start-hinweis");
+    return /Startseite auf diesem Gerät: Fahrlehrer-Ansicht/.test(t) && !rest ? null : "Toast: " + t + " · Merker: " + rest; }));
+  // b) Zurück zur Büro-Seite mit einem Tipp auf „Heute“: erst gesichert, dann buero.html; die Startseite des Geräts bleibt die App
+  await page.evaluate(() => { _navStack.length = 0; routeDashboard(); });
+  await page.click("#h2Buero", { timeout: 4000 }).catch(() => {});
+  const weg = await page.waitForURL(/buero\.html/, { timeout: 12000 }).then(() => true).catch(() => false);
+  const st = await page.evaluate(() => ({ ks: JSON.parse(localStorage.getItem("kompass-startseite") || "{}")["u-ich"], w: JSON.parse(sessionStorage.getItem("kompass-weiterleitung") || "null") })).catch(() => ({}));
+  await pruefe("R37", "[Super-Admin] „Zur Büro-Seite“ → Büro-Seite, Startseite bleibt „eigen“", () => (weg && st.ks === "eigen" && st.w && st.w.nach === "buero" ? null : `weg: ${weg}, ${JSON.stringify(st)}`));
+  // c) Ein Fahrlehrer bekommt den Hinweis-Merker nie zu sehen und hat keinen Knopf (KS_START.appZiel)
+  await neu();
+  const z = await page.evaluate(() => ["fahrlehrer", "buero", "fahrschule_admin", "super_admin"].map((r) => KS_START.appZiel({ id: "x", rolle: r, aktiv: true, fahrschule_id: "f", faehrt_selbst: false })));
+  await pruefe("R37", "appZiel: Fahrlehrer –, Büro –, Leitung Fahrschul-Ansicht, Super-Admin Fahrlehrer-Ansicht", () => (z.join() === ",,gesamt,eigen" ? null : JSON.stringify(z)));
+  await pruefe("R5", "[R37] keine JS-Fehler", () => jsFehler);
+  await ctx.close();
+}
+
 // R13 (K8): Büro-Seite je Rolle. Büro, Leitung und Super-Admin sehen „Zahlung ausstehend“ bei den Schülern, ein Fahrlehrer kommt nicht hinein.
 {
   const { bauDaten } = require("../buero-vorfuehrung.js");
@@ -719,9 +777,12 @@ for (const R of ROLLEN) {
   await new Promise((ok) => bServer.listen(0, "127.0.0.1", ok));
   const bBasis = `http://127.0.0.1:${bServer.address().port}/`;
   // W16: wahl = Startseiten unter Einstellungen › Darstellung & Start; Fahrlehrer werden gleich zur App geschickt, außer die App hat sie eben erst hergeschickt (schleife)
-  const BUERO_ROLLEN = [{ n: "Büro", id: "bu-1", knoepfe: true, wahl: [] }, { n: "Leitung", id: "ad-1", knoepfe: true, wahl: ["gesamt", "buero"] }, { n: "Super-Admin", id: "sa-1", knoepfe: true, wahl: ["eigen", "gesamt", "buero"] },
+  // W37: zurApp = Text des Knopfs „Zur …-Ansicht“ (leer = kein Knopf); person = PIN-Person des Büros (mit/ohne Verwalten-Recht)
+  const BUERO_ROLLEN = [{ n: "Büro", id: "bu-1", knoepfe: true, wahl: [], zurApp: "" }, { n: "Büro, PIN-Person mit Verwalten-Recht", id: "bu-1", knoepfe: true, wahl: [], zurApp: "", person: ["Mia Muster", "5917"], nurKnopf: true },
+    { n: "Leitung", id: "ad-1", knoepfe: true, wahl: ["gesamt", "buero"], zurApp: "Zur Fahrschul-Ansicht" }, { n: "Super-Admin", id: "sa-1", knoepfe: true, wahl: ["eigen", "gesamt", "buero"], zurApp: "Zur Fahrlehrer-Ansicht" },
+    { n: "Leitung fährt selbst", id: "ad-2", knoepfe: true, wahl: ["eigen", "gesamt", "buero"], zurApp: "Zur Fahrlehrer-Ansicht", nurKnopf: true },
     { n: "Fahrlehrer", id: "fl-x", knoepfe: false }, { n: "Fahrlehrer ohne App", id: "fl-4", knoepfe: false }, { n: "Fahrlehrer, eben von der App geschickt", id: "fl-x", knoepfe: false, schleife: true }];
-  for (const B of BUERO_ROLLEN) {
+  async function oeffne(B) {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
     const page = await ctx.newPage();
     const konsole = [];
@@ -736,9 +797,19 @@ for (const R of ROLLEN) {
       d.tabellen.fahrschule_pakete.push({ id: "p-rolle", fahrschule_id: d.tabellen.fahrschulen[0].id, name: "Rollen-Paket", reihenfolge: 9, aktiv: true, klasse: "B", posten: [{ art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent_fest: 30000 }] });
       d.tabellen.schueler_pakete = [];
       if (schleife) try { sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "buero", t: Date.now() })); } catch (e) {}
+      d.tabellen.profiles.push({ id: "ad-2", name: "Leitung Fährt Muster", email: "ad-2@example.org", rolle: "fahrschule_admin", faehrt_selbst: true, fahrschule_id: d.tabellen.fahrschulen[0].id, aktiv: true, agb_akzeptiert_version: "1.0" });
     }, [daten, { user: { id: B.id, email: B.id + "@example.org" } }, !!B.schleife]);
     await page.goto(bBasis + "buero.html#schueler");
     await warte(page, 700);
+    return { ctx, page, konsole };
+  }
+  async function pinWahl(page, B) {
+    const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1200 }).catch(() => null);
+    const [pName, pPin] = B.person || ["Paula Muster", "7352"];
+    if (frage) { await page.click(`#werListe button:has-text("${pName}")`); await page.keyboard.type(pPin, { delay: 20 }); await warte(page, 500); }
+  }
+  for (const B of BUERO_ROLLEN) {
+    const { ctx, page, konsole } = await oeffne(B);
     if (!B.knoepfe) {
       const weg = await page.waitForURL(/index\.html/, { timeout: 4000 }).then(() => true).catch(() => false);
       if (B.schleife) await pruefe("R13", `[${B.n}] Büro-Seite: keine Schleife, Hinweis „Nur für das Büro“ bleibt`, async () => (weg ? "wieder zur App geschickt" : /Nur für das Büro/.test(await page.textContent("#hinweisTitel").catch(() => "")) ? null : "kein Hinweis"));
@@ -746,8 +817,26 @@ for (const R of ROLLEN) {
       await ctx.close();
       continue;
     }
-    const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1200 }).catch(() => null);
-    if (frage) { await page.click('#werListe button:has-text("Paula Muster")'); await page.keyboard.type("7352", { delay: 20 }); await warte(page, 500); }
+    await pinWahl(page, B);
+    // W37: Knopf „Zur Fahrlehrer-Ansicht“ ohne Menü sichtbar, am PC und am Handy (360/412 hoch, quer)
+    const knopfMass = () => page.evaluate(() => { const b = document.getElementById("zurApp"); const r = b && b.getBoundingClientRect();
+      return r && r.height > 0 && getComputedStyle(b).display !== "none" ? { h: r.height, l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, vh: innerHeight, text: b.textContent.trim() } : null; });
+    for (const [gw, gh] of [[1366, 860], [360, 740], [412, 915], [740, 360]]) {
+      await page.setViewportSize({ width: gw, height: gh }); await warte(page, 200);
+      const m = await knopfMass();
+      await pruefe("R37", `[${B.n} ${gw}×${gh}] Büro-Seite: Knopf zur App ${B.zurApp ? "„" + B.zurApp + "“ sofort sichtbar" : "nicht da"}`, () => {
+        if (!B.zurApp) return m ? "Knopf sichtbar: " + m.text : null;
+        if (!m) return "Knopf fehlt";
+        const f = [];
+        if (m.text !== B.zurApp) f.push("Text: " + m.text);
+        if (m.h < 43.5) f.push("nur " + Math.round(m.h) + " px hoch");
+        if (m.l < 0 || m.r > m.w + 0.5) f.push("ragt über den Rand");
+        if (m.b > m.vh) f.push("erst nach Scrollen sichtbar");
+        return f;
+      });
+    }
+    await page.setViewportSize({ width: 1366, height: 860 }); await warte(page, 200);
+    if (B.nurKnopf) { await pruefe("R5", `[${B.n}] Büro-Seite (W37) keine JS-Fehler`, () => konsole); await ctx.close(); continue; }
     const r = await page.evaluate(() => ({ sperre: document.querySelectorAll("[data-zsperre]").length, bezahlt: document.querySelectorAll("[data-zbezahlt]").length, pill: document.querySelectorAll("[data-zahlungpill]").length, app: !!document.getElementById("app") && !document.getElementById("app").hidden }));
     if (B.knoepfe) await pruefe("R31", `[${B.n}] Büro-Seite: Menüpunkt „Strecken“ öffnet die Liste`, async () => {
       const a = await page.evaluate(async () => { const l = document.querySelector('#nav a[href="#strecken"]'); if (!l) return "kein Menüpunkt"; location.hash = "#strecken"; await new Promise((r) => setTimeout(r, 900));
@@ -790,12 +879,12 @@ for (const R of ROLLEN) {
       const st = await page.evaluate(() => {
         const sichtbar = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
         const k = [...document.querySelectorAll("[data-ks-start]")].filter(sichtbar);
-        return { appLinks: [...new Set(document.querySelectorAll('#app a[href="index.html"], #app a[href="./index.html"], #zurApp, #startWahl'))].filter(sichtbar).length,
+        return { appLinks: [...new Set(document.querySelectorAll('#app a[href="index.html"], #app a[href="./index.html"], #startWahl'))].filter(sichtbar).length,
           werte: k.map((b) => b.dataset.ksStart), an: k.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.ksStart),
           minH: k.length ? Math.min(...k.map((b) => b.getBoundingClientRect().height)) : 0 };
       });
       const linkSoll = !B.wahl.length && !NUR_BUERO ? 1 : 0; // nur das Büro, und nur solange der Schalter aus ist
-      await pruefe("R23", `[${B.n}] Büro-Seite: ${B.wahl.length ? "Startseite " + B.wahl.join(" / ") + " unter Einstellungen › Darstellung & Start, kein Link zur App" : linkSoll ? "keine Startseiten-Wahl, Link zur App wie bisher" : "keine Startseiten-Wahl, kein Weg in die App"}`, () => {
+      await pruefe("R23", `[${B.n}] Büro-Seite: ${B.wahl.length ? "Startseite " + B.wahl.join(" / ") + " unter Einstellungen › Darstellung & Start, kein weiterer Link zur App (Knopf: R37)" : linkSoll ? "keine Startseiten-Wahl, Link zur App wie bisher" : "keine Startseiten-Wahl, kein Weg in die App"}`, () => {
         const f = [];
         if (st.appLinks !== linkSoll) f.push(st.appLinks + " Link(s) zur App in der Seite statt " + linkSoll);
         if (st.werte.join() !== B.wahl.join()) f.push("Wahl: " + (st.werte.join(" / ") || "keine"));
@@ -810,6 +899,28 @@ for (const R of ROLLEN) {
         await pruefe("R23", `[${B.n}] Einstellungen: „${B.wahl[0]}“ antippen → zur App, gemerkt`, () => (weg && gemerkt === B.wahl[0] ? null : `zur App: ${weg}, gemerkt: ${gemerkt}`));
       }
     }
+    await ctx.close();
+  }
+  // W37: Tipp auf „Zur …-Ansicht“ (je Rolle mit Knopf; die Startseite war vorher „Büro-Seite“)
+  for (const B of BUERO_ROLLEN.filter((x) => x.zurApp)) {
+    const { ctx, page, konsole } = await oeffne(B);
+    await pinWahl(page, B);
+    await page.evaluate((id) => { const m = JSON.parse(localStorage.getItem("kompass-startseite") || "{}"); m[id] = "buero"; localStorage.setItem("kompass-startseite", JSON.stringify(m)); }, B.id);
+    if (!B.nurKnopf) { // offenes Fenster mit Eingabe: nicht wechseln, Hinweis
+      const blieb = await page.evaluate(async () => { schuelerDialog(null); await new Promise((r) => setTimeout(r, 150)); const d = [...document.querySelectorAll("dialog[open]")].pop();
+        d.dataset.geaendert = "1";
+        document.getElementById("zurApp").click(); await new Promise((r) => setTimeout(r, 400));
+        const t = document.getElementById("toast").textContent;
+        const r = /buero\.html/.test(location.pathname) && /Erst das offene Fenster/.test(t) ? null : "Pfad " + location.pathname + " · " + t;
+        delete d.dataset.geaendert; d.close(); return r; }).catch((e) => "Seite gewechselt: " + e.message);
+      await pruefe("R37", `[${B.n}] offenes Fenster mit Eingabe: kein Wechsel, Hinweis`, () => blieb);
+      await warte(page, 300);
+    }
+    await page.click("#zurApp", { timeout: 4000 }).catch(() => {});
+    const weg = await page.waitForURL(/index\.html/, { timeout: 5000 }).then(() => true).catch(() => false);
+    const st = await page.evaluate((id) => ({ ks: JSON.parse(localStorage.getItem("kompass-startseite") || "{}")[id], w: JSON.parse(sessionStorage.getItem("kompass-weiterleitung") || "null"), h: JSON.parse(sessionStorage.getItem("kompass-start-hinweis") || "null") }), B.id).catch(() => ({}));
+    const zielSoll = B.zurApp === "Zur Fahrschul-Ansicht" ? "gesamt" : "eigen";
+    await pruefe("R37", `[${B.n}] Tipp → App, Startseite „${zielSoll}“ gemerkt, Hinweis für die App`, () => (weg && st.ks === zielSoll && st.w && st.w.nach === "app" && st.h && /Startseite auf diesem Gerät/.test(st.h.text) ? null : `weg: ${weg}, ${JSON.stringify(st)}`));
     await ctx.close();
   }
   bServer.close();

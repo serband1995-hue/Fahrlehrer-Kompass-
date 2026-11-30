@@ -5665,6 +5665,27 @@ function zeigeRollenStreifen() {
   el.hidden = false;
   document.body.classList.add("mit-streifen");
 }
+// W37 (🗣 Serband 30.11.2026): Knopf „Zur Fahrlehrer-Ansicht“ (bzw. „Zur Fahrschul-Ansicht“) immer sichtbar für alle mit App-Ansicht.
+// Ein Tipp merkt die Startseite dieses Geräts mit, damit die App nicht gleich (oder nach dem Neuladen) hierher zurückschickt.
+function zeigeZurApp() {
+  const b = $("zurApp");
+  if (!b) return;
+  const ziel = window.KS_START && S.profil ? KS_START.appZiel(S.profil) : null;
+  b.hidden = !ziel;
+  if (!ziel) return;
+  $("zurAppText").textContent = "Zur " + KS_START.appTitel(ziel);
+  b.title = "Wechselt in die Kompass-App. Danach startet dieses Gerät dort.";
+}
+$("zurApp").addEventListener("click", () => {
+  const b = $("zurApp");
+  if (b.getAttribute("aria-busy") === "true") return; // Doppeltipp
+  if (hatEingaben()) { toast("Erst das offene Fenster speichern oder schließen, dann wechseln."); return; }
+  if (!window.KS_START || !S.profil || !KS_START.appZiel(S.profil)) return;
+  b.setAttribute("aria-busy", "true");
+  $("zurAppText").textContent = "Wechsle …";
+  verwirfGeparkt(); // geparkte Fenster ohne Eingaben (sonst fragt der Browser beim Verlassen)
+  if (!KS_START.zurApp(S.profil)) { b.removeAttribute("aria-busy"); zeigeZurApp(); }
+});
 function zeigeHinweis(titel, text, knoepfe) {
   $("hinweisTitel").textContent = titel;
   $("hinweisText").textContent = text;
@@ -5736,6 +5757,7 @@ async function starte(user) {
   $("nutzerName").textContent = profil.name || user.email; $("nutzerName").title = $("nutzerName").textContent;
   $("nutzerRolle").textContent = ROLLEN_ANZEIGE[profil.rolle] || "";
   zeigeWerAnzeige();
+  zeigeZurApp();
   zeigeNur("app");
   zeichne();
   starteWer();
