@@ -137,7 +137,8 @@ pruefe("B2 grüner Knopf „Strecke aufnehmen“ sichtbar (≥ 44 px)", await pa
 await page.click("#fab"); await page.waitForTimeout(500);
 pruefe("B3 Aufnahme-Vollbild offen, Reiterleiste verdeckt", await page.evaluate(() => STR.offen() && !!document.getElementById("saMerken")));
 const roh = DEMO.rohLinie(0);
-const fahre = async (von, bis, genau) => { for (let i = von; i < bis; i++) { await ctx.setGeolocation({ latitude: roh[i][0], longitude: roh[i][1], accuracy: genau }); await page.waitForTimeout(25); } };
+// 12 m je 0,19 s ≈ 63 m/s: unter der Sprung-Grenze (70 m/s), auch wenn der Browser unter Last Punkte bündelt
+const fahre = async (von, bis, genau) => { for (let i = von; i < bis; i++) { await ctx.setGeolocation({ latitude: roh[i][0], longitude: roh[i][1], accuracy: genau }); await page.waitForTimeout(190); } };
 await fahre(0, 6, 80); // ungenau: alles verwerfen
 pruefe("B4 ungenaue Punkte (80 m) verworfen", await page.evaluate(() => STR._a.punkte.length === 0));
 await fahre(6, 140, 6);

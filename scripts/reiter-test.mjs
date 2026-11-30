@@ -39,8 +39,8 @@ async function pruefe(id, text, fn) {
   console.log(`FEHLER  ${id} ${text}: ${Array.isArray(r) ? r.join(" · ") : r}`);
 }
 
-const REITER = ["heute", "kalender", "schueler", "pruefungen", "mehr"];
-const BESCHRIFTUNG = { heute: "Heute", kalender: "Kalender", schueler: "Schüler", pruefungen: "Prüfungen", mehr: "Mehr" };
+const REITER = ["heute", "kalender", "schueler", "pruefungen", "strecken", "mehr"]; // W35 (🗣 30.11.2026): Strecken als eigener Reiter
+const BESCHRIFTUNG = { heute: "Heute", kalender: "Kalender", schueler: "Schüler", pruefungen: "Prüfungen", strecken: "Strecken", mehr: "Mehr" };
 const VERBOTEN = ["dash", "new", "home", "kalender", "pruef"];
 
 async function neueSeite(width, height) {
@@ -97,12 +97,12 @@ const sheetZustand = (page) => page.evaluate(() => {
 const { ctx, page, jsFehler } = await neueSeite(412, 915);
 
 // A. Reiterleiste
-await pruefe("A1", "genau 5 Reiter in der Reihenfolge heute, kalender, schueler, pruefungen, mehr", async () => {
+await pruefe("A1", "genau 6 Reiter in der Reihenfolge heute, kalender, schueler, pruefungen, strecken, mehr", async () => {
   const tabs = await page.evaluate(() => [...document.querySelectorAll("#tabbar .tab-i")].map((b) => b.dataset.tab));
   if (tabs.join() !== REITER.join()) return `gefunden: [${tabs.join(", ")}]`;
 });
 
-await pruefe("A2", "Beschriftungen Heute, Kalender, Schüler, Prüfungen, Mehr", async () => {
+await pruefe("A2", "Beschriftungen Heute, Kalender, Schüler, Prüfungen, Strecken, Mehr", async () => {
   const b = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#tabbar .tab-i")].map((x) => [x.dataset.tab, (x.innerText || x.textContent).replace(/\s+/g, " ").trim()])));
   return REITER.filter((t) => b[t] !== BESCHRIFTUNG[t]).map((t) => `${t}: „${b[t] ?? "fehlt"}“ statt „${BESCHRIFTUNG[t]}“`);
 });
@@ -135,7 +135,7 @@ await pruefe("A4", "aktiver Reiter passt zur Seite (genau einer)", async () => {
   const faelle = [
     ["routeDashboard()", "heute"], ["routeKalender()", "kalender"], ["routeHome()", "schueler"], ["routeDetail('t1')", "schueler"],
     ["routePlan('t1')", "schueler"], ["formView(null)", "schueler"], ["routePruefungen()", "pruefungen"], ["routePruefungenWoche()", "pruefungen"],
-    ["routePruefer()", "pruefungen"], ["routeSettings()", "mehr"], ["routeStats('cur')", "mehr"], ["routeArchive()", "mehr"], ["routeTodos()", "mehr"], ["routeDraw()", "mehr"],
+    ["routePruefer()", "pruefungen"], ["routeStrecken()", "strecken"], ["routeSettings()", "mehr"], ["routeStats('cur')", "mehr"], ["routeArchive()", "mehr"], ["routeTodos()", "mehr"], ["routeDraw()", "mehr"],
   ];
   const f = [];
   for (const [aufruf, soll] of faelle) {
