@@ -763,6 +763,10 @@ for (const R of ROLLEN) {
   const z = await page.evaluate(() => ["fahrlehrer", "buero", "fahrschule_admin", "super_admin"].map((r) => KS_START.appZiel({ id: "x", rolle: r, aktiv: true, fahrschule_id: "f", faehrt_selbst: false }))
     .concat([KS_START.appZiel({ id: "y", rolle: "fahrschule_admin", faehrt_selbst: true, aktiv: true, fahrschule_id: null }), KS_START.appZiel({ id: "z", rolle: "super_admin", aktiv: true, fahrschule_id: null })]));
   await pruefe("R37", "appZiel: Fahrlehrer –, Büro –, Leitung Fahrschul-Ansicht, Super-Admin Fahrlehrer-Ansicht; Leitung ohne Fahrschule –, Super-Admin ohne Fahrschule Fahrlehrer-Ansicht", () => (z.join() === ",,gesamt,eigen,,eigen" ? null : JSON.stringify(z)));
+  const behalten = await page.evaluate(() => { const p = { id: "sa-g", rolle: "super_admin", aktiv: true, fahrschule_id: "f" };
+    localStorage.setItem("kompass-startseite", JSON.stringify({ "sa-g": "gesamt" })); const a = KS_START.appZiel(p);
+    localStorage.setItem("kompass-startseite", JSON.stringify({ "sa-g": "buero" })); return a + "," + KS_START.appZiel(p); });
+  await pruefe("R37", "Super-Admin mit Startseite „Fahrschule“ behält sie (Knopf „Zur Fahrschul-Ansicht“), mit „Büro-Seite“ → Fahrlehrer-Ansicht", () => (behalten === "gesamt,eigen" ? null : behalten));
   const fremd = await page.evaluate(() => { sessionStorage.setItem("kompass-start-hinweis", JSON.stringify({ t: Date.now(), id: "anderes-konto", text: "x" })); return KS_START.hinweisNehmen({ id: "u-ich" }); });
   await pruefe("R37", "Hinweis eines anderen Kontos wird nicht gezeigt", () => (fremd === null ? null : "gezeigt: " + fremd));
   await pruefe("R5", "[R37] keine JS-Fehler", () => jsFehler);

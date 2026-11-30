@@ -5676,7 +5676,7 @@ function zeigeZurApp() {
   $("zurAppText").textContent = "Zur " + KS_START.appTitel(ziel);
   b.title = "Wechselt in die Kompass-App. Danach startet dieses Gerät dort.";
 }
-$("zurApp").addEventListener("click", () => {
+if ($("zurApp")) $("zurApp").addEventListener("click", () => { // ohne Knopf (alter Zwischenspeicher der Seite) nichts tun
   const b = $("zurApp");
   if (b.getAttribute("aria-busy") === "true") return; // Doppeltipp
   if (hatEingaben()) { toast("Erst das offene Fenster speichern oder schließen, dann wechseln."); return; }

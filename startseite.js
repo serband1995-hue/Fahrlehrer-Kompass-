@@ -103,6 +103,8 @@
     var e = erlaubt(p);
     if (e.indexOf("buero") < 0) return null;
     if (p.rolle !== "super_admin" && !p.fahrschule_id) return null; // Leitung ohne Fahrschule: die Büro-Seite zeigt nur „Keine Fahrschule“ (Daten-Prüfer W37)
+    var w = lesen(p); // schon gewählte App-Ansicht (z. B. „Fahrschule“) behalten (Prüfer Büro W37); nur „Büro-Seite“ wird ersetzt
+    if (w === "eigen" || w === "gesamt") return w;
     return e.indexOf("eigen") >= 0 ? "eigen" : e.indexOf("gesamt") >= 0 ? "gesamt" : null;
   }
   function appTitel(ziel) { return ziel === "gesamt" ? "Fahrschul-Ansicht" : "Fahrlehrer-Ansicht"; }
@@ -114,7 +116,7 @@
     var gemerkt = setzen(p, ziel);
     try {
       g.sessionStorage.setItem(HINWEIS_KEY, JSON.stringify({ t: Date.now(), id: p.id, text: gemerkt
-        ? "Startseite auf diesem Gerät: " + appTitel(ziel) + "."
+        ? "Startseite auf diesem Gerät: " + TEXTE[ziel].titel + "." // gleiches Wort wie unter Einstellungen › Startseite
         : "Startseite nicht gemerkt (Gerätespeicher voll)." }));
     } catch (e) { /* ohne Hinweis weiter */ }
     gehe("app");
