@@ -820,7 +820,7 @@ for (const R of ROLLEN) {
     await pinWahl(page, B);
     // W37: Knopf „Zur Fahrlehrer-Ansicht“ ohne Menü sichtbar, am PC und am Handy (360/412 hoch, quer)
     const knopfMass = () => page.evaluate(() => { const b = document.getElementById("zurApp"); const r = b && b.getBoundingClientRect();
-      return r && r.height > 0 && getComputedStyle(b).display !== "none" ? { h: r.height, l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, vh: innerHeight, text: b.textContent.trim() } : null; });
+      return r && r.height > 0 && getComputedStyle(b).display !== "none" ? { h: r.height, l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, vh: innerHeight, text: document.getElementById("zurAppText").textContent.trim() } : null; });
     for (const [gw, gh] of [[1366, 860], [360, 740], [412, 915], [740, 360]]) {
       await page.setViewportSize({ width: gw, height: gh }); await warte(page, 200);
       const m = await knopfMass();
