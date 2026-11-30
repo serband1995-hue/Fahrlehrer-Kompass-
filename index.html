@@ -4722,7 +4722,7 @@ async function _continueLoginFlow(prof) {
   // Rollen mit eigenem Stand (Super-Admin, Leitung, die selbst fährt) sichern vorher alles (unten, nach dem Abgleich).
   let startZiel = _startZiel(prof);
   // W37: Von der Büro-Seite mit „Zur Fahrlehrer-Ansicht“ gekommen: einmal sagen, dass die Startseite dieses Geräts jetzt die App ist
-  try { const h = window.KS_START && KS_START.hinweisNehmen && KS_START.hinweisNehmen(); if (h) setTimeout(() => toast(h), 900); } catch (e) {}
+  try { const h = window.KS_START && KS_START.hinweisNehmen && KS_START.hinweisNehmen(prof); if (h) setTimeout(() => toast(h), 900); } catch (e) {}
   // W17: Das Büro kommt nie in die Gesamtansicht. Weiterleitung, sonst der Hinweis mit Knopf „Büro-Seite öffnen“.
   if (prof && prof.rolle === "buero") {
     if (startZiel === "buero" && !_eingabeOffen() && _zurBueroWeiter()) return;

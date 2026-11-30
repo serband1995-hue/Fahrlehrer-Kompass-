@@ -102,6 +102,7 @@
   function appZiel(p) {
     var e = erlaubt(p);
     if (e.indexOf("buero") < 0) return null;
+    if (p.rolle !== "super_admin" && !p.fahrschule_id) return null; // Leitung ohne Fahrschule: die Büro-Seite zeigt nur „Keine Fahrschule“ (Daten-Prüfer W37)
     return e.indexOf("eigen") >= 0 ? "eigen" : e.indexOf("gesamt") >= 0 ? "gesamt" : null;
   }
   function appTitel(ziel) { return ziel === "gesamt" ? "Fahrschul-Ansicht" : "Fahrlehrer-Ansicht"; }
@@ -112,19 +113,19 @@
     if (!ziel) return false;
     var gemerkt = setzen(p, ziel);
     try {
-      g.sessionStorage.setItem(HINWEIS_KEY, JSON.stringify({ t: Date.now(), text: gemerkt
+      g.sessionStorage.setItem(HINWEIS_KEY, JSON.stringify({ t: Date.now(), id: p.id, text: gemerkt
         ? "Startseite auf diesem Gerät: " + appTitel(ziel) + "."
         : "Startseite nicht gemerkt (Gerätespeicher voll)." }));
     } catch (e) { /* ohne Hinweis weiter */ }
     gehe("app");
     return true;
   }
-  // Einmal abholen (die App nach dem Start); älter als eine Minute zählt nicht mehr.
-  function hinweisNehmen() {
+  // Einmal abholen (die App nach dem Start); älter als eine Minute oder von einem anderen Konto zählt nicht.
+  function hinweisNehmen(p) {
     try {
       var h = JSON.parse(g.sessionStorage.getItem(HINWEIS_KEY) || "null");
       g.sessionStorage.removeItem(HINWEIS_KEY);
-      return h && h.text && Date.now() - (h.t || 0) < 60000 ? String(h.text) : null;
+      return h && h.text && Date.now() - (h.t || 0) < 60000 && (!h.id || (p && p.id === h.id)) ? String(h.text) : null;
     } catch (e) { return null; }
   }
 

@@ -745,7 +745,7 @@ for (const R of ROLLEN) {
   await neu();
   await page.evaluate(() => { localStorage.setItem("kompass-startseite", JSON.stringify({ "u-ich": "eigen" }));
     sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "app", t: Date.now() - 30000 }));
-    sessionStorage.setItem("kompass-start-hinweis", JSON.stringify({ t: Date.now(), text: "Startseite auf diesem Gerät: Fahrlehrer-Ansicht." })); });
+    sessionStorage.setItem("kompass-start-hinweis", JSON.stringify({ t: Date.now(), id: "u-ich", text: "Startseite auf diesem Gerät: Fahrlehrer-Ansicht." })); });
   let u = await starteApp(page, SA, { behalte: true });
   await warte(page, 900);
   await pruefe("R37", "[Super-Admin, per Knopf von der Büro-Seite] bleibt in der App, auch nach Ablauf der Schleifen-Sperre", async () => (aufBuero(u) || aufBuero(page.url()) ? "wieder zur Büro-Seite" : (await page.evaluate(() => !_fsAgg)) ? null : "nicht die Fahrlehrer-Ansicht"));
@@ -760,8 +760,11 @@ for (const R of ROLLEN) {
   await pruefe("R37", "[Super-Admin] „Zur Büro-Seite“ → Büro-Seite, Startseite bleibt „eigen“", () => (weg && st.ks === "eigen" && st.w && st.w.nach === "buero" ? null : `weg: ${weg}, ${JSON.stringify(st)}`));
   // c) Ein Fahrlehrer bekommt den Hinweis-Merker nie zu sehen und hat keinen Knopf (KS_START.appZiel)
   await neu();
-  const z = await page.evaluate(() => ["fahrlehrer", "buero", "fahrschule_admin", "super_admin"].map((r) => KS_START.appZiel({ id: "x", rolle: r, aktiv: true, fahrschule_id: "f", faehrt_selbst: false })));
-  await pruefe("R37", "appZiel: Fahrlehrer –, Büro –, Leitung Fahrschul-Ansicht, Super-Admin Fahrlehrer-Ansicht", () => (z.join() === ",,gesamt,eigen" ? null : JSON.stringify(z)));
+  const z = await page.evaluate(() => ["fahrlehrer", "buero", "fahrschule_admin", "super_admin"].map((r) => KS_START.appZiel({ id: "x", rolle: r, aktiv: true, fahrschule_id: "f", faehrt_selbst: false }))
+    .concat([KS_START.appZiel({ id: "y", rolle: "fahrschule_admin", faehrt_selbst: true, aktiv: true, fahrschule_id: null }), KS_START.appZiel({ id: "z", rolle: "super_admin", aktiv: true, fahrschule_id: null })]));
+  await pruefe("R37", "appZiel: Fahrlehrer –, Büro –, Leitung Fahrschul-Ansicht, Super-Admin Fahrlehrer-Ansicht; Leitung ohne Fahrschule –, Super-Admin ohne Fahrschule Fahrlehrer-Ansicht", () => (z.join() === ",,gesamt,eigen,,eigen" ? null : JSON.stringify(z)));
+  const fremd = await page.evaluate(() => { sessionStorage.setItem("kompass-start-hinweis", JSON.stringify({ t: Date.now(), id: "anderes-konto", text: "x" })); return KS_START.hinweisNehmen({ id: "u-ich" }); });
+  await pruefe("R37", "Hinweis eines anderen Kontos wird nicht gezeigt", () => (fremd === null ? null : "gezeigt: " + fremd));
   await pruefe("R5", "[R37] keine JS-Fehler", () => jsFehler);
   await ctx.close();
 }
