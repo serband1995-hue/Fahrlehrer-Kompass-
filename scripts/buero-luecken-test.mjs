@@ -291,6 +291,9 @@ if (!NUR || NUR === "L8") {
     await speichern(page);
     const t = await offenText(page);
     if (/Urlaub/.test(t)) { if (ja) await speichern(page); else { await page.keyboard.press("Escape"); await warte(page, 500); } }
+    // W36: Hat der Fahrlehrer zur Prüfungszeit schon eine Fahrstunde, kommt danach die Überschneidungs-Frage: „Trotzdem speichern“
+    if (ja || !/Urlaub/.test(t)) { const kf = page.locator("dialog[open]").filter({ hasText: "Überschneidung" });
+      if (await kf.count()) { await kf.last().locator("footer button[value=ok]").click(); await warte(page, 400); } }
     await alleZu(page);
     return t;
   };

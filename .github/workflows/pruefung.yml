@@ -188,6 +188,9 @@ jobs:
         run: |
           NODE_PATH=$(npm root -g) node scripts/pruefungsfenster-app-test.mjs
           NODE_PATH=$(npm root -g) node scripts/pruefungstage-buero-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/pruefung-ueberschneidung-test.mjs
+      - name: "W36 Kaltstart ohne Netz (ohne Kundennummer/Anschrift)"
+        run: NODE_PATH=$(npm root -g) node scripts/kaltstart-offline-test.mjs
       - name: "W34 Autos für alle: App-Kalender (fremde Termine ohne Schülerdaten), Büro-Fahrzeuge/Links, Buchungslink je Auto (Server-Funktion mit Attrappe)"
         run: |
           NODE_PATH=$(npm root -g) node scripts/w34-app-test.mjs
@@ -230,6 +233,10 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/buero-test.mjs
       - name: "Büro-Auswertung (Durchfallgründe, Verschiebungen)"
         run: NODE_PATH=$(npm root -g) node scripts/buero-auswertung-test.mjs
+      - name: "Büro-Lücken (Urlaubs-Warnung, Überschneidungs-Frage bei Prüfungen)"
+        run: NODE_PATH=$(npm root -g) node scripts/buero-luecken-test.mjs
+      - name: "Lernszenen im Querformat (Fokus-Auto bleibt im Bild)"
+        run: NODE_PATH=$(npm root -g) node scripts/lernszenen-neu-a-test.mjs
       - name: "Einstellungen-Baustein KE (Laden, Speichern, Grenzen)"
         run: node scripts/ke-test.mjs
       - name: "Büro: Einstellungen nach Themen (Entwürfe, Zurück, Handy)"

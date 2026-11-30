@@ -8362,7 +8362,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.29.4";
+const APP_VERSION="2026.11.30.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -13369,7 +13369,8 @@ async function renderSharedBoardList(){
   if(error){g.innerHTML=`<div class="tb-empty">Konnte nicht geladen werden. <button class="btn btn-ghost" style="padding:4px 10px;margin-left:6px;" onclick="renderSharedBoardList()">Erneut versuchen</button></div>`;return;}
   _sharedBoardsCache=data||[];
   g.innerHTML=`<button class="btn btn-primary" style="width:100%;margin-bottom:10px;" id="sharedPush">Aktuelle Tafel teilen</button>`+
-    (_sharedBoardsCache.length?_sharedBoardsCache.map(b=>`<div class="tb-load-row"><button class="tb-load" data-sload="${b.id}"><span class="tb-name">${esc(b.name)}</span><span class="tb-date">von ${esc(b.ersteller_name||"?")}</span></button>${(b.erstellt_von===_authUser.id||isSuperAdmin())?`<button class="tb-del ic ic-rot" data-sdel="${b.id}" aria-label="Löschen">${ICN.trash}</button>`:''}</div>`).join(""):`<div class="tb-empty">Noch keine geteilten Tafelbilder in deiner Fahrschule.</div>`);
+    (_sharedBoardsCache.length?_sharedBoardsCache.map(b=>`<div class="tb-load-row"><button class="tb-load" data-sload="${b.id}"><span class="tb-name">${esc(b.name)}</span><span class="tb-date">von ${esc(b.ersteller_name||"?")}</span></button>${(b.erstellt_von===_authUser.id||isSuperAdmin())?`<button class="tb-del ic ic-rot" data-sdel="${b.id}" aria-label="Löschen">${ICN.trash}</button>`:''}</div>`).join(""):`<div class="tb-empty">Noch keine geteilten Tafelbilder in deiner Fahrschule.</div>`)+
+    (_sharedBoardsCache.length>=60?`<p class="muted-p" id="sharedMehr" style="font-size:12.5px;margin:8px 0 0;">Gezeigt werden höchstens die neuesten 60 Tafelbilder.</p>`:''); // W36 (E5): sichtbar, wenn die Grenze erreicht ist
   $("#sharedPush").addEventListener("click",shareBoardToLibrary);
   g.querySelectorAll(".tb-load[data-sload]").forEach(b=>b.addEventListener("click",()=>loadSharedBoard(b.dataset.sload)));
   g.querySelectorAll(".tb-del[data-sdel]").forEach(b=>b.addEventListener("click",()=>deleteSharedBoard(b.dataset.sdel)));
@@ -14235,7 +14236,7 @@ function _kfFrage(konflikte,weiter,abbruch){
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 8px;">Zur gleichen Zeit ist schon etwas eingetragen:</p>
     <ul class="kf-liste">${zeilen}${mehr}</ul>
     <p style="font-size:14px;margin:10px 0 14px;font-weight:600;">Trotzdem speichern?</p>
-    <div class="btn-row"><button class="btn btn-ghost" id="kfJa" style="flex:1;">Speichern</button><button class="btn btn-primary" id="kfNein" style="flex:1;">Abbrechen</button></div>`);
+    <div class="btn-row"><button class="btn btn-ghost" id="kfJa" style="flex:1;">Trotzdem speichern</button><button class="btn btn-primary" id="kfNein" style="flex:1;">Abbrechen</button></div>`);
   setTimeout(()=>{ const b=$("#kfNein"); if(b)try{ b.focus(); }catch(e){} },0);
   $("#kfNein").addEventListener("click",()=>{ if(abbruch)abbruch(); else if(sheetZurueck(true)==="leer")closeSheet(); });
   let erledigt=false; // ein zweites schnelles Tippen speichert nicht doppelt
@@ -16451,6 +16452,26 @@ async function _ptSchreiben(fn,okText){
 function _ptTagTermine(tag){ return (tag.belegt||[]).map(b=>{ const e=b.id?_pt.eigene.find(r=>r.id===b.id):null; return e?Object.assign({},b,{status:e.status,fenster:e.fenster,fenster_anzahl:e.fenster_anzahl||b.anzahl||1,eigen:true}):Object.assign({},b); }); }
 function _ptTagTitel(tag){ return `${deWeekday(tag.datum)} ${isoDE(tag.datum).slice(0,6)}${tag.pruefer?` · Prüfer ${esc(tag.pruefer)}`:""}`; }
 function _ptSupaBasis(){ return {fahrschule_id:_authProfile.fahrschule_id,art:"praxis",quelle:"app",fahrlehrer_id:_authUser.id}; }
+// W36: Prüfung zuordnen, verschieben, tauschen: dieselbe Überschneidungs-Frage wie bei Terminen (_kfFrage, „Abbrechen“ führt zurück).
+// pr: [{id?, kt?, sid, fahrlehrer?, datum, von, bis}] (Zeit aus PT.zeitraum). Nicht mitgezählt wird der Kalender-Spiegel derselben Prüfung
+// und jede Prüfung desselben Schülers – sonst käme bei jedem Verschieben eine unnötige Frage. Promise: true = weiter, false = abgebrochen
+function _ptKfFrage(pr){
+  if(!_kfDa())return Promise.resolve(true);
+  const liste=[].concat(pr||[]).filter(p=>p&&p.datum&&p.von&&p.bis&&p.sid);
+  const ids=new Set(liste.map(p=>p.id).filter(Boolean)), kts=new Set(liste.map(p=>p.kt).filter(Boolean)), sids=new Set(liste.map(p=>p.sid));
+  const eigen=l=>(l.art==="pruefung"&&sids.has(l.sid))||(_ptIstSpiegel(l)&&(kts.has(l.id)||ids.has(l.pruefungstermin_id)||ids.has((l.payload||{}).pruefungstermin_id))); // wie im Büro
+  const alle=(DB.lessons||[]).filter(l=>!eigen(l)).map(_kfAusLesson), out=[], schon=new Set();
+  liste.forEach((p,i)=>{ const n=_kfAusLesson({id:"_ptneu"+i,date:p.datum,von:p.von,bis:p.bis,art:"pruefung",sid:p.sid,_fahrlehrerId:p.fahrlehrer||null}); if(_fsAgg&&!n.fahrlehrer&&p.fahrlehrer===undefined)n.fahrlehrer=_kfLehrerNeu(); // Prüfung ohne Fahrlehrer (null) bleibt ohne
+    KR.terminKonflikte(n,alle).forEach(k=>{ const key=k.t.id+"|"+n.datum; if(schon.has(key))return; schon.add(key); k.datumNeu=n.datum; out.push(k); }); });
+  if(!out.length)return Promise.resolve(true);
+  // „Speichern“: erst zurück zum vorigen Blatt (scheitert das Schreiben, kann man dort neu wählen), dann weiter
+  return new Promise(ok=>_kfFrage(out,()=>{ if(sheetZurueck(true)==="leer")closeSheet(); ok(true); },()=>{ if(sheetZurueck(true)==="leer")closeSheet(); ok(false); }));
+}
+// Ältere kompass-pruefungstage.js aus einem Zwischenspeicher (ohne zeitraum): leere Zeit → keine Frage, nichts bricht ab
+function _ptZeit(tag,fenster,anzahl,datum,von,klasse){ return PT.zeitraum?PT.zeitraum(tag,fenster,anzahl,datum,von,klasse):{}; }
+// Zeile aus pruefungstermine → Eintrag für _ptKfFrage (an neuer Stelle: tag+fenster oder datum+von)
+function _ptKfAus(row,tag,fenster,datum,von){ const anzahl=Number(row.fenster_anzahl)||PT.fensterAnzahlFuer(row.klasse);
+  return Object.assign({id:row.id,kt:row.kalender_termin_id||null,sid:row.schueler_id,fahrlehrer:row.fahrlehrer_id||null},_ptZeit(tag,fenster,anzahl,datum,von,row.klasse)); }
 function _ptZeitText(row){ const tag=row.pruefungstag_id?_pt.tage.find(t=>t.id===row.pruefungstag_id):null; return tag&&row.fenster!=null?`${PT.fensterVon(tag,row.fenster)}–${PT.fensterBis(tag,row.fenster,row.fenster_anzahl||1)}`:(PT.hm(row.von)||""); }
 
 // Lkw (zwei Fenster) nur dorthin tauschen, wo am Platz des anderen genug frei ist
@@ -16535,6 +16556,7 @@ function ptFreiSheet(tagId,i){
 }
 async function ptEinteilen(s,tag,i,okText){
   const anzahl=PT.fensterAnzahlFuer(s.form);
+  if(!(await _ptKfFrage([Object.assign({sid:s.id,fahrlehrer:_authUser.id},_ptZeit(tag,i,anzahl,null,null,s.form))])))return false; // W36
   const ok=await _ptSchreiben(()=>PT.einplanen(getSupa(),Object.assign(_ptSupaBasis(),{schueler_id:s.id,klasse:_ptKlasse(s),pruefungstag_id:tag.id,fenster:i,fenster_anzahl:anzahl})),okText||`${_fmVorname(s)} eingeteilt: ${isoDE(tag.datum).slice(0,6)} ${PT.fensterVon(tag,i)}`);
   if(ok&&!s.ready&&!s.passed){ setReady(s); save(); }
   return ok;
@@ -16587,9 +16609,10 @@ function ptVerschiebenSheet(id){
     <div class="btn-row"><button class="btn btn-ghost" id="pvZu">Abbrechen</button></div>`);
   $("#pvZu").addEventListener("click",closeSheet);
   _ptFensterWahl($("#pvWahl"),{anzahl,ignoriere:id,tagId:row.pruefungstag_id,beiWahl:(tag,i)=>ptVerschiebenNach(id,tag.id,i)});
-  const fr=$("#pvFrei"); if(fr)fr.addEventListener("click",()=>{
+  const fr=$("#pvFrei"); if(fr)fr.addEventListener("click",async()=>{
     const d=$("#pvDatum").value, v=$("#pvZeit").value||"09:00"; if(!d){ toast("Bitte Datum wählen"); return; }
     if(d!==row.datum&&_zahlungStopp(row.schueler_id,d,"pruefung"))return;
+    if(!(await _ptKfFrage([_ptKfAus(row,null,null,d,v)])))return; // W36
     _ptSchreiben(()=>PT.aendern(getSupa(),id,{datum:d,von:v}),"Verschoben ✓");
   });
 }
@@ -16599,10 +16622,17 @@ async function ptVerschiebenNach(id,tagId,i){
   const anzahl=Number(row.fenster_anzahl)||PT.fensterAnzahlFuer(row.klasse);
   if(!PT.passt(tag,_ptTagTermine(tag),i,anzahl,id)){ toast("Dort passt die Prüfung nicht hin."); return; }
   if(tag.datum!==row.datum&&_zahlungStopp(row.schueler_id,tag.datum,"pruefung"))return;
+  _ptNeuZeichnen(); // Tausch-Hinweis gleich weg (wurde oben beendet), auch wenn die Frage mit Zurück oder ✕ endet
+  if(!(await _ptKfFrage([_ptKfAus(row,tag,i)])))return; // W36
   await _ptSchreiben(()=>PT.aendern(getSupa(),id,{pruefungstag_id:tag.id,fenster:i,fenster_anzahl:anzahl}),`Verschoben: ${isoDE(tag.datum).slice(0,6)} ${PT.fensterVon(tag,i)}`);
 }
 async function ptTauschen(a,b){
-  _ptTausch=null;
+  _ptTausch=null; _ptNeuZeichnen(); // Tausch-Hinweis gleich weg, auch wenn die Frage mit Zurück oder ✕ endet
+  // W36: beide Prüfungen an ihrem neuen Platz prüfen (a bekommt den Platz von b und umgekehrt)
+  const ra=_pt.eigene.find(r=>r.id===a), rb=_pt.eigene.find(r=>r.id===b);
+  if(ra&&rb){ const ort=r=>({tag:r.pruefungstag_id?_pt.tage.find(t=>t.id===r.pruefungstag_id)||null:null,fenster:r.fenster,datum:r.datum,von:r.von});
+    const oa=ort(ra), ob=ort(rb);
+    if(!(await _ptKfFrage([_ptKfAus(ra,ob.tag,ob.tag?ob.fenster:null,ob.datum,ob.von),_ptKfAus(rb,oa.tag,oa.tag?oa.fenster:null,oa.datum,oa.von)]))){ _ptNeuZeichnen(); return; } }
   await _ptSchreiben(()=>PT.tauschen(getSupa(),a,b),"Getauscht ✓");
 }
 
@@ -16655,6 +16685,11 @@ function ptMehrereSheet(tagId){
     const frueh=studs.filter(s=>_ptZuFrueh(s,tag.datum));
     if(frueh.length&&!confirm(`${frueh.map(s=>s.name).join(", ")}: Prüfung vor Kurzem nicht bestanden, Wiederholung erst später. Trotzdem an diesem Tag einteilen?`)){ _ptBusy=false; go.disabled=false; return; }
     const ok=[]; studs.forEach(s=>{ if(_zahlungGesperrt(s.id))fehler.push({sid:s.id,text:"Zahlung ausstehend – bitte zuerst im Büro klären."}); else ok.push(s); });
+    // W36: eine Überschneidungs-Frage für alle, an den Fenstern, die sie gleich bekommen (Abbrechen: zurück zur Auswahl)
+    _ptBusy=false; go.disabled=false; // während der Frage frei: Zurück-Taste oder ✕ lassen den Knopf sonst gesperrt
+    const vorschau=!PT.planVorschau?[]:PT.planVorschau(tag,termine,ok.map(s=>({id:s.id,klasse:_ptKlasse(s)})));
+    if(!(await _ptKfFrage(vorschau.map(v=>Object.assign({sid:v.sid,fahrlehrer:_authUser.id},_ptZeit(tag,v.fenster,v.anzahl,null,null,null)))))){ go.disabled=false; return; }
+    if(_ptBusy){ closeSheet(); toast("Bitte kurz warten und dann nochmal einteilen."); return; } _ptBusy=true; go.disabled=true;
     let erg={ok:[],fehler:[]};
     try{ erg=await PT.mehrereEinplanen(getSupa(),tag,termine,ok.map(s=>({id:s.id,klasse:_ptKlasse(s),fahrlehrer_id:_authUser.id})),{fahrschule_id:_authProfile.fahrschule_id,art:"praxis",quelle:"app"}); }
     catch(e){ erg.fehler.push({sid:null,text:PT.fehlerText(e)}); }
@@ -16685,6 +16720,7 @@ function _ptPlanSheet(s,tagVor){
   _ptFensterWahl($("#epWahl"),{anzahl,ignoriere:curRow?curRow.id:null,tagId:tagVor||(curRow&&curRow.pruefungstag_id)||null,beiWahl:async(tag,i)=>{
     if(_zahlungStopp(s.id,tag.datum,"pruefung"))return;
     if(!_ptFruehFrage(s,tag.datum))return;
+    if(!(await _ptKfFrage([curRow?_ptKfAus(Object.assign({},curRow,{fenster_anzahl:anzahl,klasse:s.form}),tag,i):Object.assign({sid:s.id,fahrlehrer:_authUser.id},_ptZeit(tag,i,anzahl,null,null,s.form))])))return; // W36
     const ok=await _ptSchreiben(()=>curRow?PT.aendern(getSupa(),curRow.id,{pruefungstag_id:tag.id,fenster:i,fenster_anzahl:anzahl}):PT.einplanen(getSupa(),Object.assign(_ptSupaBasis(),{schueler_id:s.id,klasse:_ptKlasse(s),pruefungstag_id:tag.id,fenster:i,fenster_anzahl:anzahl})),null);
     if(ok){ if(!s.ready&&!s.passed)setReady(s); save(); toast("Prüfungstermin am "+isoDE(tag.datum)+" um "+PT.fensterVon(tag,i)+" gesetzt"); routeDetail(s.id); }
   }});
@@ -16704,6 +16740,7 @@ function _ptPlanFreiSheet(s){
     if(_zahlungStopp(s.id,d,"pruefung"))return;
     if(d<todayISO()&&!confirm("Das Datum liegt in der Vergangenheit. Trotzdem setzen?"))return;
     if(!_ptFruehFrage(s,d))return;
+    if(!(await _ptKfFrage([curRow?_ptKfAus(curRow,null,null,d,von):Object.assign({sid:s.id,fahrlehrer:_authUser.id},_ptZeit(null,null,1,d,von,s.form))])))return; // W36
     const ok=await _ptSchreiben(()=>curRow?PT.aendern(getSupa(),curRow.id,{datum:d,von,pruefungstag_id:null,fenster:null}):PT.einplanen(getSupa(),Object.assign(_ptSupaBasis(),{schueler_id:s.id,klasse:_ptKlasse(s),datum:d,von})),null);
     if(ok){ if(!s.ready&&!s.passed)setReady(s); save(); toast("Prüfungstermin am "+isoDE(d)+" gesetzt"); routeDetail(s.id); }
   });
@@ -19592,7 +19629,9 @@ function _druckBezug(s){
   const f=(typeof _schuelerFristen!=="undefined"&&_schuelerFristen[s.id])||{};
   const z=[], kn=window.KR&&f.kundennummer?KR.kundennummerText(f.kundennummer):"";
   if(kn)z.push("Kundennummer: "+kn);
-  const adr=window.KR?KR.adresseZeilen(_adrAktuell(s)):[]; if(adr.length)z.push("Anschrift: "+adr.join(", "));
+  // W36: Anschrift als beschriftete Zeilen (Straße / PLZ und Ort), fehlende Teile entfallen
+  const n=window.KR&&KR.adresseNorm?KR.adresseNorm(_adrAktuell(s)):{}, po=[n.plz,n.ort].filter(Boolean).join(" ");
+  if(n.strasse)z.push("Straße: "+n.strasse); if(po)z.push("PLZ und Ort: "+po);
   return {wer:s.name,zeilen:z};
 }
 const _PR_CSS=`.pr-prog{font-size:9.5pt;color:#444;margin:0 0 3mm}

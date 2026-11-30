@@ -234,9 +234,9 @@ try {
   });
   const AF = "Fahrschule Muster";
   const appErw = { fahrschule: AF, logo: true };
-  await pruefeDok("A-plan", "App Ausbildungsplan: A4 hoch, Logo, Kundennummer K-00012 und Anschrift im Kopf", "app-plan", appHtml["Ausbildungsplan"], { ...appErw, enthaelt: ["Erika Muster", "K-00012", "Musterweg 1, 12345 Musterstadt", "Ausbildungsplan"], seiten: 2 });
-  await pruefeDok("A-plan2", "App Ausbildungsplan ohne Kundennummer/Anschrift: Zeilen entfallen", "app-plan-ohne", appHtml["ohne"], { ...appErw, ohne: ["Kundennummer", "Anschrift", "K-0"] });
-  await pruefeDok("A-akte", "App Gesamtakte: A4 hoch, Logo, Kundennummer und Anschrift, mehrere Seiten", "app-akte", appHtml["Schüler-Gesamtakte"], { ...appErw, enthaelt: ["K-00012", "Musterweg 1", "Fahrstunden", "Sonderfahrten"], seiten: 2 });
+  await pruefeDok("A-plan", "App Ausbildungsplan: A4 hoch, Logo, Kundennummer K-00012 und Anschrift in beschrifteten Zeilen (Straße / PLZ und Ort)", "app-plan", appHtml["Ausbildungsplan"], { ...appErw, enthaelt: ["Erika Muster", "K-00012", "Straße: Musterweg 1", "PLZ und Ort: 12345 Musterstadt", "Ausbildungsplan"], seiten: 2 });
+  await pruefeDok("A-plan2", "App Ausbildungsplan ohne Kundennummer/Anschrift: Zeilen entfallen", "app-plan-ohne", appHtml["ohne"], { ...appErw, ohne: ["Kundennummer", "Anschrift", "Straße:", "PLZ und Ort", "K-0"] });
+  await pruefeDok("A-akte", "App Gesamtakte: A4 hoch, Logo, Kundennummer und Anschrift, mehrere Seiten", "app-akte", appHtml["Schüler-Gesamtakte"], { ...appErw, enthaelt: ["K-00012", "Straße: Musterweg 1", "PLZ und Ort: 12345 Musterstadt", "Fahrstunden", "Sonderfahrten"], seiten: 2 });
   await pruefeDok("A-agb", "App Nutzungsbedingungen: A4 hoch, Kopf mit Fahrschule, mehrere Seiten", "app-agb", appHtml["Nutzungsbedingungen & Haftungsausschluss"], { ...appErw, enthaelt: ["Nutzungsbedingungen"], seiten: 2 });
   await pruefeDok("A-mb", "App Monatsbericht (Fahrschule): A4 hoch, Kopf mit Fahrschule und Logo", "app-monatsbericht", appHtml["Monatsbericht"] || "<html><body>fehlt</body></html>", { ...appErw, enthaelt: ["Monatsbericht", "Aktive Schüler", "Cross-Sell-Quote"], bilderOk: true });
   await pruefe("A-fehler", "keine JS-Fehler in der App", () => [...akonsole, appHtml["Monatsbericht-FEHLER"]].filter(Boolean));

@@ -261,6 +261,9 @@ for (const [breite, hoehe] of [[1920, 1080], [1366, 768], [1024, 768]]) {
   await pruefeLayout(page, "Prüfungs-Dialog");
   await page.click("dialog button[value=ok]");
   await page.waitForTimeout(400);
+  // W36: Hat der Fahrlehrer zur Prüfungszeit schon eine Fahrstunde (Vorführ-Daten, je nach Datum), kommt die Überschneidungs-Frage: bestätigen
+  { const kf = page.locator("dialog[open]").filter({ hasText: "Überschneidung" });
+    if (await kf.count()) { await kf.last().locator("footer button[value=ok]").click(); await page.waitForTimeout(400); } }
   const neu = await page.evaluate(() => window.__FAKE.tabellen.pruefungstermine.find((p) => p.schueler_id === "s2"));
   if (!neu) fehler("Prüfungstafel: neue Prüfung nicht gespeichert");
   else {

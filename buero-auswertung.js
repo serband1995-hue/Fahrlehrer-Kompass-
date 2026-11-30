@@ -96,8 +96,8 @@ function renderVerlauf() {
     ? `<table class="tabelle aw-liste" id="awVerlauf"><thead><tr><th>Wann</th><th>Schüler</th><th>Von → zu Fahrlehrer</th><th>Verschoben von</th></tr></thead><tbody>${zeilen}</tbody></table>`
     : `<p class="leer">Noch keine Verschiebungen.</p>`;
   return kopf + `<div class="karte"><h2>Verschiebungen</h2>
-    <p class="leise klein">Die letzten 100 Einträge: Wer hat welchen Schüler zu welchem Fahrlehrer verschoben. „— Pool —“ heißt: ohne Fahrlehrer.</p>
-    ${vwAltHinweis("verlauf")}${inhalt}</div>`;
+    <p class="leise klein">Die neuesten Einträge (höchstens 100): Wer hat welchen Schüler zu welchem Fahrlehrer verschoben. „— Pool —“ heißt: ohne Fahrlehrer.</p>
+    ${vwAltHinweis("verlauf")}${inhalt}${VW.verlauf.length >= 100 ? '<p class="leise klein" id="awVerlaufMehr">Gezeigt werden höchstens die letzten 100 Verschiebungen.</p>' : ""}</div>`; // W36 (E4): sichtbar, wenn die Grenze erreicht ist
 }
 function bindeVerlauf(ziel) {
   if (vwVeraltet("verlauf")) awLadeVerlauf();
