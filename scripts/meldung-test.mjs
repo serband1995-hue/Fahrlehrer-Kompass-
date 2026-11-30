@@ -55,6 +55,12 @@ gleich(K.inText("Nicht gespeichert: Ein Beleg kann nicht geändert werden."), "N
 gleich(K.inText("Fehler (TypeError): Failed to fetch"), "Fehler: Keine Verbindung zum Server. Bitte das Internet prüfen und gleich nochmal versuchen.", "Klassenname in Klammern weg");
 gleich(K.inText("Fehler: Error: JWT expired"), "Fehler: Anmeldung abgelaufen. Bitte einmal ab- und wieder anmelden (mit Internet).", "Error: davor weg");
 gleich(K.inText("Fehler (AbortError): abgebrochen"), "Fehler: abgebrochen", "Klassenname auch ohne englischen Text weg");
+// W36: Erfolgssätze mit erstellt/entfernt/storniert/zugeordnet bleiben, auch wenn ein Name ein Muster trifft
+gleich(K.inText("Beleg Nr. Timeout erstellt ✓"), "Beleg Nr. Timeout erstellt ✓", "erstellt bleibt");
+gleich(K.inText("„Not Found“ entfernt"), "„Not Found“ entfernt", "entfernt bleibt");
+gleich(K.inText("Paket „Timeout“ storniert"), "Paket „Timeout“ storniert", "storniert bleibt");
+gleich(K.inText("Paket „Not Found“ zugeordnet"), "Paket „Not Found“ zugeordnet", "zugeordnet bleibt");
+gleich(K.inText("Fehler: Failed to fetch"), "Fehler: Keine Verbindung zum Server. Bitte das Internet prüfen und gleich nochmal versuchen.", "echter Fehler weiter übersetzt");
 // Original landet in der Konsole
 let konsole = 0; console.warn = () => { konsole++; }; K.text({ message: "JWT expired" }); console.warn = () => {};
 n++; if (konsole !== 1) { fehler++; leise("FEHLER: Original nicht in der Konsole"); }

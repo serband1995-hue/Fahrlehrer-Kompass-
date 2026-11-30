@@ -223,6 +223,30 @@ function ptBinde(ziel) {
     }
   });
 }
+// W36: Prüfung zuordnen, verschieben, tauschen, Fahrlehrer ändern: dieselbe Überschneidungs-Frage wie bei Terminen (kfFrage in buero.js).
+// pr: [{id?, kt?, schueler_id, fahrlehrer_id, datum, von, bis}]. Nicht mitgezählt wird der Kalender-Spiegel derselben Prüfung und jede
+// Prüfung desselben Schülers – sonst käme bei jedem Verschieben eine unnötige Frage. Promise: true = speichern, false = Abbrechen
+function ptKfFrage(pr) {
+  if (typeof kfFrage !== "function" || typeof kfDa !== "function" || !kfDa() || !PT.zeitraum) return Promise.resolve(true);
+  const liste = [].concat(pr || []).filter((x) => x && x.datum && x.von && x.bis && x.schueler_id);
+  const ids = new Set(liste.map((x) => x.id).filter(Boolean)), kts = new Set(liste.map((x) => x.kt).filter(Boolean)), sids = new Set(liste.map((x) => x.schueler_id));
+  const eigen = (t) => t.art === "pruefung" && (sids.has(t.schueler_id) || kts.has(t.id) || ids.has((t.payload || {}).pruefungstermin_id));
+  const alle = (S.termine || []).filter((t) => !eigen(t)).map(kfForm), out = [], schon = new Set();
+  liste.forEach((x, i) => {
+    for (const k of KR.terminKonflikte(kfForm(Object.assign({ id: "_ptneu" + i, art: "pruefung", status: "geplant" }, x)), alle)) {
+      const key = k.t.id + "|" + x.datum; if (schon.has(key)) continue; schon.add(key); out.push(k);
+    }
+  });
+  return kfFrage(out);
+}
+// Prüfung p an neuer Stelle (tag+fenster oder datum+von), wahlweise mit anderem Fahrlehrer → Eintrag für ptKfFrage
+function ptKfAus(p, tag, fenster, datum, von, fl) {
+  const anzahl = Number(p.fenster_anzahl) || PT.fensterAnzahlFuer(p.klasse);
+  return Object.assign({ id: p.id, kt: p.kalender_termin_id || null, schueler_id: p.schueler_id, fahrlehrer_id: fl !== undefined ? fl : p.fahrlehrer_id || null },
+    PT.zeitraum ? PT.zeitraum(tag, tag ? fenster : null, anzahl, datum, von, p.klasse) : {}); // ältere Datei im Zwischenspeicher: keine Zeit → keine Frage
+}
+// Wo steht p jetzt? (Prüfungstag geladen: Fenster, sonst Datum/Uhrzeit)
+function ptKfJetzt(p, fl) { const tag = p.pruefungstag_id ? ptTag(p.pruefungstag_id) : null; return ptKfAus(p, tag, p.fenster, p.datum, p.von, fl); }
 async function ptAblegen(id, tagId, fenster) {
   const p = S.pruefungstermine.find((x) => x.id === id), tag = ptTag(tagId);
   if (!p || !tag) return;
@@ -234,6 +258,7 @@ async function ptAblegen(id, tagId, fenster) {
       const anzahl = p.pruefungstag_id ? (Number(p.fenster_anzahl) || 1) : PT.fensterAnzahlFuer(p.klasse);
       if (!PT.passt(tag, T, fenster, anzahl, id)) { toast(anzahl > 1 ? "Hier ist nicht genug Platz (Lkw braucht zwei Fenster hintereinander)." : "Dieses Fenster ist nicht frei.", true); return; }
       if (p.fahrlehrer_id && p.datum !== tag.datum && typeof vwUrlaubWarnen === "function" && !(await vwUrlaubWarnen(p.fahrlehrer_id, tag.datum))) return;
+      if (!(await ptKfFrage([ptKfAus(Object.assign({}, p, { fenster_anzahl: anzahl }), tag, fenster)]))) return; // W36
       const z = p.pruefungstag_id
         ? await PT.verschieben(supa, id, tagId, fenster)
         : await PT.aendern(supa, id, { pruefungstag_id: tagId, fenster, fenster_anzahl: anzahl });
@@ -243,6 +268,8 @@ async function ptAblegen(id, tagId, fenster) {
       if (ziel.t.status !== "geplant") { toast("Hier steht eine Prüfung mit Ergebnis. Tauschen geht nur mit ausstehenden.", true); return; }
       const tA = p.pruefungstag_id ? ptTag(p.pruefungstag_id) : null;
       if (tA && PT.tauschPasst && !PT.tauschPasst(tA, ptTagTermine(tA), p, tag, T, ziel.t)) { toast("Tauschen geht nicht: Eine Lkw-Prüfung braucht zwei freie Fenster hintereinander.", true); return; }
+      const q = S.pruefungstermine.find((x) => x.id === ziel.t.id) || ziel.t; // W36: beide an ihrem neuen Platz prüfen
+      if (!(await ptKfFrage([ptKfAus(p, tag, q.fenster, q.datum, q.von), ptKfAus(q, tA, p.fenster, p.datum, p.von)]))) return;
       await PT.tauschen(supa, id, ziel.t.id);
       toast("Getauscht");
     }
@@ -254,6 +281,7 @@ async function ptFahrlehrerWechsel(id, fl, sel) {
   if (!p) return;
   try {
     if (fl && p.datum >= KR.todayISO() && typeof vwUrlaubWarnen === "function" && !(await vwUrlaubWarnen(fl, p.datum))) { zeichne(); return; }
+    if (fl && p.status === "geplant" && !(await ptKfFrage([ptKfJetzt(p, fl)]))) { zeichne(); return; } // W36: neuer Fahrlehrer schon belegt?
     const z = await PT.fahrlehrerAendern(supa, id, fl || null);
     ptNimmZeile(z);
     if (ptKalenderHinweis(z)) toast(fl ? "Fahrlehrer geändert: " + lehrerName(fl) : "Fahrlehrer entfernt");
@@ -325,6 +353,7 @@ function ptPlusDialog(tagId, fenster) {
     if (!PT.passt(tag, T, fenster, anzahl)) { toast(anzahl > 1 ? "Für diese Klasse braucht es zwei freie Fenster hintereinander." : "Dieses Fenster ist inzwischen belegt.", true); return false; }
     if (sx && d.fahrlehrer_id && tag.datum >= KR.todayISO() && bueroGesperrt(sx)) { toast(ZAHLUNG_MELDUNG, true); return false; }
     if (d.fahrlehrer_id && typeof vwUrlaubWarnen === "function" && !(await vwUrlaubWarnen(d.fahrlehrer_id, tag.datum))) return false;
+    if (!(await ptKfFrage([ptKfAus({ schueler_id: d.schueler_id, klasse: d.klasse || null, fenster_anzahl: anzahl }, tag, fenster, null, null, d.fahrlehrer_id || null)]))) return false; // W36
     let z;
     try {
       z = await PT.einplanen(supa, { fahrschule_id: S.fsId, schueler_id: d.schueler_id, art: "praxis", klasse: d.klasse || null, fahrlehrer_id: d.fahrlehrer_id || null,
@@ -398,6 +427,10 @@ function ptMehrereDialog(tagId) {
     if (ids.length > PT.freieFenster(tag, T, 1).length) { toast(`Es sind nur ${PT.freieFenster(tag, T, 1).length} Fenster frei. Bitte weniger Schüler ankreuzen.`, true); return false; }
     const schueler = ids.map((i) => S.schueler.find((x) => x.id === i)).filter(Boolean)
       .map((s) => ({ id: s.id, name: s.name, klasse: s.klasse || (typeof klasseVon === "function" ? klasseVon(s) : null) || null, fahrlehrer_id: s.fahrlehrer_id || null }));
+    if (PT.planVorschau) { // W36: eine Überschneidungs-Frage für alle, an den Fenstern, die sie gleich bekommen
+      const v = PT.planVorschau(tag, T, schueler), fl = new Map(schueler.map((s) => [s.id, s]));
+      if (!(await ptKfFrage(v.map((x) => ptKfAus({ schueler_id: x.sid, klasse: fl.get(x.sid).klasse, fenster_anzahl: x.anzahl }, tag, x.fenster, null, null, fl.get(x.sid).fahrlehrer_id))))) return false;
+    }
     let res;
     try { res = await PT.mehrereEinplanen(supa, tag, T, schueler, { fahrschule_id: S.fsId, art: "praxis", quelle: "buero", pruefer: tag.pruefer || null }); }
     catch (e) { toast(ptFehler(e), true); return false; }

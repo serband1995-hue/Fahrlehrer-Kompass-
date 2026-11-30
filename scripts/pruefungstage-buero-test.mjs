@@ -55,6 +55,9 @@ async function oeffne({ breite = 1280, hoehe = 900, hash = "#pruefungen", vorber
     await page.waitForTimeout(400);
   }
   await page.waitForFunction(() => { const a = document.getElementById("ansicht"); return a && !/Daten werden geladen/.test(a.textContent); }, null, { timeout: 8000 }).catch(() => {});
+  // W36: Überschneidungs-Frage hier immer mit „Trotzdem speichern“ (die Vorführ-Daten haben je nach Datum Fahrstunden zur Prüfungszeit).
+  // Die Frage selbst prüft scripts/pruefung-ueberschneidung-test.mjs.
+  await page.evaluate(() => { if (typeof kfFrage === "function") window.kfFrage = () => Promise.resolve(true); });
   return { page, ctx, konsole };
 }
 const VOR = `

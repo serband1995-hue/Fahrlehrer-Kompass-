@@ -66,6 +66,9 @@ await db.exec(S5); // zweimal einspielbar
 
 const heute = (await db.query("select (now() at time zone 'Europe/Berlin')::date::text as d")).rows[0].d;
 const tag = (n) => KR.addDaysISO(heute, n), monate = (n) => KR.addMonthsISO(heute, n);
+// W36: Startdatum, dessen Frist (start + m Monate) frühestens am Zieltag liegt. Rückwärts gerechnet kürzt das Monatsende sonst
+// (31.12. − 6 Monate = 30.06., + 6 Monate = 30.12.): dann wäre „in 31 Tagen noch nicht“ an manchen Tagen nur 30 Tage entfernt.
+const fruehestens = (ziel, m) => { let w = KR.addMonthsISO(ziel, -m); while (KR.addMonthsISO(w, m) < ziel) w = KR.addDaysISO(w, 1); return w; };
 async function alsNutzer(uid) { await db.query("select set_config('test.uid', $1, false)", [uid || ""]); }
 await alsNutzer(BUERO);
 await db.query("insert into public.fahrschule_zahlungsdaten (fahrschule_id, kontoinhaber, iban, modus, test_email, impressum) values ($1, 'Fahrschule Muster', 'DE89370400440532013000', 'test', 'test@example.org', 'Fahrschule Muster, Beispielstraße 1')", [FS]);
@@ -98,13 +101,13 @@ const FAELLE = [
   ["Praxis nach Theorie (§ 18 FeV)", { theorie_bestanden_am: KR.addMonthsISO(tag(10), -12), theorie_abgeschlossen_am: tag(-500) }, "theorie", { vorlage_art: "erinnerung_praxis", frist_am: tag(10), tage: 10 }],
   ["Theorie ohne Datum", {}, "theorie", { fehler: "ohne_datum" }],
   ["Antrag in 60 Tagen", { antrag_am: KR.addMonthsISO(tag(60), -12) }, "antrag", { vorlage_art: "erinnerung_antrag", frist_am: tag(60), tage: 60 }],
-  ["Antrag in 61 Tagen noch nicht", { antrag_am: KR.addMonthsISO(tag(61), -12) }, "antrag", { fehler: "nicht_faellig" }],
+  ["Antrag in 61 Tagen noch nicht", { antrag_am: fruehestens(tag(61), 12) }, "antrag", { fehler: "nicht_faellig" }],
   ["Antrag: nach Theorie länger (12 Monate fest)", { antrag_am: KR.addMonthsISO(tag(5), -12), theorie_bestanden_am: KR.addMonthsISO(tag(40), -12) }, "antrag", { vorlage_art: "erinnerung_antrag", frist_am: tag(40), tage: 40 }],
   ["Behörde in 30 Tagen", { theorie_frist_bis: tag(30) }, "behoerde", { vorlage_art: "erinnerung_behoerde", frist_am: tag(30), tage: 30 }],
   ["Behörde: Theorie bestanden = erledigt", { theorie_frist_bis: tag(30), theorie_bestanden_am: tag(-3) }, "behoerde", { fehler: "erledigt" }],
   ["Behörde in 70 Tagen noch nicht", { theorie_frist_bis: tag(70) }, "behoerde", { fehler: "nicht_faellig" }],
   ["Umschreiber Türkei, in 25 Tagen", { ausbildungsart: "umschreibung", auslands_fs: [TR], wohnsitz_de_seit: KR.addMonthsISO(tag(25), -6) }, "umschreiber", { vorlage_art: "erinnerung_umschreiber", frist_am: tag(25), tage: 25 }],
-  ["Umschreiber in 31 Tagen noch nicht", { ausbildungsart: "umschreibung", auslands_fs: [TR], wohnsitz_de_seit: KR.addMonthsISO(tag(31), -6) }, "umschreiber", { fehler: "nicht_faellig" }],
+  ["Umschreiber in 31 Tagen noch nicht", { ausbildungsart: "umschreibung", auslands_fs: [TR], wohnsitz_de_seit: fruehestens(tag(31), 6) }, "umschreiber", { fehler: "nicht_faellig" }],
   ["Umschreiber über ausbildung.umschreiber", { ausbildung: { umschreiber: true }, auslands_fs: [TR], wohnsitz_de_seit: KR.addMonthsISO(tag(5), -6) }, "umschreiber", { vorlage_art: "erinnerung_umschreiber", frist_am: tag(5), tage: 5 }],
   ["Umschreiber EU (Polen + Türkei): keine Frist", { ausbildungsart: "umschreibung", auslands_fs: [TR, { land: "polen" }], wohnsitz_de_seit: tag(-170) }, "umschreiber", { fehler: "keine_frist" }],
   ["Umschreiber Land unbekannt", { ausbildungsart: "umschreibung", auslands_fs: [{ land: "Atlantis" }], wohnsitz_de_seit: tag(-170) }, "umschreiber", { fehler: "keine_frist" }],

@@ -15,7 +15,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(ok => server.listen(0, "127.0.0.1", ok));
 const basis = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium" });
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}); // GitHub: eigener Browser, hier: vorinstalliert
 // wichtige Beteiligte, die in der genannten Phase (Index) im Bild sein müssen (Mitte der Phase)
 const WICHTIG = { abknick: [[1, ["c"]], [3, ["b"]]], vorfahrt_gewaehren: [[3, ["b", "c"]]], rechts_fussg: [[2, ["fg"]]], grundstueck: [[2, ["fg", "ew"]], [4, ["b"]]], ampel_gelb: [[2, ["b"]]] };
 const IDS = ["abknick", "vorfahrt_gewaehren", "rechts_fussg", "grundstueck", "ampel_gelb"];

@@ -46,6 +46,9 @@ async function starte(viewport = { width: 360, height: 780 }, vorab = null) {
   await page.goto(basis + "index.html", { waitUntil: "load", timeout: 20000 });
   await page.waitForFunction(() => typeof _authUser !== "undefined" && _authUser && document.getElementById("loginOverlay").classList.contains("hidden"), null, { timeout: 20000 }).catch(() => {});
   await page.waitForFunction(() => typeof _pt !== "undefined" && _pt.geladen, null, { timeout: 15000 }).catch(() => {});
+  // W36: Überschneidungs-Frage hier immer mit „Speichern“ beantworten (die Vorführ-Daten haben je nach Datum Fahrstunden zur Prüfungszeit).
+  // Die Frage selbst prüft scripts/pruefung-ueberschneidung-test.mjs.
+  await page.evaluate(() => { if (typeof _kfFrage === "function") window._kfFrage = (k, weiter) => { window.__kfGezeigt = (window.__kfGezeigt || 0) + 1; weiter(); }; });
   await warte(page, 1200);
   return { ctx, page, fehler };
 }

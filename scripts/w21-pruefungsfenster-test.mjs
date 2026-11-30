@@ -85,6 +85,9 @@ async function seite(art, opt = {}) {
     await page.waitForFunction(() => { const a = document.getElementById("ansicht"); return a && !/Daten werden geladen/.test(a.textContent); }, null, { timeout: 8000 }).catch(() => {});
     await warte(page, 300);
   }
+  // W36: Überschneidungs-Frage hier immer bestätigen (die Vorführ-Daten haben je nach Datum Fahrstunden zur Prüfungszeit).
+  // Die Frage selbst prüft scripts/pruefung-ueberschneidung-test.mjs.
+  await page.evaluate((app) => { if (app && typeof _kfFrage === "function") window._kfFrage = (k, weiter) => weiter(); if (!app && typeof kfFrage === "function") window.kfFrage = () => Promise.resolve(true); }, app);
   return { ctx, page };
 }
 const holeStand = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__FAKE.tabellen)));

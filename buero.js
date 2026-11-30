@@ -143,7 +143,7 @@ function toastUndo(text, rueckgaengig, optionen) {
 window.addEventListener("pagehide", undoAblaufen); // die Absage-Mail wird dabei mit keepalive versucht, sonst holt sie der nächste Start nach
 function setStatus(art, text) {
   const s = $("status");
-  s.classList.remove("ok", "warn", "fehler");
+  s.classList.remove("ok", "warn", "fehler", "gekappt");
   if (art) s.classList.add(art);
   $("statusText").textContent = text;
   s.title = text; // bis 1400 px steht nur der Punkt (oder gekürzter Text): der ganze Text im Tooltip
@@ -1616,6 +1616,22 @@ function pruefungDialog(id) {
     if (typeof vwUrlaubWarnen === "function" && d.art === "praxis" && d.fahrlehrer_id && !d.absagen
       && (!id || d.datum !== p.datum || d.fahrlehrer_id !== (p.fahrlehrer_id || "") || p.art !== "praxis")
       && !(await vwUrlaubWarnen(d.fahrlehrer_id, d.datum))) return false;
+    // W36: Überschneidung mit Fahrstunden (gleicher Fahrlehrer oder Schüler) – nur wenn Zeit, Tag, Fahrlehrer oder Schüler sich ändern
+    if (typeof ptKfFrage === "function" && d.art === "praxis" && !d.absagen && (d.status || p.status || "geplant") === "geplant") {
+      const fl = d.fahrlehrer_id || null, basis = Object.assign({}, p, { id: id || null, schueler_id: d.schueler_id, klasse: d.klasse || null });
+      let pr = null, anders = !id || fl !== (p.fahrlehrer_id || null) || d.schueler_id !== p.schueler_id || p.status !== "geplant";
+      if (pz && pz.tauschen) {
+        const q = S.pruefungstermine.find((x) => x.id === pz.tauschen), tP = p.pruefungstag_id ? ptTag(p.pruefungstag_id) : null, tQ = q && q.pruefungstag_id ? ptTag(q.pruefungstag_id) : null;
+        if (q) { pr = [ptKfAus(basis, tQ, q.fenster, q.datum, q.von, fl), ptKfAus(q, tP, p.fenster, p.datum, p.von)]; anders = true; }
+      } else if (pz && pz.tag) {
+        pr = [ptKfAus(Object.assign(basis, { fenster_anzahl: pz.anzahl }), pz.tag, pz.fenster, null, null, fl)];
+        anders = anders || p.pruefungstag_id !== pz.tag.id || p.fenster !== pz.fenster;
+      } else if (!(pz && pz.unveraendert) && d.datum && d.von) {
+        pr = [ptKfAus(Object.assign(basis, { fenster_anzahl: 1 }), null, null, d.datum, d.von, fl)];
+        anders = anders || d.datum !== p.datum || d.von !== (p.von ? PT.hm(p.von) : "") || !!p.pruefungstag_id;
+      } else if (pz && pz.unveraendert && anders) pr = [ptKfJetzt(basis, fl)];
+      if (pr && anders && !(await ptKfFrage(pr))) return false;
+    }
     const werte = {
       schueler_id: d.schueler_id, art: d.art, klasse: d.klasse || null, datum: d.datum, von: d.von || null,
       fahrlehrer_id: d.fahrlehrer_id || null, pruefer: (d.pruefer || "").trim() || null, notiz: (d.notiz || "").trim() || null,
@@ -5279,6 +5295,7 @@ async function ladeDaten() {
     S.ladeFehlerGemeldet = false; // W23: nach einem Fehler wieder melden
     setStatus("ok", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }));
     const gekappt = gekapptHinweis({ notizen, aufgaben, zahlungsMails, konfGesehen: konfGes, erinnerungsMails }); // W33: sichtbar statt still abgeschnitten
+    if (gekappt) setStatus("warn", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · nicht alles geladen"), $("status").classList.add("gekappt"); // W36 (E3): sichtbar, nicht nur im Tooltip
     $("status").title = "Daten von " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Wird alle 2 Minuten neu geladen." + (gekappt ? " " + gekappt : "");
     zeichne();
     if (typeof bkPruefeSpalten === "function") bkPruefeSpalten(); // Werkstatt 13: alte Datenbank ohne Vorlagen erkennen

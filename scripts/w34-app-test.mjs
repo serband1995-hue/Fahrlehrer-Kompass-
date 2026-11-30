@@ -106,6 +106,8 @@ const seitlich = (page) => page.evaluate(() => document.documentElement.scrollWi
 for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
   const ctx = await browser.newContext({ viewport: { width: g.w, height: g.h }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage();
+  // Nur zum Nachweis: W34_UHR="2026-11-30T19:30" stellt die Uhr der Seite fest (Abend/Vormittag), sonst echte Uhrzeit.
+  if (process.env.W34_UHR) await page.clock.setFixedTime(new Date(process.env.W34_UHR));
   const jsFehler = [];
   page.on("pageerror", (e) => jsFehler.push(e.message));
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -306,6 +308,8 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
   for (const ans of ["tag", "woche", "monat"]) await pruefe("F9b", `${P} ${ans}: Kopfzeile „Zeigt zusätzlich“ steht über dem Raster (nicht darunter)`, async () => {
     await page.evaluate(() => closeSheet());
     await page.evaluate(({ ans }) => { _calFzFilter = "Auto C"; _calLehrerFilter = null; _calView = ans; routeKalender(ans, window.__tag); }, { ans }); await warte(page, 800);
+    // Die Tag-Ansicht von heute springt gewollt zur Jetzt-Linie (K3); abends ist die Kopfzeile dann nach oben weggerollt. Gemessen wird ganz oben.
+    await page.evaluate(() => { document.getElementById("view").scrollTop = 0; }); await warte(page, 100);
     const r = await page.evaluate(() => { const i = document.querySelector(".w34-info"), b = document.getElementById("calBody"), n = document.querySelector(".cal-nav"); if (!document.getElementById("view").hasAttribute("data-seite2")) return { i: 1, b: 0, n: 0 }; return i && b && n ? { i: i.getBoundingClientRect().top, b: b.getBoundingClientRect().top, n: n.getBoundingClientRect().bottom } : null; });
     await page.evaluate(() => { _calFzFilter = null; });
     if (!r) return "Elemente fehlen";

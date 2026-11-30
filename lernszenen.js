@@ -2251,7 +2251,8 @@
   .lz-sheet{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:5;}
   .lz-card{background:#232933;border:1px solid #46505f;border-radius:18px 18px 0 0;width:100%;max-width:640px;max-height:82%;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));}
   #lzErkl{display:contents;}
-  @media (max-height:340px){ .lz-caption p{font-size:12px;line-height:1.22;margin-top:3px;} .lz-caption h3{font-size:14.5px;} }   /* W20: mit echten Schriften etwas knapper, damit der Kasten keine Fahrzeuge verdeckt */
+  @media (max-height:340px){ .lz-caption p{font-size:12px;line-height:1.22;margin-top:3px;} .lz-caption h3{font-size:14.5px;} }
+  @media (max-height:340px) and (min-width:540px){ .lz-stage:not(.par-offen) #lzCap.lz-caption{max-width:calc(100% - 124px);} }   /* W36: sehr flaches Querformat – breiter heißt niedriger, mehr Bild unter dem Kasten (Tempo rechts bleibt frei); mit offenem §-Kasten wieder schmal */   /* W20: mit echten Schriften etwas knapper, damit der Kasten keine Fahrzeuge verdeckt */
   .lz-weiter{margin-top:12px;position:sticky;bottom:0;background:#232933;padding:6px 0 2px;}
   @media (max-height:480px){ .lz-card{max-height:100%;border-radius:0;padding:8px 14px 8px;} .lz-card h2{font-size:15px;margin-bottom:2px;} .lz-opt{padding:7px 11px;margin:4px 0;font-size:13px;} .lz-erkl{margin:4px 0 2px;font-size:12.5px;line-height:1.4;} .lz-weiter{margin-top:6px;padding-top:4px;} }
   .lz-card h2{margin:0 0 6px;font-family:'Anton',sans-serif;text-transform:uppercase;font-size:20px;letter-spacing:.02em;}
@@ -2460,8 +2461,13 @@
     const mb = q.immer ? 44 : m, pad = q.pad ?? 3, rad = q.radius ?? 30, ids = q.zeige || []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     liste.forEach(e => { if (!(e.f.fokus || (ids.includes(e.f.id) && Math.hypot(e.p.x - fk.p.x, e.p.y - fk.p.y) <= rad))) return; x0 = Math.min(x0, e.p.x); x1 = Math.max(x1, e.p.x); y0 = Math.min(y0, e.p.y); y1 = Math.max(y1, e.p.y); });
     (q.punkte || []).forEach(([px2, py2]) => { x0 = Math.min(x0, px2); x1 = Math.max(x1, px2); y0 = Math.min(y0, py2); y1 = Math.max(y1, py2); });
-    const bw = x1 - x0 + 2 * pad, bh = y1 - y0 + 2 * pad, z = clamp(Math.min((W - hud - 2 * m) / bw, (H - top - mb) / bh, grundZoom()), 1, 14), bandMitte = (top + H - mb) / 2;
-    return { z, px: (x0 + x1) / 2 + hud / 2 / z, py: (y0 + y1) / 2 - (bandMitte - H / 2) / z };
+    const bw = x1 - x0 + 2 * pad, bh = y1 - y0 + 2 * pad, z = clamp(Math.min((W - hud - 2 * m) / bw, (H - top - mb) / bh, grundZoom()), 1, 14);
+    // W36: Passt der Rahmen selbst bei kleinster Kamera (z = 1) nicht ins Band (sehr flaches Querformat, z. B. 568×320 mit hohem Erklärkasten),
+    // wird der untere Rand bis auf m knapper, statt den oberen Teil unter den Kasten zu schieben. Sonst bleibt alles wie bisher.
+    const mbE = H - top - bh * z < mb ? Math.max(m, H - top - bh * z) : mb, bandMitte = (top + H - mbE) / 2;
+    // W36 (Richter B1): passt der Rahmen gar nicht, bleibt das Fokus-Auto unten im Bild; der Überstand geht wie bisher nach oben unter den Kasten.
+    const py = Math.max((y0 + y1) / 2 - (bandMitte - H / 2) / z, fk.p.y + pad - (H / 2 - m) / z);
+    return { z, px: (x0 + x1) / 2 + hud / 2 / z, py };
   }
   function setzeModus(m) {
     const vorher = modus; stimmeStopp(); tippFrage = null; { const b = root.querySelector("#lzTipp"); if (b) b.remove(); }

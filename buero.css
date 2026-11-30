@@ -1002,6 +1002,7 @@ body.kiosk .rollen-streifen{display:none;}
 .tab .zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--rot);color:#fff;font-size:13px;font-weight:700;vertical-align:1px;}
 @media (prefers-color-scheme:dark){.tab .zahl{background:#b3392b;}}
 @media (max-width:1400px){ .status:not(.ok) #statusText{max-width:7.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .status.fehler #statusText{max-width:none;font-size:13px;} }
+@media (max-width:1400px){ .status.warn.gekappt #statusText{max-width:none;} } /* W36: „nicht alles geladen“ ganz zeigen, nicht abgeschnitten */
 .status.fehler #statusText{font-weight:700;color:#a93226;} /* W23: ≥ 4,5:1 auf hellem Kopf */
 @media (prefers-color-scheme:dark){ .status.fehler #statusText{color:var(--rot);} }
 /* W15: Reiter „Läuft bald ab“ – Knopf „Akte öffnen“ auch am PC mindestens 44 px (Regel für alle neuen Knöpfe) */
