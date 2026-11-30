@@ -95,7 +95,8 @@ for (const ansicht of ["", "woche", "monat", "jahr"]) {
   pruefe(/Fahrlehrer/.test(await page.locator("thead").first().textContent()), "Fahrzeuge: Spalte „Fahrlehrer“");
   pruefe(/Golf Schalter 1 · Anton, Berta/.test(txt), "Fahrzeuge: Beschriftung „Auto · Vornamen“ beim Link");
   pruefe((await page.innerHTML("#ansicht")).includes("buchen.html?typ=schalt&amp;auto=fz-1"), "Fahrzeuge: Link mit typ=schalt und auto-ID");
-  pruefe((await page.innerHTML("#ansicht")).includes("buchen.html?typ=automatik&amp;auto=fz-3"), "Fahrzeuge: Link Automatik (title)");
+  // W37b M1: fz-3 hat keinen Fahrlehrer → kein Buchungslink mehr (er führte zu „Link ungültig“)
+  pruefe(!(await page.innerHTML("#ansicht")).includes("buchen.html?typ=automatik&amp;auto=fz-3"), "Fahrzeuge: Auto ohne Fahrlehrer zeigt keinen Buchungslink (M1)");
   pruefe(/Erst Fahrlehrer zuordnen/.test(txt), "Fahrzeuge: Hinweis „Erst Fahrlehrer zuordnen“ bei Auto ohne Zuordnung");
   pruefe((await page.locator('[data-fzlink="fz-3"], [data-fzqr="fz-3"]').count()) === 0, "Fahrzeuge: Auto ohne Fahrlehrer hat weder „Link kopieren“ noch „QR drucken“ (toter Link)");
   // Zuordnung speichern
