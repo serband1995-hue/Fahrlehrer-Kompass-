@@ -97,6 +97,7 @@ for (const ansicht of ["", "woche", "monat", "jahr"]) {
   pruefe((await page.innerHTML("#ansicht")).includes("buchen.html?typ=schalt&amp;auto=fz-1"), "Fahrzeuge: Link mit typ=schalt und auto-ID");
   pruefe((await page.innerHTML("#ansicht")).includes("buchen.html?typ=automatik&amp;auto=fz-3"), "Fahrzeuge: Link Automatik (title)");
   pruefe(/Erst Fahrlehrer zuordnen/.test(txt), "Fahrzeuge: Hinweis „Erst Fahrlehrer zuordnen“ bei Auto ohne Zuordnung");
+  pruefe((await page.locator('[data-fzlink="fz-3"], [data-fzqr="fz-3"]').count()) === 0, "Fahrzeuge: Auto ohne Fahrlehrer hat weder „Link kopieren“ noch „QR drucken“ (toter Link)");
   // Zuordnung speichern
   await page.click('[data-fzbearb="fz-2"]'); await page.waitForTimeout(250);
   const boxen = await page.locator("dialog[open] input[name=fahrlehrer]").count();
@@ -142,6 +143,7 @@ for (const ansicht of ["", "woche", "monat", "jahr"]) {
   pruefe(/Noch kein Fahrlehrer mit Online-Buchung/.test(z2) && (await page.locator('[data-fzlink="fz-2"], [data-fzqr="fz-2"]').count()) === 0, "Ohne App: Auto nur mit ohne-App-Fahrlehrer: Hinweis, keine Knöpfe");
   const z3 = await zeile("fz-3").textContent();
   pruefe(/Erst Fahrlehrer zuordnen/.test(z3), "Ohne App: ohne Zuordnung weiter „Erst Fahrlehrer zuordnen“");
+  pruefe((await page.locator('[data-fzlink="fz-3"], [data-fzqr="fz-3"]').count()) === 0, "Ohne App: Auto ohne Zuordnung: keine Link-Knöpfe");
   await page.evaluate(() => { window.__kopiert = null; navigator.clipboard.writeText = async (t) => { window.__kopiert = t; }; });
   await page.click('[data-fzlink="fz-1"]'); await page.waitForTimeout(200);
   pruefe(/^Golf Schalter 1 · Anton: /.test(await page.evaluate(() => window.__kopiert)), "Ohne App: Kopier-Text nur mit Anton");

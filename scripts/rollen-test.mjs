@@ -413,6 +413,24 @@ for (const R of ROLLEN) {
         else if (st.fab) f.push("Aufnahme-Knopf in der Gesamtansicht/ohne Fahrschule");
         return f;
       });
+      // W37b S1 (🗣 Serband 30.11.2026 „nur ansehen“): Bearbeiten/Löschen nur für den Verfasser, Büro, Super-Admin; Leitung (und Gesamtansicht) nur ansehen
+      const kn = await page.evaluate(async () => {
+        const uid = (_authUser && _authUser.id) || "u-test", fsid = (_authProfile && _authProfile.fahrschule_id) || "fs-x";
+        const mk = (id, vf) => ({ id, fahrschule_id: fsid, name: "Testrunde " + id, zwecke: [], punkte: [[50, 8], [50.001, 8.001]], markierungen: [], laenge_m: 150, verfasser_id: vf, verfasser_vorname: "X", erstellt_am: "2026-11-30" });
+        try { STR.setzen([mk("t-eigen", uid), mk("t-fremd", "anderer-" + uid)]); } catch (e) { return { fehler: String(e) }; }
+        const aus = {};
+        for (const id of ["t-eigen", "t-fremd"]) { routeStreckeDetail(id); await new Promise((r) => setTimeout(r, 300)); aus[id] = !!document.getElementById("strBearb") && !!document.getElementById("strLoeschen"); }
+        return aus;
+      });
+      await pruefe("R30b", `${P} Strecke ansehen: „Bearbeiten/Löschen“ nur für Verfasser, Büro, Super-Admin`, () => {
+        if (kn.fehler) return kn.fehler;
+        const rolle = R.prof.rolle, verwalter = rolle === "buero" || rolle === "super_admin";
+        const sollEigen = !st.agg, sollFremd = !st.agg && verwalter;
+        const f = [];
+        if (kn["t-eigen"] !== sollEigen) f.push(`eigene Strecke: Knöpfe ${kn["t-eigen"]} statt ${sollEigen}`);
+        if (kn["t-fremd"] !== sollFremd) f.push(`fremde Strecke: Knöpfe ${kn["t-fremd"]} statt ${sollFremd}`);
+        return f;
+      });
       await page.evaluate(() => { try { routeDashboard(); } catch (e) {} }); await warte(page, 200);
     }
     // W16: Leitung, die selbst fährt, und Super-Admin wechseln über die Startseite in den Einstellungen (statt Streifen und Menü)

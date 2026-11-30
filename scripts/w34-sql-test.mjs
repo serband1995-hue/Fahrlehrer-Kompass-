@@ -31,7 +31,7 @@ await db.exec(`
   create schema auth;
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   grant usage on schema auth to public;
-  create table public.profiles (id uuid primary key, fahrschule_id uuid, rolle text, aktiv boolean default true, name text, email text, slug text, ohne_app boolean default false);
+  create table public.profiles (id uuid primary key, fahrschule_id uuid, rolle text, aktiv boolean default true, name text, email text, slug text, ohne_app boolean default false, faehrt_selbst boolean default false);
   create table public.fahrschule_fahrzeuge (id uuid primary key, fahrschule_id uuid, name text, typ text, aktiv boolean default true, erstellt_am timestamptz default now(), klasse text);
   create table public.kalender_termine (id text primary key, fahrschule_id uuid, fahrlehrer_id uuid, schueler_id text, datum date, von text, bis text, art text,
     fahrzeug text, status text, geloescht boolean default false, payload jsonb, interessent_name text, admin_entfernt_am timestamptz);
@@ -116,6 +116,30 @@ ok("anon: entferntes Auto → null", null, await info(ALT));
 ok("anon: unbekanntes Auto → null", null, await info("bbbbbbbb-0000-4000-8000-0000000000ff"));
 ok("anon: Auto ohne Zuordnung → leere Liste", [], (await info(FZB)).lehrer);
 ok("anon: Tabellen weiter gesperrt", "permission denied for table fahrschule_fahrzeuge", await fehler(() => q("select * from public.fahrschule_fahrzeuge")));
+await db.exec("reset role");
+
+// W37b S5: Leitung nur mit „fährt selbst“ buchbar (Migration 20261208_w37b_01)
+await db.exec(`update public.fahrschule_fahrzeuge set fahrlehrer_ids = array['${PA}','${LA}']::uuid[] where id = '${A1}'`);
+await db.exec("set role anon");
+const slugs = async (id) => (await info(id)).lehrer.map((l) => l.slug);
+ok("vorher (W34): Leitung ohne faehrt_selbst steht noch drin", ["lea", "patrick"], await slugs(A1));
+await db.exec("reset role");
+res = await db.exec(sql("migrations/20261208_w37b_01_auto_link_leitung.sql"));
+ok("W37b Prüf-Abfrage", { funktion: 1, regel_drin: true }, res[res.length - 1].rows[0]);
+res = await db.exec(sql("migrations/20261208_w37b_01_auto_link_leitung.sql"));
+ok("W37b zweimal einspielbar", { funktion: 1, regel_drin: true }, res[res.length - 1].rows[0]);
+await db.exec("set role anon");
+ok("nachher: Leitung ohne faehrt_selbst fehlt, Fahrlehrer bleibt", ["patrick"], await slugs(A1));
+await db.exec("reset role");
+await db.exec(`update public.profiles set faehrt_selbst = true where id = '${LA}'`);
+await db.exec("set role anon");
+ok("Leitung mit faehrt_selbst ist buchbar", ["lea", "patrick"], await slugs(A1));
+ok("Q2 unverändert (Patrick, Rami)", ["patrick", "rami"], await slugs(Q2));
+await db.exec("reset role");
+await db.exec(`update public.profiles set faehrt_selbst = false where id = '${LA}'`);
+await db.exec(sql("rueckweg/20261208_w37b_01_rueckweg.sql"));
+await db.exec("set role anon");
+ok("Rückweg W37b: Leitung zählt wieder wie in W34", ["lea", "patrick"], await slugs(A1));
 await db.exec("reset role");
 
 // Rückweg

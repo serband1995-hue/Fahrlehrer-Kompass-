@@ -235,6 +235,10 @@ async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: st
   const mit: string[] = (auto && Array.isArray(auto.fahrlehrer_ids)) ? auto.fahrlehrer_ids : [];
   if (!auto || auto.aktiv === false || !mit.includes(fahrlehrerId)) throw new AutoFehler();
   // Nur Kollegen derselben Fahrschule zählen (falls in der Zuordnung eine fremde Kennung steht)
+  // W37b S5: Leitung bucht nur, wenn sie selbst fährt (gleiche Regel wie fahrzeug_buchung_info, fs_kollegen und Büro-Liste)
+  const { data: wer } = await supa.from("profiles").select("rolle, faehrt_selbst, aktiv, fahrschule_id").eq("id", fahrlehrerId).maybeSingle();
+  const darfFahren = !!wer && wer.aktiv !== false && wer.fahrschule_id === auto.fahrschule_id && (wer.rolle === "fahrlehrer" || wer.rolle === "super_admin" || (wer.rolle === "fahrschule_admin" && wer.faehrt_selbst === true));
+  if (!darfFahren) throw new AutoFehler();
   const andere = mit.filter((x) => x !== fahrlehrerId);
   const { data: profile } = andere.length ? await supa.from("profiles").select("id, fahrschule_id").in("id", andere) : { data: [] };
   const kollegen = andere.filter((k) => (profile || []).some((p: any) => p.id === k && p.fahrschule_id === auto.fahrschule_id));

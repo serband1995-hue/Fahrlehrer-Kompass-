@@ -1483,7 +1483,7 @@ body.light .pe-res.no,body.light .pf-tag.warn{color:#9b2c1f;}
 .cal-gear svg{width:19px;height:19px;}
 /* Kalender-Such-Button */
 .cal-search-btn{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--glass);border:1px solid var(--glass-brd);color:var(--muted);box-shadow:var(--inset-top);}
-.cal-filter-badge{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#c4744f;box-shadow:0 0 0 2px var(--bg,#1b1f27);}
+.cal-filter-badge{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#2f8f5b;box-shadow:0 0 0 2px var(--bg,#1b1f27);}
 .cal-search-btn:active{transform:scale(.9);}
 .cal-search-btn svg{width:19px;height:19px;}
 /* Kalender-Suche Sheet */
@@ -1532,7 +1532,8 @@ body.light .pe-res.no,body.light .pf-tag.warn{color:#9b2c1f;}
 .cal-legend-bar{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:14px;}
 .clb-item{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--muted);}
 .clb-item i{width:9px;height:9px;border-radius:2px;flex:0 0 auto;}
-.cal-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;}
+.cal-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;}
+.cal-nav>.cal-title-wrap{flex:1 1 0;min-width:0;}
 /* K3 (GK23): In der Tagesansicht bleibt die Datumszeile beim Wischen oben stehen (nach dem Sprung zur Jetzt-Linie sichtbar) */
 .cal-wrap.cal-tag>.cal-nav{position:sticky;top:0;z-index:6;background:var(--bg);padding-top:3px;padding-bottom:3px;margin-bottom:10px;box-shadow:0 1px 0 var(--line);}
 #view[data-seite2] .cal-wrap.cal-tag>.cal-nav{margin-bottom:2px;} /* Innenabstand der festen Zeile ausgleichen: Kalender beginnt so hoch wie vorher */
@@ -1637,7 +1638,7 @@ body:not(.light) .fs-buero-link .fbl-ic,body:not(.light) .fs-buero-link .fbl-pfe
 .cw-empty{text-align:center;color:var(--faint);font-size:12px;padding:8px 0;}
 /* Tag */
 .cd-summary{display:flex;gap:10px;margin-bottom:14px;}
-.cd-summary span{flex:1;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:13px;color:var(--muted);font-weight:600;}
+.cd-summary span{flex:1 1 0;min-width:0;white-space:nowrap;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:13px;color:var(--muted);font-weight:600;}
 .cd-summary b{font-family:'Playfair Display',serif;font-size:20px;color:var(--txt);font-weight:600;margin-right:4px;}
 .cd-list{display:flex;flex-direction:column;gap:8px;}
 .cd-row{display:flex;align-items:stretch;gap:11px;}
@@ -1688,9 +1689,12 @@ body:not(.light) .fs-buero-link .fbl-ic,body:not(.light) .fs-buero-link .fbl-pfe
 /* W34: fremde Termine (nur Anzeige): grau, gestrichelt, nicht antippbar zum Bearbeiten */
 .cw-ev.cw-fremd,.ct-ev.ct-fremd{background:repeating-linear-gradient(135deg,rgba(128,128,140,.18) 0,rgba(128,128,140,.18) 5px,transparent 5px,transparent 10px),var(--bg) !important;border:1.5px dashed var(--feld) !important;border-left:4px solid var(--feld) !important;color:var(--muted);cursor:default;box-shadow:none !important;opacity:.9;font-style:italic;}
 .cw-fremd .cw-fz{color:var(--muted);}
-.w34-info{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg-soft);font-size:13px;color:var(--muted);font-weight:600;}
-.w34-info button{min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--txt);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;}
-.w34-warn{margin:0 0 8px;padding:9px 12px;border:1px dashed var(--feld);border-radius:12px;background:var(--bg-soft);font-size:13px;color:var(--muted);font-weight:600;}
+.w34-kopf{flex:1 1 100%;min-width:0;}
+.w34-kopf:empty{display:none;}
+@media (orientation:landscape) and (max-height:480px){.cal-nav{flex-wrap:nowrap;}.cal-nav>.w34-kopf{flex:0 1 auto;order:2;}.cal-nav>#calNext{order:3;}.w34-warn{display:none;}} /* quer: Marke in derselben Zeile, kein zusätzlicher Streifen */
+.w34-info{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 0;font-size:13px;color:var(--muted);font-weight:600;}
+.w34-info button{min-height:44px;max-width:100%;padding:0 14px;border:1px solid #2f8f5b;border-radius:999px;background:rgba(47,143,91,.14);color:var(--txt);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;}
+.w34-warn{flex:1 1 auto;min-width:0;font-size:12px;line-height:1.25;color:var(--muted);font-weight:600;}
 .ct-fremd .ct-ev-n{color:var(--muted);}
 .kf-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
 .kf-liste li{border:1px solid var(--line);border-left:3px solid var(--kf-farbe);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.35;}
@@ -2834,7 +2838,6 @@ body.light #view[data-seite2] .todo-item.done .todo-txt{color:#66666f !important
 #view[data-seite2] .cal-wrap > #calBody{order:5;}
 #view[data-seite2] .cal-wrap > .cal-legend-bar{order:6;margin:12px 0 0;padding-bottom:72px;}
 #view[data-seite2] .cal-wrap > :not(.cal-head):not(.cal-filters):not(.cal-counter):not(.cal-nav):not(#calBody):not(#w34Kopf):not(.cal-legend-bar){order:7;}
-#view[data-seite2] .cal-wrap > #w34Kopf{order:4;} /* W34: Kopfzeile „Zeigt zusätzlich“ direkt unter Datum/Navigation, über dem Raster */
 #view[data-seite2] .cal-wrap > #fsKeineAuswahl{order:2 !important;} /* K2: Karte „Noch kein Fahrlehrer gewählt“ oben, vor den Art-Knöpfen */
 #view[data-seite2] .cal-viewbtn{font-size:22px !important;}
 #view[data-seite2] .cal-counter{grid-template-columns:1fr !important;gap:6px;margin-bottom:8px;}
@@ -2869,6 +2872,8 @@ body:not(.light) #view[data-seite2] .cw-col.today{background:rgba(91,209,142,.10
 /* Reiterleiste unten in Manrope wie der Entwurf */
 .tabbar .tab-i,.tabbar .tab-i *:not(svg):not(svg *){font-family:var(--k-font-text) !important;}
 .tabbar .tab-i{font-weight:700 !important;letter-spacing:0 !important;}
+/* Filter-Blätter in Manrope statt Serif */
+.fblatt,.fblatt *:not(svg):not(svg *){font-family:'Manrope',system-ui,sans-serif !important;}
 /* Tab-Leiste unten — ruft ausschließlich bestehende Routen auf */
 .tabbar{position:absolute;left:0;right:0;bottom:0;z-index:24;display:flex;gap:2px;
   padding:6px 10px calc(10px + env(safe-area-inset-bottom));
@@ -2887,7 +2892,11 @@ body:not(.light) .tab-i.on .tab-ic{background:rgba(143,202,164,.22);}
 .tabbar{padding-left:4px !important;padding-right:4px !important;gap:0 !important;}
 .tab-i{min-width:0;}
 .tab-ic{width:min(52px,92%);}
-@media (max-width:400px){.tabbar .tab-i{font-size:10.5px !important;letter-spacing:-.01em !important;}}
+@media (max-width:400px){.tabbar .tab-i{font-size:11px !important;letter-spacing:-.02em !important;}}
+.tabbar .tab-i.on{font-weight:800 !important;}
+body.light .tabbar .tab-i{color:#4a4f58;}
+body.light .tabbar .tab-i.on{color:#173a2b;}
+body.light .tabbar .tab-i.on .tab-ic{background:rgba(47,107,71,.24);}
 #alphaNav{border-radius:999px !important;}
 /* Kalender-/Statistik-Akzente, die bisher Waldgrün waren (nicht die Ampel — die bleibt) */
 :root,body.light{--gruen-bright:var(--akzent);}
@@ -8369,7 +8378,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.30.4";
+const APP_VERSION="2026.11.30.6";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -9634,7 +9643,7 @@ function openHomeFilterSheet(){
     if(_homeOhneTelefon) treffer=treffer.filter(telefonFehlt);
     const aktiv=_homeFormFilter.length||_homeColorFilter.length||_homeOhneTelefon;
     const ohneTelAnzahl=activeStudents().filter(telefonFehlt).length;
-    return `<div class="sheet-h">Filter</div>
+    return `<div class="fblatt"><div class="sheet-h">Filter</div>
     <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${aktiv?`${treffer.length} von ${activeStudents().length} Schülern`:"Mehrfachauswahl möglich"}</p>
     <div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;margin:0 0 6px;">Klasse</div>
     <div class="es-actions" style="margin-bottom:14px;">
@@ -9651,7 +9660,7 @@ function openHomeFilterSheet(){
     <div class="btn-row" style="margin-top:14px;">
       <button class="btn btn-ghost" id="hfReset" style="flex:0;padding:13px 16px;">Zurücksetzen</button>
       <button class="btn btn-primary" id="hfDone">Fertig</button>
-    </div>`;
+    </div></div>`;
   };
   const bind=()=>{
     document.querySelectorAll("[data-hff]").forEach(b=>b.addEventListener("click",()=>{
@@ -15044,11 +15053,11 @@ let _fsKalenderModus="fahrlehrer"; // "fahrlehrer" | "buero"
 function eventMatchesFilter(e,iso){
   if(_calNurFrei)return false; // "Nur freie Slots" blendet alle Termine aus
   if(_calFilter!=="alle"&&e.art!==_calFilter)return false;
-  if(_calFzFilter&&e.fahrzeug!==_calFzFilter)return false;
+  if(_calFzFilter&&_w34Norm(e.fahrzeug)!==_w34Norm(_calFzFilter))return false;
   // Fahrschul-Modus: standardmäßig LEER, erst nach aktiver Filter-Auswahl werden Termine gezeigt
   if(_fsAgg){
     if(!_fsCalLehrerFilter.length&&!_fsCalFahrzeugFilter.length)return false;
-    if(_fsCalFahrzeugFilter.length&&!_fsCalFahrzeugFilter.includes(e.fahrzeug))return false;
+    if(_fsCalFahrzeugFilter.length&&!_fsCalFahrzeugFilter.some(x=>_w34Norm(x)===_w34Norm(e.fahrzeug)))return false;
     if(_fsCalLehrerFilter.length&&!_fsCalLehrerFilter.includes(e._fahrlehrerId))return false;
     if(_fsKalenderModus==="buero"){
       if(!FS_APP_BUERO_ARTEN.includes(e.art))return false;
@@ -15134,7 +15143,8 @@ function _w34KopfHTML(){
   if(!_w34Gebraucht())return "";
   const k=_calLehrerFilter?((_w34.koll||[]).find(x=>x.id===_calLehrerFilter)||{name:"Kollege"}).name:"";
   const teile=[k?firstName(k):"",_calFzFilter||""].filter(Boolean);
-  return `<div class="w34-info"><span>Zeigt zusätzlich: ${esc(teile.join(" · "))}</span><button type="button" id="w34Reset">× Zurücksetzen</button></div>${_w34Fehler()?'<div class="w34-warn" role="status">Belegung der Kollegen gerade nicht ladbar</div>':''}`;
+  // M2: kleine Marke „Auto C ×“ in der festen Datumszeile; Tippen setzt zurück. Warnung steht in derselben Zeile.
+  return `<div class="w34-info"><button type="button" id="w34Reset" aria-label="Zeigt zusätzlich: ${esc(teile.join(" · "))}. Tippen zum Zurücksetzen">${esc(teile.join(" · "))} ×</button>${_w34Fehler()?'<span class="w34-warn" role="status">Belegung der Kollegen gerade nicht ladbar</span>':''}</div>`;
 }
 function _w34KopfBind(){ const b=$("#w34Reset"); if(b)b.addEventListener("click",()=>{ _calFzFilter=null; _calLehrerFilter=null; routeKalender(); }); }
 function _w34KopfNeu(){ const k=$("#w34Kopf"); if(!k)return; const h=_w34KopfHTML(); if(k.innerHTML!==h){ k.innerHTML=h; _w34KopfBind(); } }
@@ -15162,7 +15172,7 @@ function openCalFilterSheet(){
   // W34: alle aktiven Autos der Fahrschule (plus eigene Liste) und alle Kollegen; Einfachauswahl je Abschnitt
   const fzNamen=()=>{ const n=[]; const k=new Set(); (_w34.fz||[]).concat(DB.workCfg.fahrzeuge||[]).forEach(f=>{ if(f&&f.name&&!k.has(_w34Norm(f.name))){ k.add(_w34Norm(f.name)); n.push(f.name); } }); return n; };
   const kopf=t=>`<div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;margin:0 0 6px;">${t}</div>`;
-  const render=()=>{ const fzList=fzNamen(), koll=_w34.koll||[]; return `<div class="sheet-h">Filter</div>
+  const render=()=>{ const fzList=fzNamen(), koll=_w34.koll||[]; return `<div class="fblatt"><div class="sheet-h">Filter</div>
     <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">Zusätzlich zur Art-Auswahl oben.${(fzList.length||koll.length)&&_w34Aktiv()?' Fremde Termine erscheinen grau, ohne Schülernamen.':''}</p>
     ${fzList.length?`${kopf("Fahrzeug")}
     <div class="es-actions" style="margin-bottom:14px;">
@@ -15181,7 +15191,7 @@ function openCalFilterSheet(){
     <div class="btn-row" style="margin-top:14px;">
       <button class="btn btn-ghost" id="cfReset" style="flex:0;padding:13px 16px;">Zurücksetzen</button>
       <button class="btn btn-primary" id="cfDone">Fertig</button>
-    </div>`; };
+    </div></div>`; };
   const bind=()=>{
     document.querySelectorAll("[data-fzf]").forEach(b=>b.addEventListener("click",()=>{ _calFzFilter=b.dataset.fzf||null; openSheet(render(),{neu:true}); bind(); routeKalenderRefresh(); _w34LadeBelegung(); }));
     document.querySelectorAll("[data-flf]").forEach(b=>b.addEventListener("click",()=>{ _calLehrerFilter=b.dataset.flf||null; openSheet(render(),{neu:true}); bind(); routeKalenderRefresh(); _w34LadeBelegung(); }));
@@ -15223,9 +15233,9 @@ function routeKalender(ansicht,datum){
       <button class="cal-arrow" id="calPrev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
       <div class="cal-title-wrap"><div class="cal-title" id="calTitle">${calTitle()}</div><div class="cal-kw" id="calKW">${calKW()}</div></div>
       <button class="cal-arrow" id="calNext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+      <div id="w34Kopf" class="w34-kopf">${_fsAgg?'':_w34KopfHTML()}</div>
     </div>
-    <div id="w34Kopf">${_fsAgg?'':_w34KopfHTML()}</div>
-    <div id="calBody"${_fsKeineAuswahl()?' class="fs-leer"':''}>${_calView==="monat"?calMonthHTML():_calView==="woche"?calWeekHTML():calDayHTML()}</div>
+        <div id="calBody"${_fsKeineAuswahl()?' class="fs-leer"':''}>${_calView==="monat"?calMonthHTML():_calView==="woche"?calWeekHTML():calDayHTML()}</div>
     </div>
     ${_fsAgg&&!_fsKeineAuswahl()?`<button class="cal-fab" id="calFab" aria-label="Hinzufügen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`:''}`;
   view.innerHTML=html;

@@ -8,6 +8,8 @@ const require = createRequire(import.meta.url);
 const { PGlite } = require("@electric-sql/pglite");
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const MIG = readFileSync(ROOT + "supabase/migrations/20261207_w35_01_strecken.sql", "utf8");
+const MIG2 = readFileSync(ROOT + "supabase/migrations/20261208_w37b_02_strecken_leitung_ansehen.sql", "utf8");
+const RUECK2 = readFileSync(ROOT + "supabase/rueckweg/20261208_w37b_02_rueckweg.sql", "utf8");
 const RUECK = readFileSync(ROOT + "supabase/rueckweg/20261207_w35_01_rueckweg.sql", "utf8");
 const db = new PGlite();
 const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
@@ -34,9 +36,12 @@ await db.exec(`
     ('${FB}','${B}','fahrlehrer',true,'Fremd Muster'),('${GESP}','${A}','fahrlehrer',false,'Gesperrt Muster'),('${WEG}','${A}','entfernt',true,'Weg Muster');
 `);
 let r = await db.exec(MIG);
-ok("Prüf-Abfrage", { tabellen: 1, rls: true, regeln: 4, trigger: 1, anon_rechte: 0 }, r[r.length - 1].rows[0]);
 r = await db.exec(MIG);
 ok("zweimal einspielbar", 4, r[r.length - 1].rows[0].regeln);
+// W37b S1: Leitung nur ansehen. Ab hier gilt die zweite Migration (Rückweg-Test weiter unten).
+const r2 = await db.exec(MIG2); ok("W37b Prüf-Abfrage", { funktion: 1, ohne_leitung: true }, r2[r2.length - 1].rows[0]);
+const r3 = await db.exec(MIG2); ok("W37b zweimal einspielbar", { funktion: 1, ohne_leitung: true }, r3[r3.length - 1].rows[0]);
+ok("Prüf-Abfrage", { tabellen: 1, rls: true, regeln: 4, trigger: 1, anon_rechte: 0 }, r[r.length - 1].rows[0]);
 const P = JSON.stringify([[50.1, 8.76], [50.101, 8.761], [50.102, 8.7605]]);
 const MK = JSON.stringify([{ typ: "stopp", lat: 50.101, lon: 8.761, m: 120 }, { typ: "baustelle", lat: 50.102, lon: 8.7605, m: 230, notiz: "Engstelle", bis: "2027-01-31" }]);
 const neu = (fs, name = "Runde", extra = {}) => q(`insert into public.fs_strecken (fahrschule_id, name, zwecke, punkte, markierungen, laenge_m, verfasser_id, verfasser_vorname, erstellt_am)
@@ -70,9 +75,9 @@ await db.exec("reset role");
 ok("Kollege darf nicht ändern (0 Zeilen)", 0, (await als(FL2, () => q(`update public.fs_strecken set name='Fremd geändert' where id=$1 returning id`, [s1.id]))).length);
 ok("Verfasser darf ändern", "Runde Kaiserlei 2", (await als(FL, () => q(`update public.fs_strecken set name='Runde Kaiserlei 2' where id=$1 returning name`, [s1.id])))[0].name);
 ok("Büro darf ändern", 1, (await als(BU, () => q(`update public.fs_strecken set zwecke='["kreisverkehr"]' where id=$1 returning id`, [s1.id]))).length);
-ok("Vorname bleibt beim Ändern", "Serban", (await als(LA, () => q(`update public.fs_strecken set verfasser_vorname='X' where id=$1 returning verfasser_vorname`, [s1.id])))[0].verfasser_vorname);
+ok("Vorname bleibt beim Ändern", "Serban", (await als(BU, () => q(`update public.fs_strecken set verfasser_vorname='X' where id=$1 returning verfasser_vorname`, [s1.id])))[0].verfasser_vorname);
 ok("Verfasser nicht umschreibbar", true, /bleiben unverändert/.test(await fehler(() => als(BU, () => q(`update public.fs_strecken set verfasser_id='${BU}' where id=$1`, [s1.id])))));
-ok("Fahrschule nicht umschreibbar", true, /bleiben unverändert|row-level/.test(await fehler(() => als(LA, () => q(`update public.fs_strecken set fahrschule_id='${B}' where id=$1`, [s1.id])))));
+ok("Fahrschule nicht umschreibbar", true, /bleiben unverändert|row-level/.test(await fehler(() => als(BU, () => q(`update public.fs_strecken set fahrschule_id='${B}' where id=$1`, [s1.id])))));
 ok("fremde Fahrschule ändert nicht (0 Zeilen)", 0, (await als(FB, () => q(`update public.fs_strecken set name='x' where id=$1 returning id`, [s1.id]))).length);
 // Inhalt prüfen
 ok("Notiz > 140 abgelehnt", true, /Notiz zu lang/.test(await fehler(() => als(FL, () => neu(A, "x", { mk: JSON.stringify([{ typ: "notiz", lat: 50, lon: 8, notiz: "x".repeat(141) }]) })))));
@@ -92,11 +97,21 @@ await q(`delete from public.fs_strecken where id='${fest}'`);
 // Löschen
 const s2 = (await als(FL2, () => neu(A, "Jelenas Runde")))[0];
 ok("Kollege darf fremde nicht löschen", 0, (await als(FL, () => q(`delete from public.fs_strecken where id=$1 returning id`, [s2.id]))).length);
-ok("Leitung darf löschen", 1, (await als(LA, () => q(`delete from public.fs_strecken where id=$1 returning id`, [s2.id]))).length);
+ok("Leitung darf fremde NICHT löschen (nur ansehen)", 0, (await als(LA, () => q(`delete from public.fs_strecken where id=$1 returning id`, [s2.id]))).length);
+ok("Leitung darf fremde NICHT ändern", 0, (await als(LA, () => q(`update public.fs_strecken set name='Fremd' where id=$1 returning id`, [s2.id]))).length);
+ok("Leitung sieht fremde weiter", 1, (await als(LA, () => q(`select id from public.fs_strecken where id=$1`, [s2.id]))).length);
+const sL = (await als(LA, () => neu(A, "Leitungs eigene")))[0];
+ok("Leitung darf EIGENE ändern", 1, (await als(LA, () => q(`update public.fs_strecken set name='Eigen 2' where id=$1 returning id`, [sL.id]))).length);
+ok("Leitung darf EIGENE löschen", 1, (await als(LA, () => q(`delete from public.fs_strecken where id=$1 returning id`, [sL.id]))).length);
+ok("Büro darf fremde löschen (Jelenas Runde)", 1, (await als(BU, () => q(`delete from public.fs_strecken where id=$1 returning id`, [s2.id]))).length);
 const s3 = (await als(FL2, () => neu(A, "Noch eine")))[0];
 ok("Büro darf löschen", 1, (await als(BU, () => q(`delete from public.fs_strecken where id=$1 returning id`, [s3.id]))).length);
 ok("Verfasser darf eigene löschen", 1, (await als(FL, () => q(`delete from public.fs_strecken where id=$1 returning id`, [s1.id]))).length);
 ok("Super-Admin darf fremde löschen", 1, (await als(SA, () => q(`delete from public.fs_strecken where id=$1 returning id`, [sB.id]))).length);
+// Rückweg W37b: Leitung wie vorher
+await db.exec(RUECK2);
+const sR = (await als(FL2, () => neu(A, "Rückweg-Test")))[0];
+ok("Rückweg W37b: Leitung darf wieder löschen", 1, (await als(LA, () => q(`delete from public.fs_strecken where id=$1 returning id`, [sR.id]))).length);
 // Rückweg
 await db.exec(RUECK);
 ok("Rückweg: Tabelle weg", 0, (await q(`select count(*)::int n from pg_tables where tablename='fs_strecken'`))[0].n);

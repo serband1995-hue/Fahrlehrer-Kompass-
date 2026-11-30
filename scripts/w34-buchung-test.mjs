@@ -23,6 +23,7 @@ const js = typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptT
 const FS = "11111111-1111-4111-8111-111111111111";
 const PA = "aaaaaaaa-0000-4000-8000-000000000002", RA = "aaaaaaaa-0000-4000-8000-000000000003", EM = "aaaaaaaa-0000-4000-8000-000000000004", CE = "aaaaaaaa-0000-4000-8000-000000000005";
 const FREMD = "aaaaaaaa-0000-4000-8000-000000000009";
+const LE = "aaaaaaaa-0000-4000-8000-00000000000a", LF = "aaaaaaaa-0000-4000-8000-00000000000b", QL = "bbbbbbbb-0000-4000-8000-0000000000a1";
 const Q2 = "bbbbbbbb-0000-4000-8000-000000000001", A1 = "bbbbbbbb-0000-4000-8000-000000000002", CU = "bbbbbbbb-0000-4000-8000-000000000003", ALT = "bbbbbbbb-0000-4000-8000-000000000004", A3 = "bbbbbbbb-0000-4000-8000-000000000005", A4 = "bbbbbbbb-0000-4000-8000-000000000006";
 // Datum: ein Werktag in der Zukunft (Montag in 3 Wochen)
 const d0 = new Date(); d0.setDate(d0.getDate() + 21); while (d0.getDay() !== 1) d0.setDate(d0.getDate() + 1);
@@ -30,9 +31,11 @@ const TAG = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-$
 const workCfg = { blockMin: 90, vorMittag: { von: "08:00", bis: "12:30" }, nachMittag: { von: "13:00", bis: "17:30" } };
 // freie Fenster je Fahrlehrer: 08:00, 09:30, 11:00, 13:00, 14:30, 16:00
 const T = {
-  profiles: [{ id: PA, slug: "patrick", fahrschule_id: FS }, { id: RA, slug: "rami", fahrschule_id: FS }, { id: EM, slug: "emel", fahrschule_id: FS }, { id: CE, slug: "cesar", fahrschule_id: FS }, { id: FREMD, slug: "fremd", fahrschule_id: "fremde-schule" }],
-  snapshots: [PA, RA, EM, CE].map((id) => ({ user_id: id, data: { workCfg, lessons: [], termine: [] } })),
+  profiles: [{ id: PA, slug: "patrick", fahrschule_id: FS, rolle: "fahrlehrer" }, { id: RA, slug: "rami", fahrschule_id: FS, rolle: "fahrlehrer" }, { id: EM, slug: "emel", fahrschule_id: FS, rolle: "fahrlehrer" }, { id: CE, slug: "cesar", fahrschule_id: FS, rolle: "fahrlehrer" }, { id: FREMD, slug: "fremd", fahrschule_id: "fremde-schule", rolle: "fahrlehrer" },
+    { id: LE, slug: "leitung", fahrschule_id: FS, rolle: "fahrschule_admin", faehrt_selbst: false }, { id: LF, slug: "leitungf", fahrschule_id: FS, rolle: "fahrschule_admin", faehrt_selbst: true }],
+  snapshots: [PA, RA, EM, CE, LE, LF].map((id) => ({ user_id: id, data: { workCfg, lessons: [], termine: [] } })),
   fahrschule_fahrzeuge: [
+    { id: QL, name: "Leitungs-Auto", typ: "schalt", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [LE, LF] },
     { id: Q2, name: "Q2 Schalter", typ: "schalt", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [PA, RA, FREMD] }, // FREMD: falsch eingetragene fremde Kennung
     { id: A1, name: "A1 Schalter", typ: "schalt", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [EM] },
     { id: CU, name: "Cupra", typ: "automatik", aktiv: true, fahrschule_id: FS, fahrlehrer_ids: [EM] },
@@ -105,6 +108,11 @@ ok("auto=A1, Patrick nicht zugeordnet → 404", "404 Fahrzeug nicht gefunden", a
 ok("auto entfernt → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=patrick&auto=" + ALT));
 ok("auto unbekannt → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=patrick&auto=bbbbbbbb-0000-4000-8000-0000000000ff"));
 ok("auto kein gültiges Format → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=patrick&auto=abc"));
+
+// W37b S5: Leitung nur mit „fährt selbst“ über den Auto-Link buchbar
+ok("auto + Leitung ohne faehrt_selbst → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=leitung&auto=" + QL));
+ok("auto + Leitung mit faehrt_selbst → Fenster", ALLE, await zeiten("&lehrer=leitungf&auto=" + QL));
+ok("buchen: Leitung ohne faehrt_selbst über Auto-Link → 404", 404, (await rufe("action=book&lehrer=leitung&auto=" + QL, { typ: "schalt", subtyp: "uebung", date: TAG, von: "08:00", bis: "09:30", name: "Max Muster" })).status);
 
 const monat = TAG.slice(0, 7);
 const av = await rufe(`action=availability&typ=schalt&month=${monat}&lehrer=patrick&auto=${Q2}`);

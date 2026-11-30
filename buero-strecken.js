@@ -4,7 +4,8 @@
    Wird von buero.js über BEREICHE aufgerufen (renderStrecken / bindeStrecken). Nutzt dessen Globale (S, supa, esc, toast, zeichne, bestaetige).
    Lädt die Strecken selbst beim ersten Öffnen (nicht in ladeDaten: die Seite braucht sie selten). Fehlt die Tabelle: Hinweis. */
 "use strict";
-const STB = { daten: null, laedt: false, fehlt: false, fehler: false, fs: null, q: "", zweck: "" };
+const STB = { daten: null, laedt: false, fehlt: false, fehler: false, fs: null, q: "", zweck: "", stand: 0 };
+const STB_ALT_MS = 60000; // älter als 60 s: beim Öffnen des Bereichs im Hintergrund neu laden
 (function () {
   if (document.getElementById("stbCss")) return;
   const s = document.createElement("style"); s.id = "stbCss";
@@ -12,7 +13,7 @@ const STB = { daten: null, laedt: false, fehlt: false, fehler: false, fs: null, 
 .stb-kopf{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
 .stb-kopf input{flex:1 1 220px;min-height:40px;}
 .stb-zwecke{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;}
-.stb-z{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--rand,#cdcdd5);background:var(--karte,#fff);font-weight:700;font-size:13px;cursor:pointer;color:inherit;}
+.stb-z{min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--rand,#cdcdd5);background:var(--karte,#fff);font-weight:700;font-size:13px;cursor:pointer;color:inherit;}
 .stb-z[aria-pressed=true]{background:#24242a;color:#fff;border-color:#24242a;}
 .stb-z b{opacity:.6;margin-left:4px;}
 .stb-zeile{border:1px solid var(--rand,#cdcdd5);border-radius:14px;margin-bottom:8px;background:var(--karte,#fff);}
@@ -39,19 +40,20 @@ const STB = { daten: null, laedt: false, fehlt: false, fehler: false, fs: null, 
 })();
 
 function stbDarfLoeschen(s) { return typeof SK !== "undefined" && SK.darfAendern(s, S.profil, S.user && S.user.id); }
-async function stbLaden() {
+async function stbLaden(still) {
   if (STB.laedt) return;
-  STB.laedt = true; const fs = S.fsId;
+  STB.laedt = true; const fs = S.fsId; const vorher = still && STB.daten ? JSON.stringify(STB.daten) : null; let neuZeichnen = true;
   try {
     // Vorführung: erfundene Strecken in Offenbach (strecken-demo.js), nichts wird gespeichert
     if (window.__FAKE && window.__FAKE.vorfuehrung && window.STRECKEN_DEMO && !window.__FAKE.tabellen.fs_strecken) window.__FAKE.tabellen.fs_strecken = STRECKEN_DEMO.strecken(SK, fs);
     const r = await supa.from("fs_strecken").select("id,fahrschule_id,name,zwecke,punkte,markierungen,laenge_m,verfasser_id,verfasser_vorname,erstellt_am").eq("fahrschule_id", fs).order("erstellt_am", { ascending: false }).limit(500);
     if (fs !== S.fsId) return;
     if (r.error) { STB.fehlt = r.error.code === "42P01" || r.error.code === "PGRST205" || /does not exist|Could not find the table/i.test(r.error.message || ""); STB.fehler = !STB.fehlt; STB.daten = []; }
-    else { STB.daten = r.data || []; STB.fehlt = false; STB.fehler = false; }
+    else { STB.daten = r.data || []; STB.fehlt = false; STB.fehler = false; STB.stand = Date.now(); }
+    if (vorher !== null && !STB.fehler && JSON.stringify(STB.daten) === vorher) neuZeichnen = false; // nichts Neues: offene Zeilen nicht zuklappen
     STB.fs = fs;
   } catch (e) { STB.fehler = true; STB.daten = STB.daten || []; }
-  finally { STB.laedt = false; if (aktuellerBereich().id === "strecken") zeichne(); }
+  finally { STB.laedt = false; if (neuZeichnen && aktuellerBereich().id === "strecken") zeichne(); }
 }
 function stbZeileHTML(s) {
   const mk = s.markierungen || [], z = s.zwecke || [];
@@ -71,6 +73,7 @@ function renderStrecken() {
   if (typeof SK === "undefined") return `<p class="leer">Bitte die Seite neu laden.</p>`;
   if (STB.fs !== S.fsId) { STB.daten = null; STB.fs = S.fsId; }
   if (!STB.daten) { stbLaden(); return `<p class="leer">Strecken werden geladen …</p>`; }
+  if (!STB.laedt && Date.now() - STB.stand > STB_ALT_MS) { STB.stand = Date.now(); stbLaden(true); } // Hintergrund-Auffrischen, die alte Liste bleibt stehen
   if (STB.fehlt) return `<div class="karte"><h2>Strecken</h2><p class="leise">Die Strecken werden gerade eingerichtet. Danach erscheinen hier alle Strecken, die Fahrlehrer in der App aufnehmen.</p></div>`;
   const alle = STB.daten, zaehl = {};
   alle.forEach((s) => (s.zwecke || []).forEach((k) => { zaehl[k] = (zaehl[k] || 0) + 1; }));
@@ -100,7 +103,15 @@ function bindeStrecken(ziel) {
       const s = STB.daten.find((x) => x.id === b.dataset.stbweg); if (!s) return;
       if (!(await bestaetige("Strecke löschen?", `„${s.name}“ verschwindet für alle Fahrlehrer.`, "Ja, löschen", "Abbrechen", true))) return;
       const r = await supa.from("fs_strecken").delete().eq("id", s.id).select("id");
-      if (r.error || !r.data || !r.data.length) { toast(r.error ? dbFehlerText(r.error) : "Löschen ging nicht (keine Berechtigung).", true); return; }
+      if (r.error) { toast(dbFehlerText(r.error), true); return; }
+      if (!r.data || !r.data.length) {
+        // nichts gelöscht: gibt es die Strecke noch (dann fehlt die Berechtigung) oder hat sie schon jemand gelöscht?
+        const da = await supa.from("fs_strecken").select("id").eq("id", s.id).limit(1);
+        const weg = !da.error && (!da.data || !da.data.length);
+        toast(weg ? "Diese Strecke gibt es nicht mehr." : "Löschen ging nicht (keine Berechtigung).", true);
+        if (weg) { STB.daten = STB.daten.filter((x) => x.id !== s.id); STB.stand = 0; zeichne(); }
+        return;
+      }
       STB.daten = STB.daten.filter((x) => x.id !== s.id); toast("Strecke gelöscht ✓"); zeichne();
     }));
   }

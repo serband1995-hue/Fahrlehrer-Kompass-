@@ -41,6 +41,9 @@ const server = createServer(async (req, res) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const basis = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium" });
+// W37b S7: Aufräumen sauber und mit Zeitgrenze; bei einem Absturz mitten im Lauf Browser und Server schließen und mit Fehlercode enden (sonst hängt der Lauf)
+const schliesseAlles = async () => { try { await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 8000))]); } catch (e) {} try { if (server.closeAllConnections) server.closeAllConnections(); server.close(); } catch (e) {} };
+for (const ev of ["uncaughtException", "unhandledRejection"]) process.on(ev, async (e) => { console.error("FEHLER (unerwartet):", (e && e.stack) || e); await schliesseAlles(); process.exit(1); });
 
 const AUSLESEN = !!process.env.ORDNUNG_AUSLESEN;
 let fehlerZahl = 0, okZahl = 0, uebersprungen = 0;
@@ -782,8 +785,7 @@ await pruefe("O8e", "bleibt: Klick auf einen Einstellungen-Abschnitt klappt ihn 
 });
 await pruefe("O8c", "bleibt: keine JS-Fehler, jede Seite öffnet sich (alle Größen, hell/dunkel, quer, Klick-Prüfungen)", () => (sammel.O8c || []).concat(haupt.jsFehler.length ? [`Hauptlauf: ${haupt.jsFehler.length} JS-Fehler, z. B. ${haupt.jsFehler[0]}`] : []));
 await haupt.ctx.close();
-await browser.close();
-server.close();
+await schliesseAlles();
 
 // ---------- O9 Nichts kaputt: die anderen Tests ----------
 // Eltern-Prozess ist selbst „node …/xyz-test.mjs“ (nicht die Shell, in der man den Test von Hand startet)?

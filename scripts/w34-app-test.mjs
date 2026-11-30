@@ -245,11 +245,11 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     const offen = await page.evaluate(() => document.getElementById("sheet").classList.contains("open"));
     return tiefe || offen ? `Stapel ${tiefe}, Fenster ${offen ? "noch offen" : "zu"}` : null;
   });
-  await pruefe("F9", `${P} Kopfzeile „Zeigt zusätzlich: Bernd · Auto C“ mit Zurücksetzen ≥ 44 px; Zähler heißt „deine“`, async () => {
+  await pruefe("F9", `${P} Marke „Bernd · Auto C ×“ mit Zurücksetzen ≥ 44 px; Zähler heißt „deine“`, async () => {
     await page.evaluate(() => { _calFcOffen = false; _calNurFrei = false; _calFzFilter = "Auto C"; _calLehrerFilter = "u-bernd"; routeKalender("tag", window.__tag); }); await warte(page, 800);
     const r = await page.evaluate(() => { const i = document.querySelector(".w34-info"), b = document.getElementById("w34Reset"); return { t: i && i.textContent.replace(/\s+/g, " ").trim(), h: b && b.getBoundingClientRect().height, sum: (document.querySelector(".cd-summary") || {}).textContent, warn: !!document.querySelector(".w34-warn") }; });
     const f = [];
-    if (!r.t || !/Zeigt zusätzlich: Bernd · Auto C/.test(r.t)) f.push("Zeile: " + r.t);
+    if (!r.t || !/Bernd · Auto C ×/.test(r.t)) f.push("Marke: " + r.t);
     if (!r.h || r.h < 43.5) f.push("Knopf " + r.h + " px");
     if (!/deine/.test(r.sum || "")) f.push("Zähler ohne „deine“: " + r.sum);
     if (r.warn) f.push("Warnzeile trotz geladener Belegung");
@@ -305,7 +305,7 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     if (n !== 1) f.push("Auswahl-Aufrufe: " + n);
     return f;
   });
-  for (const ans of ["tag", "woche", "monat"]) await pruefe("F9b", `${P} ${ans}: Kopfzeile „Zeigt zusätzlich“ steht über dem Raster (nicht darunter)`, async () => {
+  for (const ans of ["tag", "woche", "monat"]) await pruefe("F9b", `${P} ${ans}: Filter-Marke steht in der Datumszeile, über dem Raster`, async () => {
     await page.evaluate(() => closeSheet());
     await page.evaluate(({ ans }) => { _calFzFilter = "Auto C"; _calLehrerFilter = null; _calView = ans; routeKalender(ans, window.__tag); }, { ans }); await warte(page, 800);
     // Die Tag-Ansicht von heute springt gewollt zur Jetzt-Linie (K3); abends ist die Kopfzeile dann nach oben weggerollt. Gemessen wird ganz oben.
@@ -313,8 +313,40 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     const r = await page.evaluate(() => { const i = document.querySelector(".w34-info"), b = document.getElementById("calBody"), n = document.querySelector(".cal-nav"); if (!document.getElementById("view").hasAttribute("data-seite2")) return { i: 1, b: 0, n: 0 }; return i && b && n ? { i: i.getBoundingClientRect().top, b: b.getBoundingClientRect().top, n: n.getBoundingClientRect().bottom } : null; });
     await page.evaluate(() => { _calFzFilter = null; });
     if (!r) return "Elemente fehlen";
-    return r.i < r.b && r.i >= r.n - 2 ? null : `Info y=${Math.round(r.i)}, Kalender y=${Math.round(r.b)}, Navigation unten ${Math.round(r.n)}`;
+    return r.i < r.b && r.i >= r.n - 60 ? null : `Info y=${Math.round(r.i)}, Kalender y=${Math.round(r.b)}, Navigation unten ${Math.round(r.n)}`;
   });
+  await pruefe("M2", `${P} Filter-Marke „Auto C ×“ bleibt nach Sprung zur Jetzt-Linie sichtbar (feste Datumszeile), ≥ 44 px, Tippen setzt zurück, nichts läuft über`, async () => {
+    const f = [];
+    await page.evaluate(() => { closeSheet(); _calFcOffen = false; _calNurFrei = false; _calLehrerFilter = null; _calFzFilter = "Auto C"; _calView = "tag"; routeKalender("tag", todayISO()); }); await warte(page, 900);
+    await page.evaluate(() => { const v = document.getElementById("view"); v.scrollTop = v.scrollHeight; }); await warte(page, 300);
+    const r = await page.evaluate(() => { const b = document.getElementById("w34Reset"), n = document.querySelector(".cal-nav"), v = document.getElementById("view"); if (!b || !n) return null; const br = b.getBoundingClientRect(), nr = n.getBoundingClientRect(), vr = v.getBoundingClientRect(); return { t: b.textContent.trim(), h: br.height, w: br.width, top: br.top, bot: br.bottom, vt: vr.top, vb: vr.bottom, nb: nr.bottom, breit: window.innerWidth, r: br.right, l: br.left, pt: getComputedStyle(n).position, badge: getComputedStyle(document.querySelector(".cal-filter-badge")).backgroundColor }; });
+    if (!r) return "Marke fehlt";
+    if (!/Auto C ×/.test(r.t)) f.push("Text " + r.t);
+    if (r.h < 43.5 || r.w < 43.5) f.push("Tippfläche " + Math.round(r.w) + "×" + Math.round(r.h));
+    if (r.top < r.vt - 1 || r.bot > r.vb + 1) f.push("Marke nicht im Bild nach Rollen: " + Math.round(r.top) + "–" + Math.round(r.bot) + " (Sicht " + Math.round(r.vt) + "–" + Math.round(r.vb) + ")");
+    if (r.l < 0 || r.r > r.breit) f.push("ragt seitlich raus");
+    if (/rgb\(196, 116, 79\)/.test(r.badge)) f.push("Filterpunkt noch orange");
+    if (await seitlich(page) > 1) f.push("seitlich");
+    if (process.env.BILDER) for (const hell of [true, false]) { // Nur zum Nachweis: Bilder der Kopfzeile (hell/dunkel)
+      await page.evaluate((h) => { document.body.classList.toggle("light", h); }, hell); await warte(page, 300);
+      await page.screenshot({ path: `${process.env.BILDER}/kalender-filter-${g.n}-${hell ? "hell" : "dunkel"}.png` });
+    }
+    await klick(page, "#w34Reset"); await warte(page, 500);
+    const nach = await page.evaluate(() => ({ z: !!document.getElementById("w34Reset"), a: _calFzFilter }));
+    if (nach.z || nach.a) f.push("Tippen setzt nicht zurück: " + JSON.stringify(nach));
+    return f;
+  });
+  await pruefe("M3", `${P} Auto in anderer Schreibweise: eigener Termin bleibt sichtbar (Groß/Klein, Leerzeichen), anderes Auto nicht`, () => page.evaluate(() => {
+    const f = [], e = (fz) => ({ art: "fahrstunde", fahrzeug: fz });
+    _calNurFrei = false; _calFilter = "alle"; _calFzFilter = "Auto  B";
+    const alt = _fsAgg; _fsAgg = null;
+    try {
+      if (!eventMatchesFilter(e("auto b"), window.__tag)) f.push("„auto b“ fehlt bei Filter „Auto  B“");
+      if (!eventMatchesFilter(e(" Auto B "), window.__tag)) f.push("„ Auto B “ fehlt");
+      if (eventMatchesFilter(e("Auto C"), window.__tag)) f.push("Auto C trotz Filter Auto B sichtbar");
+    } finally { _fsAgg = alt; _calFzFilter = null; }
+    return f;
+  }));
   await pruefe("R5", `${P} keine JS-Fehler (neue Datenbank)`, () => jsFehler);
 
   // ---------- alte Datenbank: Funktionen fehlen ----------

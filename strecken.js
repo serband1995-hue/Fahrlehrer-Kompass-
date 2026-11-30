@@ -36,7 +36,7 @@ body:not(.light) .str2{--sk-linie:#7fcf9a;--sk-ziel-t:#1b1f27;--sk-mk:#3d4a5e;--
 .str2 .sl-titel{font-size:30px;font-weight:700;margin:0;letter-spacing:-.01em;}
 .str-zwecke{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:2px 16px 4px;scrollbar-width:none;}
 .str-zwecke::-webkit-scrollbar{display:none;}
-.str-z{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:999px;font-size:13.5px;font-weight:700;background:var(--s2-karte,#fff);color:var(--s2-tinte,#24242A);border:1px solid var(--s2-rand,#CDCDD5);white-space:nowrap;}
+.str-z{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:999px;font-size:13.5px;font-weight:700;background:var(--s2-karte,#fff);color:var(--s2-tinte,#24242A);border:1px solid var(--s2-rand,#CDCDD5);white-space:nowrap;}
 .str-z.on{background:var(--s2-on,#24242A);color:var(--s2-on-t,#fff);border-color:var(--s2-on,#24242A);}
 .str-z b{font-weight:700;opacity:.6;margin-left:4px;}
 .str-karte{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--s2-karte,#fff);border:1px solid var(--s2-rand,#CDCDD5);border-radius:18px;padding:10px 12px 10px 10px;margin:0 0 10px;color:var(--s2-tinte,#24242A);min-height:92px;}
@@ -129,7 +129,7 @@ body:not(.light) #strVoll{background:var(--bg,#1b1f27);color:var(--txt,#eceff4);
 .ss-lab{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--s2-text2);margin:18px 2px 8px;}
 .ss-name{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--feld,#85858f);background:var(--s2-karte);color:var(--s2-tinte);font-size:16px;padding:0 14px;font-family:inherit;}
 .ss-zwecke{display:flex;flex-wrap:wrap;gap:8px;}
-.ss-zwecke .str-z{min-height:42px;}
+.ss-zwecke .str-z{min-height:44px;}
 .ss-kurz{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .ss-kurz label{background:var(--s2-karte);border:1px solid var(--s2-rand);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;color:var(--s2-text2);}
 .ss-kurz b{color:var(--s2-tinte);float:right;}
@@ -290,7 +290,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     try { $("#tbTitle").textContent = "Strecke"; } catch (x) {}
     if (typeof setFab === "function") setFab(false);
     if (!s) { vw.innerHTML = `<div class="view-inner view-read fade-up str2"><p class="str-leer">Diese Strecke gibt es nicht mehr.</p></div>`; return; }
-    const mk = s.markierungen || [], darf = SK.darfAendern(s, prof(), ich() && ich().id), pf = plattform();
+    const mk = s.markierungen || [], darf = SK.darfAendern(s, prof(), ich() && ich().id) && !(typeof _fsAgg !== "undefined" && _fsAgg), pf = plattform();
     vw.innerHTML = `<div class="view-inner view-read fade-up str2">
       <h1 class="str-d-titel">${e(s.name)}</h1>
       <div class="str-d-meta">${SK.kmText(s.laenge_m)} · ${mk.length} ${mk.length === 1 ? "Markierung" : "Markierungen"}${s.verfasser_vorname ? " · von " + e(s.verfasser_vorname) : ""}${s.erstellt_am ? " · " + SK.datumText(s.erstellt_am) : ""}</div>
@@ -602,6 +602,15 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       if (r.error && r.error.code === "23505" && !E.id) r = await sb.from("fs_strecken").select("*").eq("id", E.neuId);
       if (r.error) throw r.error;
       const neu = Array.isArray(r.data) ? r.data[0] : r.data;
+      if (!neu && E.id) {
+        // Änderung ohne Treffer: gelöscht (dann Liste neu laden) oder keine Berechtigung
+        const da = await sb.from("fs_strecken").select("id").eq("id", E.id).limit(1);
+        if (!da.error && (!da.data || !da.data.length)) {
+          st.liste = st.liste.filter((x) => x.id !== E.id); cacheSchreiben(); E = null; vollZu();
+          meldung("Diese Strecke gibt es nicht mehr."); STR.laden(true).then(() => { try { routeStrecken(); } catch (y) {} }); routeStrecken(); return;
+        }
+        meldung("Ändern ging nicht (keine Berechtigung)."); return;
+      }
       if (!neu) throw new Error("keine Zeile");
       st.liste = [neu].concat(st.liste.filter((x) => x.id !== neu.id)); cacheSchreiben();
       if (!E.id) { try { await IDB.leeren(); } catch (x) {} unfertig = null; }

@@ -64,7 +64,7 @@ pruefe("A26 Plattform erkennen", SK.plattform("Mozilla (iPhone; CPU iPhone OS 17
 const st = { fahrschule_id: "A", verfasser_id: "u1" };
 const r = (rolle, uid, fsx, aktiv) => SK.darfAendern(st, { rolle, fahrschule_id: fsx || "A", aktiv: aktiv !== false }, uid);
 pruefe("A27 Rechte: Verfasser ja, Kollege nein", r("fahrlehrer", "u1") && !r("fahrlehrer", "u2"));
-pruefe("A28 Rechte: Büro, Leitung ja; Super-Admin überall", r("buero", "b") && r("fahrschule_admin", "l") && r("super_admin", "s", "X"));
+pruefe("A28 Rechte: Büro ja, Leitung nur ansehen (nicht Verfasser); Super-Admin überall", r("buero", "b") && !r("fahrschule_admin", "l") && r("fahrschule_admin", "u1") && r("super_admin", "s", "X"));
 pruefe("A29 Rechte: fremde Fahrschule, gesperrt, entfernt nein", !r("buero", "b", "B") && !r("fahrlehrer", "u1", "A", false) && !r("entfernt", "u1"));
 // Prüfung
 const okS = { name: "Runde", zwecke: ["vorfahrt"], punkte: [[50, 8], [50.1, 8]], markierungen: [{ typ: "stopp", lat: 50, lon: 8 }] };
