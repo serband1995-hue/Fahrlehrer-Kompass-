@@ -2959,7 +2959,7 @@ function kopfKalender(ansicht, tag, titel, schritt) {
     ${kSuchErgebnis()}`;
 }
 function kLehrerChips(gewaehlt) {
-  return `<div class="chips">${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="chip"><input type="checkbox" data-klehrer="${esc(l.id)}"${!gewaehlt.length || gewaehlt.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}</div>`;
+  return `<div class="chips k-lehrer-chips" role="group" aria-label="Fahrlehrer zeigen"><span class="chip-titel leise klein">Fahrlehrer:</span>${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="chip"><input type="checkbox" data-klehrer="${esc(l.id)}"${!gewaehlt.length || gewaehlt.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}</div>`;
 }
 // Am Handy steht im Spaltenkopf nur der Vorname (ohne „Fahrlehrer“/„Fahrlehrerin“ davor)
 function kVorname(l) {
@@ -2975,7 +2975,22 @@ function kArtWahl() {
 function kArtWahlSetzen(liste) { try { if (liste.length) localStorage.setItem(K_ART_SPEICHER, JSON.stringify(liste)); else localStorage.removeItem(K_ART_SPEICHER); } catch (e) { /* ohne Speicher: gilt nur bis zum Neuzeichnen */ } kArtWahlFluechtig = liste; }
 let kArtWahlFluechtig = null, kArtOffen = false; // kArtOffen: nach einer Änderung aufgeklappt lassen // falls localStorage gesperrt ist: Auswahl bis zum Neuladen der Seite
 function kArtAktiv() { const g = kArtWahl(); return g.length ? g : (kArtWahlFluechtig || []).filter((x) => ARTEN[x]); }
-function kArtSichtbar(t) { const w = kArtAktiv(); return !w.length || w.includes(t.art); }
+// W34: Auto-Filter. In der Adresse als „auto=<id>,<id>“ (wie „lehrer“); nichts = alle Autos; „keiner“ = kein Auto.
+function kAutoWahl() { return (fristenParam("auto") || "").split(",").filter(Boolean); }
+function kAutoName(f) { return String(f.name || f.bezeichnung || "").trim(); }
+function kAutoSichtbar(t) {
+  const w = kAutoWahl();
+  if (!w.length) return true;
+  const norm = (n) => (KR.fahrzeugNorm ? KR.fahrzeugNorm(n) : String(n == null ? "" : n).trim().toLowerCase().replace(/\s+/g, " "));
+  const namen = S.fahrzeuge.filter((f) => w.includes(f.id)).map((f) => norm(kAutoName(f)));
+  return !!t.fahrzeug && namen.includes(norm(t.fahrzeug));
+}
+function kArtSichtbar(t) { const w = kArtAktiv(); return (!w.length || w.includes(t.art)) && kAutoSichtbar(t); }
+function kAutoChips(gewaehlt) {
+  const autos = S.fahrzeuge.filter((f) => f.aktiv !== false);
+  if (!autos.length) return "";
+  return `<div class="chips k-auto-chips" role="group" aria-label="Autos zeigen"><span class="chip-titel leise klein">Autos:</span>${autos.map((f) => `<label class="chip"><input type="checkbox" data-kauto="${esc(f.id)}"${!gewaehlt.length || gewaehlt.includes(f.id) ? " checked" : ""}> ${esc(kAutoName(f))}</label>`).join("")}</div>`;
+}
 function kArtChips() {
   const w = kArtAktiv();
   const alle = `<label class="chip k-art-chip"><input type="checkbox" data-kartalle${w.length ? "" : " checked"}> Alle Arten</label>`;
@@ -3052,6 +3067,7 @@ function renderKalender() {
   return `<div class="karte">
     ${kopfKalender("tag", tag, wtag, (n) => KR.addDaysISO(tag, n))}
     ${kLehrerChips(gewaehlt)}
+    ${kAutoChips(kAutoWahl())}
     ${kArtChips()}
     <p class="leise klein">In eine freie Stelle klicken, um einen Termin anzulegen. Auf einen Termin klicken, um ihn zu verschieben oder abzusagen.</p>
     <div class="kalender">${kStundenAchse()}<div class="k-spalten" style="--spalten:${Math.max(lehrer.length, 1)}">${spalten || '<p class="leer">Kein Fahrlehrer gewählt.</p>'}</div></div>
@@ -3077,6 +3093,7 @@ function kalenderWoche(tag) {
   return `<div class="karte">
     ${kopfKalender("woche", tag, titel, (n) => KR.addDaysISO(tag, 7 * n))}
     <div class="filterzeile"><label class="feld-klein">Fahrlehrer <select class="suche" id="kWoLehrer" aria-label="Fahrlehrer der Woche">${aktive.map((x) => `<option value="${esc(x.id)}"${l && x.id === l.id ? " selected" : ""}>${esc(x.name || x.email)}</option>`).join("")}</select></label></div>
+    ${kAutoChips(kAutoWahl())}
     ${kArtChips()}
     <p class="leise klein">In eine freie Stelle klicken, um einen Termin anzulegen. Auf einen Termin klicken, um ihn zu verschieben oder abzusagen.</p>
     <div class="kalender">${kStundenAchse()}<div class="k-spalten" style="--spalten:7">${spalten || '<p class="leer">Kein Fahrlehrer vorhanden.</p>'}</div></div>
@@ -3100,6 +3117,7 @@ function kalenderMonat(tag) {
   return `<div class="karte">
     ${kopfKalender("monat", tag, `${MONATE[m]} ${j}`, (n) => KR.addMonthsISO(tag, n))}
     ${kLehrerChips(gewaehlt)}
+    ${kAutoChips(kAutoWahl())}
     ${kArtChips()}
     <div class="monat"><div class="m-kopf">${WOCHENTAGE_KURZ.map((w) => `<span>${w}</span>`).join("")}</div><div class="m-raster">${zellen.join("")}</div></div>
     <p class="leise klein">Farbe = Auslastung des Tages (12 UE je Fahrlehrer). Auf einen Tag klicken, um ihn zu öffnen.</p>
@@ -3126,6 +3144,7 @@ function kalenderJahr(tag) {
   return `<div class="karte">
     ${kopfKalender("jahr", tag, String(j), (n) => KR.addMonthsISO(tag, 12 * n))}
     ${kLehrerChips(gewaehlt)}
+    ${kAutoChips(kAutoWahl())}
     ${kArtChips()}
     <div class="jahr">${monate}</div>
     <p class="leise klein">Farbe = Auslastung des Tages. Auf einen Tag klicken, um ihn zu öffnen; auf einen Monat klicken, um ihn groß zu sehen. Termine sind ab dem ${esc(datumDE(frueh))} geladen.</p>
@@ -3147,6 +3166,10 @@ function bindeKalender(ziel) {
   ziel.querySelectorAll("[data-klehrer]").forEach((c) => c.addEventListener("change", () => {
     const an = [...ziel.querySelectorAll("[data-klehrer]")].filter((x) => x.checked).map((x) => x.dataset.klehrer);
     setzeFilter("kalender", { lehrer: an.length === ziel.querySelectorAll("[data-klehrer]").length ? "" : (an.join(",") || "keiner") });
+  }));
+  ziel.querySelectorAll("[data-kauto]").forEach((c) => c.addEventListener("change", () => {
+    const an = [...ziel.querySelectorAll("[data-kauto]")].filter((x) => x.checked).map((x) => x.dataset.kauto);
+    setzeFilter("kalender", { auto: an.length === ziel.querySelectorAll("[data-kauto]").length ? "" : (an.join(",") || "keiner") });
   }));
   ziel.querySelectorAll("[data-kart]").forEach((c) => c.addEventListener("change", () => {
     kArtWahlSetzen([...ziel.querySelectorAll("[data-kart]")].filter((x) => x.checked).map((x) => x.dataset.kart));
@@ -4727,6 +4750,56 @@ function konfGesehenListe() {
   const g = new Map(S.konfGesehen.map((x) => [x.schluessel, x]));
   return fahrzeugKonflikteAlle().map(([a, b]) => ({ a, b, eintrag: g.get(konfSchluessel(a, b)) })).filter((x) => x.eintrag);
 }
+// W34: Zuordnung „Wer fährt das Auto?“ und Buchungslink je Auto (https://…/buchen.html?typ=…&auto=<id>)
+const FZ_BUCHUNG_URL = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/buchen.html";
+// Spalte fahrlehrer_ids da? (Migration W34 noch nicht live: dann keine Zuordnung, nur der Link)
+// Probe nur bei leerer Liste (sonst sieht man es an den Zeilen); Fehler still = Spalte fehlt
+async function fzSpalteProbe() {
+  if (S.fzSpalte != null || S.fahrzeuge.length || (S.fahrzeugeWeg || []).length || !S.fsId) return;
+  try {
+    const r = await supa.from("fahrschule_fahrzeuge").select("fahrlehrer_ids").eq("fahrschule_id", S.fsId).limit(1);
+    S.fzSpalte = !r.error;
+  } catch (e) { S.fzSpalte = false; }
+  if (S.fzSpalte && /^#flotte/.test(location.hash)) zeichne();
+}
+function fzHatZuordnung() { return S.fzSpalte === true || S.fahrzeuge.concat(S.fahrzeugeWeg || []).some((f) => f && Object.prototype.hasOwnProperty.call(f, "fahrlehrer_ids")); }
+function fzTypKurz(f) { const t = String(f.typ || "").toLowerCase(); return t === "automatik" ? "automatik" : (["schalt", "schalter"].includes(t) ? "schalt" : null); }
+function fzLehrerListe(f) { return (Array.isArray(f.fahrlehrer_ids) ? f.fahrlehrer_ids : []).map((id) => S.lehrer.find((l) => l.id === id)).filter((l) => l && l.aktiv !== false); }
+// Online buchbar: aktiv, mit Link-Namen (slug), nicht „ohne App“ (die haben keinen Kalender-Stand für die Online-Buchung)
+function fzBuchbar(l) { return !!l && l.aktiv !== false && !!String(l.slug || "").trim() && !l.ohne_app; }
+function fzVornamen(f) { return fzLehrerListe(f).filter(fzBuchbar).map(kVorname).join(", "); }
+// Spalte „Fahrlehrer“: alle Zugeordneten, nicht buchbare klein/grau gekennzeichnet
+function fzLehrerSpalte(f) { return fzLehrerListe(f).map((l) => fzBuchbar(l) ? esc(kVorname(l)) : `<span class="leise klein">${esc(kVorname(l))} (ohne Online-Buchung)</span>`).join(", "); }
+function fzLink(f) { const t = fzTypKurz(f); return t ? `${FZ_BUCHUNG_URL}?typ=${t}&auto=${encodeURIComponent(f.id)}` : null; }
+// Kurzform für die Tabelle (eine Zeile); die ganze Adresse steht im title und beim Kopieren
+function fzLinkKurz(f) { const l = fzLink(f) || ""; const k = l.replace(/^https?:\/\/[^/]+\/[^/]+\//, ""); return k.length > 34 ? k.slice(0, 33) + "…" : k; }
+// „Q2 Schalter · Patrick, Rami“: damit man sieht, welcher Link zu wem gehört
+function fzBeschriftung(f) { const v = fzVornamen(f); return (f.name || f.bezeichnung || "") + (v ? " · " + v : ""); }
+async function fzLinkKopieren(f) {
+  const link = fzLink(f); if (!link) return;
+  const text = `${fzBeschriftung(f)}: ${link}`;
+  try { await navigator.clipboard.writeText(text); toast("Link kopiert: " + fzBeschriftung(f)); }
+  catch (e) { window.prompt("Link zum Auto (kopieren mit Strg+C):", text); }
+}
+function fzQrDrucken(f) {
+  const link = fzLink(f);
+  const q = link && typeof luQrMatrix === "function" ? luQrMatrix(link) : null;
+  if (!q) { toast("Der QR-Code kann hier nicht erzeugt werden. Bitte den Link kopieren.", true); return; }
+  const c = document.createElement("canvas"); c.width = 1200; c.height = 1500; const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, 1200, 1500); x.fillStyle = "#111"; x.textAlign = "center";
+  const passend = (text, start, breite) => { let gr = start; do { x.font = `bold ${gr}px system-ui, sans-serif`; gr -= 4; } while (gr >= 28 && x.measureText(text).width > breite); };
+  x.font = "bold 92px system-ui, sans-serif"; x.fillText("Fahrstunde buchen", 600, 130);
+  passend(f.name || f.bezeichnung || "", 84, 1100); x.fillText(f.name || f.bezeichnung || "", 600, 235, 1100);
+  const v = fzVornamen(f);
+  x.fillStyle = "#111"; passend(v ? "Fahrlehrer: " + v : "", 64, 1100); if (v) x.fillText("Fahrlehrer: " + v, 600, 315, 1100);
+  luQrMalen(x, q, 120, 360, 960);
+  x.font = "44px system-ui, sans-serif"; x.fillText("QR-Code mit der Handy-Kamera scannen", 600, 1400);
+  const bild = c.toDataURL("image/png");
+  const body = `<div class="qr-blatt"><img class="qr-bild" src="${bild}" alt="QR-Code zum Buchen: ${esc(fzBeschriftung(f))}"></div>`;
+  const html = DRUCK.dokument({ titel: "", fenstertitel: "QR-Code Auto: " + fzBeschriftung(f) + ((S.fs && S.fs.name) ? " – " + S.fs.name : ""), fussTitel: "Buchungs-QR " + fzBeschriftung(f), fahrschule: (S.fs && S.fs.name) || "", logo: DRUCK.logoUrl(S.fs && S.fs.slug), body, leiste: true,
+    extraCss: ".qr-blatt{text-align:center;break-inside:avoid}.qr-bild{width:min(100%,150mm);height:auto}" });
+  DRUCK.fenster("Buchungs-QR", html, { auto: false, blockiert: "Bitte Pop-ups für das Drucken erlauben." });
+}
 function renderFlotte() {
   const heute = KR.todayISO(), bis = KR.addDaysISO(heute, 6);
   const nutzung = {};
@@ -4734,6 +4807,7 @@ function renderFlotte() {
   const konf = fahrzeugKonflikte(), gesehenListe = konfGesehenListe();
   const admin = istAdmin() || darfPersonenVerwalten();
   const typName = FZ_TYPEN;
+  const zuord = fzHatZuordnung();
   return `${konf.length ? `<div class="karte warnkarte"><h2>${konf.length} Doppelbelegung${konf.length === 1 ? "" : "en"} in den nächsten 14 Tagen</h2><table class="tabelle konf-tab"><tbody>${konf.map(([a, b]) => `<tr>
       <td class="zeitspalte">${esc(datumDE(a.datum))}</td><td><b>${esc(a.fahrzeug)}</b></td>
       <td>${esc(a.von)}–${esc(a.bis)} ${esc(lehrerName(a.fahrlehrer_id))}</td><td>${esc(b.von)}–${esc(b.bis)} ${esc(lehrerName(b.fahrlehrer_id))}</td>${S.konfGesehen ? `<td class="aktionen"><div class="aktionen-box"><button class="knopf" type="button" data-konfgesehen="${esc(konfSchluessel(a, b))}">Gesehen</button></div></td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
@@ -4743,8 +4817,9 @@ function renderFlotte() {
       <td class="leise">${esc(eintrag.bearbeiter || "Büro")}${eintrag.gesehen_am ? ", " + esc(datumDE(String(eintrag.gesehen_am).slice(0, 10))) : ""}</td>
       <td class="aktionen"><div class="aktionen-box"><button class="knopf" type="button" data-konfwieder="${esc(eintrag.id)}">Wieder anzeigen</button></div></td></tr>`).join("")}</tbody></table></details>` : ""}
     <div class="karte"><div class="karte-kopf"><h2>Fahrzeuge (${S.fahrzeuge.length})</h2>${admin ? '<button class="knopf haupt" id="fzNeu" type="button">+ Fahrzeug</button>' : ""}</div>
-      ${S.fahrzeuge.length ? `<table class="tabelle"><thead><tr><th>Fahrzeug</th><th>Typ</th><th class="zahlspalte">Termine in 7 Tagen</th><th></th></tr></thead><tbody>${S.fahrzeuge.map((f) => `<tr>
-        <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td><td class="zahlspalte">${nutzung[f.name || f.bezeichnung] || 0}</td>
+      ${S.fahrzeuge.length ? `<table class="tabelle"><thead><tr><th>Fahrzeug</th><th>Typ</th>${zuord ? "<th>Fahrlehrer</th>" : ""}<th class="zahlspalte">Termine in 7 Tagen</th><th>Buchungslink</th><th></th></tr></thead><tbody>${S.fahrzeuge.map((f) => `<tr>
+        <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>${zuord ? `<td class="fz-lehrer">${fzLehrerSpalte(f) || '<span class="leise">–</span>'}</td>` : ""}<td class="zahlspalte">${nutzung[f.name || f.bezeichnung] || 0}</td>
+        <td class="fz-link">${!fzLink(f) ? '<span class="leise klein">Nur für Pkw (Schaltung, Automatik)</span>' : (zuord && fzLehrerListe(f).length && !fzLehrerListe(f).some(fzBuchbar)) ? `<div class="fz-link-name"><b>${esc(f.name || f.bezeichnung || "")}</b></div><div class="leise klein">Noch kein Fahrlehrer mit Online-Buchung (ohne App)</div>` : `<div class="fz-link-name"><b>${esc(fzBeschriftung(f))}</b></div>${zuord && !fzLehrerListe(f).length ? '<div class="leise klein">Erst Fahrlehrer zuordnen</div>' : ""}<div class="leise klein fz-link-url" title="${esc(fzLink(f))}">${esc(fzLinkKurz(f))}</div><div class="knopfreihe"><button class="knopf klein" data-fzlink="${esc(f.id)}" type="button">Link kopieren</button><button class="knopf klein" data-fzqr="${esc(f.id)}" type="button">QR drucken</button></div>`}</td>
         <td class="aktionen"><div class="aktionen-box">${admin ? `<button class="knopf klein" data-fzbearb="${esc(f.id)}" type="button">Bearbeiten</button><button class="knopf klein" data-fzweg="${esc(f.id)}" type="button">Entfernen</button>` : ""}</div></td></tr>`).join("")}</tbody></table>` : `<p class="leer">Noch keine Fahrzeuge eingetragen.</p>`}
       ${(S.fahrzeugeWeg || []).length ? `<details class="fz-weg"><summary>Entfernte Fahrzeuge (${S.fahrzeugeWeg.length})</summary><table class="tabelle"><tbody>${S.fahrzeugeWeg.map((f) => `<tr>
         <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>
@@ -4761,11 +4836,13 @@ function fzGleicherName(name, ohneId) {
 // Fahrzeug anlegen (f leer) oder ändern (f gesetzt)
 function fahrzeugDialog(f) {
   const typen = [["schalt", "Pkw Schaltung"], ["automatik", "Pkw Automatik"], ["lkw", "Lkw (C)"], ["transporter", "Transporter (C1)"], ["anhaenger", "Anhänger"]];
+  const zuordnen = fzHatZuordnung();
   const typAlt = f ? (String(f.typ || "").toLowerCase() === "schalter" ? "schalt" : String(f.typ || "").toLowerCase()) : "schalt";
   const dlg = oeffneDialog(f ? "Fahrzeug bearbeiten" : "Fahrzeug anlegen", `<div class="formular">
       <label class="voll">Bezeichnung (z. B. „Golf Schalter“)<input type="text" name="name" required maxlength="60" value="${esc(f ? (f.name || f.bezeichnung || "") : "")}"></label>
       <label>Art<select name="typ">${typen.map(([k, n]) => `<option value="${k}"${k === typAlt ? " selected" : ""}>${n}</option>`).join("")}</select></label>
-      <label>Für Klasse<select name="klasse">${["B", "BE", "C1", "C1E", "C", "CE"].map((k) => `<option value="${k}"${f && f.klasse === k ? " selected" : ""}>${k}</option>`).join("")}</select></label></div>
+      <label>Für Klasse<select name="klasse">${["B", "BE", "C1", "C1E", "C", "CE"].map((k) => `<option value="${k}"${f && f.klasse === k ? " selected" : ""}>${k}</option>`).join("")}</select></label>
+      ${zuordnen ? `<fieldset class="voll fz-zuordnung"><legend>Wer fährt das Auto?</legend>${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="wahl"><input type="checkbox" name="fahrlehrer" value="${esc(l.id)}"${f && Array.isArray(f.fahrlehrer_ids) && f.fahrlehrer_ids.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}<p class="leise klein">Schüler, die den Link dieses Autos öffnen, buchen bei diesen Fahrlehrern.</p></fieldset>` : ""}</div>
       <p class="leise klein">Anhänger: die Klasse wählen, für die er gebraucht wird (BE, C1E oder CE).${f ? " Bei einer Umbenennung wirst du gefragt, ob künftige Termine mitgehen." : ""}</p>`, async (form) => {
     const name = form.name.value.trim();
     if (!name) { toast("Bitte eine Bezeichnung eintragen.", true); return false; }
@@ -4784,6 +4861,7 @@ function fahrzeugDialog(f) {
         umbenennen = w === "ja";
       }
       const werte = { name, typ: form.typ.value, klasse: form.klasse.value };
+      if (zuordnen) werte.fahrlehrer_ids = [...form.querySelectorAll("input[name=fahrlehrer]:checked")].map((x) => x.value);
       const res = await supa.from("fahrschule_fahrzeuge").update(werte).eq("id", f.id).select("*");
       if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       Object.assign(f, res.data[0]);
@@ -4795,7 +4873,9 @@ function fahrzeugDialog(f) {
       }
       toast(hinweis); zeichne(); return true;
     }
-    const res = await supa.from("fahrschule_fahrzeuge").insert({ fahrschule_id: S.fsId, name, typ: form.typ.value, klasse: form.klasse.value, aktiv: true }).select("*");
+    const neuWerte = { fahrschule_id: S.fsId, name, typ: form.typ.value, klasse: form.klasse.value, aktiv: true };
+    if (zuordnen) neuWerte.fahrlehrer_ids = [...form.querySelectorAll("input[name=fahrlehrer]:checked")].map((x) => x.value);
+    const res = await supa.from("fahrschule_fahrzeuge").insert(neuWerte).select("*");
     if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
     S.fahrzeuge.push(res.data[0]); toast("Fahrzeug angelegt"); zeichne(); return true;
   }, f ? "Speichern" : "Anlegen");
@@ -4840,6 +4920,8 @@ function bindeFlotte(ziel) {
   };
   ziel.querySelectorAll("[data-konfgesehen]").forEach((b) => b.addEventListener("click", () => konfSperre(() => konfGesehenSetzen(b.dataset.konfgesehen))));
   ziel.querySelectorAll("[data-konfwieder]").forEach((b) => b.addEventListener("click", () => konfSperre(() => konfGesehenLoeschen(b.dataset.konfwieder, "Wieder in der Warnung"))));
+  ziel.querySelectorAll("[data-fzlink]").forEach((b) => b.addEventListener("click", () => { const f = S.fahrzeuge.find((x) => x.id === b.dataset.fzlink); if (f) fzLinkKopieren(f); }));
+  ziel.querySelectorAll("[data-fzqr]").forEach((b) => b.addEventListener("click", () => { const f = S.fahrzeuge.find((x) => x.id === b.dataset.fzqr); if (f) fzQrDrucken(f); }));
   const neu = ziel.querySelector("#fzNeu");
   if (neu) neu.addEventListener("click", () => fahrzeugDialog(null));
   ziel.querySelectorAll("[data-fzbearb]").forEach((b) => b.addEventListener("click", () => {
@@ -5161,6 +5243,7 @@ async function ladeDaten() {
     S.pruefungen = pruefe(pruefungen, "Prüfungen") || [];
     S.fahrzeuge = pruefe(fahrzeuge, "Fahrzeuge") || [];
     S.fahrzeugeWeg = (fahrzeugeWeg && !fahrzeugeWeg.error && fahrzeugeWeg.data) || [];   // entfernte Fahrzeuge: Zusatz, zum Zurückholen
+    fzSpalteProbe(); // W34: nur wenn die Liste leer ist: gibt es die Spalte fahrlehrer_ids schon? (still, ohne Warten)
     S.pakete = pruefe(pakete, "Pakete") || [];
     S.pruefungstermine = pruefe(pTermine, "Prüfungstafel") || [];
     S.pruefungstage = ptTage || []; S.ptFehlt = !ptTage; // W21

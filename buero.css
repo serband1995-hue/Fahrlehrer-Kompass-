@@ -1298,3 +1298,17 @@ details[data-ergapphinweis][open]>summary .knopf{display:inline-flex;}
 .k-link-zeile{margin:10px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .k-link-zeile .knopf.klein{min-height:44px;}
 @media print{.k-art-filter,.k-link-zeile{display:none !important;}}
+
+/* W34: Auto-Filter im Kalender, Zuordnung und Buchungslink je Auto */
+.k-auto-chips,.k-lehrer-chips{align-items:center;}
+.k-auto-chips .chip-titel,.k-lehrer-chips .chip-titel{font-weight:700;}
+.fz-zuordnung{grid-column:1 / -1;flex-direction:column;gap:2px;}
+.fz-zuordnung legend{font-weight:700;padding:0 6px;}
+.fz-zuordnung .wahl input{accent-color:var(--akzent);}
+.fz-zuordnung p{margin:6px 0 0;}
+.chip input,.k-auto-chips input,.k-lehrer-chips input{accent-color:var(--akzent);}
+td.fz-link{width:280px;min-width:240px;max-width:280px;overflow:hidden;}
+.fz-link-name{font-size:1.05em;}
+.fz-link-url{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;margin:2px 0 6px;}
+.fz-link .knopfreihe{display:flex;gap:8px;flex-wrap:nowrap;}
+.tabelle td:first-child:has(> b){min-width:130px;}

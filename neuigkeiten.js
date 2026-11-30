@@ -4,6 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.29.4", datum: "2026-11-29", kurz: "Autos: alle sehen, wann welches Auto frei ist.",
+    punkte: ["Im Kalender-Filter stehen jetzt alle Autos der Fahrschule und alle Kollegen.",
+             "Wählst du ein Auto oder einen Kollegen, siehst du deren Termine grau. Schülernamen siehst du dabei nie, nur Zeit, Auto und Fahrlehrer.",
+             "Beim Termin vergeben kannst du jetzt auch ein Auto der Fahrschule wählen. Ist es gerade bei einem Kollegen, steht „belegt von …“ dabei.",
+             "Büro: Im Kalender lässt sich jetzt auch nach Autos filtern.",
+             "Büro › Fahrzeuge: Für jedes Auto festlegen, welche Fahrlehrer es fahren. Jedes Auto hat einen eigenen Buchungslink mit QR zum Ausdrucken, mit Auto und Fahrlehrern drauf.",
+             "Über den Auto-Link wählt der Schüler zuerst seinen Fahrlehrer. Zeiten, in denen ein Kollege das Auto fährt, werden nicht angeboten."] },
   { version: "2026.11.29.3", datum: "2026-11-29", kurz: "Prüfungen: neu anlegen über den grünen Plus-Knopf.",
     punkte: ["Auf der Seite „Prüfungen“ ist unten rechts jetzt der grüne Plus-Knopf, wie bei Schülern und Kalender.",
              "Ein Tipp öffnet gleich das Fenster für einen neuen Prüfungstermin (oder Prüfungstag).",
