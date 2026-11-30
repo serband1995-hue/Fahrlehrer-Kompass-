@@ -73,7 +73,7 @@ const log = (page, tab, art) => page.evaluate(([t, a]) => window.__FAKE.log.filt
 // ---- Werkstatt 11 Schritt 1: flache Leiste ----
 const HAUPT = [["#heute", "Heute"], ["#kalender", "Kalender"], ["#schueler", "Schüler"], ["#pruefungen", "Prüfungen"], ["#fristen", "Fristen"], ["#zahlungen", "Zahlungen"], ["#fahrchecks", "Fahrcheck"], ["#zahlen", "Statistik"]];
 // W16 Teil 2 + W11 (Leiste kürzer): Urlaub und Schichtplan liegen im Kalender, Backups unter Einstellungen – kein eigener Leistenpunkt
-const NEBEN = [["#team", "Fahrlehrer & Büro"], ["#flotte", "Fahrzeuge"], ["#neuigkeiten", "Neuigkeiten"], ["#einstellungen", "Einstellungen"]];
+const NEBEN = [["#team", "Fahrlehrer & Büro"], ["#flotte", "Fahrzeuge"], ["#strecken", "Strecken"], ["#neuigkeiten", "Neuigkeiten"], ["#einstellungen", "Einstellungen"]];
 const punkte = (page) => page.$$eval("#nav .nav-punkt", (l) => l.map((a) => [a.getAttribute("href"), a.querySelector(".nav-text").textContent.trim(), !!a.querySelector("svg"), Math.round(a.getBoundingClientRect().height), a.getAttribute("aria-current") === "page"]));
 const markiert = (page) => page.$$eval('#nav .nav-punkt[aria-current="page"]', (l) => l.map((a) => a.getAttribute("href")).join(","));
 {
@@ -224,7 +224,7 @@ const markiert = (page) => page.$$eval('#nav .nav-punkt[aria-current="page"]', (
   const att = `window.renderUrlaub = () => '<div class="karte" id="attUrlaub">Urlaub-Attrappe</div>'; window.renderSchichtplan = () => '<div class="karte" id="attSchicht">Schichtplan-Attrappe</div>'; window.renderBackups = () => '<div class="karte" id="attBackups">Backups-Attrappe</div>'; window.bindeBackups = () => { window.__backupsGebunden = true; };`;
   const m = await oeffne({ hash: "#schichtplan", verwaltung: att });
   const p = await punkte(m.page);
-  pruefe("V2", "mit den Funktionen: trotzdem 12 Punkte, Urlaub/Schichtplan/Backups ohne eigenen Leistenpunkt", p.length === 12 && !p.some((x) => ["#urlaub", "#schichtplan", "#backups"].includes(x[0])) ? null : p.map((x) => x[1]).join(", "));
+  pruefe("V2", "mit den Funktionen: trotzdem 13 Punkte (W35: + Strecken), Urlaub/Schichtplan/Backups ohne eigenen Leistenpunkt", p.length === 13 && !p.some((x) => ["#urlaub", "#schichtplan", "#backups"].includes(x[0])) ? null : p.map((x) => x[1]).join(", "));
   pruefe("V3", "#schichtplan rendert die Seite, „Kalender“ markiert, Titel „Schichtplan“", (await m.page.locator("#attSchicht").count()) === 1 && (await markiert(m.page)) === "#kalender" && (await m.page.textContent("#titel")) === "Schichtplan" ? null : await markiert(m.page));
   await m.page.evaluate(() => { location.hash = "#kalender"; }); await warte(m.page, 350);
   const kk = await m.page.$$eval("#kopfAktionen a, #kopfAktionen button", (l) => l.map((a) => a.textContent.trim()));
@@ -355,7 +355,7 @@ for (const [b, h, nutzer, ganz] of [[1366, 768, "bu-1", true], [1280, 720, "ad-1
     const navScroll = nav.scrollHeight - nav.clientHeight;
     return { abUnten: Math.round(ab.bottom), hoehe: innerHeight, einDrin: e.bottom <= n.bottom + 1 && e.top >= n.top - 1, seiteScroll: document.querySelector(".seite").scrollHeight - document.querySelector(".seite").clientHeight, navScroll };
   });
-  pruefe(`F1-${b}-${nutzer}`, `${b}×${h} (${nutzer}): „Abmelden“ sichtbar ohne Scrollen, ${ganz ? "alle 12 Punkte ohne Scrollen" : "„Einstellungen“ per Scrollen in der Leiste erreichbar"}`, r.abUnten <= r.hoehe && r.einDrin && r.seiteScroll <= 1 && (!ganz || r.navScroll <= 1) ? null : JSON.stringify(r));
+  pruefe(`F1-${b}-${nutzer}`, `${b}×${h} (${nutzer}): „Abmelden“ sichtbar ohne Scrollen, ${ganz ? "alle 13 Punkte ohne Scrollen" : "„Einstellungen“ per Scrollen in der Leiste erreichbar"}`, r.abUnten <= r.hoehe && r.einDrin && r.seiteScroll <= 1 && (!ganz || r.navScroll <= 1) ? null : JSON.stringify(r));
   pruefe(`F2-${b}-${nutzer}`, "keine Konsolenfehler", konsole);
   await ctx.close();
 }
@@ -379,7 +379,7 @@ for (const [b, h, nutzer, ganz] of [[1366, 768, "bu-1", true], [1280, 720, "ad-1
   const { page, ctx, konsole } = await oeffne({ hash: "#flotte", breite: 375, hoehe: 740 });
   await page.click("#menueKnopf"); await warte(page, 200);
   const m = await page.$$eval("#nav .nav-punkt", (l) => l.filter((a) => a.offsetParent).map((a) => Math.round(a.getBoundingClientRect().height)));
-  pruefe("G4a", "Handy: Menü auf, 12 Punkte, alle ≥ 44 px", m.length === 12 && m.every((h) => h >= 44) ? null : JSON.stringify(m));
+  pruefe("G4a", "Handy: Menü auf, 13 Punkte, alle ≥ 44 px", m.length === 13 && m.every((h) => h >= 44) ? null : JSON.stringify(m));
   await page.click('.nav-punkt[href="#pruefungen"]'); await warte(page, 400);
   pruefe("G4b", "Handy: Seite wechseln schließt das Menü", !(await page.evaluate(() => document.body.classList.contains("menue-offen"))) && /Prüfungen/.test(await page.textContent("#menueKnopf")) ? null : "Menü offen");
   pruefe("G4c", "Handy: nichts wischt seitlich", (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)) ? null : "seitlich wischbar");
