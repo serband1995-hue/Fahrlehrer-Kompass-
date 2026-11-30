@@ -1333,3 +1333,9 @@ body.kiosk .zur-app{display:none !important;}
 }
 /* PC-Leiste: Text auf einer Zeile */
 @media screen and (min-width:901px){ .zur-app{font-size:15px;gap:8px;padding:8px 12px;} }
+/* W37 (GitHub-Prüfung 1280×720): Mit dem Knopf „Zur …-Ansicht“ passen alle Punkte nur, wenn sie bei wenig Höhe etwas flacher sind */
+@media screen and (min-width:901px) and (max-height:760px){
+  .seite:has(.zur-app:not([hidden])) .nav-punkt{min-height:36px;}
+  .seite:has(.zur-app:not([hidden])) .nav-neben .nav-punkt{min-height:32px;}
+  .zur-app{min-height:40px;padding:4px 12px;}
+}
