@@ -50,11 +50,15 @@ for (const thema of ["light", "dark"]) {
   const { ctx, page } = await app(thema);
   const n = thema === "light" ? "hell" : "dunkel";
   // (1) Mehr › Strecken: Liste mit Filter
-  await page.evaluate(() => routeStrecken()); await foto(page, `1-liste-${n}.png`);
+  await page.evaluate(() => tabGo("strecken")); await foto(page, `1-liste-${n}.png`);
+  // Reiter unten bei 360 px (schmalstes Handy) und quer
+  await page.setViewportSize({ width: 360, height: 740 }); await foto(page, `0-reiter-360-${n}.png`);
+  if (thema === "light") { await page.setViewportSize({ width: 740, height: 360 }); await foto(page, `0-reiter-quer-${n}.png`); }
+  await page.setViewportSize({ width: 390, height: 844 });
   if (thema === "light") {
     await page.evaluate(() => { document.querySelector('[data-zweck="pruefungsstrecke"]').click(); }); await foto(page, `1b-liste-filter-${n}.png`);
     await page.evaluate(() => { document.querySelector('[data-zweck=""]').click(); });
-    await page.evaluate(() => openDrawer()); await foto(page, `0-mehr-menue-${n}.png`); await page.evaluate(() => closeDrawer());
+
   }
   // (4) Detail
   await page.evaluate(() => routeStreckeDetail("str-demo-3")); await foto(page, `4-detail-${n}.png`);

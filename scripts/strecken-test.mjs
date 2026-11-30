@@ -128,10 +128,10 @@ const SERBAN = { id: "u-serban", name: "Serban Muster", rolle: "fahrlehrer" };
 await page.goto(basis + "index.html", { waitUntil: "load" }); await page.waitForTimeout(600);
 await page.evaluate(() => { sessionStorage.removeItem("T"); return new Promise((ok) => { const r = indexedDB.deleteDatabase("kompass-strecke"); r.onsuccess = r.onerror = r.onblocked = () => ok(); }); });
 await einrichten(SERBAN);
-// Menü › Strecken
-await page.evaluate(() => openDrawer()); await page.waitForTimeout(350);
-await page.click('#drawer [data-nav="strecken"]'); await page.waitForTimeout(600);
-pruefe("B1 Mehr › Strecken öffnet die Liste", await page.evaluate(() => !!document.querySelector(".str2 .sl-titel") && /Noch keine Strecken/.test(document.getElementById("view").textContent)));
+// Reiter „Strecken“ unten (🗣 30.11.2026)
+await page.click('#tabbar [data-tab="strecken"]'); await page.waitForTimeout(600);
+pruefe("B0 Reiter „Strecken“ ist markiert, kein Eintrag mehr unter Mehr", await page.evaluate(() => document.querySelector('#tabbar [data-tab="strecken"]').classList.contains("on") && !document.querySelector('#drawer [data-nav="strecken"]')));
+pruefe("B1 Reiter „Strecken“ öffnet die Liste", await page.evaluate(() => !!document.querySelector(".str2 .sl-titel") && /Noch keine Strecken/.test(document.getElementById("view").textContent)));
 pruefe("B2 grüner Knopf „Strecke aufnehmen“ sichtbar (≥ 44 px)", await page.evaluate(() => { const f = document.getElementById("fab"); const r = f.getBoundingClientRect(); return f.style.display !== "none" && /Strecke aufnehmen/.test(f.textContent) && r.height >= 44; }));
 // Aufnahme
 await page.click("#fab"); await page.waitForTimeout(500);

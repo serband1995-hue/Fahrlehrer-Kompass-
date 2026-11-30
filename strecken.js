@@ -2,7 +2,7 @@
    „Mach das Vorschaubild für die Strecken in Version 1. Wir arbeiten mit GPS und echten Daten, sodass die Leute, wenn sie
    draufklicken, direkt zu Google Maps oder anderen Diensten weitergeleitet werden. … Die Strecken müssen für alle Fahrlehrer
    sichtbar sein … Wir können die Strecken benennen. Da kann man Grundfahraufgaben üben. Hier Fahrstreifenwechsel.“
-   - Mehr › Strecken: Liste aller Strecken der Fahrschule (Vorschaubild = Form der Linie), Filter nach Zweck, Suche.
+   - Reiter „Strecken“ unten (🗣 30.11.2026, vorher unter Mehr): Liste aller Strecken der Fahrschule (Vorschaubild = Form der Linie), Filter nach Zweck, Suche.
    - Aufnahme (Vollbild): Bildschirm wach (Wake Lock), GPS-Ampel, km/Dauer, großer Knopf „Hier merken“, „Fertig“.
      Punkte landen laufend im Handy (IndexedDB „kompass-strecke“); nach Absturz: „Unfertige Aufnahme gefunden“.
    - Speichern: Name, Zwecke, Anfang/Ende kürzen, je Merk-Punkt ein Schild. Linie wird vereinfacht (strecken-kern.js).
@@ -220,7 +220,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   IDB.leeren = () => IDB.tun(["meta", "punkte", "merk"], "readwrite", (t) => { ["meta", "punkte", "merk"].forEach((n) => t.objectStore(n).clear()); });
   STR._idb = IDB;
 
-  /* ---------- Liste (Mehr › Strecken) ---------- */
+  /* ---------- Liste (Reiter „Strecken“) ---------- */
   let unfertig = null; // { meta, punkte, merk } aus dem Handy-Speicher
   async function unfertigPruefen() {
     try { const a = await IDB.alles(); const u = ich() && ich().id;
@@ -544,7 +544,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (!STR.offen()) return false;
     if (A.laeuft) { meldung("Zum Beenden auf „Fertig“ tippen"); return true; }
     if (E && E.id) { vollZu(); E = null; return true; }
-    if (confirm("Ohne Speichern schließen? Die Aufnahme bleibt im Handy und kann unter Mehr › Strecken gespeichert werden.")) { vollZu(); E = null; routeStrecken(); }
+    if (confirm("Ohne Speichern schließen? Die Aufnahme bleibt im Handy und kann im Reiter „Strecken“ gespeichert werden.")) { vollZu(); E = null; routeStrecken(); }
     return true;
   };
   function schildWahl(i) {

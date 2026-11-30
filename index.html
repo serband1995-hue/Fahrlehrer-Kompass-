@@ -2883,6 +2883,11 @@ body:not(.light) .tab-i.on{color:var(--akzent-bright);}
 .tab-i.on .tab-ic{background:rgba(47,107,71,.16);}
 body:not(.light) .tab-i.on .tab-ic{background:rgba(143,202,164,.22);}
 .tab-i:active .tab-ic{transform:scale(.9);}
+/* W35: sechs Reiter (Strecken dazu) – auch bei 360 px nichts abgeschnitten: schmalere Ränder, Symbolfeld passt sich an */
+.tabbar{padding-left:4px !important;padding-right:4px !important;gap:0 !important;}
+.tab-i{min-width:0;}
+.tab-ic{width:min(52px,92%);}
+@media (max-width:400px){.tabbar .tab-i{font-size:10.5px !important;letter-spacing:-.01em !important;}}
 #alphaNav{border-radius:999px !important;}
 /* Kalender-/Statistik-Akzente, die bisher Waldgrün waren (nicht die Ampel — die bleibt) */
 :root,body.light{--gruen-bright:var(--akzent);}
@@ -3061,6 +3066,7 @@ if(_tok&&!_bio){ document.getElementById("loginOverlay").classList.add("hidden")
     <button class="tab-i" data-tab="kalender" onclick="tabGo('kalender')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM8 3v4M16 3v4M4 11h16M8 15h3M13 15h3"/></svg></span><span>Kalender</span></button>
     <button class="tab-i" data-tab="schueler" onclick="tabGo('schueler')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg></span><span>Schüler</span></button>
     <button class="tab-i" data-tab="pruefungen" onclick="tabGo('pruefungen')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 5M17 6h3a3 3 0 0 1-3 5"/></svg></span><span>Prüfungen</span></button>
+    <button class="tab-i" data-tab="strecken" onclick="tabGo('strecken')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg></span><span>Strecken</span></button>
     <button class="tab-i" data-tab="mehr" onclick="tabGo('mehr')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span>Mehr</span></button>
   </nav>
   <button class="fab" id="fab">
@@ -3093,9 +3099,6 @@ if(_tok&&!_bio){ document.getElementById("loginOverlay").classList.add("hidden")
     <button class="nav-item" data-nav="draw">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 16.5h-19z"/><path d="M12 10v4M12 17h.01"/></svg>
       Verkehrstafel</button>
-    <button class="nav-item" data-nav="strecken">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg>
-      Strecken</button>
     <a class="nav-item" href="theorie.html" onclick="return _seiteVerlassenOk()" style="text-decoration:none;">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/></svg>
       Theorieunterricht</a>
@@ -6369,9 +6372,6 @@ function _fsDrawerNavHTML(zeigeEinstellungen){
     ${_leitungFaehrtSelbst()?`<button class="nav-item" data-nav="buchqr">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v7h-7M17 21v-4"/></svg>
       Buchungs-QR fürs Auto</button>`:''}
-    <button class="nav-item" data-nav="strecken">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg>
-      Strecken</button>
     <button class="nav-item" data-nav="neuigkeiten">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
       Neuigkeiten</button>
@@ -8405,7 +8405,7 @@ const AGB_HTML=`
 <h3>§14 Datenschutz der Fahrschülerdaten</h3>
 <p>Alle in der App erfassten Schülerdaten werden ausschließlich innerhalb der App und der zugehörigen Datenbank verarbeitet und nicht an unbeteiligte Dritte weitergegeben. Für die datenschutzrechtliche Aufklärung der Fahrschüler ist die Datenschutzerklärung der jeweiligen Fahrschule maßgeblich; die App selbst stellt gegenüber den Fahrschülern keine eigene, gesonderte Datenschutzerklärung bereit. Der Nutzer versichert, personenbezogene Daten von Fahrschülern nur dann in die App einzugeben, wenn seine Fahrschule über eine gültige, den Einsatz digitaler Verwaltungssoftware abdeckende Datenschutzerklärung verfügt. Die Verantwortung hierfür liegt beim Nutzer bzw. dessen Fahrschule.</p>
 <p><b>Wetteranzeige:</b> Das Wetter kommt vom Deutschen Wetterdienst über den Dienst Bright Sky (api.brightsky.dev). Wer einen eigenen Ort einstellt, für den wird der Ort über OpenStreetMap (Nominatim) gesucht. Dabei wird die IP-Adresse des Geräts an diese Dienste übertragen, aber keine Schülerdaten und keine Namen. Das Wetter lässt sich unter Einstellungen › App › Wetter-Widget ausschalten.</p>
-<p><b>Strecken:</b> Unter Mehr › Strecken können Fahrlehrer Übungsstrecken per GPS aufnehmen. Gespeichert werden nur die Linie (GPS-Punkte der Straße), die gewählten Schilder mit kurzer Notiz, der Name der Strecke, der Vorname des Verfassers und das Erstelldatum – keine Uhrzeiten, kein Schüler, kein Termin. Alle Fahrlehrer, das Büro und die Leitung derselben Fahrschule sehen die Strecken; eine Auswertung je Fahrlehrer gibt es nicht. Während der Aufnahme liegen die Punkte nur im Gerät. Wer auf „In Google Maps öffnen“ oder eine andere Karten-App tippt, schickt Start, Ziel und einige Punkte der Strecke an diesen Dienst (Google bzw. den Anbieter der Karten-App).</p>
+<p><b>Strecken:</b> Im Reiter „Strecken“ können Fahrlehrer Übungsstrecken per GPS aufnehmen. Gespeichert werden nur die Linie (GPS-Punkte der Straße), die gewählten Schilder mit kurzer Notiz, der Name der Strecke, der Vorname des Verfassers und das Erstelldatum – keine Uhrzeiten, kein Schüler, kein Termin. Alle Fahrlehrer, das Büro und die Leitung derselben Fahrschule sehen die Strecken; eine Auswertung je Fahrlehrer gibt es nicht. Während der Aufnahme liegen die Punkte nur im Gerät. Wer auf „In Google Maps öffnen“ oder eine andere Karten-App tippt, schickt Start, Ziel und einige Punkte der Strecke an diesen Dienst (Google bzw. den Anbieter der Karten-App).</p>
 <h3>§15 Meldepflicht bei erkennbaren Fehlern</h3>
 <p>Erkennt der Nutzer offensichtliche Fehler oder Fehlfunktionen der App (z. B. erkennbar fehlerhafte Berechnungen), ist er gehalten, dies dem Anbieter zeitnah mitzuteilen. Die Fortsetzung der Nutzung in Kenntnis eines solchen Fehlers erfolgt auf eigenes Risiko des Nutzers.</p>
 <h3>§16 Änderungen</h3>
@@ -9468,6 +9468,7 @@ function tabGo(k){
   else if(k==="kalender")routeKalender();
   else if(k==="schueler")routeHome();
   else if(k==="pruefungen")routePruefungen();
+  else if(k==="strecken")routeStrecken(); // W35 (🗣 Serband 30.11.2026): Strecken als eigener Reiter unten
 }
 // Plus-Knopf "Termin": die nächsten freien Lücken, ein Tipp öffnet "Termin vergeben".
 function openNeuerTerminSheet(){
@@ -20449,7 +20450,7 @@ routeDashboard();
 <script>
 /* Redesign v2: markiert nur den aktiven Tab anhand des Seitentitels — reine Anzeige, keine Logik. */
 (function(){
-  const map={"Heute":"heute","Start":"heute","Alle Schüler":"schueler","Fahrstunde":"heute","Nach der Stunde":"heute","Termine":"schueler","Prüfung":"schueler","Schüler":"schueler","Kalender":"kalender","Prüfungen":"pruefungen","Diese Woche":"pruefungen","Prüfer":"pruefungen","Warteliste":"schueler","Ausbildungsplan":"schueler","Notizen":"schueler","Persönlichkeitsbogen":"schueler","Persönlichkeitsprofil":"schueler","Prüfung eintragen":"schueler","Risiko-Themen":"schueler","Schülerdatei":"schueler","Historie":"schueler","Ergebnis eintragen":"schueler","Neuer Schüler":"schueler","Schüler bearbeiten":"schueler","Bestehens-Daten":"schueler"};
+  const map={"Strecken":"strecken","Strecke":"strecken","Heute":"heute","Start":"heute","Alle Schüler":"schueler","Fahrstunde":"heute","Nach der Stunde":"heute","Termine":"schueler","Prüfung":"schueler","Schüler":"schueler","Kalender":"kalender","Prüfungen":"pruefungen","Diese Woche":"pruefungen","Prüfer":"pruefungen","Warteliste":"schueler","Ausbildungsplan":"schueler","Notizen":"schueler","Persönlichkeitsbogen":"schueler","Persönlichkeitsprofil":"schueler","Prüfung eintragen":"schueler","Risiko-Themen":"schueler","Schülerdatei":"schueler","Historie":"schueler","Ergebnis eintragen":"schueler","Neuer Schüler":"schueler","Schüler bearbeiten":"schueler","Bestehens-Daten":"schueler"};
   const t=document.getElementById("tbTitle"); if(!t)return;
   const paint=()=>{ try{ if(typeof _titelDoppeltPruefen==="function")_titelDoppeltPruefen(); }catch(e){} const k=map[(t.textContent||"").trim()]||"mehr"; t.classList.toggle("tb-lang",!/\s/.test((t.textContent||"").trim())&&(t.textContent||"").trim().length>13); t.classList.toggle("tb-sehrlang",!/\s/.test((t.textContent||"").trim())&&(t.textContent||"").trim().length>=19); /* langes Einzelwort: etwas kleiner statt abschneiden */ document.querySelectorAll(".tab-i").forEach(b=>b.classList.toggle("on",b.dataset.tab===k)); };
   new MutationObserver(paint).observe(t,{childList:true,characterData:true,subtree:true});

@@ -398,15 +398,17 @@ for (const R of ROLLEN) {
       await maskeWeg();
       const st = await page.evaluate(async () => {
         document.getElementById("bueroNotizPopup")?.remove();
-        openDrawer(); const b = document.querySelector('#drawer [data-nav="strecken"]'); const sichtbar = !!b && b.getBoundingClientRect().height > 0;
+        // 🗣 30.11.2026: eigener Reiter unten (nicht mehr unter „Mehr“); Beschriftung ganz sichtbar, nichts über den Rand
+        const b = document.querySelector('#tabbar [data-tab="strecken"]'); const rb = b && b.getBoundingClientRect(), t = b && b.querySelector("span:last-child");
+        const sichtbar = !!b && rb.height > 0 && rb.right <= document.documentElement.clientWidth + 1 && t.scrollWidth <= t.clientWidth + 1;
         if (b) b.click(); await new Promise((r) => setTimeout(r, 700));
         const f = document.getElementById("fab"), r = f.getBoundingClientRect(), mitte = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return { sichtbar, seite: !!document.querySelector(".str2 .sl-titel"), text: (document.getElementById("view").textContent || "").replace(/\s+/g, " ").slice(0, 160),
           fab: f.style.display !== "none" && /Strecke aufnehmen/.test(f.textContent), h: r.height, frei: !!mitte && f.contains(mitte), agg: !!_fsAgg, fs: !!(_authProfile && _authProfile.fahrschule_id) };
       });
-      await pruefe("R30", `${P} Mehr › Strecken öffnet die Liste${st.agg || !st.fs ? " (nur ansehen)" : ", Knopf „Strecke aufnehmen“ frei"}`, () => {
+      await pruefe("R30", `${P} Reiter „Strecken“ öffnet die Liste${st.agg || !st.fs ? " (nur ansehen)" : ", Knopf „Strecke aufnehmen“ frei"}`, () => {
         const f = [];
-        if (!st.sichtbar) f.push("Menüpunkt fehlt"); if (!st.seite) f.push("Seite nicht offen: " + st.text);
+        if (!st.sichtbar) f.push("Reiter fehlt oder abgeschnitten"); if (!st.seite) f.push("Seite nicht offen: " + st.text);
         if (!st.agg && st.fs) { if (!st.fab) f.push("kein Knopf „Strecke aufnehmen“"); else if (st.h < 43.5) f.push(`Knopf nur ${st.h} px`); else if (!st.frei) f.push("Knopf verdeckt"); }
         else if (st.fab) f.push("Aufnahme-Knopf in der Gesamtansicht/ohne Fahrschule");
         return f;

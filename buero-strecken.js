@@ -78,12 +78,12 @@ function renderStrecken() {
   const liste = SK.filtern(alle, STB.q, STB.zweck);
   const zw = SK.ZWECKE.filter((z) => zaehl[z.k]);
   return `<div class="karte"><div class="karte-kopf"><h2>Strecken (${alle.length})</h2></div>
-    <p class="leise klein" style="margin-top:0;">Aufgenommen von den Fahrlehrern in der App (Mehr › Strecken). Alle Fahrlehrer der Fahrschule sehen dieselben Strecken.</p>
+    <p class="leise klein" style="margin-top:0;">Aufgenommen von den Fahrlehrern in der App (Reiter „Strecken“). Alle Fahrlehrer der Fahrschule sehen dieselben Strecken.</p>
     ${STB.fehler ? `<p class="leise">Die Strecken konnten gerade nicht geladen werden. <button class="knopf klein" type="button" id="stbNeu">Nochmal</button></p>` : ""}
     ${alle.length ? `<div class="stb-kopf"><input type="search" id="stbSuche" placeholder="Strecke suchen …" value="${esc(STB.q)}" aria-label="Strecke suchen"></div>
     <div class="stb-zwecke" role="group" aria-label="Nach Zweck filtern"><button class="stb-z" type="button" data-stbzweck="" aria-pressed="${!STB.zweck}">Alle<b>${alle.length}</b></button>${zw.map((z) => `<button class="stb-z" type="button" data-stbzweck="${esc(z.k)}" aria-pressed="${STB.zweck === z.k}">${esc(z.t)}<b>${zaehl[z.k]}</b></button>`).join("")}</div>
     <div id="stbListe">${liste.length ? liste.map(stbZeileHTML).join("") : `<p class="leer">Keine Strecke passt.</p>`}</div>`
-    : `<p class="leer">Noch keine Strecken. Fahrlehrer nehmen sie in der App unter Mehr › Strecken auf.</p>`}</div>`;
+    : `<p class="leer">Noch keine Strecken. Fahrlehrer nehmen sie in der App im Reiter „Strecken“ auf.</p>`}</div>`;
 }
 function bindeStrecken(ziel) {
   ziel.querySelectorAll("[data-stbzweck]").forEach((b) => b.addEventListener("click", () => { STB.zweck = b.dataset.stbzweck; zeichne(); }));
