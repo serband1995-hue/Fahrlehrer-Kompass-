@@ -2465,7 +2465,9 @@
     // W36: Passt der Rahmen selbst bei kleinster Kamera (z = 1) nicht ins Band (sehr flaches Querformat, z. B. 568×320 mit hohem Erklärkasten),
     // wird der untere Rand bis auf m knapper, statt den oberen Teil unter den Kasten zu schieben. Sonst bleibt alles wie bisher.
     const mbE = H - top - bh * z < mb ? Math.max(m, H - top - bh * z) : mb, bandMitte = (top + H - mbE) / 2;
-    return { z, px: (x0 + x1) / 2 + hud / 2 / z, py: (y0 + y1) / 2 - (bandMitte - H / 2) / z };
+    // W36 (Richter B1): passt der Rahmen gar nicht, bleibt das Fokus-Auto unten im Bild; der Überstand geht wie bisher nach oben unter den Kasten.
+    const py = Math.max((y0 + y1) / 2 - (bandMitte - H / 2) / z, fk.p.y + pad - (H / 2 - m) / z);
+    return { z, px: (x0 + x1) / 2 + hud / 2 / z, py };
   }
   function setzeModus(m) {
     const vorher = modus; stimmeStopp(); tippFrage = null; { const b = root.querySelector("#lzTipp"); if (b) b.remove(); }
