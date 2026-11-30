@@ -16318,7 +16318,8 @@ function _ptKfFrage(pr){
   liste.forEach((p,i)=>{ const n=_kfAusLesson({id:"_ptneu"+i,date:p.datum,von:p.von,bis:p.bis,art:"pruefung",sid:p.sid,_fahrlehrerId:p.fahrlehrer||null}); if(_fsAgg&&!n.fahrlehrer&&p.fahrlehrer===undefined)n.fahrlehrer=_kfLehrerNeu(); // Prüfung ohne Fahrlehrer (null) bleibt ohne
     KR.terminKonflikte(n,alle).forEach(k=>{ const key=k.t.id+"|"+n.datum; if(schon.has(key))return; schon.add(key); k.datumNeu=n.datum; out.push(k); }); });
   if(!out.length)return Promise.resolve(true);
-  return new Promise(ok=>_kfFrage(out,()=>ok(true),()=>{ if(sheetZurueck(true)==="leer")closeSheet(); ok(false); }));
+  // „Speichern“: erst zurück zum vorigen Blatt (scheitert das Schreiben, kann man dort neu wählen), dann weiter
+  return new Promise(ok=>_kfFrage(out,()=>{ if(sheetZurueck(true)==="leer")closeSheet(); ok(true); },()=>{ if(sheetZurueck(true)==="leer")closeSheet(); ok(false); }));
 }
 // Ältere kompass-pruefungstage.js aus einem Zwischenspeicher (ohne zeitraum): leere Zeit → keine Frage, nichts bricht ab
 function _ptZeit(tag,fenster,anzahl,datum,von,klasse){ return PT.zeitraum?PT.zeitraum(tag,fenster,anzahl,datum,von,klasse):{}; }
@@ -16475,11 +16476,12 @@ async function ptVerschiebenNach(id,tagId,i){
   const anzahl=Number(row.fenster_anzahl)||PT.fensterAnzahlFuer(row.klasse);
   if(!PT.passt(tag,_ptTagTermine(tag),i,anzahl,id)){ toast("Dort passt die Prüfung nicht hin."); return; }
   if(tag.datum!==row.datum&&_zahlungStopp(row.schueler_id,tag.datum,"pruefung"))return;
+  _ptNeuZeichnen(); // Tausch-Hinweis gleich weg (wurde oben beendet), auch wenn die Frage mit Zurück oder ✕ endet
   if(!(await _ptKfFrage([_ptKfAus(row,tag,i)])))return; // W36
   await _ptSchreiben(()=>PT.aendern(getSupa(),id,{pruefungstag_id:tag.id,fenster:i,fenster_anzahl:anzahl}),`Verschoben: ${isoDE(tag.datum).slice(0,6)} ${PT.fensterVon(tag,i)}`);
 }
 async function ptTauschen(a,b){
-  _ptTausch=null;
+  _ptTausch=null; _ptNeuZeichnen(); // Tausch-Hinweis gleich weg, auch wenn die Frage mit Zurück oder ✕ endet
   // W36: beide Prüfungen an ihrem neuen Platz prüfen (a bekommt den Platz von b und umgekehrt)
   const ra=_pt.eigene.find(r=>r.id===a), rb=_pt.eigene.find(r=>r.id===b);
   if(ra&&rb){ const ort=r=>({tag:r.pruefungstag_id?_pt.tage.find(t=>t.id===r.pruefungstag_id)||null:null,fenster:r.fenster,datum:r.datum,von:r.von});
@@ -16538,10 +16540,10 @@ function ptMehrereSheet(tagId){
     if(frueh.length&&!confirm(`${frueh.map(s=>s.name).join(", ")}: Prüfung vor Kurzem nicht bestanden, Wiederholung erst später. Trotzdem an diesem Tag einteilen?`)){ _ptBusy=false; go.disabled=false; return; }
     const ok=[]; studs.forEach(s=>{ if(_zahlungGesperrt(s.id))fehler.push({sid:s.id,text:"Zahlung ausstehend – bitte zuerst im Büro klären."}); else ok.push(s); });
     // W36: eine Überschneidungs-Frage für alle, an den Fenstern, die sie gleich bekommen (Abbrechen: zurück zur Auswahl)
-    _ptBusy=false;
+    _ptBusy=false; go.disabled=false; // während der Frage frei: Zurück-Taste oder ✕ lassen den Knopf sonst gesperrt
     const vorschau=!PT.planVorschau?[]:PT.planVorschau(tag,termine,ok.map(s=>({id:s.id,klasse:_ptKlasse(s)})));
     if(!(await _ptKfFrage(vorschau.map(v=>Object.assign({sid:v.sid,fahrlehrer:_authUser.id},_ptZeit(tag,v.fenster,v.anzahl,null,null,null)))))){ go.disabled=false; return; }
-    if(_ptBusy){ closeSheet(); toast("Bitte kurz warten und dann nochmal einteilen."); return; } _ptBusy=true;
+    if(_ptBusy){ closeSheet(); toast("Bitte kurz warten und dann nochmal einteilen."); return; } _ptBusy=true; go.disabled=true;
     let erg={ok:[],fehler:[]};
     try{ erg=await PT.mehrereEinplanen(getSupa(),tag,termine,ok.map(s=>({id:s.id,klasse:_ptKlasse(s),fahrlehrer_id:_authUser.id})),{fahrschule_id:_authProfile.fahrschule_id,art:"praxis",quelle:"app"}); }
     catch(e){ erg.fehler.push({sid:null,text:PT.fehlerText(e)}); }

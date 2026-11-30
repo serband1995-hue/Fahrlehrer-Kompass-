@@ -110,6 +110,34 @@ daten.tabellen.kalender_termine.push({ id: "kt-ue", fahrschule_id: FS, fahrlehre
   await page.evaluate(() => { ptVerschiebenNach("pt-ue", "pg-ue", 6); }); await warte(page, 1200);
   const offen = await page.evaluate(() => { const s = document.getElementById("sheet"); return s && s.classList.contains("open") ? s.innerText : ""; });
   pruefe("A10 freies Fenster: ohne Frage verschoben", (await tab()).fenster === 6 && !/Überschneidung/.test(offen), JSON.stringify(await tab()));
+  // Prüf-Team W36: Fahrstunde 07:30–09:00 dazu, dann überschneiden die Fenster 0 und 1
+  await page.evaluate((T4) => { DB.lessons.push({ id: "fs-ue2", date: T4, von: "07:30", bis: "09:00", art: "fahrstunde", sid: "s16", status: "geplant" }); }, T4);
+  const offenText = () => page.evaluate(() => { const s = document.getElementById("sheet"); return s && s.classList.contains("open") ? s.innerText : ""; });
+  // A12 „Mehrere einteilen“: Zurück-Taste in der Frage → Knopf „Einteilen“ wieder bedienbar
+  await page.evaluate(() => { _pruefTab = "termine"; routePruefungen(); }); await warte(page, 400);
+  await page.evaluate(() => ptMehrereSheet("pg-ue")); await warte(page, 400);
+  await page.locator("#sheet .pt-chk input").first().check(); await warte(page, 200);
+  await page.click("#pmGo"); await warte(page, 500);
+  const fr12 = await offenText();
+  await page.evaluate(() => history.back()); await warte(page, 600);
+  const go12 = await page.evaluate(() => { const g = document.getElementById("pmGo"); return g ? { aus: g.disabled, text: g.textContent } : null; });
+  pruefe("A12 Mehrere: Frage kommt, nach Zurück ist „Einteilen“ wieder bedienbar", /Überschneidung/.test(fr12) && go12 && !go12.aus, JSON.stringify(go12) + " " + fr12.slice(0, 60));
+  await page.evaluate(() => closeSheet()); await warte(page, 300);
+  // A13 „Speichern“ in der Frage, Schreiben scheitert (kein Netz) → Frage-Blatt weg, Prüfung unverändert
+  const vorher = (await tab()).fenster;
+  await page.evaluate(() => { window.__altAendern = PT.aendern; PT.aendern = async () => { throw new TypeError("Failed to fetch"); }; ptVerschiebenSheet("pt-ue"); }); await warte(page, 400);
+  await page.evaluate(() => { ptVerschiebenNach("pt-ue", "pg-ue", 1); }); await warte(page, 500);
+  const fr13 = await offenText();
+  await page.click("#kfJa"); await warte(page, 800);
+  const nach13 = await offenText();
+  await page.evaluate(() => { PT.aendern = window.__altAendern; closeSheet(); }); await warte(page, 300);
+  pruefe("A13 Schreiben scheitert nach „Trotzdem speichern“: Frage-Blatt weg, Prüfung unverändert", /Überschneidung/.test(fr13) && !/Überschneidung/.test(nach13) && (await tab()).fenster === vorher, nach13.slice(0, 80));
+  // A14 Tauschen-Modus: Frage mit Abbrechen beenden → Tausch-Hinweis ist weg
+  await page.evaluate(() => { _ptTausch = "pt-ue"; _ptNeuZeichnen(); }); await warte(page, 300);
+  const mitHinweis = await page.evaluate(() => !!document.querySelector(".pt-tausch"));
+  await page.evaluate(() => { ptVerschiebenNach("pt-ue", "pg-ue", 1); }); await warte(page, 500);
+  await page.click("#kfNein"); await warte(page, 500);
+  pruefe("A14 Tauschen + Abbrechen in der Frage: Tausch-Hinweis verschwindet", mitHinweis && !(await page.evaluate(() => !!document.querySelector(".pt-tausch") || _ptTausch)), "");
   pruefe("A11 keine JS-Fehler", fehler.length === 0, fehler.join(" | ").slice(0, 300));
   await ctx.close();
 }
