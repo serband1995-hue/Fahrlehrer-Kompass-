@@ -1327,3 +1327,9 @@ td.fz-link{width:280px;min-width:240px;max-width:280px;overflow:hidden;}
 .zur-app[aria-busy=true]{opacity:.7;cursor:progress;}
 @media print{.zur-app{display:none !important;}}
 body.kiosk .zur-app{display:none !important;}
+/* W37 Design-Prüfung: Handy quer (wenig Höhe) – Knopf in derselben Zeile wie Logo und Menü, statt eine eigene Zeile zu belegen */
+@media screen and (max-width:900px) and (max-height:480px){
+  .seite>.zur-app{flex:0 1 auto;width:auto;min-height:44px;padding:4px 12px;}
+}
+/* PC-Leiste: Text auf einer Zeile */
+@media screen and (min-width:901px){ .zur-app{font-size:15px;gap:8px;padding:8px 12px;} }
