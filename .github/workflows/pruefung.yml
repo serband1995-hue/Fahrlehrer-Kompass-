@@ -72,7 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     # Seit 25.11.2026 25 statt 15 Minuten: die Schritte zusammen brauchen lokal gut 15 Minuten, der Job wurde mitten im
     # letzten Test abgebrochen (W11 und W16), obwohl alles grün war. Gleiche Grenze wie der Büro-Job.
-    timeout-minutes: 25
+    timeout-minutes: 40 # lief auf main schon 24 von 25 Minuten
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
