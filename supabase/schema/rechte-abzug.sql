@@ -34,7 +34,7 @@
 -- W35 (Migration 20261207_w35_01, aus der Datei nachgetragen, eingespielt 30.11.2026): neue Tabelle fs_strecken (Strecken per GPS).
 --   4 Regeln: lesen = gleiche Fahrschule (fs_strecken_meine_fahrschule(): aktives Konto, nicht „entfernt“) oder Super-Admin;
 --   anlegen = gleiche Fahrschule (oder Super-Admin) und verfasser_id = auth.uid(); ändern/löschen = gleiche Fahrschule und
---   (Verfasser oder fs_strecken_darf_verwalten(): Büro/Leitung/Super-Admin, aktiv) oder Super-Admin. anon: keine Rechte.
+--   (Verfasser oder fs_strecken_darf_verwalten(): Büro/Super-Admin seit W37b_02 (vorher auch Leitung), aktiv) oder Super-Admin. anon: keine Rechte.
 --   Trigger trg_fs_strecken_schutz (BEFORE INSERT OR UPDATE): Verfasser/Vorname/Datum vom Server, Fahrschule/Verfasser/Erstelldatum fest,
 --   Markierungen nur mit Feldern typ/lat/lon/m/notiz(≤140)/bis. Nur Datum, keine Uhrzeit. Rückweg: supabase/rueckweg/20261207_w35_01_rueckweg.sql
 -- W37b (Migration 20261208_w37b_01_auto_link_leitung.sql, NUR als Datei, noch nicht eingespielt): ersetzt nur fahrzeug_buchung_info

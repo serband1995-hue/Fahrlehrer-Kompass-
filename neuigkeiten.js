@@ -8,7 +8,7 @@ window.KOMPASS_NEU = [
     punkte: ["Kalender: Hast du ein Auto oder einen Kollegen gewählt, steht das jetzt oben fest in der Datumszeile, z. B. „Auto C ×“. Ein Tipp darauf zeigt wieder nur deine Termine.",
              "Eigene Termine bleiben sichtbar, auch wenn das Auto etwas anders geschrieben ist (groß/klein, Leerzeichen).",
              "Unten sind die Reiter etwas größer und besser lesbar.",
-             "Strecken: Die Leitung kann Strecken in der Fahrschul-Ansicht nur ansehen. Ändern und löschen kann, wer sie aufgenommen hat, und das Büro.",
+             "Strecken: Die Leitung kann fremde Strecken nur ansehen. Eigene Strecken ändert man in der eigenen Fahrlehrer-Ansicht; das Büro kann alle ändern.",
              "Büro: Ein Auto ohne Fahrlehrer zeigt keinen Buchungslink mehr, sondern „Erst Fahrlehrer zuordnen“. Die Strecken-Liste lädt sich beim Öffnen neu."] },
   { version: "2026.11.30.4", datum: "2026-11-30", kurz: "Neu: Übungsstrecken per GPS aufnehmen und teilen.",
     punkte: ["Unten gibt es den neuen Reiter „Strecken“. Dort nimmst du eine Strecke beim Fahren auf. Mit „Hier merken“ merkst du dir eine Stelle, das Schild wählst du später im Stand.",

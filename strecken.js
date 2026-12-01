@@ -318,7 +318,17 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     try {
       const r = await sb.from("fs_strecken").delete().eq("id", s.id).select("id");
       if (r.error) throw r.error;
-      if (!r.data || !r.data.length) { meldung("Löschen ging nicht (keine Berechtigung oder schon gelöscht)"); await STR.laden(true); return; }
+      if (!r.data || !r.data.length) {
+        // W37b (Bedienungs-Prüfer): schon gelöscht → eigene Meldung, aus der Liste und zurück; sonst keine Berechtigung
+        const da = await sb.from("fs_strecken").select("id").eq("id", s.id).limit(1);
+        if (!da.error && (!da.data || !da.data.length)) {
+          st.liste = st.liste.filter((x) => x.id !== s.id); cacheSchreiben();
+          meldung("Diese Strecke gibt es nicht mehr.");
+          if (typeof navZurueck === "function" && typeof _navStack !== "undefined" && _navStack.length > 1) navZurueck(); else routeStrecken();
+          STR.laden(true).catch(() => {}); return;
+        }
+        meldung("Löschen ging nicht (keine Berechtigung)."); return;
+      }
       st.liste = st.liste.filter((x) => x.id !== s.id); cacheSchreiben();
       meldung("Strecke gelöscht ✓");
       if (typeof navZurueck === "function" && typeof _navStack !== "undefined" && _navStack.length > 1) navZurueck(); else routeStrecken();

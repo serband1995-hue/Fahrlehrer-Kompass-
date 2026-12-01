@@ -48,11 +48,15 @@ async function stbLaden(still) {
     if (window.__FAKE && window.__FAKE.vorfuehrung && window.STRECKEN_DEMO && !window.__FAKE.tabellen.fs_strecken) window.__FAKE.tabellen.fs_strecken = STRECKEN_DEMO.strecken(SK, fs);
     const r = await supa.from("fs_strecken").select("id,fahrschule_id,name,zwecke,punkte,markierungen,laenge_m,verfasser_id,verfasser_vorname,erstellt_am").eq("fahrschule_id", fs).order("erstellt_am", { ascending: false }).limit(500);
     if (fs !== S.fsId) return;
-    if (r.error) { STB.fehlt = r.error.code === "42P01" || r.error.code === "PGRST205" || /does not exist|Could not find the table/i.test(r.error.message || ""); STB.fehler = !STB.fehlt; STB.daten = []; }
+    if (r.error) {
+      const fehlt = r.error.code === "42P01" || r.error.code === "PGRST205" || /does not exist|Could not find the table/i.test(r.error.message || "");
+      if (vorher !== null && !fehlt) { neuZeichnen = false; return; } // stilles Auffrischen gescheitert (Netz): die Liste bleibt stehen (Bedienungs-Prüfer W37b)
+      STB.fehlt = fehlt; STB.fehler = !fehlt; STB.daten = [];
+    }
     else { STB.daten = r.data || []; STB.fehlt = false; STB.fehler = false; STB.stand = Date.now(); }
     if (vorher !== null && !STB.fehler && JSON.stringify(STB.daten) === vorher) neuZeichnen = false; // nichts Neues: offene Zeilen nicht zuklappen
     STB.fs = fs;
-  } catch (e) { STB.fehler = true; STB.daten = STB.daten || []; }
+  } catch (e) { if (vorher !== null) neuZeichnen = false; else { STB.fehler = true; STB.daten = STB.daten || []; } }
   finally { STB.laedt = false; if (neuZeichnen && aktuellerBereich().id === "strecken") zeichne(); }
 }
 function stbZeileHTML(s) {
