@@ -2267,7 +2267,7 @@
   .lz-tile canvas{width:100%;height:130px;border-radius:10px;display:block;background:#5f8a45;margin-bottom:10px;}
   .lz-tile h3{margin:0 0 4px;font-size:16px;} .lz-tile p{margin:0;font-size:13px;color:#b2bac7;line-height:1.4;}
   .lz-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;} .lz-chip{font-size:11px;padding:3px 8px;border-radius:20px;background:#2f3846;color:#c9ced8;}
-  .lz-tontipp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;min-height:52px;padding:0 22px;border-radius:26px;border:2px solid #4fae80;background:#2f6b4f;color:#fff;font-size:17px;font-weight:700;cursor:pointer;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap;}
+  .lz-tontipp{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:6;min-height:52px;padding:0 22px;border-radius:26px;border:2px solid #4fae80;background:#2f6b4f;color:#fff;font-size:17px;font-weight:700;cursor:pointer;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap;}
   .lz-toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(30,35,44,.95);border:1px solid #4f7a63;border-radius:10px;padding:9px 14px;font-size:13.5px;max-width:90%;z-index:4;pointer-events:none;}
   .lz-coach{position:absolute;left:12px;bottom:12px;max-width:min(62%,420px);background:rgba(224,184,74,.95);color:#1b1b12;border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600;pointer-events:none;}
   @media (max-height:520px){ .lz-top{padding-top:6px;padding-bottom:6px;} .lz-btn{min-height:34px;padding:5px 9px;font-size:12.5px;} .lz-bar{padding:5px 8px;gap:5px;} .lz-drive{grid-template-columns:repeat(8,1fr);grid-template-areas:"bl sl br2 br2 gas gas sr br" "wl wl wl wl wr wr wr wr";} .lz-drive .lz-btn{min-height:44px;font-size:12.5px;} .lz-caption{max-width:min(380px,calc(100% - 140px));padding:7px 10px;} .lz-caption p{font-size:12px;} .lz-coach{font-size:12px;max-width:45%;padding:6px 9px;} .lz-hud{padding:5px 9px;} .lz-hud b{font-size:19px;} }
@@ -2375,7 +2375,7 @@
           <button class="lz-btn" id="lzPlay" aria-label="Abspielen" style="min-width:56px;font-size:17px;">▶</button>
           <button class="lz-btn" id="lzNext" aria-label="Nächster Schritt">⏭</button>
           <div class="lz-time" id="lzTime"><input type="range" id="lzSlider" min="0" max="${szene.dauer}" step="0.05" value="0" aria-label="Zeitleiste"></div>
-          <button class="lz-btn" id="lzTempo" aria-label="${T("kTempo")}">1×</button>
+          <button class="lz-btn" id="lzTempo" aria-label="${T("kTempo")}" style="min-width:52px;">1×</button>
           <button class="lz-btn" id="lzReset" aria-label="Zurücksetzen">↺</button>
         </div>
         <div class="lz-drive" id="lzDrive" hidden>

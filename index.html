@@ -18913,11 +18913,11 @@ function _vertragFehltHTML(){
 function openVerdienstSheet(){
   ensureDB(); const v=DB.verdienst;
   openSheet(`<div class="sheet-h">Verdienst-Einstellungen</div>
-    <div class="field"><label>€ pro UE (45 Min)</label><input type="text" id="vdProUE" value="${zahlFeld(v.proUE)}" inputmode="decimal" autocomplete="off"></div>
-    <div class="field"><label>Monatliches Fixum (€)</label><input type="text" id="vdFixum" value="${zahlFeld(v.fixum)}" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label>€ pro UE (45 Min)</label><input type="text" id="vdProUE" value="${zahlFeld(v.proUE)}" inputmode="decimal" autocomplete="off" placeholder="z. B. 37,50"></div>
+    <div class="field"><label>Monatliches Fixum (€)</label><input type="text" id="vdFixum" value="${zahlFeld(v.fixum)}" inputmode="decimal" autocomplete="off" placeholder="z. B. 1.200,00"></div>
     <div class="field"><label>Im Fixum enthaltene UE</label><input type="text" id="vdFixUE" value="${zahlFeld(v.fixUE)}" inputmode="decimal" autocomplete="off"></div>
     <div class="field"><label>Bonus ab UE</label><input type="text" id="vdBonusUE" value="${zahlFeld(v.bonusUE)}" inputmode="decimal" autocomplete="off"></div>
-    <div class="field"><label>Bonusbetrag (€)</label><input type="text" id="vdBonus" value="${zahlFeld(v.bonus)}" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label>Bonusbetrag (€)</label><input type="text" id="vdBonus" value="${zahlFeld(v.bonus)}" inputmode="decimal" autocomplete="off" placeholder="z. B. 150,00"></div>
     <div class="field"><label>Monatsziel (UE)</label><input type="text" id="vdZiel" value="${zahlFeld(v.ziel)}" inputmode="decimal" autocomplete="off"></div>
     <div class="field"><label>Bereits absolvierte UE (Monats-Sockel)</label><input type="text" id="vdStartUE" value="${zahlFeld(v.startUE||0)}" inputmode="decimal" autocomplete="off"></div>
     <div class="btn-row"><button class="btn btn-ghost" id="vdCancel" style="flex:0;padding:13px 18px;">Abbrechen</button><button class="btn btn-primary" id="vdSave">Speichern</button></div>`);
