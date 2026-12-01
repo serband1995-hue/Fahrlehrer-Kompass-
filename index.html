@@ -1638,8 +1638,8 @@ body:not(.light) .fs-buero-link .fbl-ic,body:not(.light) .fs-buero-link .fbl-pfe
 .cw-empty{text-align:center;color:var(--faint);font-size:12px;padding:8px 0;}
 /* Tag */
 .cd-summary{display:flex;gap:10px;margin-bottom:14px;}
-.cd-summary span{flex:1 1 0;min-width:0;white-space:nowrap;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:13px;color:var(--muted);font-weight:600;}
-.cd-summary b{font-family:'Playfair Display',serif;font-size:20px;color:var(--txt);font-weight:600;margin-right:4px;}
+.cd-summary span{flex:1 1 0;min-width:0;white-space:nowrap;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 4px;font-size:12px;color:var(--muted);font-weight:600;}
+.cd-summary b{font-family:'Playfair Display',serif;font-size:18px;color:var(--txt);font-weight:600;margin-right:3px;}
 .cd-list{display:flex;flex-direction:column;gap:8px;}
 .cd-row{display:flex;align-items:stretch;gap:11px;}
 .cd-time{flex:0 0 52px;display:flex;flex-direction:column;align-items:flex-end;font-size:13.5px;font-weight:800;padding-top:11px;}
@@ -1691,10 +1691,16 @@ body:not(.light) .fs-buero-link .fbl-ic,body:not(.light) .fs-buero-link .fbl-pfe
 .cw-fremd .cw-fz{color:var(--muted);}
 .w34-kopf{flex:1 1 100%;min-width:0;}
 .w34-kopf:empty{display:none;}
-@media (orientation:landscape) and (max-height:480px){.cal-nav{flex-wrap:nowrap;}.cal-nav>.w34-kopf{flex:0 1 auto;order:2;}.cal-nav>#calNext{order:3;}.w34-warn{display:none;}} /* quer: Marke in derselben Zeile, kein zusätzlicher Streifen */
-.w34-info{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 0;font-size:13px;color:var(--muted);font-weight:600;}
-.w34-info button{min-height:44px;max-width:100%;padding:0 14px;border:1px solid #2f8f5b;border-radius:999px;background:rgba(47,143,91,.14);color:var(--txt);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;}
-.w34-warn{flex:1 1 auto;min-width:0;font-size:12px;line-height:1.25;color:var(--muted);font-weight:600;}
+@media (orientation:landscape) and (max-height:480px){.cal-nav{flex-wrap:nowrap;}.cal-nav>.w34-kopf{flex:0 1 auto;order:2;}.cal-nav>#calNext{order:3;}.w34-info .w34-vor{display:none;}.w34-info{flex-wrap:nowrap;}.w34-info .w34-leer-t{display:none;}.w34-info .w34-leer-k{display:inline;white-space:nowrap;}.w34-info .w34-warn{flex:none;}.w34-info .w34-warn-t{display:none;}.w34-info .w34-warn-z{display:inline;}} /* quer: Marke in derselben Zeile, kein zusätzlicher Streifen */
+.w34-info{flex-wrap:wrap;display:flex;align-items:center;gap:8px;min-width:0;padding:2px 0;font-size:13px;color:var(--muted);font-weight:600;}
+.w34-info button{display:flex;align-items:center;min-height:44px;max-width:100%;padding:0 14px;border:1px solid #2f8f5b;border-radius:999px;background:rgba(47,143,91,.14);color:var(--txt);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;flex:0 1 auto;min-width:0;}
+.w34-vor{flex:none;font-weight:600;color:var(--muted);margin-right:5px;}
+.w34-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.w34-x{flex:none;margin-left:8px;font-size:20px;line-height:1;font-weight:800;color:var(--txt);}
+.w34-warn-z{display:none;flex:none;font-size:18px;}
+.w34-leer{flex:1 1 auto;min-width:0;font-size:13px;line-height:1.25;color:var(--muted);font-weight:600;}
+.w34-leer-k{display:none;}
+.w34-warn{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;font-size:12px;line-height:1.25;color:var(--muted);font-weight:600;}
 .ct-fremd .ct-ev-n{color:var(--muted);}
 .kf-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
 .kf-liste li{border:1px solid var(--line);border-left:3px solid var(--kf-farbe);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.35;}
@@ -15010,6 +15016,8 @@ function routeArbeitszeit(){
 /* ===================== KALENDER-ANSICHT ===================== */
 let _calView="woche", _calDate=null, _calFilter="alle";
 let _calFzFilter=null, _calNurFrei=false, _calFcOffen=false; // erweiterte Filter
+// W34: Auto-Filter gilt nur in der eigenen Ansicht. Die Gesamtansicht hat eigene Filter (Marke/Knopf fehlen dort), der Wert bleibt aber gemerkt, wenn man zurückwechselt.
+function _fzAktiv(){ return _fsAgg?null:_calFzFilter; }
 const CAL_ARTEN={ fahrstunde:{lab:"Fahrstunde",col:"#6a6a74"}, nacht:{lab:"Nachtfahrt",col:"#5a7da8",hideleg:true}, sonder:{lab:"Sonderfahrt",col:"#5a7da8",sf:true}, pruefung:{lab:"Prüfung",col:"#c9a227"}, theorie:{lab:"Theorie",col:"#9b7dc4"}, schalt:{lab:"Schaltkompetenz",col:"#c4607d",min:15}, block:{lab:"Blockiert",col:"#88939a"}, vortest:{lab:"Vortest",col:"#d68a3e",hideleg:true}, simulator:{lab:"Simulator",col:"#3ea6a0",hideleg:true}, beratung:{lab:"Beratung",col:"#7a8fd6",hideleg:true}, ersthilfe:{lab:"Erste Hilfe",col:"#d65a5a",hideleg:true} };
 /* Theorie-Lektionen 1-14 nach DEGENER-Ausbildungsplan (Marktstandard, den die meisten Fahrschulen
    nutzen): Grundstoff 1-12 nach Anlage 1 FahrschAusbO (alle Klassen), Zusatzstoff 13-14 nach
@@ -15053,7 +15061,7 @@ let _fsKalenderModus="fahrlehrer"; // "fahrlehrer" | "buero"
 function eventMatchesFilter(e,iso){
   if(_calNurFrei)return false; // "Nur freie Slots" blendet alle Termine aus
   if(_calFilter!=="alle"&&e.art!==_calFilter)return false;
-  if(_calFzFilter&&_w34Norm(e.fahrzeug)!==_w34Norm(_calFzFilter))return false;
+  if(_fzAktiv()&&_w34Norm(e.fahrzeug)!==_w34Norm(_fzAktiv()))return false;
   // Fahrschul-Modus: standardmäßig LEER, erst nach aktiver Filter-Auswahl werden Termine gezeigt
   if(_fsAgg){
     if(!_fsCalLehrerFilter.length&&!_fsCalFahrzeugFilter.length)return false;
@@ -15076,7 +15084,7 @@ function eventMatchesFilter(e,iso){
 // bei aktivem Fahrzeug- oder FC-Filter werden freie Slots daher ausgeblendet (kein Treffer möglich).
 function slotMatchesFilter(s){
   if(_fsKeineAuswahl())return false; // K2: Gesamtansicht ohne Fahrlehrer/Fahrzeug: keine „+ frei“-Felder (Termin ohne Fahrlehrer)
-  if(_calFzFilter||(!_fsAgg&&_calLehrerFilter)||_calFcOffen)return false; // W34: beim Blick auf Kollegen/Autos keine eigenen „+ frei“-Felder
+  if(_fzAktiv()||(!_fsAgg&&_calLehrerFilter)||_calFcOffen)return false; // W34: beim Blick auf Kollegen/Autos keine eigenen „+ frei“-Felder
   if(_calFilter!=="alle"&&s.art!==_calFilter)return false;
   return true;
 }
@@ -15137,6 +15145,7 @@ async function _w34LadeBelegung(){
   _w34KopfNeu();
   if(rows&&JSON.stringify(rows)!==alt&&_w34Gebraucht()&&_w34Bereich().join("|")===key&&$("#calBody"))routeKalenderRefresh();
 }
+function _w34Geladen(){ const [v,b]=_w34Bereich(), c=_w34.bel[v+"|"+b]; return !!c; } // erst „keine Termine“ melden, wenn die Belegung da ist (oder der Abruf scheiterte)
 function _w34Fehler(){ if(!_w34Gebraucht())return false; const [v,b]=_w34Bereich(), c=_w34.bel[v+"|"+b]; return !!(c&&c.fehler); }
 // Zeile unter dem Datum: wessen Termine man zusätzlich sieht (+ Zurücksetzen) und ggf. Hinweis „Belegung nicht ladbar“
 function _w34KopfHTML(){
@@ -15144,8 +15153,11 @@ function _w34KopfHTML(){
   const k=_calLehrerFilter?((_w34.koll||[]).find(x=>x.id===_calLehrerFilter)||{name:"Kollege"}).name:"";
   const teile=[k?firstName(k):"",_calFzFilter||""].filter(Boolean);
   // M2: kleine Marke „Auto C ×“ in der festen Datumszeile; Tippen setzt zurück. Warnung steht in derselben Zeile.
-  return `<div class="w34-info"><button type="button" id="w34Reset" aria-label="Zeigt zusätzlich: ${esc(teile.join(" · "))}. Tippen zum Zurücksetzen">${esc(teile.join(" · "))} ×</button>${_w34Fehler()?'<span class="w34-warn" role="status">Belegung der Kollegen gerade nicht ladbar</span>':''}</div>`;
+  const fe=_w34Fehler();
+  const leer=_calView==="tag"&&_w34Geladen()&&!dayEvents(_calDate).some(e=>e.art!=="block"&&eventMatchesFilter(e,_calDate))&&!_w34Fremde(_calDate).length; // leer = gefiltert, nicht „nichts los“
+  return `<div class="w34-info"><button type="button" id="w34Reset" aria-label="Filter ${esc(teile.join(" und "))} entfernen"><span class="w34-vor">Nur:</span><span class="w34-nm">${esc(teile.join(" · "))}</span><span class="w34-x" aria-hidden="true">×</span></button>${fe?'<span class="w34-warn" role="status" title="Belegung der Kollegen gerade nicht ladbar"><span class="w34-warn-z" aria-hidden="true">⚠</span><span class="w34-warn-t">Belegung der Kollegen gerade nicht ladbar</span></span>':''}${leer?`<span class="w34-leer" role="status"><span class="w34-leer-t">Keine Termine für ${esc(teile.join(" · "))}</span><span class="w34-leer-k">Keine Termine</span></span>`:''}</div>`;
 }
+function _w34Label(){ const k=_calLehrerFilter?((_w34.koll||[]).find(x=>x.id===_calLehrerFilter)||{name:"Kollege"}).name:""; return [k?firstName(k):"",_fzAktiv()||""].filter(Boolean).join(" · "); }
 function _w34KopfBind(){ const b=$("#w34Reset"); if(b)b.addEventListener("click",()=>{ _calFzFilter=null; _calLehrerFilter=null; routeKalender(); }); }
 function _w34KopfNeu(){ const k=$("#w34Kopf"); if(!k)return; const h=_w34KopfHTML(); if(k.innerHTML!==h){ k.innerHTML=h; _w34KopfBind(); } }
 function _w34Vorname(r){ const n=String(r.fahrlehrer_name||"").split("@")[0].trim(); return n?firstName(n):"Kollege"; }
@@ -15167,7 +15179,7 @@ function _w34ChipHTML(r){
   const z=_w34Zeile(r);
   return `<div class="cw-ev cw-fremd" data-fremd="${esc(z.info)}" role="note"><span class="cw-evt">${esc(r.von)}</span><span class="cw-evn">🔒 ${_calLehrerFilter?esc((CAL_ARTEN[r.art]||CAL_ARTEN.fahrstunde).lab):"belegt"}${z.fz?`<span class="cw-fz">${esc(z.fz)}</span>`:''}</span><span class="cw-fl">${esc(z.vn)}</span></div>`;
 }
-function calFilterAktiv(){ return !!(_calFzFilter||(!_fsAgg&&_calLehrerFilter)||_calNurFrei||_calFcOffen); }
+function calFilterAktiv(){ return !!(_fzAktiv()||(!_fsAgg&&_calLehrerFilter)||_calNurFrei||_calFcOffen); }
 function openCalFilterSheet(){
   // W34: alle aktiven Autos der Fahrschule (plus eigene Liste) und alle Kollegen; Einfachauswahl je Abschnitt
   const fzNamen=()=>{ const n=[]; const k=new Set(); (_w34.fz||[]).concat(DB.workCfg.fahrzeuge||[]).forEach(f=>{ if(f&&f.name&&!k.has(_w34Norm(f.name))){ k.add(_w34Norm(f.name)); n.push(f.name); } }); return n; };
