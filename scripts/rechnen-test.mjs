@@ -30,11 +30,19 @@ function gleich(name, a, b) {
 }
 
 const arten = ["fahrstunde", "sonder", "nacht", "pruefung", "theorie", "schalt", "block", "beratung", "ersthilfe", "vortest", "simulator", "unbekannt", undefined];
-const zeiten = [[null, null], ["08:00", "08:45"], ["08:00", "09:30"], ["08:00", "10:15"], ["10:00", "09:00"], ["07:15", "07:30"], ["18:00", "21:00"]];
+const zeiten = [[null, null], ["08:00", "08:45"], ["08:00", "09:30"], ["08:00", "10:15"], ["10:00", "09:00"], ["07:15", "07:30"], ["18:00", "21:00"], ["23:00", "01:00"], ["09:00", "09:00"]];
 const dauern = [undefined, 0, 45, 90, 30, -5, "90"];
 for (const art of arten) for (const [von, bis] of zeiten) for (const d of dauern) {
   gleich(`ueOf(${art},${von},${bis},${d})`, original.ueOf(art, von, bis, d), KR.ueOf(art, von, bis, d));
 }
+
+// W38: Theorie mit Ende vor Beginn (oder gleich) zählt den Standard, nie negativ
+gleich("Theorie 23:00–01:00 = Standard 4 UE", 4, KR.ueOf("theorie", "23:00", "01:00"));
+gleich("Theorie 23:00–01:00 index.html = Standard 4 UE", 4, original.ueOf("theorie", "23:00", "01:00"));
+gleich("Theorie 10:00–09:00 = Standard 4 UE", 4, KR.ueOf("theorie", "10:00", "09:00"));
+gleich("Theorie 09:00–09:00 = Standard 4 UE", 4, KR.ueOf("theorie", "09:00", "09:00"));
+gleich("Theorie 08:00–09:30 = 2 UE", 2, KR.ueOf("theorie", "08:00", "09:30"));
+for (const art of arten) for (const [von, bis] of zeiten) gleich(`ueOf(${art},${von},${bis}) nie negativ`, true, original.ueOf(art, von, bis) >= 0 && KR.ueOf(art, von, bis) >= 0);
 
 // Sonderfahrten nach Anlage 4: Büro (KR.sonderSoll) = App (SONDER_SOLL, LKW_WEGE, sonderWerte ohne Vorbesitz)
 {

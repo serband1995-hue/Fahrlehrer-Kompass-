@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.01.1", datum: "2026-12-01", kurz: "Lernszenen: Ton am Tablet, Tempo bis 2× mit Stimme.",
+    punkte: ["Lernszenen: Auf iPad und Android-Tablet spricht die Stimme jetzt alle Sätze, nachdem du einmal ▶ getippt hast.",
+             "Kommt trotzdem kein Ton, erscheint der Knopf „🔊 Ton antippen“. Die Szene läuft so lange weiter.",
+             "Der Tempo-Knopf wechselt jetzt 1× → 1,5× → 2×. Die Stimme spricht schneller mit, die Szene ist dann wirklich schneller fertig.",
+             "Verdienst-Einstellungen und Akademie-Beträge: Zahlen mit Komma wie „37,50“ werden richtig gespeichert. Bei falscher Eingabe kommt ein Hinweis.",
+             "Theorie-Termine mit Ende vor dem Beginn zählen nicht mehr minus. Sie zählen wie ein normaler Theorie-Termin."] },
   { version: "2026.11.30.6", datum: "2026-11-30", kurz: "Kalender: gewählter Auto-Filter bleibt oben sichtbar.",
     punkte: ["Kalender: Hast du ein Auto oder einen Kollegen gewählt, steht das jetzt oben fest in der Datumszeile, z. B. „Auto C ×“. Ein Tipp darauf zeigt wieder nur deine Termine.",
              "Eigene Termine bleiben sichtbar, auch wenn das Auto etwas anders geschrieben ist (groß/klein, Leerzeichen).",

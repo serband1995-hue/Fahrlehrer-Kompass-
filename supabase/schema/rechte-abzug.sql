@@ -37,9 +37,9 @@
 --   (Verfasser oder fs_strecken_darf_verwalten(): Büro/Super-Admin seit W37b_02 (vorher auch Leitung), aktiv) oder Super-Admin. anon: keine Rechte.
 --   Trigger trg_fs_strecken_schutz (BEFORE INSERT OR UPDATE): Verfasser/Vorname/Datum vom Server, Fahrschule/Verfasser/Erstelldatum fest,
 --   Markierungen nur mit Feldern typ/lat/lon/m/notiz(≤140)/bis. Nur Datum, keine Uhrzeit. Rückweg: supabase/rueckweg/20261207_w35_01_rueckweg.sql
--- W37b (Migration 20261208_w37b_01_auto_link_leitung.sql, NUR als Datei, noch nicht eingespielt): ersetzt nur fahrzeug_buchung_info
+-- W37b (Migration 20261208_w37b_01_auto_link_leitung.sql, eingespielt am 01.12.2026): ersetzt nur fahrzeug_buchung_info
 --   (gleiche Signatur und Rechte): Leitung nur mit faehrt_selbst buchbar, wie fs_kollegen/Urlaub. Rückweg: supabase/rueckweg/20261208_w37b_01_rueckweg.sql
--- W37b S1 (Migration 20261208_w37b_02_strecken_leitung_ansehen.sql, NUR als Datei, noch nicht eingespielt): fs_strecken_darf_verwalten()
+-- W37b S1 (Migration 20261208_w37b_02_strecken_leitung_ansehen.sql, eingespielt am 01.12.2026): fs_strecken_darf_verwalten()
 --   nur noch buero und super_admin (ohne fahrschule_admin). Leitung sieht Strecken nur an; ändern/löschen: Verfasser, Büro, Super-Admin.
 --   Rückweg: supabase/rueckweg/20261208_w37b_02_rueckweg.sql
 -- Wichtig zu wissen:

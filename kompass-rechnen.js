@@ -24,7 +24,7 @@
     if (art === "schalt") return 0.33;
     if (art === "pruefung") return 2;
     if (typeof tatsaechlicheDauer === "number" && tatsaechlicheDauer >= 0) { return Math.round((tatsaechlicheDauer / 90) * 2 * 100) / 100; }
-    if (art === "theorie") { if (von && bis) { const dur = hm2min(bis) - hm2min(von); return Math.round((dur / 90) * 2 * 100) / 100; } return 4; }
+    if (art === "theorie") { if (von && bis) { const dur = hm2min(bis) - hm2min(von); if (dur > 0) return Math.round((dur / 90) * 2 * 100) / 100; } return 4; }   // W38: Ende vor Beginn ergab negative UE
     if ((art === "fahrstunde" || art === "sonder" || art === "nacht") && von && bis) { const dur = hm2min(bis) - hm2min(von); if (dur > 0) return Math.round((dur / 45) * 100) / 100; }
     return 2;
   }

@@ -31,7 +31,7 @@ jobs:
       - name: Release-Check (Versionen, Geheimnisse, Hinweis auf fremde E-Mails)
         run: bash scripts/release-check.sh
       - name: Rechen-Test
-        run: node scripts/rechnen-test.mjs && node scripts/konflikt-test.mjs
+        run: node scripts/rechnen-test.mjs && node scripts/konflikt-test.mjs && node scripts/komma-test.mjs
       - name: "Termin-Export v4 (bestanden je Nummer und Klasse, Geschwister weg)"
         run: node --experimental-strip-types scripts/termine-export-test.mjs
       - name: "W15 S3: einstellbare Fristen (ohne Einstellung wie vorher, gesetzliche Fristen fest)"

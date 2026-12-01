@@ -835,12 +835,12 @@
   let sprache = (() => { try { const v = localStorage.getItem("lz_sprache"); if (v === "de" || v === "en") return v; } catch (e) {} return /^en\b/i.test(navigator.language || "") ? "en" : "de"; })();
   const UI = {
     de: { lernszenen: "🎬 Lernszenen", passend: "Passend zum Ausbildungspunkt", alle: "Alle Szenen", vorfuehren: "Vorführen", tBlickR: "Vor dem Rückwärtsfahren: Rundumblick!", tBlickV: "Vor dem Anfahren: Rundumblick!", tAnhalten: "Erst anhalten.", tFrueh: "Zu früh, noch keine Gefahr. Nicht raten, beobachten!", tGang: "Gang nur im Stand wechseln.", tVerschoben: "Fahrzeug verschoben. ▶ zeigt, wie es weitergeht, ↺ setzt zurück.", kTempo: "Tempo", kBlinker: "Blinker", kLinks: "links", kRechts: "rechts", kBremse: "Bremse", kGas: "Gas", kSpur: "Spur wechseln", kVoll: "voll", kGerade: "gerade", kRundum: "Rundumblick", kGang: "Gang", kVor: "V", kHilf: "Hilfslinien", kFertig: "Fertig", kBremsen: "BREMSEN!", kGefahr: "Bremse, sobald Gefahr droht!", kStarte: "Starte mit ▶.", selbstFahren: "Selbst fahren", selbstRangieren: "Selbst rangieren", reaktionstest: "Reaktionstest", jetztFahren: "Jetzt selbst fahren", jetztRangieren: "Jetzt selbst rangieren", reaktionStarten: "Reaktionstest starten", capRangieren: "Lenkrad drehen, Gang wählen, Gas halten. Vor jedem Anfahren Rundumblick! Die gelben Hilfslinien zeigen, wohin das Auto mit diesem Lenkeinschlag fährt. Zum Schluss auf „Fertig“.", capReaktion: "Das Auto fährt von selbst. Sobald eine Gefahr auftaucht, so schnell wie möglich auf BREMSEN tippen. Danach siehst du Reaktionsweg, Bremsweg und Anhalteweg.", capFahren: "Du steuerst das Fahrschulauto: Gas und Bremse halten, Blinker und Schulterblick antippen, dann den Fahrstreifen wechseln. Am Ende gibt es die Auswertung.", zielGruen: "Grün markiert: Zielposition", tempoStart: "Tempo wählen, dann ▶", tippeStart: "Tippe auf ▶ zum Starten", mitdenken: "Mitdenken", oben: "Oben", regeln: "§ Regeln", textAn: "▤ Text anzeigen",
-      start: "Tippe auf ▶, dann spielt sich die Szene von selbst ab. Mit ⏸ hältst du an und kannst Fahrzeuge verschieben.", nochmalHoeren: "Nochmal hören", textAus: "Text ausblenden", wasRichtig: "Was ist richtig?", richtig: "✓ Richtig.", richtigG: "✓ Richtig!", nicht: "✗ Nicht ganz.",
+      start: "Tippe auf ▶, dann spielt sich die Szene von selbst ab. Mit ⏸ hältst du an und kannst Fahrzeuge verschieben.", nochmalHoeren: "Nochmal hören", tonAntippen: "🔊 Ton antippen", textAus: "Text ausblenden", wasRichtig: "Was ist richtig?", richtig: "✓ Richtig.", richtigG: "✓ Richtig!", nicht: "✗ Nicht ganz.",
       weiter: "Weiter ▶", richtigIst: "Richtig ist", angetippt: "von", angetippt2: "angetippt", neu: "↺ neu", stark: "Stark!", fast: "Gut – fast!", ueben: "Nochmal üben", fragenRichtig: "von {n} Fragen richtig", uebersprungen: "Frage(n) übersprungen.",
       nochmal: "↺ Nochmal", alleRegeln: "§ Alle Regeln", regelnTitel: "§ Regeln", schilder: "Schilder in dieser Szene:", schliessen: "Schließen", mitdenkenText: "Die Szene hält an jedem wichtigen Schritt an und fragt: Was ist jetzt richtig?", tippePlay: "Tippe auf ▶",
       stimmeInfo: "🔊 Sprecherstimme mit KI erzeugt.", sprache: "Sprache: Deutsch. Auf Englisch umschalten", kat: { innerorts: "Innerorts", ueberland: "Überland", grundfahr: "Grundfahraufgaben", autobahn: "Autobahn" }, zumAntippen: "Zum Antippen bleibt die Ansicht von oben." },
     en: { lernszenen: "🎬 Learning scenes", passend: "Matching this training topic", alle: "All scenes", vorfuehren: "Watch", tBlickR: "Before reversing: look all round!", tBlickV: "Before moving off: look all round!", tAnhalten: "Stop first.", tFrueh: "Too early, no danger yet. Don't guess, watch!", tGang: "Only change gear when stopped.", tVerschoben: "Vehicle moved. ▶ shows what happens next, ↺ resets.", tKontaktEN: "Stop, contact! Change gear and start again.", kTempo: "Speed", kBlinker: "Indicator", kLinks: "left", kRechts: "right", kBremse: "Brake", kGas: "Accelerator", kSpur: "Change lane", kVoll: "full", kGerade: "straight", kRundum: "Look all round", kGang: "Gear", kVor: "F", kHilf: "Guide lines", kFertig: "Done", kBremsen: "BRAKE!", kGefahr: "Brake as soon as there is danger!", kStarte: "Start with ▶.", selbstFahren: "Drive yourself", selbstRangieren: "Manoeuvre yourself", reaktionstest: "Reaction test", jetztFahren: "Now drive yourself", jetztRangieren: "Now manoeuvre yourself", reaktionStarten: "Start reaction test", capRangieren: "Turn the steering wheel, choose a gear, hold the accelerator. Look all around before every start! The yellow guide lines show where the car goes with this steering angle. Finish with \"Done\".", capReaktion: "The car drives by itself. As soon as a hazard appears, tap BRAKE as fast as you can. Then you see the reaction distance, braking distance and stopping distance.", capFahren: "You steer the driving school car: hold accelerator and brake, tap indicator and shoulder check, then change lanes. At the end you get your evaluation.", zielGruen: "Marked green: target position", tempoStart: "Choose a speed, then ▶", tippeStart: "Tap ▶ to start", mitdenken: "Think along", oben: "Top", regeln: "§ Rules", textAn: "▤ Show text",
-      start: "Tap ▶ and the scene plays by itself. Tap ⏸ to pause and move vehicles.", nochmalHoeren: "Listen again", textAus: "Hide text", wasRichtig: "What is right?", richtig: "✓ Right.", richtigG: "✓ Right!", nicht: "✗ Not quite.",
+      start: "Tap ▶ and the scene plays by itself. Tap ⏸ to pause and move vehicles.", nochmalHoeren: "Listen again", tonAntippen: "🔊 Tap for sound", textAus: "Hide text", wasRichtig: "What is right?", richtig: "✓ Right.", richtigG: "✓ Right!", nicht: "✗ Not quite.",
       weiter: "Next ▶", richtigIst: "The right order is", angetippt: "of", angetippt2: "tapped", neu: "↺ again", stark: "Great!", fast: "Good, almost!", ueben: "Practise again", fragenRichtig: "of {n} questions right", uebersprungen: "question(s) skipped.",
       nochmal: "↺ Again", alleRegeln: "§ All rules", regelnTitel: "§ Rules", schilder: "Signs in this scene (German names):", schliessen: "Close", mitdenkenText: "The scene stops at every important step and asks: what is right now?", tippePlay: "Tap ▶",
       stimmeInfo: "🔊 Voice created with AI.", sprache: "Language: English. Switch to German", kat: { innerorts: "In town", ueberland: "Country roads", grundfahr: "Basic manoeuvres", autobahn: "Autobahn" }, zumAntippen: "For tapping, the view stays on top." }
@@ -2267,6 +2267,7 @@
   .lz-tile canvas{width:100%;height:130px;border-radius:10px;display:block;background:#5f8a45;margin-bottom:10px;}
   .lz-tile h3{margin:0 0 4px;font-size:16px;} .lz-tile p{margin:0;font-size:13px;color:#b2bac7;line-height:1.4;}
   .lz-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;} .lz-chip{font-size:11px;padding:3px 8px;border-radius:20px;background:#2f3846;color:#c9ced8;}
+  .lz-tontipp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;min-height:52px;padding:0 22px;border-radius:26px;border:2px solid #4fae80;background:#2f6b4f;color:#fff;font-size:17px;font-weight:700;cursor:pointer;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap;}
   .lz-toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(30,35,44,.95);border:1px solid #4f7a63;border-radius:10px;padding:9px 14px;font-size:13.5px;max-width:90%;z-index:4;pointer-events:none;}
   .lz-coach{position:absolute;left:12px;bottom:12px;max-width:min(62%,420px);background:rgba(224,184,74,.95);color:#1b1b12;border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600;pointer-events:none;}
   @media (max-height:520px){ .lz-top{padding-top:6px;padding-bottom:6px;} .lz-btn{min-height:34px;padding:5px 9px;font-size:12.5px;} .lz-bar{padding:5px 8px;gap:5px;} .lz-drive{grid-template-columns:repeat(8,1fr);grid-template-areas:"bl sl br2 br2 gas gas sr br" "wl wl wl wl wr wr wr wr";} .lz-drive .lz-btn{min-height:44px;font-size:12.5px;} .lz-caption{max-width:min(380px,calc(100% - 140px));padding:7px 10px;} .lz-caption p{font-size:12px;} .lz-coach{font-size:12px;max-width:45%;padding:6px 9px;} .lz-hud{padding:5px 9px;} .lz-hud b{font-size:19px;} }
@@ -2374,7 +2375,7 @@
           <button class="lz-btn" id="lzPlay" aria-label="Abspielen" style="min-width:56px;font-size:17px;">▶</button>
           <button class="lz-btn" id="lzNext" aria-label="Nächster Schritt">⏭</button>
           <div class="lz-time" id="lzTime"><input type="range" id="lzSlider" min="0" max="${szene.dauer}" step="0.05" value="0" aria-label="Zeitleiste"></div>
-          <button class="lz-btn" id="lzTempo">1×</button>
+          <button class="lz-btn" id="lzTempo" aria-label="${T("kTempo")}">1×</button>
           <button class="lz-btn" id="lzReset" aria-label="Zurücksetzen">↺</button>
         </div>
         <div class="lz-drive" id="lzDrive" hidden>
@@ -2399,14 +2400,14 @@
     $("#lzStage").addEventListener("click", e => { const nm = e.target.closest && e.target.closest("[data-nochmal]"); if (nm) { e.stopPropagation(); stimmeNochmal(); return; } const cx = e.target.closest && e.target.closest("[data-capx],[data-capopen]"); if (cx) { e.stopPropagation(); capZu = cx.hasAttribute("data-capx"); schliessePar(); capSync(); return; } if (e.target.closest && e.target.closest("[data-parx]")) { e.stopPropagation(); schliessePar(); return; } const b = e.target.closest && e.target.closest(".lz-parb"); if (b) { e.stopPropagation(); togglePar(b); } else if (!(e.target.closest && e.target.closest(".lz-parpop"))) schliessePar(); });
     $("#lzZu").onclick = schliessen; $("#lzZurueck").onclick = zeigeAuswahl; $("#lzRegeln").onclick = zeigeRegeln; $("#lzSprache").onclick = () => setzeSprache(sprache === "en" ? "de" : "en");
     stimmeLade(() => { if (!szene) return; stimmeSchalter(); stimmeNachholen(); const ph = aktuellePhase() || szene.phasen[0]; if (modus === "vorfuehren" && !laeuft && ph && !root.querySelector("#lzCap .lz-nochmal")) zeigePhase(ph); });
-    $("#lzStimme").onclick = () => { const an = !stimmeAn(); try { localStorage.setItem("lz_stimme", an ? "1" : "0"); } catch (e) {} if (!an) stimmeStopp(); stimmeSchalter(); if (an) stimmeNachholen(); const ph = aktuellePhase() || szene.phasen[0]; if (ph && modus !== "fahren" && !laeuft) { const c = $("#lzCap"); if (c && !c.hidden && c.querySelector("h3")) zeigeCap(ph.titel, ph.text, ph.regel, ph); } };
+    $("#lzStimme").onclick = () => { const an = !stimmeAn(); try { localStorage.setItem("lz_stimme", an ? "1" : "0"); } catch (e) {} if (!an) stimmeStopp(); stimmeSchalter(); if (an) { stimmeNachholen(); stimmeFreischalten(); } const ph = aktuellePhase() || szene.phasen[0]; if (ph && modus !== "fahren" && !laeuft) { const c = $("#lzCap"); if (c && !c.hidden && c.querySelector("h3")) zeigeCap(ph.titel, ph.text, ph.regel, ph); } };
     $("#lzPlay").onclick = () => { schliessePar(); if ((root.querySelector(".lz-sheet .lz-opt") && !root.querySelector("#lzWeiter")) || tippFrage) return;
       if (modus === "fahren") { fahrStart = true; capSync(); }
-      if (modus === "fahren" && fahr && fahr.ende) { schliesseSheet(); if (szene.reaktion) starteReaktion(fahr.vWahl); else starteFahren(); } if (!laeuft && zeit >= szene.dauer && modus !== "fahren") { zeit = 0; beantwortet = new Set(); } laeuft = !laeuft; if (modus !== "fahren") { stimmePause(!laeuft); stimmeNachholen(); } if (laeuft) { schliesseSheet(); ansicht.folgen = true; } };
+      if (modus === "fahren" && fahr && fahr.ende) { schliesseSheet(); if (szene.reaktion) starteReaktion(fahr.vWahl); else starteFahren(); } if (!laeuft && zeit >= szene.dauer && modus !== "fahren") { zeit = 0; beantwortet = new Set(); } laeuft = !laeuft; if (modus !== "fahren") { stimmePause(!laeuft); stimmeNachholen(); stimmeFreischalten(); } if (laeuft) { schliesseSheet(); ansicht.folgen = true; } };
     const tippZu = () => { if (!tippFrage) return; tippFrage = null; const b = root.querySelector("#lzTipp"); if (b) b.remove(); ansicht.folgen = true; ansicht.zoom = grundZoom(); };
     $("#lzSlider").oninput = e => { tippZu(); laufTempo = 1; ansicht.folgen = true; zoomUser = false; zeit = +e.target.value; laeuft = false; const ph = aktuellePhase(); if (ph) zeigePhase(ph); };
     $("#lzPrev").onclick = () => { schliesseSheet(); tippZu(); zoomUser = false; springe(-1); }; $("#lzNext").onclick = () => { schliesseSheet(); tippZu(); zoomUser = false; springe(1); };
-    $("#lzTempo").onclick = () => { tempoFaktor = tempoFaktor === 1 ? 0.5 : tempoFaktor === 0.5 ? 2 : 1; $("#lzTempo").textContent = (tempoFaktor === 0.5 ? "½" : tempoFaktor) + "×"; };
+    $("#lzTempo").onclick = () => { tempoFaktor = tempoFaktor === 1 ? 1.5 : tempoFaktor === 1.5 ? 2 : 1; $("#lzTempo").textContent = tempoText(); stimmeTempo(); };   // W38: 1× → 1,5× → 2×, die Stimme läuft mit
     $("#lzReset").onclick = () => { laufTempo = 1; zoomUser = false; ansicht.folgen = true; ansicht.zoom = grundZoom(); schliesseSheet(); tippFrage = null; { const b = root.querySelector("#lzTipp"); if (b) b.remove(); } _hGlatt = null; versatzFz = {}; zeit = 0; laeuft = false; beantwortet = new Set(); punkte = { richtig: 0, gesamt: 0 }; if (modus === "fahren") { starteFahren(); const c = $("#lzCap"); if (c) c.hidden = false; setzeModus("fahren"); } else zeigePhase(szene.phasen[0]); ansicht.folgen = true; };
     root.querySelectorAll("[data-kam]").forEach(b => b.onclick = () => { if (tippFrage) { zeigeToast(T("zumAntippen")); return; } kameraModus = b.dataset.kam === "3d" ? "3d" : "oben"; _hGlatt = null; root.querySelectorAll("[data-kam]").forEach(x => x.classList.toggle("on", x === b)); });
     root.querySelectorAll("[data-modus]").forEach(b => b.onclick = () => setzeModus(b.dataset.modus));
@@ -2497,11 +2498,15 @@
     if (!ziel) return;
     zeit = ziel.t; laeuft = false; zeigePhase(ziel); ansicht.folgen = true;
   }
+  const tempoText = () => (tempoFaktor === 1.5 ? (sprache === "en" ? "1.5" : "1,5") : tempoFaktor) + "×";
   function aktuellePhase() { let a = null; szene.phasen.forEach(p => { if (p.t <= zeit + 0.001) a = p; }); return a; }
   // ---------------------------------------------------------------- Stimme (Sprecherstimme mit KI erzeugt)
   // Ein Satz je Phase, im Takt mit der Szene: die Szene läuft während des Sprechens langsamer und wartet am Phasenende, bis der Satz fertig ist.
   // Dateien liegen unter stimme/ (index.json: Szene -> Stand des Phasentexts -> Datei, Dauer). Ändert sich ein Text, passt der Stand nicht mehr: dann spricht nichts.
-  const STIMME = { index: null, idx: {}, ladeSp: {}, aktiv: null, fenster: 0, pausiert: false };
+  // W38: EIN Abspieler für alle Sätze. iPad/Android-Tablets erlauben Ton nur, wenn play() aus einem Tippen kommt; danach darf dasselbe Element weitere Sätze (src-Wechsel) ohne Tippen spielen.
+  // Darum: Element einmal anlegen, beim ersten Tippen (▶, 🔊, „Nochmal hören“) freischalten, Sätze nur über src wechseln. Lehnt der Browser trotzdem ab: Knopf „🔊 Ton antippen“, die Szene läuft weiter.
+  const STIMME = { index: null, idx: {}, ladeSp: {}, aktiv: null, fenster: 0, pausiert: false, el: null, frei: false, blockiert: false, fade: 0 };
+  const STILLE = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";   // 50 ms Stille (WAV), nur zum Freischalten
   const stimmeAn = () => { try { return localStorage.getItem("lz_stimme") !== "0"; } catch (e) { return true; } };
   function stimmeStand(t) { let h = 5381; t = String(t); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function stimmeLade(fertig) {
@@ -2515,38 +2520,72 @@
   }
   const stimmeFuer = ph => { const i = STIMME.index && szene && STIMME.index[szene.id]; return (i && ph && i[stimmeStand(ph.text)]) || null; };
   const stimmeSzene = () => !!(STIMME.index && szene && STIMME.index[szene.id]);
+  const istAktiv = a => STIMME.aktiv === a && STIMME.el && STIMME.el.src === a.url;
+  function stimmeTempo() {   // Stimme läuft mit dem Tempo-Knopf mit, Tonhöhe bleibt
+    const el = STIMME.el; if (!el) return;
+    try { el.preservesPitch = true; el.mozPreservesPitch = true; el.webkitPreservesPitch = true; } catch (e) {}
+    try { el.defaultPlaybackRate = tempoFaktor; el.playbackRate = tempoFaktor; } catch (e) {}
+  }
+  function stimmePlayer() {
+    if (STIMME.el) return STIMME.el;
+    const el = new Audio(); el.preload = "auto"; STIMME.el = el;
+    el.addEventListener("ended", () => { const a = STIMME.aktiv; if (!a || !istAktiv(a)) return; setTimeout(() => { a.fertig = true; }, 350 / tempoFaktor); });   // kurze Atempause, bevor die Szene weiterläuft
+    el.addEventListener("error", () => { const a = STIMME.aktiv; if (a && istAktiv(a)) a.fertig = true; });
+    el.addEventListener("playing", () => { const a = STIMME.aktiv; if (!a || !istAktiv(a)) return; STIMME.frei = true; tonKnopf(false); a.laeuft = true; if (!el.ended) a.fertig = false; });
+    el.addEventListener("waiting", () => { const a = STIMME.aktiv; if (!a || !istAktiv(a)) return; const t0 = el.currentTime; setTimeout(() => { if (STIMME.aktiv === a && !STIMME.pausiert && !a.fertig && el.currentTime === t0) a.fertig = true; }, 4000); });   // Ton hängt mitten im Satz (Funkloch): Szene nicht endlos aufhalten
+    stimmeTempo();
+    return el;
+  }
+  // Aus einem Tippen aufrufen (nach dem eigentlichen Handler): schaltet das Element frei, falls gerade kein Satz anläuft
+  function stimmeFreischalten() {
+    if (STIMME.frei || !stimmeAn()) return;
+    const el = stimmePlayer(); if (!el.paused) return;   // ein Satz wurde eben im selben Tippen gestartet: das schaltet frei
+    if (STIMME.aktiv) return;   // pausierter Satz: nicht überschreiben
+    try { el.src = STILLE; const pr = el.play(); if (pr && pr.then) pr.then(() => { STIMME.frei = true; if (el.src === STILLE) el.pause(); }, () => {}); } catch (e) {}
+  }
   function stimmeStopp() {
-    const a = STIMME.aktiv; STIMME.aktiv = null; STIMME.pausiert = false;
+    const a = STIMME.aktiv; STIMME.aktiv = null; STIMME.pausiert = false; tonKnopf(false);
     if (!a) return;
-    let v = a.el.volume; const t = setInterval(() => { v -= 0.25; if (v <= 0) { clearInterval(t); try { a.el.pause(); } catch (e) {} } else { try { a.el.volume = v; } catch (e) {} } }, 30);
+    const el = STIMME.el; clearInterval(STIMME.fade);
+    let v = el.volume; STIMME.fade = setInterval(() => { if (STIMME.aktiv) { clearInterval(STIMME.fade); return; } v -= 0.25; if (v <= 0) { clearInterval(STIMME.fade); try { el.pause(); el.volume = 1; } catch (e) {} } else { try { el.volume = v; } catch (e) {} } }, 30);   // neuer Satz während des Ausblendens: Ausblenden abbrechen
   }
   function stimmeSpiele(ph) {
     stimmeStopp();
     if (!stimmeAn() || modus === "fahren" || !szene) return;
     const e = stimmeFuer(ph); if (!e) return;
-    const el = new Audio("stimme/" + e.f); el.preload = "auto";   // Stimme immer in normalem Tempo (gleichmäßiger Erzähler); ½×/2× wirkt nur auf das Bild
-    const a = { el, ph, d: e.d, fertig: false };
-    el.addEventListener("ended", () => { setTimeout(() => { a.fertig = true; }, 350); });   // kurze Atempause, bevor die Szene weiterläuft
-    el.addEventListener("error", () => { a.fertig = true; });
-    el.addEventListener("playing", () => { a.laeuft = true; if (STIMME.aktiv === a && !el.ended) a.fertig = false; });
-    el.addEventListener("waiting", () => { const t0 = el.currentTime; setTimeout(() => { if (STIMME.aktiv === a && !STIMME.pausiert && !a.fertig && el.currentTime === t0) a.fertig = true; }, 4000); });   // Ton hängt mitten im Satz (Funkloch): Szene nicht endlos aufhalten   // kam der Ton spät (nach der 4-s-Grenze): Szene wartet trotzdem, Satz wird nicht abgeschnitten
+    const el = stimmePlayer(); clearInterval(STIMME.fade); try { el.volume = 1; } catch (x) {}
+    el.src = "stimme/" + e.f; stimmeTempo();
+    const a = { el, ph, d: e.d, fertig: false, url: el.src };
     setTimeout(() => { if (!a.laeuft && !STIMME.pausiert) a.fertig = true; }, 4000);   // Ton kommt nicht (Funkloch): Szene nicht aufhalten
     STIMME.aktiv = a;
-    const pr = el.play(); if (pr && pr.catch) pr.catch(() => { a.fertig = true; });
+    const pr = el.play(); if (pr && pr.catch) pr.catch(err => stimmeAbgelehnt(a, err));
+  }
+  // play() abgelehnt: bei „nicht erlaubt“ (iPad/Tablet ohne Tippen) den Knopf zeigen; die Szene läuft weiter
+  function stimmeAbgelehnt(a, err) {
+    if (STIMME.aktiv !== a) return;   // schon ein neuer Satz (AbortError durch src-Wechsel)
+    a.fertig = true;
+    if (err && err.name === "NotAllowedError") { STIMME.frei = false; tonKnopf(true); }
+  }
+  function tonKnopf(zeigen) {
+    const st = root && root.querySelector("#lzStage"); if (!st) return;
+    let b = st.querySelector("#lzTonTipp");
+    if (!zeigen || !stimmeAn() || modus === "fahren") { if (b) b.remove(); STIMME.blockiert = false; return; }
+    STIMME.blockiert = true;
+    if (!b) { b = el(`<button class="lz-tontipp" id="lzTonTipp" type="button">${T("tonAntippen")}</button>`); st.appendChild(b); b.onclick = e => { e.stopPropagation(); tonKnopf(false); stimmeNochmal(); }; }
   }
   // nach Sprung / Umschalten / spät geladenem Index: Satz der aktuellen Phase nachholen
   function stimmeNachholen() { if (!szene || modus === "fahren" || !laeuft || STIMME.aktiv) return; const ph = aktuellePhase(); if (ph) stimmeSpiele(ph); }
   const stimmeLaeuft = () => !!(STIMME.aktiv && !STIMME.aktiv.fertig && !STIMME.pausiert);
-  // Zeit-Faktor: während des Sprechens so langsam, dass die Phase etwa so lang dauert wie der Satz (nicht unter ¼)
+  // Zeit-Faktor: während des Sprechens so langsam, dass die Phase etwa so lang dauert wie der Satz (nicht unter ¼). Ton und Bild laufen beide mit tempoFaktor, darum kürzt er sich heraus.
   function stimmeFaktor() {
     const a = STIMME.aktiv; if (!a || a.fertig || !szene) return 1;
     const nxt = szene.phasen.find(p => p.t > a.ph.t); const fenster = (nxt ? nxt.t : szene.dauer) - a.ph.t;
-    return clamp(fenster / Math.max(0.5, a.d * tempoFaktor), 0.25, 1);   // Ton läuft immer 1×, das Bild mit tempoFaktor
+    return clamp(fenster / Math.max(0.5, a.d), 0.25, 1);
   }
   function stimmePause(pause) {
     const a = STIMME.aktiv; if (!a || a.el.ended) return;   // Satz schon zu Ende (Atempause läuft): nicht von vorn starten; auch im 4-s-Notlauf pausieren, falls der Ton noch kommt
     STIMME.pausiert = !!pause;
-    try { if (pause) a.el.pause(); else { const pr = a.el.play(); if (pr && pr.catch) pr.catch(() => { a.fertig = true; }); } } catch (e) {}
+    try { if (pause) a.el.pause(); else { const pr = a.el.play(); if (pr && pr.catch) pr.catch(err => stimmeAbgelehnt(a, err)); } } catch (e) {}
   }
   function stimmeNochmal() { const ph = aktuellePhase() || (szene && szene.phasen[0]); if (ph) stimmeSpiele(ph); }
   function stimmeSchalter() {
@@ -2722,5 +2761,5 @@
   function szenenFuerPlan(planId) { return SZENEN.filter(x => (x.plan || []).includes(planId)).map(x => ({ id: x.id, titel: (x._de || x).titel })); }
   const vorschau = { an: false };
   const bau = { vorschau, W, KMH, clamp, lerp, smooth, pfad, spurPfad, bezier, versatz, band, tempoProfil, tempoStrecke, konstant, gerade, tBeiX, rohPos, TYPEN, EXT, rangierBahn, mitteAus, achseAus, ecken, raeder, bordAbstand, RAD, wegeOben, H: { rrg, quer, ton, leuchte, blinkAn, quader, poly3d, zuCam, proj, mkCv, SCHILD_BILD, SCHILD_NAME }, schildBilder: SCHILD_BILD, schildNamen: SCHILD_NAME };
-  window.Lernszenen = { open, registriere, szenenFuerPlan, bau, _szenen: SZENEN, _intern: { vz: { VZ_TEIL, VZ_TYP, VZ_OBEN, VZ_3D, VZ_Z0, vzTeile, vzMass, vzTeilMalen, vzBild, vzGroesse, vzPlatte, vzFrei, vzAufstellen, vzObenLage, vzObenK, vzStrasse, vzSvg, schilderImBild, VZ_MIN, VZ_MIN_QUER, dpr: () => dpr }, messeOben: n => { const t0 = performance.now(); for (let i = 0; i < n; i++) { zeichneOben(); ctx.getImageData(0, 0, 1, 1); } return (performance.now() - t0) / n; }, rohPos, tBeiX, TYPEN, bewerte: () => bewerte(), zustand: () => ({ szene: szene && szene.id, zeit, modus, kameraModus, laeuft, musterAus, capZu, sprache, fahr, ansicht: { ...ansicht }, grund: grundZoom(), nah: cv && szene && szene.kamera.fest ? 1.6 * Math.hypot(cv.getBoundingClientRect().width, cv.getBoundingClientRect().height) / 2 / grundZoom() : 0, fest: szene && szene.kamera.fest }), punkt3d: (x, y, z) => { const l = fahrzeugListe(), f = l.find(e => e.f.fokus) || l[0]; f.hGlatt = _hGlatt === null ? f.p.h : _hGlatt; const c = kamera3d(f), q = zuCam(c, x, y, z); if (q[2] < c.near) return null; const pp = proj(c, q); return [pp[0] / dpr, pp[1] / dpr, q[2]]; } } };
+  window.Lernszenen = { open, registriere, szenenFuerPlan, bau, _szenen: SZENEN, _intern: { vz: { VZ_TEIL, VZ_TYP, VZ_OBEN, VZ_3D, VZ_Z0, vzTeile, vzMass, vzTeilMalen, vzBild, vzGroesse, vzPlatte, vzFrei, vzAufstellen, vzObenLage, vzObenK, vzStrasse, vzSvg, schilderImBild, VZ_MIN, VZ_MIN_QUER, dpr: () => dpr }, stimme: () => STIMME, messeOben: n => { const t0 = performance.now(); for (let i = 0; i < n; i++) { zeichneOben(); ctx.getImageData(0, 0, 1, 1); } return (performance.now() - t0) / n; }, rohPos, tBeiX, TYPEN, bewerte: () => bewerte(), zustand: () => ({ szene: szene && szene.id, zeit, modus, kameraModus, laeuft, musterAus, capZu, sprache, fahr, ansicht: { ...ansicht }, grund: grundZoom(), nah: cv && szene && szene.kamera.fest ? 1.6 * Math.hypot(cv.getBoundingClientRect().width, cv.getBoundingClientRect().height) / 2 / grundZoom() : 0, fest: szene && szene.kamera.fest }), punkt3d: (x, y, z) => { const l = fahrzeugListe(), f = l.find(e => e.f.fokus) || l[0]; f.hGlatt = _hGlatt === null ? f.p.h : _hGlatt; const c = kamera3d(f), q = zuCam(c, x, y, z); if (q[2] < c.near) return null; const pp = proj(c, q); return [pp[0] / dpr, pp[1] / dpr, q[2]]; } } };
 })();

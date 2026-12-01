@@ -6748,11 +6748,11 @@ async function openEmpfehlungBezahltSheet(id,empf){
   const vorschlag=empf.typ==="simulator"?cfg.betragSimulator:cfg.betragAkademie;
   openSheet(`<div class="sheet-h">Bezahlt eintragen</div>
     <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${esc(empf.schueler_name)} · ${empf.typ==="simulator"?"Simulator":"Videoakademie"} · ${istKeineProvision(empf)?"Büro (keine Provision)":"vermittelt von "+esc(empf.fahrlehrer_name)}</p>
-    <div class="field"><label>Betrag (€)</label><input type="number" id="empfBetrag" value="${vorschlag!=null?vorschlag:''}" min="0" placeholder="Betrag eingeben"></div>
+    <div class="field"><label>Betrag (€)</label><input type="text" id="empfBetrag" value="${esc(zahlFeld(vorschlag))}" inputmode="decimal" autocomplete="off" placeholder="z. B. 49,90"></div>
     <div id="empfSplitPreview" style="margin-top:10px;"></div>
     <div class="btn-row"><button class="btn btn-ghost" id="empfCancel" style="flex:0;padding:13px 18px;">Abbrechen</button><button class="btn btn-primary" id="empfSave">Speichern</button></div>`);
   const preview=()=>{
-    const betrag=+($("#empfBetrag").value||0);
+    const betrag=zahlAusText($("#empfBetrag").value)||0;
     const keine=istKeineProvision(empf);
     const istEigen=!keine&&empf.fahrlehrer_id===(_authUser&&_authUser.id);
     const box=$("#empfSplitPreview");
@@ -6780,7 +6780,8 @@ async function openEmpfehlungBezahltSheet(id,empf){
   $("#empfBetrag").addEventListener("input",preview); preview();
   $("#empfCancel").addEventListener("click",closeSheet);
   $("#empfSave").addEventListener("click",async()=>{
-    const betrag=+($("#empfBetrag").value||0);
+    const betrag=zahlAusText($("#empfBetrag").value);
+    if(Number.isNaN(betrag)){toast("Betrag bitte als Zahl eintragen, z. B. 49,90");return;}
     if(!betrag){toast("Bitte einen Betrag eingeben");return;}
     const keine=istKeineProvision(empf);
     const istEigen=!keine&&empf.fahrlehrer_id===(_authUser&&_authUser.id);
@@ -8393,7 +8394,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.30.6";
+const APP_VERSION="2026.12.01.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -13689,8 +13690,8 @@ async function renderAkademieVermittlungCfg(){
   const v=k=>cfg[k]!=null?cfg[k]:"";
   const sp=(k1,k2)=>((cfg[k1]||{})[k2]!=null?(cfg[k1]||{})[k2]:"");
   el2.innerHTML=`
-    <div class="field"><label>Betrag pro Videoakademie-Vermittlung (€)</label><input type="number" id="cfgBetragAkademie" value="${v('betragAkademie')}" placeholder="noch offen" min="0"></div>
-    <div class="field"><label>Betrag pro Simulator-Vermittlung (€)</label><input type="number" id="cfgBetragSimulator" value="${v('betragSimulator')}" placeholder="noch offen" min="0"></div>
+    <div class="field"><label>Betrag pro Videoakademie-Vermittlung (€)</label><input type="text" id="cfgBetragAkademie" value="${esc(zahlFeld(v('betragAkademie')))}" inputmode="decimal" autocomplete="off" placeholder="noch offen"></div>
+    <div class="field"><label>Betrag pro Simulator-Vermittlung (€)</label><input type="text" id="cfgBetragSimulator" value="${esc(zahlFeld(v('betragSimulator')))}" inputmode="decimal" autocomplete="off" placeholder="noch offen"></div>
     <p class="muted-p" style="font-size:12px;margin:2px 0 4px;">Wenn du selbst vermittelst, ist das ein reiner Direktverkauf ohne Aufteilung — das Geld bleibt komplett bei dir. Die folgende Aufteilung gilt, wenn ein Kollege vermittelt hat.</p>
     <p style="font-size:12.5px;color:var(--muted);margin:10px 0 4px;">Aufteilung, wenn <b>ein Kollege</b> vermittelt hat (in %, sollte in Summe 100 ergeben):</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -13714,12 +13715,13 @@ async function renderAkademieVermittlungCfg(){
 }
 async function saveAkademieVermittlungCfg(){
   if(!_authProfile||!_authProfile.fahrschule_id)return;
-  const num=sel=>{const el=$(sel);const v=el?el.value:"";return v===""?null:+v;};
+  let falsch=null; const num=sel=>{const el=$(sel);const n=zahlAusText(el?el.value:"");if(Number.isNaN(n)&&!falsch)falsch=el;return Number.isNaN(n)?null:n;};   // W38: Komma erlaubt, Unsinn → Hinweis
   const neu={
     betragAkademie:num("#cfgBetragAkademie"),
     betragSimulator:num("#cfgBetragSimulator"),
     splitKollege:{akademie:num("#cfgKollegeAkademie"),fahrschule:num("#cfgKollegeFahrschule"),fahrlehrer:num("#cfgKollegeFahrlehrer"),plattform:num("#cfgKollegePlattform")}
   };
+  if(falsch){toast("Bitte nur Zahlen eintragen, z. B. 49,90");try{falsch.focus();}catch(e){}return;}
   const supa=getSupa();
   const{data:cur,error:curErr}=await supa.from("fahrschulen").select("konfiguration").eq("id",_authProfile.fahrschule_id).single();
   if(curErr||!cur){toast("Fehler: Einstellungen konnten nicht geladen werden – nichts gespeichert");return;} // sonst würde die ganze Konfiguration überschrieben
@@ -15711,7 +15713,7 @@ function ueOf(art,von,bis,tatsaechlicheDauer){
   if(art==="pruefung")return 2; // Prüfung immer 2 UE (46 €), egal wie lang der Kalenderblock ist
   // Auch 0 ist ein gültiger Wert ("ganze Stunde geschenkt" = nichts berechnet).
   if(typeof tatsaechlicheDauer==="number"&&tatsaechlicheDauer>=0){ return Math.round((tatsaechlicheDauer/90)*2*100)/100; }
-  if(art==="theorie"){ if(von&&bis){ const dur=hm2min(bis)-hm2min(von); return Math.round((dur/90)*2*100)/100; } return 4; }
+  if(art==="theorie"){ if(von&&bis){ const dur=hm2min(bis)-hm2min(von); if(dur>0)return Math.round((dur/90)*2*100)/100; } return 4; } // W38: Ende vor Beginn ergab negative UE (Verdienst/Wochen-UE)
   // Fahrstunde/Sonder/Nacht nach echter Dauer: 45 Min = 1 UE, 90 Min = 2 UE, 135 Min = 3 UE
   if((art==="fahrstunde"||art==="sonder"||art==="nacht")&&von&&bis){ const dur=hm2min(bis)-hm2min(von); if(dur>0)return Math.round((dur/45)*100)/100; }
   return 2;
@@ -15864,6 +15866,9 @@ function routeKalenderRefresh(){ if($("#calBody"))routeKalender(); }
 
 // Zeit-Helfer
 function hm2min(hm){ const p=(""+hm).split(":"); return (+p[0])*60+(+(p[1]||0)); }
+// W38: Zahl aus einem Textfeld. „1,5“, „1.5“, „1.299,50“, „37“ → Zahl; leer → null; Unsinn oder negativ → NaN (dann Hinweis statt still 0)
+function zahlAusText(t){ let s=String(t==null?"":t).replace(/[\s€%]/g,""); if(!s)return null; if(s.includes(","))s=s.replace(/\./g,"").replace(",","."); else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,""); if(!/^\d+(\.\d+)?$/.test(s))return NaN; return Number(s); }
+function zahlFeld(n){ return n==null||n===""||Number.isNaN(+n)?"":String(+n).replace(".",","); }
 function min2hm(m){ const h=Math.floor(m/60), mm=m%60; return String(h).padStart(2,"0")+":"+String(mm).padStart(2,"0"); }
 function dateISO(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function parseISO(iso){ const p=(""+iso).slice(0,10).split("-"); return new Date(+p[0],+p[1]-1,+p[2]); }
@@ -18908,19 +18913,24 @@ function _vertragFehltHTML(){
 function openVerdienstSheet(){
   ensureDB(); const v=DB.verdienst;
   openSheet(`<div class="sheet-h">Verdienst-Einstellungen</div>
-    <div class="field"><label>€ pro UE (45 Min)</label><input type="number" id="vdProUE" value="${v.proUE}" inputmode="decimal"></div>
-    <div class="field"><label>Monatliches Fixum (€)</label><input type="number" id="vdFixum" value="${v.fixum}" inputmode="decimal"></div>
-    <div class="field"><label>Im Fixum enthaltene UE</label><input type="number" id="vdFixUE" value="${v.fixUE}" inputmode="numeric"></div>
-    <div class="field"><label>Bonus ab UE</label><input type="number" id="vdBonusUE" value="${v.bonusUE}" inputmode="numeric"></div>
-    <div class="field"><label>Bonusbetrag (€)</label><input type="number" id="vdBonus" value="${v.bonus}" inputmode="decimal"></div>
-    <div class="field"><label>Monatsziel (UE)</label><input type="number" id="vdZiel" value="${v.ziel}" inputmode="numeric"></div>
-    <div class="field"><label>Bereits absolvierte UE (Monats-Sockel)</label><input type="number" id="vdStartUE" value="${v.startUE||0}" inputmode="numeric"></div>
+    <div class="field"><label>€ pro UE (45 Min)</label><input type="text" id="vdProUE" value="${zahlFeld(v.proUE)}" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label>Monatliches Fixum (€)</label><input type="text" id="vdFixum" value="${zahlFeld(v.fixum)}" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label>Im Fixum enthaltene UE</label><input type="text" id="vdFixUE" value="${zahlFeld(v.fixUE)}" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label>Bonus ab UE</label><input type="text" id="vdBonusUE" value="${zahlFeld(v.bonusUE)}" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label>Bonusbetrag (€)</label><input type="text" id="vdBonus" value="${zahlFeld(v.bonus)}" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label>Monatsziel (UE)</label><input type="text" id="vdZiel" value="${zahlFeld(v.ziel)}" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label>Bereits absolvierte UE (Monats-Sockel)</label><input type="text" id="vdStartUE" value="${zahlFeld(v.startUE||0)}" inputmode="decimal" autocomplete="off"></div>
     <div class="btn-row"><button class="btn btn-ghost" id="vdCancel" style="flex:0;padding:13px 18px;">Abbrechen</button><button class="btn btn-primary" id="vdSave">Speichern</button></div>`);
   $("#vdCancel").addEventListener("click",closeSheet);
   $("#vdSave").addEventListener("click",()=>{
-    v.proUE=+$("#vdProUE").value||0; v.fixum=+$("#vdFixum").value||0; v.fixUE=+$("#vdFixUE").value||0;
-    v.bonusUE=+$("#vdBonusUE").value||0; v.bonus=+$("#vdBonus").value||0; v.ziel=+$("#vdZiel").value||0;
-    v.startUE=+$("#vdStartUE").value||0;
+    // W38: Komma erlaubt („37,50“); ungültige Eingabe wird nicht still zu 0
+    const neu={};
+    for(const [id,k] of [["vdProUE","proUE"],["vdFixum","fixum"],["vdFixUE","fixUE"],["vdBonusUE","bonusUE"],["vdBonus","bonus"],["vdZiel","ziel"],["vdStartUE","startUE"]]){
+      const f=$("#"+id), n=zahlAusText(f.value);
+      if(Number.isNaN(n)){ toast("Bitte nur eine Zahl eintragen, z. B. 37,50"); f.focus(); return; }
+      neu[k]=n==null?0:n;
+    }
+    Object.assign(v,neu);
     save(); closeSheet(); toast("Gespeichert ✓"); routeStats('cur');
   });
 }
