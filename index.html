@@ -2367,6 +2367,13 @@ body:not(.light) .heute2{--h-karte:var(--surface);--h-rand:var(--line);--h-tinte
 /* Ort nicht gefunden: leise, aber mit gelbem Rand (Gelb = bald etwas tun) */
 .h2-wetter.h2-wetter-leise{border-color:var(--gelb);}.h2-wetter.h2-wetter-leise .h2-wetter-t{font-size:14px;}.h2-wetter.h2-wetter-leise .h2-wetter-ic{color:var(--gelb);display:flex;align-items:center;justify-content:center;}
 .h2-kopf>div:first-child{min-width:0;}
+/* W37 (🗣 Serband 30.11.2026): Weg zur Büro-Seite sofort sichtbar (Super-Admin, Leitung fährt selbst), gleiche Form wie „Zur Fahrlehrer-Ansicht“ im Büro */
+.h2-buero{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:48px;margin:12px 0 0;padding:8px 14px;border-radius:12px;border:1.5px solid var(--akzent-bright);background:rgba(76,175,114,.12);color:var(--h-tinte,var(--txt));font-size:16px;font-weight:700;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.h2-buero svg{flex:0 0 auto;color:var(--akzent-bright);}
+.h2-buero .h2b-t{flex:1 1 auto;min-width:0;line-height:1.25;}
+.h2-buero .h2b-pfeil{flex:0 0 auto;font-size:22px;line-height:1;color:var(--akzent-bright);}
+.h2-buero:focus-visible{outline:3px solid var(--fokus);outline-offset:2px;}
+.h2-buero[aria-busy=true]{opacity:.7;cursor:progress;}
 .h2-wx{width:38px;height:38px;display:block;overflow:visible;}
 .h2-wx .wx-strahlen{animation:wxDreh 24s linear infinite;}
 .h2-wx .wx-kern{animation:wxAtmen 4s ease-in-out infinite;}
@@ -4714,6 +4721,8 @@ async function _continueLoginFlow(prof) {
   // buero.html. Geht das nicht (Passwort-Link offen, Weiterleitungs-Schleife), startet die App wie bisher.
   // Rollen mit eigenem Stand (Super-Admin, Leitung, die selbst fährt) sichern vorher alles (unten, nach dem Abgleich).
   let startZiel = _startZiel(prof);
+  // W37: Von der Büro-Seite mit „Zur Fahrlehrer-Ansicht“ gekommen: einmal sagen, dass die Startseite dieses Geräts jetzt die App ist
+  try { const h = window.KS_START && KS_START.hinweisNehmen && KS_START.hinweisNehmen(prof); if (h) setTimeout(() => toast(h), 900); } catch (e) {}
   // W17: Das Büro kommt nie in die Gesamtansicht. Weiterleitung, sonst der Hinweis mit Knopf „Büro-Seite öffnen“.
   if (prof && prof.rolle === "buero") {
     if (startZiel === "buero" && !_eingabeOffen() && _zurBueroWeiter()) return;
@@ -8369,7 +8378,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.11.30.4";
+const APP_VERSION="2026.11.30.5";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -18524,6 +18533,26 @@ function _h2Auffrischen(){
 }
 document.addEventListener("visibilitychange",_h2Auffrischen);
 setInterval(_h2Auffrischen,60000);
+// W37 (🗣 Serband 30.11.2026: „das muss bitte sofort sichtbar sein“): Wer auch die Büro-Seite hat (Super-Admin, Leitung, die
+// selbst fährt), sieht auf „Heute“ oben den Knopf dorthin. Ein Tipp sichert erst den eigenen Stand (wie die Startseite in den Einstellungen).
+// Die Startseite dieses Geräts bleibt, wie sie ist: die Büro-Seite schickt Leitung und Super-Admin nie von selbst zurück.
+function _h2BueroDa(){ try{ return !_fsAgg&&!!_authUser&&!!window.KS_START&&!!KS_START.appZiel(_authProfile); }catch(e){ return false; } }
+function _h2BueroHTML(){
+  if(!_h2BueroDa())return "";
+  return `<button type="button" class="h2-buero" id="h2Buero" title="Zur Büro-Seite wechseln (Kalender aller Fahrlehrer, Prüfungstafel, Fristen)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span class="h2b-t">Zur Büro-Seite</span><span class="h2b-pfeil" aria-hidden="true">›</span></button>`;
+}
+let _h2BueroLaeuft=false;
+async function _h2ZurBuero(){
+  const b=$("#h2Buero"); if(_h2BueroLaeuft||!_h2BueroDa())return;
+  _h2BueroLaeuft=true;
+  const t=b&&b.querySelector(".h2b-t");
+  if(b){ b.setAttribute("aria-busy","true"); if(t)t.textContent="Sichere deine Daten …"; }
+  try{ await _startseiteWechseln("buero"); } // false = abgebrochen (Eingabe offen) oder nicht gesichert: Meldung kommt von dort
+  finally{
+    _h2BueroLaeuft=false;
+    if(b&&document.contains(b)){ b.removeAttribute("aria-busy"); if(t)t.textContent="Zur Büro-Seite"; }
+  }
+}
 function routeDashboard(){
   // Gesamtansicht Büro/Leitung: „Heute“ ist die Fahrschul-Startseite (auch beim Zurück), nie die eines einzelnen Fahrlehrers
   if(_fsAgg&&typeof routeFahrschuleDashboard==="function"){
@@ -18543,6 +18572,7 @@ function routeDashboard(){
       <div><div class="h2-datum">${esc(_h2DatumZeile(heute))}</div><h1 class="h2-titel">Heute</h1></div>
       ${wetterAn?`<button class="h2-wetter" id="h2Wetter" aria-label="Wetter" style="visibility:hidden"><span class="h2-wetter-ic"></span><span class="h2-wetter-text"><span class="h2-wetter-t">…</span><span class="h2-wetter-d"></span></span></button>`:''}
     </header>
+    ${_h2BueroHTML()}
     ${_h2FortsetzenHTML(e)}
     ${_h2JetztHTML(e)}
     ${hinweise.length?`<section class="h2-achtung"><div class="h2-ueber">Achtung · ${hinweise.length}</div><div class="h2-chips">${hinweise.map(h=>`<button class="h2-chip ${h.farbe}" ${h.backup?'data-h2backup="1"':h.pruef?'data-h2pruef="1"':`data-h2akte="${esc(h.sid)}"`}><b>${esc(h.name)}</b><span>${esc(h.text)}</span></button>`).join("")}</div></section>`:''}
@@ -18562,6 +18592,7 @@ function routeDashboard(){
   const wl=$("#h2Weitere"); if(wl)wl.addEventListener("click",()=>{ _calView="tag"; _calDate=heute; routeKalender(); });
   document.querySelectorAll("#view .h2-jetzt [data-nsact]").forEach(b=>b.addEventListener("click",ev=>{ ev.stopPropagation(); nsQuickAction(b.dataset.nsact,b.dataset.lid,b.dataset.kind); }));
   const nt=$("#h2NeuTermin"); if(nt)nt.addEventListener("click",openNeuerTerminSheet);
+  const hb=$("#h2Buero"); if(hb)hb.addEventListener("click",_h2ZurBuero);
   document.querySelectorAll("#view .h2-vergeben").forEach(b=>b.addEventListener("click",()=>{ const [date,von,bis,art]=b.dataset.freeslot.split("|"); openAssignSlotSheet(date,von,bis,art); }));
   document.querySelectorAll("#view [data-h2ev]").forEach(b=>b.addEventListener("click",()=>{ const [kind,id,sid]=b.dataset.h2ev.split("|"); openEventSheet(kind,id,sid); }));
   const ziel={woche:()=>{ if(_vertragFehlt())openVerdienstSheet(); else routeStats('cur'); },bonus:()=>routeStats('cur'),pruefung:()=>routePruefungen(),todos:()=>routeTodos()};

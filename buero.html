@@ -96,6 +96,10 @@
     </div>
     <!-- Handy und kleines Tablet (bis 900 px): Menü als Block zum Aufklappen, damit der Inhalt oben steht -->
     <button type="button" class="knopf menue-knopf" id="menueKnopf" aria-expanded="false" aria-controls="nav">Menü</button>
+    <!-- W37 (🗣 Serband 30.11.2026: „Das ist versteckt. Also das muss bitte sofort sichtbar sein“): Wer auch eine App-Ansicht hat
+         (Super-Admin, Leitung), sieht hier immer den Weg dorthin, am Handy unter dem Menü, am PC oben in der Leiste.
+         Ein Tipp merkt die Startseite dieses Geräts mit (startseite.js zurApp). Das Büro sieht ihn nie. -->
+    <button type="button" class="zur-app" id="zurApp" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span class="za-t" id="zurAppText">Zur Fahrlehrer-Ansicht</span><span class="za-pfeil" aria-hidden="true">›</span></button>
     <!-- Wer gerade bedient (gemeinsames Büro-Konto): immer oben sichtbar -->
     <div class="wer-zeile" id="werZeile" hidden>
       <div class="wer-kopf">Bedient gerade: <b id="werAnzeige"></b></div>
@@ -111,8 +115,8 @@
       </div>
       <button class="knopf klein" id="abmelden" type="button">Abmelden</button>
     </div>
-    <!-- W16: Leitung und Super-Admin wählen ihre Startseite unter Einstellungen › Darstellung & Start (🗣 Serband: „nur in den
-         Einstellungen umschalten“). Das Büro hat seit Teil 3 B nur die Büro-Seite (startseite.js BUERO_NUR_BUEROSEITE), darum kein Link zur App. -->
+    <!-- W16: Startseite unter Einstellungen › Darstellung & Start; seit W37 zusätzlich der Knopf „Zur Fahrlehrer-Ansicht“ oben (#zurApp).
+         Das Büro hat seit Teil 3 B nur die Büro-Seite (startseite.js BUERO_NUR_BUEROSEITE), darum kein Link zur App. -->
     <button class="knopf klein installieren" id="installieren" type="button" hidden>Als App auf diesem PC installieren</button>
   </aside>
   <main class="inhalt">

@@ -478,9 +478,11 @@ for (const [breite, hoehe] of [[1920, 1080], [1366, 768], [1024, 768]]) {
   if (konsole.length) fehler("Anmeldung: Konsole: " + konsole.join(" | "));
   await ctx.close();
   const b = await oeffne({ nutzer: "ad-1", breite: 1366, hoehe: 860 });
-  // W16 Teil 2: kein Link zur App in der Leiste; der Rückweg ist die Startseite unter Einstellungen › Darstellung & Start
+  // W16 Teil 2: Startseite unter Einstellungen › Darstellung & Start. W37 (🗣 Serband 30.11.2026: „Das ist versteckt“): dazu immer
+  // sichtbar der Knopf „Zur Fahrschul-Ansicht“ (reine Leitung) oben in der Leiste (genauer: rollen-test R37)
   if (await b.page.$("#startWahl")) fehler("Rückweg: alter Kasten „Startseite“ in der Leiste noch da");
-  if (await b.page.isVisible("#zurApp")) fehler("Rückweg: Leitung sieht noch den Link zur App (wechselt über die Einstellungen)");
+  if (!(await b.page.isVisible("#zurApp"))) fehler("Rückweg: Leitung sieht den Knopf „Zur Fahrschul-Ansicht“ nicht");
+  else if ((await b.page.textContent("#zurAppText")).trim() !== "Zur Fahrschul-Ansicht") fehler("Rückweg: Knopftext " + (await b.page.textContent("#zurAppText")));
   await b.page.evaluate(() => { location.hash = "#einstellungen?thema=darstellung"; }); await b.page.waitForTimeout(700);
   if (!(await b.page.isVisible('[data-ks-start="gesamt"]'))) fehler("Rückweg: Startseite „Fahrschule“ fehlt unter Einstellungen › Darstellung & Start");
   const r2 = await b.page.$eval(".marke img", (i) => parseFloat(getComputedStyle(i).borderTopLeftRadius));

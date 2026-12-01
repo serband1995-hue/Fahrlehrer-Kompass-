@@ -2,7 +2,8 @@
    Gemeinsam für die App (index.html) und die Büro-Seite (buero.html), ohne Abhängigkeit von einer der beiden.
    - Fahrlehrer: nur die Fahrlehrer-Ansicht. Öffnet er buero.html, geht es sofort zur App.
    - Büro: nur die Büro-Seite. Öffnet es die App, geht es nach der Anmeldung sofort zu buero.html (Schalter BUERO_NUR_BUEROSEITE).
-   - Leitung und Super-Admin wählen ihre Startseite einmal; gewechselt wird nur in den Einstellungen.
+   - Leitung und Super-Admin wählen ihre Startseite einmal in den Einstellungen. Seit W37 (🗣 Serband 30.11.2026: „Das ist versteckt.
+     Also das muss bitte sofort sichtbar sein“) zeigt die Büro-Seite außerdem immer den Knopf „Zur Fahrlehrer-Ansicht“ (zurApp unten).
    Gespeichert wird je Gerät und Konto nur ein Wort (eigen, gesamt oder buero) unter der Konto-ID, keine Schülerdaten.
    Je Gerät, weil App und Büro-Seite denselben Gerätespeicher teilen (die Büro-Seite lädt den eigenen Stand nicht)
    und weil am Handy oft die Fahrlehrer-Ansicht, am PC das Büro gewünscht ist.
@@ -11,6 +12,7 @@
   "use strict";
   var KEY = "kompass-startseite";        // { "<konto-id>": "eigen" | "gesamt" | "buero" }
   var WEITER_KEY = "kompass-weiterleitung"; // { nach: "buero" | "app", t: Zeit } – nur in diesem Tab, gegen Schleifen
+  var HINWEIS_KEY = "kompass-start-hinweis"; // W37: { text, t } – die App zeigt nach dem Wechsel einmal, was gemerkt wurde
   var SCHLEIFE_MS = 20000;
   var MAX_KONTEN = 8;
   // Rolle Büro nur auf der Büro-Seite (Hauptsitzung 24.11.: „Kristina darf nie eine Seite ohne Urlaub oder Backups bekommen“).
@@ -93,6 +95,41 @@
   function gehe(nach) {
     _merke(nach);
     g.location.replace(nach === "buero" ? "buero.html" : "index.html");
+  }
+
+  // W37: Knopf „Zur Fahrlehrer-Ansicht“ auf der Büro-Seite. Ziel ist die eigene Fahrlehrer-Ansicht, wenn es sie gibt, sonst die
+  // Fahrschul-Ansicht (reine Leitung). null = kein Knopf (Büro, Fahrlehrer, unbekannte Rolle: wer keine Büro-Seite UND App-Ansicht hat).
+  function appZiel(p) {
+    var e = erlaubt(p);
+    if (e.indexOf("buero") < 0) return null;
+    if (p.rolle !== "super_admin" && !p.fahrschule_id) return null; // Leitung ohne Fahrschule: die Büro-Seite zeigt nur „Keine Fahrschule“ (Daten-Prüfer W37)
+    var w = lesen(p); // schon gewählte App-Ansicht (z. B. „Fahrschule“) behalten (Prüfer Büro W37); nur „Büro-Seite“ wird ersetzt
+    if (w === "eigen" || w === "gesamt") return w;
+    return e.indexOf("eigen") >= 0 ? "eigen" : e.indexOf("gesamt") >= 0 ? "gesamt" : null;
+  }
+  function appTitel(ziel) { return ziel === "gesamt" ? "Fahrschul-Ansicht" : "Fahrlehrer-Ansicht"; }
+  // Bewusster Wechsel zur App: die Startseite dieses Geräts mitsetzen. Sonst schickte die App (Startseite „Büro-Seite“) nach dem
+  // Neuladen oder nach Ablauf der Schleifen-Sperre (20 s) gleich wieder zurück. Die App zeigt danach einmal den Hinweis dazu.
+  function zurApp(p) {
+    var ziel = appZiel(p);
+    if (!ziel) return false;
+    var gemerkt = setzen(p, ziel);
+    try {
+      g.sessionStorage.setItem(HINWEIS_KEY, JSON.stringify({ t: Date.now(), id: p.id, ziel: gemerkt ? ziel : null, text: gemerkt
+        ? "Startseite auf diesem Gerät: " + TEXTE[ziel].titel + "." // gleiches Wort wie unter Einstellungen › Startseite
+        : "Startseite nicht gemerkt (Gerätespeicher voll)." }));
+    } catch (e) { /* ohne Hinweis weiter */ }
+    gehe("app");
+    return true;
+  }
+  // Einmal abholen (die App nach dem Start); älter als eine Minute oder von einem anderen Konto zählt nicht.
+  function hinweisNehmen(p) {
+    try {
+      var h = JSON.parse(g.sessionStorage.getItem(HINWEIS_KEY) || "null");
+      g.sessionStorage.removeItem(HINWEIS_KEY);
+      // Richter E3: nur, wenn die gemerkte Startseite noch gilt (z. B. nicht nach einer Umstufung zum Büro)
+      return h && h.text && Date.now() - (h.t || 0) < 60000 && (!h.id || (p && p.id === h.id)) && (!h.ziel || !p || lesen(p) === h.ziel) ? String(h.text) : null;
+    } catch (e) { return null; }
   }
 
   function _esc(s) {
@@ -185,5 +222,6 @@
   }
 
   g.KS_START = { erlaubt: erlaubt, standard: standard, hatWahl: hatWahl, lesen: lesen, ziel: lesen, setzen: setzen,
-    weiter: weiter, weiterMoeglich: weiterMoeglich, gehe: gehe, einbauen: einbauen, TEXTE: TEXTE, KEY: KEY, WEITER_KEY: WEITER_KEY, bueroNurBueroseite: BUERO_NUR_BUEROSEITE };
+    weiter: weiter, weiterMoeglich: weiterMoeglich, gehe: gehe, einbauen: einbauen,
+    appZiel: appZiel, appTitel: appTitel, zurApp: zurApp, hinweisNehmen: hinweisNehmen, HINWEIS_KEY: HINWEIS_KEY, TEXTE: TEXTE, KEY: KEY, WEITER_KEY: WEITER_KEY, bueroNurBueroseite: BUERO_NUR_BUEROSEITE };
 })(window);
