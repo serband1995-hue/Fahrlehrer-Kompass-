@@ -2267,7 +2267,7 @@
   .lz-tile canvas{width:100%;height:130px;border-radius:10px;display:block;background:#5f8a45;margin-bottom:10px;}
   .lz-tile h3{margin:0 0 4px;font-size:16px;} .lz-tile p{margin:0;font-size:13px;color:#b2bac7;line-height:1.4;}
   .lz-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;} .lz-chip{font-size:11px;padding:3px 8px;border-radius:20px;background:#2f3846;color:#c9ced8;}
-  .lz-tontipp{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:6;min-height:52px;padding:0 22px;border-radius:26px;border:2px solid #4fae80;background:#2f6b4f;color:#fff;font-size:17px;font-weight:700;cursor:pointer;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap;}
+  .lz-tontipp{position:absolute;left:12px;bottom:58px;max-width:calc(100% - 24px);z-index:6;min-height:52px;padding:0 22px;border-radius:26px;border:2px solid #4fae80;background:#2f6b4f;color:#fff;font-size:17px;font-weight:700;cursor:pointer;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap;}
   .lz-toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(30,35,44,.95);border:1px solid #4f7a63;border-radius:10px;padding:9px 14px;font-size:13.5px;max-width:90%;z-index:4;pointer-events:none;}
   .lz-coach{position:absolute;left:12px;bottom:12px;max-width:min(62%,420px);background:rgba(224,184,74,.95);color:#1b1b12;border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600;pointer-events:none;}
   @media (max-height:520px){ .lz-top{padding-top:6px;padding-bottom:6px;} .lz-btn{min-height:34px;padding:5px 9px;font-size:12.5px;} .lz-bar{padding:5px 8px;gap:5px;} .lz-drive{grid-template-columns:repeat(8,1fr);grid-template-areas:"bl sl br2 br2 gas gas sr br" "wl wl wl wl wr wr wr wr";} .lz-drive .lz-btn{min-height:44px;font-size:12.5px;} .lz-caption{max-width:min(380px,calc(100% - 140px));padding:7px 10px;} .lz-caption p{font-size:12px;} .lz-coach{font-size:12px;max-width:45%;padding:6px 9px;} .lz-hud{padding:5px 9px;} .lz-hud b{font-size:19px;} }
@@ -2400,7 +2400,7 @@
     $("#lzStage").addEventListener("click", e => { const nm = e.target.closest && e.target.closest("[data-nochmal]"); if (nm) { e.stopPropagation(); stimmeNochmal(); return; } const cx = e.target.closest && e.target.closest("[data-capx],[data-capopen]"); if (cx) { e.stopPropagation(); capZu = cx.hasAttribute("data-capx"); schliessePar(); capSync(); return; } if (e.target.closest && e.target.closest("[data-parx]")) { e.stopPropagation(); schliessePar(); return; } const b = e.target.closest && e.target.closest(".lz-parb"); if (b) { e.stopPropagation(); togglePar(b); } else if (!(e.target.closest && e.target.closest(".lz-parpop"))) schliessePar(); });
     $("#lzZu").onclick = schliessen; $("#lzZurueck").onclick = zeigeAuswahl; $("#lzRegeln").onclick = zeigeRegeln; $("#lzSprache").onclick = () => setzeSprache(sprache === "en" ? "de" : "en");
     stimmeLade(() => { if (!szene) return; stimmeSchalter(); stimmeNachholen(); const ph = aktuellePhase() || szene.phasen[0]; if (modus === "vorfuehren" && !laeuft && ph && !root.querySelector("#lzCap .lz-nochmal")) zeigePhase(ph); });
-    $("#lzStimme").onclick = () => { const an = !stimmeAn(); try { localStorage.setItem("lz_stimme", an ? "1" : "0"); } catch (e) {} if (!an) stimmeStopp(); stimmeSchalter(); if (an) { stimmeNachholen(); stimmeFreischalten(); } const ph = aktuellePhase() || szene.phasen[0]; if (ph && modus !== "fahren" && !laeuft) { const c = $("#lzCap"); if (c && !c.hidden && c.querySelector("h3")) zeigeCap(ph.titel, ph.text, ph.regel, ph); } };
+    $("#lzStimme").onclick = () => { const an = !stimmeAn(); try { localStorage.setItem("lz_stimme", an ? "1" : "0"); } catch (e) {} if (!an) { stimmeStopp(); tonKnopf(false); } stimmeSchalter(); if (an) { stimmeNachholen(); stimmeFreischalten(); } const ph = aktuellePhase() || szene.phasen[0]; if (ph && modus !== "fahren" && !laeuft) { const c = $("#lzCap"); if (c && !c.hidden && c.querySelector("h3")) zeigeCap(ph.titel, ph.text, ph.regel, ph); } };
     $("#lzPlay").onclick = () => { schliessePar(); if ((root.querySelector(".lz-sheet .lz-opt") && !root.querySelector("#lzWeiter")) || tippFrage) return;
       if (modus === "fahren") { fahrStart = true; capSync(); }
       if (modus === "fahren" && fahr && fahr.ende) { schliesseSheet(); if (szene.reaktion) starteReaktion(fahr.vWahl); else starteFahren(); } if (!laeuft && zeit >= szene.dauer && modus !== "fahren") { zeit = 0; beantwortet = new Set(); } laeuft = !laeuft; if (modus !== "fahren") { stimmePause(!laeuft); stimmeNachholen(); stimmeFreischalten(); } if (laeuft) { schliesseSheet(); ansicht.folgen = true; } };
@@ -2471,7 +2471,7 @@
     return { z, px: (x0 + x1) / 2 + hud / 2 / z, py };
   }
   function setzeModus(m) {
-    const vorher = modus; stimmeStopp(); tippFrage = null; { const b = root.querySelector("#lzTipp"); if (b) b.remove(); }
+    const vorher = modus; stimmeStopp(); tonKnopf(false); tippFrage = null; { const b = root.querySelector("#lzTipp"); if (b) b.remove(); }
     modus = m; laeuft = false; versatzFz = {}; zeit = 0; beantwortet = new Set(); punkte = { richtig: 0, gesamt: 0 }; schliesseSheet(); _hGlatt = null;
     fahrStart = false; if (m === "fahren") capZu = false; else if (vorher === "fahren") capZu = true; capSync();   // offen/zu bleibt beim Wechsel Vorführen ↔ Mitdenken
     root.querySelectorAll("[data-modus]").forEach(x => x.classList.toggle("on", x.dataset.modus === m));
@@ -2544,7 +2544,7 @@
     try { el.src = STILLE; const pr = el.play(); if (pr && pr.then) pr.then(() => { STIMME.frei = true; if (el.src === STILLE) el.pause(); }, () => {}); } catch (e) {}
   }
   function stimmeStopp() {
-    const a = STIMME.aktiv; STIMME.aktiv = null; STIMME.pausiert = false; tonKnopf(false);
+    const a = STIMME.aktiv; STIMME.aktiv = null; STIMME.pausiert = false;   // Knopf „Ton antippen“ bleibt stehen (nicht je Phase neu bauen)
     if (!a) return;
     const el = STIMME.el; clearInterval(STIMME.fade);
     let v = el.volume; STIMME.fade = setInterval(() => { if (STIMME.aktiv) { clearInterval(STIMME.fade); return; } v -= 0.25; if (v <= 0) { clearInterval(STIMME.fade); try { el.pause(); el.volume = 1; } catch (e) {} } else { try { el.volume = v; } catch (e) {} } }, 30);   // neuer Satz während des Ausblendens: Ausblenden abbrechen
@@ -2631,6 +2631,7 @@
   function schliesseSheet() { const s = root && root.querySelector(".lz-sheet"); if (s) s.remove(); }
   function sheet(html) { schliessePar(); schliesseSheet(); const d = el(`<div class="lz-sheet"><div class="lz-card">${html}</div></div>`); $("#lzStage").appendChild(d); return d; }
   function zeigeFrage(ph) {
+    tonKnopf(false);
     if (ph.frage.art === "reihenfolge") return zeigeReihenfolge(ph);
     const f = ph.frage; const d = sheet(`<h2>${T("wasRichtig")}</h2><p class="lz-erkl" style="margin-top:2px;">${esc(f.text)}</p>${f.optionen.map((o, i) => `<button class="lz-opt" data-i="${i}">${esc(o)}</button>`).join("")}<div id="lzErkl"></div>`);
     d.querySelectorAll(".lz-opt").forEach(b => b.onclick = () => {

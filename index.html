@@ -15867,7 +15867,7 @@ function routeKalenderRefresh(){ if($("#calBody"))routeKalender(); }
 // Zeit-Helfer
 function hm2min(hm){ const p=(""+hm).split(":"); return (+p[0])*60+(+(p[1]||0)); }
 // W38: Zahl aus einem Textfeld. „1,5“, „1.5“, „1.299,50“, „37“ → Zahl; leer → null; Unsinn oder negativ → NaN (dann Hinweis statt still 0)
-function zahlAusText(t){ let s=String(t==null?"":t).replace(/[\s€%]/g,""); if(!s)return null; if(s.includes(","))s=s.replace(/\./g,"").replace(",","."); else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,""); if(!/^\d+(\.\d+)?$/.test(s))return NaN; return Number(s); }
+function zahlAusText(t){ let s=String(t==null?"":t).replace(/[\s€%]/g,"").replace(/^[.,](?=\d)/,"0$&").replace(/(\d)[.,]$/,"$1"); if(!s)return null; if(s.includes(","))s=s.replace(/\./g,"").replace(",","."); else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,""); if(!/^\d+(\.\d+)?$/.test(s))return NaN; return Number(s); }
 function zahlFeld(n){ return n==null||n===""||Number.isNaN(+n)?"":String(+n).replace(".",","); }
 function min2hm(m){ const h=Math.floor(m/60), mm=m%60; return String(h).padStart(2,"0")+":"+String(mm).padStart(2,"0"); }
 function dateISO(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }

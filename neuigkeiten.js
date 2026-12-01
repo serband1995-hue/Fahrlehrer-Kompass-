@@ -4,7 +4,7 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.12.01.1", datum: "2026-12-01", kurz: "Lernszenen: Ton am Tablet, Tempo bis 2× mit Stimme.",
+  { version: "2026.12.01.1", datum: "2026-12-01", kurz: "Ton am Tablet, Tempo bis 2×, Zahlen mit Komma.",
     punkte: ["Lernszenen: Auf iPad und Android-Tablet spricht die Stimme jetzt alle Sätze, nachdem du einmal ▶ getippt hast.",
              "Kommt trotzdem kein Ton, erscheint der Knopf „🔊 Ton antippen“. Die Szene läuft so lange weiter.",
              "Der Tempo-Knopf wechselt jetzt 1× → 1,5× → 2×. Die Stimme spricht schneller mit, die Szene ist dann wirklich schneller fertig.",
