@@ -7,9 +7,9 @@ if (!code) { console.log("FEHLER zahlAusText/zahlFeld nicht gefunden"); process.
 const { zahlAusText, zahlFeld } = new Function(code[0] + "\nreturn { zahlAusText, zahlFeld };")();
 let ok = 0, fehler = 0;
 const gleich = (n, a, b) => { if (Object.is(a, b)) ok++; else { fehler++; console.log("FEHLER", n, "erwartet", b, "bekommen", a); } };
-const faelle = [["1,5", 1.5], ["1.5", 1.5], ["37,50", 37.5], ["37", 37], [" 49,90 € ", 49.9], ["1.299,50", 1299.5], ["1.299", 1299], ["12.5", 12.5], ["0", 0], ["0,33", 0.33], ["", null], ["   ", null], [null, null], [undefined, null], [25, 25], [1.5, 1.5], [",5", 0.5], [".5", 0.5], ["5,", 5], ["37,50 €", 37.5]];
+const faelle = [["1,5", 1.5], ["1.5", 1.5], ["37,50", 37.5], ["37", 37], [" 49,90 € ", 49.9], ["1.299,50", 1299.5], ["1.299", 1.299], ["1.500", 1.5], ["33.333", 33.333], ["12.5", 12.5], ["0", 0], ["0,33", 0.33], ["", null], ["   ", null], [null, null], [undefined, null], [25, 25], [1.5, 1.5], [",5", 0.5], [".5", 0.5], ["5,", 5], ["37,50 €", 37.5]];
 for (const [e, w] of faelle) gleich(`zahlAusText(${JSON.stringify(e)})`, zahlAusText(e), w);
-for (const e of ["abc", "1,2,3", "-5", "1,5a", "--", ",", "1..5"]) gleich(`zahlAusText(${JSON.stringify(e)}) ungültig`, Number.isNaN(zahlAusText(e)), true);
+for (const e of ["abc", "1,2,3", "-5", "1,5a", "--", ",", "1..5", "12.345.678"]) gleich(`zahlAusText(${JSON.stringify(e)}) ungültig`, Number.isNaN(zahlAusText(e)), true);
 gleich("zahlFeld(37.5)", zahlFeld(37.5), "37,5"); gleich("zahlFeld(null)", zahlFeld(null), ""); gleich("zahlFeld('')", zahlFeld(""), ""); gleich("zahlFeld(0)", zahlFeld(0), "0"); gleich("zahlFeld(49.9)", zahlFeld(49.9), "49,9");
 for (const e of [1.5, 37.5, 0.33, 1299.5, 0]) gleich(`hin und zurück ${e}`, zahlAusText(zahlFeld(e)), e);
 // Felder nutzen den Leser (kein +value||0 mehr) und sind Textfelder mit Komma-Tastatur
