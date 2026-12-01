@@ -433,7 +433,9 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     await page.evaluate(() => { _calFzFilter = null; _calLehrerFilter = null; routeKalender("tag", window.__tag); }); await warte(page, 500);
     const nachher = await page.evaluate(() => document.getElementById("calBody").innerHTML);
     if (await page.evaluate(() => !!document.querySelector(".w34-warn,.w34-info"))) return "Hinweis ohne Filter sichtbar";
-    return nachher === vorherAlt ? null : "Kalender hat sich verändert";
+    // Die Jetzt-Linie wandert jede Minute (GitHub 30.11.: Lauf über 22:39→22:40 war rot): sie zählt beim Vergleich nicht mit
+    const ohneJetzt = (h) => h.replace(/<div class="ct-now"[^>]*><\/div>/g, "");
+    return ohneJetzt(nachher) === ohneJetzt(vorherAlt) ? null : "Kalender hat sich verändert";
   });
   await pruefe("F6d", `${P} Funktion/Tabelle fehlt: Auto-Fenster zeigt nur die eigene Liste wie heute`, async () => {
     await page.evaluate(() => { closeSheet(); openVehiclePicker({ sub: "x", date: window.__tag, von: "10:00", bis: "11:30" }, () => {}); }); await warte(page, 800);

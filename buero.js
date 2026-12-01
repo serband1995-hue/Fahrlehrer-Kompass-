@@ -5665,6 +5665,30 @@ function zeigeRollenStreifen() {
   el.hidden = false;
   document.body.classList.add("mit-streifen");
 }
+// W37 (🗣 Serband 30.11.2026): Knopf „Zur Fahrlehrer-Ansicht“ (bzw. „Zur Fahrschul-Ansicht“) immer sichtbar für alle mit App-Ansicht.
+// Ein Tipp merkt die Startseite dieses Geräts mit, damit die App nicht gleich (oder nach dem Neuladen) hierher zurückschickt.
+function zeigeZurApp() {
+  const b = $("zurApp");
+  if (!b) return;
+  // Richter W37 B1: alter Zwischenspeicher mit startseite.js ohne appZiel → kein Knopf, die Seite startet trotzdem.
+  // E4: in der Vorführung führte der Knopf in die echte App-Anmeldung → dort keiner.
+  let ziel = null;
+  try { ziel = !window.BUERO_VORFUEHRUNG && window.KS_START && typeof KS_START.appZiel === "function" && S.profil ? KS_START.appZiel(S.profil) : null; } catch (e) { ziel = null; }
+  b.hidden = !ziel;
+  if (!ziel) return;
+  $("zurAppText").textContent = "Zur " + KS_START.appTitel(ziel);
+  b.title = "Wechselt in die Kompass-App. Danach startet dieses Gerät dort.";
+}
+if ($("zurApp")) $("zurApp").addEventListener("click", () => { // ohne Knopf (alter Zwischenspeicher der Seite) nichts tun
+  const b = $("zurApp");
+  if (b.getAttribute("aria-busy") === "true") return; // Doppeltipp
+  if (hatEingaben()) { toast("Erst das offene Fenster speichern oder schließen, dann wechseln."); return; }
+  if (!window.KS_START || typeof KS_START.zurApp !== "function" || !S.profil || !KS_START.appZiel(S.profil)) return;
+  b.setAttribute("aria-busy", "true");
+  $("zurAppText").textContent = "Wechsle …";
+  verwirfGeparkt(); // geparkte Fenster ohne Eingaben (sonst fragt der Browser beim Verlassen)
+  if (!KS_START.zurApp(S.profil)) { b.removeAttribute("aria-busy"); zeigeZurApp(); }
+});
 function zeigeHinweis(titel, text, knoepfe) {
   $("hinweisTitel").textContent = titel;
   $("hinweisText").textContent = text;
@@ -5736,6 +5760,7 @@ async function starte(user) {
   $("nutzerName").textContent = profil.name || user.email; $("nutzerName").title = $("nutzerName").textContent;
   $("nutzerRolle").textContent = ROLLEN_ANZEIGE[profil.rolle] || "";
   zeigeWerAnzeige();
+  try { zeigeZurApp(); } catch (e) { console.error(e); } // ein neuer Knopf darf den Start der Seite nie verhindern (Richter W37)
   zeigeNur("app");
   zeichne();
   starteWer();

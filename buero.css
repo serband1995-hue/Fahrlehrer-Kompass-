@@ -706,7 +706,7 @@ body.kiosk .rollen-streifen{display:none;}
   .menue-knopf .pfeil{width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s;flex:0 0 auto;margin-left:10px;}
   .menue-offen .menue-knopf .pfeil{transform:rotate(-135deg) translate(-2px,-2px);}
   .menue-offen .menue-knopf{border-color:var(--line);background:var(--surface-2);}
-  body:not(.menue-offen) .seite>:not(.marke):not(.menue-knopf){display:none !important;}
+  body:not(.menue-offen) .seite>:not(.marke):not(.menue-knopf):not(.zur-app){display:none !important;}
   .seite-fuss{margin-top:0;}
   .nav-punkt,.nav-neben .nav-punkt,.seite .knopf,.kopf .knopf,.wer-knoepfe .knopf{min-height:44px;}
   .kopf{gap:10px 14px;margin-bottom:18px;}
@@ -1313,3 +1313,29 @@ td.fz-link{width:280px;min-width:240px;max-width:280px;overflow:hidden;}
 .fz-link-url{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;margin:2px 0 6px;}
 .fz-link .knopfreihe{display:flex;gap:8px;flex-wrap:nowrap;}
 .tabelle td:first-child:has(> b){min-width:130px;}
+
+/* W37 (🗣 Serband 30.11.2026): Knopf „Zur Fahrlehrer-Ansicht“, immer sichtbar (am Handy eigene Zeile unter Logo und Menü, am PC oben in der Leiste) */
+.zur-app{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:48px;margin:0;padding:8px 14px;border-radius:12px;
+  border:1.5px solid var(--akzent-dark,#2f6b47);background:var(--gruen-soft,rgba(47,107,71,.1));color:var(--txt,inherit);font:inherit;font-size:16px;font-weight:700;
+  text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.zur-app[hidden]{display:none !important;}
+.zur-app svg{flex:0 0 auto;color:var(--akzent-dark,#2f6b47);}
+.zur-app .za-t{flex:1 1 auto;min-width:0;line-height:1.25;}
+.zur-app .za-pfeil{flex:0 0 auto;font-size:22px;line-height:1;color:var(--akzent-dark,#2f6b47);}
+.zur-app:hover{background:var(--surface-2);}
+.zur-app:focus-visible{outline:3px solid var(--fokus,var(--akzent,#2f6b47));outline-offset:2px;}
+.zur-app[aria-busy=true]{opacity:.7;cursor:progress;}
+@media print{.zur-app{display:none !important;}}
+body.kiosk .zur-app{display:none !important;}
+/* W37 Design-Prüfung: Handy quer (wenig Höhe) – Knopf in derselben Zeile wie Logo und Menü, statt eine eigene Zeile zu belegen */
+@media screen and (max-width:900px) and (max-height:480px){
+  .seite>.zur-app{flex:0 1 auto;width:auto;min-height:44px;padding:4px 12px;}
+}
+/* PC-Leiste: Text auf einer Zeile */
+@media screen and (min-width:901px){ .zur-app{font-size:15px;gap:8px;padding:8px 12px;} }
+/* W37 (GitHub-Prüfung 1280×720): Mit dem Knopf „Zur …-Ansicht“ passen alle Punkte nur, wenn sie bei wenig Höhe etwas flacher sind */
+@media screen and (min-width:901px) and (max-height:760px) and (pointer:fine){ /* nur mit Maus; Tablet quer mit Finger behält die Höhe (Richter E1) */
+  .seite:has(.zur-app:not([hidden])) .nav-punkt{min-height:36px;}
+  .seite:has(.zur-app:not([hidden])) .nav-neben .nav-punkt{min-height:32px;}
+  .zur-app{min-height:40px;padding:4px 12px;}
+}
