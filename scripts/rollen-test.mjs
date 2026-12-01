@@ -789,11 +789,13 @@ for (const R of ROLLEN) {
     { n: "Leitung", id: "ad-1", knoepfe: true, wahl: ["gesamt", "buero"], zurApp: "Zur Fahrschul-Ansicht" }, { n: "Super-Admin", id: "sa-1", knoepfe: true, wahl: ["eigen", "gesamt", "buero"], zurApp: "Zur Fahrlehrer-Ansicht" },
     { n: "Leitung fährt selbst", id: "ad-2", knoepfe: true, wahl: ["eigen", "gesamt", "buero"], zurApp: "Zur Fahrlehrer-Ansicht", nurKnopf: true },
     { n: "Fahrlehrer", id: "fl-x", knoepfe: false }, { n: "Fahrlehrer ohne App", id: "fl-4", knoepfe: false }, { n: "Fahrlehrer, eben von der App geschickt", id: "fl-x", knoepfe: false, schleife: true }];
-  async function oeffne(B) {
+  async function oeffne(B, { altStart = null } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
     const page = await ctx.newPage();
     const konsole = [];
     page.on("pageerror", (e) => konsole.push(String(e)));
+    // W37 (Richter B1): alter Zwischenspeicher – neue buero.js mit alter startseite.js (ohne appZiel/zurApp)
+    if (altStart) await page.route("**/startseite.js", (r) => r.fulfill({ contentType: "text/javascript", body: altStart }));
     await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake }));
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
     const daten = bauDaten(new Date().toISOString().slice(0, 10));
@@ -907,6 +909,18 @@ for (const R of ROLLEN) {
       }
     }
     await ctx.close();
+  }
+  // W37 (Richter B1): neue buero.js + alte startseite.js (Stand v167, ohne appZiel) → Seite startet trotzdem, nur ohne Knopf
+  {
+    // Stand v167 nachbilden: die neuen Teile aus der Schnittstelle entfernen (alles andere bleibt gleich)
+    const alt = (await readFile(join(ROOT, "startseite.js"), "utf8")).replace("appZiel: appZiel, appTitel: appTitel, zurApp: zurApp, hinweisNehmen: hinweisNehmen, HINWEIS_KEY: HINWEIS_KEY, ", "");
+    for (const B of BUERO_ROLLEN.filter((x) => x.knoepfe && !x.person)) {
+      const { ctx, page, konsole } = await oeffne(B, { altStart: alt });
+      await pinWahl(page, B);
+      const r = await page.evaluate(() => ({ app: !document.getElementById("app").hidden, knopf: !!document.getElementById("zurApp") && !document.getElementById("zurApp").hidden, alt: typeof KS_START.appZiel }));
+      await pruefe("R37", `[${B.n}] alter Zwischenspeicher (startseite.js ohne appZiel): Büro-Seite startet, kein Knopf, keine JS-Fehler`, () => (r.alt === "undefined" && r.app && !r.knopf && !konsole.length ? null : JSON.stringify(r) + " " + konsole.join(" | ")));
+      await ctx.close();
+    }
   }
   // W37: Tipp auf „Zur …-Ansicht“ (je Rolle mit Knopf; die Startseite war vorher „Büro-Seite“)
   for (const B of BUERO_ROLLEN.filter((x) => x.zurApp)) {

@@ -115,7 +115,7 @@
     if (!ziel) return false;
     var gemerkt = setzen(p, ziel);
     try {
-      g.sessionStorage.setItem(HINWEIS_KEY, JSON.stringify({ t: Date.now(), id: p.id, text: gemerkt
+      g.sessionStorage.setItem(HINWEIS_KEY, JSON.stringify({ t: Date.now(), id: p.id, ziel: gemerkt ? ziel : null, text: gemerkt
         ? "Startseite auf diesem Gerät: " + TEXTE[ziel].titel + "." // gleiches Wort wie unter Einstellungen › Startseite
         : "Startseite nicht gemerkt (Gerätespeicher voll)." }));
     } catch (e) { /* ohne Hinweis weiter */ }
@@ -127,7 +127,8 @@
     try {
       var h = JSON.parse(g.sessionStorage.getItem(HINWEIS_KEY) || "null");
       g.sessionStorage.removeItem(HINWEIS_KEY);
-      return h && h.text && Date.now() - (h.t || 0) < 60000 && (!h.id || (p && p.id === h.id)) ? String(h.text) : null;
+      // Richter E3: nur, wenn die gemerkte Startseite noch gilt (z. B. nicht nach einer Umstufung zum Büro)
+      return h && h.text && Date.now() - (h.t || 0) < 60000 && (!h.id || (p && p.id === h.id)) && (!h.ziel || !p || lesen(p) === h.ziel) ? String(h.text) : null;
     } catch (e) { return null; }
   }
 

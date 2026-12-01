@@ -5670,7 +5670,10 @@ function zeigeRollenStreifen() {
 function zeigeZurApp() {
   const b = $("zurApp");
   if (!b) return;
-  const ziel = window.KS_START && S.profil ? KS_START.appZiel(S.profil) : null;
+  // Richter W37 B1: alter Zwischenspeicher mit startseite.js ohne appZiel → kein Knopf, die Seite startet trotzdem.
+  // E4: in der Vorführung führte der Knopf in die echte App-Anmeldung → dort keiner.
+  let ziel = null;
+  try { ziel = !window.BUERO_VORFUEHRUNG && window.KS_START && typeof KS_START.appZiel === "function" && S.profil ? KS_START.appZiel(S.profil) : null; } catch (e) { ziel = null; }
   b.hidden = !ziel;
   if (!ziel) return;
   $("zurAppText").textContent = "Zur " + KS_START.appTitel(ziel);
@@ -5680,7 +5683,7 @@ if ($("zurApp")) $("zurApp").addEventListener("click", () => { // ohne Knopf (al
   const b = $("zurApp");
   if (b.getAttribute("aria-busy") === "true") return; // Doppeltipp
   if (hatEingaben()) { toast("Erst das offene Fenster speichern oder schließen, dann wechseln."); return; }
-  if (!window.KS_START || !S.profil || !KS_START.appZiel(S.profil)) return;
+  if (!window.KS_START || typeof KS_START.zurApp !== "function" || !S.profil || !KS_START.appZiel(S.profil)) return;
   b.setAttribute("aria-busy", "true");
   $("zurAppText").textContent = "Wechsle …";
   verwirfGeparkt(); // geparkte Fenster ohne Eingaben (sonst fragt der Browser beim Verlassen)
@@ -5757,7 +5760,7 @@ async function starte(user) {
   $("nutzerName").textContent = profil.name || user.email; $("nutzerName").title = $("nutzerName").textContent;
   $("nutzerRolle").textContent = ROLLEN_ANZEIGE[profil.rolle] || "";
   zeigeWerAnzeige();
-  zeigeZurApp();
+  try { zeigeZurApp(); } catch (e) { console.error(e); } // ein neuer Knopf darf den Start der Seite nie verhindern (Richter W37)
   zeigeNur("app");
   zeichne();
   starteWer();
