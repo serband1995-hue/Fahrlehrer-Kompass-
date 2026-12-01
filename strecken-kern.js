@@ -187,7 +187,7 @@
   };
 
   /* ---------- Rechte (die Datenbank prüft dasselbe) ---------- */
-  SK.VERWALTEN = ["buero", "fahrschule_admin", "super_admin"];
+  SK.VERWALTEN = ["buero", "super_admin"]; // Leitung nur ansehen (Serband 30.11.); eigene Strecken (Verfasser) darf jeder ändern
   SK.darfAendern = function (strecke, profil, uid) {
     if (!strecke || !profil || !profil.rolle || profil.rolle === "entfernt" || profil.aktiv === false) return false;
     if (profil.rolle === "super_admin") return true;

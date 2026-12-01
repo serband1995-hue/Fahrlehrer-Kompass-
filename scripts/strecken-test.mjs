@@ -64,7 +64,7 @@ pruefe("A26 Plattform erkennen", SK.plattform("Mozilla (iPhone; CPU iPhone OS 17
 const st = { fahrschule_id: "A", verfasser_id: "u1" };
 const r = (rolle, uid, fsx, aktiv) => SK.darfAendern(st, { rolle, fahrschule_id: fsx || "A", aktiv: aktiv !== false }, uid);
 pruefe("A27 Rechte: Verfasser ja, Kollege nein", r("fahrlehrer", "u1") && !r("fahrlehrer", "u2"));
-pruefe("A28 Rechte: Büro, Leitung ja; Super-Admin überall", r("buero", "b") && r("fahrschule_admin", "l") && r("super_admin", "s", "X"));
+pruefe("A28 Rechte: Büro ja, Leitung nur ansehen (nicht Verfasser); Super-Admin überall", r("buero", "b") && !r("fahrschule_admin", "l") && r("fahrschule_admin", "u1") && r("super_admin", "s", "X"));
 pruefe("A29 Rechte: fremde Fahrschule, gesperrt, entfernt nein", !r("buero", "b", "B") && !r("fahrlehrer", "u1", "A", false) && !r("entfernt", "u1"));
 // Prüfung
 const okS = { name: "Runde", zwecke: ["vorfahrt"], punkte: [[50, 8], [50.1, 8]], markierungen: [{ typ: "stopp", lat: 50, lon: 8 }] };
@@ -207,6 +207,14 @@ await page.evaluate(() => { routeStreckeDetail(window.__T.zeilen[0].id); }); awa
 pruefe("B25 Büro sieht Löschen", await page.evaluate(() => !!document.getElementById("strLoeschen")));
 await page.click("#strLoeschen"); await page.waitForTimeout(600);
 pruefe("B26 Löschen entfernt die Strecke", await page.evaluate(() => window.__T.zeilen.length === 0 && STR.liste_().length === 0));
+// W37b (Bedienungs-Prüfer): Strecke, die ein anderer schon gelöscht hat → „gibt es nicht mehr“, raus aus der Liste, zurück
+{
+  await page.evaluate(() => { const g = { id: "weg-1", fahrschule_id: "fs-A", name: "Schon weg", zwecke: [], punkte: [[50.1, 8.7], [50.101, 8.701]], markierungen: [], laenge_m: 150, verfasser_id: "u-x", verfasser_vorname: "X", erstellt_am: "2026-11-29" };
+    STR.setzen([g]); routeStreckeDetail("weg-1"); }); await page.waitForTimeout(400);
+  await page.click("#strLoeschen"); await page.waitForTimeout(700);
+  const r = await page.evaluate(() => ({ t: document.getElementById("toast").textContent, liste: STR.liste_().length, detail: !!document.getElementById("strLoeschen") }));
+  pruefe("B26b schon gelöschte Strecke: Meldung „gibt es nicht mehr“, aus der Liste, Detail zu", /gibt es nicht mehr/.test(r.t) && r.liste === 0 && !r.detail, r);
+}
 // Ohne Tabelle (Migration noch nicht eingespielt)
 await page.evaluate(() => { getSupa = () => ({ from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: null, error: { code: "PGRST205", message: "Could not find the table 'public.fs_strecken'" } }); } }) }); STR.vergessen(); routeStrecken(); });
 await page.waitForTimeout(700);

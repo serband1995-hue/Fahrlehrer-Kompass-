@@ -21,12 +21,27 @@
 --   is_fahrschule_admin(auth.uid()) or is_super_admin(auth.uid()) (dieselben Hilfsfunktionen wie die bestehenden Regeln).
 --   Arten vortest/simulator/beratung/mpu nur fuer Buero, Leitung und Super-Admin; Fahrlehrer koennen sie weder lesen noch
 --   schreiben. Andere Arten unveraendert. Rueckweg: supabase/rueckweg/20261206_w28_01_rueckweg.sql
--- W35 (Migration 20261207_w35_01, aus der Datei nachgetragen, NOCH NICHT eingespielt): neue Tabelle fs_strecken (Strecken per GPS).
+-- W34 (Migration 20261207_w34_01, aus der Datei nachgetragen, eingespielt 30.11.2026): Fahrzeuge für alle.
+--   * fahrschule_fahrzeuge.fahrlehrer_ids uuid[] (Standard leer): welche Fahrlehrer das Auto fahren. Schreiben wie bisher nur Büro,
+--     Leitung, Super-Admin (bestehende Regeln „Buero/Leitung verwaltet Fahrzeuge“ unverändert, keine neue Regel).
+--   * fs_fahrzeug_belegung(p_von date, p_bis date) SECURITY DEFINER, EXECUTE nur authenticated (nie anon): Belegung ALLER Termine der
+--     eigenen Fahrschule (k6_meine_fahrschule()) für jeden aktiven Zugang. Nur id, Datum, Zeit, Art, Auto, Fahrlehrer-ID/-Name, eigen;
+--     KEINE Schülerspalten, keine Nur-Büro-Arten (W28), keine gelöschten/abgebrochenen; höchstens 62 Tage je Aufruf. Die Regeln für
+--     kalender_termine bleiben: ein Fahrlehrer liest fremde Zeilen weiterhin nicht.
+--   * fahrzeug_buchung_info(p_fahrzeug uuid) SECURITY DEFINER, EXECUTE anon + authenticated (öffentliche Buchungsseite): nur Autoname, Typ
+--     und je zugeordnetem aktivem Fahrlehrer (nicht „ohne App“, mit Link-Namen) Vorname + slug. Seit W37b (20261208_w37b_01) zählt eine
+--     Leitung (fahrschule_admin) nur mit profiles.faehrt_selbst; vorher jede Leitung. Unbekanntes/entferntes Auto → null.
+-- W35 (Migration 20261207_w35_01, aus der Datei nachgetragen, eingespielt 30.11.2026): neue Tabelle fs_strecken (Strecken per GPS).
 --   4 Regeln: lesen = gleiche Fahrschule (fs_strecken_meine_fahrschule(): aktives Konto, nicht „entfernt“) oder Super-Admin;
 --   anlegen = gleiche Fahrschule (oder Super-Admin) und verfasser_id = auth.uid(); ändern/löschen = gleiche Fahrschule und
---   (Verfasser oder fs_strecken_darf_verwalten(): Büro/Leitung/Super-Admin, aktiv) oder Super-Admin. anon: keine Rechte.
+--   (Verfasser oder fs_strecken_darf_verwalten(): Büro/Super-Admin seit W37b_02 (vorher auch Leitung), aktiv) oder Super-Admin. anon: keine Rechte.
 --   Trigger trg_fs_strecken_schutz (BEFORE INSERT OR UPDATE): Verfasser/Vorname/Datum vom Server, Fahrschule/Verfasser/Erstelldatum fest,
 --   Markierungen nur mit Feldern typ/lat/lon/m/notiz(≤140)/bis. Nur Datum, keine Uhrzeit. Rückweg: supabase/rueckweg/20261207_w35_01_rueckweg.sql
+-- W37b (Migration 20261208_w37b_01_auto_link_leitung.sql, NUR als Datei, noch nicht eingespielt): ersetzt nur fahrzeug_buchung_info
+--   (gleiche Signatur und Rechte): Leitung nur mit faehrt_selbst buchbar, wie fs_kollegen/Urlaub. Rückweg: supabase/rueckweg/20261208_w37b_01_rueckweg.sql
+-- W37b S1 (Migration 20261208_w37b_02_strecken_leitung_ansehen.sql, NUR als Datei, noch nicht eingespielt): fs_strecken_darf_verwalten()
+--   nur noch buero und super_admin (ohne fahrschule_admin). Leitung sieht Strecken nur an; ändern/löschen: Verfasser, Büro, Super-Admin.
+--   Rückweg: supabase/rueckweg/20261208_w37b_02_rueckweg.sql
 -- Wichtig zu wissen:
 --   * profiles: jeder darf sein EIGENES Profil ändern („Eigenes Profil ändern“). Rolle, Fahrschule, E-Mail, aktiv
 --     (und ab Migration 20261121_zugang_02 faehrt_selbst) schützt der Trigger profil_schutz (nur Super-Admin oder Server).

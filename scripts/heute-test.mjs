@@ -31,6 +31,9 @@ const server = createServer(async (req, res) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const basis = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium" });
+// W37b S7: Aufräumen sauber und mit Zeitgrenze; bei einem Absturz mitten im Lauf Browser und Server schließen und mit Fehlercode enden (sonst hängt der Lauf)
+const schliesseAlles = async () => { try { await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 8000))]); } catch (e) {} try { if (server.closeAllConnections) server.closeAllConnections(); server.close(); } catch (e) {} };
+for (const ev of ["uncaughtException", "unhandledRejection"]) process.on(ev, async (e) => { console.error("FEHLER (unerwartet):", (e && e.stack) || e); await schliesseAlles(); process.exit(1); });
 
 let fehlerZahl = 0, okZahl = 0, uebersprungen = 0;
 // fn liefert: nichts/true = ok, Text = Fehlergrund, { skip: "Grund" } = übersprungen
@@ -860,8 +863,7 @@ await pruefe("H8d", "Dunkel: „Jetzt dran“-Karte dunkel (Helligkeit < 0,12) m
 await pruefe("H8e", "Plus-Knopf (#fab) überdeckt oben keinen Knopf der „Jetzt dran“-Karte", () => h8Ergebnis(h8.fab));
 await pruefe("H8f", "keine JS-Fehler in den Handy-Größen", () => h8.fehler);
 
-await browser.close();
-server.close();
+await schliesseAlles();
 
 // ---------- H9 Nichts kaputt: die anderen Tests ----------
 if (process.env.HEUTE_SCHNELL) {

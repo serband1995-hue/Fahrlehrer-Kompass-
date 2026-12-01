@@ -245,11 +245,11 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     const offen = await page.evaluate(() => document.getElementById("sheet").classList.contains("open"));
     return tiefe || offen ? `Stapel ${tiefe}, Fenster ${offen ? "noch offen" : "zu"}` : null;
   });
-  await pruefe("F9", `${P} Kopfzeile „Zeigt zusätzlich: Bernd · Auto C“ mit Zurücksetzen ≥ 44 px; Zähler heißt „deine“`, async () => {
+  await pruefe("F9", `${P} Marke „Bernd · Auto C ×“ mit Zurücksetzen ≥ 44 px; Zähler heißt „deine“`, async () => {
     await page.evaluate(() => { _calFcOffen = false; _calNurFrei = false; _calFzFilter = "Auto C"; _calLehrerFilter = "u-bernd"; routeKalender("tag", window.__tag); }); await warte(page, 800);
     const r = await page.evaluate(() => { const i = document.querySelector(".w34-info"), b = document.getElementById("w34Reset"); return { t: i && i.textContent.replace(/\s+/g, " ").trim(), h: b && b.getBoundingClientRect().height, sum: (document.querySelector(".cd-summary") || {}).textContent, warn: !!document.querySelector(".w34-warn") }; });
     const f = [];
-    if (!r.t || !/Zeigt zusätzlich: Bernd · Auto C/.test(r.t)) f.push("Zeile: " + r.t);
+    if (!r.t || !/Bernd · Auto C\s*×/.test(r.t)) f.push("Marke: " + r.t);
     if (!r.h || r.h < 43.5) f.push("Knopf " + r.h + " px");
     if (!/deine/.test(r.sum || "")) f.push("Zähler ohne „deine“: " + r.sum);
     if (r.warn) f.push("Warnzeile trotz geladener Belegung");
@@ -305,7 +305,7 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     if (n !== 1) f.push("Auswahl-Aufrufe: " + n);
     return f;
   });
-  for (const ans of ["tag", "woche", "monat"]) await pruefe("F9b", `${P} ${ans}: Kopfzeile „Zeigt zusätzlich“ steht über dem Raster (nicht darunter)`, async () => {
+  for (const ans of ["tag", "woche", "monat"]) await pruefe("F9b", `${P} ${ans}: Filter-Marke steht in der Datumszeile, über dem Raster`, async () => {
     await page.evaluate(() => closeSheet());
     await page.evaluate(({ ans }) => { _calFzFilter = "Auto C"; _calLehrerFilter = null; _calView = ans; routeKalender(ans, window.__tag); }, { ans }); await warte(page, 800);
     // Die Tag-Ansicht von heute springt gewollt zur Jetzt-Linie (K3); abends ist die Kopfzeile dann nach oben weggerollt. Gemessen wird ganz oben.
@@ -313,7 +313,96 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     const r = await page.evaluate(() => { const i = document.querySelector(".w34-info"), b = document.getElementById("calBody"), n = document.querySelector(".cal-nav"); if (!document.getElementById("view").hasAttribute("data-seite2")) return { i: 1, b: 0, n: 0 }; return i && b && n ? { i: i.getBoundingClientRect().top, b: b.getBoundingClientRect().top, n: n.getBoundingClientRect().bottom } : null; });
     await page.evaluate(() => { _calFzFilter = null; });
     if (!r) return "Elemente fehlen";
-    return r.i < r.b && r.i >= r.n - 2 ? null : `Info y=${Math.round(r.i)}, Kalender y=${Math.round(r.b)}, Navigation unten ${Math.round(r.n)}`;
+    return r.i < r.b && r.i >= r.n - 60 ? null : `Info y=${Math.round(r.i)}, Kalender y=${Math.round(r.b)}, Navigation unten ${Math.round(r.n)}`;
+  });
+  await pruefe("M2", `${P} Filter-Marke „Auto C ×“ bleibt nach Sprung zur Jetzt-Linie sichtbar (feste Datumszeile), ≥ 44 px, Tippen setzt zurück, nichts läuft über`, async () => {
+    const f = [];
+    await page.evaluate(() => { closeSheet(); _calFcOffen = false; _calNurFrei = false; _calLehrerFilter = null; _calFzFilter = "Auto C"; _calView = "tag"; routeKalender("tag", todayISO()); }); await warte(page, 900);
+    await page.evaluate(() => { const v = document.getElementById("view"); v.scrollTop = v.scrollHeight; }); await warte(page, 300);
+    const r = await page.evaluate(() => { const b = document.getElementById("w34Reset"), n = document.querySelector(".cal-nav"), v = document.getElementById("view"); if (!b || !n) return null; const br = b.getBoundingClientRect(), nr = n.getBoundingClientRect(), vr = v.getBoundingClientRect(); return { t: b.textContent.trim(), h: br.height, w: br.width, top: br.top, bot: br.bottom, vt: vr.top, vb: vr.bottom, nb: nr.bottom, breit: window.innerWidth, r: br.right, l: br.left, pt: getComputedStyle(n).position, badge: getComputedStyle(document.querySelector(".cal-filter-badge")).backgroundColor }; });
+    if (!r) return "Marke fehlt";
+    if (!/Auto C\s*×/.test(r.t)) f.push("Text " + r.t);
+    if (r.h < 43.5 || r.w < 43.5) f.push("Tippfläche " + Math.round(r.w) + "×" + Math.round(r.h));
+    if (r.top < r.vt - 1 || r.bot > r.vb + 1) f.push("Marke nicht im Bild nach Rollen: " + Math.round(r.top) + "–" + Math.round(r.bot) + " (Sicht " + Math.round(r.vt) + "–" + Math.round(r.vb) + ")");
+    if (r.l < 0 || r.r > r.breit) f.push("ragt seitlich raus");
+    if (/rgb\(196, 116, 79\)/.test(r.badge)) f.push("Filterpunkt noch orange");
+    if (await seitlich(page) > 1) f.push("seitlich");
+    if (process.env.BILDER) for (const hell of [true, false]) { // Nur zum Nachweis: Bilder der Kopfzeile (hell/dunkel)
+      await page.evaluate((h) => { document.body.classList.toggle("light", h); }, hell); await warte(page, 300);
+      await page.screenshot({ path: `${process.env.BILDER}/kalender-filter-${g.n}-${hell ? "hell" : "dunkel"}.png` });
+    }
+    await klick(page, "#w34Reset"); await warte(page, 500);
+    const nach = await page.evaluate(() => ({ z: !!document.getElementById("w34Reset"), a: _calFzFilter }));
+    if (nach.z || nach.a) f.push("Tippen setzt nicht zurück: " + JSON.stringify(nach));
+    return f;
+  });
+  await pruefe("M3", `${P} Auto in anderer Schreibweise: eigener Termin bleibt sichtbar (Groß/Klein, Leerzeichen), anderes Auto nicht`, () => page.evaluate(() => {
+    const f = [], e = (fz) => ({ art: "fahrstunde", fahrzeug: fz });
+    _calNurFrei = false; _calFilter = "alle"; _calFzFilter = "Auto  B";
+    const alt = _fsAgg; _fsAgg = null;
+    try {
+      if (!eventMatchesFilter(e("auto b"), window.__tag)) f.push("„auto b“ fehlt bei Filter „Auto  B“");
+      if (!eventMatchesFilter(e(" Auto B "), window.__tag)) f.push("„ Auto B “ fehlt");
+      if (eventMatchesFilter(e("Auto C"), window.__tag)) f.push("Auto C trotz Filter Auto B sichtbar");
+    } finally { _fsAgg = alt; _calFzFilter = null; }
+    return f;
+  }));
+  await pruefe("M4", `${P} Gesamtansicht: ein in der eigenen Ansicht gesetzter Auto-Filter wirkt dort nicht (unsichtbar) und kein Filterpunkt`, () => page.evaluate(() => {
+    const f = [], alt = [_fsAgg, _fsCalFahrzeugFilter, _fsCalLehrerFilter];
+    _calNurFrei = false; _calFilter = "alle"; _calFzFilter = "Auto B"; _calLehrerFilter = null;
+    try {
+      _fsAgg = { fahrzeuge: [], lehrer: [] }; _fsCalFahrzeugFilter = ["Auto A"]; _fsCalLehrerFilter = ["x"];
+      if (!eventMatchesFilter({ art: "fahrstunde", fahrzeug: "Auto A", _fahrlehrerId: "x" }, window.__tag)) f.push("Termin verschwindet wegen altem Auto-Filter");
+      if (calFilterAktiv()) f.push("Filter gilt als aktiv");
+    } finally { [_fsAgg, _fsCalFahrzeugFilter, _fsCalLehrerFilter] = alt; _calFzFilter = null; }
+    return f;
+  }));
+  await pruefe("M5", `${P} Marke: × eigenes festes Zeichen (≥ 16 px), langer Name kürzt nur den Namen, Sprachtext „Filter … entfernen“; leerer Tag: „Keine Termine für …“`, async () => {
+    const f = [], lang = "Auto Superlang Mustermann Sonderfahrzeug Nummer Siebzehn";
+    for (const fz of ["Auto Z", lang]) {
+      await page.evaluate((fz) => { closeSheet(); _calFcOffen = false; _calNurFrei = false; _calLehrerFilter = null; _calFzFilter = fz; _calView = "tag"; routeKalender("tag", todayISO()); }, fz); await warte(page, 900);
+      const r = await page.evaluate(() => { const b = document.getElementById("w34Reset"), lk = document.querySelector(".w34-leer"), x = b && b.querySelector(".w34-x"), n = b && b.querySelector(".w34-nm"), l = document.querySelector(".w34-leer-t"); if (!b || !x) return null; const xr = x.getBoundingClientRect(), br = b.getBoundingClientRect(); return { al: b.getAttribute("aria-label"), xw: xr.width, xr: xr.right, br: br.right, bl: br.left, vw: window.innerWidth, fs: parseFloat(getComputedStyle(x).fontSize), kurz: n.scrollWidth > n.clientWidth, leer: l && l.textContent.trim(), sichtbar: !!lk && lk.getBoundingClientRect().height > 0 && lk.getBoundingClientRect().right <= window.innerWidth }; });
+      if (!r) { f.push("Marke fehlt: " + fz); continue; }
+      if (!/^Filter .* entfernen$/.test(r.al)) f.push("aria-label: " + r.al);
+      if (r.fs < 16 || r.xw < 8) f.push("× zu klein " + r.fs + "/" + r.xw);
+      if (r.xr > r.br + 0.5 || r.br > r.vw + 0.5 || r.bl < 0) f.push("× oder Marke außerhalb: " + Math.round(r.xr) + "/" + Math.round(r.br) + "/" + r.vw);
+      if (!r.sichtbar) f.push("Leer-Hinweis nicht sichtbar nach Sprung zur Jetzt-Linie");
+      if (fz === lang && g.n === "360" && !r.kurz) f.push("langer Name nicht gekürzt");
+      if (r.leer !== "Keine Termine für " + fz) f.push("Leer-Hinweis: " + r.leer);
+      if (process.env.BILDER) for (const hell of [true, false]) { await page.evaluate((h) => document.body.classList.toggle("light", h), hell); await warte(page, 250); await page.screenshot({ path: `${process.env.BILDER}/${fz === lang ? "lang" : "leer"}-${g.n}-${hell ? "hell" : "dunkel"}.png` }); }
+    }
+    await page.evaluate(() => { _calFzFilter = "Auto C"; routeKalender("tag", todayISO()); }); await warte(page, 800);
+    if (await page.evaluate(() => !!document.querySelector(".w34-leer"))) f.push("Leer-Hinweis trotz Termin von Bernd");
+    // B2 (Richter): Vorwort „Nur:“ nur beim Auto-Filter; reiner Kollegen-Filter zeigt zusätzlich, daher „Mit:“
+    const vor = async () => page.evaluate(() => { const v = document.querySelector("#w34Reset .w34-vor"); return v && v.textContent.trim(); });
+    if ((await vor()) !== "Nur:") f.push("Auto-Filter: Vorwort " + (await vor()));
+    await page.evaluate(() => { _calFzFilter = null; _calLehrerFilter = "u-bernd"; routeKalender("tag", todayISO()); }); await warte(page, 800);
+    if ((await vor()) !== "Mit:") f.push("Kollegen-Filter: Vorwort " + (await vor()) + " statt „Mit:“");
+    await page.evaluate(() => { _calFzFilter = "Auto C"; routeKalender("tag", todayISO()); }); await warte(page, 800);
+    if ((await vor()) !== "Nur:") f.push("Auto + Kollege: Vorwort " + (await vor()));
+    await page.evaluate(() => { _calFzFilter = null; _calLehrerFilter = null; });
+    return f;
+  });
+  await pruefe("M6", `${P} Belegung nicht ladbar: Warnung bleibt auch quer erkennbar (⚠ mit Hinweistext)`, async () => {
+    await page.evaluate(() => { closeSheet(); _calFzFilter = "Auto C"; _calLehrerFilter = null; _calView = "tag"; routeKalender("tag", todayISO()); }); await warte(page, 800);
+    await page.evaluate(() => { const [v, b] = _w34Bereich(); _w34.bel[v + "|" + b] = { rows: [], fehler: true, t: Date.now() }; _w34KopfNeu(); });
+    const r = await page.evaluate(() => { const w = document.querySelector(".w34-warn"), z = w && w.querySelector(".w34-warn-z"); return w && { t: w.getAttribute("title"), zs: getComputedStyle(z).display, zb: z.getBoundingClientRect().width, ts: getComputedStyle(w.querySelector(".w34-warn-t")).display }; });
+    await page.evaluate(() => { _calFzFilter = null; });
+    if (!r) return "Warnung fehlt";
+    if (!/nicht ladbar/.test(r.t || "")) return "kein Hinweistext";
+    if (g.n === "quer" && (r.zs === "none" || r.zb < 8 || r.ts !== "none")) return "quer: ⚠ nicht sichtbar " + JSON.stringify(r);
+    return null;
+  });
+  await pruefe("M7", `${P} Kachel „belegt · frei · UE“ läuft mit Auto-Filter und zweistelligen Zahlen nicht über (360/384 breit)`, async () => {
+    const f = [];
+    await page.evaluate(() => { closeSheet(); _calFzFilter = "Auto C"; _calLehrerFilter = null; _calView = "tag"; routeKalender("tag", todayISO()); }); await warte(page, 700);
+    for (const w of g.w < 500 ? [360, 384] : [g.w]) {
+      await page.setViewportSize({ width: w, height: g.h }); await warte(page, 300);
+      const r = await page.evaluate(() => { document.querySelectorAll(".cd-summary b").forEach((b) => { b.textContent = "12"; }); return [...document.querySelectorAll(".cd-summary span")].map((e) => e.scrollWidth - e.clientWidth); });
+      if (!r.length) f.push("Kachel fehlt"); else if (r.some((x) => x > 0)) f.push(w + " px: Überlauf " + r.join("/"));
+    }
+    await page.setViewportSize({ width: g.w, height: g.h }); await page.evaluate(() => { _calFzFilter = null; });
+    return f;
   });
   await pruefe("R5", `${P} keine JS-Fehler (neue Datenbank)`, () => jsFehler);
 

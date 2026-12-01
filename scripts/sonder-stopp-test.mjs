@@ -45,6 +45,9 @@ const server = createServer(async (req, res) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const basis = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}); // wie die anderen Tests: in GitHub ohne festen Pfad
+// W37b S7: Aufräumen sauber und mit Zeitgrenze; bei einem Absturz mitten im Lauf Browser und Server schließen und mit Fehlercode enden (sonst hängt der Lauf)
+const schliesseAlles = async () => { try { await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 8000))]); } catch (e) {} try { if (server.closeAllConnections) server.closeAllConnections(); server.close(); } catch (e) {} };
+for (const ev of ["uncaughtException", "unhandledRejection"]) process.on(ev, async (e) => { console.error("FEHLER (unerwartet):", (e && e.stack) || e); await schliesseAlles(); process.exit(1); });
 
 let fehlerZahl = 0, okZahl = 0, uebersprungen = 0;
 // fn liefert: nichts/true/[] = ok, Text/Liste = Fehlergrund, { skip: "Grund" } = übersprungen
@@ -408,8 +411,7 @@ await pruefe("T7b", "bleibt: ohne Stopp nirgends eine Rückfrage (finishBooking 
 await pruefe("T7c", "bleibt: keine JS-Fehler und keine echten Dialogfenster im ganzen Lauf", () => jsFehler.map((e) => e.split("\n")[0]));
 
 await ctx.close();
-await browser.close();
-server.close();
+await schliesseAlles();
 
 // ---------- T9 Nichts kaputt: die anderen Tests ----------
 // Eltern-Prozess ist selbst „node …/xyz-test.mjs“ (nicht die Shell, in der man den Test von Hand startet)?

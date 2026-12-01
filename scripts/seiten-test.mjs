@@ -35,6 +35,9 @@ const server = createServer(async (req, res) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const basis = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium" });
+// W37b S7: Aufräumen sauber und mit Zeitgrenze; bei einem Absturz mitten im Lauf Browser und Server schließen und mit Fehlercode enden (sonst hängt der Lauf)
+const schliesseAlles = async () => { try { await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 8000))]); } catch (e) {} try { if (server.closeAllConnections) server.closeAllConnections(); server.close(); } catch (e) {} };
+for (const ev of ["uncaughtException", "unhandledRejection"]) process.on(ev, async (e) => { console.error("FEHLER (unerwartet):", (e && e.stack) || e); await schliesseAlles(); process.exit(1); });
 
 let fehlerZahl = 0, okZahl = 0, uebersprungen = 0;
 // fn liefert: nichts/true/[] = ok, Text/Liste = Fehlergrund, { skip: "Grund" } = übersprungen
@@ -908,8 +911,7 @@ await pruefe("B2n", "bleibt: Prüfung eintragen: „Nicht bestanden“ → Prüf
 });
 await pruefe("Z1", "keine JS-Fehler im Hauptlauf (Klick-Prüfungen)", () => (haupt.jsFehler.length ? `${haupt.jsFehler.length} JS-Fehler, z. B. ${haupt.jsFehler[0]}` : null));
 await haupt.ctx.close();
-await browser.close();
-server.close();
+await schliesseAlles();
 
 // ---------- Z2 Nichts kaputt: die anderen Tests ----------
 if (process.env.SEITEN_SCHNELL) {

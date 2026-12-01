@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.11.30.6", datum: "2026-11-30", kurz: "Kalender: gewählter Auto-Filter bleibt oben sichtbar.",
+    punkte: ["Kalender: Hast du ein Auto oder einen Kollegen gewählt, steht das jetzt oben fest in der Datumszeile, z. B. „Auto C ×“. Ein Tipp darauf zeigt wieder nur deine Termine.",
+             "Eigene Termine bleiben sichtbar, auch wenn das Auto etwas anders geschrieben ist (groß/klein, Leerzeichen).",
+             "Unten sind die Reiter etwas größer und besser lesbar.",
+             "Strecken: Die Leitung kann fremde Strecken nur ansehen. Eigene Strecken ändert man in der eigenen Fahrlehrer-Ansicht; das Büro kann alle ändern.",
+             "Büro: Ein Auto ohne Fahrlehrer zeigt keinen Buchungslink mehr, sondern „Erst Fahrlehrer zuordnen“. Die Strecken-Liste lädt sich beim Öffnen neu."] },
   { version: "2026.11.30.5", datum: "2026-11-30", kurz: "Büro und App: der Wechsel ist jetzt ein sichtbarer Knopf.",
     punkte: ["Büro-Seite: Die Leitung sieht oben immer den Knopf „Zur Fahrlehrer-Ansicht“ (bei reiner Leitung „Zur Fahrschul-Ansicht“). Am Handy steht er gleich unter dem Menü.",
              "Ein Tipp wechselt sofort. Danach startet dieses Gerät in der App, du wirst nicht mehr zur Büro-Seite zurückgeschickt.",
