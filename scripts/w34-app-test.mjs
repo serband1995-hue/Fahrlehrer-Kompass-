@@ -373,7 +373,14 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     }
     await page.evaluate(() => { _calFzFilter = "Auto C"; routeKalender("tag", todayISO()); }); await warte(page, 800);
     if (await page.evaluate(() => !!document.querySelector(".w34-leer"))) f.push("Leer-Hinweis trotz Termin von Bernd");
-    await page.evaluate(() => { _calFzFilter = null; });
+    // B2 (Richter): Vorwort „Nur:“ nur beim Auto-Filter; reiner Kollegen-Filter zeigt zusätzlich, daher „Mit:“
+    const vor = async () => page.evaluate(() => { const v = document.querySelector("#w34Reset .w34-vor"); return v && v.textContent.trim(); });
+    if ((await vor()) !== "Nur:") f.push("Auto-Filter: Vorwort " + (await vor()));
+    await page.evaluate(() => { _calFzFilter = null; _calLehrerFilter = "u-bernd"; routeKalender("tag", todayISO()); }); await warte(page, 800);
+    if ((await vor()) !== "Mit:") f.push("Kollegen-Filter: Vorwort " + (await vor()) + " statt „Mit:“");
+    await page.evaluate(() => { _calFzFilter = "Auto C"; routeKalender("tag", todayISO()); }); await warte(page, 800);
+    if ((await vor()) !== "Nur:") f.push("Auto + Kollege: Vorwort " + (await vor()));
+    await page.evaluate(() => { _calFzFilter = null; _calLehrerFilter = null; });
     return f;
   });
   await pruefe("M6", `${P} Belegung nicht ladbar: Warnung bleibt auch quer erkennbar (⚠ mit Hinweistext)`, async () => {
