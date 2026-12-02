@@ -15126,7 +15126,7 @@ function _maAusfuehren(ids){
       try{
         const l=(DB.lessons||[]).find(x=>x.id===id);
         if(!l){ nicht.push({id,grund:"nicht mehr da"}); continue; }
-        if(istNachweisStunde(l)){ nicht.push({id,grund:"unterschrieben"}); continue; } // würde sonst das Storno-Fenster öffnen
+        if(istNachweisStunde(l)){ nicht.push({id,grund:"schon gelaufen oder unterschrieben"}); continue; } // würde sonst das Storno-Fenster öffnen
         if(deleteLessonMitRueckgaengig(id,zeichne))ok.push(id); else nicht.push({id,grund:"nicht möglich"});
       }catch(e){ nicht.push({id,grund:"Fehler"}); }
     }

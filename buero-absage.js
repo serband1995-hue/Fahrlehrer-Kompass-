@@ -114,6 +114,7 @@ function maOeffnen(herkunftId) {
     const tg = e.target.closest("[data-matag]");
     if (tg) { const am = frei().filter((t) => t.datum === tg.dataset.matag); const alle = am.length && am.every((t) => z.sel.has(t.id)); am.forEach((t) => (alle ? z.sel.delete(t.id) : z.sel.add(t.id))); stand(); return; }
     if (e.target.closest("[data-mamehr]")) { z.bis = KR.addDaysISO(z.bis, 7); zeichneListe(); }
+    dlg.querySelector("[data-mamehr]").hidden = KR.addDaysISO(z.von, 7 * 12) <= z.bis; // höchstens 12 Wochen, wie in der App
   });
   zeichneListe();
   return dlg;
@@ -142,7 +143,10 @@ function maBestaetigen(wahl) {
     const dlg = oeffneDialog(`${n === 1 ? "1 Termin" : n + " Termine"} ${maTageText(wahl)} absagen?`, `<ul class="ma-folgen">${folgen.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`,
       () => { ja = true; }, knopf, { abbrechenText: "Zurück" });
     dlg.classList.add("ma-dialog");
-    dlg.querySelector("footer button[value=ok]").classList.add("gefahr-haupt");
+    const okKnopf = dlg.querySelector("footer button[value=ok]");
+    okKnopf.classList.add("gefahr-haupt");
+    // Richter W43: liegt der Knopf an derselben Stelle wie „absagen“ der Auswahl (niedriges Fenster), darf ein Doppelklick nicht bestätigen
+    okKnopf.disabled = true; setTimeout(() => { okKnopf.disabled = false; }, 600);
     dlg.addEventListener("close", () => ok(ja));
   });
 }

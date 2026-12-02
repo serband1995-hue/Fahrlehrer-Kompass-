@@ -547,6 +547,18 @@ await pruefe("B10", "Handy 412 px und dunkel: Auswahl ohne seitliches Wischen, K
   return f.concat(H.konsole);
 });
 
+await pruefe("B12", "niedriges Fenster (Handy quer 915×412): Doppelklick auf „absagen“ öffnet nur die Bestätigung, sagt nichts ab", async () => {
+  const H = await oeffneBuero({ breite: 915, hoehe: 412, hash: "#kalender?tag=" + BMORGEN });
+  await H.page.click("#kMehr"); await warte(H.page, 200); await H.page.click("[data-mamenue]"); await warte(H.page, 650);
+  await H.page.click('dialog[open] [data-maschnell="tag"]'); await warte(H.page, 150);
+  const vor = await H.page.evaluate(() => window.__FAKE.tabellen.kalender_termine.filter((t) => t.geloescht).length);
+  await H.page.locator("dialog[open] footer button[value=ok]").last().dblclick(); await warte(H.page, 500);
+  const r = await H.page.evaluate(() => ({ offen: document.querySelectorAll("dialog[open]").length, weg: window.__FAKE.tabellen.kalender_termine.filter((t) => t.geloescht).length }));
+  await H.ctx.close();
+  const f = []; if (r.weg !== vor) f.push((r.weg - vor) + " Termine ohne Bestätigung abgesagt"); if (r.offen !== 2) f.push(r.offen + " Fenster offen statt 2 (Auswahl + Bestätigung)");
+  return f.concat(H.konsole);
+});
+
 await pruefe("B11", "Büro: keine Fehler in der Konsole, kein Browser-Dialog", () => B.konsole);
 await B.ctx.close();
 
