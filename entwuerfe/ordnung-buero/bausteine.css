@@ -1,0 +1,65 @@
+/* W41 Entwurf „Design-Regeln Büro“ – NUR Attrappe, nicht in der App eingebunden.
+   Feste Werte: Abstand 4/8/12/16/24/32 · Radius 10 (Feld/Knopf) / 14 (Karte) / 999 (Marke) · 1 Schatten · Schrift 13/15/17/22/28 · Gewicht 500/600/700 */
+@import url("../../fonts/fonts.css");
+:root{
+  --bg:#f1f1f4; --surface:#fff; --surface-2:#e9e9ee; --line:#cdcdd5; --line-soft:#dcdce2; --feld:#85858f;
+  --txt:#24242a; --muted:#5a5a65; --akzent:#2f6b47; --akzent-soft:rgba(47,107,71,.09);
+  --rot:#c0503f; --rot-soft:rgba(192,80,63,.12); --gelb-soft:rgba(207,154,62,.16); --pill-gelb:#7a5410; --gruen-soft:rgba(76,175,114,.14); --pill-gruen:#24693f;
+  --a1:4px; --a2:8px; --a3:12px; --a4:16px; --a5:24px; --a6:32px;
+  --r-feld:10px; --r-karte:14px; --r-marke:999px;
+  --schatten:0 1px 2px rgba(30,30,45,.05); --schatten-auf:0 8px 28px rgba(30,30,45,.16);
+  --s-klein:13px; --s-text:15px; --s-basis:17px; --s-titel:22px; --s-seite:28px;
+  --h-bedien:40px;
+}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:var(--s-basis)/1.5 'Barlow',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2{font-family:'Source Serif 4',Georgia,serif;margin:0;line-height:1.2} h1{font-size:var(--s-seite)} h2{font-size:var(--s-titel)}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+.seite{background:var(--surface);border-right:1px solid var(--line-soft);padding:var(--a5) var(--a4)}
+.seite b{font-family:'Source Serif 4',serif;font-size:18px;display:block;margin-bottom:var(--a5)}
+.seite a{display:block;padding:var(--a2) var(--a3);border-radius:var(--r-feld);color:var(--txt);text-decoration:none;font-size:var(--s-text)}
+.seite a.an{background:var(--surface-2);font-weight:700}
+.inhalt{padding:var(--a5) var(--a6);min-width:0}
+.kopf{display:flex;align-items:center;gap:var(--a3);margin-bottom:var(--a4)} .kopf h1{flex:1}
+.hinweis{font-size:var(--s-klein);color:var(--muted)}
+/* Karte – EIN Stil */
+.karte{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-karte);box-shadow:var(--schatten);padding:var(--a5);margin-bottom:var(--a4)}
+.karte.flach{padding:0;overflow:hidden}
+/* Knopf – drei Arten */
+.knopf{display:inline-flex;align-items:center;gap:var(--a2);height:var(--h-bedien);padding:0 var(--a4);border:1px solid var(--line);border-radius:var(--r-feld);background:var(--surface);font:600 var(--s-text) 'Barlow',sans-serif;color:var(--txt);cursor:pointer;white-space:nowrap}
+.knopf.haupt{background:var(--akzent);border-color:var(--akzent);color:#fff}
+.knopf.leise{border-color:transparent;background:transparent;color:var(--muted)}
+.knopf.icon{width:var(--h-bedien);padding:0;justify-content:center}
+/* Reiter (Segment) */
+.segment{display:inline-flex;background:var(--surface-2);border-radius:var(--r-feld);padding:3px;gap:2px}
+.segment a{padding:0 var(--a3);height:34px;display:inline-flex;align-items:center;border-radius:8px;font:600 var(--s-text) 'Barlow';color:var(--muted);text-decoration:none}
+.segment a.an{background:var(--surface);color:var(--txt);box-shadow:var(--schatten)}
+/* Marke */
+.marke{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--r-marke);background:var(--surface-2);font:600 var(--s-klein) 'Barlow';white-space:nowrap}
+.marke.gelb{background:var(--gelb-soft);color:var(--pill-gelb)} .marke.gruen{background:var(--gruen-soft);color:var(--pill-gruen)} .marke.rot{background:var(--rot-soft);color:#a03a2b}
+.marke button{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;opacity:.7}
+.punkt{width:9px;height:9px;border-radius:50%;display:inline-block}
+/* FILTERLEISTE – der gemeinsame Baustein */
+.filterleiste{display:flex;align-items:center;gap:var(--a2);flex-wrap:wrap}
+.filterleiste .suche{flex:1 1 220px;max-width:340px;height:var(--h-bedien);border:1px solid var(--feld);border-radius:var(--r-feld);padding:0 var(--a3) 0 36px;font:var(--s-text) 'Barlow';background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235a5a65' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M14 14l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center}
+.wahl{position:relative}
+.wahl>button{height:var(--h-bedien);padding:0 var(--a3);border:1px solid var(--line);border-radius:var(--r-feld);background:var(--surface);font:600 var(--s-text) 'Barlow';color:var(--txt);display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.wahl>button .wert{color:var(--muted);font-weight:500}
+.wahl>button::after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);margin-left:4px}
+.wahl.aktiv>button{border-color:var(--akzent);background:var(--akzent-soft)} .wahl.aktiv>button .wert{color:var(--akzent);font-weight:700}
+.aufklapp{position:absolute;top:calc(100% + 6px);left:0;z-index:5;width:280px;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-karte);box-shadow:var(--schatten-auf);padding:var(--a2)}
+.aufklapp input[type=search]{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:var(--s-text) 'Barlow';margin-bottom:6px}
+.aufklapp .kurz{display:flex;justify-content:space-between;padding:4px 6px 8px;font-size:var(--s-klein)} .aufklapp .kurz a{color:var(--akzent);font-weight:600;text-decoration:none}
+.aufklapp label{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 8px;border-radius:8px;font-size:var(--s-text);cursor:pointer}
+.aufklapp label:hover{background:var(--surface-2)} .aufklapp input[type=checkbox]{width:18px;height:18px;accent-color:var(--akzent)}
+.aufklapp .liste{max-height:252px;overflow:auto}
+.aufklapp .fuss{display:flex;justify-content:flex-end;gap:var(--a2);border-top:1px solid var(--line-soft);margin-top:6px;padding-top:var(--a2)}
+.gewaehlt{display:flex;gap:var(--a2);flex-wrap:wrap;align-items:center;margin-top:var(--a3)}
+.trenner{width:1px;height:24px;background:var(--line-soft);margin:0 var(--a1)}
+/* Tabelle */
+table{width:100%;border-collapse:collapse;font-size:var(--s-text)} th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:var(--a3) var(--a4);border-bottom:1px solid var(--line-soft)}
+td{padding:var(--a3) var(--a4);border-bottom:1px solid var(--line-soft);vertical-align:middle} tr:last-child td{border-bottom:0} td.zahl,th.zahl{text-align:right} td.ende{text-align:right;white-space:nowrap}
+.leise{color:var(--muted);font-size:var(--s-klein)}
+/* Kennzahlen-Streifen statt einzelner Kacheln */
+.kennzahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-karte);box-shadow:var(--schatten);margin-bottom:var(--a4)}
+.kennzahlen div{padding:var(--a4) var(--a5);border-left:1px solid var(--line-soft)} .kennzahlen div:first-child{border-left:0}
+.kennzahlen b{display:block;font:700 28px/1.1 'Source Serif 4',serif} .kennzahlen span{font-size:var(--s-klein);color:var(--muted)} .kennzahlen .rot b{color:var(--rot)}

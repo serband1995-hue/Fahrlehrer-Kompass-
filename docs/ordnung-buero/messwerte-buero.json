@@ -1,0 +1,6213 @@
+{
+ "heute@desktop": {
+  "kaesten": 9,
+  "karte": 3,
+  "kachelStile": 4,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 3,
+   "r12px b1px rgba(192, 80, 63, 0.12) sh:- p10px/12px bgrgba(192, 80, 63, 0.12)": 2,
+   "r12px b1px rgba(226, 132, 48, 0.16) sh:- p10px/12px bgrgba(226, 132, 48, 0.16)": 1,
+   "r12px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 3
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "24px": 3,
+   "15px": 31,
+   "17px": 77,
+   "14px": 22,
+   "18px": 12,
+   "22px": 12,
+   "40px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 68,
+   "600": 69,
+   "700": 24
+  },
+  "knopfStile": 5,
+  "knoepfe": 23,
+  "kSig": {
+   "h44 r999px fs15px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 19,
+   "h26 r0px fs17px/600 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {
+   "8": 4,
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs klein",
+    "was": "WichtigAlle offenen",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 205
+   }
+  ],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Heute",
+  "seiteH": 3261,
+  "jsFehler": []
+ },
+ "heute@ipad": {
+  "kaesten": 9,
+  "karte": 3,
+  "kachelStile": 4,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 3,
+   "r12px b1px rgba(192, 80, 63, 0.12) sh:- p10px/12px bgrgba(192, 80, 63, 0.12)": 2,
+   "r12px b1px rgba(226, 132, 48, 0.16) sh:- p10px/12px bgrgba(226, 132, 48, 0.16)": 1,
+   "r12px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 3
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "24px": 3,
+   "15px": 31,
+   "17px": 77,
+   "14px": 22,
+   "18px": 12,
+   "22px": 12,
+   "40px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 68,
+   "600": 69,
+   "700": 24
+  },
+  "knopfStile": 5,
+  "knoepfe": 23,
+  "kSig": {
+   "h44 r999px fs15px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 19,
+   "h26 r0px fs17px/600 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {
+   "8": 4,
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs klein",
+    "was": "WichtigAlle offenen",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   }
+  ],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Heute",
+  "seiteH": 3332,
+  "jsFehler": []
+ },
+ "heute@handy": {
+  "kaesten": 9,
+  "karte": 3,
+  "kachelStile": 4,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 3,
+   "r12px b1px rgba(192, 80, 63, 0.12) sh:- p10px/12px bgrgba(192, 80, 63, 0.12)": 2,
+   "r12px b1px rgba(226, 132, 48, 0.16) sh:- p10px/12px bgrgba(226, 132, 48, 0.16)": 1,
+   "r12px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 3
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "24px": 3,
+   "15px": 31,
+   "17px": 77,
+   "14px": 22,
+   "18px": 12,
+   "22px": 12,
+   "40px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 68,
+   "600": 69,
+   "700": 24
+  },
+  "knopfStile": 5,
+  "knoepfe": 23,
+  "kSig": {
+   "h44 r999px fs15px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 19,
+   "h26 r0px fs17px/600 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {
+   "8": 4,
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs klein",
+    "was": "WichtigAlle offenen",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 290
+   }
+  ],
+  "selects": [],
+  "kopfH": 116,
+  "titel": "Heute",
+  "seiteH": 4727,
+  "jsFehler": []
+ },
+ "heute-alle@desktop": {
+  "kaesten": 10,
+  "karte": 3,
+  "kachelStile": 4,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 3,
+   "r12px b1px rgba(192, 80, 63, 0.12) sh:- p10px/12px bgrgba(192, 80, 63, 0.12)": 2,
+   "r12px b1px rgba(226, 132, 48, 0.16) sh:- p10px/12px bgrgba(226, 132, 48, 0.16)": 1,
+   "r12px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 4
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "24px": 3,
+   "15px": 36,
+   "17px": 78,
+   "14px": 22,
+   "18px": 12,
+   "22px": 12,
+   "40px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 68,
+   "600": 74,
+   "700": 25
+  },
+  "knopfStile": 5,
+  "knoepfe": 27,
+  "kSig": {
+   "h44 r999px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h44 r999px fs15px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 23,
+   "h26 r0px fs17px/600 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {
+   "8": 5,
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs klein",
+    "was": "WichtigAlle offenen",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 205
+   }
+  ],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Heute",
+  "seiteH": 3355,
+  "jsFehler": []
+ },
+ "heute-alle@ipad": {
+  "kaesten": 10,
+  "karte": 3,
+  "kachelStile": 4,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 3,
+   "r12px b1px rgba(192, 80, 63, 0.12) sh:- p10px/12px bgrgba(192, 80, 63, 0.12)": 2,
+   "r12px b1px rgba(226, 132, 48, 0.16) sh:- p10px/12px bgrgba(226, 132, 48, 0.16)": 1,
+   "r12px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 4
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "24px": 3,
+   "15px": 36,
+   "17px": 78,
+   "14px": 22,
+   "18px": 12,
+   "22px": 12,
+   "40px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 68,
+   "600": 74,
+   "700": 25
+  },
+  "knopfStile": 5,
+  "knoepfe": 27,
+  "kSig": {
+   "h44 r999px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h44 r999px fs15px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 23,
+   "h26 r0px fs17px/600 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {
+   "8": 5,
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs klein",
+    "was": "WichtigAlle offenen",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   }
+  ],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Heute",
+  "seiteH": 3426,
+  "jsFehler": []
+ },
+ "heute-alle@handy": {
+  "kaesten": 10,
+  "karte": 3,
+  "kachelStile": 4,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 3,
+   "r12px b1px rgba(192, 80, 63, 0.12) sh:- p10px/12px bgrgba(192, 80, 63, 0.12)": 2,
+   "r12px b1px rgba(226, 132, 48, 0.16) sh:- p10px/12px bgrgba(226, 132, 48, 0.16)": 1,
+   "r12px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 4
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "24px": 3,
+   "15px": 36,
+   "17px": 78,
+   "14px": 22,
+   "18px": 12,
+   "22px": 12,
+   "40px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 68,
+   "600": 74,
+   "700": 25
+  },
+  "knopfStile": 5,
+  "knoepfe": 27,
+  "kSig": {
+   "h44 r999px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h44 r999px fs15px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 23,
+   "h26 r0px fs17px/600 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {
+   "8": 5,
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs klein",
+    "was": "WichtigAlle offenen",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 290
+   }
+  ],
+  "selects": [],
+  "kopfH": 116,
+  "titel": "Heute",
+  "seiteH": 4869,
+  "jsFehler": []
+ },
+ "kalender-tag@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 33,
+   "24px": 1,
+   "15px": 5,
+   "13px": 38,
+   "14px": 16,
+   "12px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 36,
+   "600": 48,
+   "700": 27
+  },
+  "knopfStile": 10,
+  "knoepfe": 45,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 10,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 3,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 3
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 208
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 264
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 322
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 369
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 236,
+    "top": 417
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 148,
+    "top": 467
+   }
+  ],
+  "selects": [],
+  "kopfH": 524,
+  "titel": "Kalender",
+  "seiteH": 1824,
+  "jsFehler": []
+ },
+ "kalender-tag@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 33,
+   "24px": 1,
+   "15px": 5,
+   "13px": 38,
+   "14px": 16,
+   "12px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 36,
+   "600": 48,
+   "700": 27
+  },
+  "knopfStile": 10,
+  "knoepfe": 45,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 10,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 3,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 3
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 260
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 318
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 365
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 288,
+    "top": 413
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 4,
+    "hoehe": 200,
+    "top": 463
+   }
+  ],
+  "selects": [],
+  "kopfH": 576,
+  "titel": "Kalender",
+  "seiteH": 1862,
+  "jsFehler": []
+ },
+ "kalender-tag@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 29,
+   "24px": 1,
+   "15px": 5,
+   "13px": 38,
+   "14px": 20,
+   "12px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 36,
+   "600": 48,
+   "700": 27
+  },
+  "knopfStile": 10,
+  "knoepfe": 45,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 10,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 3,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 3
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 347
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 152,
+    "top": 443
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 4,
+    "hoehe": 135,
+    "top": 609
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 5,
+    "hoehe": 182,
+    "top": 751
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 570,
+    "top": 941
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 9,
+    "hoehe": 460,
+    "top": 991
+   }
+  ],
+  "selects": [],
+  "kopfH": 1283,
+  "titel": "Kalender",
+  "seiteH": 2702,
+  "jsFehler": []
+ },
+ "kalender-woche@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 33,
+   "24px": 1,
+   "15px": 4,
+   "13px": 53,
+   "14px": 28,
+   "12px": 30
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 51,
+   "600": 57,
+   "700": 41
+  },
+  "knopfStile": 10,
+  "knoepfe": 53,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 4,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 23,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 4,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 208
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 264
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Fahrlehrer Anton MusterBerta MusterCem MusterDario",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 322
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 380
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 236,
+    "top": 427
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 148,
+    "top": 477
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer der Woche",
+    "opt": 4,
+    "w": 208
+   }
+  ],
+  "kopfH": 534,
+  "titel": "Kalender",
+  "seiteH": 1834,
+  "jsFehler": []
+ },
+ "kalender-woche@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 33,
+   "24px": 1,
+   "15px": 4,
+   "13px": 53,
+   "14px": 28,
+   "12px": 30
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 51,
+   "600": 57,
+   "700": 41
+  },
+  "knopfStile": 10,
+  "knoepfe": 53,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 4,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 23,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 4,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 260
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Fahrlehrer Anton MusterBerta MusterCem MusterDario",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 318
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 376
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 288,
+    "top": 423
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 4,
+    "hoehe": 200,
+    "top": 473
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer der Woche",
+    "opt": 4,
+    "w": 208
+   }
+  ],
+  "kopfH": 586,
+  "titel": "Kalender",
+  "seiteH": 1872,
+  "jsFehler": []
+ },
+ "kalender-woche@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 26,
+   "24px": 1,
+   "15px": 4,
+   "13px": 53,
+   "14px": 35,
+   "12px": 30
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 51,
+   "600": 57,
+   "700": 41
+  },
+  "knopfStile": 10,
+  "knoepfe": 53,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 4,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 23,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 4,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 347
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 152,
+    "top": 443
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Fahrlehrer Anton MusterBerta MusterCem MusterDario",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 609
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 5,
+    "hoehe": 182,
+    "top": 667
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 570,
+    "top": 857
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 9,
+    "hoehe": 460,
+    "top": 907
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer der Woche",
+    "opt": 4,
+    "w": 208
+   }
+  ],
+  "kopfH": 1199,
+  "titel": "Kalender",
+  "seiteH": 2617,
+  "jsFehler": []
+ },
+ "kalender-monat@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 29,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "14px": 33,
+   "18px": 35
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 28,
+   "600": 32,
+   "700": 47
+  },
+  "knopfStile": 9,
+  "knoepfe": 64,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h92 r12px fs17px/400 bgcolor(srgb 0.888353 0.888353 0.891412) b1px": 13,
+   "h92 r12px fs17px/400 bgrgb(255, 255, 255) b1px": 22
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 208
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 264
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 322
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 369
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 236,
+    "top": 417
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 148,
+    "top": 467
+   }
+  ],
+  "selects": [],
+  "kopfH": 486,
+  "titel": "Kalender",
+  "seiteH": 1342,
+  "jsFehler": []
+ },
+ "kalender-monat@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 29,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "14px": 33,
+   "18px": 35
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 28,
+   "600": 32,
+   "700": 47
+  },
+  "knopfStile": 9,
+  "knoepfe": 64,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h92 r12px fs17px/400 bgcolor(srgb 0.888353 0.888353 0.891412) b1px": 13,
+   "h92 r12px fs17px/400 bgrgb(255, 255, 255) b1px": 22
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 260
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 318
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 365
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 288,
+    "top": 413
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 4,
+    "hoehe": 200,
+    "top": 463
+   }
+  ],
+  "selects": [],
+  "kopfH": 538,
+  "titel": "Kalender",
+  "seiteH": 1380,
+  "jsFehler": []
+ },
+ "kalender-monat@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 29,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "14px": 33,
+   "18px": 35
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 28,
+   "600": 32,
+   "700": 47
+  },
+  "knopfStile": 10,
+  "knoepfe": 64,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h116 r12px fs17px/400 bgcolor(srgb 0.888353 0.888353 0.891412) b1px": 13,
+   "h116 r12px fs17px/400 bgrgb(255, 255, 255) b1px": 1,
+   "h92 r12px fs17px/400 bgrgb(255, 255, 255) b1px": 21
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 347
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 152,
+    "top": 443
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 4,
+    "hoehe": 135,
+    "top": 609
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 5,
+    "hoehe": 182,
+    "top": 751
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 570,
+    "top": 941
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 9,
+    "hoehe": 460,
+    "top": 991
+   }
+  ],
+  "selects": [],
+  "kopfH": 1201,
+  "titel": "Kalender",
+  "seiteH": 2246,
+  "jsFehler": []
+ },
+ "kalender-jahr@desktop": {
+  "kaesten": 13,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 12
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 41,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "12px": 84,
+   "14px": 365
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 366,
+   "600": 32,
+   "700": 101,
+   "800": 1
+  },
+  "knopfStile": 10,
+  "knoepfe": 394,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h29 r8px fs14px/400 bgrgb(241, 241, 244) b0px": 334,
+   "h29 r8px fs14px/400 bgcolor(srgb 0.888353 0.888353 0.891412) b0px": 30,
+   "h29 r8px fs14px/800 bgcolor(srgb 0.888353 0.888353 0.891412) b0px": 1
+  },
+  "luecken": {
+   "16": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 208
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 264
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 322
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 369
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 236,
+    "top": 417
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 148,
+    "top": 467
+   }
+  ],
+  "selects": [],
+  "kopfH": 486,
+  "titel": "Kalender",
+  "seiteH": 1638,
+  "jsFehler": []
+ },
+ "kalender-jahr@ipad": {
+  "kaesten": 13,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 12
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 41,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "12px": 84,
+   "14px": 365
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 366,
+   "600": 32,
+   "700": 101,
+   "800": 1
+  },
+  "knopfStile": 10,
+  "knoepfe": 394,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h32 r8px fs14px/400 bgrgb(241, 241, 244) b0px": 334,
+   "h32 r8px fs14px/400 bgcolor(srgb 0.888353 0.888353 0.891412) b0px": 30,
+   "h32 r8px fs14px/800 bgcolor(srgb 0.888353 0.888353 0.891412) b0px": 1
+  },
+  "luecken": {
+   "16": 3
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 260
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 318
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 2,
+    "hoehe": 40,
+    "top": 365
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 288,
+    "top": 413
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 4,
+    "hoehe": 200,
+    "top": 463
+   }
+  ],
+  "selects": [],
+  "kopfH": 538,
+  "titel": "Kalender",
+  "seiteH": 2014,
+  "jsFehler": []
+ },
+ "kalender-jahr@handy": {
+  "kaesten": 13,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(220, 220, 226) sh:- p10px/12px bgrgb(255, 255, 255)": 12
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 41,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "12px": 84,
+   "14px": 365
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 366,
+   "600": 32,
+   "700": 101,
+   "800": 1
+  },
+  "knopfStile": 10,
+  "knoepfe": 394,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h43 r8px fs14px/400 bgrgb(241, 241, 244) b0px": 334,
+   "h43 r8px fs14px/400 bgcolor(srgb 0.888353 0.888353 0.891412) b0px": 30,
+   "h43 r8px fs14px/800 bgcolor(srgb 0.888353 0.888353 0.891412) b0px": 1
+  },
+  "luecken": {
+   "16": 11
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 347
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 152,
+    "top": 443
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 8,
+    "zeilen": 4,
+    "hoehe": 135,
+    "top": 609
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 8,
+    "zeilen": 5,
+    "hoehe": 182,
+    "top": 751
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 570,
+    "top": 941
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 9,
+    "hoehe": 460,
+    "top": 991
+   }
+  ],
+  "selects": [],
+  "kopfH": 1201,
+  "titel": "Kalender",
+  "seiteH": 5634,
+  "jsFehler": []
+ },
+ "kalender-urlaub@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 5,
+   "24px": 1,
+   "15px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 2,
+   "600": 3,
+   "700": 2
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Urlaub",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "kalender-urlaub@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 5,
+   "24px": 1,
+   "15px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 2,
+   "600": 3,
+   "700": 2
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Urlaub",
+  "seiteH": 858,
+  "jsFehler": []
+ },
+ "kalender-urlaub@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 5,
+   "24px": 1,
+   "15px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 2,
+   "600": 3,
+   "700": 2
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 332
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Urlaub",
+  "seiteH": 898,
+  "jsFehler": []
+ },
+ "kalender-schichtplan@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 31,
+   "24px": 1,
+   "15px": 15,
+   "14px": 2
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 1,
+   "600": 30,
+   "700": 4,
+   "900": 14
+  },
+  "knopfStile": 3,
+  "knoepfe": 17,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 14
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   }
+  ],
+  "selects": [],
+  "kopfH": 170,
+  "titel": "Schichtplan",
+  "seiteH": 1353,
+  "jsFehler": []
+ },
+ "kalender-schichtplan@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 31,
+   "24px": 1,
+   "15px": 15,
+   "14px": 2
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 1,
+   "600": 30,
+   "700": 4,
+   "900": 14
+  },
+  "knopfStile": 3,
+  "knoepfe": 17,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 14
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   }
+  ],
+  "selects": [],
+  "kopfH": 170,
+  "titel": "Schichtplan",
+  "seiteH": 1286,
+  "jsFehler": []
+ },
+ "kalender-schichtplan@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 31,
+   "24px": 1,
+   "15px": 15
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 1,
+   "600": 30,
+   "700": 2,
+   "900": 14
+  },
+  "knopfStile": 3,
+  "knoepfe": 17,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 14
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 230
+   }
+  ],
+  "selects": [],
+  "kopfH": 187,
+  "titel": "Schichtplan",
+  "seiteH": 1410,
+  "jsFehler": []
+ },
+ "kalender-auslastung@desktop": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 19,
+   "40px": 3,
+   "24px": 1,
+   "14px": 8,
+   "12px": 2,
+   "15px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 17,
+   "600": 15,
+   "700": 19
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   }
+  ],
+  "selects": [],
+  "kopfH": 346,
+  "titel": "Wer hat Platz?",
+  "seiteH": 1118,
+  "jsFehler": []
+ },
+ "kalender-auslastung@ipad": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 19,
+   "40px": 3,
+   "24px": 1,
+   "14px": 8,
+   "12px": 2,
+   "15px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 17,
+   "600": 15,
+   "700": 19
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   }
+  ],
+  "selects": [],
+  "kopfH": 371,
+  "titel": "Wer hat Platz?",
+  "seiteH": 1140,
+  "jsFehler": []
+ },
+ "kalender-auslastung@handy": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/18px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 19,
+   "40px": 3,
+   "24px": 1,
+   "14px": 8,
+   "12px": 2,
+   "15px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 17,
+   "600": 15,
+   "700": 19
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 1
+  },
+  "luecken": {
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter plan-reiter",
+    "was": "Planung",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 230
+   }
+  ],
+  "selects": [],
+  "kopfH": 622,
+  "titel": "Wer hat Platz?",
+  "seiteH": 1892,
+  "jsFehler": []
+ },
+ "schueler@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 69,
+   "15px": 157,
+   "14px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 131,
+   "600": 108,
+   "700": 27
+  },
+  "knopfStile": 5,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 66,
+   "h36 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Aktiv (22)Warteliste (0)Archiv (2)Alle",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 205
+   }
+  ],
+  "selects": [
+   {
+    "was": "Klasse filtern",
+    "opt": 11,
+    "w": 260
+   },
+   {
+    "was": "Notizen filtern",
+    "opt": 4,
+    "w": 271
+   },
+   {
+    "was": "Fahrlehrer filtern",
+    "opt": 6,
+    "w": 260
+   }
+  ],
+  "kopfH": 289,
+  "titel": "Schüler",
+  "seiteH": 3392,
+  "jsFehler": []
+ },
+ "schueler@ipad": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r999px b0px rgb(122, 84, 16) sh:- p3px/10px bgrgba(207, 154, 62, 0.16)": 2,
+   "r999px b0px rgb(160, 58, 43) sh:- p3px/10px bgrgba(192, 80, 63, 0.12)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 69,
+   "15px": 157,
+   "14px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 131,
+   "600": 108,
+   "700": 27
+  },
+  "knopfStile": 5,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 66,
+   "h36 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Aktiv (22)Warteliste (0)Archiv (2)Alle",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   }
+  ],
+  "selects": [
+   {
+    "was": "Klasse filtern",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Notizen filtern",
+    "opt": 4,
+    "w": 271
+   },
+   {
+    "was": "Fahrlehrer filtern",
+    "opt": 6,
+    "w": 203
+   }
+  ],
+  "kopfH": 289,
+  "titel": "Schüler",
+  "seiteH": 3844,
+  "jsFehler": []
+ },
+ "schueler@handy": {
+  "kaesten": 3,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1,
+   "r999px b0px rgb(160, 58, 43) sh:- p3px/10px bgrgba(192, 80, 63, 0.12)": 2
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 69,
+   "15px": 157,
+   "14px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 131,
+   "600": 108,
+   "700": 27
+  },
+  "knopfStile": 5,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 66,
+   "h50 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Aktiv (22)Warteliste (0)Archiv (2)Alle",
+    "eintraege": 4,
+    "zeilen": 2,
+    "hoehe": 93,
+    "top": 251
+   }
+  ],
+  "selects": [
+   {
+    "was": "Klasse filtern",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Notizen filtern",
+    "opt": 4,
+    "w": 271
+   },
+   {
+    "was": "Fahrlehrer filtern",
+    "opt": 6,
+    "w": 203
+   }
+  ],
+  "kopfH": 441,
+  "titel": "Schüler",
+  "seiteH": 4557,
+  "jsFehler": []
+ },
+ "pruefungen@desktop": {
+  "kaesten": 6,
+  "karte": 3,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(192, 80, 63) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "40px": 3,
+   "17px": 46,
+   "24px": 1,
+   "14px": 14,
+   "15px": 20,
+   "13px": 8,
+   "22px": 1
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 18,
+   "600": 41,
+   "700": 16,
+   "800": 18
+  },
+  "knopfStile": 11,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h34 r50% fs17px/800 bgrgb(29, 98, 176) b2px": 5,
+   "h34 r50% fs17px/800 bgrgb(192, 80, 63) b2px": 4,
+   "h34 r50% fs17px/800 bgrgb(44, 122, 79) b2px": 4,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 4,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2,
+   "h36 r10px fs15px/700 bgrgb(255, 255, 255) b1px": 2,
+   "h34 r50% fs17px/800 bgrgb(255, 255, 255) b2px": 2
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TageKommendeErgebnisse eintragen (1)VergangeneAlle",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 588
+   }
+  ],
+  "selects": [],
+  "kopfH": 233,
+  "titel": "Prüfungen",
+  "seiteH": 1390,
+  "jsFehler": []
+ },
+ "pruefungen@ipad": {
+  "kaesten": 6,
+  "karte": 3,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(192, 80, 63) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "40px": 3,
+   "17px": 46,
+   "24px": 1,
+   "14px": 14,
+   "15px": 20,
+   "13px": 8,
+   "22px": 1
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 18,
+   "600": 41,
+   "700": 16,
+   "800": 18
+  },
+  "knopfStile": 11,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h34 r50% fs17px/800 bgrgb(29, 98, 176) b2px": 5,
+   "h34 r50% fs17px/800 bgrgb(192, 80, 63) b2px": 4,
+   "h34 r50% fs17px/800 bgrgb(44, 122, 79) b2px": 4,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 4,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2,
+   "h36 r10px fs15px/700 bgrgb(255, 255, 255) b1px": 2,
+   "h34 r50% fs17px/800 bgrgb(255, 255, 255) b2px": 2
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TageKommendeErgebnisse eintragen (1)VergangeneAlle",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 609
+   }
+  ],
+  "selects": [],
+  "kopfH": 258,
+  "titel": "Prüfungen",
+  "seiteH": 1514,
+  "jsFehler": []
+ },
+ "pruefungen@handy": {
+  "kaesten": 6,
+  "karte": 3,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/18px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(192, 80, 63) sh:ja p20px/16px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "40px": 3,
+   "17px": 46,
+   "24px": 1,
+   "14px": 9,
+   "15px": 20,
+   "13px": 8,
+   "22px": 1
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 18,
+   "600": 41,
+   "700": 11,
+   "800": 18
+  },
+  "knopfStile": 11,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h44 r50% fs17px/800 bgrgb(29, 98, 176) b2px": 5,
+   "h44 r50% fs17px/800 bgrgb(192, 80, 63) b2px": 4,
+   "h44 r50% fs17px/800 bgrgb(44, 122, 79) b2px": 4,
+   "h44 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 4,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2,
+   "h44 r10px fs15px/700 bgrgb(255, 255, 255) b1px": 2,
+   "h44 r50% fs17px/800 bgrgb(255, 255, 255) b2px": 2
+  },
+  "luecken": {
+   "22": 3
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TageKommendeErgebnisse eintragen (1)VergangeneAlle",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 143,
+    "top": 942
+   }
+  ],
+  "selects": [],
+  "kopfH": 534,
+  "titel": "Prüfungen",
+  "seiteH": 3170,
+  "jsFehler": []
+ },
+ "fristen@desktop": {
+  "kaesten": 6,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 5,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "40px": 6,
+   "17px": 52,
+   "14px": 35,
+   "15px": 72
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 46,
+   "600": 100,
+   "700": 19
+  },
+  "knopfStile": 4,
+  "knoepfe": 46,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 6,
+   "h36 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 11,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 28
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "HandlungsbedarfLäuft bald abAlle SchülerOhne Vertr",
+    "eintraege": 7,
+    "zeilen": 2,
+    "hoehe": 93,
+    "top": 576
+   }
+  ],
+  "selects": [],
+  "kopfH": 560,
+  "titel": "Fristen",
+  "seiteH": 2886,
+  "jsFehler": []
+ },
+ "fristen@ipad": {
+  "kaesten": 12,
+  "karte": 1,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 5,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r999px b0px rgb(160, 58, 43) sh:- p3px/10px bgrgba(192, 80, 63, 0.12)": 6
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "40px": 6,
+   "17px": 52,
+   "14px": 35,
+   "15px": 72
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 46,
+   "600": 100,
+   "700": 19
+  },
+  "knopfStile": 4,
+  "knoepfe": 46,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 6,
+   "h36 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 11,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 28
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "HandlungsbedarfLäuft bald abAlle SchülerOhne Vertr",
+    "eintraege": 7,
+    "zeilen": 2,
+    "hoehe": 93,
+    "top": 576
+   }
+  ],
+  "selects": [],
+  "kopfH": 560,
+  "titel": "Fristen",
+  "seiteH": 2823,
+  "jsFehler": []
+ },
+ "fristen@handy": {
+  "kaesten": 6,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/18px bgrgb(255, 255, 255)": 5,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "40px": 6,
+   "17px": 39,
+   "14px": 34,
+   "15px": 85
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 59,
+   "600": 87,
+   "700": 18
+  },
+  "knopfStile": 4,
+  "knoepfe": 46,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 6,
+   "h44 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 11,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 28
+  },
+  "luecken": {
+   "22": 4
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "HandlungsbedarfLäuft bald abAlle SchülerOhne Vertr",
+    "eintraege": 7,
+    "zeilen": 4,
+    "hoehe": 192,
+    "top": 1106
+   }
+  ],
+  "selects": [],
+  "kopfH": 1136,
+  "titel": "Fristen",
+  "seiteH": 3838,
+  "jsFehler": []
+ },
+ "zahlungen-preise@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 6,
+   "13px": 1,
+   "15px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 3,
+   "600": 6,
+   "700": 2
+  },
+  "knopfStile": 4,
+  "knoepfe": 7,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Preise & Pakete",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "zahlungen-preise@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 6,
+   "13px": 1,
+   "15px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 3,
+   "600": 6,
+   "700": 2
+  },
+  "knopfStile": 4,
+  "knoepfe": 7,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Preise & Pakete",
+  "seiteH": 858,
+  "jsFehler": []
+ },
+ "zahlungen-preise@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 6,
+   "13px": 1,
+   "15px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 3,
+   "600": 6,
+   "700": 2
+  },
+  "knopfStile": 4,
+  "knoepfe": 7,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 2,
+    "hoehe": 94,
+    "top": 244
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Preise & Pakete",
+  "seiteH": 898,
+  "jsFehler": []
+ },
+ "zahlungen-pakete@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "17px": 7,
+   "13px": 1,
+   "18px": 2,
+   "15px": 9,
+   "14px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 4,
+   "600": 12,
+   "700": 4
+  },
+  "knopfStile": 4,
+  "knoepfe": 11,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   }
+  ],
+  "selects": [],
+  "kopfH": 143,
+  "titel": "Preise & Pakete",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "zahlungen-pakete@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "17px": 7,
+   "13px": 1,
+   "18px": 2,
+   "15px": 9,
+   "14px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 4,
+   "600": 12,
+   "700": 4
+  },
+  "knopfStile": 4,
+  "knoepfe": 11,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   }
+  ],
+  "selects": [],
+  "kopfH": 143,
+  "titel": "Preise & Pakete",
+  "seiteH": 858,
+  "jsFehler": []
+ },
+ "zahlungen-pakete@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "17px": 7,
+   "13px": 1,
+   "18px": 2,
+   "15px": 9,
+   "14px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 4,
+   "600": 12,
+   "700": 4
+  },
+  "knopfStile": 4,
+  "knoepfe": 11,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 2,
+    "hoehe": 94,
+    "top": 230
+   }
+  ],
+  "selects": [],
+  "kopfH": 187,
+  "titel": "Preise & Pakete",
+  "seiteH": 972,
+  "jsFehler": []
+ },
+ "zahlungen-belege@desktop": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 9,
+   "13px": 1,
+   "40px": 3,
+   "15px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 2,
+   "600": 10,
+   "700": 2
+  },
+  "knopfStile": 3,
+  "knoepfe": 5,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Neuer Beleg",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 420
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Belege",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "zahlungen-belege@ipad": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 9,
+   "13px": 1,
+   "40px": 3,
+   "15px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 2,
+   "600": 10,
+   "700": 2
+  },
+  "knopfStile": 3,
+  "knoepfe": 5,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Neuer Beleg",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 420
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Belege",
+  "seiteH": 858,
+  "jsFehler": []
+ },
+ "zahlungen-belege@handy": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/18px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 9,
+   "13px": 1,
+   "40px": 3,
+   "15px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 2,
+   "600": 10,
+   "700": 2
+  },
+  "knopfStile": 3,
+  "knoepfe": 5,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 2,
+    "hoehe": 94,
+    "top": 230
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Neuer Beleg",
+    "eintraege": 2,
+    "zeilen": 2,
+    "hoehe": 98,
+    "top": 784
+   }
+  ],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Belege",
+  "seiteH": 1243,
+  "jsFehler": []
+ },
+ "zahlungen-verkaeufe@desktop": {
+  "kaesten": 6,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 4,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 22,
+   "13px": 1,
+   "40px": 4,
+   "15px": 12,
+   "14px": 14,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 12,
+   "600": 26,
+   "700": 16
+  },
+  "knopfStile": 6,
+  "knoepfe": 13,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 5,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 1
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   }
+  ],
+  "selects": [
+   {
+    "was": "vMonat",
+    "opt": 1,
+    "w": 260
+   },
+   {
+    "was": "vLehrer",
+    "opt": 5,
+    "w": 260
+   },
+   {
+    "was": "vStatus",
+    "opt": 5,
+    "w": 260
+   }
+  ],
+  "kopfH": 383,
+  "titel": "Verkäufe & Provision",
+  "seiteH": 1322,
+  "jsFehler": []
+ },
+ "zahlungen-verkaeufe@ipad": {
+  "kaesten": 6,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 4,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 22,
+   "13px": 1,
+   "40px": 4,
+   "15px": 12,
+   "14px": 14,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 12,
+   "600": 26,
+   "700": 16
+  },
+  "knopfStile": 6,
+  "knoepfe": 13,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 5,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 1
+  },
+  "luecken": {
+   "22": 2
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   }
+  ],
+  "selects": [
+   {
+    "was": "vMonat",
+    "opt": 1,
+    "w": 200
+   },
+   {
+    "was": "vLehrer",
+    "opt": 5,
+    "w": 203
+   },
+   {
+    "was": "vStatus",
+    "opt": 5,
+    "w": 200
+   }
+  ],
+  "kopfH": 551,
+  "titel": "Verkäufe & Provision",
+  "seiteH": 1464,
+  "jsFehler": []
+ },
+ "zahlungen-verkaeufe@handy": {
+  "kaesten": 6,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/18px bgrgb(255, 255, 255)": 4,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 19,
+   "13px": 1,
+   "40px": 4,
+   "15px": 12,
+   "14px": 13,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 9,
+   "600": 26,
+   "700": 15
+  },
+  "knopfStile": 6,
+  "knoepfe": 13,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 5,
+   "h44 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 1
+  },
+  "luecken": {
+   "22": 4
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs zahl-reiter",
+    "was": "Zahlungen",
+    "eintraege": 4,
+    "zeilen": 2,
+    "hoehe": 94,
+    "top": 274
+   }
+  ],
+  "selects": [
+   {
+    "was": "vMonat",
+    "opt": 1,
+    "w": 200
+   },
+   {
+    "was": "vLehrer",
+    "opt": 5,
+    "w": 203
+   },
+   {
+    "was": "vStatus",
+    "opt": 5,
+    "w": 200
+   }
+  ],
+  "kopfH": 1060,
+  "titel": "Verkäufe & Provision",
+  "seiteH": 2204,
+  "jsFehler": []
+ },
+ "fahrcheck@desktop": {
+  "kaesten": 5,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "40px": 3,
+   "17px": 22,
+   "14px": 23,
+   "15px": 15,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 13,
+   "600": 31,
+   "700": 20
+  },
+  "knopfStile": 4,
+  "knoepfe": 10,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 4,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 4
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Abgaben je FahrlehrerAlle Fahrcheck-Stunden",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 380
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Alle FahrlehrerAnton MusterBerta MusterCem MusterD",
+    "eintraege": 27,
+    "zeilen": 2,
+    "hoehe": 98,
+    "top": 435
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer",
+    "opt": 5,
+    "w": 203
+   },
+   {
+    "was": "Zeitraum",
+    "opt": 14,
+    "w": 305
+   },
+   {
+    "was": "Abgabe-Status",
+    "opt": 4,
+    "w": 238
+   }
+  ],
+  "kopfH": 370,
+  "titel": "Fahrcheck",
+  "seiteH": 1541,
+  "jsFehler": []
+ },
+ "fahrcheck@ipad": {
+  "kaesten": 5,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "40px": 3,
+   "17px": 22,
+   "14px": 23,
+   "15px": 15,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 13,
+   "600": 31,
+   "700": 20
+  },
+  "knopfStile": 4,
+  "knoepfe": 10,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 4,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 4
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Abgaben je FahrlehrerAlle Fahrcheck-Stunden",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 379
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Alle FahrlehrerAnton MusterBerta MusterCem MusterD",
+    "eintraege": 27,
+    "zeilen": 2,
+    "hoehe": 98,
+    "top": 435
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer",
+    "opt": 5,
+    "w": 203
+   },
+   {
+    "was": "Zeitraum",
+    "opt": 14,
+    "w": 305
+   },
+   {
+    "was": "Abgabe-Status",
+    "opt": 4,
+    "w": 238
+   }
+  ],
+  "kopfH": 370,
+  "titel": "Fahrcheck",
+  "seiteH": 1527,
+  "jsFehler": []
+ },
+ "fahrcheck@handy": {
+  "kaesten": 5,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/18px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "40px": 3,
+   "17px": 20,
+   "14px": 20,
+   "15px": 15,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 11,
+   "600": 29,
+   "700": 19
+  },
+  "knopfStile": 4,
+  "knoepfe": 10,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 4,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 4
+  },
+  "luecken": {
+   "22": 3
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Abgaben je FahrlehrerAlle Fahrcheck-Stunden",
+    "eintraege": 2,
+    "zeilen": 2,
+    "hoehe": 93,
+    "top": 668
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Alle FahrlehrerAnton MusterBerta MusterCem MusterD",
+    "eintraege": 27,
+    "zeilen": 4,
+    "hoehe": 206,
+    "top": 773
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer",
+    "opt": 5,
+    "w": 203
+   },
+   {
+    "was": "Zeitraum",
+    "opt": 14,
+    "w": 305
+   },
+   {
+    "was": "Abgabe-Status",
+    "opt": 4,
+    "w": 238
+   }
+  ],
+  "kopfH": 763,
+  "titel": "Fahrcheck",
+  "seiteH": 2603,
+  "jsFehler": []
+ },
+ "statistik@desktop": {
+  "kaesten": 8,
+  "karte": 8,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 8
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "15px": 9,
+   "40px": 5,
+   "17px": 160,
+   "24px": 8,
+   "14px": 13
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 143,
+   "600": 21,
+   "700": 31
+  },
+  "knopfStile": 2,
+  "knoepfe": 5,
+  "kSig": {
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "Letzte 12 MonateJahr 2026Jahr 2025 Alle KlassenB (",
+    "eintraege": 22,
+    "zeilen": 2,
+    "hoehe": 44,
+    "top": 181
+   }
+  ],
+  "selects": [
+   {
+    "was": "Zeitraum",
+    "opt": 3,
+    "w": 174
+   },
+   {
+    "was": "Klasse",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Fahrlehrer",
+    "opt": 5,
+    "w": 203
+   }
+  ],
+  "kopfH": 712,
+  "titel": "Statistik",
+  "seiteH": 2365,
+  "jsFehler": []
+ },
+ "statistik@ipad": {
+  "kaesten": 8,
+  "karte": 8,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 8
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "15px": 9,
+   "40px": 5,
+   "17px": 160,
+   "24px": 8,
+   "14px": 13
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 143,
+   "600": 21,
+   "700": 31
+  },
+  "knopfStile": 2,
+  "knoepfe": 5,
+  "kSig": {
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "Letzte 12 MonateJahr 2026Jahr 2025 Alle KlassenB (",
+    "eintraege": 22,
+    "zeilen": 2,
+    "hoehe": 77,
+    "top": 177
+   }
+  ],
+  "selects": [
+   {
+    "was": "Zeitraum",
+    "opt": 3,
+    "w": 174
+   },
+   {
+    "was": "Klasse",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Fahrlehrer",
+    "opt": 5,
+    "w": 203
+   }
+  ],
+  "kopfH": 737,
+  "titel": "Statistik",
+  "seiteH": 2357,
+  "jsFehler": []
+ },
+ "statistik@handy": {
+  "kaesten": 8,
+  "karte": 8,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 8
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "15px": 9,
+   "40px": 5,
+   "17px": 160,
+   "24px": 8,
+   "14px": 13
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 143,
+   "600": 21,
+   "700": 31
+  },
+  "knopfStile": 2,
+  "knoepfe": 5,
+  "kSig": {
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {
+   "18": 3
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "Letzte 12 MonateJahr 2026Jahr 2025 Alle KlassenB (",
+    "eintraege": 22,
+    "zeilen": 4,
+    "hoehe": 185,
+    "top": 274
+   }
+  ],
+  "selects": [
+   {
+    "was": "Zeitraum",
+    "opt": 3,
+    "w": 174
+   },
+   {
+    "was": "Klasse",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Fahrlehrer",
+    "opt": 5,
+    "w": 203
+   }
+  ],
+  "kopfH": 1174,
+  "titel": "Statistik",
+  "seiteH": 3667,
+  "jsFehler": []
+ },
+ "statistik-durchfall@desktop": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 23,
+   "13px": 2,
+   "40px": 3,
+   "24px": 1,
+   "15px": 1,
+   "14px": 2
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 9,
+   "600": 18,
+   "700": 5
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "StatistikDurchfallgründeVerschiebungen",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   },
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "ZeitraumLetzte 12 MonateAlles, was geladen ist Fah",
+    "eintraege": 9,
+    "zeilen": 1,
+    "hoehe": 66,
+    "top": 233
+   }
+  ],
+  "selects": [
+   {
+    "was": "ZeitraumLetzte 12 MonateAlles,",
+    "opt": 2,
+    "w": 206
+   },
+   {
+    "was": "FahrlehrerAlle FahrlehrerAnton",
+    "opt": 5,
+    "w": 203
+   }
+  ],
+  "kopfH": 589,
+  "titel": "Durchfallgründe",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "statistik-durchfall@ipad": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 23,
+   "13px": 2,
+   "40px": 3,
+   "24px": 1,
+   "15px": 1,
+   "14px": 2
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 9,
+   "600": 18,
+   "700": 5
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "StatistikDurchfallgründeVerschiebungen",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   },
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "ZeitraumLetzte 12 MonateAlles, was geladen ist Fah",
+    "eintraege": 9,
+    "zeilen": 1,
+    "hoehe": 66,
+    "top": 233
+   }
+  ],
+  "selects": [
+   {
+    "was": "ZeitraumLetzte 12 MonateAlles,",
+    "opt": 2,
+    "w": 206
+   },
+   {
+    "was": "FahrlehrerAlle FahrlehrerAnton",
+    "opt": 5,
+    "w": 203
+   }
+  ],
+  "kopfH": 589,
+  "titel": "Durchfallgründe",
+  "seiteH": 865,
+  "jsFehler": []
+ },
+ "statistik-durchfall@handy": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p10px/8px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "17px": 20,
+   "13px": 5,
+   "24px": 4,
+   "15px": 1,
+   "14px": 2
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 9,
+   "600": 18,
+   "700": 5
+  },
+  "knopfStile": 3,
+  "knoepfe": 4,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "StatistikDurchfallgründeVerschiebungen",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 230
+   },
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "ZeitraumLetzte 12 MonateAlles, was geladen ist Fah",
+    "eintraege": 9,
+    "zeilen": 2,
+    "hoehe": 141,
+    "top": 286
+   }
+  ],
+  "selects": [
+   {
+    "was": "ZeitraumLetzte 12 MonateAlles,",
+    "opt": 2,
+    "w": 380
+   },
+   {
+    "was": "FahrlehrerAlle FahrlehrerAnton",
+    "opt": 5,
+    "w": 380
+   }
+  ],
+  "kopfH": 757,
+  "titel": "Durchfallgründe",
+  "seiteH": 1070,
+  "jsFehler": []
+ },
+ "statistik-verschiebungen@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 27,
+   "24px": 1,
+   "15px": 1,
+   "14px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 18,
+   "600": 6,
+   "700": 9
+  },
+  "knopfStile": 2,
+  "knoepfe": 3,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "StatistikDurchfallgründeVerschiebungen",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 178
+   }
+  ],
+  "selects": [],
+  "kopfH": 164,
+  "titel": "Verschiebungen",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "statistik-verschiebungen@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 27,
+   "24px": 1,
+   "15px": 1,
+   "14px": 4
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 18,
+   "600": 6,
+   "700": 9
+  },
+  "knopfStile": 2,
+  "knoepfe": 3,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "StatistikDurchfallgründeVerschiebungen",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 177
+   }
+  ],
+  "selects": [],
+  "kopfH": 186,
+  "titel": "Verschiebungen",
+  "seiteH": 858,
+  "jsFehler": []
+ },
+ "statistik-verschiebungen@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 27,
+   "24px": 1,
+   "15px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 18,
+   "600": 6,
+   "700": 5
+  },
+  "knopfStile": 2,
+  "knoepfe": 3,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 2,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "StatistikDurchfallgründeVerschiebungen",
+    "eintraege": 3,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 230
+   }
+  ],
+  "selects": [],
+  "kopfH": 203,
+  "titel": "Verschiebungen",
+  "seiteH": 1095,
+  "jsFehler": []
+ },
+ "team@desktop": {
+  "kaesten": 3,
+  "karte": 3,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 3
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "24px": 3,
+   "17px": 35,
+   "14px": 28,
+   "15px": 39
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 31,
+   "600": 49,
+   "700": 25
+  },
+  "knopfStile": 4,
+  "knoepfe": 37,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h26 r0px fs17px/400 bgrgba(0, 0, 0, 0) b0px": 4,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 30,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {
+   "22": 2
+  },
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Fahrlehrer & Büro",
+  "seiteH": 2351,
+  "jsFehler": []
+ },
+ "team@ipad": {
+  "kaesten": 3,
+  "karte": 3,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 3
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "24px": 3,
+   "17px": 35,
+   "14px": 28,
+   "15px": 39
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 31,
+   "600": 49,
+   "700": 25
+  },
+  "knopfStile": 4,
+  "knoepfe": 37,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h26 r0px fs17px/400 bgrgba(0, 0, 0, 0) b0px": 4,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 30,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {
+   "22": 2
+  },
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Fahrlehrer & Büro",
+  "seiteH": 2301,
+  "jsFehler": []
+ },
+ "team@handy": {
+  "kaesten": 3,
+  "karte": 3,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 3
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "24px": 3,
+   "17px": 35,
+   "14px": 28,
+   "15px": 39
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 31,
+   "600": 49,
+   "700": 25
+  },
+  "knopfStile": 5,
+  "knoepfe": 37,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h51 r0px fs17px/400 bgrgba(0, 0, 0, 0) b0px": 3,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 30,
+   "h77 r0px fs17px/400 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {
+   "22": 2
+  },
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 118,
+  "titel": "Fahrlehrer & Büro",
+  "seiteH": 2889,
+  "jsFehler": []
+ },
+ "fahrzeuge@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "24px": 1,
+   "17px": 13,
+   "14px": 4,
+   "17.85px": 4,
+   "15px": 20
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 12,
+   "600": 17,
+   "700": 13
+  },
+  "knopfStile": 2,
+  "knoepfe": 17,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 16
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Fahrzeuge",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "fahrzeuge@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "24px": 1,
+   "17px": 13,
+   "14px": 4,
+   "17.85px": 4,
+   "15px": 20
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 12,
+   "600": 17,
+   "700": 13
+  },
+  "knopfStile": 2,
+  "knoepfe": 17,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 16
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Fahrzeuge",
+  "seiteH": 858,
+  "jsFehler": []
+ },
+ "fahrzeuge@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "24px": 1,
+   "17px": 13,
+   "14px": 4,
+   "17.85px": 4,
+   "15px": 20
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 12,
+   "600": 17,
+   "700": 13
+  },
+  "knopfStile": 2,
+  "knoepfe": 17,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 16
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 77,
+  "titel": "Fahrzeuge",
+  "seiteH": 963,
+  "jsFehler": []
+ },
+ "strecken@desktop": {
+  "kaesten": 7,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:- p0px/0px bgrgb(255, 255, 255)": 6
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "24px": 1,
+   "15px": 13,
+   "13px": 69,
+   "12px": 13,
+   "17px": 39,
+   "11px": 27
+  },
+  "gewichte": 5,
+  "fw": {
+   "400": 38,
+   "600": 12,
+   "700": 69,
+   "800": 33,
+   "900": 10
+  },
+  "knopfStile": 6,
+  "knoepfe": 28,
+  "kSig": {
+   "h44 r999px fs13px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs13px/700 bgrgb(255, 255, 255) b1px": 9,
+   "h93 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 6,
+   "h80 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 5
+  },
+  "luecken": {
+   "8": 5
+  },
+  "raster": true,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Strecken",
+  "seiteH": 1175,
+  "jsFehler": []
+ },
+ "strecken@ipad": {
+  "kaesten": 7,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:- p0px/0px bgrgb(255, 255, 255)": 6
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "24px": 1,
+   "15px": 13,
+   "13px": 69,
+   "12px": 13,
+   "17px": 39,
+   "11px": 27
+  },
+  "gewichte": 5,
+  "fw": {
+   "400": 38,
+   "600": 12,
+   "700": 69,
+   "800": 33,
+   "900": 10
+  },
+  "knopfStile": 6,
+  "knoepfe": 28,
+  "kSig": {
+   "h44 r999px fs13px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs13px/700 bgrgb(255, 255, 255) b1px": 9,
+   "h93 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 5,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 6,
+   "h80 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {
+   "8": 5
+  },
+  "raster": true,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Strecken",
+  "seiteH": 1214,
+  "jsFehler": []
+ },
+ "strecken@handy": {
+  "kaesten": 7,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:- p0px/0px bgrgb(255, 255, 255)": 6
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "24px": 1,
+   "15px": 7,
+   "13px": 63,
+   "11px": 27,
+   "17px": 33
+  },
+  "gewichte": 5,
+  "fw": {
+   "400": 38,
+   "600": 6,
+   "700": 44,
+   "800": 33,
+   "900": 10
+  },
+  "knopfStile": 5,
+  "knoepfe": 22,
+  "kSig": {
+   "h44 r999px fs13px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs13px/700 bgrgb(255, 255, 255) b1px": 9,
+   "h93 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 5,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 6,
+   "h80 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 1
+  },
+  "luecken": {
+   "8": 5
+  },
+  "raster": true,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Strecken",
+  "seiteH": 1390,
+  "jsFehler": []
+ },
+ "neuigkeiten@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 327,
+   "13px": 90,
+   "12px": 91,
+   "16px": 90
+  },
+  "gewichte": 2,
+  "fw": {
+   "400": 417,
+   "700": 181
+  },
+  "knopfStile": 0,
+  "knoepfe": 0,
+  "kSig": {},
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 70,
+  "titel": "Neuigkeiten",
+  "seiteH": 18703,
+  "jsFehler": []
+ },
+ "neuigkeiten@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 327,
+   "13px": 90,
+   "12px": 91,
+   "16px": 90
+  },
+  "gewichte": 2,
+  "fw": {
+   "400": 417,
+   "700": 181
+  },
+  "knopfStile": 0,
+  "knoepfe": 0,
+  "kSig": {},
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 70,
+  "titel": "Neuigkeiten",
+  "seiteH": 20681,
+  "jsFehler": []
+ },
+ "neuigkeiten@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 327,
+   "13px": 90,
+   "12px": 91,
+   "16px": 90
+  },
+  "gewichte": 2,
+  "fw": {
+   "400": 417,
+   "700": 181
+  },
+  "knopfStile": 0,
+  "knoepfe": 0,
+  "kSig": {},
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 89,
+  "titel": "Neuigkeiten",
+  "seiteH": 37451,
+  "jsFehler": []
+ },
+ "einstellungen@desktop": {
+  "kaesten": 2,
+  "karte": 0,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r10px b1px rgba(0, 0, 0, 0) sh:- p0px/0px bgrgba(0, 0, 0, 0)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 15,
+   "18px": 2,
+   "24px": 1,
+   "15px": 2
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 4,
+   "500": 14,
+   "700": 2
+  },
+  "knopfStile": 0,
+  "knoepfe": 0,
+  "kSig": {},
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Einstellungen",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "einstellungen@ipad": {
+  "kaesten": 2,
+  "karte": 0,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r10px b1px rgba(0, 0, 0, 0) sh:- p0px/0px bgrgba(0, 0, 0, 0)": 1
+  },
+  "schriftgroessen": 4,
+  "fs": {
+   "17px": 15,
+   "18px": 2,
+   "24px": 1,
+   "15px": 2
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 4,
+   "500": 14,
+   "700": 2
+  },
+  "knopfStile": 0,
+  "knoepfe": 0,
+  "kSig": {},
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Einstellungen",
+  "seiteH": 899,
+  "jsFehler": []
+ },
+ "einstellungen@handy": {
+  "kaesten": 1,
+  "karte": 0,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:- p0px/0px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 1,
+  "fs": {
+   "17px": 13
+  },
+  "gewichte": 1,
+  "fw": {
+   "500": 13
+  },
+  "knopfStile": 0,
+  "knoepfe": 0,
+  "kSig": {},
+  "luecken": {},
+  "raster": true,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Einstellungen",
+  "seiteH": 1000,
+  "jsFehler": []
+ },
+ "backups@desktop": {
+  "kaesten": 2,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r10px b0px rgb(122, 84, 16) sh:- p8px/12px bgrgba(207, 154, 62, 0.16)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "24px": 1,
+   "17px": 2,
+   "15px": 2
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 3,
+   "600": 1,
+   "700": 1
+  },
+  "knopfStile": 1,
+  "knoepfe": 1,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Backups",
+  "seiteH": 938,
+  "jsFehler": []
+ },
+ "backups@ipad": {
+  "kaesten": 2,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r10px b0px rgb(122, 84, 16) sh:- p8px/12px bgrgba(207, 154, 62, 0.16)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "24px": 1,
+   "17px": 2,
+   "15px": 2
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 3,
+   "600": 1,
+   "700": 1
+  },
+  "knopfStile": 1,
+  "knoepfe": 1,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Backups",
+  "seiteH": 858,
+  "jsFehler": []
+ },
+ "backups@handy": {
+  "kaesten": 2,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1,
+   "r10px b0px rgb(122, 84, 16) sh:- p8px/12px bgrgba(207, 154, 62, 0.16)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "24px": 1,
+   "17px": 2,
+   "15px": 2
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 3,
+   "600": 1,
+   "700": 1
+  },
+  "knopfStile": 1,
+  "knoepfe": 1,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": null,
+  "titel": "Backups",
+  "seiteH": 898,
+  "jsFehler": []
+ },
+ "kalender-tag-viel@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 47,
+   "24px": 1,
+   "15px": 5,
+   "13px": 43,
+   "14px": 16,
+   "12px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 41,
+   "600": 57,
+   "700": 32
+  },
+  "knopfStile": 10,
+  "knoepfe": 54,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 17,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 10,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 3,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 3
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 208
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 264
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 18,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 322
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 417
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 236,
+    "top": 512
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 148,
+    "top": 562
+   }
+  ],
+  "selects": [],
+  "kopfH": 619,
+  "titel": "Kalender",
+  "seiteH": 1919,
+  "jsFehler": []
+ },
+ "kalender-tag-viel@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 47,
+   "24px": 1,
+   "15px": 5,
+   "13px": 43,
+   "14px": 16,
+   "12px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 41,
+   "600": 57,
+   "700": 32
+  },
+  "knopfStile": 10,
+  "knoepfe": 54,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 17,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 10,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 3,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 3
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 260
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 18,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 318
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 413
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 288,
+    "top": 508
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 4,
+    "hoehe": 200,
+    "top": 558
+   }
+  ],
+  "selects": [],
+  "kopfH": 671,
+  "titel": "Kalender",
+  "seiteH": 1957,
+  "jsFehler": []
+ },
+ "kalender-tag-viel@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 38,
+   "24px": 1,
+   "15px": 5,
+   "13px": 43,
+   "14px": 25,
+   "12px": 18
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 41,
+   "600": 57,
+   "700": 32
+  },
+  "knopfStile": 10,
+  "knoepfe": 54,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 17,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 10,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 3,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 3
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 347
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 152,
+    "top": 443
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 18,
+    "zeilen": 7,
+    "hoehe": 277,
+    "top": 609
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 7,
+    "hoehe": 277,
+    "top": 894
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 570,
+    "top": 1179
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 9,
+    "hoehe": 460,
+    "top": 1229
+   }
+  ],
+  "selects": [],
+  "kopfH": 1521,
+  "titel": "Kalender",
+  "seiteH": 2939,
+  "jsFehler": []
+ },
+ "kalender-woche-viel@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 37,
+   "24px": 1,
+   "15px": 4,
+   "13px": 53,
+   "14px": 28,
+   "12px": 30
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 51,
+   "600": 61,
+   "700": 41
+  },
+  "knopfStile": 10,
+  "knoepfe": 57,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 23,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 4,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 208
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 264
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Fahrlehrer Anton MusterBerta MusterCem MusterDario",
+    "eintraege": 10,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 322
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 380
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 236,
+    "top": 475
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 148,
+    "top": 525
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer der Woche",
+    "opt": 9,
+    "w": 208
+   }
+  ],
+  "kopfH": 582,
+  "titel": "Kalender",
+  "seiteH": 1882,
+  "jsFehler": []
+ },
+ "kalender-woche-viel@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 37,
+   "24px": 1,
+   "15px": 4,
+   "13px": 53,
+   "14px": 28,
+   "12px": 30
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 51,
+   "600": 61,
+   "700": 41
+  },
+  "knopfStile": 10,
+  "knoepfe": 57,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 23,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 4,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 1
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 260
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Fahrlehrer Anton MusterBerta MusterCem MusterDario",
+    "eintraege": 10,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 318
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 376
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 288,
+    "top": 471
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 4,
+    "hoehe": 200,
+    "top": 521
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer der Woche",
+    "opt": 9,
+    "w": 208
+   }
+  ],
+  "kopfH": 634,
+  "titel": "Kalender",
+  "seiteH": 1920,
+  "jsFehler": []
+ },
+ "kalender-woche-viel@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 30,
+   "24px": 1,
+   "15px": 4,
+   "13px": 53,
+   "14px": 35,
+   "12px": 30
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 51,
+   "600": 61,
+   "700": 41
+  },
+  "knopfStile": 10,
+  "knoepfe": 57,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 8,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 23,
+   "h50 r8px fs14px/400 bgcolor(srgb 0.90651 0.90651 0.912784) b0px": 4,
+   "h102 r8px fs14px/400 bgcolor(srgb 0.896471 0.918431 0.945412) b0px": 1
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 347
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 152,
+    "top": 443
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Fahrlehrer Anton MusterBerta MusterCem MusterDario",
+    "eintraege": 10,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 609
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 7,
+    "hoehe": 277,
+    "top": 667
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 570,
+    "top": 952
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 9,
+    "hoehe": 460,
+    "top": 1002
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer der Woche",
+    "opt": 9,
+    "w": 208
+   }
+  ],
+  "kopfH": 1294,
+  "titel": "Kalender",
+  "seiteH": 2712,
+  "jsFehler": []
+ },
+ "kalender-monat-viel@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 38,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "14px": 33,
+   "18px": 35
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 28,
+   "600": 41,
+   "700": 47
+  },
+  "knopfStile": 9,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 17,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h92 r12px fs17px/400 bgcolor(srgb 0.948471 0.948471 0.949882) b1px": 13,
+   "h92 r12px fs17px/400 bgrgb(255, 255, 255) b1px": 22
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 208
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 264
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 18,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 322
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 417
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 236,
+    "top": 512
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 148,
+    "top": 562
+   }
+  ],
+  "selects": [],
+  "kopfH": 581,
+  "titel": "Kalender",
+  "seiteH": 1437,
+  "jsFehler": []
+ },
+ "kalender-monat-viel@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 38,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "14px": 33,
+   "18px": 35
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 28,
+   "600": 41,
+   "700": 47
+  },
+  "knopfStile": 9,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 17,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h92 r12px fs17px/400 bgcolor(srgb 0.948471 0.948471 0.949882) b1px": 13,
+   "h92 r12px fs17px/400 bgrgb(255, 255, 255) b1px": 22
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 260
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 18,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 318
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 3,
+    "hoehe": 87,
+    "top": 413
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 288,
+    "top": 508
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 4,
+    "hoehe": 200,
+    "top": 558
+   }
+  ],
+  "selects": [],
+  "kopfH": 633,
+  "titel": "Kalender",
+  "seiteH": 1475,
+  "jsFehler": []
+ },
+ "kalender-monat-viel@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 6,
+  "fs": {
+   "17px": 38,
+   "24px": 1,
+   "15px": 5,
+   "13px": 4,
+   "14px": 33,
+   "18px": 35
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 28,
+   "600": 41,
+   "700": 47
+  },
+  "knopfStile": 10,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 3,
+   "h40 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 17,
+   "h44 r0px fs15px/700 bgrgba(0, 0, 0, 0) b0px": 1,
+   "h44 r999px fs17px/600 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgb(241, 241, 244) b1px": 12,
+   "h116 r12px fs17px/400 bgcolor(srgb 0.948471 0.948471 0.949882) b1px": 13,
+   "h116 r12px fs17px/400 bgrgb(255, 255, 255) b1px": 1,
+   "h92 r12px fs17px/400 bgrgb(255, 255, 255) b1px": 21
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TagWocheMonatJahr",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 347
+   },
+   {
+    "cls": "filterzeile",
+    "was": "← Heute → Zu Datum springen",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 152,
+    "top": 443
+   },
+   {
+    "cls": "chips k-lehrer-chips",
+    "was": "Fahrlehrer zeigen",
+    "eintraege": 18,
+    "zeilen": 7,
+    "hoehe": 277,
+    "top": 609
+   },
+   {
+    "cls": "chips k-auto-chips",
+    "was": "Autos zeigen",
+    "eintraege": 16,
+    "zeilen": 7,
+    "hoehe": 277,
+    "top": 894
+   },
+   {
+    "cls": "k-art-filter",
+    "was": "Terminarten: alle",
+    "eintraege": 26,
+    "zeilen": 3,
+    "hoehe": 570,
+    "top": 1179
+   },
+   {
+    "cls": "chips",
+    "was": "Terminarten zeigen",
+    "eintraege": 26,
+    "zeilen": 9,
+    "hoehe": 460,
+    "top": 1229
+   }
+  ],
+  "selects": [],
+  "kopfH": 1438,
+  "titel": "Kalender",
+  "seiteH": 2483,
+  "jsFehler": []
+ },
+ "schueler-viel@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 69,
+   "15px": 157,
+   "14px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 131,
+   "600": 108,
+   "700": 27
+  },
+  "knopfStile": 5,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 66,
+   "h36 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Aktiv (22)Warteliste (0)Archiv (2)Alle",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 205
+   }
+  ],
+  "selects": [
+   {
+    "was": "Klasse filtern",
+    "opt": 11,
+    "w": 260
+   },
+   {
+    "was": "Notizen filtern",
+    "opt": 4,
+    "w": 271
+   },
+   {
+    "was": "Fahrlehrer filtern",
+    "opt": 11,
+    "w": 260
+   }
+  ],
+  "kopfH": 289,
+  "titel": "Schüler",
+  "seiteH": 3392,
+  "jsFehler": []
+ },
+ "schueler-viel@ipad": {
+  "kaesten": 4,
+  "karte": 1,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r999px b0px rgb(122, 84, 16) sh:- p3px/10px bgrgba(207, 154, 62, 0.16)": 2,
+   "r999px b0px rgb(160, 58, 43) sh:- p3px/10px bgrgba(192, 80, 63, 0.12)": 1
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 69,
+   "15px": 157,
+   "14px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 131,
+   "600": 108,
+   "700": 27
+  },
+  "knopfStile": 5,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 66,
+   "h36 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Aktiv (22)Warteliste (0)Archiv (2)Alle",
+    "eintraege": 4,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 204
+   }
+  ],
+  "selects": [
+   {
+    "was": "Klasse filtern",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Notizen filtern",
+    "opt": 4,
+    "w": 271
+   },
+   {
+    "was": "Fahrlehrer filtern",
+    "opt": 11,
+    "w": 203
+   }
+  ],
+  "kopfH": 289,
+  "titel": "Schüler",
+  "seiteH": 3844,
+  "jsFehler": []
+ },
+ "schueler-viel@handy": {
+  "kaesten": 3,
+  "karte": 1,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1,
+   "r999px b0px rgb(160, 58, 43) sh:- p3px/10px bgrgba(192, 80, 63, 0.12)": 2
+  },
+  "schriftgroessen": 3,
+  "fs": {
+   "17px": 69,
+   "15px": 157,
+   "14px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 131,
+   "600": 108,
+   "700": 27
+  },
+  "knopfStile": 5,
+  "knoepfe": 73,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 3,
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 66,
+   "h50 r10px fs15px/600 bgrgba(0, 0, 0, 0) b1px": 2
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Aktiv (22)Warteliste (0)Archiv (2)Alle",
+    "eintraege": 4,
+    "zeilen": 2,
+    "hoehe": 93,
+    "top": 251
+   }
+  ],
+  "selects": [
+   {
+    "was": "Klasse filtern",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Notizen filtern",
+    "opt": 4,
+    "w": 271
+   },
+   {
+    "was": "Fahrlehrer filtern",
+    "opt": 11,
+    "w": 203
+   }
+  ],
+  "kopfH": 441,
+  "titel": "Schüler",
+  "seiteH": 4557,
+  "jsFehler": []
+ },
+ "pruefungen-viel@desktop": {
+  "kaesten": 6,
+  "karte": 3,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(192, 80, 63) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "40px": 3,
+   "17px": 46,
+   "24px": 1,
+   "14px": 14,
+   "15px": 20,
+   "13px": 8,
+   "22px": 1
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 18,
+   "600": 41,
+   "700": 16,
+   "800": 18
+  },
+  "knopfStile": 11,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h34 r50% fs17px/800 bgrgb(29, 98, 176) b2px": 5,
+   "h34 r50% fs17px/800 bgrgb(192, 80, 63) b2px": 4,
+   "h34 r50% fs17px/800 bgrgb(44, 122, 79) b2px": 4,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 4,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2,
+   "h36 r10px fs15px/700 bgrgb(255, 255, 255) b1px": 2,
+   "h34 r50% fs17px/800 bgrgb(255, 255, 255) b2px": 2
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TageKommendeErgebnisse eintragen (1)VergangeneAlle",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 588
+   }
+  ],
+  "selects": [],
+  "kopfH": 233,
+  "titel": "Prüfungen",
+  "seiteH": 1390,
+  "jsFehler": []
+ },
+ "pruefungen-viel@ipad": {
+  "kaesten": 6,
+  "karte": 3,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(192, 80, 63) sh:ja p26px/28px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "40px": 3,
+   "17px": 46,
+   "24px": 1,
+   "14px": 14,
+   "15px": 20,
+   "13px": 8,
+   "22px": 1
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 18,
+   "600": 41,
+   "700": 16,
+   "800": 18
+  },
+  "knopfStile": 11,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h34 r50% fs17px/800 bgrgb(29, 98, 176) b2px": 5,
+   "h34 r50% fs17px/800 bgrgb(192, 80, 63) b2px": 4,
+   "h34 r50% fs17px/800 bgrgb(44, 122, 79) b2px": 4,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 4,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2,
+   "h36 r10px fs15px/700 bgrgb(255, 255, 255) b1px": 2,
+   "h34 r50% fs17px/800 bgrgb(255, 255, 255) b2px": 2
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TageKommendeErgebnisse eintragen (1)VergangeneAlle",
+    "eintraege": 5,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 609
+   }
+  ],
+  "selects": [],
+  "kopfH": 258,
+  "titel": "Prüfungen",
+  "seiteH": 1514,
+  "jsFehler": []
+ },
+ "pruefungen-viel@handy": {
+  "kaesten": 6,
+  "karte": 3,
+  "kachelStile": 3,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/18px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(192, 80, 63) sh:ja p20px/16px bgrgb(255, 255, 255)": 1,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 7,
+  "fs": {
+   "40px": 3,
+   "17px": 46,
+   "24px": 1,
+   "14px": 9,
+   "15px": 20,
+   "13px": 8,
+   "22px": 1
+  },
+  "gewichte": 4,
+  "fw": {
+   "400": 18,
+   "600": 41,
+   "700": 11,
+   "800": 18
+  },
+  "knopfStile": 11,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 2,
+   "h44 r50% fs17px/800 bgrgb(29, 98, 176) b2px": 5,
+   "h44 r50% fs17px/800 bgrgb(192, 80, 63) b2px": 4,
+   "h44 r50% fs17px/800 bgrgb(44, 122, 79) b2px": 4,
+   "h44 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 6,
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 4,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2,
+   "h44 r10px fs15px/700 bgrgb(255, 255, 255) b1px": 2,
+   "h44 r50% fs17px/800 bgrgb(255, 255, 255) b2px": 2
+  },
+  "luecken": {
+   "22": 3
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "TageKommendeErgebnisse eintragen (1)VergangeneAlle",
+    "eintraege": 5,
+    "zeilen": 3,
+    "hoehe": 143,
+    "top": 942
+   }
+  ],
+  "selects": [],
+  "kopfH": 534,
+  "titel": "Prüfungen",
+  "seiteH": 3170,
+  "jsFehler": []
+ },
+ "fahrcheck-viel@desktop": {
+  "kaesten": 5,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "40px": 3,
+   "17px": 42,
+   "14px": 23,
+   "15px": 20,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 23,
+   "600": 36,
+   "700": 30
+  },
+  "knopfStile": 4,
+  "knoepfe": 15,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 4,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 9
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Abgaben je FahrlehrerAlle Fahrcheck-Stunden",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 380
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Alle FahrlehrerAnton MusterBerta MusterCem MusterD",
+    "eintraege": 32,
+    "zeilen": 2,
+    "hoehe": 98,
+    "top": 435
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer",
+    "opt": 10,
+    "w": 203
+   },
+   {
+    "was": "Zeitraum",
+    "opt": 14,
+    "w": 305
+   },
+   {
+    "was": "Abgabe-Status",
+    "opt": 4,
+    "w": 238
+   }
+  ],
+  "kopfH": 370,
+  "titel": "Fahrcheck",
+  "seiteH": 1846,
+  "jsFehler": []
+ },
+ "fahrcheck-viel@ipad": {
+  "kaesten": 5,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p24px/26px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "40px": 3,
+   "17px": 42,
+   "14px": 23,
+   "15px": 20,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 23,
+   "600": 36,
+   "700": 30
+  },
+  "knopfStile": 4,
+  "knoepfe": 15,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 4,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 9
+  },
+  "luecken": {
+   "22": 1
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Abgaben je FahrlehrerAlle Fahrcheck-Stunden",
+    "eintraege": 2,
+    "zeilen": 1,
+    "hoehe": 44,
+    "top": 379
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Alle FahrlehrerAnton MusterBerta MusterCem MusterD",
+    "eintraege": 32,
+    "zeilen": 2,
+    "hoehe": 98,
+    "top": 435
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer",
+    "opt": 10,
+    "w": 203
+   },
+   {
+    "was": "Zeitraum",
+    "opt": 14,
+    "w": 305
+   },
+   {
+    "was": "Abgabe-Status",
+    "opt": 4,
+    "w": 238
+   }
+  ],
+  "kopfH": 370,
+  "titel": "Fahrcheck",
+  "seiteH": 1812,
+  "jsFehler": []
+ },
+ "fahrcheck-viel@handy": {
+  "kaesten": 5,
+  "karte": 2,
+  "kachelStile": 2,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/18px bgrgb(255, 255, 255)": 3,
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 2
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "40px": 3,
+   "17px": 35,
+   "14px": 20,
+   "15px": 20,
+   "24px": 1
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 16,
+   "600": 34,
+   "700": 29
+  },
+  "knopfStile": 4,
+  "knoepfe": 15,
+  "kSig": {
+   "h44 r999px fs17px/700 bgrgb(36, 36, 42) b1px": 1,
+   "h44 r999px fs17px/600 bgrgba(0, 0, 0, 0) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(47, 107, 71) b1px": 4,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 9
+  },
+  "luecken": {
+   "22": 3
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "tabs",
+    "was": "Abgaben je FahrlehrerAlle Fahrcheck-Stunden",
+    "eintraege": 2,
+    "zeilen": 2,
+    "hoehe": 93,
+    "top": 668
+   },
+   {
+    "cls": "filterzeile",
+    "was": "Alle FahrlehrerAnton MusterBerta MusterCem MusterD",
+    "eintraege": 32,
+    "zeilen": 4,
+    "hoehe": 206,
+    "top": 773
+   }
+  ],
+  "selects": [
+   {
+    "was": "Fahrlehrer",
+    "opt": 10,
+    "w": 203
+   },
+   {
+    "was": "Zeitraum",
+    "opt": 14,
+    "w": 305
+   },
+   {
+    "was": "Abgabe-Status",
+    "opt": 4,
+    "w": 238
+   }
+  ],
+  "kopfH": 763,
+  "titel": "Fahrcheck",
+  "seiteH": 2928,
+  "jsFehler": []
+ },
+ "statistik-viel@desktop": {
+  "kaesten": 8,
+  "karte": 8,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 8
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "15px": 9,
+   "40px": 5,
+   "17px": 170,
+   "24px": 8,
+   "14px": 13
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 143,
+   "600": 31,
+   "700": 31
+  },
+  "knopfStile": 2,
+  "knoepfe": 5,
+  "kSig": {
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "Letzte 12 MonateJahr 2026Jahr 2025 Alle KlassenB (",
+    "eintraege": 27,
+    "zeilen": 2,
+    "hoehe": 44,
+    "top": 181
+   }
+  ],
+  "selects": [
+   {
+    "was": "Zeitraum",
+    "opt": 3,
+    "w": 174
+   },
+   {
+    "was": "Klasse",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Fahrlehrer",
+    "opt": 10,
+    "w": 203
+   }
+  ],
+  "kopfH": 712,
+  "titel": "Statistik",
+  "seiteH": 2422,
+  "jsFehler": []
+ },
+ "statistik-viel@ipad": {
+  "kaesten": 8,
+  "karte": 8,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 8
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "15px": 9,
+   "40px": 5,
+   "17px": 170,
+   "24px": 8,
+   "14px": 13
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 143,
+   "600": 31,
+   "700": 31
+  },
+  "knopfStile": 2,
+  "knoepfe": 5,
+  "kSig": {
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {},
+  "raster": true,
+  "filter": [
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "Letzte 12 MonateJahr 2026Jahr 2025 Alle KlassenB (",
+    "eintraege": 27,
+    "zeilen": 2,
+    "hoehe": 77,
+    "top": 177
+   }
+  ],
+  "selects": [
+   {
+    "was": "Zeitraum",
+    "opt": 3,
+    "w": 174
+   },
+   {
+    "was": "Klasse",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Fahrlehrer",
+    "opt": 10,
+    "w": 203
+   }
+  ],
+  "kopfH": 737,
+  "titel": "Statistik",
+  "seiteH": 2424,
+  "jsFehler": []
+ },
+ "statistik-viel@handy": {
+  "kaesten": 8,
+  "karte": 8,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 8
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "15px": 9,
+   "40px": 5,
+   "17px": 170,
+   "24px": 8,
+   "14px": 13
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 143,
+   "600": 31,
+   "700": 31
+  },
+  "knopfStile": 2,
+  "knoepfe": 5,
+  "kSig": {
+   "h26 r0px fs17px/700 bgrgba(0, 0, 0, 0) b0px": 3,
+   "h44 r10px fs17px/600 bgrgb(255, 255, 255) b1px": 2
+  },
+  "luecken": {
+   "18": 3
+  },
+  "raster": true,
+  "filter": [
+   {
+    "cls": "filterzeile nicht-drucken",
+    "was": "Letzte 12 MonateJahr 2026Jahr 2025 Alle KlassenB (",
+    "eintraege": 27,
+    "zeilen": 4,
+    "hoehe": 185,
+    "top": 274
+   }
+  ],
+  "selects": [
+   {
+    "was": "Zeitraum",
+    "opt": 3,
+    "w": 174
+   },
+   {
+    "was": "Klasse",
+    "opt": 11,
+    "w": 224
+   },
+   {
+    "was": "Fahrlehrer",
+    "opt": 10,
+    "w": 203
+   }
+  ],
+  "kopfH": 1174,
+  "titel": "Statistik",
+  "seiteH": 3845,
+  "jsFehler": []
+ },
+ "fahrzeuge-viel@desktop": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "24px": 1,
+   "17px": 25,
+   "14px": 4,
+   "17.85px": 8,
+   "15px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 24,
+   "600": 33,
+   "700": 21
+  },
+  "knopfStile": 2,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 32
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Fahrzeuge",
+  "seiteH": 1358,
+  "jsFehler": []
+ },
+ "fahrzeuge-viel@ipad": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p26px/28px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "24px": 1,
+   "17px": 25,
+   "14px": 4,
+   "17.85px": 8,
+   "15px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 24,
+   "600": 33,
+   "700": 21
+  },
+  "knopfStile": 2,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h36 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 32
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 83,
+  "titel": "Fahrzeuge",
+  "seiteH": 1315,
+  "jsFehler": []
+ },
+ "fahrzeuge-viel@handy": {
+  "kaesten": 1,
+  "karte": 1,
+  "kachelStile": 1,
+  "kStile": {
+   "r14px b1px rgb(205, 205, 213) sh:ja p20px/16px bgrgb(255, 255, 255)": 1
+  },
+  "schriftgroessen": 5,
+  "fs": {
+   "24px": 1,
+   "17px": 25,
+   "14px": 4,
+   "17.85px": 8,
+   "15px": 40
+  },
+  "gewichte": 3,
+  "fw": {
+   "400": 24,
+   "600": 33,
+   "700": 21
+  },
+  "knopfStile": 2,
+  "knoepfe": 33,
+  "kSig": {
+   "h44 r10px fs17px/600 bgrgb(47, 107, 71) b1px": 1,
+   "h44 r10px fs15px/600 bgrgb(255, 255, 255) b1px": 32
+  },
+  "luecken": {},
+  "raster": false,
+  "filter": [],
+  "selects": [],
+  "kopfH": 77,
+  "titel": "Fahrzeuge",
+  "seiteH": 1452,
+  "jsFehler": []
+ }
+}
