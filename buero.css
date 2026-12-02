@@ -16,6 +16,11 @@
   --pill-gelb:#7a5410; --pill-gruen:#24693f; --pill-rot:#a03a2b; /* Pill-Text hell: Kontrast ≥ 4,5:1 */
   --schatten:0 1px 2px rgba(30,30,45,.05);
   --r:14px; --r-klein:10px;
+  /* W42: feste Design-Werte (Ordnung im Büro). Neue Bausteine benutzen nur diese; der Rest von buero.css folgt in Schritt 2. */
+  --a1:4px; --a2:8px; --a3:12px; --a4:16px; --a5:24px; --a6:32px;   /* Abstände */
+  --r-feld:10px; --r-karte:14px; --r-marke:999px;                   /* Rundungen: Feld/Knopf, Karte, Marke */
+  --schatten-auf:0 8px 28px rgba(30,30,45,.16);                     /* zweiter Schatten: Aufklappfelder, Filter-Blatt */
+  --s-klein:13px; --s-text:15px; --s-basis:17px; --s-titel:22px; --s-seite:28px; /* Schriftgrößen */
   --seite:272px;
   --diagramm:#2e8550;
   color-scheme:light;
@@ -36,6 +41,7 @@
     --blau:#7db4f0; --blau-soft:rgba(47,125,209,.2);
     --pill-gelb:var(--gelb); --pill-gruen:#8fd6a9; --pill-rot:#f5a094;
     --schatten:none;
+    --schatten-auf:0 8px 28px rgba(0,0,0,.5);
     --diagramm:#45a96c;
     color-scheme:dark;
   }
@@ -254,7 +260,22 @@ body.kiosk .tag-titel{font-size:30px;}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px;}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line-soft);border-radius:999px;background:var(--bg);font-weight:600;cursor:pointer;}
 .chip input{width:18px;height:18px;}
-.k-titel{font-size:22px;}
+/* W42: Kalender-Kopf – eine Kopfzeile (Ansicht, Blättern, Datum, Titel) und genau eine Filterzeile (filterleiste.css). Nur feste Design-Werte. */
+.k-kopfzeile{display:flex;flex-wrap:wrap;align-items:center;gap:var(--a2) var(--a3);margin:0 0 var(--a3);}
+.k-kopfzeile .tabs{flex:0 0 auto;gap:var(--a1);}
+.k-blaettern{display:flex;align-items:center;gap:var(--a2);flex:0 1 auto;min-width:0;}
+.k-blaettern .k-datum{flex:0 1 auto;min-width:0;width:auto;padding:0 var(--a2);}
+.k-kopfzeile .k-titel{flex:1 1 auto;margin:0;font-size:var(--s-titel);text-align:right;}
+.k-hinweis{margin:var(--a3) 0 0;}
+@media (max-width:600px){
+  .k-kopfzeile{gap:var(--a2);}
+  .k-kopfzeile .k-titel{flex-basis:100%;text-align:left;font-size:var(--s-titel);order:-1;}
+  .k-kopfzeile .tabs{flex:1 1 100%;flex-wrap:nowrap;}
+  .k-kopfzeile .tab{flex:1 1 0;text-align:center;padding-left:var(--a1);padding-right:var(--a1);}
+  .k-blaettern{flex:1 1 100%;flex-wrap:wrap;}
+  .k-blaettern .knopf{padding:0 var(--a3);}
+  .k-blaettern .k-datum{flex:1 1 150px;}
+}
 .kalender{display:grid;grid-template-columns:56px 1fr;margin-top:10px;}
 .k-achse{position:relative;margin-top:44px;}
 .k-stunde{position:absolute;left:0;font-size:13px;color:var(--faint);transform:translateY(-8px);}

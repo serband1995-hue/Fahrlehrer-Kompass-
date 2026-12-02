@@ -53,37 +53,45 @@ const MIT_SPALTE = function () {
   F.tabellen.fahrschule_fahrzeuge.forEach((f) => { f.fahrlehrer_ids = f.id === "fz-1" ? ["fl-1", "fl-2"] : []; });
 };
 
-// C) Kalender: Auto-Chips (Tag, Woche, Monat, Jahr), Filter, alle aktiven Fahrlehrer als Chips
+// C) Kalender: Auto-Filter (Tag, Woche, Monat, Jahr), alle aktiven Fahrlehrer zur Wahl.
+// W42: Die Filter stehen im Filter-Blatt (Knopf „Filter“). Änderungen wirken sofort, beim Schließen stehen sie in der Adresse.
+const blattAuf = async (page) => { if (!(await page.$(".fl-blatt[open]"))) { await page.click("#kFilterKnopf"); await page.waitForTimeout(400); } };
+const blattZu = async (page) => { await page.click(".fl-blatt .fl-fertig"); await page.waitForTimeout(500); };
+const auto = (page, id) => page.locator(`.fl-blatt [data-fl-id="auto"] input[value="${id}"]`);
 for (const ansicht of ["", "woche", "monat", "jahr"]) {
   const { page, ctx, konsole } = await oeffne({ hash: "#kalender" + (ansicht ? "?ansicht=" + ansicht : "") });
   const autos = await page.evaluate(() => S.fahrzeuge.filter((f) => f.aktiv !== false).length);
-  const chips = await page.locator("[data-kauto]").count();
-  pruefe(chips === autos && chips > 0, `Kalender ${ansicht || "tag"}: ${chips} Auto-Chips = ${autos} aktive Autos`);
-  pruefe(/Autos:/.test(await page.textContent("#ansicht")) && (ansicht === "woche" || /Fahrlehrer:/.test(await page.textContent(".k-lehrer-chips"))), `Kalender ${ansicht || "tag"}: Beschriftungen „Fahrlehrer:“ und „Autos:“`);
-  if (ansicht !== "woche") {
-    const lehrerChips = await page.locator("[data-klehrer]").count();
-    const aktive = await page.evaluate(() => S.lehrer.filter((l) => l.aktiv !== false).length);
-    pruefe(lehrerChips === aktive, `Kalender ${ansicht || "tag"}: ${lehrerChips} Fahrlehrer-Chips = ${aktive} aktive Fahrlehrer`);
-  }
+  await blattAuf(page);
+  const chips = await page.locator('.fl-blatt [data-fl-id="auto"] .fl-liste input').count();
+  pruefe(chips === autos && chips > 0, `Kalender ${ansicht || "tag"}: ${chips} Autos im Filter = ${autos} aktive Autos`);
+  const titel = await page.evaluate(() => [...document.querySelectorAll(".fl-blatt .fl-abschnitt h3")].map((h) => h.textContent));
+  pruefe(titel.includes("Autos") && titel.includes("Fahrlehrer"), `Kalender ${ansicht || "tag"}: Abschnitte „Fahrlehrer“ und „Autos“ (${titel.join(", ")})`);
+  const lehrerChips = await page.locator(`.fl-blatt [data-fl-id="${ansicht === "woche" ? "wl" : "lehrer"}"] .fl-liste input`).count();
+  const aktive = await page.evaluate(() => S.lehrer.filter((l) => l.aktiv !== false).length);
+  pruefe(lehrerChips === aktive, `Kalender ${ansicht || "tag"}: ${lehrerChips} Fahrlehrer im Filter = ${aktive} aktive Fahrlehrer`);
   if (!ansicht) {
+    await blattZu(page);
     const vorher = await page.evaluate(() => S.termine.filter((t) => t.datum === kTag() && kArtSichtbar(t)).length);
     // alle abwählen bis auf Auto 1
-    await page.locator('[data-kauto="fz-1"]').evaluate(() => {});
-    for (const id of ["fz-2", "fz-3", "fz-4"]) { await page.locator(`[data-kauto="${id}"]`).uncheck(); await page.waitForTimeout(250); }
+    await blattAuf(page);
+    for (const id of ["fz-2", "fz-3", "fz-4"]) { await auto(page, id).uncheck(); await page.waitForTimeout(150); }
+    await blattZu(page);
     const hash = await page.evaluate(() => location.hash);
     pruefe(/auto=fz-1/.test(hash), "Kalender: Auswahl steht in der Adresse (" + hash + ")");
     const nachher = await page.evaluate(() => ({ n: S.termine.filter((t) => t.datum === kTag() && kArtSichtbar(t)).length, falsch: S.termine.filter((t) => t.datum === kTag() && kArtSichtbar(t) && t.fahrzeug !== "Golf Schalter 1").length }));
     pruefe(nachher.falsch === 0 && nachher.n < vorher, `Kalender: nur Termine mit gewähltem Auto (${vorher} -> ${nachher.n})`);
     const dom = await page.locator(".k-termin").count();
-    await page.locator('[data-kauto="fz-1"]').check(); await page.locator('[data-kauto="fz-3"]').check(); await page.locator('[data-kauto="fz-4"]').check(); await page.locator('[data-kauto="fz-2"]').check(); await page.waitForTimeout(250);
+    await blattAuf(page);
+    for (const id of ["fz-3", "fz-4", "fz-2"]) { await auto(page, id).check(); await page.waitForTimeout(150); }
+    await blattZu(page);
     const alle = await page.evaluate(() => ({ h: location.hash, n: S.termine.filter((t) => t.datum === kTag() && kArtSichtbar(t)).length }));
     pruefe(!/auto=/.test(alle.h) && alle.n === vorher, `Kalender: alle Autos = kein Filter, alles sichtbar (${alle.n} = ${vorher})`);
-    for (const id of ["fz-2", "fz-3", "fz-4"]) { await page.locator(`[data-kauto="${id}"]`).uncheck(); await page.waitForTimeout(250); }
-    await page.locator('[data-kauto="fz-2"]').check(); await page.waitForTimeout(250);
     pruefe(dom === nachher.n || dom <= vorher, `Kalender: Anzeige folgt dem Filter (${dom} Termine sichtbar)`);
-    await page.locator('[data-kauto="fz-2"]').check(); await page.waitForTimeout(250);
+    await blattAuf(page);
+    for (const id of ["fz-3", "fz-4"]) { await auto(page, id).uncheck(); await page.waitForTimeout(150); }
+    await blattZu(page);
     pruefe(/auto=fz-1%2Cfz-2|auto=fz-1,fz-2/.test(await page.evaluate(() => location.hash)), "Kalender: Mehrfachauswahl");
-  }
+  } else await blattZu(page);
   pruefe(!konsole.length, `Kalender ${ansicht || "tag"}: keine Konsolenfehler ${konsole.join(" | ")}`);
   await ctx.close();
 }

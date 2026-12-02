@@ -101,10 +101,12 @@ for (const breite of [1024, 360]) {
   });
   await pruefe("W2b " + B, "nur Vortest + Simulator gewählt → nur diese; Termine unverändert", async () => {
     const vorher = await page.evaluate(() => JSON.stringify(window.__FAKE.tabellen.kalender_termine));
-    await page.evaluate(() => { const d = document.querySelector(".k-art-filter"); if (d) d.open = true; });
-    await page.check('[data-kart="vortest"]'); await warte(page, 300);
-    await page.evaluate(() => { const d = document.querySelector(".k-art-filter"); if (d) d.open = true; });
-    await page.check('[data-kart="simulator"]'); await warte(page, 300);
+    // W42: Terminarten stehen im Filter-Blatt (Knopf „Filter“); „Keinen“, dann Vortest und Simulator wählen, „Fertig“
+    await page.click("#kFilterKnopf"); await warte(page, 400);
+    await page.click('.fl-blatt [data-fl-id="arten"] [data-fl-keine]'); await warte(page, 150);
+    await page.check('.fl-blatt [data-fl-id="arten"] input[value="vortest"]'); await warte(page, 150);
+    await page.check('.fl-blatt [data-fl-id="arten"] input[value="simulator"]'); await warte(page, 150);
+    await page.click(".fl-blatt .fl-fertig"); await warte(page, 500);
     const ids = await sichtbareIds(page), f = [];
     if (ids.join() !== "w28s,w28v") f.push("sichtbar: " + ids.join());
     if (vorher !== await page.evaluate(() => JSON.stringify(window.__FAKE.tabellen.kalender_termine))) f.push("Filter hat Termine verändert");
@@ -121,7 +123,9 @@ for (const breite of [1024, 360]) {
     return ids.join() === "w28s,w28v" ? null : "sichtbar: " + ids.join();
   });
   await pruefe("W2d " + B, "„Alle Arten zeigen“ → wieder alle", async () => {
-    await page2.click("[data-kartalle]"); await warte(page2, 300);
+    await page2.click("#kFilterKnopf"); await warte(page2, 400);
+    await page2.click('.fl-blatt [data-fl-id="arten"] [data-fl-alle]'); await warte(page2, 150);
+    await page2.click(".fl-blatt .fl-fertig"); await warte(page2, 500);
     const ids = await sichtbareIds(page2);
     const ls = await page2.evaluate(() => localStorage.getItem("buero-kalender-arten"));
     return ["w28f", "w28s", "w28v"].every((x) => ids.includes(x)) && ls === null ? null : "sichtbar: " + ids.join() + " / gespeichert: " + ls;

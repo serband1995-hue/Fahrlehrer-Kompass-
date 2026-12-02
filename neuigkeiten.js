@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.02.3", datum: "2026-12-02", kurz: "Büro-Kalender: alle Filter jetzt rechts im Blatt.",
+    punkte: ["Im Büro-Kalender gibt es oben nur noch eine Zeile: Suche, der Knopf „Filter“ und die Filter, die gerade an sind.",
+             "Ein Tipp auf „Filter“ schiebt rechts ein Blatt herein. Dort wählst du Fahrlehrer, Autos und Terminarten aus oder ab. Der Kalender dahinter ändert sich sofort.",
+             "Die Seite dahinter wird unscharf. Schließen geht mit „Fertig“, mit dem Kreuz, mit einem Tipp daneben oder mit der Zurück-Taste.",
+             "Jeder aktive Filter steht als kleines Feld in der Zeile. Ein Tipp auf das Kreuz nimmt ihn weg, „Zurücksetzen“ nimmt alle weg.",
+             "Dadurch siehst du viel mehr vom Kalender, auch am Handy. Deine bisherige Auswahl der Terminarten bleibt erhalten."] },
   { version: "2026.12.02.2", datum: "2026-12-02", kurz: "Verkehrstafel neu: Leiste oben, Bibliothek rechts.",
     punkte: ["Oben steht jetzt eine feste Leiste: Auswahl, Stift, Radierer, Rückgängig und der Knopf „Bibliothek“. Der rote Punkt ist weg.",
              "Rechts (am Handy unten) liegt die Bibliothek: Straßen, Schilder, Fahrzeuge und Personen, Szenen und „Mehr“. Oben drin kannst du suchen, zum Beispiel nach „205“.",
