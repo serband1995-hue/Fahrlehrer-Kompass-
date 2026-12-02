@@ -381,6 +381,32 @@ for (const R of ROLLEN) {
       return f;
     });
     await pruefe("R30", `${P} Kalender: alle Autos + Fahrlehrer im Filter, fremde Termine ohne Schülerdaten, nicht in eigenen Daten`, () => (w34.length ? w34.join("; ") : null));
+    // R38 (W43, 🗣 Serband 02.12.2026: „viele Termine hintereinander absagen … schnell zu finden“): „⋯“ im Kalender-Kopf
+    // für jede Rolle mit App-Kalender (eigene Ansicht und Gesamtansicht), ≥ 44 px, öffnet „Mehrere Termine absagen“.
+    // In der eigenen Ansicht wird ein eigener künftiger Termin angeboten und lässt sich absagen (gleicher Weg wie „Termin löschen“).
+    await maskeWeg();
+    const w43 = await page.evaluate(async () => {
+      const f = []; try { closeSheet(); } catch (e) {}
+      const morgen = addDays(todayISO(), 1);
+      if (!_fsAgg) { DB.lessons.push({ id: "w43-r", sid: null, name: "", date: morgen, von: "10:00", bis: "11:30", art: "fahrstunde", status: "geplant", note: "", fc: null }); save(); }
+      routeKalender("tag", morgen); await new Promise((k) => setTimeout(k, 400));
+      const k = document.getElementById("calMehr"); const r = k && k.getBoundingClientRect();
+      if (!k || !r.height) return ["kein „⋯“ im Kalender-Kopf"];
+      if (r.height < 43.5 || r.width < 43.5) f.push(`„⋯“ nur ${Math.round(r.width)}×${Math.round(r.height)} px`);
+      k.click(); await new Promise((x) => setTimeout(x, 300));
+      const e = document.getElementById("cmAbsagen"); if (!e) return f.concat("Menü ohne „Mehrere Termine absagen“");
+      e.click(); await new Promise((x) => setTimeout(x, 300));
+      const h = (document.querySelector("#sheet .sheet-h") || {}).textContent || "";
+      if (h !== "Mehrere Termine absagen") f.push("Auswahl öffnet nicht (" + h + ")");
+      if (!_fsAgg) {
+        const c = document.querySelector('[data-maid="w43-r"]'); if (!c) f.push("eigener künftiger Termin nicht angeboten");
+        else { c.click(); document.getElementById("maWeiter").click(); await new Promise((x) => setTimeout(x, 300)); document.getElementById("maJa").click(); await new Promise((x) => setTimeout(x, 300));
+          if ((DB.lessons || []).some((l) => l.id === "w43-r")) f.push("Termin nach dem Absagen noch da"); }
+      }
+      try { closeSheet(); } catch (e) {}
+      return f;
+    });
+    await pruefe("R38", `${P} Kalender „⋯“ → „Mehrere Termine absagen“ (W43)`, () => (w43.length ? w43.join("; ") : null));
     // R29 (W34, 🗣 Serband 29.11.2026): Prüfungsseite hat den grünen Plus-Knopf wie Schüler/Kalender, er öffnet „Prüfungstermin“
     await maskeWeg();
     await page.evaluate(() => { try { closeSheet(); } catch (e) {} window._pruefTab = "termine"; tabGo("pruefungen"); }); await warte(page, 400);
@@ -876,6 +902,24 @@ for (const R of ROLLEN) {
       else if (r.sperre || r.bezahlt || r.pill) f.push(`Fahrlehrer sieht Knöpfe (${r.sperre}/${r.bezahlt}/${r.pill})`);
       return f.concat(konsole);
     });
+    // R39 (W43): Büro-Kalender „⋯“ → „Mehrere Termine absagen“ für Büro, Leitung und Super-Admin (Fahrlehrer kommt nicht hinein, R13)
+    if (B.knoepfe) {
+      const m = await page.evaluate(async () => {
+        location.hash = "#kalender"; await new Promise((r) => setTimeout(r, 700));
+        const k = document.getElementById("kMehr"); const r = k && k.getBoundingClientRect();
+        if (!k || !r.height) return "kein „⋯“ im Kalender-Kopf";
+        if (r.height < 43.5 || r.width < 43.5) return `„⋯“ nur ${Math.round(r.width)}×${Math.round(r.height)} px`;
+        k.click(); await new Promise((x) => setTimeout(x, 200));
+        const e = document.querySelector("[data-mamenue]"); if (!e) return "Menü ohne Eintrag";
+        e.click(); await new Promise((x) => setTimeout(x, 300));
+        const d = [...document.querySelectorAll("dialog[open]")].pop();
+        const t = d && d.querySelector("h2").textContent;
+        if (t !== "Mehrere Termine absagen") return "Auswahl öffnet nicht: " + t;
+        d.close(); location.hash = "#schueler"; await new Promise((x) => setTimeout(x, 400));
+        return null;
+      });
+      await pruefe("R39", `[${B.n}] Büro-Kalender „⋯“ → „Mehrere Termine absagen“ (W43)`, () => m);
+    }
     // R19 (Werkstatt 13): Schüler anlegen mit Paket – Büro, Leitung und Super-Admin verkaufen es beim Speichern (feste Kopie)
     if (B.knoepfe) {
       const v = await page.evaluate(async () => {

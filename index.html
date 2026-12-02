@@ -1794,6 +1794,32 @@ body:not(.light) .fs-buero-link .fbl-ic,body:not(.light) .fs-buero-link .fbl-pfe
 .es-act{padding:14px;border-radius:11px;font-size:14px;font-weight:700;background:var(--surface);border:1px solid var(--line);color:var(--txt);text-align:left;}
 .es-act.primary{background:var(--gruen-soft);border-color:var(--gruen-line);color:var(--mint);}
 .es-act.danger{color:#cf5a48;}
+/* W43: Mehrere Termine absagen */
+.cal-mehr{width:44px !important;height:44px !important;font-size:22px;font-weight:800;line-height:1;letter-spacing:.02em;}
+.ma-schnell{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}
+.ma-chip{min-height:44px;padding:0 14px;border-radius:22px;background:var(--surface);border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:13.5px;}
+.ma-chip.klein{min-height:44px;padding:0 12px;font-size:12.5px;}
+.ma-chip:active{background:var(--surface-2);}
+.ma-liste{display:flex;flex-direction:column;gap:6px;}
+.ma-tag{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 2px;font-weight:800;font-size:14px;color:var(--txt);}
+.ma-zeile{display:flex;align-items:flex-start;gap:12px;min-height:52px;padding:10px 12px;border-radius:11px;background:var(--surface);border:1px solid var(--line);cursor:pointer;}
+.ma-zeile input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:#B3261E;}
+.ma-zeile.aus{opacity:.65;cursor:default;}
+.ma-zeile.pr{border-style:dashed;}
+.ma-zeit{flex:none;font-weight:800;font-size:13.5px;min-width:88px;color:var(--txt);}
+.ma-was{display:flex;flex-direction:column;min-width:0;font-size:13px;color:var(--muted);line-height:1.4;}
+.ma-was b{color:var(--txt);font-size:14px;overflow-wrap:anywhere;}
+.ma-hinweis{color:#b5651d;font-weight:700;font-size:12.5px;}
+.ma-mehr{width:100%;margin:12px 0 0;min-height:48px;}
+.ma-warn{margin:12px 0 0;font-style:normal;}
+.ma-leer{padding:14px 0;}
+/* klebt am unteren Rand des Blatts: über dessen Innenabstand hinweg, damit darunter nichts durchscheint */
+.ma-fuss{position:sticky;bottom:calc(-26px - env(safe-area-inset-bottom));display:flex;gap:10px;padding:12px 0 calc(26px + env(safe-area-inset-bottom));margin:12px 0 calc(-26px - env(safe-area-inset-bottom));background:var(--surface);box-shadow:0 -8px 12px -8px rgba(0,0,0,.12);}
+.ma-fuss .ma-los{flex:1;min-height:50px;}
+.ma-fuss.zwei .es-act{flex:none;min-height:50px;min-width:100px;text-align:center;}
+.ma-los:not(:disabled){background:#B3261E !important;border-color:#B3261E !important;color:#fff !important;}
+.ma-los:disabled{background:var(--line) !important;color:var(--muted) !important;border-color:var(--line) !important;}
+.ma-folgen{margin:0 0 6px 18px;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5;color:var(--txt);}
 .es-act:active{transform:scale(.98);background:var(--surface-2);}
 .es-badge{display:inline-block;font-size:11px;font-weight:800;color:var(--rot);background:rgba(207,90,72,.14);border-radius:6px;padding:2px 7px;margin-left:4px;}
 .es-note{font-size:13px;color:var(--txt);background:var(--bg-soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:14px;line-height:1.5;font-style:italic;}
@@ -8472,7 +8498,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.02.2";
+const APP_VERSION="2026.12.02.4";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -13222,6 +13248,7 @@ function openEventSheet(kind,id,sid){
       ${fcRelevant?`<button class="es-act" id="esGift">🎁 Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?` · <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
       ${l.status&&l.status!=="geplant"?`<button class="es-act" id="esReset">Status zurücksetzen</button>`:''}
       ${_ptIstSpiegel(l)?"":`<button class="es-act danger" id="esDelete">${istNachweisStunde(l)?"Stornieren":"Termin löschen"}</button>`}
+      ${_ptIstSpiegel(l)||l.art==="block"||istNachweisStunde(l)||isAbsolved(l.date,l.bis||l.von)?"":`<button class="es-act danger ma-einstieg" id="esMehrAbsagen">Weitere Termine mit absagen …</button>`}
     </div>`);
   { const b1=$("#esPtErg"); if(b1)b1.addEventListener("click",()=>{ closeSheet(); routeErgebnis(l.sid); }); const b2=$("#esToPruef"); if(b2)b2.addEventListener("click",()=>{ closeSheet(); routePruefungen(); }); }
   const prot=$("#esProtokoll"); if(prot)prot.addEventListener("click",()=>{ closeSheet(); sendeStundenProtokoll(st,l.date); });
@@ -13238,6 +13265,7 @@ function openEventSheet(kind,id,sid){
   const gb=$("#esGift"); if(gb)gb.addEventListener("click",()=>openGiftTimeSheet(id,routeKalender));
   const rs=$("#esReset"); if(rs)rs.addEventListener("click",()=>{ l.status="geplant"; save(); closeSheet(); toast("Status zurückgesetzt"); routeKalender(); });
   if($("#esDelete"))$("#esDelete").addEventListener("click",()=>{ closeSheet(); deleteLessonMitRueckgaengig(id,()=>refreshCurrentView()); });
+  if($("#esMehrAbsagen"))$("#esMehrAbsagen").addEventListener("click",()=>openMehrfachAbsage(id)); // W43
 }
 /* ===== Digitale Unterschrift für Fahrstundennachweis =====
    Master-Unterschrift wird einmal pro Schüler gespeichert (s.signature).
@@ -13994,6 +14022,7 @@ function routeKalender(ansicht,datum){
       <div style="display:flex;gap:8px;align-items:center;">
         <button class="cal-search-btn" id="calSearch" aria-label="Schüler suchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
         ${_fsAgg?'':`<button class="cal-search-btn" id="calFilterBtn" aria-label="Filter" style="position:relative;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>${calFilterAktiv()?'<span class="cal-filter-badge"></span>':''}</button>`}
+        <button class="cal-search-btn cal-mehr" id="calMehr" aria-label="Mehr: mehrere Termine absagen" title="Mehr">⋯</button>
         <button class="cal-gear" id="calGear" aria-label="Arbeitszeiten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
         <button class="cal-today" id="calToday">Heute</button>
       </div>
@@ -14071,6 +14100,7 @@ function calKW(){
 function bindCalControls(){
   $("#calToday").addEventListener("click",()=>{ _calDate=todayISO(); _calSpringJetzt=true; routeKalender(); });
   $("#calGear").addEventListener("click",routeArbeitszeit);
+  $("#calMehr").addEventListener("click",openCalMehrSheet); // W43
   $("#calSearch").addEventListener("click",openCalSearchSheet);
   const _cfb=$("#calFilterBtn"); if(_cfb)_cfb.addEventListener("click",openCalFilterSheet);
   { const cf=$("#calFab"); if(cf)cf.addEventListener("click",openAddSheet); }
@@ -14943,6 +14973,160 @@ function deleteLesson(id){
   if(l.srcSonder){ const [sid,grp]=l.srcSonder.split(":"); const s=DB.students.find(x=>x.id===sid); if(s)_sfFreigeben(s,grp,l); } // W13: alle Kästchen des Termins
   DB.lessons=(DB.lessons||[]).filter(x=>x.id!==id); save();
   _notifyOnlineBookingChange(id,"cancelled");
+}
+/* W43 (🗣 Serband 02.12.2026: „viele Termine hintereinander absagen … schnell zu finden“).
+   Mehrfach-Absage = für jeden gewählten Termin GENAU der Weg von „Termin löschen“ (deleteLessonMitRueckgaengig):
+   Rückgängig (ein gemeinsamer Hinweis), Sonderfahrt-Kästchen frei, Absage-Mail an online Buchende erst nach Ablauf,
+   Abgleich wie bei einem einzelnen Termin. Keine zweite Logik. Angeboten wird nur, was der Kalender gerade zeigt
+   (gleicher Filter) und was einzeln mit „Termin löschen“ ginge: kommend, nicht unterschrieben, keine Sperrzeit,
+   keine Prüfung aus der Prüfungstafel. Prüfungen nie in der Schnellwahl. Doku: docs/mehrfach-absage.md */
+let _ma=null, _maLaeuft=false;
+function _maJetzt(){ const n=new Date(); return n.getHours()*60+n.getMinutes(); }
+function _maKandidaten(von,bis){
+  const heute=todayISO(), out=[]; let d=von<heute?heute:von, guard=0;
+  while(d<=bis&&guard++<60){
+    dayEvents(d).filter(e=>e.kind==="lesson"&&eventMatchesFilter(e,d)).forEach(e=>{
+      const l=(DB.lessons||[]).find(x=>x.id===e.id); if(!l)return;
+      if((l.art||"fahrstunde")==="block"||_ptIstSpiegel(l))return;
+      if(l.status==="abgebrochen"||l.status==="nicht erschienen")return;
+      if(isAbsolved(d,l.bis||l.von))return; // schon vorbei
+      out.push({ id:l.id, date:d, von:l.von||"", bis:l.bis||"", art:l.art||"fahrstunde", name:e.name&&e.name!=="—"?e.name:"",
+        fahrzeug:l.fahrzeug||"", fl:_fsAgg?(l._fahrlehrerName||""):"", pruefung:(l.art||"")==="pruefung", gesperrt:istNachweisStunde(l),
+        online:!!l.onlineBookingId, sonder:!!l.srcSonder });
+    });
+    d=addDays(d,1);
+  }
+  return out.sort((a,b)=>(a.date+a.von).localeCompare(b.date+b.von));
+}
+function _maTagText(iso){ return deWeekday(iso)+" "+isoDE(iso).slice(0,6); }
+function _maTageText(liste){
+  const tage=[...new Set(liste.map(x=>x.date))].sort();
+  if(!tage.length)return "";
+  if(tage.length<=3)return "am "+tage.map(_maTagText).join(tage.length===2?" und ":", ").replace(/, ([^,]*)$/," und $1");
+  return `an ${tage.length} Tagen (${_maTagText(tage[0])} bis ${_maTagText(tage[tage.length-1])})`;
+}
+// Einstieg: herkunftId = Termin aus „Termin löschen“ (schon angehakt) oder null (Kalender „⋯“)
+function openMehrfachAbsage(herkunftId){
+  ensureDB();
+  const h=herkunftId?(DB.lessons||[]).find(x=>x.id===herkunftId):null;
+  let ref=h?h.date:(_calDate||todayISO()); if(ref<todayISO())ref=todayISO();
+  const ws=isoWeekStart(ref);
+  _ma={ ref, ab:h?(h.von||""):"", von:ws, bis:addDays(ws,6), sel:new Set(), herkunft:h?h.id:null };
+  if(h&&!istNachweisStunde(h)&&!isAbsolved(h.date,h.bis||h.von))_ma.sel.add(h.id);
+  _maZeichnen(true);
+}
+function _maZeichnen(neu){
+  const m=_ma; if(!m)return;
+  const liste=_maKandidaten(m.von,m.bis); m.liste=liste;
+  [...m.sel].forEach(id=>{ if(!liste.some(x=>x.id===id&&!x.gesperrt))m.sel.delete(id); });
+  const heute=todayISO();
+  const restAb=m.ab||(m.ref===heute?min2hm(_maJetzt()):"");
+  const tage=[...new Set(liste.map(x=>x.date))];
+  const zeile=x=>`<label class="ma-zeile${x.gesperrt?" aus":""}${x.pruefung?" pr":""}">
+      <input type="checkbox" data-kein-entwurf data-maid="${esc(x.id)}"${m.sel.has(x.id)?" checked":""}${x.gesperrt?" disabled":""}>
+      <span class="ma-zeit">${esc(x.von)}–${esc(x.bis)}</span>
+      <span class="ma-was"><b>${esc(x.name||(CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}</b><span>${esc((CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}${x.fl?" · "+esc(x.fl):""}${x.fahrzeug?" · "+esc(x.fahrzeug):""}${x.online?" · online gebucht":""}</span>
+      ${x.gesperrt?`<span class="ma-hinweis">Unterschrieben – bitte einzeln stornieren</span>`:""}${x.pruefung?`<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>`:""}</span>
+    </label>`;
+  const html=`<div class="sheet-h">Mehrere Termine absagen</div>
+    <p class="muted-p" style="margin:-6px 0 10px;">Hake an, was ausfallen soll. Gezeigt wird, was dein Kalender gerade zeigt (Filter gilt), ab jetzt.</p>
+    <div class="ma-schnell" role="group" aria-label="Schnellwahl">
+      <button type="button" class="ma-chip" data-maschnell="tag">Ganzer Tag ${esc(_maTagText(m.ref))}</button>
+      ${restAb?`<button type="button" class="ma-chip" data-maschnell="rest">Rest des Tages ab ${esc(restAb)}</button>`:""}
+      <button type="button" class="ma-chip" data-maschnell="woche">Diese Woche</button>
+      <button type="button" class="ma-chip" data-maschnell="alle">Alle</button>
+      <button type="button" class="ma-chip" data-maschnell="keine">Keinen</button>
+    </div>
+    <div class="ma-liste" id="maListe">${liste.length?tage.map(d=>`<div class="ma-tag"><span>${esc(deWeekdayLong(d))}, ${isoDE(d).slice(0,6)}</span><button type="button" class="ma-chip klein" data-matag="${esc(d)}">Alle am Tag</button></div>${liste.filter(x=>x.date===d).map(zeile).join("")}`).join("")
+      :`<p class="muted-p ma-leer">Keine kommenden Termine bis ${_maTagText(m.bis)}${calFilterAktiv()||_fsAgg?" (Filter oben beachten)":""}.</p>`}</div>
+    <button type="button" class="es-act ma-mehr" id="maMehr">Nächste Woche dazu nehmen (bis ${esc(_maTagText(addDays(m.bis,7)))})</button>
+    <div class="es-note ma-warn" id="maPrWarn" hidden>Achtung: Du hast eine Prüfung angehakt. Sie wird mit abgesagt.</div>
+    <div class="ma-fuss"><button type="button" class="btn ma-los" id="maWeiter" disabled>Termine absagen</button></div>`;
+  if(neu)openSheet(html,{neu:false}); else { const sh=$("#sheet"), y=sh.scrollTop; sh.innerHTML=_SHEET_KOPF+html; sh.scrollTop=y; }
+  _maBinden();
+}
+function _maSchnell(art){
+  const m=_ma, frei=m.liste.filter(x=>!x.gesperrt&&!x.pruefung);
+  const heute=todayISO();
+  let w=[];
+  if(art==="tag")w=frei.filter(x=>x.date===m.ref);
+  else if(art==="rest"){ const ab=m.ab||(m.ref===heute?min2hm(_maJetzt()):"00:00"); w=frei.filter(x=>x.date===m.ref&&hm2min(x.bis||x.von)>hm2min(ab)); }
+  else if(art==="woche"){ const ws=isoWeekStart(m.ref), we=addDays(ws,6); w=frei.filter(x=>x.date>=ws&&x.date<=we); }
+  else if(art==="alle")w=frei;
+  m.sel=new Set(w.map(x=>x.id));
+}
+function _maStand(){
+  const m=_ma; if(!m)return;
+  document.querySelectorAll("[data-maid]").forEach(c=>{ c.checked=m.sel.has(c.dataset.maid); });
+  const n=m.sel.size, k=$("#maWeiter");
+  if(k){ k.disabled=!n; k.textContent=n?(n===1?"1 Termin absagen":n+" Termine absagen"):"Termine wählen"; }
+  const pw=$("#maPrWarn"); if(pw)pw.hidden=!m.liste.some(x=>x.pruefung&&m.sel.has(x.id));
+}
+function _maBinden(){
+  const m=_ma;
+  document.querySelectorAll("[data-maid]").forEach(c=>c.addEventListener("change",()=>{ if(c.checked)m.sel.add(c.dataset.maid); else m.sel.delete(c.dataset.maid); _maStand(); }));
+  document.querySelectorAll("[data-maschnell]").forEach(b=>b.addEventListener("click",()=>{ _maSchnell(b.dataset.maschnell); _maStand(); }));
+  document.querySelectorAll("[data-matag]").forEach(b=>b.addEventListener("click",()=>{
+    const am=m.liste.filter(x=>x.date===b.dataset.matag&&!x.gesperrt&&!x.pruefung);
+    const alleDrin=am.length&&am.every(x=>m.sel.has(x.id));
+    am.forEach(x=>alleDrin?m.sel.delete(x.id):m.sel.add(x.id)); _maStand(); }));
+  const mehr=$("#maMehr"); if(mehr)mehr.addEventListener("click",()=>{ m.bis=addDays(m.bis,7); _maZeichnen(false); });
+  const los=$("#maWeiter"); if(los)los.addEventListener("click",()=>_maBestaetigen());
+  _maStand();
+}
+function _maBestaetigen(){
+  const m=_ma; if(!m||!m.sel.size)return;
+  const wahl=m.liste.filter(x=>m.sel.has(x.id)), n=wahl.length;
+  const online=wahl.filter(x=>x.online).length, rest=n-online, pr=wahl.filter(x=>x.pruefung).length, sf=wahl.some(x=>x.sonder);
+  const sek=Math.round(_undoMs()/1000);
+  const folgen=[
+    `Sie verschwinden aus dem Kalender und zählen nicht mehr (kein Verdienst, keine UE).`,
+    online?`${online===1?"1 Termin ist":online+" Termine sind"} online gebucht: ${online===1?"dieser Schüler bekommt":"diese Schüler bekommen"} eine Absage-E-Mail, sobald das Rückgängig vorbei ist. Kommt der Termin aus LeadConnector oder dem Google-Kalender, gibt es nur einen Hinweis – dort bitte selbst absagen.`:"",
+    rest?`${online?"Die anderen Schüler":(n===1?"Der Schüler":"Die Schüler")} bekommen keine Nachricht von der App. Bitte sag ${n===1&&!online?"ihm":"ihnen"} selbst Bescheid.`:"",
+    sf?`Sonderfahrt-Kästchen im Ausbildungsplan werden wieder frei.`:"",
+    pr?`Darunter ${pr===1?"1 Prüfung":pr+" Prüfungen"}.`:"",
+    _fsAgg?`Die Fahrlehrer sehen das nach dem nächsten Abgleich in ihrer App.`:"",
+    navigator.onLine===false?`Du bist gerade offline. Die Termine verschwinden hier sofort und werden beim nächsten Abgleich übertragen.${online?" Absage-E-Mails brauchen Internet – bitte die online gebuchten Schüler zur Sicherheit selbst informieren.":""}`:"",
+    `Du kannst alles ${sek} Sekunden lang mit „Rückgängig“ zurückholen.`
+  ].filter(Boolean);
+  openSheet(`<div class="sheet-h">${n===1?"1 Termin":n+" Termine"} ${esc(_maTageText(wahl))} absagen?</div>
+    <ul class="ma-folgen">${folgen.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+    <div class="ma-fuss zwei"><button type="button" class="es-act" id="maZurueck">Zurück</button><button type="button" class="btn ma-los rot" id="maJa">${n===1?"1 Termin absagen":n+" Termine absagen"}</button></div>`);
+  $("#maZurueck").addEventListener("click",()=>{ if(sheetZurueck(true)!=="zurueck")_maZeichnen(true); });
+  const ja=$("#maJa"); ja.addEventListener("click",()=>{ if(ja.disabled)return; ja.disabled=true; _maAusfuehren(wahl.map(x=>x.id)); });
+}
+// Führt die Absage aus: für jeden Termin deleteLessonMitRueckgaengig (wie „Termin löschen“). Ein Fehler stoppt die anderen nicht.
+function _maAusfuehren(ids){
+  if(_maLaeuft)return null; _maLaeuft=true;
+  const ok=[], nicht=[];
+  let zt=null; const zeichne=()=>{ clearTimeout(zt); zt=setTimeout(()=>{ try{ refreshCurrentView(); }catch(e){} },0); };
+  try{
+    closeSheet();
+    const t=$("#toast"); const vorher=t&&t.classList.contains("show")&&t.classList.contains("undo")&&t._undos?t._undos.length:0;
+    for(const id of ids){
+      try{
+        const l=(DB.lessons||[]).find(x=>x.id===id);
+        if(!l){ nicht.push({id,grund:"nicht mehr da"}); continue; }
+        if(istNachweisStunde(l)){ nicht.push({id,grund:"unterschrieben"}); continue; } // würde sonst das Storno-Fenster öffnen
+        if(deleteLessonMitRueckgaengig(id,zeichne))ok.push(id); else nicht.push({id,grund:"nicht möglich"});
+      }catch(e){ nicht.push({id,grund:"Fehler"}); }
+    }
+    const gr=[...new Set(nicht.map(x=>x.grund))].join(", ");
+    const text=ok.length?(nicht.length?`${ok.length} abgesagt, ${nicht.length} nicht (${gr})`:(ok.length===1?"1 Termin abgesagt":`${ok.length} Termine abgesagt`)):"";
+    if(ok.length){ const u=$("#toast .ut-txt"); if(u)u.textContent=text+(vorher?` (+ ${vorher} frühere Änderung${vorher===1?"":"en"})`:""); }
+    else toast("Nichts abgesagt"+(gr?" ("+gr+")":""));
+    _ma=null;
+    return { ok, nicht, text };
+  } finally { _maLaeuft=false; }
+}
+function openCalMehrSheet(){
+  openSheet(`<div class="sheet-h">Kalender</div>
+    <div class="es-actions">
+      <button class="es-act" id="cmAbsagen">Mehrere Termine absagen</button>
+      <button class="es-act" id="cmArbeitszeit">Arbeitszeiten einstellen</button>
+    </div>`);
+  $("#cmAbsagen").addEventListener("click",()=>openMehrfachAbsage(null));
+  $("#cmArbeitszeit").addEventListener("click",()=>{ closeSheet(); routeArbeitszeit(); });
 }
 // Nächster anstehender Schüler (heute/zukünftig, erstes geplantes Event)
 function nextLessonEvent(){

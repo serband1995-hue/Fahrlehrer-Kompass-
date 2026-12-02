@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.02.4", datum: "2026-12-02", kurz: "Neu: mehrere Termine auf einmal absagen.",
+    punkte: ["Kalender: Oben beim Kalender gibt es den Knopf „⋯“. Darin steht „Mehrere Termine absagen“.",
+             "Beim Löschen eines Termins gibt es jetzt auch „Weitere Termine mit absagen“. Der Termin ist dann schon angehakt.",
+             "Du hakst die Termine an oder tippst „Ganzer Tag“, „Diese Woche“ oder „Alle“. Prüfungen hakst du nur bewusst einzeln an.",
+             "Vor dem Absagen siehst du, was passiert: wer eine E-Mail bekommt und wer nicht. Danach kannst du alles mit „Rückgängig“ zurückholen.",
+             "Im Büro geht das genauso, dort auch nur für einen Fahrlehrer oder ein Auto."] },
   { version: "2026.12.02.2", datum: "2026-12-02", kurz: "Verkehrstafel neu: Leiste oben, Bibliothek rechts.",
     punkte: ["Oben steht jetzt eine feste Leiste: Auswahl, Stift, Radierer, Rückgängig und der Knopf „Bibliothek“. Der rote Punkt ist weg.",
              "Rechts (am Handy unten) liegt die Bibliothek: Straßen, Schilder, Fahrzeuge und Personen, Szenen und „Mehr“. Oben drin kannst du suchen, zum Beispiel nach „205“.",

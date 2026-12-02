@@ -1,0 +1,171 @@
+/* Fahrlehrer-Kompass – Büro: mehrere Termine hintereinander absagen (W43, 🗣 Serband 02.12.2026:
+   „viele Termine hintereinander absagen … schnell zu finden“).
+   Zwei Einstiege: „⋯“ oben rechts im Kalender („Mehrere Termine absagen“) und im Termin-Fenster der Knopf
+   „Weitere Termine mit absagen“ (der Termin ist dann schon angehakt).
+   Ausführen = derselbe Weg wie die Einzel-Absage im Termin-Fenster: sageTermineAb() aus buero.js
+   (geloescht: true, ein Rückgängig-Hinweis, Absage-Mail an online Buchende erst nach Ablauf, Papierkorb).
+   Angeboten wird nur, was man einzeln im Termin-Fenster absagen könnte: kommend, keine Sperrzeit, keine Prüfung aus der
+   Prüfungstafel (die sagt man dort ab), keine unterschriebene/gelaufene Nachweis-Stunde (die wird einzeln storniert).
+   Prüfungen (Kalender-Art „Prüfung“) nie in der Schnellwahl. Doku: docs/mehrfach-absage.md */
+"use strict";
+let maLaeuft = false;
+function maJetzt() { const n = new Date(); return KR.pad2(n.getHours()) + ":" + KR.pad2(n.getMinutes()); }
+function maTagText(iso) { return WOCHENTAGE_KURZ[(KR.parseISO(iso).getDay() + 6) % 7] + " " + datumDE(iso).slice(0, 6); }
+function maTageText(liste) {
+  const tage = [...new Set(liste.map((t) => t.datum))].sort();
+  if (!tage.length) return "";
+  if (tage.length <= 3) return "am " + tage.map(maTagText).join(", ").replace(/, ([^,]*)$/, " und $1");
+  return `an ${tage.length} Tagen (${maTagText(tage[0])} bis ${maTagText(tage[tage.length - 1])})`;
+}
+function maMontag(iso) { const d = KR.parseISO(iso); return KR.addDaysISO(iso, -((d.getDay() + 6) % 7)); }
+// Darf dieser Termin hier einzeln abgesagt werden? (gleiche Regeln wie das Häkchen „Termin absagen“ im Termin-Fenster)
+function maAbsagbar(t) {
+  if (!t || t.geloescht || !t.datum || t.art === "block" || pruefungZuSpiegel(t)) return false;
+  const heute = KR.todayISO();
+  return t.datum > heute || (t.datum === heute && (t.bis || t.von || "") > maJetzt());
+}
+function maGesperrt(t) { return typeof nwIstNachweis === "function" && NW_FAHRT_ARTEN.includes(t.art || "fahrstunde") && nwIstNachweis(t); }
+function maKandidaten(z) {
+  return S.termine.filter((t) => t.datum >= z.von && t.datum <= z.bis && maAbsagbar(t) && kArtSichtbar(t)
+      && (!z.lehrer || t.fahrlehrer_id === z.lehrer)
+      && (!z.auto || (KR.fahrzeugNorm ? KR.fahrzeugNorm(t.fahrzeug) === KR.fahrzeugNorm(z.auto) : String(t.fahrzeug || "").trim().toLowerCase() === z.auto.trim().toLowerCase())))
+    .sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")) || lehrerName(a.fahrlehrer_id).localeCompare(lehrerName(b.fahrlehrer_id)));
+}
+// herkunftId: Termin aus dem Termin-Fenster (angehakt) oder null („⋯“ im Kalender)
+function maOeffnen(herkunftId) {
+  if (document.querySelector("dialog[open] .ma-liste")) return; // Doppelklick: nur ein Fenster
+  const h = herkunftId ? S.termine.find((t) => t.id === herkunftId) : null;
+  let ref = h ? h.datum : kTag(); if (ref < KR.todayISO()) ref = KR.todayISO();
+  const wl = typeof kParam === "function" ? kParam("wl") : fristenParam("wl");
+  const gew = kGewaehlteLehrer();
+  const lehrerVorgabe = h ? (h.fahrlehrer_id || "") : (kAnsicht() === "woche" ? (wl || "") : (gew.length === 1 ? gew[0] : ""));
+  const z = { ref, ab: h ? (h.von || "") : "", von: maMontag(ref), bis: KR.addDaysISO(maMontag(ref), 6), lehrer: lehrerVorgabe, auto: "", sel: new Set(), liste: [] };
+  if (h && maAbsagbar(h) && !maGesperrt(h)) z.sel.add(h.id);
+  const lehrer = S.lehrer.filter((l) => l.aktiv !== false || (h && l.id === h.fahrlehrer_id));
+  const autos = S.fahrzeuge.filter((f) => f.aktiv !== false).map((f) => kAutoName(f)).filter(Boolean);
+  const body = `<p class="leise">Hake an, was ausfallen soll. Gezeigt wird, was der Kalender zeigt (Terminarten- und Auto-Filter gelten), ab jetzt.</p>
+    <div class="formular ma-filter">
+      <label>Fahrlehrer<select data-mafl data-entwurf><option value="">Alle Fahrlehrer</option>${lehrer.map((l) => `<option value="${esc(l.id)}"${l.id === z.lehrer ? " selected" : ""}>${esc(l.name || l.email)}</option>`).join("")}</select></label>
+      <label>Auto<select data-maauto data-entwurf><option value="">Alle Autos</option>${autos.map((a) => `<option>${esc(a)}</option>`).join("")}</select></label>
+    </div>
+    <div class="ma-schnell" role="group" aria-label="Schnellwahl"></div>
+    <div class="ma-liste" aria-live="polite"></div>
+    <button type="button" class="knopf ma-mehr" data-mamehr></button>
+    <p class="fl-warnung bald" data-maprwarn hidden>Achtung: Du hast eine Prüfung angehakt. Sie wird mit abgesagt.</p>`;
+  const dlg = oeffneDialog("Mehrere Termine absagen", body, async () => {
+    const wahl = z.liste.filter((t) => z.sel.has(t.id) && !maGesperrt(t));
+    if (!wahl.length) { toast("Bitte mindestens einen Termin anhaken.", true); return false; }
+    if (!(await maBestaetigen(wahl))) return false; // „Zurück“: Auswahl bleibt offen
+    return (await maAusfuehren(wahl)) !== null;
+  }, "Termine absagen");
+  dlg.classList.add("ma-dialog");
+  const ok = dlg.querySelector("footer button[value=ok]");
+  ok.classList.add("gefahr-haupt");
+  const zeichneListe = () => {
+    z.liste = maKandidaten(z);
+    for (const id of [...z.sel]) if (!z.liste.some((t) => t.id === id && !maGesperrt(t))) z.sel.delete(id);
+    const restAb = z.ab || (z.ref === KR.todayISO() ? maJetzt() : "");
+    dlg.querySelector(".ma-schnell").innerHTML = `<button type="button" class="knopf klein" data-maschnell="tag">Ganzer Tag ${esc(maTagText(z.ref))}</button>`
+      + (restAb ? `<button type="button" class="knopf klein" data-maschnell="rest">Rest des Tages ab ${esc(restAb)}</button>` : "")
+      + `<button type="button" class="knopf klein" data-maschnell="woche">Diese Woche</button><button type="button" class="knopf klein" data-maschnell="alle">Alle</button><button type="button" class="knopf klein" data-maschnell="keine">Keinen</button>`;
+    const tage = [...new Set(z.liste.map((t) => t.datum))];
+    const zeile = (t) => {
+      const sch = t.schueler_id && S.schueler.find((x) => x.id === t.schueler_id);
+      const gesperrt = maGesperrt(t), pr = t.art === "pruefung";
+      return `<label class="ma-zeile${gesperrt ? " aus" : ""}${pr ? " pr" : ""}"><input type="checkbox" data-entwurf data-maid="${esc(t.id)}"${z.sel.has(t.id) ? " checked" : ""}${gesperrt ? " disabled" : ""}>
+        <span class="ma-zeit">${esc(t.von || "")}–${esc(t.bis || "")}</span>
+        <span class="ma-was"><b>${esc(sch ? sch.name : (t.interessent_name || ARTEN[t.art] || t.art || "Termin"))}</b>
+        <span>${esc(ARTEN[t.art] || t.art || "")} · ${esc(lehrerName(t.fahrlehrer_id))}${t.fahrzeug ? " · " + esc(t.fahrzeug) : ""}${(t.payload || {}).onlineBookingId ? " · online gebucht" : ""}</span>
+        ${gesperrt ? `<span class="ma-hinweis">Unterschrieben – bitte einzeln im Ausbildungsnachweis stornieren</span>` : ""}${pr ? `<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>` : ""}</span></label>`;
+    };
+    dlg.querySelector(".ma-liste").innerHTML = z.liste.length
+      ? tage.map((d) => `<div class="ma-tag"><span>${esc(KR.parseISO(d).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" }))}</span><button type="button" class="knopf klein" data-matag="${esc(d)}">Alle am Tag</button></div>${z.liste.filter((t) => t.datum === d).map(zeile).join("")}`).join("")
+      : `<p class="leer">Keine kommenden Termine bis ${esc(maTagText(z.bis))}${z.lehrer || z.auto || kArtAktiv().length || kAutoWahl().length ? " (Filter beachten)" : ""}.</p>`;
+    dlg.querySelector("[data-mamehr]").textContent = `Nächste Woche dazu nehmen (bis ${maTagText(KR.addDaysISO(z.bis, 7))})`;
+    stand();
+  };
+  const stand = () => {
+    dlg.querySelectorAll("[data-maid]").forEach((c) => { c.checked = z.sel.has(c.dataset.maid); });
+    const n = z.sel.size;
+    ok.textContent = n ? (n === 1 ? "1 Termin absagen" : n + " Termine absagen") : "Termine wählen";
+    ok.disabled = !n;
+    dlg.querySelector("[data-maprwarn]").hidden = !z.liste.some((t) => t.art === "pruefung" && z.sel.has(t.id));
+  };
+  const frei = () => z.liste.filter((t) => !maGesperrt(t) && t.art !== "pruefung");
+  dlg.addEventListener("change", (e) => {
+    const c = e.target.closest("[data-maid]");
+    if (c) { if (c.checked) z.sel.add(c.dataset.maid); else z.sel.delete(c.dataset.maid); stand(); return; }
+    if (e.target.matches("[data-mafl]")) { z.lehrer = e.target.value; zeichneListe(); }
+    if (e.target.matches("[data-maauto]")) { z.auto = e.target.value; zeichneListe(); }
+  });
+  dlg.addEventListener("click", (e) => {
+    const s = e.target.closest("[data-maschnell]");
+    if (s) {
+      const a = s.dataset.maschnell, f = frei();
+      let w = [];
+      if (a === "tag") w = f.filter((t) => t.datum === z.ref);
+      else if (a === "rest") { const ab = z.ab || (z.ref === KR.todayISO() ? maJetzt() : "00:00"); w = f.filter((t) => t.datum === z.ref && (t.bis || t.von || "") > ab); }
+      else if (a === "woche") { const m = maMontag(z.ref), so = KR.addDaysISO(m, 6); w = f.filter((t) => t.datum >= m && t.datum <= so); }
+      else if (a === "alle") w = f;
+      z.sel = new Set(w.map((t) => t.id)); stand(); return;
+    }
+    const tg = e.target.closest("[data-matag]");
+    if (tg) { const am = frei().filter((t) => t.datum === tg.dataset.matag); const alle = am.length && am.every((t) => z.sel.has(t.id)); am.forEach((t) => (alle ? z.sel.delete(t.id) : z.sel.add(t.id))); stand(); return; }
+    if (e.target.closest("[data-mamehr]")) { z.bis = KR.addDaysISO(z.bis, 7); zeichneListe(); }
+  });
+  zeichneListe();
+  return dlg;
+}
+// Bestätigung mit allen Folgen in einfachen Worten (genau die der Einzel-Absage im Termin-Fenster)
+function maBestaetigen(wahl) {
+  const n = wahl.length;
+  const online = wahl.filter((t) => (t.payload || {}).onlineBookingId).length, rest = n - online;
+  const pr = wahl.filter((t) => t.art === "pruefung").length;
+  const nurBuero = wahl.every((t) => typeof nurBueroArt === "function" && nurBueroArt(t.art));
+  const sek = Math.round(undoMs() / 1000);
+  const folgen = [
+    nurBuero ? "Sie verschwinden aus dem Büro-Kalender und liegen danach im Papierkorb." : "Sie verschwinden aus dem Kalender und aus der App des Fahrlehrers (innerhalb einer Minute). Sie zählen nicht mehr (kein Lohn, keine UE) und liegen danach im Papierkorb.",
+    online ? `${online === 1 ? "1 Termin ist" : online + " Termine sind"} online gebucht: ${online === 1 ? "dieser Schüler bekommt" : "diese Schüler bekommen"} eine Absage-E-Mail, sobald das Rückgängig vorbei ist.` : "",
+    rest ? `${online ? "Die anderen Schüler bekommen" : (n === 1 ? "Der Schüler bekommt" : "Die Schüler bekommen")} keine Nachricht vom Kompass. Bitte selbst Bescheid geben.` : "",
+    pr ? `Darunter ${pr === 1 ? "1 Prüfung" : pr + " Prüfungen"}.` : "",
+    `Du kannst alles ${sek} Sekunden lang mit „Rückgängig“ zurückholen.`,
+  ].filter(Boolean).map((t) => "• " + t).join("\n");
+  return bestaetige(`${n === 1 ? "1 Termin" : n + " Termine"} ${maTageText(wahl)} absagen?`, folgen, n === 1 ? "1 Termin absagen" : n + " Termine absagen", "Zurück", true);
+}
+// Ausführen über sageTermineAb (wie das Häkchen „Termin absagen“). Ergebnis: { ab, nicht } oder null (läuft schon / nichts gesendet)
+async function maAusfuehren(wahl) {
+  if (maLaeuft) return null;
+  maLaeuft = true;
+  try {
+    const erg = {};
+    const text = (ab, nicht) => (nicht ? `${ab} abgesagt, ${nicht} nicht (keine Berechtigung oder schon weg)` : (ab === 1 ? "1 Termin abgesagt" : ab + " Termine abgesagt"));
+    const gut = await sageTermineAb(wahl, text, erg);
+    if (!gut) return erg.fehler ? null : { ab: [], nicht: wahl.map((t) => t.id) };
+    return { ab: erg.ab || [], nicht: erg.nicht || [] };
+  } finally { maLaeuft = false; }
+}
+// „⋯“ oben im Kalender: kleines Menü
+function maMenue(knopf) {
+  const alt = document.querySelector(".ma-menue");
+  if (alt) { alt.remove(); knopf.setAttribute("aria-expanded", "false"); return; }
+  const m = document.createElement("div");
+  m.className = "ma-menue"; m.setAttribute("role", "menu");
+  m.innerHTML = `<button type="button" role="menuitem" data-mamenue="absagen">Mehrere Termine absagen</button>`;
+  document.body.appendChild(m);
+  const r = knopf.getBoundingClientRect();
+  m.style.top = Math.round(r.bottom + 6 + window.scrollY) + "px";
+  m.style.right = Math.max(8, Math.round(document.documentElement.clientWidth - r.right)) + "px";
+  knopf.setAttribute("aria-expanded", "true");
+  const zu = () => { m.remove(); knopf.setAttribute("aria-expanded", "false"); document.removeEventListener("click", aussen, true); document.removeEventListener("keydown", esc_); };
+  const aussen = (e) => { if (!m.contains(e.target) && e.target !== knopf && !knopf.contains(e.target)) zu(); };
+  const esc_ = (e) => { if (e.key === "Escape") { zu(); knopf.focus(); } };
+  setTimeout(() => document.addEventListener("click", aussen, true), 0);
+  document.addEventListener("keydown", esc_);
+  m.querySelector("[data-mamenue]").addEventListener("click", () => { zu(); maOeffnen(null); });
+  m.querySelector("button").focus();
+}
+document.addEventListener("click", (e) => {
+  const k = e.target.closest("#kMehr");
+  if (k && !document.querySelector("dialog[open]")) maMenue(k);
+});
+window.addEventListener("hashchange", () => { const m = document.querySelector(".ma-menue"); if (m) m.remove(); });
