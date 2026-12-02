@@ -23,3 +23,8 @@ Ziel: Nichts geht verloren. Jede Filtermöglichkeit gibt es danach weiter, mit g
 | 16 | Kalender über das Menü wieder öffnen: letzter Tag/Filter bleibt | `buKalenderZuletzt` | unverändert (Filter gehen weiter über `setzeFilter`) | `zurueck-test` | ☐ |
 
 Neu dazu (kein Ersatz für etwas Altes): Knopf „Filter“ mit Zähler, Marken mit ✕, „Zurücksetzen“, „+n“ bei Platzmangel, Suche je Abschnitt ab 8 Einträgen, „Keinen“ bei Terminarten (zeigt keine Termine).
+
+## Offen (nicht in diesem Schritt)
+- Büro-Handbuch: `docs/buero-handbuch/kapitel/03-kalender.*` und `funktionen/03-kalender.md` beschreiben noch die alte Bedienung (Chips, Auswahlliste); das Bildskript nutzt die alten Selektoren. Läuft nicht in der GitHub-Prüfung. Beim nächsten Handbuch-Bau anpassen.
+- Alte CSS-Regeln für `.k-art-filter`, `.k-art-chip`, `.k-auto-chips`, `.k-lehrer-chips` in `buero.css` sind jetzt ungenutzt; Aufräumen in Schritt 2.
+- Ändert man im offenen Blatt Fahrlehrer/Autos und lädt dann die Seite neu (statt zu schließen), sind diese Änderungen weg; Terminarten sind sofort gemerkt (wie vorher).

@@ -244,6 +244,7 @@ for (const dunkel of [false, true]) for (const [name, b, h, grenze] of GROESSEN)
   await blattAuf(page);
   await page.click('.fl-blatt [data-fl-id="arten"] [data-fl-keine]'); await warte(page, 250);
   pruefe((await gezeigt(page)) === "", "K5 Terminarten „Keinen“: keine Termine");
+  pruefe(/Alle Terminarten sind ausgeblendet/.test(await page.textContent("#ansicht")), "K5 Terminarten „Keinen“: Hinweis im Kalender");
   await page.click('.fl-blatt [data-fl-id="arten"] [data-fl-alle]'); await warte(page, 250);
   await fertig(page);
   pruefe(await page.evaluate(() => localStorage.getItem("buero-kalender-arten")) === null, "K5 Terminarten „Alle“: Speicher leer wie vorher");

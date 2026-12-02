@@ -2978,6 +2978,7 @@ function kopfKalender(ansicht, tag, titel, schritt) {
       <h2 class="k-titel">${esc(titel)}</h2>
     </div>
     ${kFilterZeile(ansicht)}
+    ${kArtAktiv().includes(K_ART_KEINE) ? '<p class="leer k-alle-aus">Alle Terminarten sind ausgeblendet. Unter „Filter“ wieder auswählen.</p>' : ""}
     ${kSuchErgebnis()}`;
 }
 const K_HINWEIS_ANLEGEN = `<p class="leise klein k-hinweis">In eine freie Stelle klicken, um einen Termin anzulegen. Auf einen Termin klicken, um ihn zu verschieben oder abzusagen.</p>`;
