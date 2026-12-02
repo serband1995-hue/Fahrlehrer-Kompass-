@@ -1363,22 +1363,22 @@ body.kiosk .zur-app{display:none !important;}
 
 /* W43: Mehrere Termine absagen */
 #kMehr{min-width:44px;min-height:44px;font-size:20px;font-weight:800;line-height:1;padding:0 12px;}
-.ma-menue{position:absolute;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(20,22,30,.18);padding:6px;min-width:240px;}
-.ma-menue button{display:block;width:100%;min-height:44px;text-align:left;padding:0 14px;border:none;background:none;color:var(--txt);font:inherit;font-weight:600;border-radius:8px;cursor:pointer;}
+.ma-menue{position:absolute;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-karte);box-shadow:var(--schatten-auf);padding:6px;min-width:240px;}
+.ma-menue button{display:block;width:100%;min-height:44px;text-align:left;padding:0 14px;border:none;background:none;color:var(--txt);font:inherit;font-weight:600;border-radius:var(--r-feld);cursor:pointer;}
 .ma-menue button:hover,.ma-menue button:focus-visible{background:var(--rot-soft);}
 .ma-dialog .ma-filter{margin:10px 0;}
 .ma-schnell{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px;}
 .ma-schnell .knopf,.ma-tag .knopf{min-height:44px;}
 .ma-liste{display:flex;flex-direction:column;gap:6px;}
 .ma-tag{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 2px;font-weight:700;}
-.ma-zeile{display:flex;align-items:flex-start;gap:12px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--surface);}
+.ma-zeile{display:flex;align-items:flex-start;gap:12px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-feld);cursor:pointer;background:var(--surface);}
 .ma-zeile input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--rot);}
 .ma-zeile.aus{opacity:.65;cursor:default;}
 .ma-zeile.pr{border-style:dashed;}
 .ma-zeit{flex:none;font-weight:700;min-width:96px;font-variant-numeric:tabular-nums;}
-.ma-was{display:flex;flex-direction:column;min-width:0;color:var(--muted);font-size:14px;line-height:1.4;}
-.ma-was b{color:var(--txt);font-size:15px;overflow-wrap:anywhere;}
-.ma-hinweis{color:var(--pill-rot);font-weight:600;font-size:13px;}
+.ma-was{display:flex;flex-direction:column;min-width:0;color:var(--muted);font-size:var(--s-klein);line-height:1.4;}
+.ma-was b{color:var(--txt);font-size:var(--s-text);overflow-wrap:anywhere;}
+.ma-hinweis{color:var(--pill-rot);font-weight:600;font-size:var(--s-klein);}
 .ma-mehr{margin-top:12px;min-height:44px;}
 .ma-dialog footer .gefahr-haupt:not(:disabled){background:var(--rot);border-color:var(--rot);color:#fff;}
 .ma-dialog footer .gefahr-haupt:disabled{background:var(--line);border-color:var(--line);color:var(--muted);}
