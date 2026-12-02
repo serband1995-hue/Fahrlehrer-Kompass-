@@ -287,6 +287,22 @@ for (const g of GROESSEN) {
   // 10. Zurück aus der Tafel, keine Fehler
   await tippe("#drawBack"); await warte(300);
   pruefe(t("34 Zurück verlässt die Tafel"), await page.evaluate(() => !document.getElementById("board")));
+  // 11. Seitenverlauf (Fund Prüf-Team W39): Zurück-Taste und Pfeil oben führen zur Seite davor
+  const titel = () => page.evaluate(() => document.getElementById("tbTitle").textContent.trim());
+  const zurPlanTafel = async () => { await page.evaluate(() => routePlan("t1")); await warte(300); const k = page.getByRole("button", { name: /Zur Verkehrstafel/ }); await k.evaluate((e) => e.scrollIntoView({ block: "center" })); await warte(200); await k.tap(); await warte(500); };
+  await zurPlanTafel();
+  pruefe(t("34a Pfeil oben ist auf der Tafel sichtbar"), await page.evaluate(() => { const b = document.getElementById("navBackBtn"); return !!b && b.offsetParent !== null && getComputedStyle(b).visibility !== "hidden"; }));
+  await page.evaluate(() => history.back()); await warte(500);
+  pruefe(t("34b Zurück-Taste aus der Tafel → Ausbildungsplan"), (await titel()) === "Ausbildungsplan" && !(await page.$("#board")), await titel());
+  await zurPlanTafel();
+  await tippe("#navBackBtn"); await warte(400);
+  pruefe(t("34c Pfeil oben aus der Tafel → Ausbildungsplan"), (await titel()) === "Ausbildungsplan" && !(await page.$("#board")), await titel());
+  await page.evaluate(() => routeHome()); await warte(300);
+  const vorTitel = await titel();
+  await page.evaluate(() => routeDraw()); await warte(400);
+  pruefe(t("34d Tafel über das Menü steht im Verlauf"), await page.evaluate(() => _navStack.length > 0 && _navStack[_navStack.length - 1].name === "routeDraw"));
+  await page.evaluate(() => history.back()); await warte(500);
+  pruefe(t("34e Zurück-Taste nach Menü-Weg → Seite davor"), (await titel()) === vorTitel && !(await page.$("#board")), [vorTitel, await titel()]);
   pruefe(t("35 FAB-Menü ging jedes Mal auf"), stillFehler === 0, stillFehler);
   pruefe(t("36 keine JS-Fehler"), jsFehler.length === 0, jsFehler);
   pruefe(t("37 keine Fehler in der Konsole"), konsole.length === 0, konsole);

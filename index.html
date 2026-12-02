@@ -12232,6 +12232,9 @@ function buildStufen(s){
    ZEICHENFLÄCHE (Verkehrstafel): steht seit W39 in verkehrstafel.js
    (wird nach diesem Skript geladen; Datenformat in verkehrstafel-format.js)
    ============================================================ */
+/* Die Seite selbst bleibt hier (wie routeStrecken), damit navInstallieren sie beim Start in den Verlauf aufnimmt:
+   Zurück und der Pfeil oben führen dann zur Seite davor (Fund Prüf-Team W39). */
+function routeDraw(sid){ if(typeof routeDrawInnen==="function")return routeDrawInnen(sid); $("#tbTitle").textContent="Verkehrstafel"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Verkehrstafel lädt … bitte die App neu öffnen.</p></div>`; }
 
 /* ============================================================
    NOTIZEN / FORM / SETTINGS / COMING

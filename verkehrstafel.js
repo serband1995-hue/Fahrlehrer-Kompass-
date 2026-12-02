@@ -1,6 +1,7 @@
 /* Fahrlehrer-Kompass – Verkehrstafel (Zeichenfläche / Magnettafel)
    W39 Phase 0 (02.12.2026): unverändert aus index.html hierher verschoben. Klassisches Skript (kein Modul):
-   alle Namen bleiben global wie vorher (routeDraw, DRAW, OBJ, PRESETS …). Wird direkt NACH dem großen
+   alle Namen bleiben global wie vorher (DRAW, OBJ, PRESETS …). routeDraw selbst steht als Stummel in
+   index.html (sonst fehlte die Tafel im Seitenverlauf: navInstallieren umhüllt beim Start nur vorhandene route*-Funktionen). Wird direkt NACH dem großen
    App-Skript in index.html geladen, weil es dessen Hilfen ($, ICN, DB, save, toast, openSheet …) braucht.
    Datenformat der gespeicherten Tafelbilder: verkehrstafel-format.js. Test: scripts/verkehrstafel-test.mjs */
 /* ============================================================
@@ -271,7 +272,7 @@ function oeffneLernszenen(){
   try{closeTafelDrawer();}catch(e){}
   window.Lernszenen.open({onClose:()=>{try{if(document.querySelector("#board"))render();}catch(e){}}});
 }
-function routeDraw(sid){
+function routeDrawInnen(sid){ // W39: aufgerufen über routeDraw in index.html (Seitenverlauf/Zurück wie bei allen Seiten)
   _drawSuggest=sid?bestFehlerPreset(sid):null;
   initDraw();$("#tbTitle").textContent="Verkehrstafel";setFab(false);view.scrollTop=0;
   view.innerHTML=`<div class="draw-wrap">
