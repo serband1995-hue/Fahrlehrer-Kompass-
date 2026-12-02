@@ -236,6 +236,8 @@ jobs:
           npx -y playwright@1.63.0 install --with-deps chromium
       - name: "Büro-Test (alle Bereiche, Rollen, Kalender, Schüler, Fristen, Handy-Größen)"
         run: NODE_PATH=$(npm root -g) node scripts/buero-test.mjs
+      - name: "W42 Büro-Kalender: Filterleiste und Filter-Blatt (Kopfhöhe, eine Zeile, Öffnen/Schließen, gleiche Termine, hell/dunkel, Handy/Tablet/PC)"
+        run: NODE_PATH=$(npm root -g) node scripts/kalender-filter-test.mjs
       - name: "Büro-Auswertung (Durchfallgründe, Verschiebungen)"
         run: NODE_PATH=$(npm root -g) node scripts/buero-auswertung-test.mjs
       - name: "Büro-Lücken (Urlaubs-Warnung, Überschneidungs-Frage bei Prüfungen)"

@@ -285,7 +285,7 @@ function kopfAktionenZeichnen(b) {
 function kNeuTerminVorgabe() {
   const aktive = S.lehrer.filter((l) => l.aktiv !== false);
   const gew = kGewaehlteLehrer().filter((id) => aktive.some((l) => l.id === id));
-  const wl = fristenParam("wl");
+  const wl = kParam("wl");
   const lehrer = (kAnsicht() === "woche" && aktive.some((l) => l.id === wl) ? wl : "") || gew[0] || (aktive[0] || {}).id || "";
   const h = new Date().getHours() + 1;
   const von = h * 60 >= K_START && h * 60 < K_ENDE ? KR.pad2(h) + ":00" : "08:00";
@@ -2872,7 +2872,11 @@ const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "A
 const WOCHENTAGE_KURZ = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 function kAnsicht() { const a = fristenParam("ansicht"); return K_ANSICHTEN.some(([id]) => id === a) ? a : "tag"; }
 function kTag() { const t = fristenParam("tag"); return /^\d{4}-\d\d-\d\d$/.test(t) && KR.dateISO(KR.parseISO(t)) === t ? t : KR.todayISO(); }
-function kGewaehlteLehrer() { return (fristenParam("lehrer") || "").split(",").filter(Boolean); }
+// W42: Solange das Filter-Blatt offen ist, gelten seine Werte (kEntwurf) vor der Adresse. Beim Schließen kommen sie in die Adresse
+// (ein Schritt, ohne Seitenwechsel). So bleibt der Verlaufseintrag des Blatts sauber und die Zurück-Taste schließt nur das Blatt.
+let kEntwurf = null;
+function kParam(name) { return kEntwurf && Object.prototype.hasOwnProperty.call(kEntwurf, name) ? kEntwurf[name] : fristenParam(name); }
+function kGewaehlteLehrer() { return (kParam("lehrer") || "").split(",").filter(Boolean); }
 // P1.4a (W25): Überschneidungs-Warnung mit dem gemeinsamen Prüf-Baustein KR.terminKonflikte (kompass-rechnen.js, auch in der App).
 // Nur ein Hinweis („Abbrechen“ ist der Hauptknopf), nichts wird gesperrt. Fahrzeug über den Namen (Groß/Klein, Leerzeichen egal).
 function kfForm(t) {
@@ -2964,22 +2968,21 @@ function kSuchErgebnis() {
 }
 function kopfKalender(ansicht, tag, titel, schritt) {
   const tabs = K_ANSICHTEN.map(([id, n]) => `<a class="tab" href="${linkMit("kalender", { ansicht: id === "tag" ? "" : id })}"${id === ansicht ? ' aria-current="page"' : ""}>${n}</a>`).join("");
-  return `<div class="karte-kopf">
-      <div class="tabs">${tabs}</div>
+  // W42 (Ordnung im Büro, Schritt 1): oben eine Kopfzeile (Ansicht, Blättern, Datum, Titel), darunter genau eine Filterzeile
+  return `<div class="k-kopfzeile">
+      <div class="tabs k-ansichten">${tabs}</div>
+      <div class="k-blaettern nicht-drucken"><button class="knopf" data-ktag="${schritt(-1)}" type="button" aria-label="Zurück">←</button>
+        <button class="knopf" data-ktag="${KR.todayISO()}" type="button">Heute</button>
+        <button class="knopf" data-ktag="${schritt(1)}" type="button" aria-label="Weiter">→</button>
+        <input type="date" class="suche k-datum" id="kDatum" value="${esc(tag)}" aria-label="Zu Datum springen" title="Zu Datum springen"></div>
       <h2 class="k-titel">${esc(titel)}</h2>
     </div>
-    <div class="filterzeile">
-      <div class="knopfreihe"><button class="knopf" data-ktag="${schritt(-1)}" type="button" aria-label="Zurück">←</button>
-        <button class="knopf" data-ktag="${KR.todayISO()}" type="button">Heute</button>
-        <button class="knopf" data-ktag="${schritt(1)}" type="button" aria-label="Weiter">→</button></div>
-      <label class="feld-klein">Zu Datum springen <input type="date" class="suche" id="kDatum" value="${esc(tag)}" aria-label="Datum wählen"></label>
-      <input type="search" class="suche" id="kSuche" placeholder="Schüler im Kalender suchen" value="${esc(fristenParam("ksuche"))}" aria-label="Schüler im Kalender suchen">
-    </div>
+    ${kFilterZeile(ansicht)}
+    ${kArtAktiv().includes(K_ART_KEINE) ? '<p class="leer k-alle-aus">Alle Terminarten sind ausgeblendet. Unter „Filter“ wieder auswählen.</p>' : ""}
+    ${kAutoWahl().length && !S.fahrzeuge.some((f) => f.aktiv !== false && kAutoWahl().includes(f.id)) && S.fahrzeuge.some((f) => f.aktiv !== false) ? '<p class="leer k-alle-aus">Kein Auto gewählt: Es werden keine Termine gezeigt. Unter „Filter“ wieder auswählen.</p>' : ""}
     ${kSuchErgebnis()}`;
 }
-function kLehrerChips(gewaehlt) {
-  return `<div class="chips k-lehrer-chips" role="group" aria-label="Fahrlehrer zeigen"><span class="chip-titel leise klein">Fahrlehrer:</span>${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="chip"><input type="checkbox" data-klehrer="${esc(l.id)}"${!gewaehlt.length || gewaehlt.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}</div>`;
-}
+const K_HINWEIS_ANLEGEN = `<p class="leise klein k-hinweis">In eine freie Stelle klicken, um einen Termin anzulegen. Auf einen Termin klicken, um ihn zu verschieben oder abzusagen.</p>`;
 // Am Handy steht im Spaltenkopf nur der Vorname (ohne „Fahrlehrer“/„Fahrlehrerin“ davor)
 function kVorname(l) {
   const n = String(l.name || l.email || "").replace(/^Fahrlehrer(in)?\s+/i, "").trim();
@@ -2988,14 +2991,17 @@ function kVorname(l) {
 // W28 Teil 3: Terminarten im Büro-Kalender ein-/ausblenden. Mehrfachauswahl, wirkt sofort, ändert keine Termine.
 // Nichts gewählt = alle Arten. Gemerkt je PC (localStorage; ohne Speicher gilt „alle“).
 const K_ART_SPEICHER = "buero-kalender-arten";
+// W42: „Keinen“ im Filter-Blatt = keine Art zeigen. Gespeichert als ["-keine-"] (alte Werte bleiben gültig; ältere Stände lesen es als „alle“).
+const K_ART_KEINE = "-keine-";
+const kArtGueltig = (x) => typeof x === "string" && (ARTEN[x] || x === K_ART_KEINE);
 function kArtWahl() {
-  try { const a = JSON.parse(localStorage.getItem(K_ART_SPEICHER) || "[]"); return Array.isArray(a) ? a.filter((x) => typeof x === "string" && ARTEN[x]) : []; } catch (e) { return []; }
+  try { const a = JSON.parse(localStorage.getItem(K_ART_SPEICHER) || "[]"); return Array.isArray(a) ? a.filter(kArtGueltig) : []; } catch (e) { return []; }
 }
 function kArtWahlSetzen(liste) { try { if (liste.length) localStorage.setItem(K_ART_SPEICHER, JSON.stringify(liste)); else localStorage.removeItem(K_ART_SPEICHER); } catch (e) { /* ohne Speicher: gilt nur bis zum Neuzeichnen */ } kArtWahlFluechtig = liste; }
-let kArtWahlFluechtig = null, kArtOffen = false; // kArtOffen: nach einer Änderung aufgeklappt lassen // falls localStorage gesperrt ist: Auswahl bis zum Neuladen der Seite
-function kArtAktiv() { const g = kArtWahl(); return g.length ? g : (kArtWahlFluechtig || []).filter((x) => ARTEN[x]); }
+let kArtWahlFluechtig = null; // falls localStorage gesperrt ist: Auswahl bis zum Neuladen der Seite
+function kArtAktiv() { const g = kArtWahl(); return g.length ? g : (kArtWahlFluechtig || []).filter(kArtGueltig); }
 // W34: Auto-Filter. In der Adresse als „auto=<id>,<id>“ (wie „lehrer“); nichts = alle Autos; „keiner“ = kein Auto.
-function kAutoWahl() { return (fristenParam("auto") || "").split(",").filter(Boolean); }
+function kAutoWahl() { return (kParam("auto") || "").split(",").filter(Boolean); }
 function kAutoName(f) { return String(f.name || f.bezeichnung || "").trim(); }
 function kAutoSichtbar(t) {
   const w = kAutoWahl();
@@ -3005,19 +3011,116 @@ function kAutoSichtbar(t) {
   return !!t.fahrzeug && namen.includes(norm(t.fahrzeug));
 }
 function kArtSichtbar(t) { const w = kArtAktiv(); return (!w.length || w.includes(t.art)) && kAutoSichtbar(t); }
-function kAutoChips(gewaehlt) {
-  const autos = S.fahrzeuge.filter((f) => f.aktiv !== false);
-  if (!autos.length) return "";
-  return `<div class="chips k-auto-chips" role="group" aria-label="Autos zeigen"><span class="chip-titel leise klein">Autos:</span>${autos.map((f) => `<label class="chip"><input type="checkbox" data-kauto="${esc(f.id)}"${!gewaehlt.length || gewaehlt.includes(f.id) ? " checked" : ""}> ${esc(kAutoName(f))}</label>`).join("")}</div>`;
+// W42: Fahrlehrer, den die Woche zeigt (gewählt, sonst der erste gewählte, sonst der erste aktive)
+function kWocheLehrer() {
+  const aktive = S.lehrer.filter((l) => l.aktiv !== false);
+  const wahl = kParam("wl") || kGewaehlteLehrer()[0] || (aktive[0] || {}).id;
+  return aktive.find((x) => x.id === wahl) || aktive[0] || null;
 }
-function kArtChips() {
-  const w = kArtAktiv();
-  const alle = `<label class="chip k-art-chip"><input type="checkbox" data-kartalle${w.length ? "" : " checked"}> Alle Arten</label>`;
-  const chips = Object.entries(ARTEN).map(([k, n]) => `<label class="chip k-art-chip"><input type="checkbox" data-kart="${esc(k)}"${w.includes(k) ? " checked" : ""}><span class="k-art-punkt" style="background:${K_FARBEN[k] || "#6a6a74"}" aria-hidden="true"></span> ${esc(n)}${nurBueroArt(k) ? ' <span class="k-art-nb">(nur Büro)</span>' : ""}</label>`).join("");
-  const zus = w.length ? `<span class="marke-pill gelb k-art-aktiv">Nur: ${esc(w.map((k) => ARTEN[k]).join(" · "))}</span>` : "alle";
-  return `<details class="k-art-filter"${w.length || kArtOffen ? " open" : ""}><summary>Terminarten: ${zus}</summary>
-    <div class="chips" role="group" aria-label="Terminarten zeigen">${alle}${chips}</div>
-    <p class="leise klein">„Alle Arten“ oder einzelne Arten wählen. Gewählt = nur diese sind zu sehen.</p></details>`;
+/* ---------- W42: Filterzeile und Filter-Blatt des Kalenders (Baustein filterleiste.js) ----------
+   Gleiche Werte wie vorher: lehrer/auto/wl in der Adresse, Terminarten in localStorage. */
+function kFilterStand(ansicht) {
+  const aktive = S.lehrer.filter((l) => l.aktiv !== false);
+  const autos = S.fahrzeuge.filter((f) => f.aktiv !== false);
+  const marken = [], beschr = [];
+  let anzahl = 0;
+  const lName = (l) => l.name || l.email || "";
+  if (ansicht === "woche") {
+    const l = kWocheLehrer(), wl = kParam("wl");
+    const gesetzt = !!(wl && l && l.id === wl);
+    if (l) { marken.push({ id: "wl", text: "Fahrlehrer: " + lName(l), wegbar: gesetzt }); beschr.push(lName(l)); }
+    if (gesetzt) anzahl++;
+  } else {
+    const g = kGewaehlteLehrer();
+    if (g.length) {
+      const ids = aktive.filter((l) => g.includes(l.id));
+      marken.push({ id: "lehrer", text: !ids.length ? "Fahrlehrer: keiner" : ids.length === 1 ? "Fahrlehrer: " + lName(ids[0]) : `Fahrlehrer: ${ids.length} von ${aktive.length}` });
+      beschr.push("Fahrlehrer: " + (ids.map(lName).join(", ") || "keiner"));
+      anzahl++;
+    }
+  }
+  const aw = kAutoWahl();
+  if (aw.length && autos.length) {
+    const ids = autos.filter((f) => aw.includes(f.id));
+    marken.push({ id: "auto", text: !ids.length ? "Auto: keins" : ids.length === 1 ? "Auto: " + kAutoName(ids[0]) : `Autos: ${ids.length} von ${autos.length}` });
+    beschr.push("Autos: " + (ids.map(kAutoName).join(", ") || "keins"));
+    anzahl++;
+  }
+  const art = kArtAktiv();
+  if (art.length) {
+    const ks = art.filter((k) => ARTEN[k]), alle = Object.keys(ARTEN).length;
+    marken.push({ id: "arten", text: !ks.length ? "Terminart: keine" : ks.length === 1 ? "Terminart: " + ARTEN[ks[0]] : `Terminarten: ${ks.length} von ${alle}` });
+    beschr.push("Terminarten: " + (ks.map((k) => ARTEN[k]).join(", ") || "keine"));
+    anzahl++;
+  }
+  return { marken, anzahl, beschr };
+}
+function kFilterZeile(ansicht) {
+  const st = kFilterStand(ansicht);
+  const suche = `<input type="search" class="suche" id="kSuche" placeholder="Schüler suchen" value="${esc(fristenParam("ksuche"))}" aria-label="Schüler im Kalender suchen">`;
+  return window.Filterleiste ? Filterleiste.zeileHTML({ knopfId: "kFilterKnopf", anzahl: st.anzahl, marken: st.marken, vorne: suche, zuruecksetzen: st.anzahl > 0 })
+    : `<div class="filterzeile">${suche}</div>`;
+}
+function kFilterAbschnitte() {
+  const ansicht = kAnsicht();
+  const aktive = S.lehrer.filter((l) => l.aktiv !== false);
+  const autos = S.fahrzeuge.filter((f) => f.aktiv !== false);
+  const ab = [];
+  const lehrerEintraege = aktive.map((l) => ({ wert: l.id, text: l.name || l.email }));
+  if (ansicht === "woche") {
+    const l = kWocheLehrer();
+    ab.push({ id: "wl", titel: "Fahrlehrer", mehrfach: false, hinweis: "Die Woche zeigt einen Fahrlehrer.", eintraege: lehrerEintraege, gewaehlt: l ? [l.id] : [] });
+  } else {
+    const g = kGewaehlteLehrer();
+    ab.push({ id: "lehrer", titel: "Fahrlehrer", eintraege: lehrerEintraege, gewaehlt: aktive.filter((l) => !g.length || g.includes(l.id)).map((l) => l.id) });
+  }
+  if (autos.length) {
+    const w = kAutoWahl();
+    ab.push({ id: "auto", titel: "Autos", eintraege: autos.map((f) => ({ wert: f.id, text: kAutoName(f) })), gewaehlt: autos.filter((f) => !w.length || w.includes(f.id)).map((f) => f.id) });
+  }
+  const art = kArtAktiv();
+  ab.push({ id: "arten", titel: "Terminarten", eintraege: Object.entries(ARTEN).map(([k, n]) => ({ wert: k, text: n, farbe: K_FARBEN[k] || "#6a6a74", zusatz: nurBueroArt(k) ? "(nur Büro)" : "" })),
+    gewaehlt: Object.keys(ARTEN).filter((k) => !art.length || art.includes(k)) });
+  return ab;
+}
+// Eine Änderung im Blatt: sofort zeigen (Arten sofort gemerkt wie bisher, Adress-Werte erst beim Schließen in die Adresse)
+function kFilterAenderung(id, werte, a) {
+  const n = a.eintraege.length;
+  if (id === "arten") kArtWahlSetzen(werte.length === n ? [] : (werte.length ? werte : [K_ART_KEINE]));
+  else if (id === "wl") { kEntwurf = kEntwurf || {}; kEntwurf.wl = werte[0] || ""; }
+  else { kEntwurf = kEntwurf || {}; kEntwurf[id] = werte.length === n ? "" : (werte.join(",") || "keiner"); }
+  zeichne();
+}
+let kSucheTimer = null;
+function kFilterOeffnen() {
+  if (!window.Filterleiste) return;
+  // Noch nicht übernommene Schülersuche jetzt übernehmen (sonst ersetzt sie später den Verlaufseintrag des Blatts)
+  if (kSucheTimer) { clearTimeout(kSucheTimer); kSucheTimer = null; const su = $("kSuche"); if (su) setzeFilter("kalender", { ksuche: su.value.trim() }); }
+  kEntwurf = {};
+  const hashBeimOeffnen = location.hash;
+  Filterleiste.oeffnen({
+    titel: "Filter",
+    abschnitte: kFilterAbschnitte,
+    aenderung: kFilterAenderung,
+    zuruecksetzen: () => { kEntwurf = { lehrer: "", auto: "", wl: "" }; kArtWahlSetzen([]); zeichne(); },
+    fokus: () => $("kFilterKnopf"),
+    zu: (grund) => {
+      const e = kEntwurf; kEntwurf = null;
+      // Von außen geschlossen und die Adresse hat sich inzwischen geändert (Link, Seitenwechsel): die neue Adresse gilt
+      const verwerfen = grund === "fremd" && location.hash !== hashBeimOeffnen;
+      if (!verwerfen && e && Object.keys(e).length && aktuellerBereich().id === "kalender") setzeFilter("kalender", e); else zeichne();
+    },
+  });
+}
+function kFilterWeg(id) {
+  if (id === "arten") { kArtWahlSetzen([]); zeichne(); }
+  else setzeFilter("kalender", { [id]: "" });
+  const k = $("kFilterKnopf"); if (k) k.focus();
+}
+function kFilterZuruecksetzen() {
+  kArtWahlSetzen([]);
+  setzeFilter("kalender", { lehrer: "", auto: "", wl: "" });
+  const k = $("kFilterKnopf"); if (k) k.focus();
 }
 // W28 Teil 4: Link je Termin (nur Büro, nur nach Anmeldung: der Link enthält nur die Nummer des Termins, keine Namen)
 const K_LINK_RE = /^#termin=([A-Za-z0-9_-]{1,80})$/;
@@ -3085,19 +3188,13 @@ function renderKalender() {
   const wtag = KR.parseISO(tag).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return `<div class="karte">
     ${kopfKalender("tag", tag, wtag, (n) => KR.addDaysISO(tag, n))}
-    ${kLehrerChips(gewaehlt)}
-    ${kAutoChips(kAutoWahl())}
-    ${kArtChips()}
-    <p class="leise klein">In eine freie Stelle klicken, um einen Termin anzulegen. Auf einen Termin klicken, um ihn zu verschieben oder abzusagen.</p>
     <div class="kalender">${kStundenAchse()}<div class="k-spalten" style="--spalten:${Math.max(lehrer.length, 1)}">${spalten || '<p class="leer">Kein Fahrlehrer gewählt.</p>'}</div></div>
+    ${spalten ? K_HINWEIS_ANLEGEN : ""}
   </div>`;
 }
 function kalenderWoche(tag) {
   const montag = montagVon(tag), sonntag = KR.addDaysISO(montag, 6);
-  const aktive = S.lehrer.filter((l) => l.aktiv !== false);
-  const gewaehlt = kGewaehlteLehrer();
-  const wahl = fristenParam("wl") || gewaehlt[0] || (aktive[0] || {}).id;
-  const l = aktive.find((x) => x.id === wahl) || aktive[0];
+  const l = kWocheLehrer();
   kBereichSetzen(S.termine.filter((t) => l && t.fahrlehrer_id === l.id && t.datum >= montag && t.datum <= sonntag && kArtSichtbar(t)));
   const hoehe = (K_ENDE - K_START) * K_PX;
   const heute = KR.todayISO();
@@ -3111,11 +3208,8 @@ function kalenderWoche(tag) {
   const titel = `Woche ${kw}: ${datumDE(montag).slice(0, 6)}–${datumDE(sonntag)}`;
   return `<div class="karte">
     ${kopfKalender("woche", tag, titel, (n) => KR.addDaysISO(tag, 7 * n))}
-    <div class="filterzeile"><label class="feld-klein">Fahrlehrer <select class="suche" id="kWoLehrer" aria-label="Fahrlehrer der Woche">${aktive.map((x) => `<option value="${esc(x.id)}"${l && x.id === l.id ? " selected" : ""}>${esc(x.name || x.email)}</option>`).join("")}</select></label></div>
-    ${kAutoChips(kAutoWahl())}
-    ${kArtChips()}
-    <p class="leise klein">In eine freie Stelle klicken, um einen Termin anzulegen. Auf einen Termin klicken, um ihn zu verschieben oder abzusagen.</p>
     <div class="kalender">${kStundenAchse()}<div class="k-spalten" style="--spalten:7">${spalten || '<p class="leer">Kein Fahrlehrer vorhanden.</p>'}</div></div>
+    ${K_HINWEIS_ANLEGEN}
   </div>`;
 }
 function kalenderMonat(tag) {
@@ -3135,9 +3229,6 @@ function kalenderMonat(tag) {
   }
   return `<div class="karte">
     ${kopfKalender("monat", tag, `${MONATE[m]} ${j}`, (n) => KR.addMonthsISO(tag, n))}
-    ${kLehrerChips(gewaehlt)}
-    ${kAutoChips(kAutoWahl())}
-    ${kArtChips()}
     <div class="monat"><div class="m-kopf">${WOCHENTAGE_KURZ.map((w) => `<span>${w}</span>`).join("")}</div><div class="m-raster">${zellen.join("")}</div></div>
     <p class="leise klein">Farbe = Auslastung des Tages (12 UE je Fahrlehrer). Auf einen Tag klicken, um ihn zu öffnen.</p>
   </div>`;
@@ -3162,9 +3253,6 @@ function kalenderJahr(tag) {
   }).join("");
   return `<div class="karte">
     ${kopfKalender("jahr", tag, String(j), (n) => KR.addMonthsISO(tag, 12 * n))}
-    ${kLehrerChips(gewaehlt)}
-    ${kAutoChips(kAutoWahl())}
-    ${kArtChips()}
     <div class="jahr">${monate}</div>
     <p class="leise klein">Farbe = Auslastung des Tages. Auf einen Tag klicken, um ihn zu öffnen; auf einen Monat klicken, um ihn groß zu sehen. Termine sind ab dem ${esc(datumDE(frueh))} geladen.</p>
   </div>`;
@@ -3175,27 +3263,12 @@ function bindeKalender(ziel) {
   ziel.querySelectorAll("[data-ksprung]").forEach((b) => b.addEventListener("click", () => { location.hash = linkMit("kalender", { ansicht: "", tag: b.dataset.ksprung }); }));
   ziel.querySelector("#kDatum").addEventListener("change", (e) => e.target.value && setzeFilter("kalender", { tag: e.target.value }));
   const su = ziel.querySelector("#kSuche");
-  let t = null;
   su.addEventListener("input", () => {
-    clearTimeout(t);
-    t = setTimeout(() => { setzeFilter("kalender", { ksuche: su.value.trim() }); const n = $("kSuche"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250);
+    clearTimeout(kSucheTimer);
+    kSucheTimer = setTimeout(() => { kSucheTimer = null; setzeFilter("kalender", { ksuche: su.value.trim() }); const n = $("kSuche"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250);
   });
-  const wl = ziel.querySelector("#kWoLehrer");
-  if (wl) wl.addEventListener("change", () => setzeFilter("kalender", { wl: wl.value }));
-  ziel.querySelectorAll("[data-klehrer]").forEach((c) => c.addEventListener("change", () => {
-    const an = [...ziel.querySelectorAll("[data-klehrer]")].filter((x) => x.checked).map((x) => x.dataset.klehrer);
-    setzeFilter("kalender", { lehrer: an.length === ziel.querySelectorAll("[data-klehrer]").length ? "" : (an.join(",") || "keiner") });
-  }));
-  ziel.querySelectorAll("[data-kauto]").forEach((c) => c.addEventListener("change", () => {
-    const an = [...ziel.querySelectorAll("[data-kauto]")].filter((x) => x.checked).map((x) => x.dataset.kauto);
-    setzeFilter("kalender", { auto: an.length === ziel.querySelectorAll("[data-kauto]").length ? "" : (an.join(",") || "keiner") });
-  }));
-  ziel.querySelectorAll("[data-kart]").forEach((c) => c.addEventListener("change", () => {
-    kArtWahlSetzen([...ziel.querySelectorAll("[data-kart]")].filter((x) => x.checked).map((x) => x.dataset.kart));
-    kArtOffen = true; zeichne();
-  }));
-  const kAlle = ziel.querySelector("[data-kartalle]");
-  if (kAlle) kAlle.addEventListener("change", () => { kArtWahlSetzen([]); kArtOffen = true; zeichne(); }); // „Alle Arten“: Auswahl leeren (auch beim Abhaken: nichts gewählt = alle)
+  // W42: Filterzeile (Knopf „Filter“, Marken mit ✕, Zurücksetzen); das Blatt selbst liegt außerhalb der Ansicht und bleibt beim Neuzeichnen offen
+  if (window.Filterleiste) Filterleiste.zeileBinden(ziel.querySelector("[data-fl-zeile]"), { oeffnen: kFilterOeffnen, weg: kFilterWeg, zuruecksetzen: kFilterZuruecksetzen });
   ziel.querySelectorAll("[data-termin]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); terminDialog(b.dataset.termin); }));
   ziel.querySelectorAll(".k-flaeche").forEach((f) => f.addEventListener("click", (e) => {
     if (e.target !== f) return;
@@ -5802,8 +5875,7 @@ function fuelleDruckKopf() {
   const tab = document.querySelector("#ansicht .tab[aria-current=page]");
   if (tab) teile.push(tab.textContent.trim());
   document.querySelectorAll("#ansicht .filterzeile select, #ansicht .karte-kopf select").forEach((sel) => { if (sel.value && sel.selectedOptions[0] && !/Sort$/.test(sel.id)) teile.push(sel.selectedOptions[0].textContent.trim()); });
-  const chips = [...document.querySelectorAll("#ansicht [data-klehrer]")];
-  if (chips.length && chips.some((c) => !c.checked)) teile.push("Fahrlehrer: " + (chips.filter((c) => c.checked).map((c) => c.closest("label").textContent.trim()).join(", ") || "keiner"));
+  if (b.id === "kalender" && S.geladenAm) teile.push(...kFilterStand(kAnsicht()).beschr); // W42: aktive Kalender-Filter (Fahrlehrer, Autos, Terminarten)
   document.querySelectorAll("#ansicht .filterzeile input[type=search], #ansicht .karte-kopf input[type=search]").forEach((i) => { if (i.value.trim()) teile.push("Suche: „" + i.value.trim() + "“"); });
   document.querySelectorAll("#ansicht .filterzeile input[type=date]:not(#kDatum)").forEach((i) => { if (i.value) teile.push((i.closest("label") ? i.closest("label").textContent.trim().split(/\s+/)[0] + " " : "") + datumDE(i.value)); });
   const jetzt = new Date().toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
