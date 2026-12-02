@@ -361,6 +361,18 @@ for (const g of GROESSEN) {
       return { fehler, leerBild, lay: Object.keys(TafelStrassen.VORLAGEN).length, sz: Object.keys(PRESETS).length, neu: Object.keys(PRESETS).filter((k) => PRESETS[k].lay).length }; });
     pruefe(t("30g alle Straßen-Vorlagen und Szenen laden ohne Fehler und füllen das Bild"), r.fehler.length === 0 && r.leerBild.length === 0 && r.lay >= 21 && r.sz >= 33, r);
     pruefe(t("30h mindestens 15 neue Straßen-Vorlagen und neue Szenen mit Schildern"), r.lay - 1 >= 15 && r.neu >= 15, r); }
+  // Fund Richter: am Hochformat drehen die Szenen; jedes Schild/Fahrzeug muss ganz im freien Bild liegen,
+  // Z 220 zeigt in Fahrtrichtung der Einbahnstraße, Z 215 hängt unter Z 205
+  { const r = await page.evaluate(() => { const raus = [], fehler = [];
+      Object.keys(PRESETS).filter((k) => PRESETS[k].lay).forEach((k) => { placePreset(k, "ersetzen"); const f = freiBereich();
+        DRAW.objects.filter((o) => !istFlaeche(o)).forEach((o) => { const wh = objWH(o), c = Math.abs(Math.cos(o.rot || 0)), sn = Math.abs(Math.sin(o.rot || 0));
+          const hw = (wh.w * c + wh.h * sn) / 2, hh = (wh.w * sn + wh.h * c) / 2, x = o.x * _view.scale + _view.x, y = o.y * _view.scale + _view.y;
+          if (x - hw < -1 || y - hh < -1 || x + hw > f.w + 1 || y + hh > f.h + 1) raus.push(k + ":" + o.type); });
+        if (k === "sz_einbahn") { const z = DRAW.objects.find((o) => o.type === "vz220"), a = DRAW.objects.find((o) => o.type === "auto_o"); const d = Math.abs(Math.sin(((z.rot + Math.PI / 2) - a.rot) / 2)); if (d > 0.01) fehler.push("Z 220 Richtung " + z.rot + " / Auto " + a.rot); }
+        if (k === "sz_kreisel2") { const L = DRAW.objects.filter((o) => o.type === "vz205" || o.type === "vz215"); for (let i = 0; i < L.length; i += 2) if (!(L[i].type === "vz205" && L[i + 1].type === "vz215" && Math.abs(L[i].x - L[i + 1].x) < 0.5 && L[i + 1].y > L[i].y)) fehler.push("Z 205 nicht über Z 215"); } });
+      return { raus, fehler }; });
+    pruefe(t("30k alle Schilder und Fahrzeuge der neuen Szenen liegen ganz im Bild; Z 220 in Fahrtrichtung; Z 205 über Z 215"), r.raus.length === 0 && r.fehler.length === 0, r); }
+  await page.evaluate(() => placePreset("vorfahrt", "ersetzen")); await warte();
   await page.evaluate(() => placePreset("vorfahrt", "ersetzen")); await warte();
 
   // 7a. Tafelbild mit Straßen-Vorlage speichern: Version 3; wieder laden: gleich

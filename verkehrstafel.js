@@ -204,28 +204,28 @@ const PRESETS={
  zone30_rvl:{label:"Tempo-30-Zone · rechts vor links",thumb:"vz_zone_30",items:[{t:"band_h_geh",dy:0,cfg:{mitte:"keine"}},{t:"band_v_geh",dx:0,cfg:{mitte:"keine"}},{t:"vz_zone_30",dx:112,dy:190,s:0.85},{t:"vz_zone_30_aus",dx:-112,dy:190,s:0.85},{t:"haus_klein",dx:-230,dy:-190},{t:"haus_klein",dx:230,dy:-190},{t:"haus_klein",dx:-230,dy:180},{t:"baum",dx:-150,dy:-300},{t:"baum",dx:300,dy:150},{t:"auto_o",dx:31,dy:135,rot:0},{t:"auto_b",dx:200,dy:-31,rot:-Math.PI/2},{t:"auto_g",dx:-200,dy:31,rot:Math.PI/2}]},
  /* W40: Szenen auf den neuen Straßen-Vorlagen. dx/dy im Maß der Vorlage (Mitte 0,0, Querformat); Schilder stehen rechts der Fahrbahn,
     für die sie gelten. Am Handy im Hochformat wird alles zusammen um 90° gedreht (Schilder bleiben aufrecht). */
- sz_einbahn:{label:"Einbahnstraße · Z 220 und Z 267",lay:"einbahn",items:[{t:"vz220",dx:112,dy:170,rot:-Math.PI/2,s:0.9},{t:"vz267",dx:-112,dy:-180,s:0.8},{t:"auto_o",dx:31,dy:260,rot:0},{t:"auto_b",dx:-280,dy:31,rot:Math.PI/2}]},
- sz_abknickend:{label:"Abknickende Vorfahrt · Z 306 und Z 205",lay:"abknickend",items:[{t:"vz306",dx:-170,dy:112,s:0.8},{t:"vz306",dx:112,dy:170,s:0.8},{t:"vz205",dx:170,dy:-112,s:0.8},{t:"vz205",dx:-112,dy:-170,s:0.8},{t:"auto_o",dx:-280,dy:31,rot:Math.PI/2,props:{br:true}},{t:"auto_b",dx:-31,dy:-260,rot:Math.PI}]},
+ sz_einbahn:{label:"Einbahnstraße · Z 220 und Z 267",lay:"einbahn",items:[{t:"vz220",dx:112,dy:170,rot:-Math.PI/2,s:0.9},{t:"vz267",dx:-112,dy:-180,s:0.8},{t:"auto_o",dx:31,dy:200,rot:0},{t:"auto_b",dx:-280,dy:31,rot:Math.PI/2}]},
+ sz_abknickend:{label:"Abknickende Vorfahrt · Z 306 und Z 205",lay:"abknickend",items:[{t:"vz306",dx:-170,dy:112,s:0.8},{t:"vz306",dx:112,dy:170,s:0.8},{t:"vz205",dx:170,dy:-112,s:0.8},{t:"vz205",dx:-112,dy:-170,s:0.8},{t:"auto_o",dx:-280,dy:31,rot:Math.PI/2,props:{br:true}},{t:"auto_b",dx:-31,dy:-200,rot:Math.PI}]},
  sz_einmuendung:{label:"Einmündung mit Vorfahrtstraße · Z 306 und Z 205",lay:"einmuendung_vf",items:[{t:"vz306",dx:-170,dy:52,s:0.8},{t:"vz306",dx:170,dy:-172,s:0.8},{t:"vz205",dx:112,dy:110,s:0.8},{t:"auto_o",dx:31,dy:190,rot:0,props:{bl:true}},{t:"auto_b",dx:-300,dy:-29,rot:Math.PI/2}]},
- sz_mittelinsel:{label:"Mittelinsel mit Fußgängerüberweg · Z 350",lay:"mittelinsel",items:[{t:"vz350",dx:-90,dy:122,s:0.8},{t:"vz350",dx:90,dy:-122,s:0.8},{t:"fussgaenger",dx:0,dy:-110},{t:"auto_o",dx:-320,dy:31,rot:Math.PI/2,props:{bk:true}},{t:"auto_b",dx:330,dy:-31,rot:-Math.PI/2}]},
+ sz_mittelinsel:{label:"Mittelinsel mit Fußgängerüberweg · Z 350",lay:"mittelinsel",items:[{t:"vz350",dx:-90,dy:122,s:0.8},{t:"vz350",dx:90,dy:-122,s:0.8},{t:"fussgaenger",dx:0,dy:-110},{t:"auto_o",dx:-260,dy:31,rot:Math.PI/2,props:{bk:true}},{t:"auto_b",dx:260,dy:-31,rot:-Math.PI/2}]},
  sz_parken_laengs:{label:"Längs einparken",lay:"parken_laengs",items:[{t:"auto_g",dx:-150,dy:81,rot:Math.PI/2},{t:"auto_b",dx:110,dy:81,rot:Math.PI/2},{t:"auto_o",dx:30,dy:31,rot:Math.PI/2,props:{br:true}}]},
  sz_parken_quer:{label:"Rückwärts quer einparken",lay:"parken_quer",items:[{t:"auto_g",dx:66,dy:108,rot:0},{t:"auto_b",dx:-66,dy:108,rot:Math.PI},{t:"auto_o",dx:60,dy:31,rot:Math.PI/2}]},
  sz_schutzstreifen:{label:"Schutzstreifen · Radfahrer überholen",lay:"schutzstreifen",items:[{t:"fahrrad",dx:-40,dy:80,rot:Math.PI/2},{t:"auto_o",dx:-240,dy:31,rot:Math.PI/2},{t:"auto_b",dx:280,dy:-31,rot:-Math.PI/2}]},
  sz_fahrradstrasse:{label:"Fahrradstraße · Z 244.1",lay:"fahrradstrasse",items:[{t:"vz244",dx:-230,dy:112,s:0.8},{t:"vz244",dx:230,dy:-112,s:0.8},{t:"fahrrad",dx:-20,dy:18,rot:Math.PI/2},{t:"fahrrad",dx:-20,dy:46,rot:Math.PI/2},{t:"auto_o",dx:-260,dy:31,rot:Math.PI/2}]},
  sz_busspur:{label:"Busspur · Rechts abbiegen über die Busspur",lay:"busspur",items:[{t:"bus",dx:-60,dy:93,rot:Math.PI/2},{t:"auto_o",dx:-280,dy:31,rot:Math.PI/2,props:{br:true}},{t:"auto_b",dx:250,dy:-93,rot:-Math.PI/2}]},
- sz_verkehrsberuhigt:{label:"Verkehrsberuhigter Bereich · Z 325.1",lay:"verkehrsberuhigt",items:[{t:"vz325",dx:-440,dy:140,s:0.9},{t:"kind",dx:40,dy:-30},{t:"fussgaenger",dx:150,dy:30},{t:"auto_o",dx:-300,dy:10,rot:Math.PI/2}]},
+ sz_verkehrsberuhigt:{label:"Verkehrsberuhigter Bereich · Z 325.1",lay:"verkehrsberuhigt",items:[{t:"vz325",dx:-290,dy:140,s:0.9},{t:"kind",dx:40,dy:-30},{t:"fussgaenger",dx:150,dy:30},{t:"auto_o",dx:-300,dy:10,rot:Math.PI/2}]},
  sz_engstelle:{label:"Engstelle · Z 208",lay:"engstelle",items:[{t:"vz208",dx:-300,dy:112,s:0.8},{t:"auto_o",dx:-290,dy:31,rot:Math.PI/2,props:{bk:true}},{t:"auto_b",dx:120,dy:-31,rot:-Math.PI/2}]},
- sz_baustelle:{label:"Baustelle mit Verschwenkung",lay:"baustelle",items:[{t:"auto_o",dx:-380,dy:31,rot:Math.PI/2},{t:"auto_b",dx:330,dy:-31,rot:-Math.PI/2},{t:"lkw",dx:60,dy:-31,rot:-Math.PI/2}]},
- sz_landstrasse:{label:"Landstraße mit Kurve",lay:"landstrasse_kurve",items:[{t:"auto_o",dx:-560,dy:190,rot:Math.PI/2},{t:"auto_b",dx:560,dy:-190,rot:-Math.PI/2}]},
+ sz_baustelle:{label:"Baustelle mit Verschwenkung",lay:"baustelle",items:[{t:"auto_o",dx:-300,dy:31,rot:Math.PI/2},{t:"auto_b",dx:300,dy:-31,rot:-Math.PI/2},{t:"lkw",dx:60,dy:-31,rot:-Math.PI/2}]},
+ sz_landstrasse:{label:"Landstraße mit Kurve",lay:"landstrasse_kurve",items:[{t:"auto_o",dx:-300,dy:174,rot:1.21},{t:"auto_b",dx:300,dy:-176,rot:-1.92}]},
  sz_autobahn_ein:{label:"Auf die Autobahn auffahren",lay:"autobahn_ein",items:[{t:"auto_o",dx:-160,dy:200,rot:Math.PI/2,props:{bl:true}},{t:"lkw",dx:-20,dy:128,rot:Math.PI/2},{t:"auto_b",dx:-330,dy:66,rot:Math.PI/2},{t:"auto_g",dx:200,dy:-66,rot:-Math.PI/2}]},
  sz_autobahn_aus:{label:"Von der Autobahn abfahren",lay:"autobahn_aus",items:[{t:"auto_o",dx:-120,dy:200,rot:Math.PI/2,props:{br:true}},{t:"auto_b",dx:-380,dy:128,rot:Math.PI/2},{t:"lkw",dx:200,dy:128,rot:Math.PI/2}]},
- sz_kreisel2:{label:"Zweistreifiger Kreisverkehr · Z 215",lay:"kreisel2",items:[{t:"vz205",dx:110,dy:260,s:0.8},{t:"vz215",dx:110,dy:300,s:0.8},{t:"vz205",dx:-110,dy:-300,s:0.8},{t:"vz215",dx:-110,dy:-260,s:0.8},{t:"vz205",dx:300,dy:-150,s:0.8},{t:"vz215",dx:300,dy:-110,s:0.8},{t:"vz205",dx:-300,dy:110,s:0.8},{t:"vz215",dx:-300,dy:150,s:0.8},{t:"auto_o",dx:0,dy:-128,rot:-Math.PI/2},{t:"auto_b",dx:-182,dy:0,rot:Math.PI},{t:"auto_g",dx:31,dy:330,rot:0}]},
+ sz_kreisel2:{label:"Zweistreifiger Kreisverkehr · Z 215",lay:"kreisel2",items:[{t:"vz205",dx:110,dy:260,s:0.8},{t:"vz215",unter:true,s:0.8},{t:"vz205",dx:-110,dy:-300,s:0.8},{t:"vz215",unter:true,s:0.8},{t:"vz205",dx:300,dy:-150,s:0.8},{t:"vz215",unter:true,s:0.8},{t:"vz205",dx:-300,dy:110,s:0.8},{t:"vz215",unter:true,s:0.8},{t:"auto_o",dx:0,dy:-128,rot:-Math.PI/2},{t:"auto_b",dx:-182,dy:0,rot:Math.PI},{t:"auto_g",dx:31,dy:268,rot:0}]},
  sz_ampel:{label:"Ampelkreuzung · Linksabbiegen mit Pfeilen",lay:"ampelkreuzung",items:[{t:"ampel",dx:222,dy:250,props:{ph:"gruen"}},{t:"ampel",dx:-222,dy:-250,props:{ph:"gruen"}},{t:"ampel",dx:-250,dy:222,props:{ph:"rot"}},{t:"ampel",dx:250,dy:-222,props:{ph:"rot"}},{t:"auto_o",dx:31,dy:290,rot:0,props:{bl:true}},{t:"auto_b",dx:-93,dy:-290,rot:Math.PI},{t:"auto_g",dx:-300,dy:93,rot:Math.PI/2,props:{bk:true}}]},
- sz_bahnuebergang:{label:"Bahnübergang · Z 201",lay:"bahnuebergang",items:[{t:"vz201",dx:105,dy:190,s:0.9},{t:"vz201",dx:-105,dy:-190,s:0.9},{t:"auto_o",dx:31,dy:240,rot:0,props:{bk:true}}]},
- sz_versetzt:{label:"Versetzte Kreuzung · rechts vor links",lay:"versetzt",items:[{t:"auto_o",dx:-330,dy:31,rot:Math.PI/2},{t:"auto_b",dx:161,dy:250,rot:0}]},
+ sz_bahnuebergang:{label:"Bahnübergang · Z 201",lay:"bahnuebergang",items:[{t:"vz201",dx:105,dy:190,s:0.9},{t:"vz201",dx:-105,dy:-190,s:0.9},{t:"auto_o",dx:31,dy:200,rot:0,props:{bk:true}}]},
+ sz_versetzt:{label:"Versetzte Kreuzung · rechts vor links",lay:"versetzt",items:[{t:"auto_o",dx:-330,dy:31,rot:Math.PI/2},{t:"auto_b",dx:161,dy:210,rot:0}]},
  rvl:{label:"Rechts vor links",thumb:"kreuzung",items:[{t:"band_h",dy:0,cfg:{mitte:"keine"}},{t:"band_v",dx:0,cfg:{mitte:"keine"}},{t:"auto_b",dx:31,dy:190,rot:0},{t:"auto_o",dx:190,dy:-31,rot:-Math.PI/2}]},
  vorfahrt:{label:"Vorfahrtstraße · Z 306 und Z 205",thumb:"vz306",items:[{t:"band_h",dy:0},{t:"band_v",dx:0,cfg:{mitte:"keine"}},{t:"vz306",dx:-240,dy:95,s:0.85},{t:"vz306",dx:240,dy:-95,s:0.85},{t:"vz205",dx:95,dy:200,s:0.85},{t:"vz205",dx:-95,dy:-200,s:0.85},{t:"auto_o",dx:-180,dy:31,rot:Math.PI/2},{t:"auto_b",dx:31,dy:170,rot:0}]},
- kreisel:{label:"Kreisverkehr · Z 215 mit Z 205",lay:"kreisel4",tags:"kreisel",items:[/* am Pfosten: Z 205 über Z 215, rechts der Zufahrt */{t:"vz205",dx:110,dy:200,s:0.8},{t:"vz215",dx:110,dy:240,s:0.8},{t:"vz205",dx:-110,dy:-262,s:0.8},{t:"vz215",dx:-110,dy:-222,s:0.8},{t:"vz205",dx:240,dy:-150,s:0.8},{t:"vz215",dx:240,dy:-110,s:0.8},{t:"vz205",dx:-240,dy:110,s:0.8},{t:"vz215",dx:-240,dy:150,s:0.8},{t:"auto_o",dx:31,dy:290,rot:0,props:{br:true}},{t:"auto_b",dx:0,dy:-115,rot:-Math.PI/2}]},
+ kreisel:{label:"Kreisverkehr · Z 215 mit Z 205",lay:"kreisel4",tags:"kreisel",items:[/* am Pfosten: Z 205 über Z 215, rechts der Zufahrt */{t:"vz205",dx:110,dy:200,s:0.8},{t:"vz215",unter:true,s:0.8},{t:"vz205",dx:-110,dy:-262,s:0.8},{t:"vz215",unter:true,s:0.8},{t:"vz205",dx:240,dy:-150,s:0.8},{t:"vz215",unter:true,s:0.8},{t:"vz205",dx:-240,dy:110,s:0.8},{t:"vz215",unter:true,s:0.8},{t:"auto_o",dx:31,dy:255,rot:0,props:{br:true}},{t:"auto_b",dx:0,dy:-115,rot:-Math.PI/2}]},
  t_einm:{label:"T-Einmündung · Z 205",thumb:"t_einmuendung",items:[{t:"band_h",dy:0},{t:"band_v",dx:0,cfg:{mitte:"keine",nur:"plus"}},{t:"vz205",dx:95,dy:170,s:0.8},{t:"auto_b",dx:31,dy:190,rot:0},{t:"auto_o",dx:200,dy:-31,rot:-Math.PI/2}]},
  zebra_szene:{label:"Fußgängerüberweg · Z 293 und Z 350",thumb:"zebra",items:[{t:"band_v_geh",dx:0,cfg:{mitte:"keine"}},{t:"zebra",dx:0,dy:-20,rot:0,s:1.2},{t:"vz350",dx:112,dy:70,s:0.8},{t:"vz350",dx:-112,dy:-110,s:0.8},{t:"fussgaenger",dx:75,dy:-20},{t:"auto_o",dx:31,dy:200,rot:0}]},
  abbiegen:{label:"Abbiegen · Fahrstreifen mit Pfeilen (Z 297)",thumb:"kreuzung",items:[{t:"band_h",dy:0},{t:"band_v",dx:0,cfg:{halt:true,pfeile:true,abbL:1,abbR:true}},{t:"auto_b",dx:31,dy:115,rot:0},{t:"auto_o",dx:155,dy:115,rot:0}]},
@@ -851,9 +851,9 @@ function placeObject(type,an){const d=objDef(type);if(!d)return;
   DRAW.objects.push(o);DRAW.selId=o.id;DRAW.tool="select";setActiveTool();
   render();persistBoard();if(isRoadType(type))closeTafelDrawer();else renderDrawerBody();}
 /* Platzierung einer Vorlage: Maßstab passend zum freien Bereich, am Hochformat-Handy um 90° gedreht */
-function vorlageLage(V){const f=tvSchmal()?freiBereich():{w:_W,h:_H};let rot=0,kw=V.kern[0],kh=V.kern[1];
+function vorlageLage(V){const f=freiBereich(); /* auch am Tablet nur der freie Teil neben der offenen Bibliothek */let rot=0,kw=V.kern[0],kh=V.kern[1];
   if(f.h>f.w*1.15&&kw>kh*1.05){rot=-Math.PI/2; /* Querformat-Vorlage am Hochformat: Fahrtrichtung „nach rechts“ wird „nach oben“ */const t=kw;kw=kh;kh=t;}
-  const k=Math.max(0.5,Math.min(1,f.w/kw,f.h/kh));return {rot,k};}
+  const k=Math.max(0.35,Math.min(1,f.w/kw,f.h/kh));return {rot,k};}
 function entferneStrassen(){DRAW.objects=DRAW.objects.filter(o=>!istRoadArt(o)&&!(o.fest&&(objDef(o.type)||{}).kind==="marking"));}
 /* Vor einer neuen Straße/Szene die Bibliothek zur Seite legen, damit das ganze Bild zu sehen ist (Wahl „offen“ bleibt gemerkt) */
 function leisteFuerSzene(){if(tvSchmal()&&DRAW.drawerOpen){DRAW.drawerOpen=false;updateDrawerUI();}} // Handy: Blatt zu; Tablet: Leiste bleibt, die Szene steht mittig im freien Teil
@@ -886,8 +886,11 @@ function placePreset(key,modus){const P=PRESETS[key];if(!P)return;
     const lg=vorlageLage(TafelStrassen.VORLAGEN[P.lay]),k=lg.k,c=Math.cos(lg.rot),s=Math.sin(lg.rot);
     neu.push({id:DRAW.seq++,type:"lay_"+P.lay,x:cx,y:cy,rot:lg.rot,scale:k,fest:true,szene:true});
     P.items.forEach(it=>{const d=objDef(it.t);if(!d)return;const dx=(it.dx||0)*k,dy=(it.dy||0)*k;
-      const aufrecht=d.kind==="sign"||d.kind==="light"||d.kind==="person"||d.kind==="building";
+      // Schilder, Ampeln, Personen bleiben aufrecht – außer sie haben eine eigene Richtung (z. B. Z 220): die dreht mit
+      const aufrecht=(d.kind==="sign"||d.kind==="light"||d.kind==="person"||d.kind==="building")&&!it.rot;
       const o={id:DRAW.seq++,type:it.t,x:cx+dx*c-dy*s,y:cy+dx*s+dy*c,rot:(it.rot||0)+(aufrecht?0:lg.rot),scale:(it.s||1)*k,szene:true};
+      // „unter“: am selben Pfosten unter dem vorigen Schild (z. B. Z 215 unter Z 205) – auch nach dem Drehen
+      const vor=neu[neu.length-1];if(it.unter&&vor){o.x=vor.x;o.y=vor.y+(objWH(vor).h/2+objWH(o).h/2+2);}
       if(it.props)o.props=Object.assign({},it.props);neu.push(o);});
   }else{
     const anchor=P.items.find(it=>it.t==="kreuzung"||it.t==="kreisverkehr"||it.t==="kreisverkehr4");
@@ -1249,7 +1252,7 @@ function _doShareBoard(note){
   }catch(e){_view=_savedView;render();toast("Teilen nicht möglich");}
 }
 function persistBoard(){try{DB.boardCurrent={v:TafelFormat.versionFuer(DRAW.objects),objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks,seq:DRAW.seq,night:!!DRAW.night};save();}catch(_){}}
-function saveBoard(){const name=((typeof prompt==="function"?prompt("Name für das Tafelbild:"):"")||"").trim();if(!name)return;if(!DB.boards)DB.boards=[];DB.boards.push(Object.assign({id:Date.now(),name,ts:heute().d},TafelFormat.schreiben({objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks}))); /* W39: mit Version 2 */save();toast("Tafelbild gespeichert");}
+function saveBoard(){const name=((typeof prompt==="function"?prompt("Name für das Tafelbild:"):"")||"").trim();if(!name)return;if(!DB.boards)DB.boards=[];DB.boards.push(Object.assign({id:Date.now(),name,ts:heute().d},TafelFormat.schreiben({objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks}))); /* W39/W40: Version 2, mit Straßen-Vorlage Version 3 */save();toast("Tafelbild gespeichert");}
 function loadBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;const r=TafelFormat.lesen(b);if(!r.ok){toast(r.text);return;} /* W39: alte Bilder (ohne Version) öffnen unverändert, das Gespeicherte bleibt wie es ist */DRAW.objects=r.daten.objects;DRAW.strokes=r.daten.strokes;DRAW.marks=r.daten.marks;DRAW.selId=null;DRAW.seq=(DRAW.objects.reduce((m,o)=>Math.max(m,o.id||0),0)||0)+1;DRAW.loadView=false;DRAW.sharedView=false;DRAW.strassenFrei=false;DRAW.titel=b.name||"";updateTitel();rebuildStrokes();render();persistBoard();closeTafelDrawer();renderDrawerBody();toast("Tafelbild geladen");}
 function deleteBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;_loeschenMitRueckgaengig(()=>DB.boards||(DB.boards=[]),b,"Tafelbild gelöscht",()=>{ try{ renderDrawerBody(); }catch(e){} });}
 
@@ -1303,7 +1306,7 @@ async function shareBoardToLibrary(){
     name,
     ersteller_name:_authProfile.name||_authUser.email||"Fahrlehrer",
     erstellt_von:_authUser.id,
-    daten:TafelFormat.schreiben({objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks}) // W39: mit Version 2
+    daten:TafelFormat.schreiben({objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks}) // W39/W40: Version 2, mit Straßen-Vorlage Version 3
   });
   if(error){toast("Fehler: "+error.message);return;}
   toast("Mit der Fahrschule geteilt ✓");

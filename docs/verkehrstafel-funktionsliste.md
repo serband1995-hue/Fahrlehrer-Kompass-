@@ -38,6 +38,8 @@ Geprüft in `scripts/verkehrstafel-test.mjs` (Test-Nr. in Klammern), bei 360×64
 | Ausbildungsplan | Vorschlag zum letzten Fehler | unverändert | 3, 4 |
 | Leiste | Zurück (mit Rückfrage bei ungespeichertem Film) | Leiste oben „Zurück“ | 34 |
 
-Neu in v172: Größe ±, nach vorn / nach hinten, Zoom +/− und Mausrad, Suche, Ziehen aus der Leiste (Tablet), feste Straßen mit Schloss, Ersetzen mit Rückfrage „Ersetzen / Dazulegen“.
+Neu in v172: nur eine Kopfzeile auf der Tafel, Vollbild (blendet die Reiterleiste aus; Tablet oben, Handy unter Mehr › Ansicht), Größe ±, nach vorn / nach hinten, Zoom +/− und Mausrad, Suche, Ziehen aus der Leiste (Tablet), feste Straßen mit Schloss, Ersetzen mit Rückfrage „Ersetzen / Dazulegen“.
 
 Behobene Fehler von v170/v171 (hart im Test): Menü unter der Reiterleiste (33g), Aktionsleiste über dem ✕ (15a), „Mehr“ öffnet nach dem Laden die Bibliothek (32a).
+
+Datenformat: Tafelbilder bleiben Version 2. Nur Bilder mit Straßen-Vorlage („lay_…“) werden als Version 3 gespeichert, damit v171 „bitte aktualisieren“ zeigt statt abzustürzen (Entscheidung der Hauptsitzung, 02.12.2026). Geräte mit v170 oder älter kennen diese Sperre nicht: dort bleibt die Tafel beim Öffnen eines solchen Bildes stehen, bis man sie verlässt (keine Daten weg); nach dem Update ist es behoben.
