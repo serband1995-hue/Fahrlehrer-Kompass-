@@ -125,9 +125,12 @@ function maBestaetigen(wahl) {
   const online = wahl.filter((t) => (t.payload || {}).onlineBookingId).length, rest = n - online;
   const pr = wahl.filter((t) => t.art === "pruefung").length;
   const nurBuero = wahl.every((t) => typeof nurBueroArt === "function" && nurBueroArt(t.art));
+  // Prüfer Büro W43: wie #appHinweis im Termin-Fenster – kein App-Satz für Fahrlehrer ohne App und für reine Büro-Arten
+  const mitApp = wahl.filter((t) => !(typeof nurBueroArt === "function" && nurBueroArt(t.art)) && !((S.lehrer.find((l) => l.id === t.fahrlehrer_id) || {}).ohne_app));
   const sek = Math.round(undoMs() / 1000);
   const folgen = [
-    nurBuero ? "Die Termine fallen aus. Sie liegen danach im Papierkorb." : "Die Termine fallen aus und zählen nicht mehr (kein Verdienst, keine UE). Der Fahrlehrer sieht das in seiner App innerhalb einer Minute. Sie liegen danach im Papierkorb.",
+    nurBuero ? "Die Termine fallen aus. Sie liegen danach im Papierkorb." : "Die Termine fallen aus und zählen nicht mehr (kein Verdienst, keine UE). Sie liegen danach im Papierkorb.",
+    mitApp.length ? (mitApp.length === wahl.length ? "Der Fahrlehrer sieht das in seiner App innerhalb einer Minute." : "Fahrlehrer mit App sehen das dort innerhalb einer Minute.") : "",
     online ? `${online === 1 ? "1 Schüler hat" : online + " Schüler haben"} online gebucht und ${online === 1 ? "bekommt" : "bekommen"} nach dem Rückgängig eine Absage-E-Mail.` : "",
     rest ? `${online ? "Die anderen Schüler bekommen" : (n === 1 ? "Der Schüler bekommt" : "Die Schüler bekommen")} keine Nachricht. Bitte selbst Bescheid sagen.` : "",
     pr ? `Darunter ${pr === 1 ? "1 Prüfung" : pr + " Prüfungen"}.` : "",

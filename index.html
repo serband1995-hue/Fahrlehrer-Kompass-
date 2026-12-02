@@ -15103,7 +15103,7 @@ function _maBestaetigen(){
     rest?`${online?"Die anderen Schüler bekommen":(n===1?"Der Schüler bekommt":"Die Schüler bekommen")} keine Nachricht. Bitte selbst Bescheid sagen.`:"",
     sf?`Sonderfahrt-Kästchen im Ausbildungsplan werden wieder frei.`:"",
     pr?`Darunter ${pr===1?"1 Prüfung":pr+" Prüfungen"}.`:"",
-    _fsAgg?`Die Fahrlehrer sehen das nach dem nächsten Abgleich in ihrer App.`:"",
+    _fsAgg?`Fahrlehrer mit App sehen das nach dem nächsten Abgleich dort.`:"",
     navigator.onLine===false?`Du bist gerade offline. Die Absage wird beim nächsten Abgleich übertragen.${online?" Die E-Mail braucht Internet – sag den online gebuchten Schülern zur Sicherheit selbst Bescheid.":""}`:"",
     `${sek} Sekunden lang kannst du alles mit „Rückgängig“ zurückholen.`
   ].filter(Boolean);
