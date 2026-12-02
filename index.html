@@ -14986,7 +14986,7 @@ let _ma=null, _maLaeuft=false;
 function _maJetzt(){ const n=new Date(); return n.getHours()*60+n.getMinutes(); }
 function _maKandidaten(von,bis){
   const heute=todayISO(), out=[]; let d=von<heute?heute:von, guard=0;
-  while(d<=bis&&guard++<60){
+  while(d<=bis&&guard++<400){
     dayEvents(d).filter(e=>e.kind==="lesson"&&eventMatchesFilter(e,d)).forEach(e=>{
       const l=(DB.lessons||[]).find(x=>x.id===e.id); if(!l)return;
       if((l.art||"fahrstunde")==="block"||_ptIstSpiegel(l))return;
@@ -15073,6 +15073,7 @@ function _maBinden(){
     const alleDrin=am.length&&am.every(x=>m.sel.has(x.id));
     am.forEach(x=>alleDrin?m.sel.delete(x.id):m.sel.add(x.id)); _maStand(); }));
   const mehr=$("#maMehr"); if(mehr)mehr.addEventListener("click",()=>{ m.bis=addDays(m.bis,7); _maZeichnen(false); });
+  if(mehr&&addDays(m.von,7*12)<=m.bis)mehr.hidden=true; // höchstens 12 Wochen in einer Liste
   const los=$("#maWeiter"); if(los)los.addEventListener("click",()=>_maBestaetigen());
   _maStand();
 }
@@ -15081,6 +15082,17 @@ function _maBestaetigen(){
   const wahl=m.liste.filter(x=>m.sel.has(x.id)), n=wahl.length;
   const online=wahl.filter(x=>x.online).length, rest=n-online, pr=wahl.filter(x=>x.pruefung).length, sf=wahl.some(x=>x.sonder);
   const sek=Math.round(_undoMs()/1000);
+  // Fehlersucher Daten W43 (F1): Wäre der eigene Kalender danach ganz leer, überträgt der Abgleich das Löschen nicht
+  // (Schutzsperre gegen Lade-Fehler, 18.08.26). Dann nicht absagen, sondern das klar sagen.
+  const wahlIds=new Set(wahl.map(x=>x.id));
+  const leer=!_fsAgg&&!(DB.lessons||[]).some(l=>!wahlIds.has(l.id));
+  if(leer){
+    openSheet(`<div class="sheet-h">Das geht so nicht</div>
+      <p class="muted-p" style="font-size:14px;">Damit wäre dein Kalender ganz leer. Zum Schutz vor Datenverlust überträgt die App einen ganz leeren Kalender nicht. Lass mindestens einen Termin stehen oder bitte das Büro, die Termine abzusagen.</p>
+      <div class="ma-fuss zwei"><button type="button" class="btn" id="maZurueck">Zurück zur Auswahl</button></div>`);
+    $("#maZurueck").addEventListener("click",()=>{ if(sheetZurueck(true)!=="zurueck")_maZeichnen(true); });
+    return;
+  }
   const folgen=[
     `Die Termine fallen aus und zählen nicht mehr (kein Verdienst, keine UE).`,
     online?`${online===1?"1 Schüler hat":online+" Schüler haben"} online gebucht und ${online===1?"bekommt":"bekommen"} nach dem Rückgängig eine Absage-E-Mail.`:"",

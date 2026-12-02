@@ -3470,7 +3470,14 @@ async function sageTermineAb(termine, text, erg) {
     if (g.kalender_termin_id) S.termine = S.termine.filter((x) => x.id !== g.kalender_termin_id);
   }
   if (!termine.length) { if (nPr) { zeichne(); toast(txt(nPr, 0)); } return nPr > 0; }
-  const res = await supa.from("kalender_termine").update({ geloescht: true, aktualisiert_am: new Date().toISOString() }).in("id", termine.map((t) => t.id)).select("id");
+  // W43: in Stücken zu 100 (lange Adresse bei sehr vielen Terminen); ein fehlgeschlagenes Stück zählt als „nicht abgesagt“
+  const res = { data: [], error: null };
+  for (let i = 0; i < termine.length; i += 100) {
+    const r = await supa.from("kalender_termine").update({ geloescht: true, aktualisiert_am: new Date().toISOString() }).in("id", termine.slice(i, i + 100).map((t) => t.id)).select("id");
+    if (r.error) { if (!res.error) res.error = r.error; continue; }
+    res.data.push(...(r.data || []));
+  }
+  if (res.data.length) res.error = null; // Teilerfolg: die übrigen erscheinen als „nicht“
   if (res.error || !res.data || !res.data.length) { if (erg) { erg.fehler = res.error ? dbFehlerText(res.error) : ""; erg.ab = []; erg.nicht = termine.map((t) => t.id); } toast("Nicht abgesagt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
   const weg = new Set(res.data.map((r) => r.id));
   const echt = termine.filter((t) => weg.has(t.id));
@@ -3479,11 +3486,17 @@ async function sageTermineAb(termine, text, erg) {
   if (typeof PK !== "undefined") PK.zeit = 0; // K7: Papierkorb neu laden
   zeichne();
   toastUndo(txt(echt.length, termine.length - echt.length), async () => {
-    const r = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).in("id", echt.map((t) => t.id)).select("id");
-    if (r.error || !r.data || !r.data.length) { toast("Rückgängig ging nicht: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return; }
-    vergissAbsagen(echt.map((t) => t.id));
-    for (const t of echt) if (!S.termine.some((x) => x.id === t.id)) S.termine.push(t);
-    toast(echt.length === 1 ? "Termin ist wieder da" : `${echt.length} Termine sind wieder da`);
+    const r = { data: [], error: null };
+    for (let i = 0; i < echt.length; i += 100) {
+      const x = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).in("id", echt.slice(i, i + 100).map((t) => t.id)).select("id");
+      if (x.error) r.error = x.error; else r.data.push(...(x.data || []));
+    }
+    if (!r.data.length) { toast("Rückgängig ging nicht: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return; }
+    const zurueck = new Set(r.data.map((x) => x.id)), wieder = echt.filter((t) => zurueck.has(t.id));
+    vergissAbsagen(wieder.map((t) => t.id)); // nicht zurückgeholte bleiben abgesagt, ihre Absage-Mail bleibt vorgemerkt
+    for (const t of wieder) if (!S.termine.some((x) => x.id === t.id)) S.termine.push(t);
+    if (wieder.length < echt.length) toast(`${wieder.length} wieder da, ${echt.length - wieder.length} nicht: ` + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true);
+    else toast(echt.length === 1 ? "Termin ist wieder da" : `${echt.length} Termine sind wieder da`);
     zeichne();
   }, { ids: echt.map((t) => t.id), nachAblauf: (ka) => sendeAbsagen(echt.map((t) => t.id), ka) });
   merkeAbsagen(echt.map((t) => t.id));

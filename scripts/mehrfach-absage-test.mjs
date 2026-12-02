@@ -302,6 +302,20 @@ await pruefe("A8", "Teilfehler: ein gewählter Termin ist inzwischen weg → „
   return f;
 });
 
+await pruefe("A11", "Kalender wäre danach ganz leer: nicht absagen, klarer Hinweis (Abgleich überträgt einen leeren Kalender nicht)", async () => {
+  const f = []; await p.evaluate(() => closeSheet()); await toastWeg();
+  await p.evaluate(() => { DB.lessons = DB.lessons.length ? [] : []; ["ma-a", "ma-e"].forEach((id, i) => DB.lessons.push({ id, sid: "sm1", date: window.__tag(1), von: i ? "12:00" : "08:00", bis: i ? "13:30" : "09:30", art: "fahrstunde", name: "", status: "geplant", note: "", fc: null })); save(); });
+  await oeffneUeberMenue(); await p.click('[data-maschnell="alle"]'); await p.click("#maWeiter"); await warte(p, 400);
+  const t = await p.textContent("#sheet .sheet-h"); if (t !== "Das geht so nicht") f.push("Titel: " + t);
+  if (await p.evaluate(() => !!document.getElementById("maJa"))) f.push("Absage-Knopf trotzdem da");
+  if ((await lokal()).length !== 2) f.push("Termine gelöscht: " + (await lokal()).join(","));
+  await p.click("#maZurueck"); await warte(p, 300);
+  if ((await p.textContent("#sheet .sheet-h")) !== "Mehrere Termine absagen") f.push("Zurück führt nicht zur Auswahl");
+  await p.click('[data-maid="ma-e"]'); await p.click("#maWeiter"); await warte(p, 300); await p.click("#maJa"); await warte(p, 300);
+  if (!ebenso(await lokal(), ["ma-e"])) f.push("mit einem stehenden Termin: " + (await lokal()).join(","));
+  return f;
+});
+
 await pruefe("A9", "Zurück-Taste schließt die Auswahl; keine JS-Fehler, kein Browser-Dialog", async () => {
   const f = []; await toastWeg(); await setzeTermine();
   await p.evaluate((m) => { closeSheet(); routeKalender("tag", m); }, MORGEN); await warte(p, 300);
