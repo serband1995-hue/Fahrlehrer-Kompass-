@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Verkehrstafel – Entwurf B: Inspektor</title>
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+:root{
+  --grund:#F1F1F4; --karte:#fff; --tinte:#24242A; --text2:#5A5A65; --text3:#85858f; --rand:#CDCDD5; --linie:#e3e3e9;
+  --akzent:#2F6B47; --akzent-hell:#e8f0ea; --rot:#b4321f;
+  --kopf-h:60px; --leiste-b:360px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--grund)}
+body{font-family:Manrope,system-ui,sans-serif;color:var(--tinte);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.ic{width:20px;height:20px;flex:0 0 auto}
+
+/* Kopfleiste */
+.kopf{position:fixed;top:0;left:0;right:0;height:var(--kopf-h);background:var(--karte);border-bottom:1px solid var(--linie);display:flex;align-items:center;gap:12px;padding:0 10px 0 6px;z-index:3}
+.reihe1{display:contents}
+.zurueck{height:44px;display:flex;align-items:center;gap:2px;padding:0 10px 0 4px;color:var(--akzent);font-weight:700;font-size:15px}
+.titel{flex:1;min-width:0;text-align:center}
+.titel b{font-family:"Playfair Display",Georgia,serif;font-size:19px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titel small{display:block;font-size:11.5px;color:var(--text3);font-weight:600}
+.werkzeuge{display:flex;align-items:center;gap:8px}
+.seg{display:flex;background:var(--grund);border:1px solid var(--linie);border-radius:12px;padding:2px}
+.seg button{height:40px;padding:0 13px;border-radius:9px;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--text2)}
+.seg button.an{background:var(--karte);color:var(--tinte);box-shadow:0 1px 3px rgba(30,30,45,.12),0 0 0 1px var(--linie)}
+.seg button i{width:9px;height:9px;border-radius:50%;background:#E8451F;margin-left:-2px}
+.knopf{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--tinte)}
+.knopf.aus{color:var(--text3)}
+.strich{width:1px;height:26px;background:var(--linie)}
+.leiste-knopf{height:44px;padding:0 14px 0 11px;border-radius:12px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;border:1px solid var(--linie)}
+[data-leiste="offen"] .leiste-knopf{background:var(--akzent-hell);border-color:#cfe0d4;color:var(--akzent)}
+
+/* Tafel */
+.board{position:fixed;top:var(--kopf-h);left:0;right:0;bottom:0}
+[data-leiste="offen"] .board{right:var(--leiste-b)}
+.tv-flaeche{position:absolute;inset:0}
+.tv-flaeche svg{display:block;width:100%;height:100%}
+.zoom{position:absolute;left:16px;bottom:16px;display:flex;align-items:center;background:var(--karte);border:1px solid var(--linie);border-radius:12px;box-shadow:0 4px 14px rgba(30,30,45,.08);font-size:13px;font-weight:700;color:var(--text2)}
+.zoom button{width:44px;height:40px;font-size:18px;color:var(--tinte)}
+.zoom span{min-width:46px;text-align:center}
+
+/* Seitenleiste rechts */
+.leiste{position:fixed;top:var(--kopf-h);right:0;bottom:0;width:var(--leiste-b);background:var(--karte);border-left:1px solid var(--linie);display:flex;flex-direction:column;z-index:2}
+[data-leiste="zu"] .leiste{display:none}
+.reiter{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--linie);padding:0 6px}
+.reiter button{height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--text2);position:relative}
+.reiter button.an{color:var(--akzent)}
+.reiter button.an::after{content:"";position:absolute;left:14%;right:14%;bottom:-1px;height:2px;border-radius:2px;background:var(--akzent)}
+.reiter button.bald{color:#b4b4bd}
+.reiter .ic{width:21px;height:21px}
+.suche{margin:14px 16px 10px;height:44px;border:1px solid var(--rand);border-radius:12px;display:flex;align-items:center;gap:9px;padding:0 12px;color:var(--text3);font-size:15px;font-weight:500}
+.suche .ic{width:18px;height:18px}
+.chips{display:flex;gap:6px;padding:0 16px 4px;overflow:hidden}
+.chips button{height:34px;padding:0 13px;border-radius:17px;border:1px solid var(--linie);font-size:13px;font-weight:700;color:var(--text2);white-space:nowrap}
+.chips button.an{background:var(--tinte);border-color:var(--tinte);color:#fff}
+.liste{flex:1;overflow:hidden;padding:2px 16px 12px;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
+.gruppe{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 8px;font-size:13px;font-weight:800}
+.gruppe small{font-size:12px;font-weight:600;color:var(--text3)}
+.raster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kachel{border:1px solid var(--linie);border-radius:14px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:108px;background:var(--karte)}
+.kachel .bild{height:50px;width:100%;display:grid;place-items:center}
+.kachel .bild img,.kachel .bild svg{max-height:48px;max-width:60px;display:block}
+.kachel b{font-size:11.5px;font-weight:700;line-height:1.2;text-align:center}
+.kachel small{font-size:10.5px;color:var(--text3);font-weight:600}
+
+/* Inspektor: gewähltes Objekt */
+.objekt{border-top:1px solid var(--linie);padding:12px 16px 14px;background:#fafafb}
+[data-auswahl="0"] .objekt{display:none}
+.obj-kopf{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.obj-kopf .mini{width:40px;height:40px;border-radius:10px;background:var(--karte);border:1px solid var(--linie);display:grid;place-items:center}
+.obj-kopf .mini svg{height:30px;transform:rotate(90deg)}
+.obj-kopf b{font-size:15px;font-weight:800;display:block}
+.obj-kopf small{font-size:12px;color:var(--text3);font-weight:600}
+.obj-kopf .fertig{margin-left:auto;height:40px;padding:0 16px;border-radius:12px;background:var(--akzent);color:#fff;font-weight:800;font-size:14px}
+.zeile{display:flex;align-items:center;gap:8px;margin-top:8px}
+.zeile label{width:62px;font-size:13px;font-weight:700;color:var(--text2)}
+.stepper{display:flex;align-items:center;border:1px solid var(--rand);border-radius:12px;background:var(--karte);height:44px;flex:1}
+.stepper button{width:48px;height:42px;display:grid;place-items:center}
+.stepper span{flex:1;text-align:center;font-weight:800;font-size:14px;border-left:1px solid var(--linie);border-right:1px solid var(--linie);line-height:42px}
+.knopf2{height:44px;flex:1;border:1px solid var(--rand);border-radius:12px;background:var(--karte);display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:700}
+.knopf2.weg{color:var(--rot)}
+
+/* Auswahl auf der Tafel */
+.sel{position:absolute;display:none;border:1.5px solid #fff;outline:1.5px solid var(--akzent);border-radius:6px;pointer-events:none}
+.sel .k{position:absolute;width:14px;height:14px;border-radius:4px;background:#fff;border:1.5px solid var(--akzent)}
+.sel .k.a{left:-8px;top:-8px}.sel .k.b{right:-8px;top:-8px}.sel .k.c{left:-8px;bottom:-8px}.sel .k.d{right:-8px;bottom:-8px}
+.sel .stiel{position:absolute;left:50%;top:-24px;width:1.5px;height:22px;background:var(--akzent)}
+.sel .dreh{position:absolute;left:50%;top:-48px;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;background:#fff;border:1.5px solid var(--akzent);display:grid;place-items:center;color:var(--akzent)}
+.sel .dreh .ic{width:15px;height:15px}
+.masse{position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);background:var(--tinte);color:#fff;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:7px;white-space:nowrap}
+.aktionen{position:absolute;display:none;background:var(--karte);border:1px solid var(--linie);border-radius:14px;box-shadow:0 10px 28px rgba(30,30,45,.16);padding:4px;gap:2px}
+.aktionen button{height:44px;padding:0 11px;border-radius:10px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700}
+.aktionen .weg{color:var(--rot)}
+.aktionen .ok{background:var(--akzent);color:#fff;padding:0 14px}
+[data-auswahl="0"] .sel,[data-auswahl="0"] .aktionen{display:none!important}
+
+/* Handy */
+.nur-handy{display:none}
+@media (max-width:700px){
+  :root{--kopf-h:112px;--blatt-h:400px}
+  .nur-handy{display:flex}.nur-ipad{display:none!important}
+  .kopf{flex-wrap:wrap;padding:0 6px;gap:0;align-content:flex-start}
+  .kopf .reihe1{display:flex;align-items:center;width:100%;height:56px;gap:6px}
+  .kopf .reihe2{display:flex;align-items:center;width:100%;height:55px;border-top:1px solid var(--linie);gap:6px;padding:0 4px}
+  .titel{text-align:left}
+  .titel b{font-size:17px}
+  .seg{flex:1}
+  .seg button{flex:1;justify-content:center;padding:0 6px;font-size:13px;gap:5px}
+  .leiste-knopf{width:44px;padding:0;justify-content:center}
+  .leiste-knopf span{display:none}
+  [data-leiste="offen"] .board{right:0;bottom:var(--blatt-h)}
+  .leiste{top:auto;left:0;width:auto;height:calc(var(--blatt-h) + 16px);border:0;border-radius:22px 22px 0 0;box-shadow:0 -10px 30px rgba(30,30,45,.14);padding-top:14px}
+  .leiste::before{content:"";position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--rand)}
+  .reiter button{height:56px}
+  .suche{margin:10px 14px 4px}
+  .liste{padding:0 14px 10px}
+  .raster{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .kachel{min-height:98px;padding:8px 4px 7px}
+  .kachel .bild img,.kachel .bild svg{max-height:42px;max-width:52px}
+  .kachel b{font-size:11px}
+  .objekt{display:none}
+  .aktionen button{padding:0 8px;font-size:13px;gap:4px}
+  .aktionen .ok{padding:0 12px}
+  .aktionen .ic{width:17px;height:17px}
+  .zoom{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-leiste="offen" data-auswahl="1">
+  <header class="kopf">
+    <div class="reihe1">
+      <button class="zurueck" data-ic="zurueck"><span class="nur-ipad">Tafeln</span></button>
+      <div class="titel"><b>Vorfahrt an der Kreuzung</b><small>Ausbildung · Vorfahrt</small></div>
+      <div class="werkzeuge nur-ipad">
+        <div class="seg"><button class="an" data-ic="auswahl">Auswahl</button><button data-ic="stift">Stift <i></i></button><button data-ic="radierer">Radierer</button></div>
+        <span class="strich"></span>
+        <button class="knopf" aria-label="Rückgängig" title="Rückgängig" data-ic="rueck"></button>
+        <button class="knopf aus" aria-label="Wiederholen" title="Wiederholen" data-ic="vor"></button>
+        <span class="strich"></span>
+      </div>
+      <button class="leiste-knopf" data-ic="seitenleiste"><span>Bibliothek</span></button>
+    </div>
+    <div class="reihe2 nur-handy">
+      <div class="seg"><button class="an" data-ic="auswahl">Auswahl</button><button data-ic="stift">Stift <i></i></button><button data-ic="radierer">Radierer</button></div>
+      <button class="knopf" aria-label="Rückgängig" data-ic="rueck"></button>
+      <button class="knopf aus" aria-label="Wiederholen" data-ic="vor"></button>
+    </div>
+  </header>
+
+  <main class="board" id="board">
+    <div class="tv-flaeche"></div>
+    <div class="sel" id="sel"><i class="k a"></i><i class="k b"></i><i class="k c"></i><i class="k d"></i><i class="stiel"></i><span class="dreh" data-ic="drehen"></span><span class="masse">90°</span></div>
+    <div class="aktionen" id="aktionen">
+      <button data-ic="drehen">Drehen</button><button data-ic="duplizieren">Duplizieren</button><button class="weg" data-ic="loeschen">Löschen</button><button class="ok">Fertig</button>
+    </div>
+    <div class="zoom"><button aria-label="Kleiner">−</button><span>100 %</span><button aria-label="Größer">+</button></div>
+  </main>
+
+  <aside class="leiste" aria-label="Bibliothek">
+    <nav class="reiter">
+      <button data-ic="strassen">Straßen</button><button class="an" data-ic="schilder">Schilder</button><button data-ic="fahrzeuge">Fahrzeuge</button><button data-ic="szenen">Szenen</button><button class="bald" data-ic="karte">Karte</button>
+    </nav>
+    <div class="suche" data-ic="suche">Schild oder Nummer suchen</div>
+    <div class="chips nur-ipad"><button class="an">Alle</button><button>Vorfahrt</button><button>Verbote</button><button>Hinweise</button></div>
+    <div class="liste" id="liste"></div>
+    <section class="objekt" aria-label="Gewähltes Objekt">
+      <div class="obj-kopf"><span class="mini" id="mini"></span><div><b>Fahrschulauto</b><small>Fahrzeug · auf der Tafel gewählt</small></div><button class="fertig">Fertig</button></div>
+      <div class="zeile"><label>Drehen</label><div class="stepper"><button aria-label="Links drehen">−15°</button><span>90°</span><button aria-label="Rechts drehen">+15°</button></div></div>
+      <div class="zeile"><label>Größe</label><div class="stepper"><button aria-label="Kleiner">−</button><span>100 %</span><button aria-label="Größer">+</button></div></div>
+      <div class="zeile"><button class="knopf2" data-ic="duplizieren">Duplizieren</button><button class="knopf2 weg" data-ic="loeschen">Löschen</button></div>
+    </section>
+  </aside>
+</div>
+<script src="gemeinsam.js"></script>
+<script>
+const app = document.getElementById("app");
+app.dataset.leiste = TV.param("leiste", "offen");
+app.dataset.auswahl = TV.param("auswahl", "1");
+document.querySelectorAll("[data-ic]").forEach(el => el.insertAdjacentHTML("afterbegin", TV.icon(el.dataset.ic)));
+document.querySelectorAll(".stepper button").forEach(b => { if (b.textContent === "−15°") b.innerHTML = TV.icon("drehen").replace('class="ic ', 'style="transform:scaleX(-1)" class="ic '); else if (b.textContent === "+15°") b.innerHTML = TV.icon("drehen"); });
+document.getElementById("mini").innerHTML = TV.autoSVG("#E8451F");
+let h = "", g = "";
+const anzahl = {}; TV.KAT.schilder.forEach(s => anzahl[s.gruppe] = (anzahl[s.gruppe] || 0) + 1);
+TV.KAT.schilder.forEach(s => {
+  if (s.gruppe !== g) { if (g) h += "</div>"; g = s.gruppe; h += `<div class="gruppe">${g}<small>${anzahl[g]} Schilder</small></div><div class="raster">`; }
+  h += `<button class="kachel"><span class="bild">${s.html}</span><b>${s.label}</b><small>${s.z}</small></button>`;
+});
+document.getElementById("liste").innerHTML = h + "</div>";
+
+function zeichnen() {
+  const handy = innerWidth <= 700;
+  TV.male(document.getElementById("board"), "ruhig", (W, H) => handy ? { mx: W / 2 + 24, my: H / 2 + 14, s: .66 } : { mx: W / 2 + 30, my: H / 2, s: .9 });
+  // iPad: Aktionen stehen im Inspektor rechts; Handy: kleine Leiste an der Auswahl
+  const akt = document.getElementById("aktionen");
+  const zeigen = handy || app.dataset.leiste === "zu";
+  TV.platziere(document.getElementById("board"), document.getElementById("sel"), zeigen ? akt : null, { pad: 8, zuerstOben: true, oben: 62 });
+  if (!zeigen) akt.style.display = "none";
+}
+document.fonts.ready.then(zeichnen);
+addEventListener("resize", zeichnen);
+</script>
+</body>
+</html>
