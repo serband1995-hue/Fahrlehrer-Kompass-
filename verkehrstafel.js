@@ -33,6 +33,8 @@ const motoSVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 56"><defs
 const radSVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 52"><defs><radialGradient id="rg" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#6fa8e0"/><stop offset="60%" stop-color="#2F7DD1"/><stop offset="100%" stop-color="#1c5a8a"/></radialGradient></defs><line x1="12" y1="16" x2="12" y2="36" stroke="#4a4f57" stroke-width="2.5"/><line x1="12" y1="16" x2="7" y2="27" stroke="#4a4f57" stroke-width="2"/><line x1="12" y1="16" x2="17" y2="27" stroke="#4a4f57" stroke-width="2"/><line x1="12" y1="36" x2="7" y2="27" stroke="#4a4f57" stroke-width="2"/><line x1="12" y1="36" x2="17" y2="27" stroke="#4a4f57" stroke-width="2"/><line x1="4" y1="9" x2="20" y2="9" stroke="#1d1f24" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="9" r="7" fill="none" stroke="#15171b" stroke-width="2.5"/><circle cx="12" cy="43" r="7" fill="none" stroke="#15171b" stroke-width="2.5"/><rect x="8" y="24" width="8" height="4" rx="1.5" fill="#2b2e33"/><ellipse cx="12" cy="25" rx="5.5" ry="6.5" fill="url(#rg)"/><ellipse cx="6" cy="24" rx="2.4" ry="1.6" fill="#2F7DD1"/><ellipse cx="18" cy="24" rx="2.4" ry="1.6" fill="#2F7DD1"/></svg>`;
 const pedSVG=(c)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><defs><radialGradient id="pg${c.replace('#','')}" cx="35%" cy="25%" r="75%"><stop offset="0%" stop-color="#fff" stop-opacity=".35"/><stop offset="45%" stop-color="${c}" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".18"/></radialGradient></defs><path d="M7 41 a15 14 0 0 1 30 0 z" fill="${c}"/><path d="M7 41 a15 14 0 0 1 30 0 z" fill="url(#pg${c.replace('#','')})"/><ellipse cx="9" cy="30" rx="3.2" ry="5.5" fill="${c}" opacity="0.9"/><ellipse cx="35" cy="30" rx="3.2" ry="5.5" fill="${c}" opacity="0.9"/><circle cx="22" cy="15" r="9.5" fill="${c}"/><circle cx="22" cy="15" r="9.5" fill="#ffffff" opacity="0.12"/><ellipse cx="18.5" cy="12" rx="2" ry="1.4" fill="#ffffff" opacity="0.25"/></svg>`;
 const poliSVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path d="M7 41 a15 14 0 0 1 30 0 z" fill="#27406e"/><circle cx="22" cy="15" r="9.5" fill="#2F4D8A"/><rect x="12" y="9" width="20" height="5" rx="2.5" fill="#16223f"/><rect x="30" y="18" width="10" height="4.5" rx="2.2" fill="#f3efe4"/></svg>`;
+/* W40: neue, detaillierte Fahrzeuge (verkehrstafel-fahrzeuge.js); die alten Zeichnungen bleiben als Rückfall */
+const FZ=(typeof window!=="undefined"&&window.TafelFahrzeuge)||null;
 const ROAD={
  kreuzung:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
   <rect x="0" y="230" width="600" height="140" fill="${ASPH}"/><rect x="230" y="0" width="140" height="600" fill="${ASPH}"/>
@@ -133,13 +135,13 @@ const OBJ=[
  {type:"zebra",cat:"markierungen",label:"Zebrastreifen",kind:"marking",layer:1,w:120,h:70,svg:ROAD.zebra},
  {type:"mittellinie",cat:"markierungen",label:"Mittellinie",kind:"marking",layer:1,w:80,h:200,svg:ROAD.mittellinie},
  {type:"parkbucht",cat:"markierungen",label:"Parkbucht",kind:"marking",layer:1,w:90,h:220,svg:ROAD.parkbucht},
- {type:"auto_o",cat:"fahrzeuge",label:"Dein Auto",kind:"vehicle",layer:3,w:40,h:76,svg:carTop("#E8451F")},
- {type:"auto_b",cat:"fahrzeuge",label:"Auto blau",kind:"vehicle",layer:3,w:40,h:76,svg:carTop("#2F7DD1")},
- {type:"auto_g",cat:"fahrzeuge",label:"Auto grau",kind:"vehicle",layer:3,w:40,h:76,svg:carTop("#9aa0a6")},
- {type:"lkw",cat:"fahrzeuge",label:"LKW",kind:"vehicle",layer:3,w:44,h:108,svg:lkwSVG},
- {type:"bus",cat:"fahrzeuge",label:"Bus",kind:"vehicle",layer:3,w:42,h:116,svg:busSVG},
- {type:"motorrad",cat:"fahrzeuge",label:"Motorrad",kind:"vehicle",layer:3,w:22,h:48,svg:motoSVG},
- {type:"fahrrad",cat:"fahrzeuge",label:"Fahrrad",kind:"vehicle",layer:3,w:20,h:44,svg:radSVG},
+ {type:"auto_o",cat:"fahrzeuge",label:"Dein Auto",kind:"vehicle",layer:3,w:40,h:76,svg:FZ?FZ.auto("#E8451F"):carTop("#E8451F")},
+ {type:"auto_b",cat:"fahrzeuge",label:"Auto blau",kind:"vehicle",layer:3,w:40,h:76,svg:FZ?FZ.auto("#2F7DD1"):carTop("#2F7DD1")},
+ {type:"auto_g",cat:"fahrzeuge",label:"Auto grau",kind:"vehicle",layer:3,w:40,h:76,svg:FZ?FZ.auto("#9aa0a6"):carTop("#9aa0a6")},
+ {type:"lkw",cat:"fahrzeuge",label:"LKW",kind:"vehicle",layer:3,w:44,h:108,svg:FZ?FZ.lkw:lkwSVG},
+ {type:"bus",cat:"fahrzeuge",label:"Bus",kind:"vehicle",layer:3,w:42,h:116,svg:FZ?FZ.bus:busSVG},
+ {type:"motorrad",cat:"fahrzeuge",label:"Motorrad",kind:"vehicle",layer:3,w:22,h:48,svg:FZ?FZ.motorrad:motoSVG},
+ {type:"fahrrad",cat:"fahrzeuge",label:"Fahrrad",kind:"vehicle",layer:3,w:20,h:44,svg:FZ?FZ.fahrrad:radSVG},
  {type:"fussgaenger",cat:"personen",label:"Fußgänger",kind:"person",layer:3,w:38,h:38,svg:pedSVG("#2b2e33")},
  {type:"kind",cat:"personen",label:"Kind",kind:"person",layer:3,w:30,h:30,svg:pedSVG("#3FAE6B")},
  {type:"polizist",cat:"personen",label:"Polizist",kind:"person",layer:3,w:40,h:40,svg:poliSVG},
@@ -169,9 +171,12 @@ const OBJ=[
  {type:"haus_mittel",cat:"umgebung",label:"Haus (mittel)",kind:"building",layer:1,w:80,h:80,svg:EXTRA.haus_mittel},
  {type:"baum",cat:"umgebung",label:"Baum",kind:"building",layer:1,w:35,h:55,svg:EXTRA.baum}
 ];
+/* W40: Straßen-Vorlagen (bildfüllend, gezeichnet in verkehrstafel-strassen.js) als eigene Objektart „flaeche“ */
+if(typeof window!=="undefined"&&window.TafelStrassen)Object.keys(TafelStrassen.VORLAGEN).forEach(k=>{const V=TafelStrassen.VORLAGEN[k];
+  OBJ.push({type:"lay_"+k,cat:"vorlagen",label:V.label,kind:"flaeche",layer:0,w:V.kern[0],h:V.kern[1],svg:"",tags:V.tags});});
 const OBJ_BY_TYPE={};OBJ.forEach(d=>OBJ_BY_TYPE[d.type]=d);
 const OBJ_IMG={};
-function preloadObjects(cb){let left=OBJ.length;if(!left){if(cb)cb();return;}OBJ.forEach(d=>{const img=new Image();img.onload=img.onerror=()=>{if(--left<=0&&cb)cb();};img.src="data:image/svg+xml;utf8,"+encodeURIComponent(d.svg);OBJ_IMG[d.type]=img;});}
+function preloadObjects(cb){const L=OBJ.filter(d=>d.svg);let left=L.length;if(!left){if(cb)cb();return;}L.forEach(d=>{const img=new Image();img.onload=img.onerror=()=>{if(--left<=0&&cb)cb();};img.src="data:image/svg+xml;utf8,"+encodeURIComponent(d.svg);OBJ_IMG[d.type]=img;});}
 
 let DRAW=null;let _dragSnap=null;let _curMark=null;let _playing=false,_playRaf=0,_playT0=0,_playFrom=0;let _blinkIv=0;let _recIv=0,_recFrames=[],_recT0=0,_recLetzt="",_recBase=null,_recBaseSn=0,_filmBaseStrokes=null,_filmAktiv=null,_filmRueck=null,_filmTempo=1;
 let _board,_ctx,_sCanvas,_sCtx,_W,_H,_dpr,_drag,_cur,_moved,_raf,_drawResize;
@@ -193,9 +198,30 @@ const PRESETS={
  /* Alle Szenen im Rechtsverkehr: Fahrzeuge Richtung Norden rot 0 (Fahrstreifenmitte x +31), Süden rot π (x −31),
     Osten rot π/2 (y +31), Westen rot −π/2 (y −31). Schilder stehen rechts neben der Fahrbahn der Fahrtrichtung, für die sie gelten. */
  zone30_rvl:{label:"Tempo-30-Zone · rechts vor links",thumb:"vz_zone_30",items:[{t:"band_h_geh",dy:0,cfg:{mitte:"keine"}},{t:"band_v_geh",dx:0,cfg:{mitte:"keine"}},{t:"vz_zone_30",dx:112,dy:190,s:0.85},{t:"vz_zone_30_aus",dx:-112,dy:190,s:0.85},{t:"haus_klein",dx:-230,dy:-190},{t:"haus_klein",dx:230,dy:-190},{t:"haus_klein",dx:-230,dy:180},{t:"baum",dx:-150,dy:-300},{t:"baum",dx:300,dy:150},{t:"auto_o",dx:31,dy:135,rot:0},{t:"auto_b",dx:200,dy:-31,rot:-Math.PI/2},{t:"auto_g",dx:-200,dy:31,rot:Math.PI/2}]},
+ /* W40: Szenen auf den neuen Straßen-Vorlagen. dx/dy im Maß der Vorlage (Mitte 0,0, Querformat); Schilder stehen rechts der Fahrbahn,
+    für die sie gelten. Am Handy im Hochformat wird alles zusammen um 90° gedreht (Schilder bleiben aufrecht). */
+ sz_einbahn:{label:"Einbahnstraße · Z 220 und Z 267",lay:"einbahn",items:[{t:"vz220",dx:112,dy:170,rot:-Math.PI/2,s:0.9},{t:"vz267",dx:-112,dy:-180,s:0.8},{t:"auto_o",dx:31,dy:260,rot:0},{t:"auto_b",dx:-280,dy:31,rot:Math.PI/2}]},
+ sz_abknickend:{label:"Abknickende Vorfahrt · Z 306 und Z 205",lay:"abknickend",items:[{t:"vz306",dx:-170,dy:112,s:0.8},{t:"vz306",dx:112,dy:170,s:0.8},{t:"vz205",dx:170,dy:-112,s:0.8},{t:"vz205",dx:-112,dy:-170,s:0.8},{t:"auto_o",dx:-280,dy:31,rot:Math.PI/2,props:{br:true}},{t:"auto_b",dx:-31,dy:-260,rot:Math.PI}]},
+ sz_einmuendung:{label:"Einmündung mit Vorfahrtstraße · Z 306 und Z 205",lay:"einmuendung_vf",items:[{t:"vz306",dx:-170,dy:52,s:0.8},{t:"vz306",dx:170,dy:-172,s:0.8},{t:"vz205",dx:112,dy:110,s:0.8},{t:"auto_o",dx:31,dy:190,rot:0,props:{bl:true}},{t:"auto_b",dx:-300,dy:-29,rot:Math.PI/2}]},
+ sz_mittelinsel:{label:"Mittelinsel mit Fußgängerüberweg · Z 350",lay:"mittelinsel",items:[{t:"vz350",dx:-90,dy:122,s:0.8},{t:"vz350",dx:90,dy:-122,s:0.8},{t:"fussgaenger",dx:0,dy:-110},{t:"auto_o",dx:-320,dy:31,rot:Math.PI/2,props:{bk:true}},{t:"auto_b",dx:330,dy:-31,rot:-Math.PI/2}]},
+ sz_parken_laengs:{label:"Längs einparken",lay:"parken_laengs",items:[{t:"auto_g",dx:-150,dy:81,rot:Math.PI/2},{t:"auto_b",dx:110,dy:81,rot:Math.PI/2},{t:"auto_o",dx:30,dy:31,rot:Math.PI/2,props:{br:true}}]},
+ sz_parken_quer:{label:"Rückwärts quer einparken",lay:"parken_quer",items:[{t:"auto_g",dx:66,dy:108,rot:0},{t:"auto_b",dx:-66,dy:108,rot:Math.PI},{t:"auto_o",dx:60,dy:31,rot:Math.PI/2}]},
+ sz_schutzstreifen:{label:"Schutzstreifen · Radfahrer überholen",lay:"schutzstreifen",items:[{t:"fahrrad",dx:-40,dy:80,rot:Math.PI/2},{t:"auto_o",dx:-240,dy:31,rot:Math.PI/2},{t:"auto_b",dx:280,dy:-31,rot:-Math.PI/2}]},
+ sz_fahrradstrasse:{label:"Fahrradstraße · Z 244.1",lay:"fahrradstrasse",items:[{t:"vz244",dx:-230,dy:112,s:0.8},{t:"vz244",dx:230,dy:-112,s:0.8},{t:"fahrrad",dx:-20,dy:18,rot:Math.PI/2},{t:"fahrrad",dx:-20,dy:46,rot:Math.PI/2},{t:"auto_o",dx:-260,dy:31,rot:Math.PI/2}]},
+ sz_busspur:{label:"Busspur · Rechts abbiegen über die Busspur",lay:"busspur",items:[{t:"bus",dx:-60,dy:93,rot:Math.PI/2},{t:"auto_o",dx:-280,dy:31,rot:Math.PI/2,props:{br:true}},{t:"auto_b",dx:250,dy:-93,rot:-Math.PI/2}]},
+ sz_verkehrsberuhigt:{label:"Verkehrsberuhigter Bereich · Z 325.1",lay:"verkehrsberuhigt",items:[{t:"vz325",dx:-440,dy:140,s:0.9},{t:"kind",dx:40,dy:-30},{t:"fussgaenger",dx:150,dy:30},{t:"auto_o",dx:-300,dy:10,rot:Math.PI/2}]},
+ sz_engstelle:{label:"Engstelle · Z 208",lay:"engstelle",items:[{t:"vz208",dx:-300,dy:112,s:0.8},{t:"auto_o",dx:-290,dy:31,rot:Math.PI/2,props:{bk:true}},{t:"auto_b",dx:120,dy:-31,rot:-Math.PI/2}]},
+ sz_baustelle:{label:"Baustelle mit Verschwenkung",lay:"baustelle",items:[{t:"auto_o",dx:-380,dy:31,rot:Math.PI/2},{t:"auto_b",dx:330,dy:-31,rot:-Math.PI/2},{t:"lkw",dx:60,dy:-31,rot:-Math.PI/2}]},
+ sz_landstrasse:{label:"Landstraße mit Kurve",lay:"landstrasse_kurve",items:[{t:"auto_o",dx:-560,dy:190,rot:Math.PI/2},{t:"auto_b",dx:560,dy:-190,rot:-Math.PI/2}]},
+ sz_autobahn_ein:{label:"Auf die Autobahn auffahren",lay:"autobahn_ein",items:[{t:"auto_o",dx:-160,dy:200,rot:Math.PI/2,props:{bl:true}},{t:"lkw",dx:-20,dy:128,rot:Math.PI/2},{t:"auto_b",dx:-330,dy:66,rot:Math.PI/2},{t:"auto_g",dx:200,dy:-66,rot:-Math.PI/2}]},
+ sz_autobahn_aus:{label:"Von der Autobahn abfahren",lay:"autobahn_aus",items:[{t:"auto_o",dx:-120,dy:200,rot:Math.PI/2,props:{br:true}},{t:"auto_b",dx:-380,dy:128,rot:Math.PI/2},{t:"lkw",dx:200,dy:128,rot:Math.PI/2}]},
+ sz_kreisel2:{label:"Zweistreifiger Kreisverkehr · Z 215",lay:"kreisel2",items:[{t:"vz215",dx:110,dy:280,s:0.8},{t:"vz205",dx:110,dy:328,s:0.8},{t:"vz215",dx:-110,dy:-280,s:0.8},{t:"vz205",dx:-110,dy:-328,s:0.8},{t:"vz215",dx:285,dy:-112,s:0.8},{t:"vz205",dx:333,dy:-112,s:0.8},{t:"vz215",dx:-285,dy:112,s:0.8},{t:"vz205",dx:-333,dy:112,s:0.8},{t:"auto_o",dx:0,dy:-128,rot:-Math.PI/2},{t:"auto_b",dx:-182,dy:0,rot:Math.PI},{t:"auto_g",dx:31,dy:330,rot:0}]},
+ sz_ampel:{label:"Ampelkreuzung · Linksabbiegen mit Pfeilen",lay:"ampelkreuzung",items:[{t:"ampel",dx:222,dy:250,props:{ph:"gruen"}},{t:"ampel",dx:-222,dy:-250,props:{ph:"gruen"}},{t:"ampel",dx:-250,dy:222,props:{ph:"rot"}},{t:"ampel",dx:250,dy:-222,props:{ph:"rot"}},{t:"auto_o",dx:31,dy:290,rot:0,props:{bl:true}},{t:"auto_b",dx:-93,dy:-290,rot:Math.PI},{t:"auto_g",dx:-300,dy:93,rot:Math.PI/2,props:{bk:true}}]},
+ sz_bahnuebergang:{label:"Bahnübergang · Z 201",lay:"bahnuebergang",items:[{t:"vz201",dx:105,dy:190,s:0.9},{t:"vz201",dx:-105,dy:-190,s:0.9},{t:"auto_o",dx:31,dy:240,rot:0,props:{bk:true}}]},
+ sz_versetzt:{label:"Versetzte Kreuzung · rechts vor links",lay:"versetzt",items:[{t:"auto_o",dx:-330,dy:31,rot:Math.PI/2},{t:"auto_b",dx:161,dy:250,rot:0}]},
  rvl:{label:"Rechts vor links",thumb:"kreuzung",items:[{t:"band_h",dy:0,cfg:{mitte:"keine"}},{t:"band_v",dx:0,cfg:{mitte:"keine"}},{t:"auto_b",dx:31,dy:190,rot:0},{t:"auto_o",dx:190,dy:-31,rot:-Math.PI/2}]},
  vorfahrt:{label:"Vorfahrtstraße · Z 306 und Z 205",thumb:"vz306",items:[{t:"band_h",dy:0},{t:"band_v",dx:0,cfg:{mitte:"keine"}},{t:"vz306",dx:-240,dy:95,s:0.85},{t:"vz306",dx:240,dy:-95,s:0.85},{t:"vz205",dx:95,dy:200,s:0.85},{t:"vz205",dx:-95,dy:-200,s:0.85},{t:"auto_o",dx:-180,dy:31,rot:Math.PI/2},{t:"auto_b",dx:31,dy:170,rot:0}]},
- kreisel:{label:"Kreisverkehr · Z 215 mit Z 205",thumb:"kreisverkehr4",items:[{t:"kreisverkehr4",dx:0.0,dy:0.0,s:0.7},{t:"vz215",dx:61.6,dy:159.6,s:0.522},{t:"vz205",dx:61.6,dy:190.4,s:0.522},{t:"vz215",dx:159.6,dy:-61.6,s:0.522},{t:"vz205",dx:190.4,dy:-61.6,s:0.522},{t:"vz215",dx:-61.6,dy:-159.6,s:0.522},{t:"vz205",dx:-61.6,dy:-190.4,s:0.522},{t:"vz215",dx:-159.6,dy:61.6,s:0.522},{t:"vz205",dx:-190.4,dy:61.6,s:0.522},{t:"auto_o",dx:17.5,dy:150,rot:0,s:0.7},{t:"auto_b",dx:90.3,dy:0.0,rot:0,s:0.7}]},
+ kreisel:{label:"Kreisverkehr · Z 215 mit Z 205",lay:"kreisel4",tags:"kreisel",items:[{t:"vz215",dx:110,dy:220,s:0.8},{t:"vz205",dx:110,dy:268,s:0.8},{t:"vz215",dx:-110,dy:-220,s:0.8},{t:"vz205",dx:-110,dy:-268,s:0.8},{t:"vz215",dx:225,dy:-112,s:0.8},{t:"vz205",dx:273,dy:-112,s:0.8},{t:"vz215",dx:-225,dy:112,s:0.8},{t:"vz205",dx:-273,dy:112,s:0.8},{t:"auto_o",dx:31,dy:290,rot:0,props:{br:true}},{t:"auto_b",dx:0,dy:-115,rot:-Math.PI/2}]},
  t_einm:{label:"T-Einmündung · Z 205",thumb:"t_einmuendung",items:[{t:"band_h",dy:0},{t:"band_v",dx:0,cfg:{mitte:"keine",nur:"plus"}},{t:"vz205",dx:95,dy:170,s:0.8},{t:"auto_b",dx:31,dy:190,rot:0},{t:"auto_o",dx:200,dy:-31,rot:-Math.PI/2}]},
  zebra_szene:{label:"Fußgängerüberweg · Z 293 und Z 350",thumb:"zebra",items:[{t:"band_v_geh",dx:0,cfg:{mitte:"keine"}},{t:"zebra",dx:0,dy:-20,rot:0,s:1.2},{t:"vz350",dx:112,dy:70,s:0.8},{t:"vz350",dx:-112,dy:-110,s:0.8},{t:"fussgaenger",dx:75,dy:-20},{t:"auto_o",dx:31,dy:200,rot:0}]},
  abbiegen:{label:"Abbiegen · Fahrstreifen mit Pfeilen (Z 297)",thumb:"kreuzung",items:[{t:"band_h",dy:0},{t:"band_v",dx:0,cfg:{halt:true,pfeile:true,abbL:1,abbR:true}},{t:"auto_b",dx:31,dy:115,rot:0},{t:"auto_o",dx:155,dy:115,rot:0}]},
@@ -209,46 +235,14 @@ const PRESETS={
 };
 function initDraw(){
   // Immer frisch starten — keine gespeicherte Tafel laden
-  DRAW={tool:"select",color:"#E8451F",width:6,eraseSize:2,eraseStroke:false,strokes:[],objects:[],history:[],past:[],future:[],marks:[],pxPerM:76/4.5,film:null,recAn:false,selId:null,seq:1,cat:"strassen",orderMode:false,night:false,uiTab:"objekte",drawerOpen:false,loadView:false,sharedView:false,fabX:null,fabY:null,fabOpen:false,recentTypes:[]};
+  DRAW={tool:"select",color:"#E8451F",width:6,eraseSize:2,eraseStroke:false,strokes:[],objects:[],history:[],past:[],future:[],marks:[],pxPerM:76/4.5,film:null,recAn:false,selId:null,seq:1,cat:"strassen",orderMode:false,night:false,uiTab:"strassen",drawerOpen:false,loadView:false,sharedView:false,fabX:null,fabY:null,fabOpen:false,recentTypes:[],suche:"",titel:"",strassenFrei:false};
   if(!DRAW.objects)DRAW.objects=[];
   if(!DRAW.marks)DRAW.marks=[];
 
-  if(!DRAW.uiTab)DRAW.uiTab="objekte";
+  if(!DRAW.uiTab)DRAW.uiTab="strassen";
   if(DRAW.drawerOpen==null)DRAW.drawerOpen=false;
   if(DRAW.loadView==null)DRAW.loadView=false;
   try{ const r=JSON.parse(localStorage.getItem("serband-tafel-recent")||"[]"); if(Array.isArray(r))DRAW.recentTypes=r; }catch(e){}
-}
-/* Schwebender roter Punkt: frei auf der ganzen Fläche verschiebbar (nie im Weg),
-   ein Tap (ohne Bewegung) öffnet das Werkzeug-Menü daneben. */
-function bindDrawFab(){
-  const fab=$("#drawFab"),menu=$("#drawFabMenu"),wrap=document.querySelector(".draw-wrap");
-  const place=()=>{
-    const r=wrap.getBoundingClientRect();
-    if(DRAW.fabX==null){DRAW.fabX=r.width-54;DRAW.fabY=r.height-140;}
-    fab.style.left=DRAW.fabX+"px";fab.style.top=DRAW.fabY+"px";
-    menu.style.left=Math.max(8,Math.min(r.width-190,DRAW.fabX-140))+"px";
-    menu.style.top=Math.max(8,Math.min(r.height-260,DRAW.fabY-190))+"px";
-  };
-  place();
-  let dragging=false,moved=false,sx=0,sy=0,ox=0,oy=0;
-  const down=e=>{ e.stopPropagation(); try{fab.setPointerCapture(e.pointerId);}catch(_){} dragging=true;moved=false;
-    sx=e.clientX;sy=e.clientY;ox=DRAW.fabX;oy=DRAW.fabY; };
-  const move=e=>{ if(!dragging)return; e.stopPropagation();
-    const dx=e.clientX-sx,dy=e.clientY-sy; if(Math.abs(dx)>6||Math.abs(dy)>6)moved=true;
-    const r=wrap.getBoundingClientRect();
-    DRAW.fabX=Math.max(4,Math.min(r.width-48,ox+dx));DRAW.fabY=Math.max(4,Math.min(r.height-48,oy+dy));
-    fab.style.left=DRAW.fabX+"px";fab.style.top=DRAW.fabY+"px";
-  };
-  const up=e=>{ e.stopPropagation(); dragging=false;
-    if(!moved){ DRAW.fabOpen=!DRAW.fabOpen; menu.classList.toggle("open",DRAW.fabOpen); place(); }
-    else{ menu.classList.remove("open"); DRAW.fabOpen=false; place(); }
-  };
-  fab.addEventListener("pointerdown",down);
-  fab.addEventListener("pointermove",move);
-  fab.addEventListener("pointerup",up);
-  fab.addEventListener("pointercancel",up);
-  menu.querySelectorAll(".db-btn").forEach(b=>b.addEventListener("click",()=>{ menu.classList.remove("open"); DRAW.fabOpen=false; }));
-  window.addEventListener("resize",place);
 }
 // Fehler-Wiederholungs-Vorschlag (Bereich 9, Punkt 4): verknüpft die zuletzt rot/gelb
 // markierten Ausbildungsplan-Skills eines Schülers mit einer passenden Tafel-Vorlage.
@@ -275,64 +269,72 @@ function oeffneLernszenen(){
 function routeDrawInnen(sid){ // W39: aufgerufen über routeDraw in index.html (Seitenverlauf/Zurück wie bei allen Seiten)
   _drawSuggest=sid?bestFehlerPreset(sid):null;
   initDraw();$("#tbTitle").textContent="Verkehrstafel";setFab(false);view.scrollTop=0;
-  view.innerHTML=`<div class="draw-wrap">
-    <canvas id="board"></canvas>
-    <button class="draw-back" id="drawBack" aria-label="Zurück">${ICN.back}</button>
-    ${_drawSuggest?`<div class="draw-suggest" id="drawSuggest" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);max-width:min(92vw,420px);background:rgba(12,20,16,.92);border:1px solid rgba(207,154,62,.4);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;z-index:30;">
-      <span style="font-size:13px;color:#eaf1ec;flex:1;">💡 ${esc(_drawSuggest.studentName)} hatte zuletzt Probleme bei: <b>${esc(_drawSuggest.label)}</b></span>
-      <button class="mini-btn" id="drawSuggestGo" style="flex-shrink:0;">Einfügen</button>
-      <button id="drawSuggestX" aria-label="Schließen" style="flex-shrink:0;background:none;border:none;color:#9aa89f;font-size:16px;padding:2px 4px;">✕</button>
-    </div>`:''}
-    <div class="mag-ctrl" id="objCtrl" hidden>
-      <button data-mc="rot" aria-label="90 Grad drehen">⟳</button>
-      <button data-mc="props" aria-label="Lichter und Phasen">⚙</button>
-      <button data-mc="film" aria-label="Aufnahme">🎬</button>
-      <button data-mc="dup" aria-label="Duplizieren">⧉</button>
-      <button data-mc="del" aria-label="Löschen" class="ic ic-rot">${ICN.trash}</button>
-      <button data-mc="done" class="mc-done" aria-label="Fertig">✓</button>
-    </div>
-    <div class="tafel-drawer" id="tafelDrawer">
-      <div class="td-head">
-        <div class="td-tabs" id="tdTabs">
-          <button class="td-tab" data-tab="stift">Stift</button>
-          <button class="td-tab" data-tab="objekte">Objekte</button>
-          <button class="td-tab" data-tab="mehr">Mehr</button>
-        </div>
-        <button class="td-close" id="tdClose" aria-label="Schließen">✕</button>
+  view.innerHTML=`<div class="draw-wrap tv" id="tvWrap">
+    <header class="tv-kopf">
+      <button class="tv-zurueck draw-back" id="drawBack" aria-label="Zurück">${tvIcon("zurueck")}<span class="tv-gross">Zurück</span></button>
+      <div class="tv-titel"><b>Verkehrstafel</b><small id="tvUnter">Freie Tafel</small></div>
+      <div class="tv-seg" role="group" aria-label="Werkzeug">
+        <button id="dbSelect" aria-label="Auswahl" title="Auswahl">${tvIcon("auswahl")}<span class="tv-gross">Auswahl</span></button>
+        <button id="dbPen" aria-label="Stift" title="Stift (nochmal tippen: Farbe und Stärke)">${tvIcon("stift")}<span class="tv-gross">Stift</span><i class="tv-farbpunkt" id="tvStiftFarbe"></i></button>
+        <button id="dbErase" aria-label="Radierer" title="Radierer (nochmal tippen: Einstellungen)">${tvIcon("radierer")}<span class="tv-gross">Radierer</span></button>
       </div>
-      <div class="td-body" id="tdBody"></div>
+      <span class="tv-strich"></span>
+      <button class="tv-knopf" id="dbUndo" aria-label="Rückgängig" title="Rückgängig">${tvIcon("rueck")}</button>
+      <button class="tv-knopf" id="dbRedo" aria-label="Wiederholen" title="Wiederholen">${tvIcon("vor")}</button>
+      <span class="tv-strich"></span>
+      <button class="tv-leiste-knopf" id="tvLeisteKnopf" aria-label="Bibliothek" aria-controls="tafelDrawer">${tvIcon("leiste")}<span class="tv-gross">Bibliothek</span></button>
+    </header>
+    <div class="tv-feld" id="tvFeld">
+      <canvas id="board"></canvas>
+      ${_drawSuggest?`<div class="draw-suggest" id="drawSuggest">
+        <span>💡 ${esc(_drawSuggest.studentName)} hatte zuletzt Probleme bei: <b>${esc(_drawSuggest.label)}</b></span>
+        <button class="tv-fertig" id="drawSuggestGo">Einfügen</button>
+        <button class="tv-knopf" id="drawSuggestX" aria-label="Schließen">${tvIcon("zu")}</button>
+      </div>`:''}
+      <div class="tv-objbar" id="objCtrl" hidden></div>
+      <div class="tv-stiftpop" id="tvStiftPop" hidden></div>
+      <div class="tv-unten">
+        <button class="tv-schloss" id="tvSchloss" hidden></button>
+        <div class="tv-zoom" role="group" aria-label="Zoom"><button id="tvZoomKl" aria-label="Verkleinern">−</button><span id="tvZoomWert">100 %</span><button id="tvZoomGr" aria-label="Vergrößern">+</button></div>
+      </div>
+      <div class="anim-bar" id="filmBar">
+        <button class="an-btn an-rec" id="fmRec">● Aufnahme</button>
+        <button class="an-btn an-play" id="fmPlay">▶</button>
+        <span class="an-step" id="fmInfo">—</span>
+        <button class="an-btn" id="fmSave" aria-label="Film speichern">💾</button>
+        <button class="an-btn" id="fmDel" aria-label="Aufnahme verwerfen">🗑</button>
+        <button class="an-btn an-x" id="fmOff" aria-label="Filmleiste schließen">✕</button>
+      </div>
+      <aside class="tv-leiste" id="tafelDrawer" aria-label="Bibliothek">
+        <button class="tv-griff" id="tvGriff" aria-label="Bibliothek schließen"></button>
+        <div class="tv-reiter-zeile"><nav class="tv-reiter" id="tdTabs" role="tablist">
+          ${TV_REITER.map(([k,l])=>`<button class="td-tab" data-tab="${k}" role="tab">${tvIcon(k)}<span>${l}</span></button>`).join("")}
+        </nav></div>
+        <div class="tv-such-zeile"><label class="tv-suche">${tvIcon("suche")}<input id="tvSuche" type="search" placeholder="Suchen: Schild, Nummer …" aria-label="Suchen in der Bibliothek" autocomplete="off" enterkeyhint="search"></label><button class="tv-knopf td-close" id="tdClose" aria-label="Bibliothek schließen" title="Schließen">${tvIcon("zu")}</button></div>
+        <div class="tv-liste" id="tdBody"></div>
+        <section class="tv-insp" id="tvInsp" hidden aria-label="Gewähltes Objekt"></section>
+      </aside>
     </div>
-    <div class="anim-bar" id="filmBar">
-      <button class="an-btn an-rec" id="fmRec">● Aufnahme</button>
-      <button class="an-btn an-play" id="fmPlay">▶</button>
-      <span class="an-step" id="fmInfo">—</span>
-      <button class="an-btn" id="fmSave">💾</button>
-      <button class="an-btn" id="fmDel">🗑</button>
-      <button class="an-btn an-x" id="fmOff">✕</button>
-    </div>
-    <div class="draw-fab-menu" id="drawFabMenu">
-      <button class="db-btn" id="dbSelect"><span class="db-ic">${DBIC.cursor}</span><span>Auswahl</span></button>
-      <button class="db-btn" id="dbPen"><span class="db-ic">${DBIC.pen}</span><span>Stift</span></button>
-      <button class="db-btn" id="dbErase"><span class="db-ic">${DBIC.erase}</span><span>Radierer</span></button>
-      <button class="db-btn" id="dbUndo"><span class="db-ic">${DBIC.undo}</span><span>Zurück</span></button>
-      <button class="db-btn" id="dbRedo"><span class="db-ic db-flip">${DBIC.undo}</span><span>Vor</span></button>
-      <button class="db-btn" id="dbLern" aria-label="Lernszenen öffnen"><span class="db-ic" style="font-size:18px;line-height:1">🎬</span><span>Lernszenen</span></button>
-      <div class="db-sep"></div>
-      <button class="db-btn db-handle" id="dbHandle" aria-label="Werkzeuge öffnen"><span class="db-ic">${DBIC.more}</span><span>Werkzeuge</span></button>
-    </div>
-    <button class="draw-fab" id="drawFab" aria-label="Menü öffnen"></button>
   </div>`;
   _board=$("#board");fitCanvas();
+  // Leiste: am Tablet (breit) wie zuletzt gewählt, sonst geschlossen
+  if(!tvSchmal()){let auf=($("#tvFeld").clientWidth>=1000);try{const v=localStorage.getItem("serband-tafel-leiste");if(v!=null)auf=v==="1";}catch(e){} DRAW.drawerOpen=auf;}
   preloadObjects(()=>render());
-  bindDraw();bindDrawFab();setActiveTool();updateDrawerUI();updateUndoUI();filmBarUI();blinkTicker();render();
+  bindDraw();setActiveTool();updateDrawerUI();updateUndoUI();filmBarUI();blinkTicker();render();
   if(_drawSuggest){
     const dsg=$("#drawSuggestGo"),dsx=$("#drawSuggestX");
-    if(dsg)dsg.addEventListener("click",()=>{placePreset(_drawSuggest.presetKey);const el=$("#drawSuggest");if(el)el.remove();});
+    if(dsg)dsg.addEventListener("click",()=>{const el=$("#drawSuggest");if(el)el.remove();placePreset(_drawSuggest.presetKey);});
     if(dsx)dsx.addEventListener("click",()=>{const el=$("#drawSuggest");if(el)el.remove();});
   }
 }
+/* W40: Die Tafel endet über der Reiterleiste der App (die liegt sonst über Zoom, Schloss und Bibliothek) */
+function tvHoehe(){const w=$("#tvWrap");if(!w)return;const v=w.parentElement,tb=document.querySelector(".tabbar");if(!v)return;
+  let frei=v.clientHeight;
+  if(tb&&getComputedStyle(tb).display!=="none"&&tb.offsetHeight){const vr=v.getBoundingClientRect(),tr=tb.getBoundingClientRect();frei=Math.min(frei,Math.max(200,tr.top-vr.top));}
+  w.style.height=frei+"px";}
 function fitCanvas(){
-  const wrap=$(".draw-wrap");_W=wrap.clientWidth||800;_H=wrap.clientHeight||600;
+  tvHoehe();
+  const wrap=$("#tvFeld")||$(".draw-wrap");_W=wrap.clientWidth||800;_H=wrap.clientHeight||600;
   _view={scale:1,x:0,y:0};
   _dpr=Math.min(window.devicePixelRatio||1,2);
   _board.width=Math.round(_W*_dpr);_board.height=Math.round(_H*_dpr);
@@ -344,6 +346,7 @@ function fitCanvas(){
 }
 function sel(){return DRAW.objects.find(o=>o.id===DRAW.selId)||null;}
 function objWH(o){const d=objDef(o.type);
+  if(!d)return {w:0,h:0}; // unbekannter Typ (Bild aus neuerer Version): nicht anfassbar statt Absturz
   if(d&&d.kind==="band"){const w=bandBreite(o);return bandDir(o)==="h"?{w:_W,h:w}:{w:w,h:_H};}
   const s=o.scale||1;return {w:d.w*s,h:d.h*s};}
 function toLocal(o,x,y){const dx=x-o.x,dy=y-o.y,c=Math.cos(-(o.rot||0)),s=Math.sin(-(o.rot||0));return [dx*c-dy*s,dx*s+dy*c];}
@@ -469,8 +472,8 @@ function bandRect(o){ // Trefferfläche
   const w=bandBreite(o),a=bandAusdehnung(o);
   return bandDir(o)==="h"?{x:a[0],y:o.y-w/2,w:a[1]-a[0],h:w}:{x:o.x-w/2,y:a[0],w:w,h:a[1]-a[0]};}
 function baender(){return DRAW.objects.filter(istBand);}
-function rasenFarbe(){return DRAW.night?"#2f4a2a":"#59a63f";}
-function asphaltFarbe(){return DRAW.night?"#33363d":"#4a4e57";}
+function rasenFarbe(){return window.TafelStrassen?TafelStrassen.farben(!!DRAW.night).gras:(DRAW.night?"#2f4a2a":"#59a63f");}
+function asphaltFarbe(){return window.TafelStrassen?TafelStrassen.farben(!!DRAW.night).asph:(DRAW.night?"#33363d":"#4a4e57");}
 /* Querbänder, die dieses Band schneiden - dort werden Markierungen unterbrochen */
 function kreuzSpannen(o){
   const dir=bandDir(o);
@@ -584,7 +587,7 @@ function drawBaender(c){
   B.forEach(o=>{const dir=bandDir(o),k=bandKante(o)[0];let acc=0;
     bandBahnen(o).forEach(b=>{
       if(b.t==="geh"||(b.t==="rad"&&b.art==="baulich")){
-        c.fillStyle=b.t==="geh"?(DRAW.night?"#5c5f66":"#d9d5cc"):(DRAW.night?"#7a4436":"#b2573c");
+        c.fillStyle=b.t==="geh"?(DRAW.night?"#55585f":"#dedad2"):(DRAW.night?"#6e4034":"#c0634a");
         const ex=bandAusdehnung(o);
         if(dir==="h")c.fillRect(ex[0],k+acc,ex[1]-ex[0],b.w); else c.fillRect(k+acc,ex[0],b.w,ex[1]-ex[0]);}
       acc+=b.w;});});
@@ -605,6 +608,19 @@ function drawBaender(c){
         c.lineTo(ex+sx*ECKE,ey);
         c.arc(ex+sx*ECKE,ey+sy*ECKE,ECKE,sy>0?-Math.PI/2:Math.PI/2,sx>0?Math.PI:0,sx*sy>0);
         c.lineTo(ex,ey+sy*ECKE);c.closePath();c.fill();});});});
+  // W40: Gehweg-Ecken ausrunden (die Wiese bekommt einen Bogen statt einer spitzen Ecke)
+  c.fillStyle=DRAW.night?"#55585f":"#dedad2";
+  H.forEach(h=>{const hk=bandKante(h),ha=bandAsphalt(h),hk0=hk[0];
+    V.forEach(v=>{const vk=bandKante(v),va=bandAsphalt(v),vk0=vk[0];
+      if(!bandDeckt(v,bandMitte(h))||!bandDeckt(h,bandMitte(v)))return;
+      [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sy])=>{
+        const ax=sx<0?vk0+va.von:vk0+va.bis, ay=sy<0?hk0+ha.von:hk0+ha.bis; // Asphalt-Ecke
+        const gx=sx<0?vk[0]:vk[1], gy=sy<0?hk[0]:hk[1];                       // Gehweg-Außenecke
+        const gw=Math.min(Math.abs(gx-ax),Math.abs(gy-ay)); if(gw<4)return;
+        if(!bandDeckt(v,bandMitte(h)+sy*(hk[1]-hk[0]))||!bandDeckt(h,bandMitte(v)+sx*(vk[1]-vk[0])))return;
+        const r=ECKE+gw;c.beginPath();c.moveTo(gx,gy);c.lineTo(gx+sx*r,gy);
+        c.arc(gx+sx*r,gy+sy*r,r,sy>0?-Math.PI/2:Math.PI/2,sx>0?Math.PI:0,sx*sy>0);
+        c.lineTo(gx,gy+sy*r);c.closePath();c.fill();});});});
   // 4. Markierungen
   B.forEach(o=>{const c2=bandCfg(o),k=bandKante(o)[0];let acc=0;
     const bahnen=bandBahnen(o),iMitte=bahnen.findIndex(x=>x.t==="mitte");
@@ -624,7 +640,9 @@ function drawBaender(c){
     if(cf.halt===false&&cf.pfeile===false&&!cf.abbL&&!cf.abbR)return;
     zufahrten(o).forEach(z=>drawZufahrt(c,o,z));});
   c.restore();}
-function drawOrder(){return DRAW.objects.map((o,i)=>[o,i]).sort((a,b)=>(objDef(a[0].type).layer-objDef(b[0].type).layer)||(a[1]-b[1])).map(p=>p[0]);}
+function drawOrder(){const ly=(o)=>(objDef(o.type)||{layer:0}).layer;return DRAW.objects.map((o,i)=>[o,i]).sort((a,b)=>(ly(a[0])-ly(b[0]))||(a[1]-b[1])).map(p=>p[0]);}
+/* W40: feste Straßen nehmen keinen Finger an – außer das Schloss ist offen oder sie sind gerade frisch gesetzt (gewählt) */
+function istFest(o){return !!o.fest&&!DRAW.strassenFrei&&o.id!==DRAW.selId;}
 function render(){
   if(!_ctx)return;
   const bg=DRAW.night?"#20232b":"#f6f4ef",grid=DRAW.night?"rgba(255,255,255,.06)":"rgba(0,0,0,.05)";
@@ -635,7 +653,7 @@ function render(){
   for(let x=40;x<_W;x+=40){_ctx.beginPath();_ctx.moveTo(x,0);_ctx.lineTo(x,_H);_ctx.stroke();}
   for(let y=40;y<_H;y+=40){_ctx.beginPath();_ctx.moveTo(0,y);_ctx.lineTo(_W,y);_ctx.stroke();}
   drawBaender(_ctx);
-  drawOrder().forEach(o=>{if(istBand(o))return;const img=OBJ_IMG[o.type];if(!img||!img.complete)return;const wh=objWH(o);
+  drawOrder().forEach(o=>{if(istBand(o))return;if(istFlaeche(o)){drawFlaeche(_ctx,o);return;}const img=OBJ_IMG[o.type];if(!img||!img.complete)return;const wh=objWH(o);
     _ctx.save();_ctx.translate(o.x,o.y);_ctx.rotate(o.rot||0);_ctx.drawImage(img,-wh.w/2,-wh.h/2,wh.w,wh.h);_ctx.restore();
     drawProps(_ctx,o);});
   _ctx.drawImage(_sCanvas,0,0,_W,_H);
@@ -644,21 +662,25 @@ function render(){
   DRAW.objects.forEach(o=>{if(!o.order)return;_ctx.save();_ctx.fillStyle="#E8451F";_ctx.beginPath();_ctx.arc(o.x,o.y,13,0,7);_ctx.fill();
     _ctx.fillStyle="#fff";_ctx.font="bold 16px Arial,sans-serif";_ctx.textAlign="center";_ctx.textBaseline="middle";_ctx.fillText(String(o.order),o.x,o.y+1);_ctx.restore();});
   const m=sel();
-  if(m){const wh=objWH(m),hw=wh.w/2,hh=wh.h/2;const mRoad=objDef(m.type).kind==="road"||objDef(m.type).kind==="road_v"||istBand(m);_ctx.save();_ctx.translate(m.x,m.y);_ctx.rotate(m.rot||0);
-    _ctx.strokeStyle="#E8451F";_ctx.lineWidth=2;_ctx.setLineDash([6,5]);_ctx.strokeRect(-hw-4,-hh-4,wh.w+8,wh.h+8);_ctx.setLineDash([]);
+  if(m&&istFlaeche(m)){_ctx.save();_ctx.strokeStyle="#2F6B47";_ctx.lineWidth=3/_view.scale;_ctx.setLineDash([10,8]);_ctx.strokeRect(-_view.x/_view.scale+6,-_view.y/_view.scale+6,_W/_view.scale-12,_H/_view.scale-12);_ctx.restore();}
+  else if(m){const wh=objWH(m),hw=wh.w/2,hh=wh.h/2;const mRoad=objDef(m.type).kind==="road"||objDef(m.type).kind==="road_v"||istBand(m);_ctx.save();_ctx.translate(m.x,m.y);_ctx.rotate(m.rot||0);
+    _ctx.strokeStyle="#2F6B47";_ctx.lineWidth=2;_ctx.setLineDash([6,5]);_ctx.strokeRect(-hw-4,-hh-4,wh.w+8,wh.h+8);_ctx.setLineDash([]);
     if(!mRoad){
       _ctx.beginPath();_ctx.moveTo(0,-hh-4);_ctx.lineTo(0,-hh-24);_ctx.stroke();
-      _ctx.fillStyle="#E8451F";_ctx.beginPath();_ctx.arc(0,-hh-24,7,0,7);_ctx.fill();
-      _ctx.beginPath();_ctx.arc(hw+4,hh+4,7,0,7);_ctx.fillStyle="#1d1f24";_ctx.fill();_ctx.lineWidth=2;_ctx.strokeStyle="#fff";_ctx.stroke();
+      _ctx.fillStyle="#fff";_ctx.lineWidth=2;_ctx.beginPath();_ctx.arc(0,-hh-24,9,0,7);_ctx.fill();_ctx.stroke();
+      _ctx.beginPath();_ctx.arc(0,-hh-24,3.5,0,7);_ctx.fillStyle="#2F6B47";_ctx.fill();
+      _ctx.beginPath();_ctx.arc(hw+4,hh+4,8,0,7);_ctx.fillStyle="#fff";_ctx.fill();_ctx.strokeStyle="#2F6B47";_ctx.stroke();
       if(objDef(m.type).kind==="vehicle"){_ctx.fillStyle="rgba(232,69,31,.92)";_ctx.beginPath();_ctx.arc(0,-hh+7,5,0,7);_ctx.fill();}
     }
     _ctx.restore();}
-  updateObjCtrl();
+  updateObjCtrl();updateZoomUI();updateSchloss();
 }
+/* W40: Straßen-Vorlage (bildfüllend) aus verkehrstafel-strassen.js */
+function drawFlaeche(c,o){if(!window.TafelStrassen)return;c.save();c.translate(o.x,o.y);c.rotate(o.rot||0);c.scale(o.scale||1,o.scale||1);TafelStrassen.zeichne(c,o.type.slice(4),!!DRAW.night);c.restore();}
 function scheduleRender(){if(_raf)return;_raf=requestAnimationFrame(()=>{_raf=0;render();});}
 function pos(e){const r=_board.getBoundingClientRect();return [((e.clientX-r.left)-_view.x)/_view.scale,((e.clientY-r.top)-_view.y)/_view.scale];}
 function dist(ax,ay,bx,by){return Math.hypot(ax-bx,ay-by);}
-function hitObject(x,y){const ord=drawOrder();for(let i=ord.length-1;i>=0;i--){const o=ord[i];const wh=objWH(o);const lp=toLocal(o,x,y);if(Math.abs(lp[0])<=wh.w/2+6&&Math.abs(lp[1])<=wh.h/2+6)return o;}return null;}
+function hitObject(x,y){const ord=drawOrder();for(let i=ord.length-1;i>=0;i--){const o=ord[i];if(istFest(o)||!objDef(o.type))continue;const wh=objWH(o);const lp=toLocal(o,x,y);if(Math.abs(lp[0])<=wh.w/2+6&&Math.abs(lp[1])<=wh.h/2+6)return o;}return null;}
 function fwd(rot){return [Math.sin(rot),-Math.cos(rot)];}
 function steerTo(o,px,py){
   const wh=objWH(o),L=wh.h,half=L/2,f=fwd(o.rot||0);
@@ -676,7 +698,8 @@ function toggleOrder(o){
 function onDown(e){
   e.preventDefault();
   if(_playing)return;
-  if(DRAW.drawerOpen){closeTafelDrawer();return;}
+  stiftPop(false);
+  if(DRAW.drawerOpen&&tvSchmal()){leisteZu();return;} // Handy: Tippen auf die Tafel schließt das Blatt
   try{_board.setPointerCapture(e.pointerId);}catch(_){}
   _pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(_pointers.size>=2){
@@ -697,7 +720,7 @@ function onDown(e){
   const a=pos(e),x=a[0],y=a[1];_moved=false;
   if(DRAW.tool==="select"){
     if(DRAW.orderMode){const o=hitObject(x,y);if(o&&objDef(o.type).kind==="vehicle"){toggleOrder(o);persistBoard();render();}return;}
-    const isRoadKind=t=>{const od=objDef(t);return od&&(od.kind==="road"||od.kind==="road_v");};
+    const isRoadKind=t=>{const od=objDef(t);return od&&(od.kind==="road"||od.kind==="road_v"||od.kind==="flaeche");};
     _dragSnap=boardSnap();
     const m=sel();
     if(m&&!isRoadKind(m.type)&&!istBand(m)){const wh=objWH(m);
@@ -713,6 +736,7 @@ function onDown(e){
       render();return;
     }
     if(DRAW.selId){DRAW.selId=null;render();}
+    else if(DRAW.objects.some(o=>o.fest)&&!DRAW.strassenFrei){const sl=$("#tvSchloss");if(sl){sl.classList.remove("tv-wink");void sl.offsetWidth;sl.classList.add("tv-wink");}} // Hinweis: Straße ist fest
     return;
   }
   if(DRAW.tool==="erase"&&DRAW.eraseStroke){
@@ -780,9 +804,17 @@ function onUp(e){
   if(_cur){pushUndo();DRAW.strokes.push(_cur);_cur=null;persistBoard();}
 }
 function isRoadType(t){const od=objDef(t);return !!od&&(od.kind==="road"||od.kind==="road_v");}
-/* Mitte des gerade sichtbaren Ausschnitts - damit Neues auch im Zoom dort landet, wo man hinschaut */
-function viewCenter(){return [(_W/2-_view.x)/_view.scale,(_H/2-_view.y)/_view.scale];}
-function placeObject(type){const d=objDef(type);if(!d)return;let autoScale=(d.kind==="road")?((d.w===d.h)?(Math.min(_W,_H)/d.w):(_W/d.w)):(d.kind==="road_v"?(_H/d.h):1);
+/* W40: Straßenartige Objekte (werden beim Setzen fest und von einer neuen Straße/Szene ersetzt) */
+function istFlaeche(o){const d=objDef(o.type);return !!d&&d.kind==="flaeche";}
+function istRoadArt(o){const d=objDef(o.type);return !!d&&(d.kind==="band"||d.kind==="road"||d.kind==="road_v"||d.kind==="flaeche");}
+/* Mitte des gerade sichtbaren Ausschnitts - damit Neues auch im Zoom dort landet, wo man hinschaut (ohne die offene Leiste) */
+function viewCenter(){return sichtMitte();}
+function merkeZuletzt(type){DRAW.recentTypes=[type,...(DRAW.recentTypes||[]).filter(t=>t!==type)].slice(0,12);
+  try{localStorage.setItem("serband-tafel-recent",JSON.stringify(DRAW.recentTypes));}catch(e){}}
+function placeObject(type,an){const d=objDef(type);if(!d)return;
+  if(d.kind==="flaeche"){placeLayout(type.slice(4));return;}
+  if(!an&&tvSchmal()&&DRAW.drawerOpen)leisteZu(); // Handy: Blatt zu, damit das Neue mitten auf der freien Tafel landet und sichtbar ist
+  let autoScale=(d.kind==="road")?((d.w===d.h)?(Math.min(_W,_H)/d.w):(_W/d.w)):(d.kind==="road_v"?(_H/d.h):1);
   pushUndo();
   // Weitere Straßenteile bekommen den Maßstab der ersten Straße, damit die Module zusammenpassen
   if(isRoadType(type)){
@@ -792,29 +824,73 @@ function placeObject(type){const d=objDef(type);if(!d)return;let autoScale=(d.ki
       if(fBase>0)autoScale=autoScale*((first.scale||1)/fBase);
     }
   }
-  const vc=viewCenter();
+  // Auf einer Vorlage (Fläche) gesetzte Objekte nehmen deren Maßstab an, damit Autos zur Straße passen
+  const lay=DRAW.objects.find(istFlaeche);
+  if(lay&&!isRoadType(type)&&d.kind!=="band")autoScale=lay.scale||1;
+  const vc=an||viewCenter();
+  merkeZuletzt(type);
   if(d.kind==="band"){
-    const o2={id:DRAW.seq++,type,x:_W/2,y:_H/2,scale:1,rot:0,cfg:Object.assign({spurL:1,spurR:1,mitte:"gestrichelt",halt:false,pfeile:false},d.cfg||{})};
+    const o2={id:DRAW.seq++,type,x:_W/2,y:_H/2,scale:1,rot:0,fest:true,cfg:Object.assign({spurL:1,spurR:1,mitte:"gestrichelt",halt:false,pfeile:false},d.cfg||{})};
+    const fm=sichtMitte();o2.x=bandDir(o2)==="v"?(an?an[0]:fm[0]):_W/2;o2.y=bandDir(o2)==="h"?(an?an[1]:fm[1]):_H/2;
     DRAW.objects.push(o2);DRAW.selId=o2.id;DRAW.tool="select";setActiveTool();
-    DRAW.recentTypes=[type,...(DRAW.recentTypes||[]).filter(t=>t!==type)].slice(0,12);
-    try{localStorage.setItem("serband-tafel-recent",JSON.stringify(DRAW.recentTypes));}catch(e){}
     render();persistBoard();closeTafelDrawer();return;
   }
-  const o={id:DRAW.seq++,type,x:vc[0],y:vc[1],scale:autoScale,rot:0};DRAW.objects.push(o);DRAW.selId=o.id;DRAW.tool="select";setActiveTool();
-  DRAW.recentTypes=[type,...(DRAW.recentTypes||[]).filter(t=>t!==type)].slice(0,12);
-  try{localStorage.setItem("serband-tafel-recent",JSON.stringify(DRAW.recentTypes));}catch(e){}
-  if(DRAW.uiTab==="objekte"&&DRAW.cat==="zuletzt")renderObjGrid();
-  render();persistBoard();}
-function placePreset(key){const P=PRESETS[key];if(!P)return;pushUndo();const vc=viewCenter(),cx=vc[0],cy=vc[1];
-  // Bug-Fix: neue Szene ersetzt die alte komplett, statt sie zu überlagern
-  DRAW.objects=[]; DRAW.marks=[]; filmStop(); DRAW.history=DRAW.history.filter(h=>h.t!=="object"); DRAW.selId=null;
-  const anchor=P.items.find(it=>it.t==="kreuzung"||it.t==="kreisverkehr"||it.t==="kreisverkehr4");
-  const k=anchor?(_W/objDef(anchor.t).w):1;
-  P.items.forEach(it=>{const o={id:DRAW.seq++,type:it.t,x:cx+(it.dx||0)*k,y:cy+(it.dy||0)*k,rot:it.rot||0,scale:(it.s||1)*k};
-    if(it.cfg)o.cfg=Object.assign({spurL:1,spurR:1,mitte:"gestrichelt",halt:false,pfeile:false},objDef(it.t).cfg||{},it.cfg);
-    if(it.props)o.props=Object.assign({},it.props);
-    DRAW.objects.push(o);DRAW.history.push({t:"object",id:o.id});});DRAW.selId=null;DRAW.tool="select";setActiveTool();closeTafelDrawer();render();persistBoard();toast(P.label+" gesetzt");}
-function dupSel(){const m=sel();if(!m)return;pushUndo();const n=Object.assign({},m,{id:DRAW.seq++,x:m.x+26,y:m.y+26});delete n.order;DRAW.objects.push(n);DRAW.history.push({t:"object",id:n.id});DRAW.selId=n.id;render();persistBoard();}
+  const o={id:DRAW.seq++,type,x:vc[0],y:vc[1],scale:autoScale,rot:0};
+  if(isRoadType(type))o.fest=true; // Straßenteil: jetzt noch gewählt und verschiebbar, nach „Fertig“ fest
+  DRAW.objects.push(o);DRAW.selId=o.id;DRAW.tool="select";setActiveTool();
+  render();persistBoard();if(isRoadType(type))closeTafelDrawer();else renderDrawerBody();}
+/* Platzierung einer Vorlage: Maßstab passend zum freien Bereich, am Hochformat-Handy um 90° gedreht */
+function vorlageLage(V){const f=freiBereich();let rot=0,kw=V.kern[0],kh=V.kern[1];
+  if(f.h>f.w*1.15&&kw>kh*1.05){rot=-Math.PI/2; /* Querformat-Vorlage am Hochformat: Fahrtrichtung „nach rechts“ wird „nach oben“ */const t=kw;kw=kh;kh=t;}
+  const k=Math.max(0.5,Math.min(1,f.w/kw,f.h/kh));return {rot,k};}
+function entferneStrassen(){DRAW.objects=DRAW.objects.filter(o=>!istRoadArt(o)&&!(o.fest&&(objDef(o.type)||{}).kind==="marking"));}
+/* Vor einer neuen Straße/Szene die Bibliothek zur Seite legen, damit das ganze Bild zu sehen ist (Wahl „offen“ bleibt gemerkt) */
+function leisteFuerSzene(){if(DRAW.drawerOpen){DRAW.drawerOpen=false;updateDrawerUI();}}
+function placeLayout(key){const V=window.TafelStrassen&&TafelStrassen.VORLAGEN[key];if(!V)return;
+  pushUndo();leisteFuerSzene();entferneStrassen();filmStop();
+  const c=sichtMitte(),lg=vorlageLage(V);
+  const o={id:DRAW.seq++,type:"lay_"+key,x:c[0],y:c[1],rot:lg.rot,scale:lg.k,fest:true};
+  DRAW.objects.unshift(o);DRAW.selId=null;DRAW.strassenFrei=false;DRAW.tool="select";setActiveTool();
+  DRAW.titel=V.label;updateTitel();merkeZuletzt("lay_"+key);
+  closeTafelDrawer();render();persistBoard();toast(V.label+" gesetzt · Rückgängig holt die alte Straße zurück");}
+/* Hat der Nutzer selbst etwas gesetzt (Striche, Pfeile, eigene Schilder/Fahrzeuge)? Dann vor dem Ersetzen fragen. */
+function eigenesAufTafel(){return DRAW.strokes.length>0||(DRAW.marks||[]).length>0||DRAW.objects.some(o=>!istRoadArt(o)&&!o.szene&&!o.fest);}
+function placePreset(key,modus){const P=PRESETS[key];if(!P)return;
+  if(!modus&&eigenesAufTafel()){
+    openSheet(`<div class="sheet-h">Szene „${esc(P.label)}“</div>
+      <p class="muted-p" style="margin:-4px 0 14px;font-size:14px;">Auf der Tafel liegen schon eigene Striche oder Objekte.</p>
+      <div class="es-actions"><button class="es-act" id="szErsetzen">Ersetzen (alles neu)</button><button class="es-act" id="szDazu">Dazulegen (Eigenes bleibt)</button><button class="es-act" id="szAbbr">Abbrechen</button></div>`);
+    $("#szErsetzen").addEventListener("click",()=>{closeSheet();placePreset(key,"ersetzen");});
+    $("#szDazu").addEventListener("click",()=>{closeSheet();placePreset(key,"dazu");});
+    $("#szAbbr").addEventListener("click",closeSheet);
+    return;}
+  pushUndo();filmStop();leisteFuerSzene();
+  if(modus==="dazu"){entferneStrassen();DRAW.objects=DRAW.objects.filter(o=>!o.szene);}
+  else{DRAW.objects=[];DRAW.marks=[];DRAW.strokes=[];rebuildStrokes();DRAW.history=DRAW.history.filter(h=>h.t!=="object");}
+  DRAW.selId=null;DRAW.strassenFrei=false;
+  const vc=viewCenter(),cx=vc[0],cy=vc[1];
+  const neu=[];
+  if(P.lay&&window.TafelStrassen&&TafelStrassen.VORLAGEN[P.lay]){
+    // Szene auf einer Straßen-Vorlage: Lage der Teile im Vorlagen-Maß, mitgedreht und mitskaliert
+    const lg=vorlageLage(TafelStrassen.VORLAGEN[P.lay]),k=lg.k,c=Math.cos(lg.rot),s=Math.sin(lg.rot);
+    neu.push({id:DRAW.seq++,type:"lay_"+P.lay,x:cx,y:cy,rot:lg.rot,scale:k,fest:true,szene:true});
+    P.items.forEach(it=>{const d=objDef(it.t);if(!d)return;const dx=(it.dx||0)*k,dy=(it.dy||0)*k;
+      const aufrecht=d.kind==="sign"||d.kind==="light"||d.kind==="person"||d.kind==="building";
+      const o={id:DRAW.seq++,type:it.t,x:cx+dx*c-dy*s,y:cy+dx*s+dy*c,rot:(it.rot||0)+(aufrecht?0:lg.rot),scale:(it.s||1)*k,szene:true};
+      if(it.props)o.props=Object.assign({},it.props);neu.push(o);});
+  }else{
+    const anchor=P.items.find(it=>it.t==="kreuzung"||it.t==="kreisverkehr"||it.t==="kreisverkehr4");
+    const k=anchor?(_W/objDef(anchor.t).w):1;
+    P.items.forEach(it=>{const d=objDef(it.t);if(!d)return;const o={id:DRAW.seq++,type:it.t,x:cx+(it.dx||0)*k,y:cy+(it.dy||0)*k,rot:it.rot||0,scale:(it.s||1)*k,szene:true};
+      if(d.kind==="band"){o.cfg=Object.assign({spurL:1,spurR:1,mitte:"gestrichelt",halt:false,pfeile:false,gehL:true,gehR:true},d.cfg||{},it.cfg||{});o.fest=true;}
+      else if(it.cfg)o.cfg=Object.assign({},it.cfg);
+      if(isRoadType(it.t)||d.kind==="marking")o.fest=true;
+      if(it.props)o.props=Object.assign({},it.props);
+      neu.push(o);});
+  }
+  neu.forEach(o=>{DRAW.objects.push(o);DRAW.history.push({t:"object",id:o.id});});
+  DRAW.tool="select";setActiveTool();DRAW.titel=P.label;updateTitel();closeTafelDrawer();render();persistBoard();toast(P.label+" gesetzt");}
+function dupSel(){const m=sel();if(!m||istRoadArt(m))return;pushUndo();const n=Object.assign({},m,{id:DRAW.seq++,x:m.x+26,y:m.y+26});delete n.order;delete n.fest;delete n.szene;if(m.props)n.props=Object.assign({},m.props);if(m.cfg)n.cfg=Object.assign({},m.cfg);DRAW.objects.push(n);DRAW.history.push({t:"object",id:n.id});DRAW.selId=n.id;render();persistBoard();}
 /* Zurueck/Vor arbeiten mit Schnappschuessen der ganzen Tafel.
    Damit lassen sich auch Verschieben, Drehen und Loeschen rueckgaengig machen. */
 function boardSnap(){try{return JSON.stringify({o:DRAW.objects,s:DRAW.strokes,m:DRAW.marks,q:DRAW.seq});}catch(e){return null;}}
@@ -1005,7 +1081,7 @@ function openFilmListe(){
 }
 function filmBarUI(){
   const bar=$("#filmBar");if(!bar)return;
-  bar.classList.toggle("on",!!DRAW.filmBar);
+  bar.classList.toggle("on",!!DRAW.filmBar);const tw=$("#tvWrap");if(tw)tw.classList.toggle("tv-film",!!DRAW.filmBar);
   const rec=$("#fmRec"),pl=$("#fmPlay"),inf=$("#fmInfo");
   if(rec){rec.textContent=DRAW.recAn?"⏹ Stopp":"● Aufnahme";rec.classList.toggle("laeuft",!!DRAW.recAn);}
   if(pl)pl.textContent=_playing?"⏸":"▶";
@@ -1112,8 +1188,15 @@ function openEraseSheet(){
   $("#erClearAll").addEventListener("click",()=>{ pushUndo(); DRAW.strokes=[];DRAW.objects=[];DRAW.marks=[];filmStop();DRAW.history=[];DRAW.selId=null;rebuildStrokes();render();persistBoard();toast("Tafel geleert"); closeSheet(); });
 }
 function transformSel(act){const m=sel();if(!m)return;
-  if(act!=="done"&&act!=="dup"&&act!=="props"&&act!=="film")pushUndo();
-  if(act==="rot")m.rot=((m.rot||0)+Math.PI/2)%(Math.PI*2);
+  if(["rot","rotL","rotR","kl","gr","del","vor","hin"].indexOf(act)>=0)pushUndo();
+  const Z=Math.PI*2,norm=(w)=>((w%Z)+Z)%Z;
+  if(act==="rot")m.rot=((m.rot||0)+Math.PI/2)%Z;
+  else if(act==="rotL")m.rot=norm((m.rot||0)-Math.PI/12);
+  else if(act==="rotR")m.rot=norm((m.rot||0)+Math.PI/12);
+  else if(act==="kl")m.scale=Math.max(0.35,(m.scale||1)/1.15);
+  else if(act==="gr")m.scale=Math.min(4,(m.scale||1)*1.15);
+  else if(act==="vor"){DRAW.objects=DRAW.objects.filter(x=>x!==m);DRAW.objects.push(m);toast("Nach vorn gelegt");}
+  else if(act==="hin"){DRAW.objects=DRAW.objects.filter(x=>x!==m);DRAW.objects.unshift(m);toast("Nach hinten gelegt");}
   else if(act==="dup"){dupSel();return;}
   else if(act==="del"){DRAW.objects=DRAW.objects.filter(x=>x.id!==m.id);DRAW.history=DRAW.history.filter(o=>!(o.t==="object"&&o.id===m.id));DRAW.selId=null;}
   else if(act==="props"){openObjPropsSheet(m);return;}
@@ -1156,7 +1239,7 @@ function _doShareBoard(note){
 }
 function persistBoard(){try{DB.boardCurrent={v:TafelFormat.VERSION,objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks,seq:DRAW.seq,night:!!DRAW.night};save();}catch(_){}}
 function saveBoard(){const name=((typeof prompt==="function"?prompt("Name für das Tafelbild:"):"")||"").trim();if(!name)return;if(!DB.boards)DB.boards=[];DB.boards.push(Object.assign({id:Date.now(),name,ts:heute().d},TafelFormat.schreiben({objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks}))); /* W39: mit Version 2 */save();toast("Tafelbild gespeichert");}
-function loadBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;const r=TafelFormat.lesen(b);if(!r.ok){toast(r.text);return;} /* W39: alte Bilder (ohne Version) öffnen unverändert, das Gespeicherte bleibt wie es ist */DRAW.objects=r.daten.objects;DRAW.strokes=r.daten.strokes;DRAW.marks=r.daten.marks;DRAW.selId=null;DRAW.seq=(DRAW.objects.reduce((m,o)=>Math.max(m,o.id||0),0)||0)+1;rebuildStrokes();render();persistBoard();closeTafelDrawer();toast("Tafelbild geladen");}
+function loadBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;const r=TafelFormat.lesen(b);if(!r.ok){toast(r.text);return;} /* W39: alte Bilder (ohne Version) öffnen unverändert, das Gespeicherte bleibt wie es ist */DRAW.objects=r.daten.objects;DRAW.strokes=r.daten.strokes;DRAW.marks=r.daten.marks;DRAW.selId=null;DRAW.seq=(DRAW.objects.reduce((m,o)=>Math.max(m,o.id||0),0)||0)+1;DRAW.loadView=false;DRAW.sharedView=false;DRAW.strassenFrei=false;DRAW.titel=b.name||"";updateTitel();rebuildStrokes();render();persistBoard();closeTafelDrawer();renderDrawerBody();toast("Tafelbild geladen");}
 function deleteBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;_loeschenMitRueckgaengig(()=>DB.boards||(DB.boards=[]),b,"Tafelbild gelöscht",()=>{ try{ renderDrawerBody(); }catch(e){} });}
 
 /* ===== Fahrschulweite Tafelbild-Bibliothek (Bereich 9, Punkt 5) =====
@@ -1196,7 +1279,8 @@ function loadSharedBoard(id){
   DRAW.strokes=r.daten.strokes;
   DRAW.marks=r.daten.marks;
   DRAW.selId=null;DRAW.seq=(DRAW.objects.reduce((m,o)=>Math.max(m,o.id||0),0)||0)+1;
-  rebuildStrokes();render();persistBoard();closeTafelDrawer();toast("Tafelbild von "+(b.ersteller_name||"Kollege")+" geladen");
+  DRAW.loadView=false;DRAW.sharedView=false;DRAW.strassenFrei=false;DRAW.titel=b.name||"";updateTitel(); // W40: „Mehr“ zeigt danach wieder die Liste, nicht die Bibliothek
+  rebuildStrokes();render();persistBoard();closeTafelDrawer();renderDrawerBody();toast("Tafelbild von "+(b.ersteller_name||"Kollege")+" geladen");
 }
 async function shareBoardToLibrary(){
   if(!_authUser||!_authProfile||!_authProfile.fahrschule_id)return;
@@ -1218,91 +1302,155 @@ async function deleteSharedBoard(id){
   await _cloudLoeschenMitRueckgaengig("fahrschule_tafelbilder",id,"Tafelbild gelöscht",()=>renderSharedBoardList());
 }
 
-/* ---------- Schubfach: ein einziges Panel, niemals doppelt offen ---------- */
-function openTafelDrawer(tab){DRAW.selId=null;DRAW.drawerOpen=true;if(tab)DRAW.uiTab=tab;DRAW.loadView=false;render();updateDrawerUI();}
-function closeTafelDrawer(){DRAW.drawerOpen=false;updateDrawerUI();}
-function toggleTafelDrawer(tab){if(DRAW.drawerOpen&&DRAW.uiTab===tab)closeTafelDrawer();else openTafelDrawer(tab);}
-function updateObjCtrl(){const c=$("#objCtrl");if(c)c.hidden=!DRAW.selId;}
-function setActiveTool(){const s=$("#dbSelect"),p=$("#dbPen"),e=$("#dbErase");if(s)s.classList.toggle("on",DRAW.tool==="select");if(p)p.classList.toggle("on",DRAW.tool==="pen"||DRAW.tool==="arrow"||DRAW.tool==="text"||DRAW.tool==="mass");if(e)e.classList.toggle("on",DRAW.tool==="erase");}
-function updateDrawerUI(){
-  const d=$("#tafelDrawer");if(d)d.classList.toggle("open",!!DRAW.drawerOpen);
-  const h=$("#dbHandle");if(h)h.classList.toggle("on",!!DRAW.drawerOpen);
-  document.querySelectorAll("#tdTabs .td-tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===DRAW.uiTab));
-  renderDrawerBody();
-}
+/* ---------- W40: Seitenleiste „Bibliothek“ (rechts, am Handy Blatt von unten), Objekt-Bereich, Zoom, Schloss ----------
+   Ersetzt den schwebenden Punkt, sein Menü und das Schubfach. Alles, was es dort gab, steht jetzt in der Leiste oben,
+   in den Reitern der Bibliothek (Straßen, Schilder, Fahrzeuge & Personen, Szenen, Mehr) oder im Objekt-Bereich. */
+const TV_IC={
+  auswahl:'<path d="M6 3.5l12 7.2-5.3 1.3 3.3 6.1-2.3 1.2-3.3-6.1L6.5 17z"/>',
+  stift:'<path d="M4 20l1-4.2L15.7 5.1a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z"/><path d="M13.8 7l3.2 3.2"/>',
+  radierer:'<path d="M8.5 19.5h11"/><path d="M4.6 14.9l8.8-8.8a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8l-7.7 7.9H8.6z"/><path d="M9.2 10.3l5.5 5.5"/>',
+  rueck:'<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5h10a5 5 0 0 1 0 10H11"/>',
+  vor:'<path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5h-10a5 5 0 0 0 0 10H13"/>',
+  leiste:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15"/>',
+  suche:'<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+  drehen:'<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19.5 4v4.5H15"/>',
+  drehenL:'<path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M4.5 4v4.5H9"/>',
+  dupl:'<rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/>',
+  loeschen:'<path d="M4.5 7h15"/><path d="M9.5 7V5h5v2"/><path d="M6.5 7l.9 11.2A2 2 0 0 0 9.4 20h5.2a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10.3 11v5.5M13.7 11v5.5"/>',
+  fertig:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  zurueck:'<path d="M14.5 5.5L8 12l6.5 6.5"/>',
+  zu:'<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  strassen:'<path d="M8 3.5L5 20.5M16 3.5l3 17"/><path d="M12 4.5v2.5M12 10.5v3M12 17v2.5"/>',
+  schilder:'<path d="M12 4l8.5 14.5h-17z"/><path d="M12 18.5V21"/>',
+  fahrzeuge:'<path d="M5 15.5v-3.2l1.8-4.6A2 2 0 0 1 8.7 6.5h6.6a2 2 0 0 1 1.9 1.2l1.8 4.6v3.2a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M5.5 12.5h13"/><path d="M7.5 16.5v2M16.5 16.5v2"/>',
+  szenen:'<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 15l4.5-4 3.5 3 3-2.5 6 5"/><circle cx="15.5" cy="9.3" r="1.3"/>',
+  mehr:'<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
+  vorn:'<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/>',
+  hinten:'<rect x="5" y="5" width="11" height="11" rx="2"/><path d="M19 9v9a1 1 0 0 1-1 1H9"/>',
+  regler:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  schlossZu:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  schlossAuf:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>',
+  kleiner:'<path d="M6 12h12"/>', groesser:'<path d="M6 12h12M12 6v12"/>'
+};
+const tvIcon=(n)=>`<svg class="tv-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TV_IC[n]||""}</svg>`;
+/* Schilder in kategorischer Reihenfolge (nur die vorhandenen 18; die große Sammlung kommt in Phase 2) */
+const SCHILD_GRUPPEN=[
+  {key:"vorfahrt",label:"Vorfahrt",typen:["vz205","vz206","vz301","vz306","vz208","vz201"]},
+  {key:"vorschrift",label:"Verbote und Vorschriften",typen:["vz267","vz_verbot","vz30","vz50","vz_zone_30","vz_zone_30_aus","vz215","vz244"]},
+  {key:"gefahr",label:"Gefahrzeichen",typen:["vz_kreuzung_warnung"]},
+  {key:"richt",label:"Richtzeichen",typen:["vz220","vz325","vz350"]},
+  {key:"ampeln",label:"Ampeln",typen:["ampel","fussampel"]}
+];
+const TV_REITER=[["strassen","Straßen"],["schilder","Schilder"],["fahrzeuge","Fahrzeuge & Personen"],["szenen","Szenen"],["mehr","Mehr"]];
+function tvSchmal(){const f=$("#tvFeld");return !!f&&f.clientWidth<700&&window.innerWidth<700;}
+function leisteOffen(){return !!DRAW.drawerOpen;}
+/* Name und Nummer eines Objekts: „Vorfahrt gewähren · Z 205“ → ["Vorfahrt gewähren","Z 205"] */
+function nameNummer(d){const t=String(d.label||"").split(" · ");return [t[0],t[1]||""];}
+function kachelObj(d){const nn=nameNummer(d);
+  return `<button class="tv-kachel mag-item" data-obj="${d.type}" title="${esc(d.label)}"><span class="tv-bild"><img src="data:image/svg+xml;utf8,${encodeURIComponent(d.svg)}" alt="" draggable="false"></span><b>${esc(nn[0])}</b>${nn[1]?`<small>${esc(nn[1])}</small>`:""}</button>`;}
+function kachelLay(key){const V=TafelStrassen.VORLAGEN[key];
+  return `<button class="tv-kachel tv-breit" data-lay="${key}" title="${esc(V.label)}"><span class="tv-bild tv-foto"><img src="${TafelStrassen.vorschau(key,132,84)}" alt="" draggable="false"></span><b>${esc(V.label)}</b></button>`;}
+function kachelSzene(k){const p=PRESETS[k];let img="";
+  if(p.lay&&window.TafelStrassen&&TafelStrassen.VORLAGEN[p.lay])img=`<img src="${TafelStrassen.vorschau(p.lay,132,84)}" alt="" draggable="false">`;
+  else{const th=OBJ_BY_TYPE[p.thumb];img=th?`<img class="tv-symbol" src="data:image/svg+xml;utf8,${encodeURIComponent(th.svg)}" alt="" draggable="false">`:"";}
+  return `<button class="tv-kachel tv-breit mag-item" data-preset="${k}" title="${esc(p.label)}"><span class="tv-bild${p.lay?" tv-foto":""}">${img}</span><b>${esc(p.label)}</b></button>`;}
+function gruppe(titel,inhalt,anzahl,breit){return inhalt?`<div class="tv-gruppe"><span>${esc(titel)}</span>${anzahl!=null?`<small>${anzahl}</small>`:""}</div><div class="tv-raster${breit?" tv-raster-breit":""}">${inhalt}</div>`:"";}
+function zuletztFuer(typen){const r=(DRAW.recentTypes||[]).filter(t=>typen.indexOf(t)>=0&&OBJ_BY_TYPE[t]).slice(0,6);return r.length?gruppe("Zuletzt benutzt",r.map(t=>kachelObj(OBJ_BY_TYPE[t])).join("")):"";}
+const BAUTEILE=["band_h","band_v","band_h_breit","band_v_breit","band_h_rad","band_v_rad","band_h_geh","band_v_geh","kreisverkehr4","kurve"];
+const MARKIERUNGEN=["zebra","mittellinie","parkbucht","haltelinie","pfeil"];
+const UMGEBUNG=["haus_klein","haus_mittel","baum"];
+function layKeys(){return window.TafelStrassen?Object.keys(TafelStrassen.VORLAGEN):[];}
+function suchText(s){return String(s||"").toLowerCase().replace(/ß/g,"ss").replace(/[äöü]/g,m=>({ä:"a",ö:"o",ü:"u"}[m])).replace(/[^a-z0-9.]+/g," ").trim();}
+function trifft(q,txt){const t=suchText(txt);return suchText(q).split(" ").every(w=>!w||t.indexOf(w)>=0||t.replace(/ /g,"").indexOf(w)>=0);}
 function renderDrawerBody(){
   const b=$("#tdBody");if(!b)return;
-  if(DRAW.uiTab==="stift"){
-    const TOOLS=[["pen","Stift"],["arrow","Pfeil"],["text","Text"],["mass","Maßband"]];
-    b.innerHTML=`<div class="pp-lab">Werkzeug</div>
-      <div class="pp-tools">${TOOLS.map(([k,l])=>`<button class="tl-btn${DRAW.tool===k?' on':''}" data-tool="${k}">${l}</button>`).join("")}</div>
-      <div class="pp-lab" style="margin-top:18px;">Farbe</div>
-      <div class="pp-row">${PEN_COLORS.map(c=>`<button class="sw${DRAW.color===c?' on':''}" data-col="${c}" style="background:${c}"></button>`).join("")}</div>
-      <div class="pp-lab" style="margin-top:18px;">Stärke</div>
-      <div class="pp-row pp-w">${PEN_WIDTHS.map(w=>`<button class="ws${DRAW.width===w?' on':''}" data-w="${w}"><span style="width:${w+4}px;height:${w+4}px"></span></button>`).join("")}</div>`;
-    b.querySelectorAll(".tl-btn").forEach(t=>t.addEventListener("click",()=>{DRAW.tool=t.dataset.tool;DRAW.selId=null;DRAW.orderMode=false;setActiveTool();renderDrawerBody();render();
-      toast(t.dataset.tool==="text"?"Tippe auf die Stelle für den Text":(t.dataset.tool==="mass"?"Strecke ziehen, Länge in Metern":(t.dataset.tool==="arrow"?"Pfeil ziehen":"Stift")));}));
-    b.querySelectorAll(".sw").forEach(s=>s.addEventListener("click",()=>{DRAW.color=s.dataset.col;if(DRAW.tool!=="arrow"&&DRAW.tool!=="text"&&DRAW.tool!=="mass")DRAW.tool="pen";setActiveTool();renderDrawerBody();}));
-    b.querySelectorAll(".ws").forEach(s=>s.addEventListener("click",()=>{DRAW.width=+s.dataset.w;if(DRAW.tool!=="arrow"&&DRAW.tool!=="text"&&DRAW.tool!=="mass")DRAW.tool="pen";setActiveTool();renderDrawerBody();}));
-  }else if(DRAW.uiTab==="objekte"){
-    b.innerHTML=`<div class="obj-tabs" id="objTabs">${(DRAW.recentTypes||[]).length?`<button class="obj-tab${DRAW.cat==='zuletzt'?' on':''}" data-cat="zuletzt">★ Zuletzt</button>`:''}<button class="obj-tab${DRAW.cat==='szenen'?' on':''}" data-cat="szenen">Szenen</button>${OBJ_CATS.map(c=>`<button class="obj-tab${c.key===DRAW.cat?' on':''}" data-cat="${c.key}">${c.label}</button>`).join("")}</div>
-      <div class="obj-grid" id="objGrid"></div>`;
-    b.querySelectorAll(".obj-tab").forEach(t=>t.addEventListener("click",()=>{DRAW.cat=t.dataset.cat;renderDrawerBody();}));
-    renderObjGrid();
-  }else if(DRAW.uiTab==="mehr"){
-    if(DRAW.loadView){
-      b.innerHTML=`<div class="td-sub-head"><button class="td-back" id="loadBack">←</button><div class="td-sub-title">Gespeicherte Tafelbilder</div></div><div id="loadList"></div>`;
-      $("#loadBack").addEventListener("click",()=>{DRAW.loadView=false;renderDrawerBody();});
-      renderLoadList();
-    }else if(DRAW.sharedView){
-      b.innerHTML=`<div class="td-sub-head"><button class="td-back" id="sharedBack">←</button><div class="td-sub-title">Fahrschulweite Bibliothek</div></div><div id="sharedList"><div class="tb-empty">Lade …</div></div>`;
-      $("#sharedBack").addEventListener("click",()=>{DRAW.sharedView=false;renderDrawerBody();});
-      renderSharedBoardList();
-    }else{
-      b.innerHTML=`<div class="more-list">
-        <button class="more-btn" id="mLern">🚗 Lernszenen (Autobahn &amp; mehr)</button>
-        <button class="more-btn" id="mQuiz">🎯 Lernzielkontrolle (Quiz)</button>
-        <button class="more-btn${DRAW.filmBar?' on':''}" id="mAnim">🎬 Aufnahme${DRAW.film?" (fertig)":""}</button>
-        <button class="more-btn" id="mFilme">🎞 Meine Filme${(DB.films||[]).length?" ("+(DB.films||[]).length+")":""}</button>
-        <button class="more-btn${DRAW.orderMode?' on':''}" id="mReihen">Reihenfolge 1·2·3</button>
-        <button class="more-btn${DRAW.night?' on':''}" id="mNight">Tag / Nacht</button>
-        <button class="more-btn" id="mSave">Tafelbild speichern</button>
-        <button class="more-btn" id="mLoad">Tafelbild laden</button>
-        <button class="more-btn" id="mSharedLib">🏫 Fahrschulweite Bibliothek</button>
-        <button class="more-btn" id="mExport">Als Bild exportieren</button>
-        <button class="more-btn" id="mShare">Teilen (WhatsApp etc.)</button>
-        <button class="more-btn more-danger" id="mClear">Tafel leeren</button>
-      </div>`;
-      $("#mLern").addEventListener("click",oeffneLernszenen);
-      // Live-Quiz für den Theorieunterricht: öffnet die Tafel-Ansicht (Lektion wählen, QR-Code) in einem eigenen Fenster
-      $("#mQuiz").addEventListener("click",()=>window.open("quiz-tafel.html","lernzielkontrolle"));
-      $("#mAnim").addEventListener("click",()=>{ DRAW.filmBar=true;filmBarUI();closeTafelDrawer();toast("Aufnahme bereit · auf ● tippen"); });
-      $("#mFilme").addEventListener("click",openFilmListe);
-      $("#mReihen").addEventListener("click",()=>{DRAW.orderMode=!DRAW.orderMode;DRAW.tool="select";DRAW.selId=null;setActiveTool();render();closeTafelDrawer();toast(DRAW.orderMode?"Reihenfolge-Modus an – Autos antippen":"Reihenfolge-Modus aus");});
-      $("#mNight").addEventListener("click",()=>{DRAW.night=!DRAW.night;render();persistBoard();closeTafelDrawer();toast(DRAW.night?"Nacht-Modus":"Tag-Modus");});
-      $("#mSave").addEventListener("click",()=>{saveBoard();closeTafelDrawer();});
-      $("#mLoad").addEventListener("click",()=>{DRAW.loadView=true;renderDrawerBody();});
-      $("#mSharedLib").addEventListener("click",()=>{DRAW.sharedView=true;renderDrawerBody();});
-      $("#mExport").addEventListener("click",()=>{exportBoard();closeTafelDrawer();});
-      $("#mShare").addEventListener("click",()=>{closeTafelDrawer();openShareBoardSheet();});
-      $("#mClear").addEventListener("click",()=>{clearBoard();closeTafelDrawer();});
-    }
-  }
+  const q=(DRAW.suche||"").trim();
+  if(q){ // Suche über alle Elemente
+    const objs=OBJ.filter(d=>!d.alt&&d.kind!=="flaeche"&&trifft(q,d.label+" "+d.type.replace("vz","z ")+" "+(d.tags||"")));
+    const lays=layKeys().filter(k=>trifft(q,TafelStrassen.VORLAGEN[k].label+" "+TafelStrassen.VORLAGEN[k].tags));
+    const sz=Object.keys(PRESETS).filter(k=>trifft(q,PRESETS[k].label+" "+(PRESETS[k].tags||"")));
+    b.innerHTML=(objs.length+lays.length+sz.length)?
+      gruppe("Straßen-Vorlagen",lays.map(kachelLay).join(""),lays.length,true)+gruppe("Schilder, Fahrzeuge und mehr",objs.map(kachelObj).join(""),objs.length)+gruppe("Szenen",sz.map(kachelSzene).join(""),sz.length,true)
+      :`<div class="tb-empty">Nichts gefunden zu „${esc(q)}“. Versuch es mit einer Nummer (z. B. 205) oder einem Wort (z. B. Kreisverkehr).</div>`;
+  }else if(DRAW.uiTab==="strassen"){
+    const L=layKeys();
+    b.innerHTML=`<p class="tv-hinweis">Eine Vorlage füllt das ganze Bild und ersetzt die bisherige Straße. Sie ist danach fest.</p>`+
+      gruppe("Straßen-Vorlagen",L.map(kachelLay).join(""),L.length,true)+
+      zuletztFuer(BAUTEILE.concat(MARKIERUNGEN,UMGEBUNG))+
+      gruppe("Bauteile zum Zusammensetzen",BAUTEILE.map(t=>OBJ_BY_TYPE[t]).filter(Boolean).map(kachelObj).join(""))+
+      gruppe("Markierungen",MARKIERUNGEN.map(t=>OBJ_BY_TYPE[t]).filter(Boolean).map(kachelObj).join(""))+
+      gruppe("Umgebung",UMGEBUNG.map(t=>OBJ_BY_TYPE[t]).filter(Boolean).map(kachelObj).join(""));
+  }else if(DRAW.uiTab==="schilder"){
+    const alle=SCHILD_GRUPPEN.reduce((a,g)=>a.concat(g.typen),[]);
+    b.innerHTML=zuletztFuer(alle)+SCHILD_GRUPPEN.map(g=>{const it=g.typen.map(t=>OBJ_BY_TYPE[t]).filter(Boolean);return gruppe(g.label,it.map(kachelObj).join(""),it.length+(g.key==="ampeln"?" Ampeln":" Schilder"));}).join("");
+  }else if(DRAW.uiTab==="fahrzeuge"){
+    const fz=OBJ.filter(d=>d.cat==="fahrzeuge"),pe=OBJ.filter(d=>d.cat==="personen");
+    b.innerHTML=zuletztFuer(fz.concat(pe).map(d=>d.type))+gruppe("Fahrzeuge",fz.map(kachelObj).join(""),fz.length)+gruppe("Personen",pe.map(kachelObj).join(""),pe.length);
+  }else if(DRAW.uiTab==="szenen"){
+    const neu=Object.keys(PRESETS).filter(k=>PRESETS[k].lay),alt=Object.keys(PRESETS).filter(k=>!PRESETS[k].lay);
+    b.innerHTML=`<p class="tv-hinweis">Eine Szene ersetzt die ganze Tafel und bringt passende Schilder und Autos mit. „Rückgängig“ holt den alten Stand zurück.</p>`+
+      gruppe("Szenen mit neuen Straßen",neu.map(kachelSzene).join(""),neu.length,true)+gruppe("Weitere Szenen",alt.map(kachelSzene).join(""),alt.length,true);
+  }else{ renderMehr(b); return; }
+  bindKacheln(b);
 }
-function renderObjGrid(){
-  const g=$("#objGrid");if(!g)return;
-  if(DRAW.cat==="zuletzt"){
-    const items=(DRAW.recentTypes||[]).map(t=>OBJ_BY_TYPE[t]).filter(Boolean);
-    g.innerHTML=items.length?items.map(d=>`<button class="mag-item" data-obj="${d.type}"><img src="data:image/svg+xml;utf8,${encodeURIComponent(d.svg)}" alt=""><span>${d.label}</span></button>`).join(""):`<div class="tb-empty">Noch nichts platziert.</div>`;
-    g.querySelectorAll(".mag-item").forEach(b=>b.addEventListener("click",()=>placeObject(b.dataset.obj)));
-  }else if(DRAW.cat==="szenen"){
-    g.innerHTML=Object.keys(PRESETS).map(k=>{const p=PRESETS[k];const th=OBJ_BY_TYPE[p.thumb]?OBJ_BY_TYPE[p.thumb].svg:"";return `<button class="mag-item" data-preset="${k}"><img src="data:image/svg+xml;utf8,${encodeURIComponent(th)}" alt=""><span>${p.label}</span></button>`;}).join("");
-    g.querySelectorAll(".mag-item").forEach(b=>b.addEventListener("click",()=>placePreset(b.dataset.preset)));
-  }else{
-    const items=OBJ.filter(d=>d.cat===DRAW.cat&&!d.alt);
-    g.innerHTML=items.map(d=>`<button class="mag-item" data-obj="${d.type}"><img src="data:image/svg+xml;utf8,${encodeURIComponent(d.svg)}" alt=""><span>${d.label}</span></button>`).join("");
-    g.querySelectorAll(".mag-item").forEach(b=>b.addEventListener("click",()=>placeObject(b.dataset.obj)));
-  }
+function bindKacheln(b){
+  b.querySelectorAll("[data-obj]").forEach(k=>{k.addEventListener("click",()=>{if(k._gezogen){k._gezogen=false;return;}placeObject(k.dataset.obj);});ziehbar(k);});
+  b.querySelectorAll("[data-lay]").forEach(k=>k.addEventListener("click",()=>placeLayout(k.dataset.lay)));
+  b.querySelectorAll("[data-preset]").forEach(k=>k.addEventListener("click",()=>placePreset(k.dataset.preset)));
+}
+/* Ziehen aus der Leiste auf die Tafel (nur breite Leiste; senkrecht wird weiter gescrollt) */
+function ziehbar(k){
+  let sx=0,sy=0,an=false,geist=null,pid=null;
+  k.addEventListener("pointerdown",e=>{if(tvSchmal())return;sx=e.clientX;sy=e.clientY;an=false;pid=e.pointerId;try{k.setPointerCapture(e.pointerId);}catch(_){}});
+  k.addEventListener("pointermove",e=>{if(pid!==e.pointerId)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(!an){if(Math.abs(dx)>14&&Math.abs(dx)>Math.abs(dy)*1.3){an=true;
+        const img=k.querySelector("img");geist=document.createElement("div");geist.className="tv-geist";if(img)geist.appendChild(img.cloneNode());document.body.appendChild(geist);}else return;}
+    geist.style.left=e.clientX+"px";geist.style.top=e.clientY+"px";e.preventDefault();});
+  const ende=e=>{if(pid!==e.pointerId)return;pid=null;if(!an)return;an=false;if(geist){geist.remove();geist=null;}
+    k._gezogen=true;setTimeout(()=>{k._gezogen=false;},400);
+    const r=_board.getBoundingClientRect(),lr=$("#tafelDrawer").getBoundingClientRect();
+    if(e.type==="pointerup"&&e.clientX>=r.left&&e.clientX<Math.min(r.right,lr.left)&&e.clientY>=r.top&&e.clientY<=r.bottom)
+      placeObject(k.dataset.obj,[((e.clientX-r.left)-_view.x)/_view.scale,((e.clientY-r.top)-_view.y)/_view.scale]);};
+  k.addEventListener("pointerup",ende);k.addEventListener("pointercancel",ende);
+}
+function stiftHTML(){
+  const TOOLS=[["pen","Stift"],["arrow","Pfeil"],["text","Text"],["mass","Maßband"]];
+  return `<div class="pp-lab">Werkzeug</div><div class="pp-tools">${TOOLS.map(([k,l])=>`<button class="tl-btn${DRAW.tool===k?' on':''}" data-tool="${k}">${l}</button>`).join("")}</div>
+    <div class="pp-lab" style="margin-top:14px;">Farbe</div><div class="pp-row">${PEN_COLORS.map(c=>`<button class="sw${DRAW.color===c?' on':''}" data-col="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join("")}</div>
+    <div class="pp-lab" style="margin-top:14px;">Stärke</div><div class="pp-row pp-w">${PEN_WIDTHS.map(w=>`<button class="ws${DRAW.width===w?' on':''}" data-w="${w}" aria-label="Stärke ${w}"><span style="width:${w+4}px;height:${w+4}px"></span></button>`).join("")}</div>`;}
+function bindStift(el,neu){
+  el.querySelectorAll(".tl-btn").forEach(t=>t.addEventListener("click",()=>{DRAW.tool=t.dataset.tool;DRAW.selId=null;DRAW.orderMode=false;setActiveTool();neu();render();
+    toast(t.dataset.tool==="text"?"Tippe auf die Stelle für den Text":(t.dataset.tool==="mass"?"Strecke ziehen, Länge in Metern":(t.dataset.tool==="arrow"?"Pfeil ziehen":"Stift")));}));
+  el.querySelectorAll(".sw").forEach(s=>s.addEventListener("click",()=>{DRAW.color=s.dataset.col;if(DRAW.tool!=="arrow"&&DRAW.tool!=="text"&&DRAW.tool!=="mass")DRAW.tool="pen";setActiveTool();neu();}));
+  el.querySelectorAll(".ws").forEach(s=>s.addEventListener("click",()=>{DRAW.width=+s.dataset.w;if(DRAW.tool!=="arrow"&&DRAW.tool!=="text"&&DRAW.tool!=="mass")DRAW.tool="pen";setActiveTool();neu();}));
+}
+function stiftPop(auf){const p=$("#tvStiftPop");if(!p)return;if(auf==null)auf=p.hidden;p.hidden=!auf;if(auf){p.innerHTML=stiftHTML();bindStift(p,()=>stiftPop(true));}}
+function renderMehr(b){
+  if(DRAW.loadView){
+    b.innerHTML=`<div class="td-sub-head"><button class="td-back" id="loadBack" aria-label="Zurück">${tvIcon("zurueck")}</button><div class="td-sub-title">Gespeicherte Tafelbilder</div></div><div id="loadList"></div>`;
+    $("#loadBack").addEventListener("click",()=>{DRAW.loadView=false;renderDrawerBody();});renderLoadList();return;}
+  if(DRAW.sharedView){
+    b.innerHTML=`<div class="td-sub-head"><button class="td-back" id="sharedBack" aria-label="Zurück">${tvIcon("zurueck")}</button><div class="td-sub-title">Fahrschulweite Bibliothek</div></div><div id="sharedList"><div class="tb-empty">Lade …</div></div>`;
+    $("#sharedBack").addEventListener("click",()=>{DRAW.sharedView=false;renderDrawerBody();});renderSharedBoardList();return;}
+  const k=(id,txt,on,extra)=>`<button class="more-btn${on?' on':''}${extra||""}" id="${id}">${txt}</button>`;
+  b.innerHTML=`<div class="tv-gruppe"><span>Stift</span></div><div class="tv-stift-inline" id="tvStiftInline">${stiftHTML()}</div>
+    <div class="tv-gruppe"><span>Unterricht</span></div><div class="more-list">${k("mLern","🚗 Lernszenen (Autobahn &amp; mehr)")}${k("mQuiz","🎯 Lernzielkontrolle (Quiz)")}</div>
+    <div class="tv-gruppe"><span>Film</span></div><div class="more-list">${k("mAnim","🎬 Aufnahme"+(DRAW.film?" (fertig)":""),DRAW.filmBar)}${k("mFilme","🎞 Meine Filme"+((DB.films||[]).length?" ("+(DB.films||[]).length+")":""))}</div>
+    <div class="tv-gruppe"><span>Ansicht</span></div><div class="more-list">${k("mReihen","Reihenfolge 1·2·3",DRAW.orderMode)}${k("mNight","Tag / Nacht",DRAW.night)}</div>
+    <div class="tv-gruppe"><span>Tafelbild</span></div><div class="more-list">${k("mSave","Tafelbild speichern")}${k("mLoad","Tafelbild laden")}${k("mSharedLib","🏫 Fahrschulweite Bibliothek")}${k("mExport","Als Bild exportieren")}${k("mShare","Teilen (WhatsApp etc.)")}${k("mClear","Tafel leeren",false," more-danger")}</div>`;
+  bindStift($("#tvStiftInline"),()=>renderDrawerBody());
+  $("#mLern").addEventListener("click",oeffneLernszenen);
+  $("#mQuiz").addEventListener("click",()=>window.open("quiz-tafel.html","lernzielkontrolle")); // Live-Quiz: eigenes Fenster
+  $("#mAnim").addEventListener("click",()=>{DRAW.filmBar=true;filmBarUI();closeTafelDrawer();renderDrawerBody();toast("Aufnahme bereit · auf ● tippen");});
+  $("#mFilme").addEventListener("click",openFilmListe);
+  $("#mReihen").addEventListener("click",()=>{DRAW.orderMode=!DRAW.orderMode;DRAW.tool="select";DRAW.selId=null;setActiveTool();render();closeTafelDrawer();renderDrawerBody();toast(DRAW.orderMode?"Reihenfolge-Modus an – Autos antippen":"Reihenfolge-Modus aus");});
+  $("#mNight").addEventListener("click",()=>{DRAW.night=!DRAW.night;render();persistBoard();closeTafelDrawer();renderDrawerBody();toast(DRAW.night?"Nacht-Modus":"Tag-Modus");});
+  $("#mSave").addEventListener("click",()=>{saveBoard();closeTafelDrawer();});
+  $("#mLoad").addEventListener("click",()=>{DRAW.loadView=true;renderDrawerBody();});
+  $("#mSharedLib").addEventListener("click",()=>{DRAW.sharedView=true;renderDrawerBody();});
+  $("#mExport").addEventListener("click",()=>{exportBoard();closeTafelDrawer();});
+  $("#mShare").addEventListener("click",()=>{closeTafelDrawer();openShareBoardSheet();});
+  $("#mClear").addEventListener("click",()=>{clearBoard();closeTafelDrawer();});
 }
 function renderLoadList(){
   const g=$("#loadList");if(!g)return;const bs=DB.boards||[];
@@ -1310,6 +1458,78 @@ function renderLoadList(){
   g.querySelectorAll(".tb-load").forEach(b=>b.addEventListener("click",()=>loadBoard(+b.dataset.load)));
   g.querySelectorAll(".tb-del").forEach(b=>b.addEventListener("click",()=>deleteBoard(+b.dataset.del)));
 }
+/* Öffnen/Schließen der Leiste. closeTafelDrawer = „nach einer Aktion“: schließt nur das Handy-Blatt,
+   am Tablet bleibt die Leiste offen (sie verdeckt die Mitte nicht). leisteZu() schließt immer. */
+function openTafelDrawer(tab){DRAW.drawerOpen=true;if(tab&&tab!==DRAW.uiTab){DRAW.uiTab=tab;DRAW.suche="";}DRAW.loadView=false;DRAW.sharedView=false;stiftPop(false);updateDrawerUI();merkeLeiste();}
+function leisteZu(){DRAW.drawerOpen=false;updateDrawerUI();merkeLeiste();}
+function closeTafelDrawer(){if(tvSchmal()&&DRAW.drawerOpen)leisteZu();}
+function toggleTafelDrawer(tab){if(DRAW.drawerOpen&&(!tab||DRAW.uiTab===tab))leisteZu();else openTafelDrawer(tab);}
+function merkeLeiste(){if(tvSchmal())return;try{localStorage.setItem("serband-tafel-leiste",DRAW.drawerOpen?"1":"0");}catch(e){}}
+function updateDrawerUI(){
+  const d=$("#tafelDrawer");if(d)d.classList.toggle("open",!!DRAW.drawerOpen);
+  const w=$("#tvWrap");if(w){w.classList.toggle("tv-leiste-auf",!!DRAW.drawerOpen);}
+  const h=$("#tvLeisteKnopf");if(h){h.classList.toggle("on",!!DRAW.drawerOpen);h.setAttribute("aria-expanded",DRAW.drawerOpen?"true":"false");}
+  document.querySelectorAll("#tdTabs .td-tab").forEach(t=>{const an=t.dataset.tab===DRAW.uiTab&&!(DRAW.suche||"").trim();t.classList.toggle("on",an);t.setAttribute("aria-selected",an?"true":"false");});
+  const s=$("#tvSuche");if(s&&s.value!==(DRAW.suche||""))s.value=DRAW.suche||"";
+  renderDrawerBody();updateObjCtrl();
+}
+function renderObjGrid(){renderDrawerBody();} // alter Name, wird noch von placeObject gerufen
+/* ---- Objekt-Bereich: am Tablet unten in der offenen Leiste, sonst als Leiste oben auf der Tafel ---- */
+function objKurz(o){const d=objDef(o.type)||{};const k=d.kind;return k==="vehicle"?"Fahrzeug":k==="sign"?"Schild":k==="light"?"Ampel":k==="person"?"Person":(k==="band"||k==="road"||k==="road_v"||k==="flaeche")?"Straße":k==="marking"||k==="marker"?"Markierung":"Objekt";}
+function hatEigenschaften(o){const d=objDef(o.type);return !!d&&(d.kind==="vehicle"||d.kind==="band"||!!AMPEL_LAMPEN[o.type]);}
+function updateObjCtrl(){
+  const m=sel(),docked=!!m&&leisteOffen()&&!tvSchmal();
+  const fl=$("#objCtrl"),ins=$("#tvInsp");
+  if(fl){fl.hidden=!m||docked;fl.innerHTML=m&&!docked?objHTML(m,false):"";
+    // Leiste dort, wo sie das gewählte Objekt nicht verdeckt: Objekt oben → Leiste unten, sonst oben
+    const unten=!!m&&!docked&&(m.y*_view.scale+_view.y)<_H*0.45;fl.classList.toggle("tv-bar-unten",unten);
+    const w=$("#tvWrap");if(w)w.classList.toggle("tv-bar-unten-an",unten&&!fl.hidden);}
+  if(ins){ins.hidden=!docked;ins.innerHTML=docked?objHTML(m,true):"";}
+  [fl,ins].forEach(el=>{if(el)el.querySelectorAll("[data-mc]").forEach(b=>b.addEventListener("click",()=>transformSel(b.dataset.mc)));});
+}
+function objHTML(m,gross){
+  const d=objDef(m.type)||{label:m.type};const band=istBand(m),flaeche=istFlaeche(m),fest=istRoadArt(m);
+  const grad=Math.round(((((m.rot||0)*180/Math.PI)%360)+360)%360),proz=Math.round((m.scale||1)*100);
+  const img=d.svg?`<img src="data:image/svg+xml;utf8,${encodeURIComponent(d.svg)}" alt="">`:(flaeche&&window.TafelStrassen?`<img src="${TafelStrassen.vorschau(m.type.slice(4),60,40)}" alt="">`:"");
+  const props=hatEigenschaften(m)?(band?"Straße einstellen":AMPEL_LAMPEN[m.type]?"Ampelphase":"Lichter und Blinker"):"";
+  const kb=(mc,ic,txt,cls)=>`<button class="tv-ok-knopf${cls?" "+cls:""}" data-mc="${mc}" aria-label="${txt}" title="${txt}">${tvIcon(ic)}${gross?`<span>${txt}</span>`:""}</button>`;
+  if(!gross){ // kompakte Leiste auf der Tafel
+    return `${!band?kb("rotL","drehenL","15° nach links")+kb("rot","drehen","90° drehen"):""}${!band&&!flaeche?kb("kl","kleiner","Kleiner")+kb("gr","groesser","Größer"):""}
+      ${!fest?kb("dup","dupl","Duplizieren"):""}${kb("vor","vorn","Nach vorn")}${kb("hin","hinten","Nach hinten")}${props?kb("props","regler",props):""}
+      ${kb("del","loeschen","Löschen","tv-weg")}<button class="tv-fertig mc-done" data-mc="done">${tvIcon("fertig")}<span>Fertig</span></button>`;}
+  return `<div class="tv-insp-kopf"><span class="tv-mini">${img}</span><div><b>${esc(nameNummer(d)[0])}</b><small>${objKurz(m)} · auf der Tafel gewählt</small></div><button class="tv-fertig mc-done" data-mc="done">Fertig</button></div>
+    ${!band?`<div class="tv-zeile"><label>Drehen</label><div class="tv-stepper"><button data-mc="rotL" aria-label="15° nach links">${tvIcon("drehenL")}</button><span>${grad}°</span><button data-mc="rotR" aria-label="15° nach rechts">${tvIcon("drehen")}</button></div><button class="tv-90" data-mc="rot" aria-label="90° drehen">90°</button></div>`:""}
+    ${!band&&!flaeche?`<div class="tv-zeile"><label>Größe</label><div class="tv-stepper"><button data-mc="kl" aria-label="Kleiner">${tvIcon("kleiner")}</button><span>${proz} %</span><button data-mc="gr" aria-label="Größer">${tvIcon("groesser")}</button></div></div>`:""}
+    <div class="tv-zeile">${!fest?kb("dup","dupl","Duplizieren"):""}${kb("del","loeschen","Löschen","tv-weg")}</div>
+    <div class="tv-zeile">${kb("vor","vorn","Nach vorn")}${kb("hin","hinten","Nach hinten")}</div>
+    ${props?`<div class="tv-zeile">${kb("props","regler",props)}</div>`:""}`;
+}
+/* ---- Zoom: Finger (zwei), Mausrad, Knöpfe ---- */
+function zoomUm(f,sx,sy){
+  if(sx==null){const c=sichtMitteBild();sx=c[0];sy=c[1];}
+  const wx=(sx-_view.x)/_view.scale,wy=(sy-_view.y)/_view.scale;
+  _view.scale=Math.max(1,Math.min(3,_view.scale*f));_view.x=sx-wx*_view.scale;_view.y=sy-wy*_view.scale;clampView();render();}
+function updateZoomUI(){const z=$("#tvZoomWert");if(z)z.textContent=Math.round(_view.scale*100)+" %";
+  const k=$("#tvZoomKl");if(k)k.disabled=_view.scale<=1.001;const g=$("#tvZoomGr");if(g)g.disabled=_view.scale>=2.999;}
+/* Freier Teil der Tafel (ohne offene Leiste), in Bildschirm-Punkten relativ zur Tafel */
+function freiBereich(){let w=_W,h=_H;const d=$("#tafelDrawer");
+  if(d&&DRAW&&DRAW.drawerOpen){const r=d.getBoundingClientRect(),b=_board.getBoundingClientRect();
+    if(tvSchmal())h=Math.max(140,Math.min(_H,r.top-b.top));else w=Math.max(220,Math.min(_W,r.left-b.left));}
+  return {w,h};}
+function sichtMitteBild(){const f=freiBereich();return [f.w/2,f.h/2];}
+function sichtMitte(){const c=sichtMitteBild();return [(c[0]-_view.x)/_view.scale,(c[1]-_view.y)/_view.scale];}
+/* ---- Schloss „Straße bearbeiten“ ---- */
+function updateSchloss(){const s=$("#tvSchloss");if(!s)return;const da=DRAW.objects.some(o=>o.fest);s.hidden=!da;
+  s.classList.toggle("on",!!DRAW.strassenFrei);s.setAttribute("aria-pressed",DRAW.strassenFrei?"true":"false");
+  s.innerHTML=DRAW.strassenFrei?`${tvIcon("schlossAuf")}<span>Straße fertig</span>`:`${tvIcon("schlossZu")}<span>Straße bearbeiten</span>`;}
+function schlossUmschalten(){DRAW.strassenFrei=!DRAW.strassenFrei;
+  if(!DRAW.strassenFrei){const m=sel();if(m&&m.fest)DRAW.selId=null;}
+  updateSchloss();render();toast(DRAW.strassenFrei?"Straße lässt sich jetzt verschieben":"Straße ist wieder fest");}
+function setActiveTool(){const s=$("#dbSelect"),p=$("#dbPen"),e=$("#dbErase");
+  const an=(el,b)=>{if(el){el.classList.toggle("on",b);el.setAttribute("aria-pressed",b?"true":"false");}};
+  an(s,DRAW.tool==="select");an(p,DRAW.tool==="pen"||DRAW.tool==="arrow"||DRAW.tool==="text"||DRAW.tool==="mass");an(e,DRAW.tool==="erase");
+  const pk=$("#tvStiftFarbe");if(pk)pk.style.background=DRAW.color;}
+function updateTitel(){const t=$("#tvUnter");if(t)t.textContent=DRAW.titel||"Freie Tafel";}
 function bindDraw(){
   $("#drawBack").addEventListener("click",()=>{
     if(DRAW.recAn)filmRecStop();
@@ -1319,9 +1539,10 @@ function bindDraw(){
   _board.addEventListener("pointermove",onMove);
   _board.addEventListener("pointerup",onUp);
   _board.addEventListener("pointercancel",onUp);
-  $("#dbSelect").addEventListener("click",()=>{DRAW.tool="select";setActiveTool();closeTafelDrawer();render();});
-  $("#dbPen").addEventListener("click",()=>{if(DRAW.tool!=="pen"){DRAW.tool="pen";setActiveTool();closeTafelDrawer();render();}else{toggleTafelDrawer("stift");}});
-  $("#dbErase").addEventListener("click",()=>{ if(DRAW.tool==="erase"){ openEraseSheet(); return; } DRAW.tool="erase";DRAW.selId=null;DRAW.orderMode=false;setActiveTool();closeTafelDrawer();render();});
+  _board.addEventListener("wheel",e=>{e.preventDefault();const r=_board.getBoundingClientRect();zoomUm(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+  $("#dbSelect").addEventListener("click",()=>{DRAW.tool="select";DRAW.orderMode=false;setActiveTool();stiftPop(false);render();});
+  $("#dbPen").addEventListener("click",()=>{if(DRAW.tool!=="pen"&&DRAW.tool!=="arrow"&&DRAW.tool!=="text"&&DRAW.tool!=="mass"){DRAW.tool="pen";DRAW.selId=null;setActiveTool();stiftPop(false);render();}else stiftPop();});
+  $("#dbErase").addEventListener("click",()=>{stiftPop(false);if(DRAW.tool==="erase"){openEraseSheet();return;}DRAW.tool="erase";DRAW.selId=null;DRAW.orderMode=false;setActiveTool();render();});
   $("#dbUndo").addEventListener("click",undo);
   $("#dbRedo").addEventListener("click",redo);
   $("#fmRec").addEventListener("click",()=>DRAW.recAn?filmRecStop():filmRecStart());
@@ -1329,10 +1550,14 @@ function bindDraw(){
   $("#fmSave").addEventListener("click",filmSaveNamed);
   $("#fmDel").addEventListener("click",filmDelete);
   $("#fmOff").addEventListener("click",()=>{filmStop();filmZurueck();DRAW.filmBar=false;filmBarUI();});
-  $("#dbHandle").addEventListener("click",()=>toggleTafelDrawer(DRAW.uiTab||"objekte"));
-  $("#dbLern").addEventListener("click",oeffneLernszenen);
-  $("#tdClose").addEventListener("click",closeTafelDrawer);
-  document.querySelectorAll("#tdTabs .td-tab").forEach(t=>t.addEventListener("click",()=>{DRAW.uiTab=t.dataset.tab;DRAW.loadView=false;updateDrawerUI();}));
-  document.querySelectorAll("#objCtrl button").forEach(b=>b.addEventListener("click",()=>transformSel(b.dataset.mc)));
-  if(!_drawResize){_drawResize=true;window.addEventListener("resize",()=>{clearTimeout(_board._rt);_board._rt=setTimeout(()=>{const b=document.querySelector("#board");if(!b)return;_board=b;fitCanvas();render();},180);});}
+  $("#tvLeisteKnopf").addEventListener("click",()=>toggleTafelDrawer());
+  $("#tdClose").addEventListener("click",leisteZu);
+  $("#tvGriff").addEventListener("click",leisteZu);
+  $("#tvSchloss").addEventListener("click",schlossUmschalten);
+  $("#tvZoomKl").addEventListener("click",()=>zoomUm(1/1.25));
+  $("#tvZoomGr").addEventListener("click",()=>zoomUm(1.25));
+  const su=$("#tvSuche");
+  su.addEventListener("input",()=>{DRAW.suche=su.value;DRAW.loadView=false;DRAW.sharedView=false;updateDrawerUI();});
+  document.querySelectorAll("#tdTabs .td-tab").forEach(t=>t.addEventListener("click",()=>{DRAW.uiTab=t.dataset.tab;DRAW.suche="";DRAW.loadView=false;DRAW.sharedView=false;updateDrawerUI();const b=$("#tdBody");if(b)b.scrollTop=0;}));
+  if(!_drawResize){_drawResize=true;window.addEventListener("resize",()=>{clearTimeout(_board._rt);_board._rt=setTimeout(()=>{const b=document.querySelector("#board");if(!b)return;_board=b;fitCanvas();updateObjCtrl();render();},180);});}
 }
