@@ -4,6 +4,14 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.02.2", datum: "2026-12-02", kurz: "Verkehrstafel neu: Leiste oben, Bibliothek rechts.",
+    punkte: ["Oben steht jetzt eine feste Leiste: Auswahl, Stift, Radierer, Rückgängig und der Knopf „Bibliothek“. Der rote Punkt ist weg.",
+             "Rechts (am Handy unten) liegt die Bibliothek: Straßen, Schilder, Fahrzeuge und Personen, Szenen und „Mehr“. Oben drin kannst du suchen, zum Beispiel nach „205“.",
+             "21 neue Straßen füllen das ganze Bild: Einbahnstraße, Kreisverkehr, Autobahn-Auffahrt, Bahnübergang und mehr. Dazu gibt es passende Szenen mit Schildern und Autos.",
+             "Eine Straße bleibt nach dem Setzen fest und rutscht nicht mehr weg. Zum Verschieben tippst du unten auf „Straße bearbeiten“.",
+             "Eine neue Straße oder Szene ersetzt die alte. „Rückgängig“ holt den alten Stand zurück.",
+             "Die Autos, Lkw, Busse, Motorräder und Fahrräder sehen jetzt echter aus.",
+             "Wenn du etwas antippst, kannst du es drehen, größer oder kleiner machen, kopieren, löschen und nach vorn oder hinten legen."] },
   { version: "2026.12.02.1", datum: "2026-12-02", kurz: "Verkehrstafel innen aufgeräumt, nichts ändert sich.",
     punkte: ["Die Verkehrstafel ist innen neu sortiert. So kann sie in den nächsten Schritten wachsen.",
              "Für dich ändert sich nichts: Tafel, Schilder, Autos, Speichern und Laden funktionieren wie bisher.",
