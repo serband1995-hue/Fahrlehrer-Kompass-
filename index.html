@@ -826,6 +826,12 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--txt);}
 .tv{--tv-karte:var(--surface);--tv-grund:var(--surface-2);--tv-linie:var(--line);--tv-tinte:var(--txt);--tv-text2:var(--muted);--tv-text3:var(--faint);
   --tv-akzent:var(--akzent-bright);--tv-akzent-voll:var(--akzent);--tv-akzent-hell:rgba(143,202,164,.14);--tv-weg:#ff8f7f;--tv-schatten:0 6px 22px rgba(0,0,0,.35);
   --tv-kopf:60px;--tv-leiste:340px;display:flex;flex-direction:column;background:var(--tv-grund);font-family:Manrope,system-ui,sans-serif;}
+/* W40: Auf der Tafel nur EINE Kopfzeile (Werkzeugleiste übernimmt Zurück und Titel); Vollbild blendet auch die Reiterleiste aus */
+body:has(#tvWrap) .topbar{display:none !important;}
+body.tv-vollbild:has(#tvWrap) .tabbar{display:none !important;}
+body:has(#tvWrap) .toast{pointer-events:none;} /* Hinweise auf der Tafel fangen keine Tipps ab */
+@media (max-width:699px){ body:has(#tvWrap .tv-leiste.open) .toast{bottom:auto !important;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%) translateY(-12px);}
+  body:has(#tvWrap .tv-leiste.open) .toast.show{transform:translateX(-50%) translateY(0);} } /* Handy mit offenem Blatt: Hinweis oben statt über Suche und Reitern */
 /* Die App setzt überall Source Serif mit !important – die Tafel nutzt die Schrift aus dem Entwurf (Manrope, Titel Playfair) */
 .tv,.tv *:not(svg):not(svg *){font-family:var(--k-font-text,Manrope),system-ui,sans-serif !important;}
 .tv .tv-titel b{font-family:var(--k-font-titel,'Playfair Display'),Georgia,serif !important;}
@@ -839,10 +845,11 @@ body.light .tv{--tv-akzent-hell:#e8f0ea;--tv-weg:#b4321f;--tv-schatten:0 6px 22p
 .tv-titel b{font-family:'Playfair Display',Georgia,serif;font-size:18px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tv-tinte);}
 .tv-titel small{display:block;font-size:11.5px;color:var(--tv-text3);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tv-seg{display:flex;background:var(--tv-grund);border:1px solid var(--tv-linie);border-radius:12px;padding:2px;flex:0 0 auto;}
-.tv-seg button{height:40px;min-width:44px;padding:0 12px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:700;color:var(--tv-text2);position:relative;background:none;}
+.tv-seg button{height:44px;min-width:44px;padding:0 12px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:700;color:var(--tv-text2);position:relative;background:none;}
 .tv-seg button.on{background:var(--tv-karte);color:var(--tv-tinte);box-shadow:0 1px 3px rgba(0,0,0,.18),0 0 0 1px var(--tv-linie);}
 .tv-farbpunkt{width:8px;height:8px;border-radius:50%;background:#E8451F;display:block;}
 .tv-knopf{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--tv-tinte);background:none;flex:0 0 auto;}
+.tv-knopf.on{background:var(--tv-akzent-hell);color:var(--tv-akzent);}
 .tv-knopf.db-off{color:var(--tv-text3);opacity:.45;}
 .tv-strich{width:1px;height:26px;background:var(--tv-linie);flex:0 0 auto;}
 .tv-leiste-knopf{height:44px;min-width:44px;padding:0 14px 0 11px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:14px;border:1px solid var(--tv-linie);background:var(--tv-karte);color:var(--tv-tinte);flex:0 0 auto;}
@@ -916,8 +923,8 @@ body.light .tv{--tv-akzent-hell:#e8f0ea;--tv-weg:#b4321f;--tv-schatten:0 6px 22p
 .tv-kachel.tv-breit .tv-bild{height:74px;}
 .tv-kachel .tv-foto img{max-height:none;max-width:none;width:100%;height:74px;object-fit:cover;border-radius:9px;}
 .tv-kachel .tv-bild img.tv-symbol{max-height:52px;}
-.tv-kachel b{font-size:11.5px;font-weight:700;line-height:1.2;text-align:center;}
-.tv-kachel small{font-size:10.5px;color:var(--tv-text3);font-weight:600;}
+.tv-kachel b{font-size:11.5px;font-weight:700;line-height:1.2;text-align:center;overflow-wrap:anywhere;hyphens:auto;max-width:100%;}
+.tv-kachel small{font-size:12px;color:var(--tv-text3);font-weight:600;}
 .tv-geist{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%);opacity:.85;}
 .tv-geist img{width:56px;height:56px;object-fit:contain;}
 /* Gewähltes Objekt unten in der Leiste */
@@ -992,7 +999,8 @@ body.light .tv{--tv-akzent-hell:#e8f0ea;--tv-weg:#b4321f;--tv-schatten:0 6px 22p
   .tv-seg button{padding:0;width:44px;}
   .tv-leiste-knopf{width:44px;padding:0;}
   .tv-strich{display:none;}
-  .tv-leiste{top:auto;left:0;width:auto;height:min(60%,460px);border-left:0;border-top:1px solid var(--tv-linie);border-radius:20px 20px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18);padding-top:14px;}
+  .tv-gross-k{display:none;}
+  .tv-leiste{top:auto;left:0;width:auto;height:min(52%,440px);border-left:0;border-top:1px solid var(--tv-linie);border-radius:20px 20px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18);padding-top:14px;}
   .tv-griff{display:block;position:absolute;top:0;left:50%;transform:translateX(-50%);width:120px;height:20px;background:none;border:0;}
   .tv-griff::before{content:"";position:absolute;top:6px;left:41px;width:38px;height:5px;border-radius:3px;background:var(--tv-linie);}
   .tv-raster{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;}

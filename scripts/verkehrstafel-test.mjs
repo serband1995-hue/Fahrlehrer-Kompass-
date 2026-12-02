@@ -369,8 +369,8 @@ for (const g of GROESSEN) {
     const q = await page.evaluate(() => { const k = document.querySelector('#tdBody [data-obj="bus"]'); k.scrollIntoView({ block: "center" }); const r = k.getBoundingClientRect(); const b = document.getElementById("board").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, zx: b.left + 120, zy: b.top + 140 }; });
     const vorher = (await zustand()).n;
     await page.mouse.move(q.x, q.y); await page.mouse.down(); for (let i = 1; i <= 12; i++) await page.mouse.move(q.x + (q.zx - q.x) * i / 12, q.y + (q.zy - q.y) * i / 12); await page.mouse.up(); await warte(200);
-    const bus = await page.evaluate(() => { const o = DRAW.objects.find((x) => x.type === "bus"); return o && { x: o.x, y: o.y }; });
-    pruefe(t("31e Bus aus der Leiste auf die Tafel gezogen (landet an der Stelle)"), !!bus && (await zustand()).n === vorher + 1 && Math.abs(bus.x - 120) < 3 && Math.abs(bus.y - 140) < 3, bus);
+    const bus = await page.evaluate(() => { const o = DRAW.objects.find((x) => x.type === "bus"); return o && { x: o.x, y: o.y, sx: o.x * _view.scale + _view.x, sy: o.y * _view.scale + _view.y }; });
+    pruefe(t("31e Bus aus der Leiste auf die Tafel gezogen (landet an der Stelle)"), !!bus && (await zustand()).n === vorher + 1 && Math.abs(bus.sx - 120) < 3 && Math.abs(bus.sy - 140) < 3, bus);
   }
 
   // 8. Fahrschulweite Bibliothek (Attrappe): teilen und laden
@@ -410,6 +410,18 @@ for (const g of GROESSEN) {
   await page.evaluate(() => { closeSheet(); DRAW.strassenFrei = false; DRAW.selId = null; render(); }); await warte(200);
   if (schmal) await schliessen();
 
+  // 8c. Vollbild: Reiterleiste der App weg, Tafel wird höher; wieder aus
+  { const h0 = (await brett()).h;
+    if (schmal) await mehr("mVollbild"); else await tippeFrei("#tvVollbild");
+    await warte(300);
+    const r = await page.evaluate(() => ({ an: document.body.classList.contains("tv-vollbild"), tab: getComputedStyle(document.querySelector(".tabbar")).display }));
+    const h1 = (await brett()).h;
+    pruefe(t("33h Vollbild blendet die Reiterleiste aus, die Tafel wird höher"), r.an && r.tab === "none" && h1 > h0 + 20, { r, h0, h1 });
+    if (schmal) await mehr("mVollbild"); else await tippeFrei("#tvVollbild");
+    await warte(300);
+    pruefe(t("33i Vollbild wieder aus: Reiterleiste da"), await page.evaluate(() => !document.body.classList.contains("tv-vollbild") && getComputedStyle(document.querySelector(".tabbar")).display !== "none")); }
+  if (schmal) await schliessen();
+
   // 9. PNG-Export startet
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }).catch(() => null), mehr("mExport")]);
   pruefe(t("33 PNG-Export startet (Datei Tafel_….png)"), !!dl && /^Tafel_[\d-]+\.png$/.test(dl.suggestedFilename()), dl && dl.suggestedFilename());
@@ -424,18 +436,19 @@ for (const g of GROESSEN) {
   const titel = () => page.evaluate(() => document.getElementById("tbTitle").textContent.trim());
   const zurPlanTafel = async () => { await page.evaluate(() => routePlan("t1")); await warte(300); const k = page.getByRole("button", { name: /Zur Verkehrstafel/ }); await k.evaluate((e) => e.scrollIntoView({ block: "center" })); await warte(200); await k.tap(); await warte(500); };
   await zurPlanTafel();
-  pruefe(t("34a Pfeil oben ist auf der Tafel sichtbar"), await page.evaluate(() => { const b = document.getElementById("navBackBtn"); return !!b && b.offsetParent !== null && getComputedStyle(b).visibility !== "hidden"; }));
+  pruefe(t("34a nur EINE Kopfzeile: App-Kopf aus, Zurück in der Werkzeugleiste"), await page.evaluate(() => { const k = document.querySelector(".topbar"); return (!k || getComputedStyle(k).display === "none") && document.getElementById("drawBack").offsetParent !== null; }));
   await page.evaluate(() => history.back()); await warte(500);
   pruefe(t("34b Zurück-Taste aus der Tafel → Ausbildungsplan"), (await titel()) === "Ausbildungsplan" && !(await page.$("#board")), await titel());
   await zurPlanTafel();
-  await tippe("#navBackBtn"); await warte(400);
-  pruefe(t("34c Pfeil oben aus der Tafel → Ausbildungsplan"), (await titel()) === "Ausbildungsplan" && !(await page.$("#board")), await titel());
+  await tippe("#drawBack"); await warte(400);
+  pruefe(t("34c „Zurück“ der Werkzeugleiste → Ausbildungsplan (Seitenverlauf)"), (await titel()) === "Ausbildungsplan" && !(await page.$("#board")), await titel());
   await page.evaluate(() => routeHome()); await warte(300);
   const vorTitel = await titel();
   await page.evaluate(() => routeDraw()); await warte(400);
   pruefe(t("34d Tafel über das Menü steht im Verlauf"), await page.evaluate(() => _navStack.length > 0 && _navStack[_navStack.length - 1].name === "routeDraw"));
   await page.evaluate(() => history.back()); await warte(500);
   pruefe(t("34e Zurück-Taste nach Menü-Weg → Seite davor"), (await titel()) === vorTitel && !(await page.$("#board")), [vorTitel, await titel()]);
+  pruefe(t("34f nach dem Verlassen ist der App-Kopf wieder da"), await page.evaluate(() => getComputedStyle(document.querySelector(".topbar")).display !== "none"));
   pruefe(t("35 alle Knöpfe waren frei antippbar (nichts verdeckt)"), verdeckt === 0, verdeckt);
   pruefe(t("36 keine JS-Fehler"), jsFehler.length === 0, jsFehler);
   pruefe(t("37 keine Fehler in der Konsole"), konsole.length === 0, konsole);
