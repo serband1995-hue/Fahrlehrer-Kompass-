@@ -1153,9 +1153,9 @@ function _doShareBoard(note){
     },"image/png");
   }catch(e){_view=_savedView;render();toast("Teilen nicht möglich");}
 }
-function persistBoard(){try{DB.boardCurrent={objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks,seq:DRAW.seq,night:!!DRAW.night};save();}catch(_){}}
-function saveBoard(){const name=((typeof prompt==="function"?prompt("Name für das Tafelbild:"):"")||"").trim();if(!name)return;if(!DB.boards)DB.boards=[];DB.boards.push({id:Date.now(),name,ts:heute().d,objects:JSON.parse(JSON.stringify(DRAW.objects)),strokes:JSON.parse(JSON.stringify(DRAW.strokes)),marks:JSON.parse(JSON.stringify(DRAW.marks||[]))});save();toast("Tafelbild gespeichert");}
-function loadBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;DRAW.objects=JSON.parse(JSON.stringify(b.objects||[]));DRAW.strokes=JSON.parse(JSON.stringify(b.strokes||[]));DRAW.marks=JSON.parse(JSON.stringify(b.marks||[]));DRAW.selId=null;DRAW.seq=(DRAW.objects.reduce((m,o)=>Math.max(m,o.id||0),0)||0)+1;rebuildStrokes();render();persistBoard();closeTafelDrawer();toast("Tafelbild geladen");}
+function persistBoard(){try{DB.boardCurrent={v:TafelFormat.VERSION,objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks,seq:DRAW.seq,night:!!DRAW.night};save();}catch(_){}}
+function saveBoard(){const name=((typeof prompt==="function"?prompt("Name für das Tafelbild:"):"")||"").trim();if(!name)return;if(!DB.boards)DB.boards=[];DB.boards.push(Object.assign({id:Date.now(),name,ts:heute().d},TafelFormat.schreiben({objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks}))); /* W39: mit Version 2 */save();toast("Tafelbild gespeichert");}
+function loadBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;const r=TafelFormat.lesen(b);if(!r.ok){toast(r.text);return;} /* W39: alte Bilder (ohne Version) öffnen unverändert, das Gespeicherte bleibt wie es ist */DRAW.objects=r.daten.objects;DRAW.strokes=r.daten.strokes;DRAW.marks=r.daten.marks;DRAW.selId=null;DRAW.seq=(DRAW.objects.reduce((m,o)=>Math.max(m,o.id||0),0)||0)+1;rebuildStrokes();render();persistBoard();closeTafelDrawer();toast("Tafelbild geladen");}
 function deleteBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;_loeschenMitRueckgaengig(()=>DB.boards||(DB.boards=[]),b,"Tafelbild gelöscht",()=>{ try{ renderDrawerBody(); }catch(e){} });}
 
 /* ===== Fahrschulweite Tafelbild-Bibliothek (Bereich 9, Punkt 5) =====
@@ -1190,10 +1190,10 @@ async function renderSharedBoardList(){
 }
 function loadSharedBoard(id){
   const b=_sharedBoardsCache.find(x=>x.id===id);if(!b)return;
-  const daten=b.daten||{};
-  DRAW.objects=JSON.parse(JSON.stringify(daten.objects||[]));
-  DRAW.strokes=JSON.parse(JSON.stringify(daten.strokes||[]));
-  DRAW.marks=JSON.parse(JSON.stringify(daten.marks||[]));
+  const r=TafelFormat.lesen(b.daten||{});if(!r.ok){toast(r.text);return;} // W39: Version prüfen, alte Bilder unverändert
+  DRAW.objects=r.daten.objects;
+  DRAW.strokes=r.daten.strokes;
+  DRAW.marks=r.daten.marks;
   DRAW.selId=null;DRAW.seq=(DRAW.objects.reduce((m,o)=>Math.max(m,o.id||0),0)||0)+1;
   rebuildStrokes();render();persistBoard();closeTafelDrawer();toast("Tafelbild von "+(b.ersteller_name||"Kollege")+" geladen");
 }
@@ -1207,7 +1207,7 @@ async function shareBoardToLibrary(){
     name,
     ersteller_name:_authProfile.name||_authUser.email||"Fahrlehrer",
     erstellt_von:_authUser.id,
-    daten:{objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks||[]}
+    daten:TafelFormat.schreiben({objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks}) // W39: mit Version 2
   });
   if(error){toast("Fehler: "+error.message);return;}
   toast("Mit der Fahrschule geteilt ✓");

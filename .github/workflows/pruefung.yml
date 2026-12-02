@@ -222,7 +222,7 @@ jobs:
     # Seit 24.11.2026: lief vorher nicht auf GitHub – ein Fehler, der nur abends auftrat (Termin schon vorbei), blieb unbemerkt.
     name: Büro-Seite (Browser)
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # lokal 8 Minuten, auf GitHub meist langsamer
+    timeout-minutes: 35   # lokal 8 Minuten, auf GitHub meist langsamer; seit W39 35 statt 25 (lief schon gut 20 Minuten)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -252,3 +252,20 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/buero-verwaltung-test.mjs
       - name: "Rückgängig-Zeit aus den Einstellungen (App: Hinweis und Absage-Mail gekoppelt)"
         run: NODE_PATH=$(npm root -g) node scripts/rueckgaengig-zeit-test.mjs
+
+  verkehrstafel:
+    # W39 (02.12.2026): eigener Job mit Luft, weil Büro- und Rollen-Job schon nah an ihrer Grenze sind. Lokal etwa 2 Minuten.
+    name: Verkehrstafel (Browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright mit Chromium
+        run: |
+          npm install -g playwright@1.63.0
+          npx -y playwright@1.63.0 install --with-deps chromium
+      - name: "Verkehrstafel: Datenformat (alte Bilder, Version 2) und ganzer Ablauf bei 5 Größen mit Touch"
+        run: NODE_PATH=$(npm root -g) node scripts/verkehrstafel-test.mjs

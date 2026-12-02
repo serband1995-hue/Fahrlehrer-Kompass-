@@ -243,6 +243,26 @@ for (const g of GROESSEN) {
   { const nach = await page.evaluate(() => JSON.stringify({ o: DRAW.objects, s: DRAW.strokes, m: DRAW.marks }));
     pruefe(t("29 Tafelbild wieder geladen, genau wie vorher"), nach === vorSpeichern, { vor: vorSpeichern.slice(0, 120), nach: nach.slice(0, 120) }); }
 
+  // 6b. Altes Tafelbild (Format bis v170, ohne Version) öffnet unverändert und wird nicht umgeschrieben
+  if (await page.evaluate(() => typeof TafelFormat !== "undefined")) {
+    const gespeichertV = await page.evaluate(() => DB.boards[0].v);
+    pruefe(t("29a neu gespeichertes Bild hat Version 2"), gespeichertV === 2, gespeichertV);
+    const altJson = await page.evaluate(() => {
+      const alt = { id: 1764500000000, name: "Altes Bild", ts: "01.11.2026", objects: [{ id: 1, type: "band_h", x: 200, y: 300, scale: 1, rot: 0, cfg: { spurL: 1, spurR: 1, mitte: "gestrichelt", halt: false, pfeile: false } }, { id: 2, type: "auto_o", x: 120, y: 300, scale: 1, rot: Math.PI / 2 }], strokes: [{ color: "#2F7DD1", width: 6, erase: false, pts: [[10, 10], [60, 40]] }] };
+      DB.boards.push(alt); save(); return JSON.stringify(alt);
+    });
+    await mehr("mLoad"); await warte();
+    await tippe('#loadList .tb-load[data-load="1764500000000"]');
+    const nach = await page.evaluate(() => ({ typen: DRAW.objects.map((o) => o.type).join(","), strokes: DRAW.strokes.length, marks: DRAW.marks.length, gespeichert: JSON.stringify(DB.boards.find((b) => b.id === 1764500000000)) }));
+    pruefe(t("29b altes Bild ohne Version öffnet (Straße, Auto, Strich)"), nach.typen === "band_h,auto_o" && nach.strokes === 1 && nach.marks === 0, nach);
+    pruefe(t("29c altes Bild bleibt im Speicher unverändert (kein v, nichts umgeschrieben)"), nach.gespeichert === altJson, nach.gespeichert);
+    await page.evaluate(() => DB.boards.push({ id: 1764600000000, name: "Zukunft", ts: "01.01.2027", v: 9, objects: [{ id: 1, type: "neu" }], strokes: [] }));
+    const vorZukunft = await page.evaluate(() => DRAW.objects.length);
+    await page.evaluate(() => loadBoard(1764600000000)); await warte();
+    pruefe(t("29d Bild aus neuerer Version öffnet nicht, Hinweis „aktualisieren“"), (await page.evaluate(() => DRAW.objects.length)) === vorZukunft && /aktualisier/i.test(await page.evaluate(() => document.getElementById("toast").textContent)));
+    await page.evaluate(() => { DB.boards = DB.boards.filter((b) => b.id < 1764600000000 || b.id > 1764600000000); });
+  }
+
   // 7. Vorlage (Szene) aus der Schublade
   await werkzeuge("objekte"); await tippe('#objTabs .obj-tab[data-cat="szenen"]'); await tippe('#objGrid .mag-item[data-preset="vorfahrt"]'); await warte();
   { const z = await zustand(), soll = await page.evaluate(() => PRESETS.vorfahrt.items.map((i) => i.t).join(","));
@@ -253,6 +273,7 @@ for (const g of GROESSEN) {
   await mehr("mSharedLib"); await warte(300);
   await tippe("#sharedPush"); await warte(300);
   const gesendet = await page.evaluate(() => window.__T.gesendet[0] || null);
+  if (await page.evaluate(() => typeof TafelFormat !== "undefined")) pruefe(t("31a Bibliothek: geteiltes Bild hat Version 2"), gesendet && gesendet.daten && gesendet.daten.v === 2);
   pruefe(t("31 Bibliothek: Tafel geteilt (Objekte gesendet)"), gesendet && gesendet.name === "Geteilte Vorfahrt" && gesendet.daten && gesendet.daten.objects.length > 3, gesendet && { name: gesendet.name, keys: Object.keys(gesendet.daten || {}) });
   const geteilteTypen = await page.evaluate(() => DRAW.objects.map((o) => o.type).join(","));
   await page.evaluate(() => { DRAW.objects = []; render(); });
