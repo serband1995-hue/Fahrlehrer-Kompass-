@@ -3091,18 +3091,24 @@ function kFilterAenderung(id, werte, a) {
   else { kEntwurf = kEntwurf || {}; kEntwurf[id] = werte.length === n ? "" : (werte.join(",") || "keiner"); }
   zeichne();
 }
+let kSucheTimer = null;
 function kFilterOeffnen() {
   if (!window.Filterleiste) return;
+  // Noch nicht übernommene Schülersuche jetzt übernehmen (sonst ersetzt sie später den Verlaufseintrag des Blatts)
+  if (kSucheTimer) { clearTimeout(kSucheTimer); kSucheTimer = null; const su = $("kSuche"); if (su) setzeFilter("kalender", { ksuche: su.value.trim() }); }
   kEntwurf = {};
+  const hashBeimOeffnen = location.hash;
   Filterleiste.oeffnen({
     titel: "Filter",
     abschnitte: kFilterAbschnitte,
     aenderung: kFilterAenderung,
     zuruecksetzen: () => { kEntwurf = { lehrer: "", auto: "", wl: "" }; kArtWahlSetzen([]); zeichne(); },
     fokus: () => $("kFilterKnopf"),
-    zu: () => {
+    zu: (grund) => {
       const e = kEntwurf; kEntwurf = null;
-      if (e && Object.keys(e).length && aktuellerBereich().id === "kalender") setzeFilter("kalender", e); else zeichne();
+      // Von außen geschlossen und die Adresse hat sich inzwischen geändert (Link, Seitenwechsel): die neue Adresse gilt
+      const verwerfen = grund === "fremd" && location.hash !== hashBeimOeffnen;
+      if (!verwerfen && e && Object.keys(e).length && aktuellerBereich().id === "kalender") setzeFilter("kalender", e); else zeichne();
     },
   });
 }
@@ -3257,10 +3263,9 @@ function bindeKalender(ziel) {
   ziel.querySelectorAll("[data-ksprung]").forEach((b) => b.addEventListener("click", () => { location.hash = linkMit("kalender", { ansicht: "", tag: b.dataset.ksprung }); }));
   ziel.querySelector("#kDatum").addEventListener("change", (e) => e.target.value && setzeFilter("kalender", { tag: e.target.value }));
   const su = ziel.querySelector("#kSuche");
-  let t = null;
   su.addEventListener("input", () => {
-    clearTimeout(t);
-    t = setTimeout(() => { setzeFilter("kalender", { ksuche: su.value.trim() }); const n = $("kSuche"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250);
+    clearTimeout(kSucheTimer);
+    kSucheTimer = setTimeout(() => { kSucheTimer = null; setzeFilter("kalender", { ksuche: su.value.trim() }); const n = $("kSuche"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250);
   });
   // W42: Filterzeile (Knopf „Filter“, Marken mit ✕, Zurücksetzen); das Blatt selbst liegt außerhalb der Ansicht und bleibt beim Neuzeichnen offen
   if (window.Filterleiste) Filterleiste.zeileBinden(ziel.querySelector("[data-fl-zeile]"), { oeffnen: kFilterOeffnen, weg: kFilterWeg, zuruecksetzen: kFilterZuruecksetzen });
