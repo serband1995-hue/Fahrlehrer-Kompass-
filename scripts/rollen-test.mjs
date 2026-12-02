@@ -395,13 +395,13 @@ for (const R of ROLLEN) {
       if (r.height < 43.5 || r.width < 43.5) f.push(`„⋯“ nur ${Math.round(r.width)}×${Math.round(r.height)} px`);
       k.click(); await new Promise((x) => setTimeout(x, 300));
       const e = document.getElementById("cmAbsagen"); if (!e) return f.concat("Menü ohne „Mehrere Termine absagen“");
-      e.click(); await new Promise((x) => setTimeout(x, 300));
+      e.click(); await new Promise((x) => setTimeout(x, 700)); // Absage-Knopf ist nach dem Öffnen 0,6 s gegen Doppel-Tipp gesperrt
       const h = (document.querySelector("#sheet .sheet-h") || {}).textContent || "";
       if (h !== "Mehrere Termine absagen") f.push("Auswahl öffnet nicht (" + h + ")");
       if (_fsAgg && _fsKeineAuswahl() && !document.getElementById("maFsFilter")) f.push("Gesamtansicht ohne Auswahl: kein Knopf „Fahrlehrer oder Auto wählen“");
       if (!_fsAgg) {
         const c = document.querySelector('[data-maid="w43-r"]'); if (!c) f.push("eigener künftiger Termin nicht angeboten");
-        else { c.click(); document.getElementById("maWeiter").click(); await new Promise((x) => setTimeout(x, 300)); document.getElementById("maJa").click(); await new Promise((x) => setTimeout(x, 300));
+        else { c.click(); document.getElementById("maWeiter").click(); await new Promise((x) => setTimeout(x, 700)); document.getElementById("maJa").click(); await new Promise((x) => setTimeout(x, 300));
           if ((DB.lessons || []).some((l) => l.id === "w43-r")) f.push("Termin nach dem Absagen noch da"); }
       }
       try { closeSheet(); } catch (e) {}
