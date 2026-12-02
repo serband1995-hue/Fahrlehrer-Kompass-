@@ -149,6 +149,17 @@ for (const dunkel of [false, true]) for (const [name, b, h, grenze] of GROESSEN)
   // Doppel-Tipp auf „Filter“: der zweite Tipp schließt das Blatt nicht gleich wieder
   await page.dblclick("#kFilterKnopf"); await warte(page, 500);
   pruefe(await blattOffen(page), "K3 Doppel-Tipp auf „Filter“: Blatt bleibt offen");
+  await page.keyboard.press("Escape"); await warte(page, 500);
+  // Zweiter Tipp landet kurz nach dem Öffnen auf einem Eintrag: schaltet nichts um
+  const vorTipp = await page.evaluate(() => location.hash);
+  await blattAuf(page);
+  const ziel = await page.evaluate(() => { const r = document.querySelector('.fl-blatt [data-fl-id="lehrer"] .fl-wahl').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; });
+  await page.keyboard.press("Escape"); await warte(page, 500);
+  const kn = await page.evaluate(() => { const r = document.querySelector("#kFilterKnopf").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await page.mouse.click(kn.x, kn.y); await warte(page, 150);
+  await page.mouse.click(ziel.x, ziel.y); await warte(page, 400);
+  const nachTipp = await page.evaluate(() => [...document.querySelectorAll(".fl-blatt [data-fl-id=lehrer] .fl-liste input")].every((i) => i.checked));
+  pruefe(nachTipp, "K3 Tipp direkt nach dem Öffnen schaltet keinen Eintrag um");
   // Ziehen aus dem Blatt nach draußen schließt nicht
   const bl = await page.evaluate(() => { const r = document.querySelector(".fl-blatt .fl-kopf h2").getBoundingClientRect(); return { x: r.left + 10, y: r.top + 10 }; });
   await page.mouse.move(bl.x, bl.y); await page.mouse.down(); await page.mouse.move(200, 450, { steps: 4 }); await page.mouse.up(); await warte(page, 400);
@@ -209,6 +220,8 @@ for (const dunkel of [false, true]) for (const [name, b, h, grenze] of GROESSEN)
   // Marken
   const marken = await page.evaluate(() => [...document.querySelectorAll(".fl-marke .fl-marke-text")].map((m) => m.textContent));
   pruefe(marken.length === 3 && /Fahrlehrer: \d+ von \d+/.test(marken[0]) && /Autos: \d+ von \d+/.test(marken[1]) && marken[2] === `Terminarten: ${ARTN - 1} von ${ARTN}`, "K5 Marken: " + marken.join(" | "));
+  const flaeche = await page.evaluate(() => { const r = document.querySelector('[data-fl-weg="auto"]').getBoundingClientRect(); const mitte = document.elementFromPoint(r.left + r.width / 2, r.top + 2); return { w: Math.round(r.width), h: Math.round(r.height), oben: !!(mitte && mitte.closest("[data-fl-weg]")) }; });
+  pruefe(flaeche.w >= 40 && flaeche.h >= 44 && flaeche.oben, "K5 ✕ an der Marke: Tippfläche " + JSON.stringify(flaeche));
   await page.click('[data-fl-weg="auto"]'); await warte(page, 300);
   pruefe(!/auto=/.test(await page.evaluate(() => location.hash)) && await erwartet(page) === await gezeigt(page), "K5 Marke ✕ entfernt nur diesen Filter");
   pruefe(await page.evaluate(() => document.activeElement && document.activeElement.id) === "kFilterKnopf", "K5 nach ✕ steht der Fokus auf „Filter“");

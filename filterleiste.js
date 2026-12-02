@@ -190,6 +190,8 @@
     });
     // Von außen geschlossen (Seitenwechsel, Sperre): aufräumen wie beim normalen Schließen
     dlg.addEventListener("close", () => { if (!b.zu) schliessen("fremd"); });
+    // Kurz nach dem Öffnen keine Tipps im Blatt: der zweite Tipp eines Doppel-Tipps auf „Filter“ würde sonst einen Eintrag umschalten
+    dlg.classList.add("fl-sperre"); setTimeout(() => dlg.classList.remove("fl-sperre"), 400);
     try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
     if (opts.verlauf !== false) { try { W.history.pushState({ fenster: "filterblatt", filterblatt: nr }, ""); b.gepusht = true; } catch (e) { /* ohne Verlauf weiter */ } }
     const erstes = dlg.querySelector(".fl-liste input") || dlg.querySelector(".fl-x");

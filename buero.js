@@ -2979,6 +2979,7 @@ function kopfKalender(ansicht, tag, titel, schritt) {
     </div>
     ${kFilterZeile(ansicht)}
     ${kArtAktiv().includes(K_ART_KEINE) ? '<p class="leer k-alle-aus">Alle Terminarten sind ausgeblendet. Unter „Filter“ wieder auswählen.</p>' : ""}
+    ${kAutoWahl().length && !S.fahrzeuge.some((f) => f.aktiv !== false && kAutoWahl().includes(f.id)) && S.fahrzeuge.some((f) => f.aktiv !== false) ? '<p class="leer k-alle-aus">Kein Auto gewählt: Es werden keine Termine gezeigt. Unter „Filter“ wieder auswählen.</p>' : ""}
     ${kSuchErgebnis()}`;
 }
 const K_HINWEIS_ANLEGEN = `<p class="leise klein k-hinweis">In eine freie Stelle klicken, um einen Termin anzulegen. Auf einen Termin klicken, um ihn zu verschieben oder abzusagen.</p>`;
@@ -3182,7 +3183,7 @@ function renderKalender() {
   return `<div class="karte">
     ${kopfKalender("tag", tag, wtag, (n) => KR.addDaysISO(tag, n))}
     <div class="kalender">${kStundenAchse()}<div class="k-spalten" style="--spalten:${Math.max(lehrer.length, 1)}">${spalten || '<p class="leer">Kein Fahrlehrer gewählt.</p>'}</div></div>
-    ${K_HINWEIS_ANLEGEN}
+    ${spalten ? K_HINWEIS_ANLEGEN : ""}
   </div>`;
 }
 function kalenderWoche(tag) {

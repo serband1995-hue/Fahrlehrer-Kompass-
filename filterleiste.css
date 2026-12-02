@@ -13,15 +13,17 @@
 .fl-symbol{flex:0 0 auto;}
 .fl-umbruch{display:none;}
 .fl-zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 var(--a1);border-radius:var(--r-marke);background:var(--akzent);color:#fff;font-size:var(--s-klein);font-weight:700;}
-.fl-marken{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--a2);flex:0 1 auto;min-width:0;margin:0;padding:0;list-style:none;overflow:hidden;}
+.fl-marken{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--a2);flex:0 1 auto;min-width:0;margin:0;padding:0;list-style:none;} /* was nicht passt, blendet passen() aus */
 .fl-marke{flex:0 0 auto;display:inline-flex;align-items:center;gap:var(--a1);min-height:32px;padding:0 var(--a1) 0 var(--a3);border-radius:var(--r-marke);
   background:var(--surface-2);color:var(--txt);font-size:var(--s-klein);font-weight:600;white-space:nowrap;}
-.fl-marke.fl-fest{padding-right:var(--a3);}
-.fl-weg{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--r-marke);background:transparent;color:var(--muted);font:inherit;font-size:var(--s-klein);cursor:pointer;}
-.fl-weg::after{content:"";position:absolute;inset:-8px;} /* Tippfläche 44 px, sichtbar bleibt es klein */
-.fl-weg:hover{background:var(--line-soft);color:var(--txt);}
+.fl-marke.fl-fest{padding-right:var(--a3);background:transparent;box-shadow:inset 0 0 0 1px var(--line-soft);font-weight:500;} /* nur Auskunft, kein Filter */
+.fl-weg{position:relative;display:inline-grid;place-items:center;width:40px;height:44px;margin:-6px -6px -6px -4px;padding:0;border:0;border-radius:var(--r-marke);background:transparent;color:var(--muted);font:inherit;font-size:var(--s-klein);cursor:pointer;}
+/* Tippfläche 40 × 44 px, sichtbar nur ein kleiner Kreis */
+.fl-weg::before{content:"";position:absolute;width:28px;height:28px;border-radius:var(--r-marke);}
+.fl-weg:hover::before{background:var(--line-soft);}
+.fl-weg:hover{color:var(--txt);}
 .fl-mehr-li{flex:0 0 auto;display:flex;}
-.fl-mehr{min-height:32px;min-width:44px;padding:0 var(--a3);border:1px solid var(--line-soft);border-radius:var(--r-marke);background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-klein);font-weight:700;cursor:pointer;}
+.fl-mehr{min-height:44px;min-width:44px;padding:0 var(--a3);border:1px solid var(--line-soft);border-radius:var(--r-marke);background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-klein);font-weight:700;cursor:pointer;}
 .fl-reset{flex:0 0 auto;margin-left:auto;min-height:44px;padding:0 var(--a2);border:0;background:transparent;color:var(--akzent-dark);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:underline;text-underline-offset:3px;}
 .fl-zeile button:focus-visible,.fl-blatt button:focus-visible,.fl-blatt input:focus-visible{outline:3px solid var(--fokus);outline-offset:2px;}
 
@@ -39,6 +41,8 @@
   .fl-blatt::backdrop{background:rgba(0,0,0,.16);}
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .fl-blatt::backdrop{background:rgba(0,0,0,.5);} }
 }
+/* kurz nach dem Öffnen (siehe filterleiste.js) */
+.fl-blatt.fl-sperre .fl-innen{pointer-events:none;}
 @media (prefers-reduced-motion:reduce){ .fl-blatt,.fl-blatt::backdrop{transition:none;} }
 .fl-innen{display:flex;flex-direction:column;height:100%;}
 .fl-kopf{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--a3);padding:var(--a3) var(--a3) var(--a3) var(--a5);border-bottom:1px solid var(--line-soft);}
@@ -53,9 +57,9 @@
 .fl-stand{color:var(--muted);font-size:var(--s-klein);font-weight:600;text-align:right;}
 .fl-hinweis{margin:0 0 var(--a2);color:var(--muted);font-size:var(--s-klein);}
 .fl-werkzeug{display:flex;align-items:center;gap:var(--a2);margin-bottom:var(--a2);}
-.fl-suche{flex:1 1 auto;min-width:0;min-height:40px;padding:0 var(--a3);border:1px solid var(--feld);border-radius:var(--r-feld);background:var(--bg);color:var(--txt);font:inherit;font-size:var(--s-text);}
+.fl-suche{flex:1 1 auto;min-width:0;min-height:44px;padding:0 var(--a3);border:1px solid var(--feld);border-radius:var(--r-feld);background:var(--bg);color:var(--txt);font:inherit;font-size:var(--s-text);}
 .fl-kurz{display:flex;gap:var(--a1);margin-left:auto;flex:0 0 auto;}
-.fl-textknopf{min-height:40px;padding:0 var(--a2);border:0;border-radius:var(--r-feld);background:transparent;color:var(--akzent-dark);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;}
+.fl-textknopf{min-height:44px;min-width:44px;padding:0 var(--a2);border:0;border-radius:var(--r-feld);background:transparent;color:var(--akzent-dark);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;}
 .fl-textknopf:hover{background:var(--surface-2);}
 .fl-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--a1) var(--a2);}
 .fl-wahl{display:flex;align-items:center;gap:var(--a2);min-height:44px;padding:var(--a1) var(--a2);border-radius:var(--r-feld);font-size:var(--s-text);font-weight:500;line-height:1.25;cursor:pointer;}
