@@ -1503,7 +1503,7 @@ function objHTML(m,gross){
   const props=hatEigenschaften(m)?(band?"Straße einstellen":AMPEL_LAMPEN[m.type]?"Ampelphase":"Lichter und Blinker"):"";
   const kb=(mc,ic,txt,cls)=>`<button class="tv-ok-knopf${cls?" "+cls:""}" data-mc="${mc}" aria-label="${txt}" title="${txt}">${tvIcon(ic)}${gross?`<span>${txt}</span>`:""}</button>`;
   if(!gross){ // kompakte Leiste auf der Tafel
-    return `${!band?kb("rotL","drehenL","15° nach links")+kb("rot","drehen","90° drehen"):""}${!band&&!flaeche?kb("kl","kleiner","Kleiner")+kb("gr","groesser","Größer"):""}
+    return `${!band?kb("rotL","drehenL","15° nach links")+kb("rotR","drehen","15° nach rechts")+`<button class="tv-ok-knopf tv-90k" data-mc="rot" aria-label="90° drehen" title="90° drehen">90°</button>`:""}${!band&&!flaeche?kb("kl","kleiner","Kleiner")+kb("gr","groesser","Größer"):""}
       ${!fest?kb("dup","dupl","Duplizieren"):""}${kb("vor","vorn","Nach vorn")}${kb("hin","hinten","Nach hinten")}${props?kb("props","regler",props):""}
       ${kb("del","loeschen","Löschen","tv-weg")}<button class="tv-fertig mc-done" data-mc="done">${tvIcon("fertig")}<span>Fertig</span></button>`;}
   return `<div class="tv-insp-kopf"><span class="tv-mini">${img}</span><div><b>${esc(nameNummer(d)[0])}</b><small>${objKurz(m)} · auf der Tafel gewählt</small></div><button class="tv-fertig mc-done" data-mc="done">Fertig</button></div>
@@ -1523,7 +1523,8 @@ function updateZoomUI(){const z=$("#tvZoomWert");if(z)z.textContent=Math.round(_
 /* Freier Teil der Tafel (ohne offene Leiste), in Bildschirm-Punkten relativ zur Tafel */
 function freiBereich(){let w=_W,h=_H;const d=$("#tafelDrawer");
   if(d&&DRAW&&DRAW.drawerOpen){const r=d.getBoundingClientRect(),b=_board.getBoundingClientRect();
-    if(tvSchmal())h=Math.max(140,Math.min(_H,r.top-b.top));else w=Math.max(220,Math.min(_W,r.left-b.left));}
+    if(r.top>b.top+8)h=Math.max(120,Math.min(_H,r.top-b.top)); // Blatt von unten
+    else w=Math.max(200,Math.min(_W,r.left-b.left));}         // Leiste rechts (Tablet, Handy quer)
   return {w,h};}
 function sichtMitteBild(){const f=freiBereich();return [f.w/2,f.h/2];}
 function sichtMitte(){const c=sichtMitteBild();return [(c[0]-_view.x)/_view.scale,(c[1]-_view.y)/_view.scale];}
