@@ -660,7 +660,7 @@ function render(){
   for(let x=40;x<_W;x+=40){_ctx.beginPath();_ctx.moveTo(x,0);_ctx.lineTo(x,_H);_ctx.stroke();}
   for(let y=40;y<_H;y+=40){_ctx.beginPath();_ctx.moveTo(0,y);_ctx.lineTo(_W,y);_ctx.stroke();}
   drawBaender(_ctx);
-  drawOrder().forEach(o=>{if(istBand(o))return;if(istFlaeche(o)){drawFlaeche(_ctx,o);return;}const img=OBJ_IMG[o.type];if(!img||!img.complete)return;const wh=objWH(o);
+  drawOrder().forEach(o=>{if(istBand(o))return;if(istFlaeche(o)){drawFlaeche(_ctx,o);return;}if(!objDef(o.type)){drawUnbekannt(_ctx,o);return;}const img=OBJ_IMG[o.type];if(!img||!img.complete)return;const wh=objWH(o);
     _ctx.save();_ctx.translate(o.x,o.y);_ctx.rotate(o.rot||0);_ctx.drawImage(img,-wh.w/2,-wh.h/2,wh.w,wh.h);_ctx.restore();
     drawProps(_ctx,o);});
   _ctx.drawImage(_sCanvas,0,0,_W,_H);
@@ -683,6 +683,10 @@ function render(){
   updateObjCtrl();updateZoomUI();updateSchloss();
 }
 /* W40: Straßen-Vorlage (bildfüllend) aus verkehrstafel-strassen.js */
+/* Teil, das diese App nicht kennt (Bild aus einer späteren Version): ruhiger Platzhalter statt Absturz */
+function drawUnbekannt(c,o){if(typeof o.x!=="number"||typeof o.y!=="number")return;c.save();c.translate(o.x,o.y);
+  c.fillStyle="rgba(255,255,255,.85)";c.strokeStyle="#85858f";c.lineWidth=1.5;c.setLineDash([4,3]);c.beginPath();c.arc(0,0,14,0,7);c.fill();c.stroke();
+  c.setLineDash([]);c.fillStyle="#5a5a65";c.font="700 15px Arial,sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText("?",0,1);c.restore();}
 function drawFlaeche(c,o){if(!window.TafelStrassen)return;c.save();c.translate(o.x,o.y);c.rotate(o.rot||0);c.scale(o.scale||1,o.scale||1);TafelStrassen.zeichne(c,o.type.slice(4),!!DRAW.night);c.restore();}
 function scheduleRender(){if(_raf)return;_raf=requestAnimationFrame(()=>{_raf=0;render();});}
 function pos(e){const r=_board.getBoundingClientRect();return [((e.clientX-r.left)-_view.x)/_view.scale,((e.clientY-r.top)-_view.y)/_view.scale];}
@@ -1244,7 +1248,7 @@ function _doShareBoard(note){
     },"image/png");
   }catch(e){_view=_savedView;render();toast("Teilen nicht möglich");}
 }
-function persistBoard(){try{DB.boardCurrent={v:TafelFormat.VERSION,objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks,seq:DRAW.seq,night:!!DRAW.night};save();}catch(_){}}
+function persistBoard(){try{DB.boardCurrent={v:TafelFormat.versionFuer(DRAW.objects),objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks,seq:DRAW.seq,night:!!DRAW.night};save();}catch(_){}}
 function saveBoard(){const name=((typeof prompt==="function"?prompt("Name für das Tafelbild:"):"")||"").trim();if(!name)return;if(!DB.boards)DB.boards=[];DB.boards.push(Object.assign({id:Date.now(),name,ts:heute().d},TafelFormat.schreiben({objects:DRAW.objects,strokes:DRAW.strokes,marks:DRAW.marks}))); /* W39: mit Version 2 */save();toast("Tafelbild gespeichert");}
 function loadBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;const r=TafelFormat.lesen(b);if(!r.ok){toast(r.text);return;} /* W39: alte Bilder (ohne Version) öffnen unverändert, das Gespeicherte bleibt wie es ist */DRAW.objects=r.daten.objects;DRAW.strokes=r.daten.strokes;DRAW.marks=r.daten.marks;DRAW.selId=null;DRAW.seq=(DRAW.objects.reduce((m,o)=>Math.max(m,o.id||0),0)||0)+1;DRAW.loadView=false;DRAW.sharedView=false;DRAW.strassenFrei=false;DRAW.titel=b.name||"";updateTitel();rebuildStrokes();render();persistBoard();closeTafelDrawer();renderDrawerBody();toast("Tafelbild geladen");}
 function deleteBoard(id){const b=(DB.boards||[]).find(x=>x.id===id);if(!b)return;_loeschenMitRueckgaengig(()=>DB.boards||(DB.boards=[]),b,"Tafelbild gelöscht",()=>{ try{ renderDrawerBody(); }catch(e){} });}

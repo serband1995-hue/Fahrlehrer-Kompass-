@@ -36,7 +36,7 @@ if (existsSync(FORMAT_DATEI)) {
   const ALT_CLOUD = { objects: [{ id: 2, type: "kreisverkehr4", x: 200, y: 300, scale: 0.7, rot: 0 }], strokes: [], marks: [] }; // daten aus fahrschule_tafelbilder
   const vorher = JSON.stringify([ALT_GERAET, ALT_OHNE_MARKS, ALT_CLOUD]);
   const a = TF.lesen(ALT_GERAET), b = TF.lesen(ALT_OHNE_MARKS), c = TF.lesen(ALT_CLOUD);
-  pruefe("A1 Version heißt 2", TF.VERSION === 2);
+  pruefe("A1 lesbar bis Version 3, Grundversion 2", TF.VERSION === 3 && TF.BASIS === 2);
   pruefe("A2 altes Bild öffnet: Objekte, Striche, Markierungen gleich", a.ok && JSON.stringify(a.daten.objects) === JSON.stringify(ALT_GERAET.objects) && JSON.stringify(a.daten.strokes) === JSON.stringify(ALT_GERAET.strokes) && JSON.stringify(a.daten.marks) === JSON.stringify(ALT_GERAET.marks), a);
   pruefe("A3 altes Bild ohne Markierungen öffnet (leere Liste)", b.ok && b.daten.marks.length === 0 && b.daten.objects.length === 1 && b.daten.objects[0].type === "kreuzung", b);
   pruefe("A4 Bibliotheks-Daten ohne Version öffnen", c.ok && c.daten.objects[0].type === "kreisverkehr4", c);
@@ -47,10 +47,20 @@ if (existsSync(FORMAT_DATEI)) {
   pruefe("A8 Speichern schreibt v: 2 und Kopien", neu.v === 2 && neu.objects !== ALT_GERAET.objects && JSON.stringify(neu.objects) === JSON.stringify(ALT_GERAET.objects), neu);
   const rund = TF.lesen(JSON.parse(JSON.stringify(neu)));
   pruefe("A9 v2 hin und zurück ohne Verlust", rund.ok && JSON.stringify(rund.daten) === JSON.stringify({ objects: neu.objects, strokes: neu.strokes, marks: neu.marks }), rund);
-  const zukunft = TF.lesen({ v: 3, objects: [{ id: 1, type: "neu" }], strokes: [], marks: [] });
+  const zukunft = TF.lesen({ v: 4, objects: [{ id: 1, type: "neu" }], strokes: [], marks: [] });
   pruefe("A10 Bild aus neuerer App-Version: nicht öffnen, Hinweis", !zukunft.ok && zukunft.grund === "neuer" && /aktualisier/i.test(zukunft.text || ""), zukunft);
   pruefe("A11 kaputte Einträge: kein Absturz, leere Tafel statt Fehler", (() => { try { const r = [TF.lesen(null), TF.lesen({ objects: "x", strokes: null })]; return r[0].ok === false && r[1].ok && r[1].daten.objects.length === 0 && r[1].daten.strokes.length === 0; } catch (e) { return false; } })());
   pruefe("A12 Version als Text ('2') zählt wie 2", TF.lesen({ v: "2", objects: [], strokes: [], marks: [] }).version === 2);
+  // W40: Version 3 nur für Bilder mit neuen Bausteinen (Straßen-Vorlagen), damit v171 „bitte aktualisieren“ zeigt statt abzustürzen
+  const mitVorlage = { objects: [{ id: 1, type: "lay_einbahn", x: 0, y: 0, scale: 1, rot: 0, fest: true }, { id: 2, type: "auto_o", x: 31, y: 200, rot: 0 }], strokes: [], marks: [] };
+  const w3 = TF.schreiben(mitVorlage);
+  pruefe("A13 Bild mit Straßen-Vorlage wird als Version 3 gespeichert", w3.v === 3 && w3.objects[0].fest === true, w3.v);
+  pruefe("A14 Bild ohne neue Bausteine bleibt Version 2 (auch nach Neu-Speichern eines v2-Bilds)", TF.schreiben(TF.lesen(neu).daten).v === 2 && TF.schreiben({ objects: [{ type: "band_h", fest: true }] }).v === 2);
+  const v3vorher = JSON.stringify(w3), r3 = TF.lesen(w3);
+  pruefe("A15 v3 öffnet in v172, Lesen ändert nichts", r3.ok && r3.version === 3 && JSON.stringify(w3) === v3vorher && r3.daten.objects[0].type === "lay_einbahn");
+  pruefe("A16 Vorlage entfernt → wieder Version 2", TF.schreiben({ objects: r3.daten.objects.filter((o) => !/^lay_/.test(o.type)) }).v === 2);
+  // So reagiert v171: ihr lesen() lehnt alles über Version 2 mit „aktualisieren“ ab (dieselbe Regel wie A10, dort mit VERSION 2)
+  pruefe("A17 Regel von v171: Version 3 > 2 → nicht öffnen, Hinweis", (() => { const v171 = (b) => (TF.versionVon(b) > 2 ? { ok: false, grund: "neuer" } : { ok: true }); return v171(w3).ok === false && v171(TF.schreiben({ objects: [] })).ok === true; })());
 } else {
   console.log("(Teil A übersprungen: verkehrstafel-format.js gibt es noch nicht)");
 }
@@ -320,7 +330,7 @@ for (const g of GROESSEN) {
     pruefe(t("29d Bild aus neuerer Version öffnet nicht, Hinweis „aktualisieren“"), (await page.evaluate(() => DRAW.objects.length)) === vorZukunft && /aktualisier/i.test(await page.evaluate(() => document.getElementById("toast").textContent)));
     await page.evaluate(() => { DB.boards = DB.boards.filter((b) => b.id < 1764600000000 || b.id > 1764600000000); });
     // Unbekannter Objekt-Typ in einem v2-Bild (z. B. aus einer späteren Phase): kein Absturz
-    pruefe(t("29e unbekannter Objekt-Typ: Tafel zeichnet weiter, kein Fehler"), await page.evaluate(() => { try { DRAW.objects.push({ id: 999, type: "gibt_es_nicht", x: 10, y: 10 }); render(); hitObject(10, 10); DRAW.objects.pop(); render(); return true; } catch (e) { return e.message; } }) === true);
+    pruefe(t("29e unbekannter Objekt-Typ: Tafel zeichnet einen Platzhalter, kein Fehler"), await page.evaluate(() => { try { DRAW.objects.push({ id: 999, type: "gibt_es_nicht", x: 40, y: 40 }); DRAW.objects.push({ id: 998, type: "ohne_lage" }); render(); hitObject(40, 40); drawOrder(); DRAW.objects.splice(-2); render(); return true; } catch (e) { return e.message; } }) === true);
   }
 
   // 7. Straßen-Vorlage ersetzt nur die Straße (eigene Autos bleiben), Rückgängig holt die alte Straße zurück
@@ -352,6 +362,17 @@ for (const g of GROESSEN) {
     pruefe(t("30g alle Straßen-Vorlagen und Szenen laden ohne Fehler und füllen das Bild"), r.fehler.length === 0 && r.leerBild.length === 0 && r.lay >= 21 && r.sz >= 33, r);
     pruefe(t("30h mindestens 15 neue Straßen-Vorlagen und neue Szenen mit Schildern"), r.lay - 1 >= 15 && r.neu >= 15, r); }
   await page.evaluate(() => placePreset("vorfahrt", "ersetzen")); await warte();
+
+  // 7a. Tafelbild mit Straßen-Vorlage speichern: Version 3; wieder laden: gleich
+  { promptAntwort = "Mit Vorlage"; await page.evaluate(() => placePreset("sz_einbahn", "ersetzen")); await warte();
+    const vor = await page.evaluate(() => JSON.stringify(DRAW.objects));
+    await mehr("mSave"); await warte();
+    const b = await page.evaluate(() => { const x = DB.boards.find((q) => q.name === "Mit Vorlage"); return x && { v: x.v, id: x.id }; });
+    pruefe(t("30i Tafelbild mit Straßen-Vorlage wird als Version 3 gespeichert"), !!b && b.v === 3, b);
+    await page.evaluate(() => { DRAW.objects = []; render(); });
+    await page.evaluate((id) => loadBoard(id), b && b.id); await warte();
+    pruefe(t("30j v3-Bild öffnet in v172 unverändert"), (await page.evaluate(() => JSON.stringify(DRAW.objects))) === vor);
+    await page.evaluate(() => { DB.boards = DB.boards.filter((q) => q.name !== "Mit Vorlage"); placePreset("vorfahrt", "ersetzen"); }); await warte(); if (schmal) await schliessen(); }
 
   // 7b. Bibliothek: Reiter, Suche, Schilder in Kategorien
   await leiste("schilder");
