@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Verkehrstafel – Entwurf C: Kreidetafel mit Schiene</title>
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+:root{
+  --tafel:#26352f; --schiene:#18211d; --fach:#1e2a25; --kreide:#f4f1e6; --kreide2:rgba(244,241,230,.66); --kreide3:rgba(244,241,230,.42);
+  --haar:rgba(244,241,230,.10); --mint:#8fcaa4; --mint-bg:rgba(143,202,164,.14); --gelb:#f2d16b; --rot:#ff8f7c;
+  --schiene-b:80px; --fach-b:330px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--tafel)}
+body{font-family:Manrope,system-ui,sans-serif;color:var(--kreide);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.ic{width:22px;height:22px;flex:0 0 auto}
+
+.board{position:fixed;top:0;left:0;bottom:0;right:var(--schiene-b)}
+[data-leiste="offen"] .board{right:calc(var(--schiene-b) + var(--fach-b))}
+.tv-flaeche{position:absolute;inset:0}
+.tv-flaeche svg{display:block;width:100%;height:100%}
+.board::before{content:"";position:absolute;left:0;right:0;top:0;height:120px;pointer-events:none;z-index:1;background:linear-gradient(rgba(20,28,24,.7),transparent)}
+.board::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.28))}
+
+.kopf{position:fixed;top:14px;left:12px;display:flex;align-items:center;gap:6px;z-index:2}
+.kopf .rund{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:rgba(24,33,29,.6);border:1px solid var(--haar)}
+.kopf b{font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-weight:500;font-size:21px;letter-spacing:.005em;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+.kopf small{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--kreide3);margin-top:1px}
+
+/* Schiene rechts */
+.schiene{position:fixed;top:0;right:0;bottom:0;width:var(--schiene-b);background:var(--schiene);border-left:1px solid var(--haar);display:flex;flex-direction:column;align-items:center;padding:12px 0 14px;gap:4px;z-index:3}
+.schiene .gruppe-t{font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--kreide3);margin:4px 0 2px}
+.sb{width:64px;min-height:58px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;font-weight:700;color:var(--kreide2);position:relative}
+.sb.fachan{background:var(--mint-bg);color:var(--mint)}
+.sb.fachan::before{content:"";position:absolute;left:-8px;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--mint)}
+.sb.an{background:var(--kreide);color:#1b2420}
+.sb.bald{color:rgba(244,241,230,.28)}
+.sb .farbe{position:absolute;top:9px;right:15px;width:10px;height:10px;border-radius:50%;background:var(--gelb);box-shadow:0 0 0 2px var(--schiene)}
+.schiene hr{width:40px;border:0;border-top:1px solid var(--haar);margin:8px 0}
+.schiene .luft{flex:1}
+
+/* Fach */
+.fach{position:fixed;top:0;bottom:0;right:var(--schiene-b);width:var(--fach-b);background:var(--fach);border-left:1px solid var(--haar);display:flex;flex-direction:column;z-index:2;box-shadow:-18px 0 40px rgba(0,0,0,.18)}
+[data-leiste="zu"] .fach{display:none}
+.fach-kopf{padding:20px 18px 6px;display:flex;justify-content:space-between;align-items:flex-start}
+.fach-kopf h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:24px}
+.fach-kopf p{font-size:12.5px;color:var(--kreide3);font-weight:600;margin-top:2px}
+.fach-kopf .rund{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--kreide2);margin:-6px -8px 0 0}
+.chips{display:none}
+.suche{margin:10px 16px 6px;height:44px;border-radius:12px;background:rgba(244,241,230,.06);border:1px solid var(--haar);display:flex;align-items:center;gap:9px;padding:0 12px;color:var(--kreide3);font-size:15px}
+.suche .ic{width:18px;height:18px}
+.liste{flex:1;overflow:hidden;padding:0 16px;-webkit-mask-image:linear-gradient(#000 86%,transparent);mask-image:linear-gradient(#000 86%,transparent)}
+.gruppe{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--kreide3);margin:16px 2px 8px}
+.raster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kachel{border:1px solid var(--haar);border-radius:14px;background:rgba(244,241,230,.035);padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.kachel .bild{width:100%;aspect-ratio:1/1;border-radius:9px;overflow:hidden;display:block}
+.kachel .bild svg{width:100%;height:100%;display:block}
+.kachel span{font-size:11.5px;font-weight:700;color:var(--kreide2);text-align:center;line-height:1.2}
+.kachel.an{border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}
+.kachel.an span{color:var(--mint)}
+.hinweis{padding:12px 18px 16px;font-size:12px;color:var(--kreide3);font-weight:600;border-top:1px solid var(--haar)}
+
+/* Auswahl */
+.sel{position:absolute;display:none;border:1.5px dashed var(--mint);border-radius:8px;pointer-events:none}
+.sel .k{position:absolute;width:15px;height:15px;border-radius:50%;background:var(--tafel);border:2px solid var(--mint)}
+.sel .k.a{left:-9px;top:-9px}.sel .k.b{right:-9px;top:-9px}.sel .k.c{left:-9px;bottom:-9px}.sel .k.d{right:-9px;bottom:-9px}
+.sel .stiel{position:absolute;left:50%;top:-24px;width:0;height:22px;border-left:1.5px dashed var(--mint)}
+.sel .dreh{position:absolute;left:50%;top:-50px;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;background:var(--mint);color:#17221d;display:grid;place-items:center}
+.sel .dreh .ic{width:16px;height:16px}
+.aktionen{position:absolute;display:none;background:var(--kreide);color:#1b2420;border-radius:18px;padding:4px;gap:2px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.aktionen button{height:44px;padding:0 13px;border-radius:14px;display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
+.aktionen .weg{color:#b4321f}
+.aktionen .ok{background:#1b2420;color:var(--kreide)}
+.aktionen .ic{width:18px;height:18px}
+[data-auswahl="0"] .sel,[data-auswahl="0"] .aktionen{display:none!important}
+
+/* Handy: Schiene wird Dock unten, Fach wird Blatt darüber */
+@media (max-width:700px){
+  :root{--dock-h:76px;--blatt-h:384px}
+  .board,[data-leiste="offen"] .board{right:0;bottom:var(--dock-h)}
+  [data-leiste="offen"] .board{bottom:calc(var(--dock-h) + var(--blatt-h))}
+  .schiene{top:auto;left:0;width:auto;height:var(--dock-h);flex-direction:row;justify-content:space-around;padding:0 4px;border-left:0;border-top:1px solid var(--haar)}
+  .schiene .nur-ipad,.schiene hr,.schiene .gruppe-t,.schiene .luft{display:none}
+  .sb{width:auto;flex:1;min-height:60px;max-width:72px}
+  .sb .farbe{right:calc(50% - 18px)}
+  .sb.fachan::before{display:none}
+  .fach{top:auto;right:0;left:0;bottom:var(--dock-h);width:auto;height:var(--blatt-h);border-left:0;border-top:1px solid var(--haar);border-radius:22px 22px 0 0;box-shadow:0 -14px 30px rgba(0,0,0,.25)}
+  .fach-kopf{padding:14px 16px 0}
+  .fach-kopf h2{font-size:21px}
+  .chips{display:flex;gap:6px;padding:10px 16px 0;overflow:hidden}
+  .chips button{height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--haar);font-size:13px;font-weight:700;color:var(--kreide2);white-space:nowrap}
+  .chips button.an{background:var(--mint-bg);border-color:transparent;color:var(--mint)}
+  .suche{margin:10px 16px 2px}
+  .raster{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .kachel{padding:6px 4px}
+  .kachel span{font-size:10.5px}
+  .hinweis{display:none}
+  .kopf b{font-size:18px}
+  .aktionen button{padding:0 9px;font-size:13px;gap:4px}
+  .sb{font-size:10px;gap:3px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-leiste="offen" data-auswahl="1">
+  <main class="board" id="board">
+    <div class="tv-flaeche"></div>
+    <div class="sel" id="sel"><i class="k a"></i><i class="k b"></i><i class="k c"></i><i class="k d"></i><i class="stiel"></i><span class="dreh" data-ic="drehen"></span></div>
+    <div class="aktionen" id="aktionen"><button data-ic="drehen">Drehen</button><button data-ic="duplizieren">Duplizieren</button><button class="weg" data-ic="loeschen">Löschen</button><button class="ok">Fertig</button></div>
+  </main>
+
+  <div class="kopf"><button class="rund" aria-label="Zurück" data-ic="zurueck"></button><div><b>Vorfahrt an der Kreuzung</b><small>Kreidetafel</small></div></div>
+
+  <aside class="fach" aria-label="Fach Straßen">
+    <div class="fach-kopf"><div><h2>Straßen</h2><p>Baukasten · Teile auf die Tafel ziehen</p></div><button class="rund" aria-label="Fach schließen" data-ic="schliessen"></button></div>
+    <div class="chips"><button class="an">Straßen</button><button>Schilder</button><button>Fahrzeuge</button><button>Szenen</button></div>
+    <div class="suche" data-ic="suche">Straßenteil suchen</div>
+    <div class="liste" id="liste"></div>
+    <div class="hinweis">Tippen setzt das Teil in die Mitte der Tafel.</div>
+  </aside>
+
+  <nav class="schiene" aria-label="Seitenleiste">
+    <span class="gruppe-t nur-ipad">Fächer</span>
+    <button class="sb fachan nur-ipad" data-ic="strassen">Straßen</button>
+    <button class="sb nur-ipad" data-ic="schilder">Schilder</button>
+    <button class="sb nur-ipad" data-ic="fahrzeuge">Fahrzeuge</button>
+    <button class="sb nur-ipad" data-ic="szenen">Szenen</button>
+    <button class="sb bald nur-ipad" data-ic="karte">Karte</button>
+    <span class="luft"></span>
+    <hr>
+    <span class="gruppe-t nur-ipad">Werkzeug</span>
+    <button class="sb an" data-ic="auswahl">Auswahl</button>
+    <button class="sb" data-ic="stift">Stift<i class="farbe"></i></button>
+    <button class="sb" data-ic="radierer">Radierer</button>
+    <button class="sb" data-ic="rueck">Rückgängig</button>
+    <button class="sb" data-ic="vor">Wiederholen</button>
+    <button class="sb fachan nur-handy" data-ic="bibliothek">Fächer</button>
+  </nav>
+</div>
+<script src="gemeinsam.js"></script>
+<script>
+const app = document.getElementById("app");
+app.dataset.leiste = TV.param("leiste", "offen");
+app.dataset.auswahl = TV.param("auswahl", "1");
+const handy = innerWidth <= 700;
+document.querySelectorAll(".nur-handy").forEach(e => { if (!handy) e.remove(); });
+if (app.dataset.leiste === "zu") document.querySelectorAll(".sb.fachan").forEach(e => e.classList.remove("fachan"));
+document.querySelectorAll("[data-ic]").forEach(el => el.insertAdjacentHTML("afterbegin", TV.icon(el.dataset.ic)));
+let h = "", g = "";
+TV.KAT.strassen.forEach(s => {
+  if (s.gruppe !== g) { if (g) h += "</div>"; g = s.gruppe; h += `<div class="gruppe">${g}</div><div class="raster">`; }
+  h += `<button class="kachel${s.art === "kreuzung" ? " an" : ""}"><span class="bild">${TV.stueck(s.art, TV.PAL.kreide)}</span><span>${s.label}</span></button>`;
+});
+document.getElementById("liste").innerHTML = h + "</div>";
+
+function zeichnen() {
+  TV.male(document.getElementById("board"), "kreide", (W, H) => handy ? { mx: W / 2 + 22, my: H / 2 + 16, s: .64 } : { mx: W / 2 + 40, my: H / 2, s: .9 });
+  TV.platziere(document.getElementById("board"), document.getElementById("sel"), document.getElementById("aktionen"), { pad: 9, abstand: 18, zuerstOben: true, oben: 62, rand: 10 });
+}
+document.fonts.ready.then(zeichnen);
+addEventListener("resize", zeichnen);
+</script>
+</body>
+</html>

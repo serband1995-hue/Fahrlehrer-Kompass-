@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Verkehrstafel – Entwurf A: Glas-Inseln</title>
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+:root{
+  --tinte:#1d1d22; --text2:#5a5a65; --akzent:#2F6B47; --rot:#d8412f;
+  --glas:rgba(250,250,252,.84); --glas-rand:rgba(255,255,255,.75); --glas-linie:rgba(20,20,30,.08);
+  --schatten:0 10px 34px rgba(12,24,16,.18),0 1px 2px rgba(12,24,16,.10);
+  --panel-b:348px; --rand:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#59a63f}
+body{font-family:Manrope,system-ui,sans-serif;color:var(--tinte);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.ic{width:22px;height:22px;flex:0 0 auto}
+
+.board{position:fixed;inset:0}
+.tv-flaeche{position:absolute;inset:0}
+.tv-flaeche svg{display:block;width:100%;height:100%}
+
+/* Glas */
+.glas{background:var(--glas);-webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);
+  border:.5px solid var(--glas-rand);box-shadow:var(--schatten),inset 0 0 0 .5px var(--glas-linie)}
+
+/* oben links: Titel-Insel */
+.kopf{position:fixed;top:var(--rand);left:var(--rand);display:flex;align-items:center;gap:4px;height:52px;padding:4px 18px 4px 4px;border-radius:26px}
+.kopf .rund{width:44px;height:44px;border-radius:22px;display:grid;place-items:center}
+.kopf .rund:active{background:rgba(0,0,0,.06)}
+.kopf b{display:block;font-size:15px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.kopf small{display:block;font-size:12px;color:var(--text2);font-weight:600;margin-top:1px;white-space:nowrap}
+
+/* oben rechts: Bibliothek öffnen (ersetzt den orangen Punkt) */
+.oben-rechts{position:fixed;top:var(--rand);right:var(--rand);display:flex;gap:8px}
+.kapsel-knopf{height:52px;border-radius:26px;display:flex;align-items:center;gap:8px;padding:0 18px 0 14px;font-size:15px;font-weight:700}
+.kapsel-knopf.rund{width:52px;padding:0;justify-content:center}
+[data-leiste="offen"] .oben-rechts .bib{display:none}
+[data-leiste="offen"] .oben-rechts{right:calc(var(--panel-b) + var(--rand) * 2)}
+
+/* Werkzeug-Kapsel unten mittig */
+.werkzeuge{position:fixed;bottom:calc(var(--rand) + 4px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:6px;border-radius:30px}
+[data-leiste="offen"] .werkzeuge{left:calc((100% - var(--panel-b) - var(--rand)) / 2)}
+.wz{min-width:62px;padding:0 9px;height:52px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:var(--text2)}
+.wz .ic{width:21px;height:21px;color:var(--tinte)}
+.wz.an{background:var(--tinte);color:#fff}
+.wz.an .ic{color:#fff}
+.wz .punkt{position:absolute}
+.wz-stift{position:relative}
+.wz-stift i{position:absolute;top:7px;left:calc(50% + 7px);width:9px;height:9px;border-radius:50%;background:#E8451F;box-shadow:0 0 0 2px var(--glas)}
+.trenner{width:1px;height:28px;background:rgba(20,20,30,.12);margin:0 6px}
+
+/* Bibliothek: schwebendes Glas-Fach rechts */
+.fach{position:fixed;top:var(--rand);right:var(--rand);bottom:var(--rand);width:var(--panel-b);border-radius:28px;display:flex;flex-direction:column;overflow:hidden}
+[data-leiste="zu"] .fach{display:none}
+.fach-kopf{display:flex;align-items:center;justify-content:space-between;padding:16px 12px 8px 20px}
+.fach-kopf h2{font-family:"Playfair Display",Georgia,serif;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.fach-kopf .rund{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:rgba(118,118,128,.12)}
+.fach-kopf .rund .ic{width:18px;height:18px}
+.segment{margin:4px 16px 0;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(118,118,128,.14);border-radius:13px;padding:3px;gap:2px}
+.segment button{height:38px;border-radius:10px;font-size:13px;font-weight:700;color:var(--text2)}
+.segment button.an{background:#fff;color:var(--tinte);box-shadow:0 2px 8px rgba(0,0,0,.10),0 0 0 .5px rgba(0,0,0,.05)}
+.suche{margin:12px 16px 4px;height:44px;border-radius:13px;background:rgba(118,118,128,.12);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--text2);font-size:15px;font-weight:500}
+.suche .ic{width:19px;height:19px}
+.liste{flex:1;overflow:hidden;padding:4px 16px 16px;-webkit-mask-image:linear-gradient(#000 85%,transparent);mask-image:linear-gradient(#000 85%,transparent)}
+.gruppe{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);margin:14px 4px 8px}
+.raster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kachel{background:rgba(255,255,255,.72);border-radius:16px;padding:10px 6px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:104px;box-shadow:0 0 0 .5px rgba(0,0,0,.06)}
+.kachel .bild{height:52px;width:100%;display:grid;place-items:center}
+.kachel .bild img,.kachel .bild svg{max-height:50px;max-width:62px;display:block}
+.kachel span{font-size:11.5px;font-weight:600;line-height:1.25;text-align:center;color:var(--tinte)}
+.kachel.neu{box-shadow:0 0 0 2px var(--akzent)}
+
+/* Auswahl */
+.sel{position:absolute;display:none;border:2px solid #fff;border-radius:10px;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 4px 14px rgba(0,0,0,.18);pointer-events:none}
+.sel .k{position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.2)}
+.sel .k.a{left:-9px;top:-9px}.sel .k.b{right:-9px;top:-9px}.sel .k.c{left:-9px;bottom:-9px}.sel .k.d{right:-9px;bottom:-9px}
+.sel .stiel{position:absolute;left:50%;top:-26px;width:2px;height:24px;background:#fff;transform:translateX(-50%);box-shadow:0 0 0 .5px rgba(0,0,0,.18)}
+.sel .dreh{position:absolute;left:50%;top:-50px;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.3);color:var(--tinte)}
+.sel .dreh .ic{width:17px;height:17px}
+.aktionen{position:absolute;display:none;align-items:stretch;border-radius:16px;overflow:hidden;background:rgba(28,28,32,.84);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 10px 30px rgba(0,0,0,.3);color:#fff}
+.aktionen button{height:46px;padding:0 15px;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;white-space:nowrap}
+.aktionen button+button{border-left:.5px solid rgba(255,255,255,.18)}
+.aktionen .ic{width:18px;height:18px}
+.aktionen .weg{color:#ff8a7a}
+.aktionen .ok{font-weight:800}
+[data-auswahl="0"] .sel,[data-auswahl="0"] .aktionen{display:none!important}
+
+/* Handy hoch: Fach wird Blatt von unten */
+@media (max-width:700px){
+  :root{--rand:10px;--blatt-h:430px}
+  .kopf{height:48px;padding-right:14px}
+  .kopf b{font-size:14px}.kopf small{font-size:11.5px}
+  .kapsel-knopf{height:48px}
+  .kapsel-knopf.rund{width:48px}
+  [data-leiste="offen"] .oben-rechts{right:var(--rand)}
+  [data-leiste="offen"] .oben-rechts .mehr{display:none}
+  .fach{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:var(--blatt-h);border-radius:30px}
+  .fach::before{content:"";position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:rgba(0,0,0,.18)}
+  .fach-kopf{padding:18px 10px 4px 18px}
+  .fach-kopf h2{font-size:20px}
+  .raster{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .kachel{min-height:96px;padding:9px 4px 8px}
+  .kachel .bild img,.kachel .bild svg{max-height:44px;max-width:54px}
+  .kachel span{font-size:11px}
+  [data-leiste="offen"] .werkzeuge{left:50%;bottom:calc(var(--blatt-h) + 18px)}
+  .wz{min-width:0;padding:0 7px;height:50px;font-size:10.5px}
+  .aktionen button{padding:0 11px;font-size:13px;gap:5px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-leiste="offen" data-auswahl="1">
+  <main class="board" id="board">
+    <div class="tv-flaeche"></div>
+    <div class="sel" id="sel"><i class="k a"></i><i class="k b"></i><i class="k c"></i><i class="k d"></i><i class="stiel"></i><span class="dreh" data-ic="drehen"></span></div>
+    <div class="aktionen" id="aktionen">
+      <button data-ic="drehen">Drehen</button><button data-ic="duplizieren">Duplizieren</button><button class="weg" data-ic="loeschen">Löschen</button><button class="ok">Fertig</button>
+    </div>
+  </main>
+
+  <div class="kopf glas">
+    <button class="rund" aria-label="Zurück" data-ic="zurueck"></button>
+    <div><b>Vorfahrt an der Kreuzung</b><small>Tafel · gespeichert</small></div>
+  </div>
+
+  <div class="oben-rechts">
+    <button class="kapsel-knopf rund glas mehr" aria-label="Teilen" data-ic="teilen"></button>
+    <button class="kapsel-knopf glas bib" data-ic="bibliothek">Bibliothek</button>
+  </div>
+
+  <nav class="werkzeuge glas" aria-label="Werkzeuge">
+    <button class="wz an" data-ic="auswahl">Auswahl</button>
+    <button class="wz wz-stift" data-ic="stift">Stift<i></i></button>
+    <button class="wz" data-ic="radierer">Radierer</button>
+    <span class="trenner"></span>
+    <button class="wz" data-ic="rueck">Rückgängig</button>
+    <button class="wz" data-ic="vor">Wiederholen</button>
+  </nav>
+
+  <aside class="fach glas" aria-label="Bibliothek">
+    <div class="fach-kopf"><h2>Bibliothek</h2><button class="rund" aria-label="Schließen" data-ic="schliessen"></button></div>
+    <div class="segment"><button>Straßen</button><button class="an">Schilder</button><button>Fahrzeuge</button><button>Szenen</button></div>
+    <div class="suche" data-ic="suche">Schilder suchen</div>
+    <div class="liste" id="liste"></div>
+  </aside>
+</div>
+<script src="gemeinsam.js"></script>
+<script>
+const app = document.getElementById("app");
+app.dataset.leiste = TV.param("leiste", "offen");
+app.dataset.auswahl = TV.param("auswahl", "1");
+document.querySelectorAll("[data-ic]").forEach(el => el.insertAdjacentHTML("afterbegin", TV.icon(el.dataset.ic)));
+// Raster: Schilder nach Gruppen
+let h = "", g = "";
+TV.KAT.schilder.forEach(s => {
+  if (s.gruppe !== g) { if (g) h += "</div>"; g = s.gruppe; h += `<div class="gruppe">${g}</div><div class="raster">`; }
+  h += `<button class="kachel${s.z === "Z 205" ? " neu" : ""}"><span class="bild">${s.html}</span><span>${s.label}</span></button>`;
+});
+document.getElementById("liste").innerHTML = h + "</div>";
+
+function zeichnen() {
+  const handy = innerWidth <= 700, offen = app.dataset.leiste === "offen";
+  TV.male(document.getElementById("board"), "real", (W, H) => {
+    if (handy) { const frei = offen ? H - 430 - 8 : H; return { mx: W / 2 + 20, my: Math.max(150, frei / 2 + 4), s: .66 }; }
+    const fr = offen ? W - 348 - 28 : W; return { mx: fr / 2 + 20, my: H / 2 - 10, s: .92 };
+  });
+  TV.platziere(document.getElementById("board"), document.getElementById("sel"), document.getElementById("aktionen"),
+    { pad: 9, abstand: 18, rechtsFrei: (!handy && offen) ? 376 : 0, untenFrei: handy && offen ? 430 + 90 : 90, zuerstOben: true, oben: 62 });
+}
+document.fonts.ready.then(zeichnen);
+addEventListener("resize", zeichnen);
+</script>
+</body>
+</html>

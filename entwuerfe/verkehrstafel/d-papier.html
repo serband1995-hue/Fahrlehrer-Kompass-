@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Verkehrstafel – Entwurf D: Papier und Zeichenbrett</title>
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+:root{
+  --grund:#f3efe6; --papier:#fffdf8; --tinte:#24242A; --text2:#6a655c; --text3:#9a9387; --rand:#e2dccf; --rand2:#d3cbbb;
+  --blau:#2a4d8f; --akzent:#2F6B47; --rot:#a8321f;
+  --kopf-h:68px; --abst:20px; --blatt-b:372px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--grund)}
+body{font-family:Manrope,system-ui,sans-serif;color:var(--tinte);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.serif{font-family:"Source Serif 4",Georgia,serif}
+.ic{width:19px;height:19px;flex:0 0 auto}
+
+/* feine Textleiste oben */
+.kopf{position:fixed;top:0;left:0;right:0;height:var(--kopf-h);display:flex;align-items:center;padding:0 calc(var(--abst) - 8px);gap:10px}
+.zurueck{height:44px;padding:0 8px;display:flex;align-items:center;gap:2px;font-family:"Source Serif 4",Georgia,serif;font-size:17px;color:var(--text2)}
+.titel{font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-size:22px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.titel small{font-style:normal;font-family:Manrope,sans-serif;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-left:10px}
+.luft{flex:1}
+.text-leiste{display:flex;align-items:center;gap:2px}
+.tl{height:44px;padding:0 11px;display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--text2);position:relative}
+.tl.an{color:var(--tinte);font-weight:800}
+.tl.an::after{content:"";position:absolute;left:11px;right:11px;bottom:6px;height:2px;background:var(--tinte);border-radius:1px}
+.tl .tinte{width:10px;height:10px;border-radius:50%;background:var(--blau)}
+.tl.aus{color:var(--text3)}
+.punkt{width:3px;height:3px;border-radius:50%;background:var(--rand2);margin:0 4px}
+.bib-knopf{height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--rand2);display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px;background:var(--papier)}
+[data-leiste="offen"] .bib-knopf{background:var(--tinte);color:var(--papier);border-color:var(--tinte)}
+
+/* Zeichenbrett */
+.board{position:fixed;top:var(--kopf-h);left:var(--abst);right:var(--abst);bottom:var(--abst);border-radius:6px;overflow:hidden;background:var(--papier);
+  box-shadow:0 0 0 1px var(--rand),0 1px 2px rgba(60,50,30,.06),0 14px 40px rgba(60,50,30,.10)}
+[data-leiste="offen"] .board{right:calc(var(--abst) * 2 + var(--blatt-b) - 4px)}
+.tv-flaeche{position:absolute;inset:0}
+.tv-flaeche svg{display:block;width:100%;height:100%}
+.massstab{position:absolute;left:16px;bottom:14px;display:flex;align-items:flex-end;gap:8px;font-family:"Source Serif 4",Georgia,serif;font-size:13px;color:#3e3b35;background:rgba(255,253,248,.86);padding:6px 10px 6px;border-radius:4px}
+.massstab i{display:block;width:62px;height:6px;border:1.5px solid #3e3b35;border-top:0}
+
+/* Lesezeichen „Bibliothek“ am Rand (Leiste zu) */
+.lesezeichen{position:fixed;right:0;top:50%;transform:translateY(-50%);width:44px;height:150px;border-radius:10px 0 0 10px;background:var(--tinte);color:var(--papier);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;box-shadow:-4px 6px 18px rgba(40,30,10,.18)}
+.lesezeichen span{writing-mode:vertical-rl;transform:rotate(180deg);font-family:"Source Serif 4",Georgia,serif;font-size:16px;letter-spacing:.02em}
+[data-leiste="zu"] .lesezeichen{display:flex}
+
+/* Blatt: Bibliothek */
+.blatt{position:fixed;top:var(--kopf-h);right:var(--abst);bottom:var(--abst);width:var(--blatt-b);background:var(--papier);border-radius:6px;
+  box-shadow:0 0 0 1px var(--rand),0 14px 40px rgba(60,50,30,.10);display:flex;flex-direction:column;overflow:hidden}
+[data-leiste="zu"] .blatt{display:none}
+.blatt-kopf{padding:20px 22px 0;display:flex;align-items:baseline;justify-content:space-between}
+.blatt-kopf h2{font-family:"Source Serif 4",Georgia,serif;font-size:26px;font-weight:600;letter-spacing:-.01em}
+.blatt-kopf span{font-size:12.5px;color:var(--text3);font-weight:600}
+.reiter{display:flex;gap:18px;padding:10px 22px 0;border-bottom:1px solid var(--rand)}
+.reiter button{height:44px;font-family:"Source Serif 4",Georgia,serif;font-size:16.5px;color:var(--text2);position:relative}
+.reiter button.an{color:var(--tinte);font-weight:600}
+.reiter button.an::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--tinte)}
+.suche{margin:14px 22px 2px;height:44px;border-bottom:1px solid var(--rand2);display:flex;align-items:center;gap:10px;color:var(--text3);font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-size:16px}
+.liste{flex:1;overflow:hidden;padding:0 22px;-webkit-mask-image:linear-gradient(#000 86%,transparent);mask-image:linear-gradient(#000 86%,transparent)}
+.gruppe{font-size:11.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin:18px 0 6px;display:flex;align-items:center;gap:10px}
+.gruppe::after{content:"";flex:1;height:1px;background:var(--rand)}
+.raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+.eintrag{display:flex;align-items:center;gap:11px;min-height:62px;padding:8px 0;border-bottom:1px solid #efe9dd;text-align:left}
+.eintrag .bild{width:42px;height:42px;display:grid;place-items:center;flex:0 0 auto}
+.eintrag .bild img{max-width:42px;max-height:40px;display:block}
+.eintrag>span:last-child{min-width:0}
+.eintrag b{display:block;font-family:"Source Serif 4",Georgia,serif;font-weight:500;font-size:14px;hyphens:manual;line-height:1.2}
+.eintrag small{display:block;font-size:11.5px;color:var(--text3);font-weight:700;letter-spacing:.04em;margin-top:2px}
+.fuss{padding:12px 22px 16px;font-size:12.5px;color:var(--text3);border-top:1px solid var(--rand);font-family:"Source Serif 4",Georgia,serif;font-style:italic}
+
+/* Auswahl */
+.sel{position:absolute;display:none;border:1px solid var(--blau);pointer-events:none}
+.sel .k{position:absolute;width:11px;height:11px;background:var(--papier);border:1.5px solid var(--blau)}
+.sel .k.a{left:-6px;top:-6px}.sel .k.b{right:-6px;top:-6px}.sel .k.c{left:-6px;bottom:-6px}.sel .k.d{right:-6px;bottom:-6px}
+.sel .stiel{position:absolute;left:50%;top:-22px;width:1px;height:21px;background:var(--blau)}
+.sel .dreh{position:absolute;left:50%;top:-46px;transform:translateX(-50%);width:26px;height:26px;border-radius:50%;background:var(--papier);border:1.5px solid var(--blau);color:var(--blau);display:grid;place-items:center}
+.sel .dreh .ic{width:14px;height:14px}
+.aktionen{position:absolute;display:none;align-items:center;background:var(--papier);border-radius:6px;box-shadow:0 0 0 1px var(--rand2),0 10px 26px rgba(60,50,30,.16);padding:0 6px}
+.aktionen button{height:46px;padding:0 10px;font-size:14px;font-weight:600;color:var(--text2);display:flex;align-items:center;gap:6px}
+.aktionen .weg{color:var(--rot)}
+.aktionen .ok{color:var(--tinte);font-weight:800;font-family:"Source Serif 4",Georgia,serif;font-size:15.5px}
+.aktionen .st{width:1px;height:22px;background:var(--rand2);margin:0 2px}
+[data-auswahl="0"] .sel,[data-auswahl="0"] .aktionen{display:none!important}
+
+.nur-handy{display:none}
+@media (max-width:700px){
+  :root{--kopf-h:108px;--abst:10px;--blatt-h:396px}
+  .nur-handy{display:flex}.nur-ipad{display:none!important}
+  .kopf{flex-wrap:wrap;align-content:flex-start;height:auto;padding:4px 4px 0;gap:0}
+  .kopf .reihe{display:flex;align-items:center;width:100%;height:54px;gap:4px}
+  .titel{font-size:19px;flex:1}
+  .titel small{display:none}
+  .text-leiste{width:100%;height:46px;justify-content:space-between;padding:0 2px}
+  .tl{padding:0 9px;font-size:14px}
+  .tl.an::after{left:9px;right:9px}
+  .bib-knopf{padding:0 14px;font-size:14px}
+  [data-leiste="offen"] .board{right:var(--abst);bottom:calc(var(--blatt-h) + 6px)}
+  .blatt{top:auto;left:0;right:0;bottom:0;width:auto;height:var(--blatt-h);border-radius:14px 14px 0 0;box-shadow:0 0 0 1px var(--rand),0 -12px 30px rgba(60,50,30,.12)}
+  .blatt::before{content:"";position:absolute;top:7px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:var(--rand2)}
+  .blatt-kopf{padding:18px 18px 0}
+  .blatt-kopf h2{font-size:22px}
+  .reiter{padding:4px 18px 0;gap:16px}
+  .reiter button{font-size:15.5px}
+  .suche{margin:10px 18px 0}
+  .liste{padding:0 18px}
+  .fuss,.massstab{display:none}
+  .aktionen button{padding:0 8px;font-size:13.5px;gap:4px}
+  .lesezeichen{top:auto;bottom:120px;transform:none}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-leiste="offen" data-auswahl="1">
+  <header class="kopf">
+    <div class="reihe" style="display:contents">
+      <button class="zurueck" data-ic="zurueck"><span class="nur-ipad">Tafeln</span></button>
+      <div class="titel">Vorfahrt an der Kreuzung<small>Zeichenbrett</small></div>
+      <span class="luft nur-ipad"></span>
+      <nav class="text-leiste nur-ipad" aria-label="Werkzeuge">
+        <button class="tl an">Auswahl</button><button class="tl"><i class="tinte"></i>Stift</button><button class="tl">Radierer</button>
+        <span class="punkt"></span>
+        <button class="tl" data-ic="rueck">Rückgängig</button><button class="tl aus" data-ic="vor">Wiederholen</button>
+        <span class="punkt"></span>
+      </nav>
+      <button class="bib-knopf" data-ic="bibliothek">Bibliothek</button>
+    </div>
+    <nav class="text-leiste nur-handy" aria-label="Werkzeuge">
+      <button class="tl an">Auswahl</button><button class="tl"><i class="tinte"></i>Stift</button><button class="tl">Radierer</button>
+      <span class="luft"></span>
+      <button class="tl" aria-label="Rückgängig" data-ic="rueck"></button><button class="tl aus" aria-label="Wiederholen" data-ic="vor"></button>
+    </nav>
+  </header>
+
+  <main class="board" id="board">
+    <div class="tv-flaeche"></div>
+    <div class="massstab"><i></i>10 m</div>
+    <div class="sel" id="sel"><i class="k a"></i><i class="k b"></i><i class="k c"></i><i class="k d"></i><i class="stiel"></i><span class="dreh" data-ic="drehen"></span></div>
+    <div class="aktionen" id="aktionen"><button data-ic="drehen">Drehen</button><button data-ic="duplizieren">Duplizieren</button><button class="weg" data-ic="loeschen">Löschen</button><span class="st"></span><button class="ok">Fertig</button></div>
+  </main>
+
+  <button class="lesezeichen" aria-label="Bibliothek öffnen"><span>Bibliothek</span></button>
+
+  <aside class="blatt" aria-label="Bibliothek">
+    <div class="blatt-kopf"><h2>Bibliothek</h2><span>18 Schilder</span></div>
+    <nav class="reiter"><button>Straßen</button><button class="an">Schilder</button><button>Fahrzeuge</button><button>Szenen</button></nav>
+    <div class="suche" data-ic="suche">Schilder suchen …</div>
+    <div class="liste" id="liste"></div>
+    <div class="fuss">Antippen setzt das Schild neben die gewählte Straße.</div>
+  </aside>
+</div>
+<script src="gemeinsam.js"></script>
+<script>
+const app = document.getElementById("app");
+app.dataset.leiste = TV.param("leiste", "offen");
+app.dataset.auswahl = TV.param("auswahl", "1");
+const handy = innerWidth <= 700;
+if (handy) document.querySelector(".kopf .reihe").removeAttribute("style");
+document.querySelectorAll("[data-ic]").forEach(el => el.insertAdjacentHTML("afterbegin", TV.icon(el.dataset.ic)));
+let h = "", g = "";
+TV.KAT.schilder.forEach(s => {
+  if (s.gruppe !== g) { if (g) h += "</div>"; g = s.gruppe; h += `<div class="gruppe">${g}</div><div class="raster">`; }
+  h += `<button class="eintrag"><span class="bild">${s.html}</span><span><b>${s.label}</b><small>${s.z}</small></span></button>`;
+});
+document.getElementById("liste").innerHTML = h + "</div>";
+
+function zeichnen() {
+  TV.male(document.getElementById("board"), "papier", (W, H) => handy ? { mx: W / 2 + 22, my: H / 2 + 14, s: .64 } : { mx: W / 2 + 30, my: H / 2, s: .9 });
+  TV.platziere(document.getElementById("board"), document.getElementById("sel"), document.getElementById("aktionen"), { pad: 8, zuerstOben: true, oben: 58, rand: 10 });
+}
+document.fonts.ready.then(zeichnen);
+addEventListener("resize", zeichnen);
+</script>
+</body>
+</html>
