@@ -9,14 +9,16 @@
 .fl-knopf{flex:0 0 auto;display:inline-flex;align-items:center;gap:var(--a2);min-height:44px;padding:0 var(--a4);border:1px solid var(--line);border-radius:var(--r-feld);
   background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;white-space:nowrap;}
 .fl-knopf:hover{background:var(--surface-2);}
-.fl-knopf.fl-aktiv{border-color:var(--akzent-dark);}
+.fl-knopf.fl-aktiv{border-color:var(--akzent-dark);background:var(--gruen-soft);}
 .fl-symbol{flex:0 0 auto;}
+.fl-umbruch{display:none;}
 .fl-zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 var(--a1);border-radius:var(--r-marke);background:var(--akzent);color:#fff;font-size:var(--s-klein);font-weight:700;}
 .fl-marken{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--a2);flex:0 1 auto;min-width:0;margin:0;padding:0;list-style:none;overflow:hidden;}
 .fl-marke{flex:0 0 auto;display:inline-flex;align-items:center;gap:var(--a1);min-height:32px;padding:0 var(--a1) 0 var(--a3);border-radius:var(--r-marke);
   background:var(--surface-2);color:var(--txt);font-size:var(--s-klein);font-weight:600;white-space:nowrap;}
 .fl-marke.fl-fest{padding-right:var(--a3);}
-.fl-weg{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--r-marke);background:transparent;color:var(--muted);font:inherit;font-size:var(--s-klein);cursor:pointer;}
+.fl-weg{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--r-marke);background:transparent;color:var(--muted);font:inherit;font-size:var(--s-klein);cursor:pointer;}
+.fl-weg::after{content:"";position:absolute;inset:-8px;} /* Tippfläche 44 px, sichtbar bleibt es klein */
 .fl-weg:hover{background:var(--line-soft);color:var(--txt);}
 .fl-mehr-li{flex:0 0 auto;display:flex;}
 .fl-mehr{min-height:32px;min-width:44px;padding:0 var(--a3);border:1px solid var(--line-soft);border-radius:var(--r-marke);background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-klein);font-weight:700;cursor:pointer;}
@@ -73,7 +75,11 @@
   .fl-inhalt{padding:var(--a1) var(--a4) var(--a3);}
   .fl-fuss{padding-left:var(--a4);padding-right:var(--a4);}
   .fl-liste{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));}
-  .fl-knopf{padding:0 var(--a2);gap:var(--a1);}
-  .fl-vorne input{padding:0 var(--a2);}
+  /* Handy: die Suche steht über der Filterzeile; Filter, Marken und Zurücksetzen bleiben zusammen in einer Zeile */
+  /* Handy: oben Suche + „Filter“, darunter in EINER Zeile die Marken, „+n“ und „Zurücksetzen“ */
+  .fl-zeile{flex-wrap:wrap;row-gap:var(--a2);}
+  .fl-vorne{flex:1 1 0;max-width:none;}
+  .fl-knopf{padding:0 var(--a3);}
+  .fl-umbruch{display:block;flex:0 0 100%;height:0;}
 }
 @media print{ .fl-blatt{display:none !important;} }

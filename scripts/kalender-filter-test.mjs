@@ -58,9 +58,12 @@ const kopfHoehe = (page) => page.evaluate(() => { const v = document.querySelect
 const zeileEinzeilig = (page) => page.evaluate(() => {
   const z = document.querySelector("[data-fl-zeile]"); if (!z) return "keine Filterzeile";
   const r = z.getBoundingClientRect();
-  const teile = [...z.querySelectorAll(".fl-vorne,.fl-knopf,.fl-marke,.fl-mehr-li,.fl-reset")].filter((e) => e.offsetParent !== null);
+  // Handy (≤ 600 px): die Suche steht darüber, Filter/Marken/Zurücksetzen bilden die eine Zeile
+  const handy = innerWidth <= 600;
+  const teile = [...z.querySelectorAll(handy ? ".fl-marke,.fl-mehr-li,.fl-reset" : ".fl-vorne,.fl-knopf,.fl-marke,.fl-mehr-li,.fl-reset")].filter((e) => e.offsetParent !== null);
+  if (handy) { const a = z.querySelector(".fl-vorne").getBoundingClientRect(), k = z.querySelector(".fl-knopf").getBoundingClientRect(); if (Math.abs((a.top + a.height / 2) - (k.top + k.height / 2)) > 2) return "Handy: Suche und Filter nicht nebeneinander"; }
   const mitten = teile.map((e) => { const b = e.getBoundingClientRect(); return Math.round(b.top + b.height / 2); });
-  if (r.height > 52) return "Zeile " + Math.round(r.height) + " px hoch";
+  if (r.height > (handy ? 104 : 52)) return "Zeile " + Math.round(r.height) + " px hoch";
   if (mitten.some((m) => Math.abs(m - mitten[0]) > 2)) return "Teile auf verschiedenen Höhen " + mitten.join(",");
   const raus = teile.filter((e) => { const b = e.getBoundingClientRect(); return b.right > r.right + 1 || b.left < r.left - 1; });
   if (raus.length) return "ragt heraus: " + raus.map((e) => e.className).join(",");
@@ -104,7 +107,7 @@ for (const dunkel of [false, true]) for (const [name, b, h, grenze] of GROESSEN)
   }
   await page.evaluate(() => setzeFilter("kalender", { ansicht: "" })); await warte(page, 250);
   const marken = await page.evaluate(() => ({ alle: document.querySelectorAll(".fl-marke").length, sicht: [...document.querySelectorAll(".fl-marke")].filter((e) => e.offsetParent).length, mehr: (document.querySelector(".fl-mehr-li:not([hidden]) .fl-mehr") || {}).textContent || "" }));
-  pruefe(marken.alle === 3 && (marken.sicht === 3 || (marken.sicht === 0 && !marken.mehr) || marken.mehr === "+" + (3 - marken.sicht)), `K2 ${N}: 3 Marken, ${marken.sicht} sichtbar${marken.mehr ? ", Rest als " + marken.mehr : ""}`);
+  pruefe(marken.alle === 3 && (marken.sicht === 3 || marken.mehr === "+" + (3 - marken.sicht)) && (b > 600 || marken.sicht >= 1), `K2 ${N}: 3 Marken, ${marken.sicht} sichtbar${marken.mehr ? ", Rest als " + marken.mehr : ""}`);
   const knopf = await page.evaluate(() => { const k = document.querySelector("#kFilterKnopf"); return k && k.getAttribute("aria-label"); });
   pruefe(knopf === "Filter, 3 aktiv", `K2 ${N}: Knopf nennt die Zahl („${knopf}“)`);
   if (FOTOS && /PC$|360 hoch|Tablet quer/.test(name)) await page.screenshot({ path: join(FOTOS, `nachher-${name.replace(/\s+/g, "-").toLowerCase()}${dunkel ? "-dunkel" : ""}-zu.png`) });
@@ -143,6 +146,14 @@ for (const dunkel of [false, true]) for (const [name, b, h, grenze] of GROESSEN)
   await blattAuf(page);
   await page.mouse.click(200, 450); await warte(page, 500);
   pruefe(!(await blattOffen(page)), "K3 Tippen auf den Hintergrund schließt");
+  // Doppel-Tipp auf „Filter“: der zweite Tipp schließt das Blatt nicht gleich wieder
+  await page.dblclick("#kFilterKnopf"); await warte(page, 500);
+  pruefe(await blattOffen(page), "K3 Doppel-Tipp auf „Filter“: Blatt bleibt offen");
+  // Ziehen aus dem Blatt nach draußen schließt nicht
+  const bl = await page.evaluate(() => { const r = document.querySelector(".fl-blatt .fl-kopf h2").getBoundingClientRect(); return { x: r.left + 10, y: r.top + 10 }; });
+  await page.mouse.move(bl.x, bl.y); await page.mouse.down(); await page.mouse.move(200, 450, { steps: 4 }); await page.mouse.up(); await warte(page, 400);
+  pruefe(await blattOffen(page), "K3 Ziehen aus dem Blatt nach draußen schließt nicht");
+  await page.keyboard.press("Escape"); await warte(page, 500);
   // ✕
   await blattAuf(page);
   await page.click(".fl-blatt .fl-x"); await warte(page, 500);

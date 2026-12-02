@@ -31,6 +31,7 @@
     return `<div class="fl-zeile filterzeile" data-fl-zeile>
       ${o.vorne ? `<div class="fl-vorne">${o.vorne}</div>` : ""}
       <button type="button" class="fl-knopf${n ? " fl-aktiv" : ""}" id="${esc(o.knopfId || "flKnopf")}" aria-haspopup="dialog" aria-expanded="${offen}" aria-label="Filter${n ? ", " + n + " aktiv" : ""}">${TRICHTER}<span>Filter</span>${n ? `<span class="fl-zahl" aria-hidden="true">${n}</span>` : ""}</button>
+      ${marken.length ? '<span class="fl-umbruch" aria-hidden="true"></span>' : ""}
       ${marken.length ? `<ul class="fl-marken" aria-label="Aktive Filter">${marken.map((m) => `<li class="fl-marke${m.wegbar === false ? " fl-fest" : ""}"><span class="fl-marke-text">${esc(m.text)}</span>${m.wegbar === false ? "" : `<button type="button" class="fl-weg" data-fl-weg="${esc(m.id)}" aria-label="${esc(m.text)}: Filter entfernen">✕</button>`}</li>`).join("")}</ul><span class="fl-mehr-li" hidden><button type="button" class="fl-mehr" data-fl-mehr>+0</button></span>` : ""}
       ${o.zuruecksetzen ? `<button type="button" class="fl-reset" data-fl-reset>Zurücksetzen</button>` : ""}
     </div>`;
@@ -58,22 +59,36 @@
     const reset = z.querySelector(".fl-reset");
     const marken = liste ? [...liste.querySelectorAll(".fl-marke")] : [];
     const mehrLi = z.querySelector(".fl-mehr-li"), mehr = mehrLi && mehrLi.querySelector(".fl-mehr");
-    const passt = () => z.scrollWidth <= z.clientWidth + 1 && (!liste || liste.scrollWidth <= liste.clientWidth + 1);
+    // gemessen an den Kästen selbst (die vergrößerte Tippfläche des ✕ ragt absichtlich über die Marke hinaus)
+    const passt = () => {
+      if (z.scrollWidth > z.clientWidth + 1) return false;
+      // nichts darf in eine weitere Zeile rutschen (am Handy gilt das für die Zeile unter der Suche)
+      const um = z.querySelector(".fl-umbruch"), umAn = um && um.offsetParent !== null;
+      const kinder = [...z.children].filter((x) => x.offsetParent !== null && !x.classList.contains("fl-umbruch"));
+      const zeile = umAn ? kinder.filter((x) => x.compareDocumentPosition(um) & Node.DOCUMENT_POSITION_PRECEDING) : kinder;
+      const mitte = (x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; };
+      if (zeile.length && zeile.some((x) => Math.abs(mitte(x) - mitte(zeile[0])) > 2)) return false;
+      if (!liste || liste.hidden) return true;
+      const rechts = liste.getBoundingClientRect().right + 1;
+      return marken.every((m) => m.hidden || m.getBoundingClientRect().right <= rechts);
+    };
     const setze = (n) => {
       marken.forEach((x, i) => { x.hidden = i >= n; });
       if (liste) liste.hidden = n <= 0; // leere Liste nimmt sonst einen Abstand weg
       if (mehrLi) {
         const rest = marken.length - n;
-        mehrLi.hidden = rest <= 0 || n <= 0; // passt gar keine Marke: die Zahl am Knopf „Filter“ sagt schon alles
+        mehrLi.hidden = rest <= 0;
         mehr.textContent = "+" + rest;
         mehr.setAttribute("aria-label", rest === 1 ? "1 weiterer Filter, Filter öffnen" : rest + " weitere Filter, Filter öffnen");
       }
     };
-    if (reset) reset.hidden = false;
-    setze(marken.length);
-    if (passt()) return;
-    for (let n = marken.length - 1; n >= 0; n--) { setze(n); if (passt()) return; }
-    if (reset) { reset.hidden = true; for (let n = marken.length; n >= 0; n--) { setze(n); if (passt()) return; } }
+    // Vorrang: möglichst viele Marken mit „Zurücksetzen“; dann lieber eine Marke ohne „Zurücksetzen“ (das gibt es auch im Blatt);
+    // zuletzt nur „+n“
+    const versuche = (mitReset, ab) => { if (reset) reset.hidden = !mitReset; for (let n = marken.length; n >= ab; n--) { setze(n); if (passt()) return true; } return false; };
+    if (versuche(true, Math.min(1, marken.length))) return;
+    if (reset && versuche(false, Math.min(1, marken.length))) return;
+    if (versuche(true, 0)) return;
+    if (reset) versuche(false, 0);
   }
 
   /* ---------- 2. Blatt ---------- */
@@ -134,7 +149,7 @@
       <footer class="fl-fuss"><button type="button" class="fl-fuss-reset" data-fl-blatt-reset>Zurücksetzen</button><button type="button" class="fl-fertig" data-fl-zu>Fertig</button></footer>
     </div>`;
     D.body.appendChild(dlg);
-    const b = blatt = { nr, dlg, opts, abschnitte: [], gepusht: false, zu: false };
+    const b = blatt = { nr, dlg, opts, abschnitte: [], gepusht: false, zu: false, seit: Date.now(), druckDraussen: false };
     inhaltZeichnen(b);
     dlg.addEventListener("change", (e) => { const sec = e.target.closest && e.target.closest(".fl-abschnitt"); if (sec && e.target.matches(".fl-liste input")) melden(b, sec); });
     dlg.addEventListener("input", (e) => {
@@ -147,6 +162,8 @@
     dlg.addEventListener("click", (e) => {
       const t = e.target;
       if (t === dlg) { // Tipp auf den unscharfen Hintergrund (::backdrop gehört zum Dialog)
+        // nicht beim zweiten Tipp eines Doppel-Tipps auf „Filter“ und nicht, wenn man im Blatt angefangen hat (Ziehen nach draußen)
+        if (Date.now() - b.seit < 400 || !b.druckDraussen) return;
         const r = dlg.getBoundingClientRect();
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) schliessen("hintergrund");
         return;
@@ -161,6 +178,7 @@
         if (geaendert) melden(b, sec);
       }
     });
+    dlg.addEventListener("pointerdown", (e) => { b.druckDraussen = e.target === dlg; });
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); schliessen("esc"); });
     dlg.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); schliessen("esc"); return; }
