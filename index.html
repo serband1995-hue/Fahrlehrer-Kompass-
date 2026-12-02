@@ -1809,7 +1809,9 @@ body:not(.light) .fs-buero-link .fbl-ic,body:not(.light) .fs-buero-link .fbl-pfe
 .ma-zeit{flex:none;font-weight:800;font-size:13.5px;min-width:88px;color:var(--txt);}
 .ma-was{display:flex;flex-direction:column;min-width:0;font-size:13px;color:var(--muted);line-height:1.4;}
 .ma-was b{color:var(--txt);font-size:14px;overflow-wrap:anywhere;}
-.ma-hinweis{color:#b5651d;font-weight:700;font-size:12.5px;}
+.ma-hinweis{color:var(--txt);font-weight:800;font-size:12.5px;}
+.ma-hinweis::before{content:"⚠ ";}
+@media (max-height:500px){ #sheet:has(.ma-liste),#sheet:has(.ma-folgen){max-height:96vh !important;} #sheet:has(.ma-liste) .sheet-h{margin-bottom:8px !important;font-size:18px !important;} .ma-hilfe{display:none;} .ma-schnell{flex-wrap:nowrap;overflow-x:auto;margin-bottom:4px;} .ma-chip{flex:none;} .ma-tag{margin:4px 0 0;} .ma-fuss{padding-top:6px;} .ma-fuss .ma-los,.ma-fuss.zwei .es-act{min-height:44px;} }
 .ma-mehr{width:100%;margin:12px 0 0;min-height:48px;}
 .ma-warn{margin:12px 0 0;font-style:normal;}
 .ma-leer{padding:14px 0;}
@@ -15029,7 +15031,7 @@ function _maZeichnen(neu){
       ${x.gesperrt?`<span class="ma-hinweis">Unterschrieben – bitte einzeln stornieren</span>`:""}${x.pruefung?`<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>`:""}</span>
     </label>`;
   const html=`<div class="sheet-h">Mehrere Termine absagen</div>
-    <p class="muted-p" style="margin:-6px 0 10px;">Hake an, was ausfallen soll. Gezeigt wird, was dein Kalender gerade zeigt (Filter gilt), ab jetzt.</p>
+    <p class="muted-p ma-hilfe" style="margin:-6px 0 10px;">Hake an, was ausfallen soll. Gezeigt wird, was dein Kalender gerade zeigt (Filter gilt), ab jetzt.</p>
     <div class="ma-schnell" role="group" aria-label="Schnellwahl">
       <button type="button" class="ma-chip" data-maschnell="tag">Ganzer Tag ${esc(_maTagText(m.ref))}</button>
       ${restAb?`<button type="button" class="ma-chip" data-maschnell="rest">Rest des Tages ab ${esc(restAb)}</button>`:""}
@@ -15080,14 +15082,14 @@ function _maBestaetigen(){
   const online=wahl.filter(x=>x.online).length, rest=n-online, pr=wahl.filter(x=>x.pruefung).length, sf=wahl.some(x=>x.sonder);
   const sek=Math.round(_undoMs()/1000);
   const folgen=[
-    `Sie verschwinden aus dem Kalender und zählen nicht mehr (kein Verdienst, keine UE).`,
-    online?`${online===1?"1 Termin ist":online+" Termine sind"} online gebucht: ${online===1?"dieser Schüler bekommt":"diese Schüler bekommen"} eine Absage-E-Mail, sobald das Rückgängig vorbei ist. Kommt der Termin aus LeadConnector oder dem Google-Kalender, gibt es nur einen Hinweis – dort bitte selbst absagen.`:"",
-    rest?`${online?"Die anderen Schüler":(n===1?"Der Schüler":"Die Schüler")} bekommen keine Nachricht von der App. Bitte sag ${n===1&&!online?"ihm":"ihnen"} selbst Bescheid.`:"",
+    `Die Termine fallen aus und zählen nicht mehr (kein Verdienst, keine UE).`,
+    online?`${online===1?"1 Schüler hat":online+" Schüler haben"} online gebucht und ${online===1?"bekommt":"bekommen"} nach dem Rückgängig eine Absage-E-Mail.`:"",
+    rest?`${online?"Die anderen Schüler bekommen":(n===1?"Der Schüler bekommt":"Die Schüler bekommen")} keine Nachricht. Bitte selbst Bescheid sagen.`:"",
     sf?`Sonderfahrt-Kästchen im Ausbildungsplan werden wieder frei.`:"",
     pr?`Darunter ${pr===1?"1 Prüfung":pr+" Prüfungen"}.`:"",
     _fsAgg?`Die Fahrlehrer sehen das nach dem nächsten Abgleich in ihrer App.`:"",
-    navigator.onLine===false?`Du bist gerade offline. Die Termine verschwinden hier sofort und werden beim nächsten Abgleich übertragen.${online?" Absage-E-Mails brauchen Internet – bitte die online gebuchten Schüler zur Sicherheit selbst informieren.":""}`:"",
-    `Du kannst alles ${sek} Sekunden lang mit „Rückgängig“ zurückholen.`
+    navigator.onLine===false?`Du bist gerade offline. Die Absage wird beim nächsten Abgleich übertragen.${online?" Die E-Mail braucht Internet – sag den online gebuchten Schülern zur Sicherheit selbst Bescheid.":""}`:"",
+    `${sek} Sekunden lang kannst du alles mit „Rückgängig“ zurückholen.`
   ].filter(Boolean);
   openSheet(`<div class="sheet-h">${n===1?"1 Termin":n+" Termine"} ${esc(_maTageText(wahl))} absagen?</div>
     <ul class="ma-folgen">${folgen.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>

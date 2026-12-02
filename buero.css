@@ -1380,7 +1380,8 @@ body.kiosk .zur-app{display:none !important;}
 .ma-was b{color:var(--txt);font-size:var(--s-text);overflow-wrap:anywhere;}
 .ma-hinweis{color:var(--pill-rot);font-weight:600;font-size:var(--s-klein);}
 .ma-mehr{margin-top:12px;min-height:44px;}
-.ma-dialog footer .gefahr-haupt:not(:disabled){background:var(--rot);border-color:var(--rot);color:#fff;}
+.ma-dialog footer .gefahr-haupt:not(:disabled){background:#b3261e;border-color:#b3261e;color:#fff;} /* hell und dunkel ≥ 4,5:1 */
+.ma-folgen{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:8px;line-height:1.5;}
 .ma-dialog footer .gefahr-haupt:disabled{background:var(--line);border-color:var(--line);color:var(--muted);}
 .ma-einstieg{margin:4px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .ma-einstieg .knopf{min-height:44px;}

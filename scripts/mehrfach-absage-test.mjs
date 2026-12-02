@@ -21,7 +21,7 @@
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
@@ -122,7 +122,7 @@ async function starteApp(prof, tabellen, { breite = 360, hoehe = 780, dunkel = f
   await page.evaluate(() => { for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) { e.classList.add("hidden"); e.style.display = "none"; } } document.getElementById("bueroNotizPopup")?.remove(); });
   return { ctx, page, js };
 }
-const BILDER = process.env.MA_BILDER ? join(ROOT, process.env.MA_BILDER) : null;
+const BILDER = process.env.MA_BILDER ? resolve(ROOT, process.env.MA_BILDER) : null; // relativ zum Repo oder absolut
 if (BILDER) await mkdir(BILDER, { recursive: true });
 const bild = async (page, name) => { if (BILDER) await page.screenshot({ path: join(BILDER, name + ".png") }); };
 const ausbildungJS = () => { ensureAusbildungsplaene(); const c = DB.ausbildungsplaene.find((x) => x.standard) || DB.ausbildungsplaene[0];
@@ -212,9 +212,9 @@ await pruefe("A3", "Bestätigung: „2 Termine am <Tag> absagen?“ mit Folgen (
   if (t !== `2 Termine am ${tag} absagen?`) f.push("Titel: " + t);
   const li = await p.evaluate(() => [...document.querySelectorAll(".ma-folgen li")].map((x) => x.textContent).join(" | "));
   if (!/kein Verdienst, keine UE/.test(li)) f.push("Folge Verdienst/UE fehlt");
-  if (!/1 Termin ist online gebucht: dieser Schüler bekommt eine Absage-E-Mail, sobald das Rückgängig vorbei ist/.test(li)) f.push("Folge online fehlt: " + li);
+  if (!/1 Schüler hat online gebucht und bekommt nach dem Rückgängig eine Absage-E-Mail/.test(li)) f.push("Folge online fehlt: " + li);
   if (!/Die anderen Schüler bekommen keine Nachricht/.test(li)) f.push("Folge „keine Nachricht“ fehlt");
-  if (!/6 Sekunden lang mit „Rückgängig“/.test(li)) f.push("Rückgängig-Zeit fehlt");
+  if (!/6 Sekunden lang kannst du alles mit „Rückgängig“/.test(li)) f.push("Rückgängig-Zeit fehlt");
   if ((await p.textContent("#maJa")).trim() !== "2 Termine absagen") f.push("Knopf: " + (await p.textContent("#maJa")));
   await bild(p, "app-4-bestaetigung");
   // „Zurück“ führt zur Auswahl mit derselben Wahl
@@ -380,7 +380,7 @@ await pruefe("B1", "„⋯“ (≥ 44 px) → Menü → Auswahl; „Ganzer Tag�
   const tag = await q.evaluate((t) => maTagText(t), BMORGEN);
   if (titel !== `${soll.length} Termine am ${tag} absagen?`) f.push("Bestätigung: " + titel);
   const text = await oben().locator(".dialog-inhalt").textContent();
-  if (!/kein Lohn, keine UE/.test(text) || !/Rückgängig/.test(text) || !/keine Nachricht vom Kompass/.test(text)) f.push("Folgen unvollständig: " + text.slice(0, 160));
+  if (!/kein Verdienst, keine UE/.test(text) || !/Rückgängig/.test(text) || !/keine Nachricht\. Bitte selbst Bescheid sagen/.test(text) || !/Papierkorb/.test(text)) f.push("Folgen unvollständig: " + text.slice(0, 160));
   await bild(q, "buero-4-bestaetigung");
   await oben().locator("footer button[value=ok]").click(); await warte(q, 600);
   const nach = JSON.parse(await zeilen());

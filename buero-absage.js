@@ -116,7 +116,8 @@ function maOeffnen(herkunftId) {
   zeichneListe();
   return dlg;
 }
-// Bestätigung mit allen Folgen in einfachen Worten (genau die der Einzel-Absage im Termin-Fenster)
+// Bestätigung mit allen Folgen in einfachen Worten (genau die der Einzel-Absage im Termin-Fenster), gleiche Worte wie in der App.
+// Absagen ist der rote Hauptknopf, „Zurück“ führt zur Auswahl (wie in der App).
 function maBestaetigen(wahl) {
   const n = wahl.length;
   const online = wahl.filter((t) => (t.payload || {}).onlineBookingId).length, rest = n - online;
@@ -124,13 +125,21 @@ function maBestaetigen(wahl) {
   const nurBuero = wahl.every((t) => typeof nurBueroArt === "function" && nurBueroArt(t.art));
   const sek = Math.round(undoMs() / 1000);
   const folgen = [
-    nurBuero ? "Sie verschwinden aus dem Büro-Kalender und liegen danach im Papierkorb." : "Sie verschwinden aus dem Kalender und aus der App des Fahrlehrers (innerhalb einer Minute). Sie zählen nicht mehr (kein Lohn, keine UE) und liegen danach im Papierkorb.",
-    online ? `${online === 1 ? "1 Termin ist" : online + " Termine sind"} online gebucht: ${online === 1 ? "dieser Schüler bekommt" : "diese Schüler bekommen"} eine Absage-E-Mail, sobald das Rückgängig vorbei ist.` : "",
-    rest ? `${online ? "Die anderen Schüler bekommen" : (n === 1 ? "Der Schüler bekommt" : "Die Schüler bekommen")} keine Nachricht vom Kompass. Bitte selbst Bescheid geben.` : "",
+    nurBuero ? "Die Termine fallen aus. Sie liegen danach im Papierkorb." : "Die Termine fallen aus und zählen nicht mehr (kein Verdienst, keine UE). Der Fahrlehrer sieht das in seiner App innerhalb einer Minute. Sie liegen danach im Papierkorb.",
+    online ? `${online === 1 ? "1 Schüler hat" : online + " Schüler haben"} online gebucht und ${online === 1 ? "bekommt" : "bekommen"} nach dem Rückgängig eine Absage-E-Mail.` : "",
+    rest ? `${online ? "Die anderen Schüler bekommen" : (n === 1 ? "Der Schüler bekommt" : "Die Schüler bekommen")} keine Nachricht. Bitte selbst Bescheid sagen.` : "",
     pr ? `Darunter ${pr === 1 ? "1 Prüfung" : pr + " Prüfungen"}.` : "",
-    `Du kannst alles ${sek} Sekunden lang mit „Rückgängig“ zurückholen.`,
-  ].filter(Boolean).map((t) => "• " + t).join("\n");
-  return bestaetige(`${n === 1 ? "1 Termin" : n + " Termine"} ${maTageText(wahl)} absagen?`, folgen, n === 1 ? "1 Termin absagen" : n + " Termine absagen", "Zurück", true);
+    `${sek} Sekunden lang kannst du alles mit „Rückgängig“ zurückholen.`,
+  ].filter(Boolean);
+  return new Promise((ok) => {
+    let ja = false;
+    const knopf = n === 1 ? "1 Termin absagen" : n + " Termine absagen";
+    const dlg = oeffneDialog(`${n === 1 ? "1 Termin" : n + " Termine"} ${maTageText(wahl)} absagen?`, `<ul class="ma-folgen">${folgen.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`,
+      () => { ja = true; }, knopf, { abbrechenText: "Zurück" });
+    dlg.classList.add("ma-dialog");
+    dlg.querySelector("footer button[value=ok]").classList.add("gefahr-haupt");
+    dlg.addEventListener("close", () => ok(ja));
+  });
 }
 // Ausführen über sageTermineAb (wie das Häkchen „Termin absagen“). Ergebnis: { ab, nicht } oder null (läuft schon / nichts gesendet)
 async function maAusfuehren(wahl) {
