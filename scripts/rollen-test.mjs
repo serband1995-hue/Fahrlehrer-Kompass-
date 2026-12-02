@@ -388,7 +388,8 @@ for (const R of ROLLEN) {
     const w43 = await page.evaluate(async () => {
       const f = []; try { closeSheet(); } catch (e) {}
       const morgen = addDays(todayISO(), 1);
-      if (!_fsAgg) { DB.lessons.push({ id: "w43-r", sid: null, name: "", date: morgen, von: "10:00", bis: "11:30", art: "fahrstunde", status: "geplant", note: "", fc: null }); save(); }
+      // zwei Termine: einer wird abgesagt, einer bleibt (ein ganz leerer Kalender wird absichtlich nicht abgesagt, siehe W43 „Das geht so nicht“)
+      if (!_fsAgg) { ["w43-r", "w43-bleibt"].forEach((id, i) => DB.lessons.push({ id, sid: null, name: "", date: morgen, von: i ? "14:00" : "10:00", bis: i ? "15:30" : "11:30", art: "fahrstunde", status: "geplant", note: "", fc: null })); save(); }
       routeKalender("tag", morgen); await new Promise((k) => setTimeout(k, 400));
       const k = document.getElementById("calMehr"); const r = k && k.getBoundingClientRect();
       if (!k || !r.height) return ["kein „⋯“ im Kalender-Kopf"];
@@ -402,7 +403,9 @@ for (const R of ROLLEN) {
       if (!_fsAgg) {
         const c = document.querySelector('[data-maid="w43-r"]'); if (!c) f.push("eigener künftiger Termin nicht angeboten");
         else { c.click(); document.getElementById("maWeiter").click(); await new Promise((x) => setTimeout(x, 700)); document.getElementById("maJa").click(); await new Promise((x) => setTimeout(x, 300));
-          if ((DB.lessons || []).some((l) => l.id === "w43-r")) f.push("Termin nach dem Absagen noch da"); }
+          if ((DB.lessons || []).some((l) => l.id === "w43-r")) f.push("Termin nach dem Absagen noch da");
+          if (!(DB.lessons || []).some((l) => l.id === "w43-bleibt")) f.push("nicht gewählter Termin weg");
+          DB.lessons = DB.lessons.filter((l) => l.id !== "w43-bleibt"); save(); }
       }
       try { closeSheet(); } catch (e) {}
       return f;
