@@ -3450,7 +3450,11 @@ function terminDialog(id, vorgabe) {
   tdlg.querySelector("select[name=schueler_id]").addEventListener("change", zahlNeu);
   zahlNeu();
   const mit = tdlg.querySelector("[data-mamit]"); // W43: Mehrfach-Absage, dieser Termin ist schon angehakt
-  if (mit) mit.addEventListener("click", () => { tdlg.close(); maOeffnen(t.id); });
+  if (mit) mit.addEventListener("click", async () => {
+    // Bedienung W43: nicht gespeicherte Änderungen nicht stumm verwerfen
+    if (tdlg.dataset.geaendert && !(await bestaetige("Änderungen verwerfen?", "Die Änderungen an diesem Termin sind noch nicht gespeichert.", "Verwerfen", "Zurück", true))) return;
+    tdlg.close(); maOeffnen(t.id);
+  });
   const druck = tdlg.querySelector("[data-anwdruck]");
   if (druck) druck.addEventListener("click", () => druckeAnwesenheit(druck.dataset.anwdruck, (t.payload || {}).lektion, t));
 }

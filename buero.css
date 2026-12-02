@@ -1385,3 +1385,4 @@ body.kiosk .zur-app{display:none !important;}
 .ma-dialog footer .gefahr-haupt:disabled{background:var(--line);border-color:var(--line);color:var(--muted);}
 .ma-einstieg{margin:4px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .ma-einstieg .knopf{min-height:44px;}
+@media (max-height:500px){ .ma-dialog .dialog-inhalt > p.leise:first-child{display:none;} .ma-dialog .ma-filter{margin:0 0 6px;} .ma-schnell{flex-wrap:nowrap;overflow-x:auto;} .ma-schnell .knopf{flex:none;} }

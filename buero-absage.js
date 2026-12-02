@@ -27,7 +27,7 @@ function maAbsagbar(t) {
 function maGesperrt(t) { return typeof nwIstNachweis === "function" && NW_FAHRT_ARTEN.includes(t.art || "fahrstunde") && nwIstNachweis(t); }
 function maKandidaten(z) {
   return S.termine.filter((t) => t.datum >= z.von && t.datum <= z.bis && maAbsagbar(t) && kArtSichtbar(t)
-      && (!z.lehrer || t.fahrlehrer_id === z.lehrer)
+      && (z.lehrer ? t.fahrlehrer_id === z.lehrer : (!z.lehrerMenge || z.lehrerMenge.includes(t.fahrlehrer_id)))
       && (!z.auto || (KR.fahrzeugNorm ? KR.fahrzeugNorm(t.fahrzeug) === KR.fahrzeugNorm(z.auto) : String(t.fahrzeug || "").trim().toLowerCase() === z.auto.trim().toLowerCase())))
     .sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")) || lehrerName(a.fahrlehrer_id).localeCompare(lehrerName(b.fahrlehrer_id)));
 }
@@ -39,13 +39,13 @@ function maOeffnen(herkunftId) {
   const wl = typeof kParam === "function" ? kParam("wl") : fristenParam("wl");
   const gew = kGewaehlteLehrer();
   const lehrerVorgabe = h ? (h.fahrlehrer_id || "") : (kAnsicht() === "woche" ? (wl || "") : (gew.length === 1 ? gew[0] : ""));
-  const z = { ref, ab: h ? (h.von || "") : "", von: maMontag(ref), bis: KR.addDaysISO(maMontag(ref), 6), lehrer: lehrerVorgabe, auto: "", sel: new Set(), liste: [] };
+  const z = { ref, ab: h ? (h.von || "") : "", von: maMontag(ref), bis: KR.addDaysISO(maMontag(ref), (KR.parseISO(ref).getDay() + 6) % 7 >= 5 ? 13 : 6), lehrer: lehrerVorgabe, lehrerMenge: !h && kAnsicht() !== "woche" && gew.length > 1 ? gew : null, auto: "", sel: new Set(), liste: [] };
   if (h && maAbsagbar(h) && !maGesperrt(h)) z.sel.add(h.id);
   const lehrer = S.lehrer.filter((l) => l.aktiv !== false || (h && l.id === h.fahrlehrer_id));
   const autos = S.fahrzeuge.filter((f) => f.aktiv !== false).map((f) => kAutoName(f)).filter(Boolean);
   const body = `<p class="leise">Hake an, was ausfallen soll. Gezeigt wird, was der Kalender zeigt (Terminarten- und Auto-Filter gelten), ab jetzt.</p>
     <div class="formular ma-filter">
-      <label>Fahrlehrer<select data-mafl data-entwurf><option value="">Alle Fahrlehrer</option>${lehrer.map((l) => `<option value="${esc(l.id)}"${l.id === z.lehrer ? " selected" : ""}>${esc(l.name || l.email)}</option>`).join("")}</select></label>
+      <label>Fahrlehrer<select data-mafl data-entwurf><option value="">${z.lehrerMenge ? "Die im Kalender gewählten (" + z.lehrerMenge.length + ")" : "Alle Fahrlehrer"}</option>${lehrer.map((l) => `<option value="${esc(l.id)}"${l.id === z.lehrer ? " selected" : ""}>${esc(l.name || l.email)}</option>`).join("")}</select></label>
       <label>Auto<select data-maauto data-entwurf><option value="">Alle Autos</option>${autos.map((a) => `<option>${esc(a)}</option>`).join("")}</select></label>
     </div>
     <div class="ma-schnell" role="group" aria-label="Schnellwahl"></div>
@@ -64,7 +64,7 @@ function maOeffnen(herkunftId) {
   const zeichneListe = () => {
     z.liste = maKandidaten(z);
     for (const id of [...z.sel]) if (!z.liste.some((t) => t.id === id && !maGesperrt(t))) z.sel.delete(id);
-    const restAb = z.ab || (z.ref === KR.todayISO() ? maJetzt() : "");
+    const restAb = z.ab; // ohne Ausgangstermin wäre „Rest des Tages“ = „Ganzer Tag“
     dlg.querySelector(".ma-schnell").innerHTML = `<button type="button" class="knopf klein" data-maschnell="tag">Ganzer Tag ${esc(maTagText(z.ref))}</button>`
       + (restAb ? `<button type="button" class="knopf klein" data-maschnell="rest">Rest des Tages ab ${esc(restAb)}</button>` : "")
       + `<button type="button" class="knopf klein" data-maschnell="woche">Diese Woche</button><button type="button" class="knopf klein" data-maschnell="alle">Alle</button><button type="button" class="knopf klein" data-maschnell="keine">Keinen</button>`;
@@ -80,7 +80,7 @@ function maOeffnen(herkunftId) {
     };
     dlg.querySelector(".ma-liste").innerHTML = z.liste.length
       ? tage.map((d) => `<div class="ma-tag"><span>${esc(KR.parseISO(d).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" }))}</span><button type="button" class="knopf klein" data-matag="${esc(d)}">Alle am Tag</button></div>${z.liste.filter((t) => t.datum === d).map(zeile).join("")}`).join("")
-      : `<p class="leer">Keine kommenden Termine bis ${esc(maTagText(z.bis))}${z.lehrer || z.auto || kArtAktiv().length || kAutoWahl().length ? " (Filter beachten)" : ""}.</p>`;
+      : `<p class="leer">Keine kommenden Termine bis ${esc(maTagText(z.bis))}${z.lehrer || z.auto || kArtAktiv().length || kAutoWahl().length ? " (Filter beachten)" : ""}</p>`;
     dlg.querySelector("[data-mamehr]").textContent = `Nächste Woche dazu nehmen (bis ${maTagText(KR.addDaysISO(z.bis, 7))})`;
     stand();
   };
@@ -92,6 +92,8 @@ function maOeffnen(herkunftId) {
     dlg.querySelector("[data-maprwarn]").hidden = !z.liste.some((t) => t.art === "pruefung" && z.sel.has(t.id));
   };
   const frei = () => z.liste.filter((t) => !maGesperrt(t) && t.art !== "pruefung");
+  const sperreBis = Date.now() + 500; // Doppelklick auf den Einstieg darf nichts an- oder abhaken
+  dlg.addEventListener("click", (e) => { if (Date.now() < sperreBis && e.target.closest(".ma-liste,.ma-schnell,footer")) { e.preventDefault(); e.stopPropagation(); } }, true);
   dlg.addEventListener("change", (e) => {
     const c = e.target.closest("[data-maid]");
     if (c) { if (c.checked) z.sel.add(c.dataset.maid); else z.sel.delete(c.dataset.maid); stand(); return; }

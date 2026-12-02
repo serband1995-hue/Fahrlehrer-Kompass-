@@ -162,7 +162,7 @@ const gewaehlt = () => p.evaluate(() => [...document.querySelectorAll("[data-mai
 const oeffneUeberMenue = async () => {
   await p.evaluate((m) => { closeSheet(); routeKalender("tag", m); }, MORGEN); await warte(p, 400);
   await p.click("#calMehr"); await warte(p, 350);
-  await p.click("#cmAbsagen"); await warte(p, 400);
+  await p.click("#cmAbsagen"); await warte(p, 650); // Absage-Knopf ist nach dem Öffnen 0,6 s gegen Doppel-Tipp gesperrt
 };
 const ebenso = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 const eWoche = await p.evaluate(() => isoWeekStart(window.__tag(2)) === isoWeekStart(window.__tag(1)));
@@ -228,7 +228,9 @@ let vorher = null;
 await pruefe("A4", "Ausführen mit Doppel-Tipp: genau a und b weg, alle anderen unverändert, ein Hinweis „2 Termine abgesagt“ mit Rückgängig", async () => {
   const f = [];
   vorher = await p.evaluate(() => JSON.stringify(DB.lessons));
-  await p.click("#maWeiter"); await warte(p, 400);
+  // Doppel-Tipp an derselben Stelle: der zweite Tipp trifft „absagen“ in der Bestätigung → darf nichts tun
+  const sprung = await p.evaluate(async () => { document.getElementById("maWeiter").click(); await new Promise((r) => setTimeout(r, 150)); const j = document.getElementById("maJa"); if (j) j.click(); return [!!j, DB.lessons.length]; });
+  if (!sprung[0]) f.push("Bestätigung nicht offen"); if (sprung[1] !== 7) f.push("Doppel-Tipp überspringt die Bestätigung (" + sprung[1] + " Termine übrig)");
   await p.dblclick("#maJa"); await warte(p, 400);
   const da = await lokal();
   if (!ebenso(da, ["ma-c", "ma-d", "ma-e", "ma-f", "ma-g"])) f.push("noch da: " + da.join(","));
@@ -283,7 +285,7 @@ await pruefe("A7", "Einstieg aus „Termin löschen“: „Weitere Termine mit a
   if (!(await knopf("ma-e"))) return f.concat("kein Knopf bei künftigem Termin");
   await p.evaluate(() => document.getElementById("esMehrAbsagen").scrollIntoView({ block: "center" })); await warte(p, 200);
   await bild(p, "app-6-einstieg-termin");
-  await p.click("#esMehrAbsagen"); await warte(p, 400);
+  await p.click("#esMehrAbsagen"); await warte(p, 650);
   if (!ebenso(await gewaehlt(), ["ma-e"])) f.push("angehakt: " + (await gewaehlt()).join(","));
   if ((await p.textContent("#maWeiter")).trim() !== "1 Termin absagen") f.push("Knopf: " + (await p.textContent("#maWeiter")));
   // Liste zeigt die Woche des Ausgangstermins
@@ -319,7 +321,7 @@ await pruefe("A11", "Kalender wäre danach ganz leer: nicht absagen, klarer Hinw
 await pruefe("A9", "Zurück-Taste schließt die Auswahl; keine JS-Fehler, kein Browser-Dialog", async () => {
   const f = []; await toastWeg(); await setzeTermine();
   await p.evaluate((m) => { closeSheet(); routeKalender("tag", m); }, MORGEN); await warte(p, 300);
-  await p.evaluate(() => openMehrfachAbsage(null)); await warte(p, 300);
+  await p.evaluate(() => openMehrfachAbsage(null)); await warte(p, 650);
   await p.click('[data-maschnell="tag"]');
   await p.evaluate(() => window.dispatchEvent(new PopStateEvent("popstate"))); await warte(p, 500);
   if (await p.evaluate(() => sheetOffen() && /Mehrere Termine/.test(document.querySelector("#sheet .sheet-h").textContent))) f.push("Auswahl noch offen");
@@ -369,7 +371,7 @@ const oben = () => q.locator("dialog[open]").last();
 const bGewaehlt = () => q.evaluate(() => [...document.querySelectorAll("dialog[open] [data-maid]:checked")].map((c) => c.dataset.maid).sort());
 // Erwartung „Ganzer Tag“ nach denselben Regeln aus den Rohdaten (kommend, keine Sperrzeit/Prüfung/Spiegel, nicht unterschrieben)
 const sollTag = (tag) => q.evaluate((tag) => S.termine.filter((t) => t.datum === tag && !t.geloescht && t.art !== "block" && t.art !== "pruefung" && !pruefungZuSpiegel(t) && maAbsagbar(t) && !maGesperrt(t) && kArtSichtbar(t)).map((t) => t.id).sort(), tag);
-const bOeffneMenue = async () => { await q.click("#kMehr"); await warte(q, 200); await q.click("[data-mamenue]"); await warte(q, 350); };
+const bOeffneMenue = async () => { await q.click("#kMehr"); await warte(q, 200); await q.click("[data-mamenue]"); await warte(q, 600); };
 
 await pruefe("B1", "„⋯“ (≥ 44 px) → Menü → Auswahl; „Ganzer Tag“, Bestätigung, danach genau die gewählten abgesagt, alle anderen unverändert", async () => {
   const f = [];
@@ -377,7 +379,7 @@ await pruefe("B1", "„⋯“ (≥ 44 px) → Menü → Auswahl; „Ganzer Tag�
   if (k[0] < 44 || k[1] < 44) f.push("„⋯“ " + k.join("×"));
   await bild(q, "buero-1-kalender");
   await q.click("#kMehr"); await warte(q, 200); await bild(q, "buero-2-menue");
-  await q.click("[data-mamenue]"); await warte(q, 350);
+  await q.click("[data-mamenue]"); await warte(q, 600);
   if ((await oben().locator("h2").textContent()) !== "Mehrere Termine absagen") f.push("Titel falsch");
   if ((await bGewaehlt()).length) f.push("ohne Vorauswahl erwartet: " + (await bGewaehlt()).join(","));
   if (!(await q.evaluate(() => document.querySelector("dialog[open] footer button[value=ok]").disabled))) f.push("Absage-Knopf ohne Auswahl aktiv");
@@ -422,7 +424,7 @@ await pruefe("B3", "Einstieg aus dem Termin-Fenster: Knopf „Weitere Termine mi
   await q.evaluate((id) => terminDialog(id), mehrId); await warte(q, 300);
   if (!(await q.locator("dialog[open] [data-mamit]").count())) return "kein Knopf im Termin-Fenster";
   await bild(q, "buero-6-einstieg-termin");
-  await q.click("dialog[open] [data-mamit]"); await warte(q, 400);
+  await q.click("dialog[open] [data-mamit]"); await warte(q, 600);
   if (!ebenso(await bGewaehlt(), [mehrId])) f.push("angehakt: " + (await bGewaehlt()).join(","));
   const fl = await q.evaluate((id) => [document.querySelector("dialog[open] [data-mafl]").value, S.termine.find((t) => t.id === id).fahrlehrer_id], mehrId);
   if (fl[0] !== fl[1]) f.push("Fahrlehrer nicht vorgewählt");
@@ -473,7 +475,7 @@ await pruefe("B6", "Doppel-Tipp: Auswahl und Bestätigung öffnen sich nur einma
   await q.evaluate(() => { document.querySelectorAll(".toast-undo").forEach((x) => x.remove()); });
   const tag3 = await q.evaluate(() => KR.addDaysISO(kTag(), 1));
   await q.evaluate((t) => { location.hash = "#kalender?tag=" + t; }, tag3); await warte(q, 500);
-  await q.click("#kMehr"); await warte(q, 150); await q.dblclick("[data-mamenue]").catch(() => {}); await warte(q, 350);
+  await q.click("#kMehr"); await warte(q, 150); await q.dblclick("[data-mamenue]").catch(() => {}); await warte(q, 600);
   if ((await q.locator("dialog[open]").count()) !== 1) f.push((await q.locator("dialog[open]").count()) + " Fenster nach Doppelklick im Menü");
   await q.click('dialog[open] [data-maschnell="tag"]');
   await oben().locator("footer button[value=ok]").dblclick(); await warte(q, 400);

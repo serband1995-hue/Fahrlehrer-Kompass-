@@ -15013,7 +15013,8 @@ function openMehrfachAbsage(herkunftId){
   const h=herkunftId?(DB.lessons||[]).find(x=>x.id===herkunftId):null;
   let ref=h?h.date:(_calDate||todayISO()); if(ref<todayISO())ref=todayISO();
   const ws=isoWeekStart(ref);
-  _ma={ ref, ab:h?(h.von||""):"", von:ws, bis:addDays(ws,6), sel:new Set(), herkunft:h?h.id:null };
+  // Bedienung W43: am Wochenende (Krankheit „ab morgen“) gleich die nächste Woche mit zeigen
+  _ma={ ref, ab:h?(h.von||""):"", von:ws, bis:addDays(ws,weekdayMon0(ref)>=5?13:6), sel:new Set(), herkunft:h?h.id:null };
   if(h&&!istNachweisStunde(h)&&!isAbsolved(h.date,h.bis||h.von))_ma.sel.add(h.id);
   _maZeichnen(true);
 }
@@ -15022,7 +15023,7 @@ function _maZeichnen(neu){
   const liste=_maKandidaten(m.von,m.bis); m.liste=liste;
   [...m.sel].forEach(id=>{ if(!liste.some(x=>x.id===id&&!x.gesperrt))m.sel.delete(id); });
   const heute=todayISO();
-  const restAb=m.ab||(m.ref===heute?min2hm(_maJetzt()):"");
+  const restAb=m.ab; // ohne Ausgangstermin wäre „Rest des Tages“ = „Ganzer Tag“ (Vergangenes wird nie angeboten)
   const tage=[...new Set(liste.map(x=>x.date))];
   const zeile=x=>`<label class="ma-zeile${x.gesperrt?" aus":""}${x.pruefung?" pr":""}">
       <input type="checkbox" data-kein-entwurf data-maid="${esc(x.id)}"${m.sel.has(x.id)?" checked":""}${x.gesperrt?" disabled":""}>
@@ -15040,11 +15041,12 @@ function _maZeichnen(neu){
       <button type="button" class="ma-chip" data-maschnell="keine">Keinen</button>
     </div>
     <div class="ma-liste" id="maListe">${liste.length?tage.map(d=>`<div class="ma-tag"><span>${esc(deWeekdayLong(d))}, ${isoDE(d).slice(0,6)}</span><button type="button" class="ma-chip klein" data-matag="${esc(d)}">Alle am Tag</button></div>${liste.filter(x=>x.date===d).map(zeile).join("")}`).join("")
-      :`<p class="muted-p ma-leer">Keine kommenden Termine bis ${_maTagText(m.bis)}${calFilterAktiv()||_fsAgg?" (Filter oben beachten)":""}.</p>`}</div>
+      :_fsKeineAuswahl()?`<p class="muted-p ma-leer">Wähle zuerst einen Fahrlehrer oder ein Auto. Dann siehst du hier seine Termine.</p><button type="button" class="es-act primary" id="maFsFilter" style="width:100%;min-height:48px;">Fahrlehrer oder Auto wählen</button>`
+      :`<p class="muted-p ma-leer">Keine kommenden Termine bis ${_maTagText(m.bis)}${calFilterAktiv()||_fsAgg?" (Filter oben beachten)":""}</p>`}</div>
     <button type="button" class="es-act ma-mehr" id="maMehr">Nächste Woche dazu nehmen (bis ${esc(_maTagText(addDays(m.bis,7)))})</button>
     <div class="es-note ma-warn" id="maPrWarn" hidden>Achtung: Du hast eine Prüfung angehakt. Sie wird mit abgesagt.</div>
     <div class="ma-fuss"><button type="button" class="btn ma-los" id="maWeiter" disabled>Termine absagen</button></div>`;
-  if(neu)openSheet(html,{neu:false}); else { const sh=$("#sheet"), y=sh.scrollTop; sh.innerHTML=_SHEET_KOPF+html; sh.scrollTop=y; }
+  if(neu){ openSheet(html,{neu:false}); m.sperreBis=Date.now()+600; } else { const sh=$("#sheet"), y=sh.scrollTop; sh.innerHTML=_SHEET_KOPF+html; sh.scrollTop=y; }
   _maBinden();
 }
 function _maSchnell(art){
@@ -15072,9 +15074,11 @@ function _maBinden(){
     const am=m.liste.filter(x=>x.date===b.dataset.matag&&!x.gesperrt&&!x.pruefung);
     const alleDrin=am.length&&am.every(x=>m.sel.has(x.id));
     am.forEach(x=>alleDrin?m.sel.delete(x.id):m.sel.add(x.id)); _maStand(); }));
+  const fsf=$("#maFsFilter"); if(fsf)fsf.addEventListener("click",()=>{ closeSheet(); _fsOpenFilterPanel(); });
+  if(_fsKeineAuswahl()){ document.querySelectorAll(".ma-schnell,#maMehr").forEach(x=>x.hidden=true); }
   const mehr=$("#maMehr"); if(mehr)mehr.addEventListener("click",()=>{ m.bis=addDays(m.bis,7); _maZeichnen(false); });
   if(mehr&&addDays(m.von,7*12)<=m.bis)mehr.hidden=true; // höchstens 12 Wochen in einer Liste
-  const los=$("#maWeiter"); if(los)los.addEventListener("click",()=>_maBestaetigen());
+  const los=$("#maWeiter"); if(los)los.addEventListener("click",()=>{ if(Date.now()<(m.sperreBis||0))return; _maBestaetigen(); });
   _maStand();
 }
 function _maBestaetigen(){
@@ -15089,7 +15093,7 @@ function _maBestaetigen(){
   if(leer){
     openSheet(`<div class="sheet-h">Das geht so nicht</div>
       <p class="muted-p" style="font-size:14px;">Damit wäre dein Kalender ganz leer. Zum Schutz vor Datenverlust überträgt die App einen ganz leeren Kalender nicht. Lass mindestens einen Termin stehen oder bitte das Büro, die Termine abzusagen.</p>
-      <div class="ma-fuss zwei"><button type="button" class="btn" id="maZurueck">Zurück zur Auswahl</button></div>`);
+      <div class="ma-fuss zwei"><button type="button" class="es-act" id="maZurueck" style="flex:1;">Zurück zur Auswahl</button></div>`);
     $("#maZurueck").addEventListener("click",()=>{ if(sheetZurueck(true)!=="zurueck")_maZeichnen(true); });
     return;
   }
@@ -15107,7 +15111,8 @@ function _maBestaetigen(){
     <ul class="ma-folgen">${folgen.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
     <div class="ma-fuss zwei"><button type="button" class="es-act" id="maZurueck">Zurück</button><button type="button" class="btn ma-los rot" id="maJa">${n===1?"1 Termin absagen":n+" Termine absagen"}</button></div>`);
   $("#maZurueck").addEventListener("click",()=>{ if(sheetZurueck(true)!=="zurueck")_maZeichnen(true); });
-  const ja=$("#maJa"); ja.addEventListener("click",()=>{ if(ja.disabled)return; ja.disabled=true; _maAusfuehren(wahl.map(x=>x.id)); });
+  const ja=$("#maJa"); ja.disabled=true; setTimeout(()=>{ if(!ja.dataset.los)ja.disabled=false; },600); // Bedienung W43: ein Doppel-Tipp auf „absagen“ darf die Bestätigung nicht überspringen
+  ja.addEventListener("click",()=>{ if(ja.disabled)return; ja.disabled=true; ja.dataset.los="1"; _maAusfuehren(wahl.map(x=>x.id)); });
 }
 // Führt die Absage aus: für jeden Termin deleteLessonMitRueckgaengig (wie „Termin löschen“). Ein Fehler stoppt die anderen nicht.
 function _maAusfuehren(ids){
@@ -15137,10 +15142,8 @@ function openCalMehrSheet(){
   openSheet(`<div class="sheet-h">Kalender</div>
     <div class="es-actions">
       <button class="es-act" id="cmAbsagen">Mehrere Termine absagen</button>
-      <button class="es-act" id="cmArbeitszeit">Arbeitszeiten einstellen</button>
     </div>`);
   $("#cmAbsagen").addEventListener("click",()=>openMehrfachAbsage(null));
-  $("#cmArbeitszeit").addEventListener("click",()=>{ closeSheet(); routeArbeitszeit(); });
 }
 // Nächster anstehender Schüler (heute/zukünftig, erstes geplantes Event)
 function nextLessonEvent(){
