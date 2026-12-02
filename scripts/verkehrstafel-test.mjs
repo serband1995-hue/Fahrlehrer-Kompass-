@@ -128,7 +128,8 @@ for (const g of GROESSEN) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await warte(400); // sonst hält Chromium den nächsten Tipp für einen Doppeltipp und schickt kein click
   };
-  const welt = async (wx, wy) => { const b = await brett(); return [b.x + wx, b.y + wy]; };
+  // Welt → Bildschirm (die Ansicht kann gezoomt oder bei offener Bibliothek am Tablet verschoben sein)
+  const welt = async (wx, wy) => { const b = await brett(); const v = await page.evaluate(() => _view); return [b.x + wx * v.scale + v.x, b.y + wy * v.scale + v.y]; };
   const schmal = await page.evaluate(() => window.innerWidth < 700);
   const leisteOffen = () => page.evaluate(() => !!DRAW.drawerOpen);
   // Frei antippbar? (nichts liegt darüber – so wurden die alten Fehler „verdeckt“ gefunden)
@@ -167,7 +168,7 @@ for (const g of GROESSEN) {
   const kreuz = await page.evaluate(() => {
     const h = DRAW.objects.find((o) => o.type === "band_h"), v = DRAW.objects.find((o) => o.type === "band_v");
     DRAW.selId = null; render();
-    const d = _dpr, px = (x, y) => Array.from(_ctx.getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data);
+    const d = _dpr, px = (x, y) => Array.from(_ctx.getImageData(Math.round((x * _view.scale + _view.x) * d), Math.round((y * _view.scale + _view.y) * d), 1, 1).data);
     return { sh: kreuzSpannen(h).length, sv: kreuzSpannen(v).length, mitte: px(v.x, h.y), cx: v.x, cy: h.y, soll: TafelStrassen.farben(false).asph };
   });
   pruefe(t("7 zwei Bänder kreuzen sich automatisch (je eine Kreuzung)"), kreuz.sh === 1 && kreuz.sv === 1, kreuz);
@@ -260,7 +261,7 @@ for (const g of GROESSEN) {
   pruefe(t("21a zweites Tippen auf Stift: Farbe und Stärke"), await page.evaluate(() => !document.getElementById("tvStiftPop").hidden && document.querySelectorAll("#tvStiftPop .sw").length === 6 && document.querySelectorAll("#tvStiftPop .ws").length === 3));
   await tippe('#tvStiftPop .sw[data-col="#2F7DD1"]');
   pruefe(t("21b Stiftfarbe gewählt (Punkt am Stift zeigt sie)"), await page.evaluate(() => DRAW.color === "#2F7DD1" && getComputedStyle(document.getElementById("tvStiftFarbe")).backgroundColor === "rgb(47, 125, 209)"));
-  const b1 = await brett(), sy = Math.round(b1.h * 0.12), sx0 = Math.round(b1.w * 0.08), sx1 = Math.round(b1.w * 0.32);
+  const b1 = await brett(), v1 = await page.evaluate(() => _view), sy = Math.round(b1.h * 0.12), sx0 = Math.round(b1.w * 0.08 - v1.x), sx1 = Math.round(b1.w * 0.32 - v1.x); // Weltpunkte im sichtbaren linken Teil
   await touch([await welt(sx0, sy), await welt(sx1, sy)]);
   pruefe(t("21c Tippen auf die Tafel schließt die Stift-Auswahl"), await page.evaluate(() => document.getElementById("tvStiftPop").hidden));
   const strichDa = () => page.evaluate(([x, y]) => _sCtx.getImageData(Math.round(x * _dpr), Math.round(y * _dpr), 1, 1).data[3], [Math.round((sx0 + sx1) / 2), sy]);
