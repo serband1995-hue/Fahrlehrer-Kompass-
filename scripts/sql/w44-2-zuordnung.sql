@@ -14,9 +14,10 @@ begin;
 create temp table w44_zuordnung (fahrschule_id uuid not null, text_alt text not null, fahrzeug_id uuid not null) on commit drop;
 
 -- ▼▼▼ HIER EINTRAGEN (eine Zeile je alter Schreibweise): Fahrschule, Text wie im Termin, id des Autos ▼▼▼
+-- Von Serband bestätigt (HS10, 03.12.2026). Nur noch die Fahrschule eintragen und die zwei Striche vorn entfernen:
 -- insert into w44_zuordnung values
---   ('<fahrschule_id>', 'Audi A3 Automatik', '<id des Autos>'),
---   ('<fahrschule_id>', 'Audi A1',           '<id des Autos>');
+--   ('<fahrschule_id>', 'Audi A3 Automatik', '21829a53-ac1f-4874-a8fb-afba862c3612'),  -- Audi A3 · OF OO 133
+--   ('<fahrschule_id>', 'Audi A1',           '73ee2d09-629d-42f7-ae2b-f061f842b0cc');  -- Audi A1 (Schalter)
 -- ▲▲▲ ENDE ▲▲▲
 
 -- Schutz: jede Zeile muss ein Auto DERSELBEN Fahrschule nennen, und keine Schreibweise darf zweimal vorkommen
