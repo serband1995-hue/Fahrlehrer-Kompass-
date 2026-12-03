@@ -136,6 +136,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/w28-test.mjs && NODE_PATH=$(npm root -g) node scripts/w28-abgleich-test.mjs
       - name: "Löschen, Stornieren, Papierkorb (K7)"
         run: NODE_PATH=$(npm root -g) node scripts/loeschen-test.mjs
+      - name: "Mehrere Termine absagen (W43, App und Büro: Einstiege, Schnellwahl, Bestätigung, feldgleich, Teilfehler, Doppel-Tipp)"
+        run: NODE_PATH=$(npm root -g) node scripts/mehrfach-absage-test.mjs
       - name: "Preisliste im Büro (K9: gültig ab, Verlauf, Herunterladen)"
         run: NODE_PATH=$(npm root -g) node scripts/preisliste-test.mjs
       - name: "W15 Reaktivierung entfällt laut Preisliste = keine Sperre (Büro und App)"

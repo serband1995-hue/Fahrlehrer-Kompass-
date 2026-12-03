@@ -2974,7 +2974,8 @@ function kopfKalender(ansicht, tag, titel, schritt) {
       <div class="k-blaettern nicht-drucken"><button class="knopf" data-ktag="${schritt(-1)}" type="button" aria-label="Zurück">←</button>
         <button class="knopf" data-ktag="${KR.todayISO()}" type="button">Heute</button>
         <button class="knopf" data-ktag="${schritt(1)}" type="button" aria-label="Weiter">→</button>
-        <input type="date" class="suche k-datum" id="kDatum" value="${esc(tag)}" aria-label="Zu Datum springen" title="Zu Datum springen"></div>
+        <input type="date" class="suche k-datum" id="kDatum" value="${esc(tag)}" aria-label="Zu Datum springen" title="Zu Datum springen">
+        <button type="button" class="knopf" id="kMehr" aria-haspopup="menu" aria-expanded="false" aria-label="Mehr: mehrere Termine absagen" title="Mehr">⋯</button></div>
       <h2 class="k-titel">${esc(titel)}</h2>
     </div>
     ${kFilterZeile(ansicht)}
@@ -3333,6 +3334,7 @@ function terminDialog(id, vorgabe) {
       ${id && (t.payload || {}).signed ? `<p class="voll fl-warnung bald">Diese Stunde ist vom Schüler unterschrieben. Ändern Sie Datum, Uhrzeit, Art oder Schüler, muss er neu unterschreiben. Korrekturen mit Grund: Schüler öffnen → „Ausbildungsnachweis“.</p>` : ""}
       <p class="voll fl-warnung abgelaufen" id="zahlHinweis" hidden>${ZAHLUNG_MELDUNG}</p>
       ${id && !spiegel ? `<label class="voll wahl"><input type="checkbox" name="absagen"> Termin absagen (löschen)</label>` : ""}
+      ${id && !spiegel && typeof maOeffnen === "function" && maAbsagbar(t) && !maGesperrt(t) ? `<p class="voll ma-einstieg"><button type="button" class="knopf gefahr" data-mamit>Weitere Termine mit absagen …</button> <span class="leise klein">Mehrere auf einmal, z. B. bei Krankheit oder Autoausfall</span></p>` : ""}
       ${id && t.art === "theorie" ? anwesenheitTerminHTML(t) : ""}
     </div>
     <p class="leise klein" id="appHinweis">Der Fahrlehrer sieht die Änderung innerhalb einer Minute in seiner App.${id && t.payload && t.payload.onlineBookingId ? " Online gebuchte Termine: Der Schüler bekommt eine E-Mail." : ""}</p>
@@ -3448,11 +3450,19 @@ function terminDialog(id, vorgabe) {
   };
   tdlg.querySelector("select[name=schueler_id]").addEventListener("change", zahlNeu);
   zahlNeu();
+  const mit = tdlg.querySelector("[data-mamit]"); // W43: Mehrfach-Absage, dieser Termin ist schon angehakt
+  if (mit) mit.addEventListener("click", async () => {
+    // Bedienung W43: nicht gespeicherte Änderungen nicht stumm verwerfen
+    if (tdlg.dataset.geaendert && !(await bestaetige("Änderungen verwerfen?", "Die Änderungen an diesem Termin sind noch nicht gespeichert.", "Verwerfen", "Zurück", true))) return;
+    tdlg.close(); maOeffnen(t.id);
+  });
   const druck = tdlg.querySelector("[data-anwdruck]");
   if (druck) druck.addEventListener("click", () => druckeAnwesenheit(druck.dataset.anwdruck, (t.payload || {}).lektion, t));
 }
 // Termine absagen (geloescht: true). 6 Sekunden „Rückgängig“; die Absage-Mail an Online-Buchende geht erst nach Ablauf raus
-async function sageTermineAb(termine, text) {
+// W43: text darf eine Funktion (abgesagt, nicht) sein; erg (optional) bekommt { ab: [ids], nicht: [ids], fehler }
+async function sageTermineAb(termine, text, erg) {
+  const txt = (ab, nicht) => (typeof text === "function" ? text(ab, nicht) : text);
   // W21: Spiegelzeilen (und Prüfungen aus der Archiv-Frage) sagt man über die Prüfung ab; der Server zieht den Kalender nach
   const prf = {};
   for (const t of termine) { if (t._pruefung) prf[t.id] = t; else { const sp = pruefungZuSpiegel(t); if (sp) prf[sp.id] = sp; } }
@@ -3464,20 +3474,34 @@ async function sageTermineAb(termine, text) {
     nPr++;
     if (g.kalender_termin_id) S.termine = S.termine.filter((x) => x.id !== g.kalender_termin_id);
   }
-  if (!termine.length) { if (nPr) { zeichne(); toast(text); } return nPr > 0; }
-  const res = await supa.from("kalender_termine").update({ geloescht: true, aktualisiert_am: new Date().toISOString() }).in("id", termine.map((t) => t.id)).select("id");
-  if (res.error || !res.data || !res.data.length) { toast("Nicht abgesagt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
+  if (!termine.length) { if (nPr) { zeichne(); toast(txt(nPr, 0)); } return nPr > 0; }
+  // W43: in Stücken zu 100 (lange Adresse bei sehr vielen Terminen); ein fehlgeschlagenes Stück zählt als „nicht abgesagt“
+  const res = { data: [], error: null };
+  for (let i = 0; i < termine.length; i += 100) {
+    const r = await supa.from("kalender_termine").update({ geloescht: true, aktualisiert_am: new Date().toISOString() }).in("id", termine.slice(i, i + 100).map((t) => t.id)).select("id");
+    if (r.error) { if (!res.error) res.error = r.error; continue; }
+    res.data.push(...(r.data || []));
+  }
+  if (res.data.length) res.error = null; // Teilerfolg: die übrigen erscheinen als „nicht“
+  if (res.error || !res.data || !res.data.length) { if (erg) { erg.fehler = res.error ? dbFehlerText(res.error) : ""; erg.ab = []; erg.nicht = termine.map((t) => t.id); } toast("Nicht abgesagt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
   const weg = new Set(res.data.map((r) => r.id));
   const echt = termine.filter((t) => weg.has(t.id));
+  if (erg) { erg.ab = echt.map((t) => t.id); erg.nicht = termine.filter((t) => !weg.has(t.id)).map((t) => t.id); }
   S.termine = S.termine.filter((x) => !weg.has(x.id));
   if (typeof PK !== "undefined") PK.zeit = 0; // K7: Papierkorb neu laden
   zeichne();
-  toastUndo(text, async () => {
-    const r = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).in("id", echt.map((t) => t.id)).select("id");
-    if (r.error || !r.data || !r.data.length) { toast("Rückgängig ging nicht: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return; }
-    vergissAbsagen(echt.map((t) => t.id));
-    for (const t of echt) if (!S.termine.some((x) => x.id === t.id)) S.termine.push(t);
-    toast(echt.length === 1 ? "Termin ist wieder da" : `${echt.length} Termine sind wieder da`);
+  toastUndo(txt(echt.length, termine.length - echt.length), async () => {
+    const r = { data: [], error: null };
+    for (let i = 0; i < echt.length; i += 100) {
+      const x = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).in("id", echt.slice(i, i + 100).map((t) => t.id)).select("id");
+      if (x.error) r.error = x.error; else r.data.push(...(x.data || []));
+    }
+    if (!r.data.length) { toast("Rückgängig ging nicht: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return; }
+    const zurueck = new Set(r.data.map((x) => x.id)), wieder = echt.filter((t) => zurueck.has(t.id));
+    vergissAbsagen(wieder.map((t) => t.id)); // nicht zurückgeholte bleiben abgesagt, ihre Absage-Mail bleibt vorgemerkt
+    for (const t of wieder) if (!S.termine.some((x) => x.id === t.id)) S.termine.push(t);
+    if (wieder.length < echt.length) toast(`${wieder.length} wieder da, ${echt.length - wieder.length} nicht: ` + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true);
+    else toast(echt.length === 1 ? "Termin ist wieder da" : `${echt.length} Termine sind wieder da`);
     zeichne();
   }, { ids: echt.map((t) => t.id), nachAblauf: (ka) => sendeAbsagen(echt.map((t) => t.id), ka) });
   merkeAbsagen(echt.map((t) => t.id));
