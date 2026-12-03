@@ -15,6 +15,7 @@
 --    c) Ändert sich weder Text noch id, passiert nichts (alte Termine bleiben, wie sie sind).
 --    Alte Termine werden hier NICHT angefasst: welche alte Schreibweise zu welchem Auto gehört, entscheidet Serband
 --    (einmalige Zuordnung: scripts/sql/w44-2-zuordnung.sql, nicht automatisch).
+--    d) Wird ein Auto umbenannt, zieht der Text bei allen künftigen verbundenen Terminen von selbst mit (fahrzeug_name_nachziehen).
 -- 4) fs_fahrzeug_belegung (W34) gibt zusätzlich fahrzeug_id zurück und nennt das Auto zuerst nach der id (aktueller Name), sonst nach dem Text.
 --    Gleiche Rechte und Filter wie W34; alte App-Versionen lesen die zusätzliche Spalte einfach nicht.
 -- Rückweg: supabase/rueckweg/20261209_w44_01_rueckweg.sql
@@ -90,6 +91,12 @@ begin
     if nullif(btrim(new.fahrzeug), '') is null then new.fahrzeug := f_name; end if;
     return new;
   end if;
+  -- Nur der Text ist neu. Passt er zum schon verbundenen Auto (z. B. Auto umbenannt, Text wird nachgezogen), bleibt die Verbindung –
+  -- auch wenn ein zweites Auto genauso heißt.
+  if new.fahrzeug_id is not null and exists (select 1 from public.fahrschule_fahrzeuge f
+       where f.id = new.fahrzeug_id and f.fahrschule_id = new.fahrschule_id and public.fahrzeug_norm(f.name) = public.fahrzeug_norm(new.fahrzeug)) then
+    return new;
+  end if;
   new.fahrzeug_id := public.fahrzeug_id_aus_text(new.fahrschule_id, new.fahrzeug);
   return new;
 end $function$;
@@ -99,6 +106,32 @@ revoke all on function public.termin_fahrzeug_verbinden() from public, anon, aut
 drop trigger if exists trg_termin_d_fahrzeug on public.kalender_termine;
 create trigger trg_termin_d_fahrzeug before insert or update on public.kalender_termine
   for each row execute function public.termin_fahrzeug_verbinden();
+
+-- Auto umbenannt: Bei allen KÜNFTIGEN verbundenen Terminen zieht der Text mit (heute eingeschlossen). So zeigen App, alte
+-- App-Versionen und die Online-Buchung (lesen nur den Text) denselben Namen wie das Büro. Vergangene Termine behalten ihren Text.
+-- aktualisiert_am wird gesetzt, damit die Apps die Änderung abholen. Von der Leitung entfernte Termine bleiben unberührt.
+create or replace function public.fahrzeug_name_nachziehen()
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+begin
+  if public.fahrzeug_norm(new.name) is distinct from public.fahrzeug_norm(old.name) and nullif(btrim(new.name), '') is not null then
+    update public.kalender_termine t
+       set fahrzeug = new.name, aktualisiert_am = now()
+     where t.fahrzeug_id = new.id
+       and t.datum >= (now() at time zone 'Europe/Berlin')::date
+       and not coalesce(t.geloescht, false)
+       and t.admin_entfernt_am is null
+       and t.fahrzeug is distinct from new.name;
+  end if;
+  return null;
+end $function$;
+revoke all on function public.fahrzeug_name_nachziehen() from public, anon, authenticated;
+drop trigger if exists trg_fahrzeug_name_nachziehen on public.fahrschule_fahrzeuge;
+create trigger trg_fahrzeug_name_nachziehen after update of name on public.fahrschule_fahrzeuge
+  for each row execute function public.fahrzeug_name_nachziehen();
 
 -- Belegung (W34), jetzt mit fahrzeug_id. Der Rückgabetyp ändert sich, darum erst entfernen (in derselben Transaktion).
 drop function if exists public.fs_fahrzeug_belegung(date, date);
@@ -137,11 +170,11 @@ grant execute on function public.fs_fahrzeug_belegung(date, date) to authenticat
 
 commit;
 
--- Prüf-Abfrage: spalte 1, fremdschluessel 1, index 1, ausloeser 1, funktionen 4, belegung_mit_id 1, alte_termine_verbunden 0
+-- Prüf-Abfrage: spalte 1, fremdschluessel 1, index 1, ausloeser 2, funktionen 5, belegung_mit_id 1, alte_termine_verbunden 0
 select (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'kalender_termine' and column_name = 'fahrzeug_id') as spalte,
        (select count(*) from pg_constraint where conname = 'kalender_termine_fahrzeug_id_fkey' and confdeltype = 'n') as fremdschluessel,
        (select count(*) from pg_indexes where schemaname = 'public' and indexname = 'kalender_termine_fahrzeug_id_idx') as "index",
-       (select count(*) from pg_trigger where tgname = 'trg_termin_d_fahrzeug' and not tgisinternal and tgenabled = 'O') as ausloeser,
-       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('fahrzeug_norm', 'fahrzeug_id_aus_text', 'termin_fahrzeug_verbinden', 'fs_fahrzeug_belegung')) as funktionen,
+       (select count(*) from pg_trigger where tgname in ('trg_termin_d_fahrzeug', 'trg_fahrzeug_name_nachziehen') and not tgisinternal and tgenabled = 'O') as ausloeser,
+       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('fahrzeug_norm', 'fahrzeug_id_aus_text', 'termin_fahrzeug_verbinden', 'fahrzeug_name_nachziehen', 'fs_fahrzeug_belegung')) as funktionen,
        (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = 'fs_fahrzeug_belegung' and pg_get_function_result(oid) like '%fahrzeug_id uuid%') as belegung_mit_id,
        (select count(*) from public.kalender_termine where fahrzeug_id is not null) as alte_termine_verbunden;

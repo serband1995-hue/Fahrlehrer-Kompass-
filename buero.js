@@ -2925,7 +2925,7 @@ function kTerminBlock(t, sp) {
   const kf = t.art !== "block" && kfIdsAmTag(t.datum).has(t.id);
   const spStil = sp && sp.spalten > 1 ? `left:calc(${(sp.spalte * 100 / sp.spalten).toFixed(3)}% + 2px);right:auto;width:calc(${(100 / sp.spalten).toFixed(3)}% - 4px);` : "";
   return `<button type="button" class="k-termin${t.art === "block" ? " block" : ""}${gesperrt ? " gesperrt" : ""}${kf ? " kf-ueber" : ""}${spStil ? " k-schmal" : ""}" data-termin="${esc(t.id)}"${gesperrt ? ' title="Zahlung ausstehend" data-zahlung-hinweis' : kf ? ' title="Überschneidung: gleicher Fahrlehrer, Schüler oder Fahrzeug zur gleichen Zeit"' : ""} style="top:${(a - K_START) * K_PX}px;height:${Math.max((b - a) * K_PX - 2, 22)}px;${spStil}--farbe:${K_FARBEN[t.art] || "#6a6a74"}">
-        ${kf && spStil ? '<span class="kf-zeichen kf-ecke" aria-label="Überschneidung">⇄</span>' : ""}<span class="k-zeit">${kf && !spStil ? '<span class="kf-zeichen" aria-label="Überschneidung">⇄</span>' : ""}${esc(t.von)}${spStil ? "" : "–" + esc(t.bis)}</span><span class="k-name">${gesperrt ? "⚠ " : ""}${esc(sn)}</span>${gesperrt ? `<span class="k-fz k-zahlung">Zahlung ausstehend</span>` : ""}${t.fahrzeug ? `<span class="k-fz">${esc(t.fahrzeug)}</span>` : ""}</button>`;
+        ${kf && spStil ? '<span class="kf-zeichen kf-ecke" aria-label="Überschneidung">⇄</span>' : ""}<span class="k-zeit">${kf && !spStil ? '<span class="kf-zeichen" aria-label="Überschneidung">⇄</span>' : ""}${esc(t.von)}${spStil ? "" : "–" + esc(t.bis)}</span><span class="k-name">${gesperrt ? "⚠ " : ""}${esc(sn)}</span>${gesperrt ? `<span class="k-fz k-zahlung">Zahlung ausstehend</span>` : ""}${terminAutoName(t) ? `<span class="k-fz">${esc(terminAutoName(t))}</span>` : ""}</button>`;
 }
 function kStundenAchse() {
   const stunden = [];
@@ -4990,7 +4990,10 @@ function fahrzeugDialog(f) {
     if (f) {
       const alt = f.name || f.bezeichnung || "";
       const heute = KR.todayISO();
-      const betroffen = name !== alt ? S.termine.filter((t) => t.fahrzeug === alt && t.datum >= heute && !t.geloescht) : [];
+      // W44: Fest verbundene künftige Termine (fahrzeug_id) benennt die Datenbank von selbst mit. Gefragt wird nur noch für Termine,
+      // die das Auto nur als Text tragen.
+      const verbunden = (t) => terminSpalteDa("fahrzeug_id") && t.fahrzeug_id === f.id;
+      const betroffen = name !== alt ? S.termine.filter((t) => t.fahrzeug === alt && !verbunden(t) && t.datum >= heute && !t.geloescht) : [];
       let umbenennen = false;
       if (betroffen.length) {
         const w = await frageDrei(`${betroffen.length === 1 ? "1 künftigen Termin" : betroffen.length + " künftige Termine"} auch umbenennen?`,
@@ -5004,11 +5007,12 @@ function fahrzeugDialog(f) {
       const res = await supa.from("fahrschule_fahrzeuge").update(werte).eq("id", f.id).select("*");
       if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       Object.assign(f, res.data[0]);
+      if (name !== alt) S.termine.forEach((t) => { if (verbunden(t) && t.datum >= heute && !t.geloescht && !t.admin_entfernt_am) t.fahrzeug = name; }); // wie in der Datenbank
       let hinweis = "Fahrzeug geändert";
       if (umbenennen) {
-        const r = await supa.from("kalender_termine").update({ fahrzeug: name, aktualisiert_am: new Date().toISOString() }).eq("fahrschule_id", S.fsId).eq("fahrzeug", alt).gte("datum", heute).eq("geloescht", false).select("id");
+        const r = await supa.from("kalender_termine").update({ fahrzeug: name, aktualisiert_am: new Date().toISOString() }).eq("fahrschule_id", S.fsId).eq("fahrzeug", alt).gte("datum", heute).eq("geloescht", false).select("*");
         if (r.error) toast("Fahrzeug geändert, die Termine aber nicht: " + dbFehlerText(r.error), true);
-        else { const ids = new Set((r.data || []).map((x) => x.id)); S.termine.forEach((t) => { if (ids.has(t.id)) t.fahrzeug = name; }); hinweis = `Fahrzeug geändert, ${ids.size} künftige Termine umbenannt`; }
+        else { const ids = new Set((r.data || []).map((x) => x.id)); const neu = new Map((r.data || []).map((x) => [x.id, x])); S.termine.forEach((t) => { if (ids.has(t.id)) { t.fahrzeug = name; if ("fahrzeug_id" in neu.get(t.id)) t.fahrzeug_id = neu.get(t.id).fahrzeug_id; } }); /* die Datenbank verbindet dabei mit dem Auto */ hinweis = `Fahrzeug geändert, ${ids.size} künftige Termine umbenannt`; }
       }
       toast(hinweis); zeichne(); return true;
     }

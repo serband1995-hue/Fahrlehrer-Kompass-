@@ -8,11 +8,11 @@ body{padding:0 0 76px;} .app-kopf{position:sticky;top:0;display:flex;align-items
 .app-seite{padding:var(--a4);} .fp-zwischen{font-family:inherit;font-size:var(--s-basis);margin:var(--a5) 0 var(--a2);}
 .app-reiter{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border-top:1px solid var(--line-soft);min-height:60px;}
 .app-reiter span{display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted);}
-.app-menue{position:relative;} .app-menue i{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:999px;background:var(--rot);color:#fff;font:700 11px/18px Barlow,sans-serif;text-align:center;}
+.app-reiter .an{color:var(--akzent-dark);font-weight:800;box-shadow:inset 0 3px 0 var(--akzent-dark);} .app-menue{position:relative;} .app-menue i{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:999px;background:var(--rot);color:#fff;font:700 11px/18px Barlow,sans-serif;text-align:center;}
 </style></head><body>
-<header class="app-kopf"><button class="fp-ik app-menue" type="button" aria-label="Menü, 1 Frist fällig">☰<i>1</i></button><h1>Autos</h1></header>
+<header class="app-kopf"><button class="fp-ik app-menue" type="button" aria-label="Menü, 1 Frist fällig">☰<i>1</i></button><h1>Autos</h1><span class="fp-unter">unter „Mehr“</span></header>
 <main class="app-seite" id="seite"></main>
-<nav class="app-reiter"><span>Heute</span><span>Kalender</span><span>Schüler</span><span>Prüfungen</span><span>Strecken</span><span>Mehr</span></nav>
+<nav class="app-reiter"><span>Heute</span><span>Kalender</span><span>Schüler</span><span>Prüfungen</span><span>Strecken</span><span class="an">Mehr</span></nav>
 <dialog class="fl-blatt fp-akte fl-offen" id="akte"></dialog>
 <script src="entwurf-inhalt.js"></script>
 <script>

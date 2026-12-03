@@ -3,6 +3,8 @@
 -- fahrzeug_id mit, solange es die Spalte in den geladenen Terminen sieht; nach dem Rückweg einmal neu laden.
 -- Verloren geht nur die Verbindung Termin → Auto (fahrzeug_id). Der Text (fahrzeug) bleibt vollständig erhalten.
 begin;
+drop trigger if exists trg_fahrzeug_name_nachziehen on public.fahrschule_fahrzeuge;
+drop function if exists public.fahrzeug_name_nachziehen();
 drop trigger if exists trg_termin_d_fahrzeug on public.kalender_termine;
 drop function if exists public.termin_fahrzeug_verbinden();
 drop function if exists public.fahrzeug_id_aus_text(uuid, text);
@@ -48,5 +50,5 @@ commit;
 
 -- Prüf-Abfrage: alles 0
 select (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'kalender_termine' and column_name = 'fahrzeug_id') as spalte,
-       (select count(*) from pg_trigger where tgname = 'trg_termin_d_fahrzeug') as ausloeser,
-       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('fahrzeug_norm', 'fahrzeug_id_aus_text', 'termin_fahrzeug_verbinden')) as funktionen;
+       (select count(*) from pg_trigger where tgname in ('trg_termin_d_fahrzeug', 'trg_fahrzeug_name_nachziehen')) as ausloeser,
+       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('fahrzeug_norm', 'fahrzeug_id_aus_text', 'termin_fahrzeug_verbinden', 'fahrzeug_name_nachziehen')) as funktionen;

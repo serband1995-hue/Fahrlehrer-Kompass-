@@ -144,6 +144,16 @@ const speichern = async (page) => {
   await page.fill("dialog[open] input[name=bis]", "21:15");
   await speichern(page);
   gleich(await zeile(page, "w6"), { fahrzeug: "Golf Automatik 2", fahrzeug_id: "fz-4" }, "… und bleibt beim Speichern erhalten");
+  // Auto umbenennen: fest verbundene künftige Termine gehen von selbst mit (wie in der Datenbank), gefragt wird nur für reine Text-Termine
+  await page.evaluate(() => fahrzeugDialog(S.fahrzeuge.find((x) => x.id === "fz-2")));
+  await page.waitForSelector("dialog[open] input[name=name]");
+  await page.fill("dialog[open] input[name=name]", "Golf S2 neu");
+  await page.click("dialog[open]:last-of-type footer button[value=ok]"); await page.waitForTimeout(400);
+  const frage = await page.evaluate(() => { const d = [...document.querySelectorAll("dialog[open]")].pop(); return d ? d.textContent : ""; });
+  pruefe(/künftige[n]? Termin/.test(frage) && /Nein, nur das Fahrzeug/.test(frage), "Umbenennen: Frage kommt nur noch für Termine, die das Auto als Text tragen");
+  await page.locator("dialog[open] button", { hasText: "Nein, nur das Fahrzeug" }).click(); await page.waitForTimeout(500);
+  gleich(await page.evaluate(() => { const t = S.termine.find((x) => x.id === "w4"); return [t.fahrzeug, t.fahrzeug_id, terminAutoName(t)]; }), ["Golf S2 neu", "fz-2", "Golf S2 neu"], "Umbenennen: verbundener künftiger Termin trägt sofort den neuen Namen");
+  pruefe(await page.evaluate(() => S.termine.some((t) => t.fahrzeug === "Golf Schalter 2" && !t.fahrzeug_id)), "Umbenennen mit „Nein“: reine Text-Termine behalten den alten Text");
   gleich(konsole, [], "Büro mit Spalte: keine Fehler in der Konsole");
   await ctx.close();
 }

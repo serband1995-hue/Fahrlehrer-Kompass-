@@ -92,3 +92,16 @@
   .fp-eintrag{grid-template-columns:minmax(0,1fr) auto;}
   .fp-eintrag .fp-wann{grid-column:1/-1;}
 }
+
+/* Nachbesserung nach der Design-Kritik (03.12.2026) */
+.fp-wort{font-weight:700;} .fp-wort.rot{color:var(--pill-rot);} .fp-wort.gelb{color:var(--pill-gelb);}
+.fp-legende{margin:0 0 var(--a3);}
+.fp-karte .fp-tun.fp-tun-kurz{grid-template-columns:repeat(3,minmax(0,1fr));}
+.fp-karte .fp-tun.fp-tun-kurz button{justify-content:center;justify-items:center;padding:0 var(--a2);}
+.fp-punkte{font-size:var(--s-titel);line-height:1;color:var(--akzent-dark);}
+@media (max-width:600px){
+  /* vier Reiter passen ohne Wischen auf 360 px */
+  .fp-reiter{padding:0 var(--a2);gap:0;overflow:visible;}
+  .fp-reiter button{flex:1 1 0;min-width:0;padding:0 var(--a1);font-size:var(--s-klein);}
+  .fp-reiter .fp-n{min-width:18px;height:18px;margin-left:2px;}
+}

@@ -65,7 +65,7 @@ await db.exec(`
     ('alt5','${A}','${RA}','2026-12-04','16:00','17:30','fahrstunde','Cupra privat',null),
     ('fremd1','${B}','${FREMD}','2026-12-03','10:00','11:30','fahrstunde','Audi A1',null);
 `);
-const PRUEF = { spalte: 1, fremdschluessel: 1, index: 1, ausloeser: 1, funktionen: 4, belegung_mit_id: 1, alte_termine_verbunden: 0 };
+const PRUEF = { spalte: 1, fremdschluessel: 1, index: 1, ausloeser: 2, funktionen: 5, belegung_mit_id: 1, alte_termine_verbunden: 0 };
 let res = await db.exec(sql("migrations/20261209_w44_01_termin_fahrzeug_id.sql"));
 ok("Prüf-Abfrage", PRUEF, res[res.length - 1].rows[0]);
 res = await db.exec(sql("migrations/20261209_w44_01_termin_fahrzeug_id.sql"));
@@ -111,7 +111,36 @@ ok("Büro nimmt das Auto heraus → beides leer", { fahrzeug: null, fahrzeug_id:
 // --- Regel c) nichts am Auto geändert ---
 await upsert("n3", "Golf", "12:00");
 ok("alte App ändert nur die Zeit → gewählte Verbindung bleibt (kein Raten bei gleichem Namen)", { fahrzeug: "Golf", fahrzeug_id: DOP2 }, await t("n3"));
+// Auto umbenannt: künftige verbundene Termine bekommen den neuen Namen, vergangene und entfernte nicht
+await db.exec(`insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum, von, bis, fahrzeug, fahrzeug_id, admin_entfernt_am, geloescht) values
+  ('u1','${A}','${PA}', current_date + 30, '10:00','11:00','Q2 Schalter','${Q2}', null, false),
+  ('u2','${A}','${PA}', current_date - 30, '10:00','11:00','Q2 Schalter','${Q2}', null, false),
+  ('u3','${A}','${PA}', current_date + 30, '12:00','13:00','Q2 Schalter','${Q2}', now(), false),
+  ('u4','${A}','${PA}', current_date + 30, '14:00','15:00','Q2 Schalter','${Q2}', null, true),
+  ('u5','${A}','${PA}', current_date + 30, '16:00','17:00','Q2 privat', null, null, false)`);
+await db.exec(`update public.kalender_termine set datum = current_date + 30 where id = 'n1'`);
+await db.exec(`grant update on public.fahrschule_fahrzeuge to authenticated`);
+await db.exec(`create policy "Buero Autos" on public.fahrschule_fahrzeuge for update to public using (is_buero(auth.uid()) and fahrschule_id = my_fahrschule_id())`);
+await als(BU, () => q(`update public.fahrschule_fahrzeuge set name = 'Q2 Schalter neu' where id = '${Q2}'`));
+ok("Auto umbenannt: künftiger verbundener Termin bekommt den neuen Namen", { fahrzeug: "Q2 Schalter neu", fahrzeug_id: Q2 }, await t("u1"));
+ok("… und aktualisiert_am ist gesetzt (Apps holen die Änderung)", true, (await q("select aktualisiert_am is not null as a from public.kalender_termine where id = 'u1'"))[0].a);
+ok("… vergangener Termin behält seinen Text, Verbindung bleibt", { fahrzeug: "Q2 Schalter", fahrzeug_id: Q2 }, await t("u2"));
+ok("… von der Leitung entfernter Termin unberührt", { fahrzeug: "Q2 Schalter", fahrzeug_id: Q2 }, await t("u3"));
+ok("… Termin im Papierkorb unberührt", { fahrzeug: "Q2 Schalter", fahrzeug_id: Q2 }, await t("u4"));
+ok("… unverbundener Termin (nur Text) unberührt", { fahrzeug: "Q2 privat", fahrzeug_id: null }, await t("u5"));
+ok("… auch der vom Büro verbundene Termin n1", { fahrzeug: "Q2 Schalter neu", fahrzeug_id: Q2 }, await t("n1"));
+await db.exec(`update public.fahrschule_fahrzeuge set name = 'Q2  schalter NEU' where id = '${Q2}'`);
+ok("nur Schreibweise (Groß/Klein, Leerzeichen) geändert: Termine bleiben", "Q2 Schalter neu", (await t("u1")).fahrzeug);
 await db.exec(`update public.fahrschule_fahrzeuge set name = 'Q2 Schalter neu' where id = '${Q2}'`);
+// Umbenennen auf einen Namen, den ein anderes Auto schon trägt: Verbindung bleibt (kein Raten, kein Verlust)
+await db.exec(`update public.fahrschule_fahrzeuge set name = 'Golf' where id = '${A1}'`);
+await db.exec(`update public.kalender_termine set fahrzeug = 'A1 Automatik', fahrzeug_id = '${A1}', datum = current_date + 30 where id = 'n5'`);
+await db.exec(`update public.fahrschule_fahrzeuge set name = 'A1 Automatik' where id = '${A1}'`);
+await db.exec(`update public.fahrschule_fahrzeuge set name = 'Golf' where id = '${A1}'`);
+ok("Auto bekommt einen Namen, den zwei andere schon tragen: Termin bleibt fest am Auto, Text zieht mit", { fahrzeug: "Golf", fahrzeug_id: A1 }, await t("n5"));
+await db.exec(`update public.fahrschule_fahrzeuge set name = 'A1 Automatik' where id = '${A1}'`);
+await db.exec(`update public.kalender_termine set fahrzeug = null, fahrzeug_id = null where id = 'n5'`);
+await db.exec(`update public.kalender_termine set fahrzeug = 'Q2 Schalter', datum = '2026-12-10' where id = 'n1'`); await db.exec(`update public.kalender_termine set fahrzeug_id = '${Q2}' where id = 'n1'`);
 await upsert("n1", "Q2 Schalter", "12:00");
 ok("Auto umbenannt, alte App speichert mit altem Text → Verbindung bleibt", { fahrzeug: "Q2 Schalter", fahrzeug_id: Q2 }, await t("n1"));
 // Büro benennt künftige Termine mit (wie fahrzeugDialog: nur der Text)
@@ -140,7 +169,7 @@ ok("Auto gelöscht → Verbindung leer, Text bleibt", { fahrzeug: "Leihwagen", f
 // --- Einmalige Zuordnung alter Texte (nur nach Liste) ---
 const lesen = await db.exec(readFileSync(WURZEL + "scripts/sql/w44-1-lesen.sql", "utf8"));
 const vorschlag = lesen[0].rows.filter((r) => r.fahrschule_id === A).map((r) => [r.text_im_termin, Number(r.termine), r.vorschlag_name]).sort((x, y) => (x[0] < y[0] ? -1 : 1));
-ok("Lesen: alte Texte mit Anzahl und Vorschlag (umbenanntes Auto: kein Vorschlag)", [["Audi A1", 2, null], ["Cupra privat", 1, null], ["Leihwagen", 1, null], ["Mein Privatwagen", 1, null], ["Q2 Schalter", 1, null], ["audi   a1", 1, null]], vorschlag);
+ok("Lesen: alte Texte mit Anzahl und Vorschlag (umbenanntes Auto: kein Vorschlag)", [["Audi A1", 2, null], ["Cupra privat", 1, null], ["Leihwagen", 1, null], ["Mein Privatwagen", 1, null], ["Q2 Schalter", 1, null], ["Q2 privat", 1, null], ["audi   a1", 1, null]], vorschlag);
 const zuordnung = readFileSync(WURZEL + "scripts/sql/w44-2-zuordnung.sql", "utf8");
 ok("Zuordnungs-Datei trägt von selbst nichts ein (Zeilen sind auskommentiert)", false, /^\s*insert into w44_zuordnung/m.test(zuordnung));
 await db.exec(zuordnung);
