@@ -75,5 +75,26 @@ ok("App: Schutz gegen alte Rechendatei", /function _kfDa\(/.test(html) && /if\(!
 ok("Büro: Schutz gegen alte Rechendatei", /function kfDa\(/.test(buero) && /if \(!kfDa\(\)\) return \[\]/.test(block(buero, "kfFinde")));
 ok("App: Doppeltipp auf Speichern gesperrt", /if\(erledigt\)return; erledigt=true; setTimeout\(\(\)=>\{ erledigt=false; \},600\); weiter\(\)/.test(block(html, "_kfFrage")));
 ok("App: Fokus auf Abbrechen holt Knöpfe ins Bild (kein preventScroll)", !/preventScroll/.test(block(html, "_kfFrage")));
+// W44 (Fuhrpark Phase 0): Termin ↔ Auto – zuerst die Verbindung (fahrzeug_id), sonst der Name; über den Namen nur bei genau einem Auto
+{
+  const AUTOS = [{ id: "a1", name: "Audi A1", aktiv: true }, { id: "q2", name: "Q2 Schalter", aktiv: true }, { id: "g1", name: "Golf", aktiv: true }, { id: "g2", name: "golf", aktiv: true },
+    { id: "alt", name: "Altes Auto", aktiv: false }, { id: "a1alt", name: "Audi A1", aktiv: false }];
+  const id = (t) => { const f = KR.terminAuto(t, AUTOS); return f ? f.id : null; };
+  ok("W44: Verbindung gewinnt vor dem Text", id({ fahrzeug_id: "q2", fahrzeug: "Audi A1" }) === "q2");
+  ok("W44: ohne Verbindung über den Namen (Groß/Klein, Leerzeichen)", id({ fahrzeug: "  audi   a1 " }) === "a1");
+  ok("W44: aktives Auto vor entferntem mit gleichem Namen", id({ fahrzeug: "Audi A1" }) === "a1");
+  ok("W44: zwei aktive Autos heißen gleich → nichts geraten", id({ fahrzeug: "Golf" }) === null);
+  ok("W44: nur ein entferntes Auto heißt so → dieses", id({ fahrzeug: "altes auto" }) === "alt");
+  ok("W44: unbekannter Text bleibt Text", id({ fahrzeug: "Mein Privatwagen" }) === null && KR.terminAutoName({ fahrzeug: " Mein Privatwagen " }, AUTOS) === "Mein Privatwagen");
+  ok("W44: unbekannte Verbindung (Auto nicht geladen) → Name aus dem Text", id({ fahrzeug_id: "weg", fahrzeug: "Q2 Schalter" }) === "q2" && KR.terminAutoName({ fahrzeug_id: "weg", fahrzeug: "Leihwagen" }, AUTOS) === "Leihwagen");
+  ok("W44: Anzeige = aktueller Name des verbundenen Autos", KR.terminAutoName({ fahrzeug_id: "q2", fahrzeug: "Q2 alt" }, AUTOS) === "Q2 Schalter");
+  ok("W44: ohne Auto leer", id({}) === null && KR.terminAutoName({}, AUTOS) === "" && KR.terminAutoName(null, AUTOS) === "" && KR.autoAusName("", AUTOS) === null);
+  ok("W44: ohne Autoliste kein Absturz", id({ fahrzeug: "Golf" }) !== undefined && KR.terminAuto({ fahrzeug: "Golf" }, null) === null && KR.terminAutoName({ fahrzeug: "Golf" }, undefined) === "Golf");
+  // dieselbe Regel steht in der Datenbank (fahrzeug_norm / fahrzeug_id_aus_text)
+  const mig = readFileSync(join(ROOT, "supabase/migrations/20261209_w44_01_termin_fahrzeug_id.sql"), "utf8");
+  ok("W44: Datenbank nutzt dieselbe Schreibweise-Regel", /lower\(btrim\(regexp_replace\(coalesce\(p_name, ''\), '\\s\+', ' ', 'g'\)\)\)/.test(mig));
+  ok("W44: Büro liest das Auto über die Verbindung (Konflikt, Filter, Liste)", /fahrzeug: terminAutoName\(t\)/.test(block(buero, "kfForm")) && /terminAuto\(t\)/.test(block(buero, "kAutoSichtbar")) && /terminAuto\(t\)/.test(block(buero, "fahrzeugKonflikteAlle")));
+  ok("W44: App übernimmt fahrzeug_id aus der Belegung", /fahrzeug_id:x\.fahrzeug_id\|\|null/.test(html));
+}
 console.log(fehler ? `❌ ${fehler} von ${faelle} Prüfungen fehlgeschlagen` : `✅ Konflikt-Test: alle ${faelle} Prüfungen bestanden`);
 process.exit(fehler ? 1 : 0);

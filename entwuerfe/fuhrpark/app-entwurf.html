@@ -1,0 +1,22 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entwurf: App › Autos</title>
+<link rel="stylesheet" href="../../fonts/fonts.css"><link rel="stylesheet" href="../../buero.css"><link rel="stylesheet" href="../../filterleiste.css"><link rel="stylesheet" href="fuhrpark-entwurf.css">
+<style>
+/* nur der Rahmen der App für das Entwurfsbild (Kopf, Reiter unten); der Inhalt nutzt die echten Bausteine */
+body{padding:0 0 76px;} .app-kopf{position:sticky;top:0;display:flex;align-items:center;gap:var(--a3);min-height:56px;padding:0 var(--a4);background:var(--surface);border-bottom:1px solid var(--line-soft);z-index:2;}
+.app-kopf h1{font-size:var(--s-titel);flex:1;} .app-kopf .fp-ik{border:1px solid var(--line-soft);}
+.app-seite{padding:var(--a4);} .fp-zwischen{font-family:inherit;font-size:var(--s-basis);margin:var(--a5) 0 var(--a2);}
+.app-reiter{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border-top:1px solid var(--line-soft);min-height:60px;}
+.app-reiter span{display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted);}
+.app-menue{position:relative;} .app-menue i{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:999px;background:var(--rot);color:#fff;font:700 11px/18px Barlow,sans-serif;text-align:center;}
+</style></head><body>
+<header class="app-kopf"><button class="fp-ik app-menue" type="button" aria-label="Menü, 1 Frist fällig">☰<i>1</i></button><h1>Autos</h1></header>
+<main class="app-seite" id="seite"></main>
+<nav class="app-reiter"><span>Heute</span><span>Kalender</span><span>Schüler</span><span>Prüfungen</span><span>Strecken</span><span>Mehr</span></nav>
+<dialog class="fl-blatt fp-akte fl-offen" id="akte"></dialog>
+<script src="entwurf-inhalt.js"></script>
+<script>
+  document.getElementById("seite").innerHTML = FP_ENTWURF.appListe;
+  const p = new URLSearchParams(location.search);
+  if (p.get("akte")) { const d = document.getElementById("akte"); d.innerHTML = FP_ENTWURF.akte(p.get("akte")); d.showModal(); }
+</script></body></html>
