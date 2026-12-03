@@ -173,6 +173,8 @@ function maMenue(knopf) {
   const r = knopf.getBoundingClientRect();
   m.style.top = Math.round(r.bottom + 6 + window.scrollY) + "px";
   m.style.right = Math.max(8, Math.round(document.documentElement.clientWidth - r.right)) + "px";
+  // Richter W43: steht „⋯“ weit links (Handy, umgebrochen), ragte das rechts verankerte Menü links hinaus → links verankern
+  if (m.getBoundingClientRect().left < 8) { m.style.right = "auto"; m.style.left = Math.max(8, Math.round(r.left)) + "px"; }
   knopf.setAttribute("aria-expanded", "true");
   const zu = () => { m.remove(); knopf.setAttribute("aria-expanded", "false"); document.removeEventListener("click", aussen, true); document.removeEventListener("keydown", esc_); };
   const aussen = (e) => { if (!m.contains(e.target) && e.target !== knopf && !knopf.contains(e.target)) zu(); };

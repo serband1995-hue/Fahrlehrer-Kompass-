@@ -537,13 +537,17 @@ await pruefe("B9", "Zurück-Taste schließt die Auswahl, nichts abgesagt", async
 
 await pruefe("B10", "Handy 412 px und dunkel: Auswahl ohne seitliches Wischen, Knopf unten sichtbar", async () => {
   const H = await oeffneBuero({ breite: 412, hoehe: 915, dunkel: true, hash: "#kalender?tag=" + BMORGEN });
-  await H.page.click("#kMehr"); await warte(H.page, 200); await H.page.click("[data-mamenue]"); await warte(H.page, 350);
+  await H.page.click("#kMehr"); await warte(H.page, 200);
+  // Menü ganz im Fenster (Richter W43: bei 412 px lag es links außerhalb)
+  const menue = await H.page.evaluate(() => { const r = document.querySelector(".ma-menue").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), innerWidth]; });
+  await H.page.click("[data-mamenue]"); await warte(H.page, 650);
   await H.page.click('dialog[open] [data-maschnell="tag"]'); await warte(H.page, 150);
   await bild(H.page, "buero-7-handy-dunkel");
   const r = await H.page.evaluate(() => { const d = document.querySelector("dialog[open]"); const k = d.querySelector("footer button[value=ok]").getBoundingClientRect();
     return { breit: Math.max(document.documentElement.scrollWidth - innerWidth, d.scrollWidth - d.clientWidth), unten: k.bottom <= innerHeight && k.height >= 44 }; });
   await H.ctx.close();
   const f = []; if (r.breit > 0) f.push(r.breit + " px zu breit"); if (!r.unten) f.push("Knopf unten nicht sichtbar/zu klein");
+  if (menue[0] < 0 || menue[1] > menue[2]) f.push("Menü „⋯“ ragt aus dem Fenster: " + menue.join("/"));
   return f.concat(H.konsole);
 });
 

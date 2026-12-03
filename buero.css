@@ -275,6 +275,7 @@ body.kiosk .tag-titel{font-size:30px;}
   .k-blaettern{flex:1 1 100%;flex-wrap:wrap;}
   .k-blaettern .knopf{padding:0 var(--a3);}
   .k-blaettern .k-datum{flex:1 1 150px;}
+  .k-blaettern #kMehr{margin-left:auto;} /* W43: bricht „⋯“ allein um, steht es rechts */
 }
 .kalender{display:grid;grid-template-columns:56px 1fr;margin-top:10px;}
 .k-achse{position:relative;margin-top:44px;}
