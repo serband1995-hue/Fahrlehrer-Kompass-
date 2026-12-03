@@ -154,13 +154,29 @@ const speichern = async (page) => {
   await page.locator("dialog[open] button", { hasText: "Nein, nur das Fahrzeug" }).click(); await page.waitForTimeout(500);
   gleich(await page.evaluate(() => { const t = S.termine.find((x) => x.id === "w4"); return [t.fahrzeug, t.fahrzeug_id, terminAutoName(t)]; }), ["Golf S2 neu", "fz-2", "Golf S2 neu"], "Umbenennen: verbundener künftiger Termin trägt sofort den neuen Namen");
   pruefe(await page.evaluate(() => S.termine.some((t) => t.fahrzeug === "Golf Schalter 2" && !t.fahrzeug_id)), "Umbenennen mit „Nein“: reine Text-Termine behalten den alten Text");
+  // Zwei Autos heißen gleich: „Ja, umbenennen“ darf die Termine des ANDEREN Autos nicht mitnehmen (Fund Prüf-Team)
+  await page.evaluate(() => {
+    const d = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10), fs = S.fsId;
+    const zwilling = { id: "fz-9", fahrschule_id: fs, name: "Golf Schalter 1", typ: "schalt", aktiv: true, erstellt_am: "2026-02-01" };
+    window.__FAKE.tabellen.fahrschule_fahrzeuge.push(zwilling); S.fahrzeuge.push(zwilling);
+    const b = { fahrschule_id: fs, schueler_id: null, art: "fahrstunde", status: "geplant", geloescht: false, payload: {}, buero_fc_status: "offen", datum: d, von: "22:00", bis: "22:45" };
+    [{ id: "z1", fahrlehrer_id: "fl-1", fahrzeug: "Golf Schalter 1", fahrzeug_id: "fz-9" }, { id: "z2", fahrlehrer_id: "fl-2", fahrzeug: "Golf Schalter 1", fahrzeug_id: null }].forEach((t) => { const z = Object.assign({}, b, t); window.__FAKE.tabellen.kalender_termine.push(z); S.termine.push(Object.assign({}, z)); });
+  });
+  await page.evaluate(() => fahrzeugDialog(S.fahrzeuge.find((x) => x.id === "fz-1")));
+  await page.waitForSelector("dialog[open] input[name=name]");
+  await page.fill("dialog[open] input[name=name]", "Golf S1 neu");
+  await page.click("dialog[open]:last-of-type footer button[value=ok]"); await page.waitForTimeout(400);
+  await page.locator("dialog[open] button", { hasText: "Ja, umbenennen" }).click(); await page.waitForTimeout(600);
+  gleich(await zeile(page, "z1"), { fahrzeug: "Golf Schalter 1", fahrzeug_id: "fz-9" }, "Gleichnamiges zweites Auto: sein verbundener Termin bleibt unberührt");
+  gleich((await zeile(page, "z2")).fahrzeug, "Golf S1 neu", "… der reine Text-Termin wird wie gewünscht umbenannt");
+  pruefe(await page.evaluate(() => document.querySelectorAll("dialog[open]").length === 0), "… Fenster zu");
   gleich(konsole, [], "Büro mit Spalte: keine Fehler in der Konsole");
   await ctx.close();
 }
 {
   // alte Datenbank (Spalte fahrzeug_id fehlt noch): nur der Text wird geschrieben, nichts bricht
   const { page, ctx, konsole } = await oeffne({ hash: "#kalender", vorbereiten: OHNE_SPALTE });
-  pruefe(await page.evaluate(() => !terminSpalteDa("fahrzeug_id")), "Ohne Spalte: das Büro erkennt die alte Datenbank");
+  pruefe(await page.evaluate(() => !fzSpalteDa()), "Ohne Spalte: das Büro erkennt die alte Datenbank");
   await dialogAuf(page, "w1");
   gleich((await wahl(page)).wert, "id:fz-1", "Ohne Spalte: Auswahl wie gewohnt (über den Namen)");
   await page.selectOption("dialog[open] select[name=fahrzeug]", "id:fz-3");

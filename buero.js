@@ -3004,6 +3004,9 @@ function kArtAktiv() { const g = kArtWahl(); return g.length ? g : (kArtWahlFlue
 // W34: Auto-Filter. In der Adresse als „auto=<id>,<id>“ (wie „lehrer“); nichts = alle Autos; „keiner“ = kein Auto.
 // W44 (Fuhrpark Phase 0): Auto eines Termins – zuerst die feste Verbindung (fahrzeug_id), sonst der Text im Termin.
 function fzAlle() { return S.fahrzeuge.concat(S.fahrzeugeWeg || []); }
+// Spalte fahrzeug_id vorhanden? Nur „ja“, wenn ein geladener Termin sie zeigt: Bei leerem Kalender wird sie nicht mitgeschickt
+// (die Datenbank trägt die Verbindung dann selbst aus dem Namen ein); so scheitert auf einer alten Datenbank kein Speichern.
+function fzSpalteDa() { return S.termine.some((x) => x && "fahrzeug_id" in x); }
 function terminAuto(t) { return KR.terminAuto ? KR.terminAuto(t, fzAlle()) : null; }
 function terminAutoName(t) { return KR.terminAutoName ? KR.terminAutoName(t, fzAlle()) : String((t && t.fahrzeug) || "").trim(); }
 function kAutoWahl() { return (kParam("auto") || "").split(",").filter(Boolean); }
@@ -3327,7 +3330,7 @@ function terminDialog(id, vorgabe) {
     if (!f) return { name: null, id: null };
     return { name: f === fzJetzt && String(t.fahrzeug || "").trim() ? t.fahrzeug : kAutoName(f), id: f.id }; // gleiches Auto: Text im Termin bleibt
   };
-  const fzWerte = (w) => Object.assign({ fahrzeug: w.name }, terminSpalteDa("fahrzeug_id") ? { fahrzeug_id: w.id } : {});
+  const fzWerte = (w) => Object.assign({ fahrzeug: w.name }, fzSpalteDa() ? { fahrzeug_id: w.id } : {});
   const spiegel = id && pruefungZuSpiegel(t);
   const body = `<div class="formular">
       ${spiegel ? `<p class="voll fl-warnung bald" id="spiegelHinweis">Diese Prüfung bitte unter „Prüfungen“ ändern. Datum, Uhrzeit, Personen und Absagen kommen von dort. <button class="knopf klein" type="button" data-zurtafel>Zur Prüfungstafel</button></p>` : ""}
@@ -3361,7 +3364,7 @@ function terminDialog(id, vorgabe) {
   const tdlg = oeffneDialog(id ? "Termin bearbeiten" : "Termin anlegen", body, async (form) => {
     if (spiegel) { // nur das Fahrzeug gehört dem Kalender; alles andere lässt der Server nicht zu
       const w = fzWahl(form.querySelector("select[name=fahrzeug]").value);
-      if ((t.fahrzeug || null) === w.name && (!terminSpalteDa("fahrzeug_id") || (t.fahrzeug_id || null) === w.id)) return true;
+      if ((t.fahrzeug || null) === w.name && (!fzSpalteDa() || (t.fahrzeug_id || null) === w.id)) return true;
       if (w.name && (fzJetzt ? fzJetzt.id : null) !== w.id && !(await kfFrage(kfFinde(Object.assign({}, t, { fahrzeug: w.name, fahrzeug_id: w.id }))))) return false; // W25: Fahrzeug schon belegt?
       const r = await supa.from("kalender_termine").update(Object.assign(fzWerte(w), { aktualisiert_am: new Date().toISOString() })).eq("id", id).select("*");
       if (r.error || !r.data || !r.data.length) { toast("Nicht gespeichert: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return false; }
@@ -3401,7 +3404,7 @@ function terminDialog(id, vorgabe) {
     if (typeof vwUrlaubWarnen === "function" && (!id || t.datum !== d.datum || t.fahrlehrer_id !== d.fahrlehrer_id)
       && !(await vwUrlaubWarnen(d.fahrlehrer_id, d.datum))) return false;
     const werte = { schueler_id: d.schueler_id || null, art: d.art, fahrlehrer_id: d.fahrlehrer_id, datum: d.datum, von: d.von, bis: d.bis, fahrzeug: d.fahrzeug || null, aktualisiert_am: jetzt };
-    if (terminSpalteDa("fahrzeug_id") && (!id || (t.fahrzeug_id || null) !== fzNeu.id)) werte.fahrzeug_id = fzNeu.id; // W44: Verbindung zum Auto mitschreiben
+    if (fzSpalteDa() && (!id || (t.fahrzeug_id || null) !== fzNeu.id)) werte.fahrzeug_id = fzNeu.id; // W44: Verbindung zum Auto mitschreiben
     // W16 Teil 3: Büro-Spalten wie in der App (kalender_termine.kurs_bezahlt, interessent_name, interessent_telefon), nur bei der passenden Art
     // und nur, wenn die Datenbank die Spalte hat (sie steht in den geladenen Terminen); die App lässt diese Spalten beim Abgleich stehen.
     // Nur, was im Fenster geändert wurde: sonst überschriebe ein altes Fenster einen neueren Wert von einem anderen Gerät.
@@ -4992,8 +4995,9 @@ function fahrzeugDialog(f) {
       const heute = KR.todayISO();
       // W44: Fest verbundene künftige Termine (fahrzeug_id) benennt die Datenbank von selbst mit. Gefragt wird nur noch für Termine,
       // die das Auto nur als Text tragen.
-      const verbunden = (t) => terminSpalteDa("fahrzeug_id") && t.fahrzeug_id === f.id;
-      const betroffen = name !== alt ? S.termine.filter((t) => t.fahrzeug === alt && !verbunden(t) && t.datum >= heute && !t.geloescht) : [];
+      const verbunden = (t) => fzSpalteDa() && t.fahrzeug_id === f.id;
+      // Termine, die fest an einem (anderen) Auto hängen, bleiben außen vor: sonst wanderten bei zwei gleichnamigen Autos fremde Termine mit
+      const betroffen = name !== alt ? S.termine.filter((t) => t.fahrzeug === alt && !(fzSpalteDa() && t.fahrzeug_id) && t.datum >= heute && !t.geloescht) : [];
       let umbenennen = false;
       if (betroffen.length) {
         const w = await frageDrei(`${betroffen.length === 1 ? "1 künftigen Termin" : betroffen.length + " künftige Termine"} auch umbenennen?`,
@@ -5010,7 +5014,9 @@ function fahrzeugDialog(f) {
       if (name !== alt) S.termine.forEach((t) => { if (verbunden(t) && t.datum >= heute && !t.geloescht && !t.admin_entfernt_am) t.fahrzeug = name; }); // wie in der Datenbank
       let hinweis = "Fahrzeug geändert";
       if (umbenennen) {
-        const r = await supa.from("kalender_termine").update({ fahrzeug: name, aktualisiert_am: new Date().toISOString() }).eq("fahrschule_id", S.fsId).eq("fahrzeug", alt).gte("datum", heute).eq("geloescht", false).select("*");
+        let abfrage = supa.from("kalender_termine").update({ fahrzeug: name, aktualisiert_am: new Date().toISOString() }).eq("fahrschule_id", S.fsId).eq("fahrzeug", alt).gte("datum", heute).eq("geloescht", false);
+        if (fzSpalteDa()) abfrage = abfrage.is("fahrzeug_id", null); // nur reine Text-Termine (W44)
+        const r = await abfrage.select("*");
         if (r.error) toast("Fahrzeug geändert, die Termine aber nicht: " + dbFehlerText(r.error), true);
         else { const ids = new Set((r.data || []).map((x) => x.id)); const neu = new Map((r.data || []).map((x) => [x.id, x])); S.termine.forEach((t) => { if (ids.has(t.id)) { t.fahrzeug = name; if ("fahrzeug_id" in neu.get(t.id)) t.fahrzeug_id = neu.get(t.id).fahrzeug_id; } }); /* die Datenbank verbindet dabei mit dem Auto */ hinweis = `Fahrzeug geändert, ${ids.size} künftige Termine umbenannt`; }
       }
