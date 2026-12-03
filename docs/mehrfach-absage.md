@@ -37,7 +37,7 @@ Typischer Fall (Annahme der Hauptsitzung): Fahrlehrer krank oder Auto kaputt, ei
 
 **Zwei Einstiege, in App und Büro gleich:**
 1. Im Termin-Fenster unter „Termin löschen“ (App) bzw. unter dem Häkchen „Termin absagen“ (Büro): **„Weitere Termine mit absagen …“**. Öffnet die Auswahl, der Termin ist schon angehakt (Büro: sein Fahrlehrer ist vorgewählt). Nicht bei Unterschriebenen, Vergangenen, Sperrzeiten, Prüfungen aus der Tafel.
-2. **„⋯“** oben im Kalender (App: neben Suche/Filter; Büro: oben rechts neben „+ Termin“, nicht im Kalender-Kopf von W42) → **„Mehrere Termine absagen“**. Ohne Vorauswahl.
+2. **„⋯“** oben im Kalender (App: neben Suche/Filter; Büro: in der Kalender-Kopfzeile rechts neben dem Datum; im Seitenkopf war kein Platz, dort muss bei 1024 px alles in eine Zeile passen (K18)) → **„Mehrere Termine absagen“**. Ohne Vorauswahl.
 
 **Auswahl:** Woche des Ausgangstermins bzw. des angezeigten Tags, ab jetzt, nach Tagen gruppiert; „Nächste Woche dazu nehmen“ verlängert. Je Termin: Haken, Uhrzeit, Schüler, Art (Büro zusätzlich Fahrlehrer und Auto), „online gebucht“. Schnellwahl: **Ganzer Tag**, **Rest des Tages ab …** (ab Ausgangstermin bzw. ab jetzt), **Diese Woche**, **Alle**, **Keinen**, je Tag **Alle am Tag**. Büro: Eingrenzen auf **Fahrlehrer** oder **Auto**. Unten fest: **„N Termine absagen“**.
 - Angeboten wird nur, was der Kalender gerade zeigt (gleicher Filter) und was man einzeln löschen/absagen könnte.

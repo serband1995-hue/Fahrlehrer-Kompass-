@@ -277,7 +277,7 @@ function kopfAktionenZeichnen(b) {
   const k = $("kopfAktionen"); if (!k) return;
   // Urlaub und Schichtplan gehören zum Kalender (eigene Unterseiten, kein eigener Leistenpunkt: die Leiste passt so auf jeden PC-Bildschirm)
   const da = (id) => { const x = BEREICHE.find((y) => y.id === id); return !!x && (!x.wenn || x.wenn()); };
-  const html = b.id === "kalender" && S.geladenAm ? `<a class="knopf" id="kPlatz" href="#auslastung">Wer hat Platz?</a>${da("urlaub") ? `<a class="knopf" id="kUrlaub" href="#urlaub">Urlaub</a>` : ""}<button type="button" class="knopf" id="kMehr" aria-haspopup="menu" aria-expanded="false" aria-label="Mehr: mehrere Termine absagen" title="Mehr">⋯</button><button type="button" class="knopf haupt" id="kNeuTermin">+ Termin</button>`
+  const html = b.id === "kalender" && S.geladenAm ? `<a class="knopf" id="kPlatz" href="#auslastung">Wer hat Platz?</a>${da("urlaub") ? `<a class="knopf" id="kUrlaub" href="#urlaub">Urlaub</a>` : ""}<button type="button" class="knopf haupt" id="kNeuTermin">+ Termin</button>`
     : b.id === "zahlen" && S.geladenAm && typeof luMonatsberichtDialog === "function" ? `<button type="button" class="knopf haupt" id="kMonatsbericht">Monatsbericht (PDF)</button>` : "";
   if (k.innerHTML !== html) k.innerHTML = html;
   k.hidden = !html;
@@ -2974,7 +2974,8 @@ function kopfKalender(ansicht, tag, titel, schritt) {
       <div class="k-blaettern nicht-drucken"><button class="knopf" data-ktag="${schritt(-1)}" type="button" aria-label="Zurück">←</button>
         <button class="knopf" data-ktag="${KR.todayISO()}" type="button">Heute</button>
         <button class="knopf" data-ktag="${schritt(1)}" type="button" aria-label="Weiter">→</button>
-        <input type="date" class="suche k-datum" id="kDatum" value="${esc(tag)}" aria-label="Zu Datum springen" title="Zu Datum springen"></div>
+        <input type="date" class="suche k-datum" id="kDatum" value="${esc(tag)}" aria-label="Zu Datum springen" title="Zu Datum springen">
+        <button type="button" class="knopf" id="kMehr" aria-haspopup="menu" aria-expanded="false" aria-label="Mehr: mehrere Termine absagen" title="Mehr">⋯</button></div>
       <h2 class="k-titel">${esc(titel)}</h2>
     </div>
     ${kFilterZeile(ansicht)}
