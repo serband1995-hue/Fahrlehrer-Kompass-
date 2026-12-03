@@ -3320,7 +3320,7 @@ function terminDialog(id, vorgabe) {
   const fzListe = S.fahrzeuge.filter((f) => kAutoName(f)).concat(fzJetzt && !S.fahrzeuge.includes(fzJetzt) ? [fzJetzt] : []);
   const fzNurText = !fzJetzt && String(t.fahrzeug || "").trim() ? String(t.fahrzeug) : "";
   const fzOptionen = fzListe.map((f) => `<option value="id:${esc(f.id)}"${fzJetzt === f ? " selected" : ""}>${esc(kAutoName(f))}${f.aktiv === false ? " (entfernt)" : ""}</option>`).join("")
-    + (fzNurText ? `<option value="text" selected>${esc(fzNurText)} (nicht in der Autoliste)</option>` : "");
+    + (fzNurText ? `<option value="text" selected>${esc(fzNurText)} (${fzListe.some((f) => KR.fahrzeugNorm(kAutoName(f)) === KR.fahrzeugNorm(fzNurText)) ? "Name gibt es mehrfach, bitte Auto wählen" : "nicht in der Autoliste"})</option>` : "");
   const fzWahl = (wert) => { // → { name, id } wie es gespeichert wird
     if (wert === "text") return { name: fzNurText || null, id: null };
     const f = String(wert || "").startsWith("id:") ? fzListe.find((x) => "id:" + x.id === wert) : null;
