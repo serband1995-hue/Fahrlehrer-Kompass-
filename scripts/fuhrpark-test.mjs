@@ -90,6 +90,17 @@ const speichern = async (page) => {
   gleich(await page.evaluate(() => ["w1", "w2", "w3", "w6"].map((i) => terminAutoName(S.termine.find((t) => t.id === i)))), ["Golf Schalter 1", "Privatwagen Muster", "Golf Schalter 2", ""], "Lesen: verbundener Termin zeigt den aktuellen Autonamen, sonst den Text");
   gleich(await page.evaluate(() => ["w1", "w2", "w3", "w5"].map((i) => { const f = terminAuto(S.termine.find((t) => t.id === i)); return f ? f.id : null; })), ["fz-1", null, "fz-2", "fz-2"], "Lesen: Auto über Verbindung oder eindeutigen Namen; unbekannter Text bleibt Text");
   pruefe(await page.evaluate(() => fahrzeugKonflikteAlle().some(([a, b]) => [a.id, b.id].sort().join() === "w4,w5")), "Doppelbelegung (K18): verbundener Termin mit altem Text + Termin mit Namen = gleiches Auto");
+  // W44 Phase 1: „Gesehen“ hängt an der festen Verbindung; alte Merker (nur Text) gelten weiter
+  gleich(await page.evaluate(() => {
+    const paar = fahrzeugKonflikteAlle().find(([a, b]) => [a.id, b.id].sort().join() === "w4,w5"); if (!paar) return "kein Paar";
+    const [a, b] = paar, vorher = konfSchluessel(a, b), alt = konfSchluesselAlt(a, b);
+    const verbunden = a.fahrzeug_id ? a : b, text = verbunden.fahrzeug; verbunden.fahrzeug = "Ganz neuer Name";
+    const gleichNachUmbenennen = konfSchluessel(a, b) === vorher; verbunden.fahrzeug = text;
+    const merk = S.konfGesehen; S.konfGesehen = [{ id: "g-alt", schluessel: alt }];
+    const altGilt = !fahrzeugKonflikte().some(([x, y]) => [x.id, y.id].sort().join() === "w4,w5") && konfGesehenListe().some((x) => x.eintrag.id === "g-alt");
+    S.konfGesehen = merk;
+    return [gleichNachUmbenennen, altGilt];
+  }), [true, true], "K18 „Gesehen“: Schlüssel bleibt nach Umbenennen gleich (fahrzeug_id), alter Merker (Text) gilt weiter");
   pruefe(await page.evaluate(() => kfFinde(S.termine.find((t) => t.id === "w5")).some((k) => k.t.id === "w4" && k.gruende.includes("fahrzeug"))), "Überschneidungs-Warnung (W25): erkennt das gleiche Auto über die Verbindung");
   gleich(await page.evaluate(() => { const d = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); return maKandidaten({ von: d(8), bis: d(9), lehrer: "", lehrerMenge: null, auto: "Golf Schalter 2" }).map((t) => t.id).filter((i) => /^w/.test(i)).sort(); }), ["w3", "w4", "w5"], "Mehrfach-Absage (W43): Auto-Auswahl findet auch verbundene Termine mit altem Text");
   await page.evaluate(() => { location.hash = "#kalender?auto=fz-2"; }); await page.waitForTimeout(400);
@@ -470,6 +481,17 @@ const HANDY = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch:
   const ctx = await browser.newContext(HANDY); const page = await ctx.newPage(); const jsFehler = [];
   page.on("pageerror", (e) => jsFehler.push(String(e)));
   await starteApp(page);
+  // A0 (Entscheidung HS10): Die App schickt die feste Verbindung zum Auto selbst mit; der Prüfwert des Abgleichs bleibt gleich
+  gleich(await page.evaluate(() => {
+    const l = { id: "t-auto", sid: null, date: "2027-01-05", von: "10:00", bis: "11:30", art: "fahrstunde", status: "geplant", fahrzeug: "golf  schalter 1" };
+    const merk = _w34.fz; _w34.fz = null;
+    const ohne = _terminZeileMitAuto(l).fahrzeug_id, w1 = _abglWertVon("termine", l);
+    _w34.fz = [{ id: "fz-1", name: "Golf Schalter 1" }, { id: "d1", name: "Doppelt" }, { id: "d2", name: "doppelt" }];
+    const mit = _terminZeileMitAuto(l).fahrzeug_id, w2 = _abglWertVon("termine", l);
+    const doppelt = _terminZeileMitAuto(Object.assign({}, l, { fahrzeug: "Doppelt" })).fahrzeug_id, frei = _terminZeileMitAuto(Object.assign({}, l, { fahrzeug: "Leihwagen" })).fahrzeug_id, leer = _terminZeileMitAuto(Object.assign({}, l, { fahrzeug: "" }));
+    _w34.fz = merk;
+    return [ohne, mit, w1 === w2, doppelt, frei, leer.fahrzeug_id, leer.fahrzeug, "fahrzeug_id" in _terminZeile(l)];
+  }), [null, "fz-1", true, null, null, null, null, false], "A0 App schreibt fahrzeug_id: eindeutiger Name → id; Liste fehlt/Name doppelt/freier Text → leer (Datenbank verbindet); Prüfwert unverändert");
   // A1 Menü › Autos mit Zahl
   await page.evaluate(() => FPA.zahlLaden(true)); await page.waitForTimeout(500);
   await page.evaluate(() => openDrawer()); await page.waitForTimeout(350);

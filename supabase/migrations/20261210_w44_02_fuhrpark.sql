@@ -24,6 +24,9 @@
 --      Verursacher sieht er nie. Fremde Autos: nur die Auto-Zeile selbst (Name, Stand) und die Belegung (W34) wie bisher.
 --    * Büro ohne Verwalten-Recht: liest alles (auch Führerscheinkontrolle und Verursacher); anlegen, erledigen und Mangel-Stand
 --      wie ein Fahrlehrer, für alle Autos der Fahrschule; ändern und löschen nur Eigenes.
+--    Autos werden NIE endgültig gelöscht (Entscheidung zu Phase 0, Punkt „endgültiges Löschen vs. termin_entfernt_schutz“):
+--    „verkauft“ oder „entfernt“ (aktiv = false) behalten Verlauf, Fristen und die Verbindung der Termine. Die Fremdschlüssel der
+--    neuen Tabellen stehen auf „restrict“; es gibt in Büro und App keinen Weg, ein Auto ganz zu löschen.
 --    Löschen = Papierkorb (geloescht_am), mit Rückgängig. Endgültig löschen nur Büro mit Verwalten-Recht/Leitung/Super-Admin und nur aus dem Papierkorb.
 --    Hinweis: Die Auto-Zeile (auch kennzeichen und notiz) lesen wie bisher alle Zugänge der Fahrschule.
 -- 6) Wer und wann setzt der Server (Auslöser); wichtige Änderungen stehen im aenderungsprotokoll.

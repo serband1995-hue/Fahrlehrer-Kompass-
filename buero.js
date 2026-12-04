@@ -4875,7 +4875,14 @@ function fahrzeugKonflikteAlle() {
 }
 // K18 (🗣 23.11.2026): „Gesehen“. Schlüssel = beide Termine als „id|datum|von|bis|fahrzeug“, sortiert, mit „#“ verbunden.
 // Ändert sich ein Termin (Zeit, Tag, Fahrzeug), ändert sich der Schlüssel und die Warnung kommt wieder.
+// W44 Phase 1: Der Schlüssel nennt das Auto über die feste Verbindung (fahrzeug_id), nicht mehr über den Text: „Gesehen“ bleibt so auch
+// nach einer Umbenennung gesehen. Termine ohne Verbindung behalten den Text. konfSchluesselAlt = Form bis v175 (nur Text):
+// was damit schon als gesehen markiert wurde, gilt weiter.
 function konfSchluessel(a, b) {
+  const f = (t) => [t.id, t.datum, t.von, t.bis, t.fahrzeug_id || t.fahrzeug].join("|");
+  return [f(a), f(b)].sort().join("#");
+}
+function konfSchluesselAlt(a, b) {
   const f = (t) => [t.id, t.datum, t.von, t.bis, t.fahrzeug].join("|");
   return [f(a), f(b)].sort().join("#");
 }
@@ -4885,12 +4892,12 @@ function fahrzeugKonflikte() {
   const alle = fahrzeugKonflikteAlle();
   if (!S.konfGesehen || !S.konfGesehen.length) return alle;
   const g = konfGesehenSet();
-  return alle.filter(([a, b]) => !g.has(konfSchluessel(a, b)));
+  return alle.filter(([a, b]) => !g.has(konfSchluessel(a, b)) && !g.has(konfSchluesselAlt(a, b)));
 }
 function konfGesehenListe() {
   if (!S.konfGesehen || !S.konfGesehen.length) return [];
   const g = new Map(S.konfGesehen.map((x) => [x.schluessel, x]));
-  return fahrzeugKonflikteAlle().map(([a, b]) => ({ a, b, eintrag: g.get(konfSchluessel(a, b)) })).filter((x) => x.eintrag);
+  return fahrzeugKonflikteAlle().map(([a, b]) => ({ a, b, eintrag: g.get(konfSchluessel(a, b)) || g.get(konfSchluesselAlt(a, b)) })).filter((x) => x.eintrag);
 }
 // W34: Zuordnung „Wer fährt das Auto?“ und Buchungslink je Auto (https://…/buchen.html?typ=…&auto=<id>)
 const FZ_BUCHUNG_URL = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/buchen.html";
