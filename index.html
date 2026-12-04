@@ -4833,6 +4833,7 @@ async function afterLogin(user) {
     _fsSetDrawer(false);
   }
   _zeigeSaStreifen();
+  if (window.FPA && FPA.zahlLaden) setTimeout(() => FPA.zahlLaden(true), 1500); // W44: Zahl fälliger Fristen gleich nach dem Anmelden
   // AGB-Zustimmungssperre: muss vor jedem weiteren App-Zugriff erfolgen, sobald sich der
   // Text inhaltlich ändert (AGB_VERSION hochzählen) müssen alle Nutzer erneut bestätigen.
   if (prof && prof.agb_akzeptiert_version !== AGB_VERSION) {
@@ -6527,6 +6528,7 @@ function _fsSetDrawer(fahrschuleMode){
   navEl.innerHTML = fahrschuleMode ? _fsDrawerNavHTML(_startHatWahl()) : _normalDrawerNavHTML; // W16: kein Umschalter mehr im Menü
   const brandEye=document.querySelector(".brand-eye");
   if(brandEye) brandEye.textContent = fahrschuleMode && _fsAgg ? (_fsAgg.fahrschule.name||"Fahrschule") : (_authProfile&&_authProfile.name?"Fahrlehrer "+_authProfile.name:"Fahrlehrer");
+  if(window.FPA&&FPA.zahlZeigen) FPA.zahlZeigen(); // W44: das Menü wurde neu gebaut, die Zahl bei „Autos“ wieder eintragen
 }
 
 function _fsMapSchueler(row,lehrerName){

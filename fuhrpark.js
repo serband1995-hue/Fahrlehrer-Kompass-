@@ -138,7 +138,7 @@
   const unterzeile = (a) => `<span class="fp-unter">${[a.kennzeichen ? `<span class="fp-kz">${esc(a.kennzeichen)}</span>` : "", esc([K.getriebeName(a), a.klasse].filter(Boolean).join(" · "))].filter(Boolean).join(" ")}</span>`;
   function fristZeile(f, kurz) {
     const s = K.fristStand(f, heute()), w = wer(), a = auto(f.fahrzeug_id);
-    const mit = a && K.darfMit(a, w);
+    const mit = a && K.darfFristErledigen(f, a, w);
     const worte = s.stufe === "erledigt" ? esc(s.text)
       : `${s.wort ? `<b class="fp-wort ${s.stufe === "rot" ? "rot" : "gelb"}">${esc(s.wort)}</b> ` : ""}${esc(s.text)}${kurz ? "" : " · " + esc(K.intervallText(f))}${!kurz && f.verantwortlich && lehrerName(f.verantwortlich) ? " · zuständig: " + esc(lehrerName(f.verantwortlich)) : ""}`;
     const knoepfe = s.stufe === "erledigt"
@@ -277,11 +277,11 @@
   }
   // Fällige Fristen als kurze Liste (Büro-Startseite „Heute“)
   function faelligHTML(max) {
-    const offen = K.offeneFristen(st.fristen).map((f) => ({ f, s: K.fristStand(f, heute()), a: auto(f.fahrzeug_id) })).filter((x) => x.a && x.a.aktiv !== false && ["rot", "gelb"].includes(x.s.stufe));
+    const offen = K.offeneFristen(st.fristen).map((f) => ({ f, s: K.fristStand(f, heute()), a: auto(f.fahrzeug_id) })).filter((x) => x.a && x.a.aktiv !== false && K.status(x.a) !== "verkauft" && ["rot", "gelb"].includes(x.s.stufe));
     return { anzahl: offen.length, rot: offen.filter((x) => x.s.stufe === "rot").length,
       html: offen.slice(0, max || 6).map((x) => `<li class="fp-eintrag ${x.s.stufe}"><span class="fp-wann">${esc(K.datumDE(x.f.faellig_am))}</span><span class="fp-was"><b>${esc(K.autoName(x.a))}: ${esc(K.fristName(x.f))}</b><span class="fp-unter"><b class="fp-wort ${x.s.stufe === "rot" ? "rot" : "gelb"}">${esc(x.s.wort)}</b> ${esc(x.s.text)}</span></span><span class="fp-neben"><button type="button" class="fp-k" data-fp-auto="${esc(x.a.id)}" data-reiter="fristen">Öffnen</button></span></li>`).join("") };
   }
-  const faelligZahl = (nurMeine) => (st.fehlt ? 0 : K.faelligZahl(st.fristen, heute(), alleAutos().filter((a) => a.aktiv !== false && (!nurMeine || K.darfMit(a, wer()))).map((a) => a.id)));
+  const faelligZahl = (nurMeine) => (st.fehlt ? 0 : K.faelligZahl(st.fristen, heute(), alleAutos().filter((a) => a.aktiv !== false && K.status(a) !== "verkauft" && (!nurMeine || K.darfMit(a, wer()))).map((a) => a.id)));
 
   /* ================= 6. Formulare =================
      spec = { titel, knopf, felder: [{ name, label, typ: text|date|zahl|select|textarea, wert, optionen: [[wert, text]], pflicht, voll, hinweis, platz }],

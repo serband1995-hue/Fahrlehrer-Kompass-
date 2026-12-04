@@ -1122,6 +1122,11 @@ for (const R of ROLLEN) {
       const r = await page.evaluate(async () => { const f = await supa.from("fahrzeug_fristen").select("id,art"), v = await supa.from("fahrzeug_eintrag_verursacher").select("eintrag_id"); const w = await supa.from("fahrzeug_eintraege").update({ geloescht_am: new Date().toISOString() }).eq("id", "fe-1").select("id"); return [(f.data || []).some((x) => x.art === "fuehrerscheinkontrolle"), (v.data || []).length > 0, !w.error && (w.data || []).length === 1]; });
       return (r[0] && r[1] && r[2] === B.verwalten) || `Führerscheinkontrolle ${r[0]}, Verursacher ${r[1]}, fremden Eintrag gelöscht ${r[2]}`;
     });
+    await pruefe("R44k", `[${B.n}] Büro › Führerscheinkontrolle „Erledigt“: ${B.verwalten ? "Knopf da" : "kein Knopf (die Datenbank ließe es nicht zu)"}`, async () => {
+      await page.evaluate(() => fpAkteOeffnen("fz-1", "fristen")); await page.waitForSelector(".fp-akte[open]"); await warte(page, 400);
+      const zeile = await page.locator('.fp-akte [data-fp-zeile="ff-5"]').count(), knopf = await page.locator('.fp-akte [data-fp-erledigt="ff-5"]').count(), andere = await page.locator('.fp-akte [data-fp-erledigt="ff-1"]').count();
+      return (zeile === 1 && andere === 1 && knopf === (B.verwalten ? 1 : 0)) || `Zeile ${zeile}, Knopf ${knopf}, Knopf an der HU ${andere}`;
+    });
     await pruefe("R44j", `[${B.n}] Büro › „Auto anlegen“ und „Bearbeiten“: ${B.verwalten ? "da" : "nicht da"}; keine JS-Fehler`, async () => {
       const knopf = await page.evaluate(() => [...document.querySelectorAll("#ansicht button, .fp-akte button")].filter((b) => /Auto anlegen|Neues Auto|Bearbeiten/.test(b.textContent) && b.offsetParent !== null).length);
       return ((B.verwalten ? knopf > 0 : knopf === 0) && js.length === 0) || `Knöpfe ${knopf}, JS ${js}`;

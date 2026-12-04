@@ -18,8 +18,10 @@ function fpStart() {
   FP.binden($("ansicht"), fpAkteOeffnen);
 }
 // Mit den Büro-Daten laden (ladeDaten wartet darauf, damit die Seite nur einmal zeichnet). Fehler bleiben still: der Rest des Büros läuft weiter.
-async function fpLaden() { try { fpStart(); if (fpDa()) await FP.laden(true); } catch (e) { /* Zusatz */ } }
+async function fpLaden() { try { fpStart(); if (fpDa()) { await FP.laden(true); if (FP.akteOffen()) FP.akteZeichnen(); } } catch (e) { /* Zusatz */ } }
 function fpNeu() { if (["flotte", "heute"].includes(document.body.dataset.bereich)) zeichne(); }
+// Laden gescheitert (nicht: Tabellen fehlen noch) → Text für einen sichtbaren Hinweis, sonst ""
+function fpFehler() { return fpDa() && !FP.stand().fehlt ? (FP.stand().fehler || "") : ""; }
 function fpBereit() { return fpDa() && FP.stand().geladen && !FP.stand().fehlt; }
 
 /* ---------- Suche und Filter ---------- */
@@ -176,6 +178,7 @@ function fpFormular(spec) {
 
 /* ---------- „Heute“: fällige Fristen ---------- */
 function fpHeuteHTML() {
+  if (fpFehler()) return `<div class="karte" id="fpHeute"><div class="karte-kopf"><h2>Autos</h2><a class="knopf" href="#flotte">Alle Autos</a></div><p class="fp-meldung">Die Fristen der Autos konnten gerade nicht geladen werden. Bitte oben neu laden.</p></div>`;
   if (!fpBereit()) return "";
   const f = FP.faelligHTML(6);
   if (!f.anzahl) return "";

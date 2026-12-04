@@ -3320,7 +3320,7 @@ function terminDialog(id, vorgabe) {
   // W44: Die Auswahl nennt Autos der Büro-Liste (Wert „id:…“). Gespeichert wird beides: die Verbindung (fahrzeug_id) und der Name
   // als Text (für alte App-Versionen). Steht im Termin ein Text, den die Liste nicht kennt, bleibt er als eigene Zeile wählbar.
   const fzJetzt = terminAuto(t);
-  const fzListe = S.fahrzeuge.filter((f) => kAutoName(f)).concat(fzJetzt && !S.fahrzeuge.includes(fzJetzt) ? [fzJetzt] : []);
+  const fzListe = S.fahrzeuge.filter((f) => kAutoName(f) && (f.status !== "verkauft" || f === fzJetzt)).concat(fzJetzt && !S.fahrzeuge.includes(fzJetzt) ? [fzJetzt] : []);
   const fzNurText = !fzJetzt && String(t.fahrzeug || "").trim() ? String(t.fahrzeug) : "";
   const fzOptionen = fzListe.map((f) => `<option value="id:${esc(f.id)}"${fzJetzt === f ? " selected" : ""}>${esc(kAutoName(f))}${f.aktiv === false ? " (entfernt)" : ""}</option>`).join("")
     + (fzNurText ? `<option value="text" selected>${esc(fzNurText)} (${fzListe.some((f) => KR.fahrzeugNorm(kAutoName(f)) === KR.fahrzeugNorm(fzNurText)) ? "Name gibt es mehrfach, bitte Auto wählen" : "nicht in der Autoliste"})</option>` : "");
@@ -4981,6 +4981,7 @@ function renderFlotte() {
       <td class="aktionen"><div class="aktionen-box"><button class="knopf" type="button" data-konfwieder="${esc(eintrag.id)}">Wieder anzeigen</button></div></td></tr>`).join("")}</tbody></table></details>` : ""}
     ${typeof fpLeisteHTML === "function" && S.fahrzeuge.length ? fpLeisteHTML() : ""}
     <div class="karte"><div class="karte-kopf"><div><h2>Alle Autos (${S.fahrzeuge.length})</h2>${bild ? `<p class="fp-zahl">${esc(bild)}</p>` : ""}</div>${admin ? '<button class="knopf haupt" id="fzNeu" type="button">+ Auto</button>' : ""}</div>
+      ${!fehlt && typeof fpFehler === "function" && fpFehler() ? `<p class="fp-meldung" id="fpFehler">${esc(fpFehler())} Die Liste der Autos geht wie bisher. <button type="button" class="knopf" id="fpNochmal">Noch einmal versuchen</button></p>` : ""}
       ${fehlt ? `<p class="fp-meldung">Fristen, Verlauf und Mängel werden gerade eingerichtet. Die Liste der Autos geht wie bisher.</p>` : ""}
       ${fp ? `<p class="fp-hinweis fp-legende">Rot: Frist überfällig oder Auto ausgefallen. Gelb: Frist in den nächsten 30 Tagen, offener Mangel oder Werkstatt. Ein Tipp auf den Namen öffnet die Akte.</p>` : ""}
       <div id="fpTabelle">${fzTabelleHTML()}</div>
@@ -5017,8 +5018,10 @@ function fahrzeugDialog(f) {
     const name = form.name.value.trim();
     if (!name) { toast("Bitte eine Bezeichnung eintragen.", true); return false; }
     // W44: Zusatzfelder; das Getriebe folgt der Art (Pkw Schaltung/Automatik), andere Arten haben keins
-    const zusatz = mehr ? { kennzeichen: form.kennzeichen.value.trim().toUpperCase() || null, marke_modell: form.marke_modell.value.trim() || null, status: form.status.value, notiz: form.notiz.value.trim() || null,
+    const zusatz = mehr ? { kennzeichen: form.kennzeichen.value.trim().toUpperCase() || null, marke_modell: form.marke_modell.value.trim() || null, notiz: form.notiz.value.trim() || null,
       getriebe: form.typ.value === "schalt" ? "schalter" : form.typ.value === "automatik" ? "automatik" : null } : {};
+    // Stand nur mitschicken, wenn er hier geändert wurde: sonst überschriebe ein altes Fenster einen Ausfall, den die App eben gemeldet hat
+    if (mehr && (!f || form.status.value !== stand)) zusatz.status = form.status.value;
     const gleich = fzGleicherName(name, f && f.id);
     if (gleich && !(await bestaetige("Name gibt es schon", `Ein Fahrzeug „${gleich.name || gleich.bezeichnung}“ ist schon in der Liste. Trotzdem ${f ? "so benennen" : "neu anlegen"}?`, f ? "Ja, so benennen" : "Ja, anlegen"))) return false;
     if (f) {
@@ -5090,6 +5093,8 @@ async function konfGesehenLoeschen(id, text) {
 let konfBusy = false;
 function bindeFlotte(ziel, nurTabelle) {
   if (!nurTabelle && typeof fpLeisteBinden === "function") fpLeisteBinden(ziel); // W44: Suche und Filter
+  const fpNochmal = ziel.querySelector("#fpNochmal");
+  if (fpNochmal) fpNochmal.addEventListener("click", async () => { fpNochmal.disabled = true; await fpLaden(); zeichne(); });
   // Sperre: Doppeltipp darf keine zweite Zeile erwischen (die nächste rückt sonst unter den Finger)
   const konfSperre = async (fn) => {
     if (konfBusy) return;
@@ -5935,6 +5940,7 @@ async function starte(user) {
 
 $("schulWahl").addEventListener("change", (e) => {
   S.fsId = e.target.value;
+  if (typeof fpFilterLeeren === "function") fpFilterLeeren(); // W44: Suche und Filter der Seite „Autos“ gehören zur alten Fahrschule
   try { localStorage.setItem("buero-fahrschule", S.fsId); } catch (err) { /* egal */ }
   S.geladenAm = null;
   S.bkFehlt = false; S.verkauft = null; // Werkstatt 13: neue Fahrschule, Paket-Spalten und verkaufte Pakete neu prüfen

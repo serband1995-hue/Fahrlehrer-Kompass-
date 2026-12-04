@@ -77,7 +77,7 @@
     try { await FP.laden(false); } catch (x) { /* still */ }
     zahlZeigen();
   }
-  FPA.zahlLaden = zahlLaden;
+  FPA.zahlLaden = zahlLaden; FPA.zahlZeigen = zahlZeigen;
 
   /* ---------- Seiten ---------- */
   const kopf = (titel) => { try { $("#tbTitle").textContent = titel; if (typeof setFab === "function") setFab(false); } catch (x) { /* Test */ } };

@@ -7,7 +7,7 @@ window.KOMPASS_NEU = [
   { version: "2026.12.04.1", datum: "2026-12-04", kurz: "Neu: der Bereich „Autos“ mit Fristen und Mängeln.",
     punkte: ["Neu im Menü: „Autos“. Dort siehst du deine Autos mit Stand, Kennzeichen und der nächsten Frist.",
              "Mit einem Tipp trägst du den Km-Stand ein oder meldest einen Mangel. Unter „Mehr“ liegt die ganze Akte: Überblick, Fristen, Verlauf, Mängel.",
-             "Fristen wie HU, UVV, Inspektion oder Reifen erinnern von selbst. Tippst du „Erledigt“, legt sich die nächste Frist allein an. Bei der HU bitte den Abstand beim TÜV prüfen.",
+             "Fristen wie HU, UVV, Inspektion oder Reifen zeigen sich von selbst, wenn sie bald fällig sind (Ampel und Zahl am Menü). Tippst du „Erledigt“, legt sich die nächste Frist allein an. Bei der HU bitte den Abstand beim TÜV prüfen.",
              "Eine Ampel zeigt, wie es um das Auto steht: Rot heißt Frist überfällig oder Auto ausgefallen, Gelb heißt bald fällig oder offener Mangel.",
              "Im Büro heißt die Seite „Fahrzeuge“ jetzt „Autos“. Dort gibt es Suche, Filter und die Akte zu jedem Auto. Fällige Fristen stehen auch auf „Heute“.",
              "Gelöschtes kannst du gleich zurückholen. Ein verkauftes Auto behält seinen Verlauf.",

@@ -189,6 +189,8 @@
   /* ---------- Rechte auf dem Bildschirm (die Datenbank prüft dasselbe noch einmal) ---------- */
   // wer: { id, alles: Büro mit Verwalten-Recht/Leitung/Super-Admin, buero: Büro-Konto }
   function darfMit(auto, wer) { return !!wer && (wer.alles || wer.buero || faehrt(auto, wer.id)); }
+  // „Erledigt“/„Wieder offen“: wer am Auto mitarbeiten darf; die Führerscheinkontrolle nur mit vollem Recht (wie die Datenbank)
+  function darfFristErledigen(f, auto, wer) { return darfMit(auto, wer) && (!(FRIST_ARTEN[f.art] && FRIST_ARTEN[f.art].nurBuero) || !!wer.alles); }
   function darfFristAendern(f, wer) { return !!wer && (wer.alles || (!!f.erstellt_von && f.erstellt_von === wer.id)); }
   function darfEintragAendern(e, wer) { return !!wer && (wer.alles || (!!e.verfasser && e.verfasser === wer.id)); }
   function fristArtenFuer(wer) { return Object.keys(FRIST_ARTEN).filter((k) => !FRIST_ARTEN[k].nurBuero || (wer && wer.alles)); }
@@ -199,7 +201,7 @@
     fristName, fristStand, istOffen, offeneFristen, erledigteFristen, naechsteFrist, intervallText, folgeDatum,
     verlauf, maengel, offeneMaengel, eintragTitel,
     ampel, zusammenfassung, faelligZahl, sortiert, suche, filtern, filterAnzahl,
-    darfMit, darfFristAendern, darfEintragAendern, fristArtenFuer };
+    darfMit, darfFristErledigen, darfFristAendern, darfEintragAendern, fristArtenFuer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else wurzel.FPK = api;
 })(typeof window !== "undefined" ? window : globalThis);

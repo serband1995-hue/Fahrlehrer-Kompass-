@@ -392,6 +392,41 @@ const AUTOS_BUERO = function () { F.tabellen.fahrschule_fahrzeuge.forEach((f) =>
   gleich(konsole.filter((k) => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(k)), [], "Büro ohne Netz: keine Fehler in der Konsole");
   await ctx.close();
 }
+{
+  // B17 (Prüfer Büro): verkauftes Auto zählt nicht mehr bei den fälligen Fristen und steht nicht mehr zur Wahl im Termin-Fenster
+  const { page, ctx, konsole } = await oeffne({ hash: "#heute", vorbereiten: function () { F.tabellen.fahrschule_fahrzeuge.forEach((f) => { f.fahrlehrer_ids = []; if (f.id === "fz-1") f.status = "verkauft"; }); } });
+  await page.waitForTimeout(500);
+  pruefe((await page.locator("#fpHeute").count()) === 0 || !/Golf Schalter 1/.test(await page.textContent("#fpHeute")), "B17 Heute: Fristen eines verkauften Autos stehen nicht mehr als fällig da");
+  await page.evaluate(() => terminDialog(null, { datum: KR.todayISO(), von: "20:00", fahrlehrer_id: "fl-1" })).catch(() => {});
+  await page.waitForSelector("dialog[open] select[name=fahrzeug]", { timeout: 3000 }).catch(() => {});
+  const wahl = await page.evaluate(() => [...document.querySelectorAll("dialog[open] select[name=fahrzeug] option")].map((o) => o.textContent.trim()));
+  pruefe(wahl.length > 1 && !wahl.some((t) => /Golf Schalter 1/.test(t)) && wahl.some((t) => /Golf Schalter 2/.test(t)), `B17 Termin-Fenster: das verkaufte Auto steht nicht zur Wahl (${wahl.join(", ")})`);
+  gleich(konsole, [], "B17 keine Fehler in der Konsole");
+  await ctx.close();
+}
+{
+  // B18 (Prüfer Büro): Laden scheitert (nicht „Tabelle fehlt“) → sichtbarer Hinweis auf „Autos“ und „Heute“, Liste geht weiter
+  const { page, ctx } = await oeffne({ hash: "#flotte", vorbereiten: function () { F.fehler = { fahrzeug_fristen: "Zeitüberschreitung" }; } });
+  await page.waitForTimeout(500);
+  pruefe((await page.locator("#fpFehler").count()) === 1 && /konnte nicht geladen werden/.test(await page.textContent("#fpFehler")) && (await page.locator("#fpTabelle tbody tr").count()) === 4, "B18 Ladefehler: Hinweis auf der Seite „Autos“, die Liste der Autos bleibt");
+  await page.evaluate(() => { location.hash = "#heute"; }); await page.waitForTimeout(400);
+  pruefe(/konnten gerade nicht geladen werden/.test((await page.textContent("#ansicht")) || ""), "B18 Ladefehler: Hinweis auch auf „Heute“ (sieht nicht aus wie „nichts fällig“)");
+  await page.evaluate(() => { delete window.__FAKE.fehler; location.hash = "#flotte"; }); await page.waitForTimeout(400);
+  await page.click("#fpNochmal"); await page.waitForTimeout(700);
+  pruefe((await page.locator("#fpFehler").count()) === 0 && (await page.locator("#fpTabelle [data-fp-auto]").count()) >= 4, "B18 „Noch einmal versuchen“ lädt, Ampel und Akten sind da");
+  await ctx.close();
+}
+{
+  // B19 (Prüfer Büro): „Bearbeiten“ schickt den Stand nur mit, wenn er im Fenster geändert wurde
+  const { page, ctx } = await oeffne({ hash: "#flotte", vorbereiten: AUTOS_BUERO });
+  await page.waitForTimeout(400);
+  await page.click('[data-fzbearb="fz-2"]'); await page.waitForSelector('dialog[open] select[name="status"]');
+  await page.evaluate(() => { window.__FAKE.tabellen.fahrschule_fahrzeuge.find((f) => f.id === "fz-2").status = "ausgefallen"; }); // inzwischen von der App gemeldet
+  await fenster(page).locator('[name="notiz"]').fill("Probe"); await fenster(page).locator("footer button[value=ok]").click(); await page.waitForTimeout(600);
+  const f2 = (await fake(page, "fahrschule_fahrzeuge")).find((f) => f.id === "fz-2");
+  gleich([f2.status, f2.notiz], ["ausgefallen", "Probe"], "B19 altes Fenster überschreibt den inzwischen gemeldeten Ausfall nicht");
+  await ctx.close();
+}
 // B16 Breiten, hell und dunkel: nichts läuft seitlich über, Tippflächen mindestens 44 px
 for (const [b, h, schema] of [[1366, 900, "light"], [1366, 900, "dark"], [900, 700, "light"], [412, 900, "light"], [360, 740, "dark"], [740, 360, "light"]]) {
   const daten = bauDaten(HEUTE);
