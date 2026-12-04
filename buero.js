@@ -3325,7 +3325,7 @@ function terminDialog(id, vorgabe) {
   const fzOptionen = fzListe.map((f) => `<option value="id:${esc(f.id)}"${fzJetzt === f ? " selected" : ""}>${esc(kAutoName(f))}${f.aktiv === false ? " (entfernt)" : ""}</option>`).join("")
     + (fzNurText ? `<option value="text" selected>${esc(fzNurText)} (${fzListe.some((f) => KR.fahrzeugNorm(kAutoName(f)) === KR.fahrzeugNorm(fzNurText)) ? "Name gibt es mehrfach, bitte Auto wählen" : "nicht in der Autoliste"})</option>` : "");
   const fzWahl = (wert) => { // → { name, id } wie es gespeichert wird
-    if (wert === "text") return { name: fzNurText || null, id: null };
+    if (wert === "text") return { name: fzNurText || null, id: t.fahrzeug_id || null }; // Auto nicht geladen: eine vorhandene Verbindung nicht anfassen
     const f = String(wert || "").startsWith("id:") ? fzListe.find((x) => "id:" + x.id === wert) : null;
     if (!f) return { name: null, id: null };
     return { name: f === fzJetzt && String(t.fahrzeug || "").trim() ? t.fahrzeug : kAutoName(f), id: f.id }; // gleiches Auto: Text im Termin bleibt
@@ -5016,6 +5016,7 @@ function fahrzeugDialog(f) {
       if (umbenennen) {
         let abfrage = supa.from("kalender_termine").update({ fahrzeug: name, aktualisiert_am: new Date().toISOString() }).eq("fahrschule_id", S.fsId).eq("fahrzeug", alt).gte("datum", heute).eq("geloescht", false);
         if (fzSpalteDa()) abfrage = abfrage.is("fahrzeug_id", null); // nur reine Text-Termine (W44)
+        if (terminSpalteDa("admin_entfernt_am")) abfrage = abfrage.is("admin_entfernt_am", null); // von der Leitung entfernte Termine lässt die Datenbank nicht ändern
         const r = await abfrage.select("*");
         if (r.error) toast("Fahrzeug geändert, die Termine aber nicht: " + dbFehlerText(r.error), true);
         else { const ids = new Set((r.data || []).map((x) => x.id)); const neu = new Map((r.data || []).map((x) => [x.id, x])); S.termine.forEach((t) => { if (ids.has(t.id)) { t.fahrzeug = name; if ("fahrzeug_id" in neu.get(t.id)) t.fahrzeug_id = neu.get(t.id).fahrzeug_id; } }); /* die Datenbank verbindet dabei mit dem Auto */ hinweis = `Fahrzeug geändert, ${ids.size} künftige Termine umbenannt`; }

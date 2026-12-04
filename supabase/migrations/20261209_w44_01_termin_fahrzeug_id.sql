@@ -6,6 +6,8 @@
 -- JETZT:
 -- 1) kalender_termine.fahrzeug_id (uuid, darf leer sein) zeigt auf fahrschule_fahrzeuge. Wird ein Auto endgültig gelöscht,
 --    wird die Verbindung leer (on delete set null); der Text bleibt.
+--    Grenze: Hängt an dem Auto ein von der Leitung entfernter Termin, bricht das endgültige Löschen ab (termin_entfernt_schutz).
+--    Das Büro löscht Autos heute nie endgültig (nur aktiv = false); vor einem endgültigen Löschen in Phase 1 wird das gelöst.
 -- 2) Der Text bleibt daneben stehen und wird weiter geschrieben, damit alte App-Versionen unverändert laufen.
 --    Lesen: zuerst die id, sonst der Text.
 -- 3) EINE Regel in der Datenbank hält beides zusammen (termin_fahrzeug_verbinden, vor jedem Speichern):

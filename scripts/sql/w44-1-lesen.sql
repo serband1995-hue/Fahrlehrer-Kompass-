@@ -6,7 +6,7 @@ select x.fahrschule_id, x.text_im_termin, x.termine, x.davon_kuenftig, x.erster,
   from (select t.fahrschule_id,
                btrim(t.fahrzeug)                                         as text_im_termin,
                count(*)                                                  as termine,
-               count(*) filter (where t.datum >= current_date)           as davon_kuenftig,
+               count(*) filter (where t.datum >= (now() at time zone 'Europe/Berlin')::date)           as davon_kuenftig,
                min(t.datum)                                              as erster,
                max(t.datum)                                              as letzter,
                public.fahrzeug_id_aus_text(t.fahrschule_id, btrim(t.fahrzeug)) as vorschlag_id
