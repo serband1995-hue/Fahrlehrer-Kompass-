@@ -80,6 +80,8 @@
   function faehrt(a, uid) { return !!(a && uid && Array.isArray(a.fahrlehrer_ids) && a.fahrlehrer_ids.includes(uid)); }
 
   /* ---------- Fristen ---------- */
+  // Kurzname für enge Stellen (App-Karte): „HU“ statt „Hauptuntersuchung (HU)“, ein eigener Titel bleibt
+  function fristKurz(f) { const a = FRIST_ARTEN[f && f.art] || FRIST_ARTEN.eigene, t = text(f && f.titel).trim(); return !t || t === a.name ? a.kurz : t; }
   function fristName(f) { return text(f && f.titel).trim() || (FRIST_ARTEN[f && f.art] || FRIST_ARTEN.eigene).name; }
   function baldAb(f) { const t = (f && Array.isArray(f.erinnern_tage) ? f.erinnern_tage : []).filter((x) => x >= 0); return Math.max(BALD_TAGE, ...t); }
   // { stufe: rot | gelb | gruen | erledigt | weg, tage, wort, text }
@@ -198,7 +200,7 @@
   const api = { FRIST_ARTEN, EINTRAG_ARTEN, STATUS, MANGEL_STATUS, GETRIEBE, BALD_TAGE,
     norm, tageBis, datumDE, plusMonate, zahlDE, kmText, geldText, zahlAus, dauerText,
     autoName, getriebe, getriebeName, status, faehrt,
-    fristName, fristStand, istOffen, offeneFristen, erledigteFristen, naechsteFrist, intervallText, folgeDatum,
+    fristName, fristKurz, fristStand, istOffen, offeneFristen, erledigteFristen, naechsteFrist, intervallText, folgeDatum,
     verlauf, maengel, offeneMaengel, eintragTitel,
     ampel, zusammenfassung, faelligZahl, sortiert, suche, filtern, filterAnzahl,
     darfMit, darfFristErledigen, darfFristAendern, darfEintragAendern, fristArtenFuer };

@@ -125,10 +125,24 @@ body.light .fp-app{--schatten-auf:0 8px 28px rgba(30,30,45,.16);--rot-soft:rgba(
   .fp-eintrag{grid-template-columns:minmax(0,1fr);}
   .fp-neben{justify-content:flex-start;}
   .fp-form{grid-template-columns:minmax(0,1fr);}
+  /* Büro-Liste der Autos am Handy: jede Zeile als Karte (Name und Stand, Termine, Buchungslink, Knöpfe untereinander) */
+  .fp-tab,.fp-tab tbody{display:block;}
+  .fp-tab thead{display:none;}
+  .fp-tab tr{display:grid;gap:var(--a2);padding:var(--a3) 0 var(--a3) var(--a3);border-bottom:1px solid var(--line-soft);}
+  .fp-tab tr:last-child{border-bottom:0;}
+  .fp-tab td,.fp-tab td.zahlspalte{display:block;padding:0;border:0;text-align:left;}
+  .fp-tab tr[class]>td:first-child{box-shadow:none;}
+  .fp-tab tr.rot{box-shadow:inset 4px 0 0 var(--rot);} .fp-tab tr.gelb{box-shadow:inset 4px 0 0 var(--gelb);}
+  .fp-tab tr.gruen{box-shadow:inset 4px 0 0 var(--gruen);} .fp-tab tr.grau{box-shadow:inset 4px 0 0 var(--line);}
+  .fp-tab td.zahlspalte{font-size:var(--s-klein);color:var(--muted);}
+  .fp-tab td.zahlspalte::after{content:" Termine in den nächsten 7 Tagen";}
+  .fp-tab .fz-link-name{display:none;}
+  .tabelle.fp-tab td.aktionen{width:auto;}
+  .tabelle.fp-tab td .aktionen-box{flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:flex-start;max-width:none;margin-left:0;min-width:0;}
 }
 
 /* ---------- App: Zahl am Menü-Eintrag „Autos“ und am Reiter „Mehr“ (fällige Fristen) ---------- */
-.fp-nav-zahl,.fp-tab-zahl{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#c0503f;color:#fff;font:700 12px/1 system-ui,sans-serif;}
+.fp-nav-zahl,.fp-tab-zahl{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--pill-rot,#a03a2b);color:#fff;font:700 12px/1 system-ui,sans-serif;}
 .fp-nav-zahl{margin-left:auto;}
 .fp-nav-zahl[hidden],.fp-tab-zahl[hidden]{display:none;}
 .tab-i:has(.fp-tab-zahl){position:relative;}

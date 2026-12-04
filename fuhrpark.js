@@ -285,8 +285,8 @@
     if (!st.geladen) return `<p class="fp-leer">Autos laden …</p>`;
     const karte = (a) => {
       const amp = ampelVon(a), n = K.naechsteFrist(st.fristen, a.id), s = n ? K.fristStand(n, heute()) : null, m = K.offeneMaengel(st.eintraege, a.id).length;
-      const fristSatz = !n ? "" : s.stufe === "rot" ? `<span class="fp-ampel rot">${esc(K.fristName(n))} ${esc(s.wort === "heute fällig" ? "heute fällig" : "überfällig " + s.text)}</span>`
-        : `<span class="fp-ampel ${s.stufe === "gelb" ? "gelb" : ""}">Nächste Frist: ${esc(K.fristName(n))} ${esc(s.text)}</span>`;
+      const fristSatz = !n ? "" : s.stufe === "rot" ? `<span class="fp-ampel rot">${esc(K.fristKurz(n))} ${esc(s.wort === "heute fällig" ? "heute fällig" : "überfällig " + s.text)}</span>`
+        : `<span class="fp-ampel ${s.stufe === "gelb" ? "gelb" : ""}">Nächste Frist: ${esc(K.fristKurz(n))} ${esc(s.text)}</span>`;
       return `<div class="fp-karte ${amp.stufe}"><button type="button" class="fp-karte-kopf" data-fp-auto="${esc(a.id)}" aria-label="Akte öffnen: ${esc(K.autoName(a))}"><span class="fp-name"><b>${esc(K.autoName(a))}</b>${unterzeile(a)}</span>${statusHTML(a)}</button>
         <div class="fp-karte-infos">${K.status(a) === "ausgefallen" ? `<span class="fp-ampel rot">Das Auto fällt gerade aus</span>` : ""}${fristSatz}${m ? `<span class="fp-ampel gelb">${m === 1 ? "1 offener Mangel" : m + " offene Mängel"}</span>` : ""}${!fristSatz && !m && K.status(a) !== "ausgefallen" ? `<span class="fp-ampel">Alles in Ordnung</span>` : ""}</div>
         ${st.fehlt ? "" : tunKnoepfe(a.id, true)}</div>`;
