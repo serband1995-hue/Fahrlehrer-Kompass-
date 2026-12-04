@@ -179,6 +179,12 @@
     const a = auto(autoId);
     if (!a) return `<p class="fp-leer">Dieses Auto gibt es nicht mehr.</p>`;
     const w = wer(), mit = K.darfMit(a, w), amp = ampelVon(a);
+    // Fremdes Auto (Fahrlehrer fährt es nicht): nur Name und Stand – kein Kennzeichen, keine Reiter, keine Daten
+    if (!mit && !(w && w.alles)) {
+      const fremd = `<p class="fp-hinweis">Dieses Auto fährst du nicht. Du siehst nur Name und Stand.</p>`;
+      return um.ort === "app" ? `<div class="fp-akte-kopf"><h2 class="fp-titel">${esc(K.autoName(a))}</h2><div class="fp-akte-zeile">${statusHTML(a)}</div></div>${fremd}`
+        : `<div class="fl-innen"><header class="fl-kopf"><div class="fp-akte-titel"><h2 id="fpAkteTitel">${esc(K.autoName(a))}</h2><div class="fp-akte-zeile">${statusHTML(a)}</div></div><button type="button" class="fl-x" data-fp-zu aria-label="Akte schließen">✕</button></header><div class="fl-inhalt">${fremd}</div></div>`;
+    }
     const offen = K.offeneFristen(st.fristen, a.id), staende = offen.map((f) => K.fristStand(f, heute()));
     const nRot = staende.filter((s) => s.stufe === "rot").length, nGelb = staende.filter((s) => s.stufe === "gelb").length;
     const offeneM = K.offeneMaengel(st.eintraege, a.id);
@@ -216,11 +222,11 @@
       const daten = [["Marke und Modell", esc(a.marke_modell || "–")], ["Getriebe · Klasse", esc([K.getriebeName(a), a.klasse].filter(Boolean).join(" · ") || "–")],
         ["Km-Stand", a.km_stand != null ? `${esc(K.kmText(a.km_stand))}${a.km_stand_am ? ` <span class="fp-unter">(${esc(K.datumDE(a.km_stand_am))})</span>` : ""}` : "–"],
         ["Fahrlehrer", esc(lehrerNamen(a) || "–")]].concat(t7 == null ? [] : [["Termine in den nächsten 7 Tagen", esc(String(t7))]]).concat(a.notiz ? [["Notiz", esc(a.notiz)]] : []);
-      inhalt = `${mit ? tunKnoepfe(a.id) : `<p class="fp-hinweis">Dieses Auto fährst du nicht. Du siehst nur Name und Stand.</p>`}
-        ${mit || (w && w.alles) ? `<div class="fp-block"><h3>Als Nächstes fällig<button type="button" class="fp-textknopf" data-fp-reiter="fristen">Alle Fristen</button></h3>
+      inhalt = `${tunKnoepfe(a.id)}
+        ${`<div class="fp-block"><h3>Als Nächstes fällig<button type="button" class="fp-textknopf" data-fp-reiter="fristen">Alle Fristen</button></h3>
           ${offen.length ? `<ul class="fp-eintraege">${offen.slice(0, 3).map((f) => fristZeile(f, true)).join("")}</ul>` : `<p class="fp-leer">Keine offene Frist.</p>`}</div>
         <div class="fp-block"><h3>Offene Mängel<button type="button" class="fp-textknopf" data-fp-reiter="maengel">Alle Mängel</button></h3>
-          ${offeneM.length ? `<ul class="fp-eintraege">${offeneM.slice(0, 3).map((e) => eintragZeile(e, true, true)).join("")}</ul>` : `<p class="fp-leer">Kein offener Mangel.</p>`}</div>` : ""}
+          ${offeneM.length ? `<ul class="fp-eintraege">${offeneM.slice(0, 3).map((e) => eintragZeile(e, true, true)).join("")}</ul>` : `<p class="fp-leer">Kein offener Mangel.</p>`}</div>`}
         <div class="fp-block"><h3>Auto</h3><dl class="fp-daten">${daten.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></div>
         ${um.akteExtra ? um.akteExtra(a) : ""}`;
     }

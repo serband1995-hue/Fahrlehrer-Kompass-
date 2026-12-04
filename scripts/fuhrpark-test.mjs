@@ -26,6 +26,10 @@ await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const basis = `http://127.0.0.1:${server.address().port}/`;
 const fake_ = await readFile(join(ROOT, "buero-vorfuehrung.js"), "utf8");
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// Bilder zur Kontrolle: FOTOS=kontrolle-bilder/fuhrpark NODE_PATH=$(npm root -g) node scripts/fuhrpark-test.mjs
+const FOTOS = process.env.FOTOS ? join(ROOT, process.env.FOTOS) : null;
+if (FOTOS) await (await import("node:fs/promises")).mkdir(FOTOS, { recursive: true });
+const foto = async (page, name) => { if (FOTOS) await page.screenshot({ path: join(FOTOS, name + ".png") }); };
 let rot = 0, gruen = 0;
 const fehler = (t) => { rot++; console.log("ROT   " + t); };
 const ok = (t) => { gruen++; console.log("GRÜN  " + t); };
@@ -399,16 +403,220 @@ for (const [b, h, schema] of [[1366, 900, "light"], [1366, 900, "dark"], [900, 7
   await page.addInitScript(([d, s]) => { window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: s }; }, [daten, { user: { id: "ad-1", email: "ad-1@example.org" } }]);
   await page.goto(basis + "buero.html#flotte"); await page.waitForTimeout(900);
   const name = `${b}×${h} ${schema === "dark" ? "dunkel" : "hell"}`;
+  const bild = `buero-${b}x${h}-${schema === "dark" ? "dunkel" : "hell"}`;
+  await foto(page, bild + "-liste");
   gleich(await breit(page), 0, `B16 ${name}: Seite „Autos“ läuft nicht seitlich über`);
   pruefe((await kleinste(page, "#fpTabelle .fp-auto, .fl-zeile .fl-knopf, #fzNeu")) >= 44, `B16 ${name}: Tippflächen der Seite mindestens 44 px`);
   for (const r of ["ueberblick", "fristen", "verlauf", "maengel"]) {
     await akteAuf(page, "fz-1", r);
+    await foto(page, `${bild}-akte-${r}`);
     const m = await page.evaluate(() => { const d = document.querySelector(".fp-akte"), i = d.querySelector(".fl-inhalt"), re = d.querySelector(".fp-reiter"); return { quer: i.scrollWidth - i.clientWidth, reiter: re.scrollWidth - re.clientWidth, breite: Math.round(d.getBoundingClientRect().width), fenster: innerWidth }; });
     pruefe(m.quer <= 0 && m.reiter <= 0 && m.breite <= m.fenster, `B16 ${name}: Akte „${r}“ ohne seitliches Wischen, alle vier Reiter sichtbar`);
     pruefe((await kleinste(page, ".fp-akte .fp-k, .fp-akte .fp-reiter button, .fp-akte .fl-x, .fp-akte .fp-tun button, .fp-akte .fp-textknopf, .fp-akte .fp-chip")) >= 44, `B16 ${name}: Akte „${r}“ Tippflächen mindestens 44 px`);
     await akteZu(page);
   }
   gleich(konsole, [], `B16 ${name}: keine JS-Fehler`);
+  await ctx.close();
+}
+
+
+/* ================= Phase 1: App › Autos ================= */
+// Die App läuft mit dem echten Anmeldeweg. Datenbank: die Vorführ-Attrappe des Büros (gleiche Regeln wie die Migration) für die
+// Fuhrpark-Tabellen und die Autos; alles andere antwortet leer. Keine Schülerdaten.
+const FS_APP = "fs-test-1";
+async function starteApp(page, { nutzer = "fl-1", rolle = "fahrlehrer", fahrschule = FS_APP, vorbereiten } = {}) {
+  const daten = bauDaten(HEUTE);
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
+  await page.goto(basis + "index.html"); await page.waitForTimeout(700);
+  await page.evaluate(([d, n, v]) => {
+    d.tabellen.fahrschule_fahrzeuge.forEach((f) => { f.fahrlehrer_ids = f.id === "fz-1" ? ["fl-1"] : f.id === "fz-2" ? ["fl-2"] : []; });
+    window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: { user: { id: n, email: n + "@example.org" } } };
+    if (v) (new Function("F", v))(window.__FAKE);
+  }, [daten, nutzer, vorbereiten ? vorbereiten.toString().replace(/^[^{]*{/, "").replace(/}\s*$/, "") : ""]);
+  await page.addScriptTag({ content: fake_ });
+  await page.evaluate(async ({ nutzer, rolle, fahrschule }) => {
+    for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) e.style.display = "none"; }
+    const user = { id: nutzer, email: nutzer + "@example.org" };
+    const fakeClient = window.supabase.createClient();
+    const eigen = (window.__FAKE.tabellen.profiles || []).find((p) => p.id === nutzer) || {};
+    Object.assign(eigen, { rolle, fahrschule_id: fahrschule });
+    const profil = Object.assign({ id: nutzer, name: eigen.name || "Ich Muster", email: user.email, fahrschule_id: fahrschule, aktiv: true, rolle, agb_akzeptiert_version: typeof AGB_VERSION !== "undefined" ? AGB_VERSION : "1.0" });
+    const antwort = (tab, einzeln) => {
+      if (tab === "fahrschulen" && einzeln) return { data: { id: fahrschule, name: "Fahrschule Muster", aktiv: true, konfiguration: {} }, error: null };
+      if (tab === "profiles" && einzeln) return { data: profil, error: null };
+      if (tab === "profiles") return { data: [profil], error: null };
+      return { data: einzeln ? null : [], error: null, count: 0 };
+    };
+    const baue = (tab) => {
+      const st = { tab, art: "select", einzeln: false, werte: null };
+      const q = new Proxy(function () {}, {
+        get: (_t, k) => {
+          if (k === "then") return (ok, nein) => Promise.resolve(st.art === "select" ? antwort(st.tab, st.einzeln) : { data: Array.isArray(st.werte) ? st.werte : (st.werte ? [st.werte] : []), error: null }).then(ok, nein);
+          if (k === "single" || k === "maybeSingle") return () => { st.einzeln = true; return q; };
+          if (["insert", "upsert", "update", "delete"].includes(k)) return (w) => { st.art = k; st.werte = w; return q; };
+          return () => q;
+        },
+        apply: () => q,
+      });
+      return q;
+    };
+    const ECHT = ["fahrzeug_fristen", "fahrzeug_eintraege", "fahrzeug_eintrag_verursacher", "fahrschule_fahrzeuge"];
+    const jetzt = new Date(), hm = (min) => { const d = new Date(jetzt.getTime() + min * 60000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    const heute = jetzt.getFullYear() + "-" + String(jetzt.getMonth() + 1).padStart(2, "0") + "-" + String(jetzt.getDate()).padStart(2, "0");
+    const rpc = (name) => name === "fs_kollegen" ? [{ id: "fl-2", name: "Berta Muster" }]
+      : name === "fs_fahrzeug_belegung" ? [{ id: "x1", datum: heute, von: "00:00", bis: "23:59", art: "fahrstunde", fahrzeug: "Golf Schalter 2", fahrzeug_id: "fz-2", fahrlehrer_id: "fl-2", fahrlehrer_name: "Berta Muster", eigen: false }] : [];
+    const auth = { getUser: async () => ({ data: { user }, error: null }), getSession: async () => ({ data: { session: { user, access_token: "x" } }, error: null }), signOut: async () => ({ error: null }), updateUser: async () => ({ data: { user }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) };
+    const supa = { from: (t) => (ECHT.includes(t) ? fakeClient.from(t) : baue(t)), rpc: async (name) => ({ data: rpc(name), error: null }), auth, functions: { invoke: async () => ({ data: {}, error: null }) }, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {} };
+    window.getSupa = () => supa;
+    try { localStorage.clear(); localStorage.setItem(OWNER_KEY, user.id); } catch (e) {}
+    _dbEigentuemer = user.id;
+    ensureDB(); DB.students = []; DB.lessons = []; DB.exams = [];
+    _authUser = user;
+    await afterLogin(user);
+  }, { nutzer, rolle, fahrschule });
+  await page.waitForTimeout(900);
+}
+const appSeite = async (page) => { await page.evaluate(() => routeAutos()); await page.waitForSelector("#fpSeite"); await page.waitForTimeout(700); };
+const appAkte = async (page, id, reiter) => { await page.evaluate(([i, r]) => routeAutoAkte(i, r), [id, reiter || "ueberblick"]); await page.waitForSelector("#fpAkte"); await page.waitForTimeout(500); };
+const appToast = (page) => page.evaluate(() => (document.getElementById("toast") || {}).textContent || "");
+const appBreit = (page) => page.evaluate(() => { const v = document.getElementById("view"); return Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, v.scrollWidth - v.clientWidth); });
+const blattOffen = (page) => page.evaluate(() => document.getElementById("sheet").classList.contains("open") && !!document.querySelector("#sheet #fpForm"));
+const blattAufApp = (page) => page.waitForFunction(() => document.getElementById("sheet").classList.contains("open") && !!document.querySelector("#sheet #fpForm")).then(() => page.waitForTimeout(350));
+const HANDY = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" };
+
+{
+  const ctx = await browser.newContext(HANDY); const page = await ctx.newPage(); const jsFehler = [];
+  page.on("pageerror", (e) => jsFehler.push(String(e)));
+  await starteApp(page);
+  // A1 Menü › Autos mit Zahl
+  await page.evaluate(() => FPA.zahlLaden(true)); await page.waitForTimeout(500);
+  await page.evaluate(() => openDrawer()); await page.waitForTimeout(350);
+  gleich(await page.evaluate(() => { const n = document.querySelector('.drawer [data-nav="autos"]'), z = document.getElementById("navAutosZahl"), t = document.getElementById("tabMehrZahl"); return [!!n && n.textContent.replace(/\d+\+?/g, "").trim(), z && !z.hidden && z.textContent, t && !t.hidden && t.textContent, n && Math.round(n.getBoundingClientRect().height) >= 44]; }), ["Autos", "2", "2", true], "A1 App-Menü: Eintrag „Autos“ mit Zahl 2 (HU überfällig, UVV bald), dieselbe Zahl am Reiter „Mehr“");
+  await page.click('.drawer [data-nav="autos"]'); await page.waitForSelector("#fpSeite"); await page.waitForTimeout(800);
+  // A2 Seite: eigene Autos als Karten, andere nur Name, Stand, Belegung
+  gleich(await page.evaluate(() => [...document.querySelectorAll("#fpSeite .fp-karte")].map((k) => [k.querySelector("[data-fp-auto]").dataset.fpAuto, k.className.replace("fp-karte ", "")])), [["fz-1", "rot"]], "A2 eigene Autos als Karten: nur das Auto, das der Fahrlehrer fährt, mit Ampel");
+  const karte = await page.textContent("#fpSeite .fp-karte");
+  pruefe(/Golf Schalter 1/.test(karte) && /XX-KO 101/.test(karte) && /im Einsatz/.test(karte) && /Hauptuntersuchung \(HU\) überfällig seit 4 Tagen/.test(karte) && /1 offener Mangel/.test(karte), "A2 Karte: Name, Kennzeichen, Stand, nächste Frist in Worten, offene Mängel");
+  gleich(await page.evaluate(() => [...document.querySelectorAll("#fpSeite .fp-karte .fp-tun button")].map((b) => b.textContent.trim())), ["Km", "Mangel", "Mehr"], "A2 Karte: drei Knöpfe (Km, Mangel, Mehr)");
+  const andere = await page.evaluate(() => [...document.querySelectorAll("#fpSeite .fp-andere li")].map((l) => l.textContent.replace(/\s+/g, " ").trim()));
+  gleich(andere, ["Golf Automatik 1in der WerkstattWerkstatt", "Golf Automatik 2heute freiim Einsatz", "Golf Schalter 2gerade belegt bis 23:59im Einsatz"], "A2 andere Autos: nur Name, Belegung heute und Stand (kein Kennzeichen, keine Notiz, keine Frist)");
+  pruefe((await page.locator("#fpSeite .fp-andere button, #fpSeite .fp-andere [data-fp-auto]").count()) === 0, "A2 andere Autos haben keine Knöpfe");
+  // A3 Km eintragen
+  await page.click('#fpSeite [data-fp-tun="km"]'); await blattAufApp(page);
+  await page.fill('#fpForm [name="km"]', "48.300"); await page.click("#fpFormOk"); await page.waitForTimeout(700);
+  const kmE = (await fake(page, "fahrzeug_eintraege")).find((e) => e.km === 48300);
+  gleich(kmE && [kmE.art, kmE.fahrzeug_id, kmE.verfasser, kmE.verfasser_name], ["km", "fz-1", "fl-1", "Anton Muster"], "A3 Km eintragen: gespeichert, Verfasser vom Server");
+  pruefe(!(await blattOffen(page)) && /Km-Stand eingetragen/.test(await appToast(page)), "A3 Blatt zu, kurzer Hinweis");
+  // A4 Mangel melden
+  await page.click('#fpSeite [data-fp-tun="mangel"]'); await blattAufApp(page);
+  await page.click("#fpFormOk"); await page.waitForTimeout(300);
+  pruefe((await blattOffen(page)) && /kurz beschreiben/.test(await page.textContent("#fpForm [data-fp-fehler]")), "A4 Mangel ohne Text: Meldung im Blatt, Blatt bleibt offen");
+  await page.fill('#fpForm [name="text"]', "Spiegel rechts lose"); await page.click("#fpFormOk"); await page.waitForTimeout(700);
+  pruefe((await fake(page, "fahrzeug_eintraege")).some((e) => e.text === "Spiegel rechts lose" && e.mangel_status === "offen") && /2 offene Mängel/.test(await page.textContent("#fpSeite .fp-karte")), "A4 Mangel gemeldet: Karte zeigt 2 offene Mängel");
+  // A5 Akte
+  await page.click('#fpSeite .fp-tun [data-fp-auto="fz-1"]'); await page.waitForSelector("#fpAkte"); await page.waitForTimeout(500);
+  gleich(await page.evaluate(() => [...document.querySelectorAll("#fpAkte .fp-reiter button")].map((b) => b.textContent.replace(/\d+/g, "").trim())), ["Überblick", "Fristen", "Verlauf", "Mängel"], "A5 „Mehr“ öffnet die Akte mit denselben vier Reitern wie im Büro");
+  gleich(await page.evaluate(() => [...document.querySelectorAll("#fpAkte .fp-tun button")].map((b) => b.textContent.trim())), ["Eintrag", "Mangel melden", "Km eintragen", "Erinnerung"], "A5 Akte: Eintrag, Mangel melden, Km eintragen, Erinnerung");
+  await page.click('#fpAkte [data-fp-reiter="fristen"]'); await page.waitForTimeout(250);
+  pruefe(!/Führerscheinkontrolle/.test(await page.textContent("#fpAkte")) && (await page.locator('#fpAkte [data-fp-zeile="ff-1"]').count()) === 1, "A5 Fahrlehrer sieht die Fristen seines Autos, die Führerscheinkontrolle nicht");
+  pruefe((await page.locator('#fpAkte [data-fp-frist="ff-1"]').count()) === 0 && (await page.locator('#fpAkte [data-fp-frist="ff-3"]').count()) === 1, "A5 „Ändern“ nur bei der eigenen Frist, nicht bei der des Büros");
+  await page.click('#fpAkte [data-fp-erledigt="ff-1"]'); await page.waitForTimeout(700);
+  let fr = await fake(page, "fahrzeug_fristen");
+  gleich([fr.find((f) => f.id === "ff-1").erledigt_am, fr.find((f) => f.id === "ff-1").erledigt_von_name, (fr.find((f) => f.vorgaenger_id === "ff-1") || {}).faellig_am], [heuteISO(), "Anton Muster", plusMonate(heuteISO(), 24)], "A5 Fahrlehrer erledigt die Frist des Büros: nächste Frist in 24 Monaten");
+  gleich(await page.evaluate(() => { const z = document.getElementById("tabMehrZahl"); return z.hidden ? "0" : z.textContent; }), "1", "A5 Zahl am Reiter „Mehr“ sinkt auf 1");
+  // A6 Erinnerung anlegen
+  await page.click('#fpAkte [data-fp-tun="frist"]'); await blattAufApp(page);
+  pruefe(!(await page.evaluate(() => [...document.querySelectorAll('#fpForm [name="art"] option')].map((o) => o.value))).includes("fuehrerscheinkontrolle"), "A6 Erinnerung: Art „Führerscheinkontrolle“ steht dem Fahrlehrer nicht zur Wahl");
+  await page.fill('#fpForm [name="titel"]', "Waschanlage"); await page.fill('#fpForm [name="faellig_am"]', plusMonate(heuteISO(), 1));
+  await page.click("#fpFormOk"); await page.waitForTimeout(700);
+  const er = (await fake(page, "fahrzeug_fristen")).find((f) => f.titel === "Waschanlage");
+  gleich(er && [er.art, er.intervall_monate, er.erstellt_von, er.fahrzeug_id], ["eigene", null, "fl-1", "fz-1"], "A6 Erinnerung gespeichert (einmalig, eigene)");
+  pruefe(/Waschanlage/.test(await page.textContent("#fpAkte")), "A6 … und steht in der Akte");
+  // A8/A9 eigener und fremder Eintrag
+  await page.click('#fpAkte [data-fp-reiter="verlauf"]'); await page.waitForTimeout(250);
+  pruefe((await page.locator('#fpAkte [data-fp-eintrag="fe-2"]').count()) === 0 && (await page.locator('#fpAkte [data-fp-eintrag="fe-1"]').count()) === 1, "A9 „Ändern“ nur beim eigenen Eintrag, nicht beim Eintrag der Leitung");
+  pruefe(!/Verursacher/.test(await page.textContent("#fpAkte")), "A9 Fahrlehrer sieht keinen Verursacher");
+  await page.click('#fpAkte [data-fp-eintrag="fe-1"]'); await blattAufApp(page);
+  await page.click("#fpFormWeg"); await page.waitForTimeout(700);
+  pruefe(!!(await fake(page, "fahrzeug_eintraege")).find((e) => e.id === "fe-1").geloescht_am && /Eintrag gelöscht/.test(await appToast(page)), "A8 eigenen Eintrag löschen: ohne Rückfrage, mit „Rückgängig“");
+  await page.locator("#toast [data-undo], #toast button, #toast .toast-undo-btn").first().click(); await page.waitForTimeout(700);
+  pruefe(!(await fake(page, "fahrzeug_eintraege")).find((e) => e.id === "fe-1").geloescht_am, "A8 „Rückgängig“ holt den Eintrag zurück");
+  // A10 ohne Netz
+  await page.click('#fpAkte [data-fp-reiter="ueberblick"]'); await page.waitForTimeout(200);
+  await page.click('#fpAkte [data-fp-tun="km"]'); await blattAufApp(page);
+  await ctx.setOffline(true);
+  await page.fill('#fpForm [name="km"]', "48400"); await page.click("#fpFormOk"); await page.waitForTimeout(400);
+  pruefe((await blattOffen(page)) && /Keine Verbindung zum Internet\. Nichts wurde gespeichert/.test(await page.textContent("#fpForm [data-fp-fehler]")) && (await page.inputValue('#fpForm [name="km"]')) === "48400" && !(await fake(page, "fahrzeug_eintraege")).some((e) => e.km === 48400), "A10 ohne Netz: klare Meldung im Blatt, Eingabe bleibt, nichts gespeichert");
+  await ctx.setOffline(false);
+  await page.click("#fpFormOk"); await page.waitForTimeout(700);
+  pruefe((await fake(page, "fahrzeug_eintraege")).some((e) => e.km === 48400) && /48\.400 km/.test(await page.textContent("#fpAkte .fp-daten")), "A10 Netz wieder da: gespeichert, Akte zeigt den neuen Km-Stand");
+  // A11 Zurück
+  await page.evaluate(() => navZurueck()); await page.waitForTimeout(500);
+  pruefe((await page.locator("#fpSeite").count()) === 1 && (await page.textContent("#tbTitle")) === "Autos", "A11 Zurück aus der Akte führt zur Seite „Autos“");
+  // A7 fremdes Auto
+  await appAkte(page, "fz-2");
+  const fremd = await page.textContent("#fpAkte");
+  pruefe(/Dieses Auto fährst du nicht/.test(fremd) && /Golf Schalter 2/.test(fremd) && /im Einsatz/.test(fremd) && (await page.locator("#fpAkte .fp-tun, #fpAkte [data-fp-tun], #fpAkte [data-fp-erledigt], #fpAkte .fp-reiter").count()) === 0 && !/Inspektion/.test(fremd) && !/XX-KO/.test(fremd), "A7 fremdes Auto: nur Name und Stand – kein Kennzeichen, keine Reiter, keine Knöpfe, keine Fristen");
+  gleich((await fake(page, "fahrzeug_fristen")).length > 0 && await page.evaluate(() => FP.stand().fristen.filter((f) => f.fahrzeug_id !== "fz-1").length), 0, "A7 die Datenbank liefert dem Fahrlehrer keine Fristen fremder Autos");
+  gleich(await page.evaluate(async () => { const r = await getSupa().from("fahrzeug_eintraege").insert({ fahrzeug_id: "fz-2", fahrschule_id: "fs-test-1", art: "notiz", text: "x" }).select("id"); return r.error ? "abgewiesen" : "gespeichert"; }), "abgewiesen", "A7 Eintrag am fremden Auto wird von der Datenbank abgewiesen");
+  gleich(jsFehler, [], "App › Autos (Fahrlehrer): keine JS-Fehler");
+  await ctx.close();
+}
+{
+  // A13 Leitung in der App: alle Autos; A14 ohne Fahrschule; A15 Tabellen fehlen
+  const ctx = await browser.newContext(HANDY); const page = await ctx.newPage(); const jsFehler = [];
+  page.on("pageerror", (e) => jsFehler.push(String(e)));
+  await starteApp(page, { nutzer: "ad-1", rolle: "fahrschule_admin" });
+  await appSeite(page);
+  gleich(await page.evaluate(() => [...document.querySelectorAll("#fpSeite .fp-karte [data-fp-auto].fp-karte-kopf")].map((k) => k.dataset.fpAuto)), ["fz-1", "fz-3", "fz-4", "fz-2"], "A13 Leitung in der App: alle Autos als Karten, dringend zuerst, dann nach Name");
+  await appAkte(page, "fz-1", "fristen");
+  pruefe(/Führerscheinkontrolle/.test(await page.textContent("#fpAkte")), "A13 Leitung sieht die Führerscheinkontrolle");
+  gleich(jsFehler, [], "App › Autos (Leitung): keine JS-Fehler");
+  await ctx.close();
+}
+{
+  const ctx = await browser.newContext(HANDY); const page = await ctx.newPage(); const jsFehler = [];
+  page.on("pageerror", (e) => jsFehler.push(String(e)));
+  await starteApp(page, { nutzer: "ad-1", rolle: "super_admin", fahrschule: null });
+  await page.evaluate(() => routeAutos()); await page.waitForTimeout(600);
+  pruefe(/Autos gibt es je Fahrschule/.test(await page.textContent("#view")), "A14 ohne Fahrschule: klarer Satz statt leerer Seite");
+  gleich(jsFehler, [], "App › Autos (ohne Fahrschule): keine JS-Fehler");
+  await ctx.close();
+}
+{
+  const ctx = await browser.newContext(HANDY); const page = await ctx.newPage(); const jsFehler = [];
+  page.on("pageerror", (e) => jsFehler.push(String(e)));
+  await starteApp(page, { vorbereiten: function () { F.fehler = { fahrzeug_fristen: 'relation "public.fahrzeug_fristen" does not exist', fahrzeug_eintraege: 'relation "public.fahrzeug_eintraege" does not exist' }; } });
+  await appSeite(page);
+  pruefe(/wird gerade eingerichtet/.test(await page.textContent("#fpSeite")) && (await page.locator("#fpSeite .fp-karte").count()) === 1 && (await page.locator("#fpSeite [data-fp-tun]").count()) === 0, "A15 Tabellen fehlen noch: Hinweis, Autos sichtbar, keine Knöpfe");
+  gleich(await page.evaluate(() => { const z = document.getElementById("tabMehrZahl"); return !z || z.hidden; }), true, "A15 … und keine Zahl am Reiter");
+  gleich(jsFehler, [], "App › Autos (ohne Tabellen): keine JS-Fehler");
+  await ctx.close();
+}
+// A12 Größen, hell und dunkel
+for (const [w, h, hell] of [[360, 780, true], [360, 780, false], [412, 900, true], [740, 360, true], [820, 1180, false]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" }); const page = await ctx.newPage(); const jsFehler = [];
+  page.on("pageerror", (e) => jsFehler.push(String(e)));
+  await starteApp(page);
+  await page.evaluate((hell) => document.body.classList.toggle("light", hell), hell);
+  const name = `${w}×${h} ${hell ? "hell" : "dunkel"}`;
+  await appSeite(page);
+  const bild = `app-${w}x${h}-${hell ? "hell" : "dunkel"}`;
+  await foto(page, bild + "-liste");
+  gleich(await appBreit(page), 0, `A12 ${name}: Seite „Autos“ läuft nicht seitlich über`);
+  pruefe((await kleinste(page, "#fpSeite .fp-tun button, #fpSeite .fp-karte-kopf")) >= 44, `A12 ${name}: Tippflächen der Karten mindestens 44 px`);
+  for (const r of ["ueberblick", "fristen", "verlauf", "maengel"]) {
+    await appAkte(page, "fz-1", r);
+    await foto(page, `${bild}-akte-${r}`);
+    const m = await page.evaluate(() => { const re = document.querySelector("#fpAkte .fp-reiter"); return re.scrollWidth - re.clientWidth; });
+    pruefe((await appBreit(page)) === 0 && m <= 0, `A12 ${name}: Akte „${r}“ ohne seitliches Wischen, vier Reiter sichtbar`);
+    pruefe((await kleinste(page, "#fpAkte .fp-k, #fpAkte .fp-reiter button, #fpAkte .fp-tun button, #fpAkte .fp-textknopf, #fpAkte .fp-chip")) >= 44, `A12 ${name}: Akte „${r}“ Tippflächen mindestens 44 px`);
+  }
+  await appAkte(page, "fz-1", "ueberblick"); await page.click('#fpAkte [data-fp-tun="frist"]'); await blattAufApp(page); await page.waitForTimeout(400);
+  const form = await page.evaluate(() => { const s = document.getElementById("sheet"), ok = document.getElementById("fpFormOk").getBoundingClientRect(); return { quer: s.scrollWidth - s.clientWidth, knopf: Math.round(ok.height), felder: Math.min(...[...document.querySelectorAll("#fpForm input, #fpForm select")].map((x) => Math.round(x.getBoundingClientRect().height))) }; });
+  await foto(page, bild + "-formular");
+  pruefe(form.quer <= 0 && form.knopf >= 44 && form.felder >= 44, `A12 ${name}: Formular passt in das Blatt, Felder und Knopf mindestens 44 px (${JSON.stringify(form)})`);
+  gleich(jsFehler, [], `A12 ${name}: keine JS-Fehler`);
   await ctx.close();
 }
 
