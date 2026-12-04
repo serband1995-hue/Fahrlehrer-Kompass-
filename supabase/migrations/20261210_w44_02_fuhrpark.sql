@@ -231,10 +231,9 @@ begin
     values (new.fahrschule_id, 'fahrzeug_fristen', new.id::text, 'erledigt', null, new.titel || ' · ' || to_char(new.erledigt_am, 'DD.MM.YYYY'), auth.uid(), wer, null);
   elsif new.erledigt_am is null and old.erledigt_am is not null then
     -- Folge-Frist zurücknehmen, solange niemand sie angefasst hat
-    perform set_config('kompass.fuhrpark_folge', '1', true);
-    update public.fahrzeug_fristen n set geloescht_am = now()
+    -- (ganz entfernen, nicht in den Papierkorb: sie war nie eine eigene Eingabe)
+    delete from public.fahrzeug_fristen n
      where n.vorgaenger_id = new.id and n.geloescht_am is null and n.erledigt_am is null and n.aktualisiert_am = n.erstellt_am and n.erstellt_von is null;
-    perform set_config('kompass.fuhrpark_folge', '', true);
     insert into public.aenderungsprotokoll (fahrschule_id, tabelle, datensatz_id, feld, alt, neu, geaendert_von, bearbeiter, grund)
     values (new.fahrschule_id, 'fahrzeug_fristen', new.id::text, 'erledigt', to_char(old.erledigt_am, 'DD.MM.YYYY'), 'wieder offen', auth.uid(), wer, null);
   end if;

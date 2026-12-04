@@ -32,7 +32,9 @@
 
 /* ---------- Akte: Blatt von rechts (wie das Filter-Blatt, breiter) ---------- */
 .fl-blatt.fp-akte{width:min(600px,100vw);}
+.fp-akte-huelle{height:100%;}
 .fp-akte .fl-kopf{align-items:flex-start;}
+.fp-akte .fl-x{flex:0 0 44px;}
 .fp-akte-titel{min-width:0;display:grid;gap:var(--a1);}
 .fp-akte-titel h2{overflow-wrap:anywhere;margin:0;}
 .fp-akte-zeile{display:flex;align-items:center;gap:var(--a2);flex-wrap:wrap;}
@@ -124,3 +126,10 @@ body.light .fp-app{--schatten-auf:0 8px 28px rgba(30,30,45,.16);--rot-soft:rgba(
   .fp-neben{justify-content:flex-start;}
   .fp-form{grid-template-columns:minmax(0,1fr);}
 }
+
+/* ---------- App: Zahl am Menü-Eintrag „Autos“ und am Reiter „Mehr“ (fällige Fristen) ---------- */
+.fp-nav-zahl,.fp-tab-zahl{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#c0503f;color:#fff;font:700 12px/1 system-ui,sans-serif;}
+.fp-nav-zahl{margin-left:auto;}
+.fp-nav-zahl[hidden],.fp-tab-zahl[hidden]{display:none;}
+.tab-i:has(.fp-tab-zahl){position:relative;}
+.fp-tab-zahl{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;font-size:11px;}

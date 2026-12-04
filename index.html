@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Fahrlehrer-Kompass</title>
 <link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="fuhrpark.css"><!-- W44: Fuhrpark (gemeinsam mit dem Büro) -->
 <style>
 :root{
   /* === Waldgrün-Basis, Dunkel-Modus nach Mockup A "Navigations-Route" === */
@@ -3195,7 +3196,7 @@ if(_tok&&!_bio){ document.getElementById("loginOverlay").classList.add("hidden")
     <button class="tab-i" data-tab="schueler" onclick="tabGo('schueler')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg></span><span>Schüler</span></button>
     <button class="tab-i" data-tab="pruefungen" onclick="tabGo('pruefungen')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 5M17 6h3a3 3 0 0 1-3 5"/></svg></span><span>Prüfungen</span></button>
     <button class="tab-i" data-tab="strecken" onclick="tabGo('strecken')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg></span><span>Strecken</span></button>
-    <button class="tab-i" data-tab="mehr" onclick="tabGo('mehr')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span>Mehr</span></button>
+    <button class="tab-i" data-tab="mehr" onclick="tabGo('mehr')"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span>Mehr</span><span class="fp-tab-zahl" id="tabMehrZahl" hidden></span></button>
   </nav>
   <button class="fab" id="fab">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -3218,6 +3219,9 @@ if(_tok&&!_bio){ document.getElementById("loginOverlay").classList.add("hidden")
     <button class="nav-item" data-nav="todos">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
       To-Dos</button>
+    <button class="nav-item" data-nav="autos"><!-- W44: Autos, die du fährst (Fristen, Mängel, Km) -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2-6a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 6"/><rect x="2" y="13" width="20" height="5" rx="1.5"/><path d="M6 18v2M18 18v2"/></svg>
+      Autos<span class="fp-nav-zahl" id="navAutosZahl" hidden></span></button>
     <button class="nav-item" data-nav="stats">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
       Verdienst &amp; Statistik</button>
@@ -4560,6 +4564,7 @@ function _lokaleNutzerdatenLoeschen() {
   try { sessionStorage.removeItem("kompass-weiterleitung"); } catch (e) {} // W16: Schleifen-Merker gehört zur Sitzung
   try { if (window.PW) PW.vergessen(); } catch (e) {} // K5: gemeinsames Prüfer-Wissen dieses Kontos
   try { if (window.STR) STR.vergessen(); } catch (e) {} // W35: Strecken-Liste dieses Kontos (Zwischenspeicher)
+  try { if (window.FPA) FPA.vergessen(); } catch (e) {} // W44: Fuhrpark dieses Kontos
   try { localStorage.removeItem("kompass-su-v1"); } catch (e) {} // K6: Merker Schüler-Überblick
   try { localStorage.removeItem("kompass-su-sort-v1"); } catch (e) {} // W18: Sortierung/Filter (Fahrlehrer-Name) des Schüler-Überblicks
   try { if (window.SYNC) SYNC.vergessen(); } catch (e) {} // W23: Sync-Punkt dieses Kontos
@@ -6496,6 +6501,9 @@ function _fsDrawerNavHTML(zeigeEinstellungen){
     <button class="nav-item" data-nav="fs_fahrzeuge">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2-6a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 6"/><rect x="1" y="13" width="22" height="6" rx="1.5"/><circle cx="6" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>
       Fahrzeugflotte</button>
+    <button class="nav-item" data-nav="autos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>
+      Autos: Fristen und Mängel<span class="fp-nav-zahl" id="navAutosZahl" hidden></span></button>
     <button class="nav-item" data-nav="fs_stats">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
       Statistiken</button>
@@ -9559,6 +9567,7 @@ document.querySelector(".drawer-nav").addEventListener("click",(e)=>{
     else if(nav==="archive")routeArchive();
     else if(nav==="draw")routeDraw();
     else if(nav==="strecken")routeStrecken();
+    else if(nav==="autos")routeAutos(); // W44
     else if(nav==="settings")routeSettings();
     else if(nav==="neuigkeiten")routeNeuigkeiten();
     else if(nav==="buchqr")routeBuchungsQR();
@@ -9584,6 +9593,9 @@ $("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSh
 /* W35 Strecken per GPS (strecken.js, strecken-kern.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
 function routeStrecken(){ if(window.STR)STR.liste(); else { $("#tbTitle").textContent="Strecken"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Strecken laden … bitte die App neu öffnen.</p></div>`; } }
 function routeStreckeDetail(id){ if(window.STR)STR.detail(id); else routeStrecken(); }
+/* W44 Fuhrpark (fuhrpark-kern.js, fuhrpark.js, fuhrpark-app.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
+function routeAutos(){ if(window.FPA)FPA.liste(); else { $("#tbTitle").textContent="Autos"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Autos laden … bitte die App neu öffnen.</p></div>`; } }
+function routeAutoAkte(id,reiter){ if(window.FPA)FPA.akte(id,reiter); else routeAutos(); }
 // W34 (🗣 Serband 29.11.2026): grüner Plus-Knopf auf „Prüfungen“. Gleiche Regeln wie der frühere Knopf oben:
 // neue Prüfungstage aktiv → „Prüfungstag“, nur noch neue Tage ohne Recht zum Anlegen → kein Knopf, sonst alter „Prüfungstermin“.
 function _pruefNeuArt(){ return _ptAktiv()?"tag":_ptNurNeu()?"":"termin"; }
@@ -19383,7 +19395,7 @@ function _navStelleZurueck(y){
 const SEITE2_ROUTEN=new Set(["routeKalender","routePruefungen","routePruefungenWoche","routeTodos","routeStats","routeNichtBesteher","routeArchive","routeSettings",
   "routeWaitlist","routeArbeitszeit","routeDetail","routePlan","routeNotes","routeHistorie","routeExam","routeAkteTermine","routeAktePruefung",
   "routePrueferListe","routePruefer","routePrueferAkte","routeFCMissing","routeFCAbgabe","routeSchuelerTexte","routePlanVorlagen","routePlanVorlageEdit","routeWetter",
-  "routeStrecken","routeStreckeDetail"]);
+  "routeStrecken","routeStreckeDetail","routeAutos","routeAutoAkte"]);
 let _seite2Zaehler=0;
 function _titelDoppeltPruefen(){
   // Steht derselbe Titel groß in der Seite, oben nur das Logo zeigen (wie auf Heute). Der Text bleibt für die Reiter-Markierung.
@@ -19506,6 +19518,9 @@ routeDashboard();
 <script src="pruefer-wissen.js"></script>
 <script src="strecken-kern.js"></script>
 <script src="strecken.js"></script>
+<script src="fuhrpark-kern.js"></script><!-- W44: Fuhrpark (Regeln) -->
+<script src="fuhrpark.js"></script><!-- W44: Fuhrpark (Daten und Bildschirme, gemeinsam mit dem Büro) -->
+<script src="fuhrpark-app.js"></script><!-- W44: Anschluss an die App (Menü › Autos) -->
 <script src="schueler-ueberblick.js"></script>
 <script>
 /* Redesign v2: markiert nur den aktiven Tab anhand des Seitentitels — reine Anzeige, keine Logik. */

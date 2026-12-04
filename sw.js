@@ -42,6 +42,10 @@ const CORE_FILES = [
   "./pruefer-wissen.js",
   "./strecken-kern.js",   // W35: Strecken per GPS (Rechnen)
   "./strecken.js",        // W35: Strecken-Bildschirme
+  "./fuhrpark-kern.js",   // W44: Fuhrpark (Regeln)
+  "./fuhrpark.js",        // W44: Fuhrpark (Daten und Bildschirme)
+  "./fuhrpark-app.js",    // W44: Anschluss an die App
+  "./fuhrpark.css",
   "./schueler-ueberblick.js",
   "./verkehrstafel.js",        // W39: Verkehrstafel (aus index.html ausgelagert)
   "./verkehrstafel-format.js", // W39: Datenformat der Tafelbilder (Version 2)

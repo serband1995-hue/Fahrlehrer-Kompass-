@@ -9,6 +9,8 @@ function fpStart() {
   if (!fpDa() || FPB.gestartet) return;
   FPB.gestartet = true;
   FP.start({ ort: "buero", supa: () => supa, wer: fpWer, fsId: () => S.fsId, autos: () => fzAlle(),
+    // frische Auto-Zeilen (Km-Stand, „ausgefallen“ nach einer Ausfall-Meldung): dieselben Listen wie ladeDaten
+    autosNeu: (zeilen) => { S.fahrzeuge = zeilen.filter((f) => f.aktiv !== false); S.fahrzeugeWeg = zeilen.filter((f) => f.aktiv === false); },
     lehrer: () => S.lehrer.map((l) => ({ id: l.id, name: l.name || l.email || "" })), heute: () => KR.todayISO(),
     melde: (t, f) => toast(t, !!f), meldeUndo: (t, fn) => toastUndo(t, fn), fehlerText: (e) => dbFehlerText(e),
     formular: fpFormular, neu: fpNeu, termine7: (a) => fzNutzung()[a.id] || 0, akteExtra: fpAkteExtra, akteZu: fpAkteZu, akteOeffnen: fpAkteOeffnen });
@@ -111,11 +113,14 @@ function fpTabelleNeu() {
 /* ---------- Akte: Blatt von rechts ---------- */
 function fpAkteOeffnen(autoId, reiter) {
   if (!fpDa()) return;
-  if (FPB.blatt && FPB.blatt.open) { FP.akteIn(FPB.blatt, autoId, reiter); return; }
+  if (FPB.blatt && FPB.blatt.open) { FP.akteIn(FPB.blatt.firstElementChild, autoId, reiter); return; }
   const dlg = document.createElement("dialog");
   dlg.className = "fl-blatt fp-akte";
   dlg.setAttribute("aria-labelledby", "fpAkteTitel");
   dlg._nr = ++fensterZaehler;
+  // Der Inhalt liegt in einer eigenen Hülle: Hinweise mit „Rückgängig“ hängt das Büro an das offene Fenster (undoPlatzieren),
+  // sie dürfen beim Neuzeichnen der Akte nicht verschwinden.
+  const huelle = document.createElement("div"); huelle.className = "fp-akte-huelle"; dlg.appendChild(huelle);
   document.body.appendChild(dlg);
   FPB.blatt = dlg;
   let druckDraussen = false;
@@ -139,7 +144,7 @@ function fpAkteOeffnen(autoId, reiter) {
     dlg.remove();
   });
   FENSTER.push(dlg); verlaufPush(dlg);
-  FP.akteIn(dlg, autoId, reiter);
+  FP.akteIn(huelle, autoId, reiter);
   dlg.showModal();
   const zu = dlg.querySelector("[data-fp-zu]"); if (zu) zu.focus({ preventScroll: true });
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) dlg.classList.add("fl-offen");

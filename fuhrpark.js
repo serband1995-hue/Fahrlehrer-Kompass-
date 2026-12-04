@@ -12,7 +12,7 @@
      um.supa()         Supabase-Verbindung
      um.wer()          { id, alles, buero }  – alles: Büro mit Verwalten-Recht, Leitung, Super-Admin
      um.fsId()         Fahrschule
-     um.autos()        (nur Büro) die schon geladenen Autos, sonst lädt der Fuhrpark sie selbst
+     um.autos()        (nur Büro) die Autos der Seite; um.autosNeu(zeilen) nimmt frisch geladene Auto-Zeilen entgegen
      um.lehrer()       [{ id, name }]
      um.heute()        „JJJJ-MM-TT“
      um.melde(text, fehler)          kurzer Hinweis        um.meldeUndo(text, rueckgaengig)   Hinweis mit „Rückgängig“
@@ -59,15 +59,15 @@
         const [fr, ei, au, vu] = await Promise.all([
           supa.from("fahrzeug_fristen").select("*").eq("fahrschule_id", fs).order("faellig_am").limit(5000),
           supa.from("fahrzeug_eintraege").select("*").eq("fahrschule_id", fs).order("datum", { ascending: false }).limit(5000),
-          um.autos ? Promise.resolve(null) : supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fs).order("erstellt_am"),
+          supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fs).order("erstellt_am"), // auch im Büro: Km-Stand und „ausgefallen“ setzt die Datenbank
           (wer() && (wer().alles || wer().buero)) ? supa.from("fahrzeug_eintrag_verursacher").select("*").eq("fahrschule_id", fs).limit(5000) : Promise.resolve(null),
         ]);
-        if ((fr && fr.error && fehltTabelle(fr.error)) || (ei && ei.error && fehltTabelle(ei.error))) { st.fehlt = true; st.fehler = ""; st.fristen = []; st.eintraege = []; if (au && !au.error) st.autos = au.data || []; st.geladen = true; st.zeit = Date.now(); return true; }
+        if ((fr && fr.error && fehltTabelle(fr.error)) || (ei && ei.error && fehltTabelle(ei.error))) { st.fehlt = true; st.fehler = ""; st.fristen = []; st.eintraege = []; if (au && !au.error) autosSetzen(au.data || []); st.geladen = true; st.zeit = Date.now(); return true; }
         const kaputt = [fr, ei, au].find((r) => r && r.error);
         if (kaputt) { st.fehler = "Der Fuhrpark konnte nicht geladen werden: " + um.fehlerText(kaputt.error); return false; }
         st.fehlt = false; st.fehler = "";
         st.fristen = fr.data || []; st.eintraege = ei.data || [];
-        if (au) st.autos = au.data || [];
+        autosSetzen(au.data || []);
         st.verursacher = new Map(((vu && !vu.error && vu.data) || []).map((v) => [v.eintrag_id, v.verursacher]));
         st.geladen = true; st.zeit = Date.now();
         return true;
@@ -76,6 +76,8 @@
     })();
     return st.laedt;
   }
+  // Büro: die frischen Auto-Zeilen an die Seite zurückgeben (um.autosNeu), sonst selbst merken
+  function autosSetzen(zeilen) { if (um.autosNeu) um.autosNeu(zeilen); else st.autos = zeilen; }
   function vergessen() { st = leer(); akte = null; }
 
   /* ================= 2. Speichern ================= */
@@ -280,7 +282,7 @@
               speichern(werte, fehler) → true/false,  loeschen: { text, tun() } (optional),  aenderung(name, werte, form) (optional) } */
   function formHTML(spec) {
     return `<div class="fp-form">${spec.felder.map((f) => {
-      const a = `name="${esc(f.name)}" id="fpF_${esc(f.name)}"${f.pflicht ? " required" : ""}${f.platz ? ` placeholder="${esc(f.platz)}"` : ""}`;
+      const a = `name="${esc(f.name)}" id="fpF_${esc(f.name)}"${f.pflicht ? ' aria-required="true"' : ""}${f.platz ? ` placeholder="${esc(f.platz)}"` : ""}`;
       const feld = f.typ === "select" ? `<select ${a}>${f.optionen.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(f.wert == null ? "" : f.wert) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`
         : f.typ === "textarea" ? `<textarea ${a} maxlength="2000" rows="3">${esc(f.wert || "")}</textarea>`
         : `<input ${a} type="${f.typ === "date" ? "date" : "text"}"${f.typ === "zahl" ? ' inputmode="decimal" autocomplete="off"' : ""} maxlength="${f.max || 120}" value="${esc(f.wert == null ? "" : f.wert)}">`;
