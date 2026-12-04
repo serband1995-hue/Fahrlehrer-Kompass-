@@ -162,16 +162,20 @@ begin
   new.titel := btrim(new.titel);
   new.notiz := nullif(btrim(coalesce(new.notiz, '')), '');
   new.erinnern_tage := coalesce((select array_agg(distinct t order by t desc) from unnest(new.erinnern_tage) t where t between 0 and 365), '{}');
-  if new.verantwortlich is not null and not exists (select 1 from public.profiles p where p.id = new.verantwortlich and p.fahrschule_id = fs) then
-    raise exception 'Diese Person gehört nicht zur Fahrschule.' using errcode = 'P0001';
-  end if;
   -- ohne Nutzer (Server, Sicherung) und bei der Folge-Frist (fahrzeug_fristen_folge setzt den Merker nur für seine eigenen Schritte)
   if coalesce(current_setting('kompass.fuhrpark_folge', true), '') = '1' then ich := null; end if;
+  -- Zuständige Person nur prüfen, wenn sie neu gesetzt wird: Ist sie später nicht mehr in der Fahrschule, bleibt die Frist
+  -- trotzdem erledigbar und löschbar (sonst hinge sie für immer fest)
+  if ich is not null and new.verantwortlich is not null and (tg_op = 'INSERT' or new.verantwortlich is distinct from old.verantwortlich)
+     and not exists (select 1 from public.profiles p where p.id = new.verantwortlich and p.fahrschule_id = fs) then
+    raise exception 'Diese Person gehört nicht zur Fahrschule.' using errcode = 'P0001';
+  end if;
   alles := ich is null or public.fuhrpark_darf_alles(fs);
   if tg_op = 'INSERT' then
     if ich is not null then
       new.erstellt_von := ich; new.erstellt_von_name := public.fuhrpark_wer();
       new.erstellt_am := now(); new.geloescht_am := null; new.geloescht_von := null;
+      new.vorgaenger_id := null; -- die Verbindung zur Vorgänger-Frist setzt nur der Server (Folge-Frist)
     end if;
     new.aktualisiert_am := new.erstellt_am;
     if new.erledigt_am is not null and ich is not null then new.erledigt_von := ich; new.erledigt_von_name := public.fuhrpark_wer(); end if;
@@ -220,7 +224,8 @@ begin
   end if;
   if new.erledigt_am is not null and old.erledigt_am is null then
     if new.intervall_monate is not null and new.geloescht_am is null
-       and not exists (select 1 from public.fahrzeug_fristen n where n.vorgaenger_id = new.id and n.geloescht_am is null) then
+       -- gibt es schon eine Folge-Frist (auch im Papierkorb), entsteht keine zweite: sonst wären nach „Zurückholen“ zwei offen
+       and not exists (select 1 from public.fahrzeug_fristen n where n.vorgaenger_id = new.id) then
       perform set_config('kompass.fuhrpark_folge', '1', true);
       insert into public.fahrzeug_fristen (fahrschule_id, fahrzeug_id, art, titel, faellig_am, intervall_monate, erinnern_tage, verantwortlich, vorgaenger_id, erstellt_von, erstellt_von_name)
       values (new.fahrschule_id, new.fahrzeug_id, new.art, new.titel, (new.erledigt_am + make_interval(months => new.intervall_monate))::date,
@@ -294,9 +299,15 @@ create or replace function public.fahrzeug_eintraege_folge()
 as $function$
 declare wer text := public.fuhrpark_wer();
 begin
-  if new.km is not null and new.geloescht_am is null and (tg_op = 'INSERT' or new.km is distinct from old.km or new.datum is distinct from old.datum) then
-    update public.fahrschule_fahrzeuge f set km_stand = new.km, km_stand_am = new.datum
-     where f.id = new.fahrzeug_id and (f.km_stand_am is null or new.datum >= f.km_stand_am);
+  -- Km-Stand am Auto = der neueste nicht gelöschte Eintrag mit Km. Neu gerechnet bei jedem Eintrag mit Km, bei Änderung von Km
+  -- oder Datum und beim Löschen/Zurückholen (ein Tippfehler verschwindet so wieder, wenn sein Eintrag gelöscht wird).
+  if (tg_op = 'INSERT' and new.km is not null)
+     or (tg_op = 'UPDATE' and (new.km is not null or old.km is not null)
+         and (new.km is distinct from old.km or new.datum is distinct from old.datum or (new.geloescht_am is null) is distinct from (old.geloescht_am is null))) then
+    update public.fahrschule_fahrzeuge f
+       set km_stand = (select e.km from public.fahrzeug_eintraege e where e.fahrzeug_id = new.fahrzeug_id and e.km is not null and e.geloescht_am is null order by e.datum desc, e.erstellt_am desc limit 1),
+           km_stand_am = (select e.datum from public.fahrzeug_eintraege e where e.fahrzeug_id = new.fahrzeug_id and e.km is not null and e.geloescht_am is null order by e.datum desc, e.erstellt_am desc limit 1)
+     where f.id = new.fahrzeug_id;
   end if;
   if tg_op = 'INSERT' then
     if new.art = 'ausfall' then

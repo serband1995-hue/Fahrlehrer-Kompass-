@@ -13919,7 +13919,7 @@ async function _w34LadeListen(alter){
   if(!_w34.fz||jetzt-_w34.fzT>ttl){
     _w34.fzT=jetzt-Math.max(0,ttl-60000); // bei Fehler in einer Minute erneut versuchen
     try{ const r=await supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id",_authProfile.fahrschule_id).eq("aktiv",true);
-      if(r&&!r.error&&Array.isArray(r.data)){ _w34.fz=r.data.filter(f=>f&&f.name).map(f=>({id:f.id,name:String(f.name),typ:f.typ||null})).sort((a,b)=>a.name.localeCompare(b.name,"de")); _w34.fzT=Date.now(); neu=true; } }catch(e){}
+      if(r&&!r.error&&Array.isArray(r.data)){ _w34.fz=r.data.filter(f=>f&&f.name&&f.status!=="verkauft").map(f=>({id:f.id,name:String(f.name),typ:f.typ||null})).sort((a,b)=>a.name.localeCompare(b.name,"de")); _w34.fzT=Date.now(); neu=true; } }catch(e){}
   }
   if(!_w34.koll||jetzt-_w34.kollT>300000){
     _w34.kollT=jetzt-240000;

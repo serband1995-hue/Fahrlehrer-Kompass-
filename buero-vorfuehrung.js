@@ -754,6 +754,12 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     return a.fahrschule_id === w.fs && (w.buero || (a.fahrlehrer_ids || []).includes(w.uid)) && !(name === "fahrzeug_fristen" && r.art === "fuehrerscheinkontrolle");
   }
   const FP_RLS = { data: null, error: { code: "42501", message: 'new row violates row-level security policy' } };
+  // Km-Stand am Auto = neuester nicht gelöschter Eintrag mit Km (wie die Migration)
+  function fpKmNeu(autoId) {
+    const a = fpAuto(autoId); if (!a) return;
+    const e = tabelle("fahrzeug_eintraege").filter((x) => x.fahrzeug_id === autoId && x.km != null && !x.geloescht_am).sort((x, y) => (x.datum < y.datum ? 1 : x.datum > y.datum ? -1 : (x.erstellt_am < y.erstellt_am ? 1 : -1)))[0];
+    a.km_stand = e ? e.km : null; a.km_stand_am = e ? e.datum : null;
+  }
   function fuhrparkRegel(q) {
     if (!FP_TABELLEN.includes(q.name)) return null;
     const name = q.name, t = tabelle(name), w = fpWer(), jetzt = new Date().toISOString(), heuteISO = jetzt.slice(0, 10);
@@ -799,10 +805,10 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
           r.text = String(r.text || "").trim() || null;
           if (r.art === "km" ? r.km == null : !r.text) return { data: null, error: { message: 'new row violates check constraint "fahrzeug_eintraege_inhalt"' } };
           Object.assign(r, { verfasser: w.uid, verfasser_name: w.name, mangel_status: r.art === "mangel" ? (r.mangel_status || "offen") : null, datum: r.datum || heuteISO, km: r.km == null ? null : r.km, kosten: r.kosten == null ? null : r.kosten });
-          if (r.km != null && (!a.km_stand_am || r.datum >= a.km_stand_am)) { a.km_stand = r.km; a.km_stand_am = r.datum; }
           if (r.art === "ausfall" && ["faehrt", "werkstatt", undefined].includes(a.status)) a.status = "ausgefallen";
         }
         t.push(r); neu.push(r);
+        if (!istFrist && r.km != null) fpKmNeu(r.fahrzeug_id);
       }
       return fertig(neu);
     }
@@ -820,15 +826,14 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
         if (istFrist) {
           if ((n.erledigt_am || null) !== (alt.erledigt_am || null)) { n.erledigt_von = n.erledigt_am ? w.uid : null; n.erledigt_von_name = n.erledigt_am ? w.name : null; }
           Object.assign(r, n);
-          if (r.erledigt_am && !alt.erledigt_am && r.intervall_monate && !r.geloescht_am && !t.some((x) => x.vorgaenger_id === r.id && !x.geloescht_am))
+          if (r.erledigt_am && !alt.erledigt_am && r.intervall_monate && !r.geloescht_am && !t.some((x) => x.vorgaenger_id === r.id))
             t.push({ id: "fake-" + Math.random().toString(36).slice(2, 10), fahrschule_id: r.fahrschule_id, fahrzeug_id: r.fahrzeug_id, art: r.art, titel: r.titel, faellig_am: fpPlusMonate(r.erledigt_am, r.intervall_monate), intervall_monate: r.intervall_monate, erinnern_tage: r.erinnern_tage, verantwortlich: r.verantwortlich,
               erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: r.id, erstellt_am: jetzt, erstellt_von: null, erstellt_von_name: "von selbst (Folge-Frist)", aktualisiert_am: jetzt, geloescht_am: null, geloescht_von: null });
           if (!r.erledigt_am && alt.erledigt_am) { const weg = t.filter((x) => x.vorgaenger_id === r.id && !x.geloescht_am && !x.erledigt_am && x.aktualisiert_am === x.erstellt_am && !x.erstellt_von); weg.forEach((x) => t.splice(t.indexOf(x), 1)); }
         } else {
           n.mangel_status = n.art === "mangel" ? (n.mangel_status || "offen") : null;
           Object.assign(r, n);
-          const a = fpAuto(r.fahrzeug_id);
-          if (a && r.km != null && !r.geloescht_am && (r.km !== alt.km || r.datum !== alt.datum) && (!a.km_stand_am || r.datum >= a.km_stand_am)) { a.km_stand = r.km; a.km_stand_am = r.datum; }
+          if ((r.km != null || alt.km != null) && (r.km !== alt.km || r.datum !== alt.datum || !!r.geloescht_am !== !!alt.geloescht_am)) fpKmNeu(r.fahrzeug_id);
         }
       }
       return fertig(zeilen);

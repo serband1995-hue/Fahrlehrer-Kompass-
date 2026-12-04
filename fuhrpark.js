@@ -50,31 +50,51 @@
     const fs = um.fsId && um.fsId();
     if (!fs) { st = leer(); return Promise.resolve(false); }
     if (st.fs !== fs) st = Object.assign(leer(), { fs });
-    if (st.laedt) return st.laedt;
+    // Läuft schon ein Abruf? Ohne „frisch“ reicht dessen Antwort. Mit „frisch“ (nach dem Speichern) kann sie älter sein als das
+    // Gespeicherte: dann genau einen weiteren Abruf anhängen (sonst fehlte der neue Eintrag auf dem Bildschirm → Doppeleingabe).
+    if (st.laedt) {
+      if (!frisch) return st.laedt;
+      if (!st.danach) { const mein = st; st.danach = st.laedt.then(() => { mein.danach = null; return st === mein ? laden(true) : false; }); }
+      return st.danach;
+    }
     if (!frisch && st.geladen && Date.now() - st.zeit < 60000) return Promise.resolve(true);
     const supa = um.supa();
-    st.laedt = (async () => {
+    // mein: der Speicher dieses Kontos/dieser Fahrschule. Kommt die Antwort erst nach Abmelden oder Wechsel, wird sie verworfen.
+    const mein = st;
+    // Supabase liefert höchstens 1000 Zeilen je Anfrage → seitenweise holen, sonst fielen bei langen Verläufen still Zeilen weg
+    const alle = async (abfrage) => {
+      const zeilen = [];
+      for (let von = 0; von < 20000; von += 1000) {
+        const r = await abfrage().range(von, von + 999);
+        if (r.error) return r;
+        zeilen.push(...(r.data || []));
+        if (!r.data || r.data.length < 1000) break;
+      }
+      return { data: zeilen, error: null };
+    };
+    mein.laedt = (async () => {
       try {
-        if (!online()) { st.fehler = "Ohne Internet kann der Fuhrpark nicht geladen werden."; return false; }
+        if (!online()) { mein.fehler = "Ohne Internet kann der Fuhrpark nicht geladen werden."; return false; }
         const [fr, ei, au, vu] = await Promise.all([
-          supa.from("fahrzeug_fristen").select("*").eq("fahrschule_id", fs).order("faellig_am").limit(5000),
-          supa.from("fahrzeug_eintraege").select("*").eq("fahrschule_id", fs).order("datum", { ascending: false }).limit(5000),
+          alle(() => supa.from("fahrzeug_fristen").select("*").eq("fahrschule_id", fs).order("faellig_am").order("id")),
+          alle(() => supa.from("fahrzeug_eintraege").select("*").eq("fahrschule_id", fs).order("datum", { ascending: false }).order("id")),
           supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fs).order("erstellt_am"), // auch im Büro: Km-Stand und „ausgefallen“ setzt die Datenbank
-          (wer() && (wer().alles || wer().buero)) ? supa.from("fahrzeug_eintrag_verursacher").select("*").eq("fahrschule_id", fs).limit(5000) : Promise.resolve(null),
+          (wer() && (wer().alles || wer().buero)) ? alle(() => supa.from("fahrzeug_eintrag_verursacher").select("*").eq("fahrschule_id", fs).order("eintrag_id")) : Promise.resolve(null),
         ]);
-        if ((fr && fr.error && fehltTabelle(fr.error)) || (ei && ei.error && fehltTabelle(ei.error))) { st.fehlt = true; st.fehler = ""; st.fristen = []; st.eintraege = []; if (au && !au.error) autosSetzen(au.data || []); st.geladen = true; st.zeit = Date.now(); return true; }
+        if (st !== mein) return false;
+        if ((fr && fr.error && fehltTabelle(fr.error)) || (ei && ei.error && fehltTabelle(ei.error))) { mein.fehlt = true; mein.fehler = ""; mein.fristen = []; mein.eintraege = []; if (au && !au.error) autosSetzen(au.data || []); mein.geladen = true; mein.zeit = Date.now(); return true; }
         const kaputt = [fr, ei, au].find((r) => r && r.error);
-        if (kaputt) { st.fehler = "Der Fuhrpark konnte nicht geladen werden: " + um.fehlerText(kaputt.error); return false; }
-        st.fehlt = false; st.fehler = "";
-        st.fristen = fr.data || []; st.eintraege = ei.data || [];
+        if (kaputt) { mein.fehler = "Der Fuhrpark konnte nicht geladen werden: " + um.fehlerText(kaputt.error); return false; }
+        mein.fehlt = false; mein.fehler = "";
+        mein.fristen = fr.data || []; mein.eintraege = ei.data || [];
         autosSetzen(au.data || []);
-        st.verursacher = new Map(((vu && !vu.error && vu.data) || []).map((v) => [v.eintrag_id, v.verursacher]));
-        st.geladen = true; st.zeit = Date.now();
+        mein.verursacher = new Map(((vu && !vu.error && vu.data) || []).map((v) => [v.eintrag_id, v.verursacher]));
+        mein.geladen = true; mein.zeit = Date.now();
         return true;
-      } catch (e) { st.fehler = "Der Fuhrpark konnte nicht geladen werden. Bitte später noch einmal versuchen."; return false; }
-      finally { st.laedt = null; }
+      } catch (e) { mein.fehler = "Der Fuhrpark konnte nicht geladen werden. Bitte später noch einmal versuchen."; return false; }
+      finally { mein.laedt = null; }
     })();
-    return st.laedt;
+    return mein.laedt;
   }
   // Büro: die frischen Auto-Zeilen an die Seite zurückgeben (um.autosNeu), sonst selbst merken
   function autosSetzen(zeilen) { if (um.autosNeu) um.autosNeu(zeilen); else st.autos = zeilen; }
@@ -326,7 +346,7 @@
     }
     return {
       titel: e ? "Eintrag ändern" : art === "mangel" ? "Mangel melden" : art === "km" ? "Km eintragen" : "Eintrag", knopf: e ? "Speichern" : art === "mangel" ? "Mangel melden" : "Eintragen", felder, auto: a,
-      aenderung: fest ? null : (name, werte, form) => { if (name === "art") hinweis(form, "art", werte.art === "ausfall" ? "Das Auto wird auf „ausgefallen“ gesetzt." : ""); },
+      aenderung: fest ? null : (name, werte, form) => { if (name === "art") hinweis(form, "art", !e && werte.art === "ausfall" ? "Das Auto wird auf „ausgefallen“ gesetzt." : ""); },
       loeschen: e && K.darfEintragAendern(e, w) ? { text: "Löschen", tun: () => loeschen("fahrzeug_eintraege", e, "Eintrag") } : null,
       speichern: async (werte, fehler) => {
         const artNeu = fest ? art : werte.art;
@@ -348,7 +368,12 @@
         if (!gut) return false;
         if (w && w.alles && !fest && "verursacher" in werte && id) {
           const v = String(werte.verursacher || "").trim(), alt = e ? (st.verursacher.get(e.id) || "") : "";
-          if (v !== alt) await schreibe(() => (v ? tab("fahrzeug_eintrag_verursacher").upsert({ eintrag_id: id, fahrschule_id: a.fahrschule_id, verursacher: v }, { onConflict: "eintrag_id" }).select("eintrag_id") : tab("fahrzeug_eintrag_verursacher").delete().eq("eintrag_id", id).select("eintrag_id").then((r) => (r.error ? r : { data: [1] }))), fehler);
+          if (v !== alt && !(await schreibe(() => (v ? tab("fahrzeug_eintrag_verursacher").upsert({ eintrag_id: id, fahrschule_id: a.fahrschule_id, verursacher: v }, { onConflict: "eintrag_id" }).select("eintrag_id") : tab("fahrzeug_eintrag_verursacher").delete().eq("eintrag_id", id).select("eintrag_id").then((r) => (r.error ? r : { data: [1] }))), { text: "" }))) {
+            // Der Eintrag selbst ist gespeichert: Fenster schließen (sonst entstünde beim zweiten Tipp ein Doppel), aber deutlich sagen, was fehlt
+            um.melde("Der Eintrag ist gespeichert. Der Verursacher wurde nicht gespeichert – bitte den Eintrag öffnen und noch einmal eintragen.", true);
+            neu();
+            return true;
+          }
         }
         um.melde(e ? "Gespeichert." : artNeu === "mangel" ? "Mangel gemeldet." : artNeu === "km" ? "Km-Stand eingetragen." : "Eingetragen.");
         neu();

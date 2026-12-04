@@ -203,6 +203,46 @@ ok("Spur: Mangel-Stand", 2, await spur("fahrzeug_eintraege", "mangel_status"));
 ok("Spur: Stand des Autos (Ausfall und zurück)", 2, await spur("fahrschule_fahrzeuge", "status"));
 ok("Spur nennt die PIN-Person", "Kristina", (await q(`select bearbeiter from public.aenderungsprotokoll where tabelle = 'fahrzeug_fristen' and datensatz_id = '${f1.id}' and feld = 'angelegt'`))[0].bearbeiter);
 
+/* ---------- Funde des Daten-Prüfers (04.12.2026), am Auto A1 ---------- */
+{
+  const km = async () => (await q(`select km_stand, km_stand_am::text d from public.fahrschule_fahrzeuge where id = '${A1}'`))[0];
+  const vor = await km();
+  const tipp = await eintrag(BU, A1, "km", null, { km: 4800, datum: "2027-06-01" });
+  ok("Km-Tippfehler mit neuerem Datum setzt den Stand", { km_stand: 4800, d: "2027-06-01" }, await km());
+  await als(BU, () => n(`update public.fahrzeug_eintraege set geloescht_am = now() where id = '${tipp.id}'`));
+  ok("Km-Eintrag gelöscht → Stand springt auf den letzten gültigen Eintrag zurück", vor, await km());
+  await als(BU, () => n(`update public.fahrzeug_eintraege set geloescht_am = null where id = '${tipp.id}'`));
+  ok("Km-Eintrag zurückgeholt → Stand gilt wieder", 4800, (await km()).km_stand);
+  await als(BU, () => n(`update public.fahrzeug_eintraege set km = 48000 where id = '${tipp.id}'`));
+  ok("Km-Eintrag berichtigt → Stand folgt", 48000, (await km()).km_stand);
+  await als(BU, () => n(`update public.fahrzeug_eintraege set geloescht_am = now() where id = '${tipp.id}'`));
+
+  // Folge-Frist im Papierkorb + Original wieder offen + erneut erledigt → keine zweite Folge
+  const fx = await frist(BU, A1, "inspektion", "Inspektion Probe", "2027-01-10", "intervall_monate=12");
+  await als(BU, () => n(`update public.fahrzeug_fristen set erledigt_am = '2027-01-10' where id = '${fx.id}'`));
+  await als(BU, () => n(`update public.fahrzeug_fristen set geloescht_am = now() where vorgaenger_id = '${fx.id}'`));
+  await als(BU, () => n(`update public.fahrzeug_fristen set erledigt_am = null where id = '${fx.id}'`));
+  await als(BU, () => n(`update public.fahrzeug_fristen set erledigt_am = '2027-01-11' where id = '${fx.id}'`));
+  await als(BU, () => n(`update public.fahrzeug_fristen set geloescht_am = null where vorgaenger_id = '${fx.id}'`));
+  ok("Folge-Frist im Papierkorb, Original erneut erledigt, Folge zurückgeholt → genau eine offene Folge", 1, (await q(`select count(*)::int c from public.fahrzeug_fristen where vorgaenger_id = '${fx.id}' and geloescht_am is null and erledigt_am is null`))[0].c);
+
+  // vorgaenger_id lässt sich beim Anlegen nicht fälschen (sonst bliebe die Folge-Frist des Büros aus)
+  const fy = await frist(BU, A1, "reifen", "Reifen Probe", "2027-02-01", "intervall_monate=6");
+  const falsch = await frist(RA, A1, "eigene", "Gefälscht", "2027-03-01", `vorgaenger_id='${fy.id}'`);
+  ok("Fahrlehrer legt Frist mit fremder vorgaenger_id an → Verbindung wird geleert", null, (await q(`select vorgaenger_id from public.fahrzeug_fristen where id = '${falsch.id}'`))[0].vorgaenger_id);
+  await als(BU, () => n(`update public.fahrzeug_fristen set erledigt_am = '2027-02-01' where id = '${fy.id}'`));
+  ok("… die Folge-Frist des Büros entsteht trotzdem", 1, (await q(`select count(*)::int c from public.fahrzeug_fristen where vorgaenger_id = '${fy.id}'`))[0].c);
+
+  // Zuständige Person verlässt die Fahrschule: Frist bleibt erledigbar, Folge-Frist entsteht
+  const fz = await frist(BU, A1, "uvv", "UVV Probe", "2027-05-01", "intervall_monate=12");
+  await q(`update public.fahrzeug_fristen set verantwortlich = '${RA}' where id = '${fz.id}'`);
+  await q(`update public.profiles set fahrschule_id = '${B}' where id = '${RA}'`);
+  ok("Zuständige Person ist nicht mehr in der Fahrschule: „Erledigt“ geht trotzdem", "kein Fehler", await fehler(() => als(BU, () => n(`update public.fahrzeug_fristen set erledigt_am = '2027-05-01' where id = '${fz.id}'`))));
+  ok("… und die Folge-Frist entsteht", 1, (await q(`select count(*)::int c from public.fahrzeug_fristen where vorgaenger_id = '${fz.id}'`))[0].c);
+  ok("… neu als zuständig setzen geht weiter nicht", "Diese Person gehört nicht zur Fahrschule.", await fehler(() => als(BU, () => n(`update public.fahrzeug_fristen set verantwortlich = '${RA}', notiz = 'x' where id = '${fy.id}'`))));
+  await q(`update public.profiles set fahrschule_id = '${A}' where id = '${RA}'`);
+}
+
 /* ---------- Auto mit Verlauf lässt sich nicht hart löschen; „verkauft“ behält alles ---------- */
 ok("Auto mit Verlauf endgültig löschen → abgewiesen (Verlauf bleibt)", true, /violates foreign key|foreign key constraint/.test(await fehler(() => q(`delete from public.fahrschule_fahrzeuge where id = '${Q2}'`))));
 await als(BU, () => n(`update public.fahrschule_fahrzeuge set status = 'verkauft', aktiv = false where id = '${Q2}'`));
