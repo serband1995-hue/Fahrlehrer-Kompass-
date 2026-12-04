@@ -200,7 +200,7 @@ const BEREICHE = [
   { id: "fehler", titel: "Durchfallgründe", leiste: false, eltern: "zahlen", wenn: () => typeof renderFehler === "function" && typeof vwLaden === "function", render: (...a) => renderFehler(...a), nachher: (...a) => bindeFehler(...a) },
   { id: "verlauf", titel: "Verschiebungen", leiste: false, eltern: "zahlen", wenn: () => typeof renderVerlauf === "function" && typeof vwLaden === "function", render: (...a) => renderVerlauf(...a), nachher: (...a) => bindeVerlauf(...a) },
   { id: "team", titel: "Fahrlehrer & Büro", neben: true, render: renderTeam, nachher: bindeTeam },
-  { id: "flotte", titel: "Fahrzeuge", neben: true, render: renderFlotte, nachher: bindeFlotte, zahl: () => fahrzeugKonflikte().length || "" },
+  { id: "flotte", titel: "Autos", neben: true, render: renderFlotte, nachher: bindeFlotte, zahl: () => fahrzeugKonflikte().length || "" },
   // Werkstatt 16 liefert buero-verwaltung.js: die drei Punkte erscheinen nur, wenn die Funktionen da sind (sonst fällt die Adresse auf Heute zurück)
   { id: "urlaub", titel: "Urlaub", leiste: false, eltern: "kalender", wenn: () => typeof renderUrlaub === "function", render: (...a) => planReiter("urlaub") + renderUrlaub(...a), nachher: (...a) => typeof bindeUrlaub === "function" && bindeUrlaub(...a) },
   { id: "schichtplan", titel: "Schichtplan", leiste: false, eltern: "kalender", wenn: () => typeof renderSchichtplan === "function", render: (...a) => planReiter("schichtplan") + renderSchichtplan(...a), nachher: (...a) => typeof bindeSchichtplan === "function" && bindeSchichtplan(...a) },
@@ -565,7 +565,7 @@ function renderHeute() {
     <p class="leise klein legende"><span class="punkt-rot"></span> rot = überfällig oder dringend · <span class="punkt-orange"></span> orange = heute fällig · grau = später</p></div>`;
   if (typeof luHeuteHinweise === "function") aufgaben.push(...luHeuteHinweise()); // W16 Teil 3: Erste Hilfe unbezahlt, lange ohne Fahrstunde
   const todo = `<div class="karte"><div class="karte-kopf"><h2>Fristen und Warnungen</h2></div>${aufgaben.length ? `<div class="aufgaben">${aufgaben.join("")}</div>` : `<p class="leer">Gerade ist nichts offen.</p>`}</div>`;
-  return fuerKarte + todo + liste + kacheln;
+  return fuerKarte + todo + (typeof fpHeuteHTML === "function" ? fpHeuteHTML() : "") + liste + kacheln; // W44: fällige Fristen der Autos
 }
 
 /* ---------- Fristen & Reaktivierung ---------- */
@@ -4942,14 +4942,35 @@ function fzQrDrucken(f) {
     extraCss: ".qr-blatt{text-align:center;break-inside:avoid}.qr-bild{width:min(100%,150mm);height:auto}" });
   DRUCK.fenster("Buchungs-QR", html, { auto: false, blockiert: "Bitte Pop-ups für das Drucken erlauben." });
 }
-function renderFlotte() {
-  const heute = KR.todayISO(), bis = KR.addDaysISO(heute, 6);
-  const nutzung = {};
-  for (const t of S.termine) if ((t.fahrzeug || t.fahrzeug_id) && t.datum >= heute && t.datum <= bis && t.art !== "block" && !t.geloescht) { const a = terminAuto(t); if (a) nutzung[a.id] = (nutzung[a.id] || 0) + 1; } // W44: je Auto (Verbindung, sonst Name)
-  const konf = fahrzeugKonflikte(), gesehenListe = konfGesehenListe();
+// Termine je Auto in den nächsten 7 Tagen (W44: über die feste Verbindung, sonst über den Namen)
+function fzNutzung() {
+  const heute = KR.todayISO(), bis = KR.addDaysISO(heute, 6), nutzung = {};
+  for (const t of S.termine) if ((t.fahrzeug || t.fahrzeug_id) && t.datum >= heute && t.datum <= bis && t.art !== "block" && !t.geloescht) { const a = terminAuto(t); if (a) nutzung[a.id] = (nutzung[a.id] || 0) + 1; }
+  return nutzung;
+}
+// W44: Tabelle der Autos. Mit geladenem Fuhrpark: Ampel je Auto, dringend zuerst, Suche und Filter (buero-fuhrpark.js); sonst wie bisher.
+function fzTabelleHTML() {
+  const nutzung = fzNutzung();
   const admin = istAdmin() || darfPersonenVerwalten();
   const typName = FZ_TYPEN;
   const zuord = fzHatZuordnung();
+  const fp = typeof fpBereit === "function" && fpBereit();
+  const { liste, treffer } = typeof fpSicht === "function" ? fpSicht() : { liste: S.fahrzeuge, treffer: null };
+  if (!S.fahrzeuge.length) return `<p class="leer">Noch keine Autos eingetragen.</p>`;
+  if (!liste.length) return `<p class="leer">Kein Auto passt zu Suche und Filter.</p>`;
+  return `<table class="tabelle fp-tab"><thead><tr><th>Auto</th>${fp ? "<th>Stand</th>" : "<th>Typ</th>"}${zuord ? "<th>Fahrlehrer</th>" : ""}<th class="zahlspalte">Termine in 7 Tagen</th><th>Buchungslink</th><th></th></tr></thead><tbody>${liste.map((f) => { const typHTML = `${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}`; // mit Fuhrpark steht die Art unter dem Namen (eine Spalte weniger)
+        const z = fp ? FP.zeileBuero(f, treffer && treffer.get(f.id) ? treffer.get(f.id).treffer : null, typHTML) : null; return `<tr${z ? ` class="${z.stufe}"` : ""}>
+        <td>${z ? z.name : `<b>${esc(f.name || f.bezeichnung || "")}</b>`}</td>${z ? `<td>${z.stand}</td>` : `<td>${typHTML}</td>`}${zuord ? `<td class="fz-lehrer">${fzLehrerSpalte(f) || '<span class="leise">–</span>'}</td>` : ""}<td class="zahlspalte">${nutzung[f.id] || 0}</td>
+        <td class="fz-link">${!fzLink(f) ? '<span class="leise klein">Nur für Pkw (Schaltung, Automatik)</span>' : (zuord && fzLehrerListe(f).length && !fzLehrerListe(f).some(fzBuchbar)) ? `<div class="fz-link-name"><b>${esc(f.name || f.bezeichnung || "")}</b></div><div class="leise klein">Noch kein Fahrlehrer mit Online-Buchung (ohne App)</div>` : (zuord && !fzLehrerListe(f).length) ? `<div class="fz-link-name"><b>${esc(f.name || f.bezeichnung || "")}</b></div><div class="leise klein fz-ohne-lehrer">Erst Fahrlehrer zuordnen (Bearbeiten), dann gibt es einen Buchungslink</div>` : `<div class="fz-link-name"><b>${esc(fzBeschriftung(f))}</b></div><div class="leise klein fz-link-url" title="${esc(fzLink(f))}">${esc(fzLinkKurz(f))}</div><div class="knopfreihe"><button class="knopf klein" data-fzlink="${esc(f.id)}" type="button">Link kopieren</button><button class="knopf klein" data-fzqr="${esc(f.id)}" type="button">QR drucken</button></div>`}</td>
+        <td class="aktionen"><div class="aktionen-box">${admin ? `<button class="knopf klein" data-fzbearb="${esc(f.id)}" type="button">Bearbeiten</button><button class="knopf klein" data-fzweg="${esc(f.id)}" type="button">Entfernen</button>` : ""}</div></td></tr>`; }).join("")}</tbody></table>`;
+}
+function renderFlotte() {
+  const konf = fahrzeugKonflikte(), gesehenListe = konfGesehenListe();
+  const admin = istAdmin() || darfPersonenVerwalten();
+  const typName = FZ_TYPEN;
+  const fp = typeof fpBereit === "function" && fpBereit();
+  const bild = fp ? FP.zusammenfassung(S.fahrzeuge).text : "";
+  const fehlt = typeof fpDa === "function" && fpDa() && FP.stand().geladen && FP.stand().fehlt;
   return `${konf.length ? `<div class="karte warnkarte"><h2>${konf.length} Doppelbelegung${konf.length === 1 ? "" : "en"} in den nächsten 14 Tagen</h2><table class="tabelle konf-tab"><tbody>${konf.map(([a, b]) => `<tr>
       <td class="zeitspalte">${esc(datumDE(a.datum))}</td><td><b>${esc(terminAutoName(a))}</b></td>
       <td>${esc(a.von)}–${esc(a.bis)} ${esc(lehrerName(a.fahrlehrer_id))}</td><td>${esc(b.von)}–${esc(b.bis)} ${esc(lehrerName(b.fahrlehrer_id))}</td>${S.konfGesehen ? `<td class="aktionen"><div class="aktionen-box"><button class="knopf" type="button" data-konfgesehen="${esc(konfSchluessel(a, b))}">Gesehen</button></div></td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
@@ -4958,11 +4979,11 @@ function renderFlotte() {
       <td>${esc(a.von)}–${esc(a.bis)} ${esc(lehrerName(a.fahrlehrer_id))}<br>${esc(b.von)}–${esc(b.bis)} ${esc(lehrerName(b.fahrlehrer_id))}</td>
       <td class="leise">${esc(eintrag.bearbeiter || "Büro")}${eintrag.gesehen_am ? ", " + esc(datumDE(String(eintrag.gesehen_am).slice(0, 10))) : ""}</td>
       <td class="aktionen"><div class="aktionen-box"><button class="knopf" type="button" data-konfwieder="${esc(eintrag.id)}">Wieder anzeigen</button></div></td></tr>`).join("")}</tbody></table></details>` : ""}
-    <div class="karte"><div class="karte-kopf"><h2>Fahrzeuge (${S.fahrzeuge.length})</h2>${admin ? '<button class="knopf haupt" id="fzNeu" type="button">+ Fahrzeug</button>' : ""}</div>
-      ${S.fahrzeuge.length ? `<table class="tabelle"><thead><tr><th>Fahrzeug</th><th>Typ</th>${zuord ? "<th>Fahrlehrer</th>" : ""}<th class="zahlspalte">Termine in 7 Tagen</th><th>Buchungslink</th><th></th></tr></thead><tbody>${S.fahrzeuge.map((f) => `<tr>
-        <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>${zuord ? `<td class="fz-lehrer">${fzLehrerSpalte(f) || '<span class="leise">–</span>'}</td>` : ""}<td class="zahlspalte">${nutzung[f.id] || 0}</td>
-        <td class="fz-link">${!fzLink(f) ? '<span class="leise klein">Nur für Pkw (Schaltung, Automatik)</span>' : (zuord && fzLehrerListe(f).length && !fzLehrerListe(f).some(fzBuchbar)) ? `<div class="fz-link-name"><b>${esc(f.name || f.bezeichnung || "")}</b></div><div class="leise klein">Noch kein Fahrlehrer mit Online-Buchung (ohne App)</div>` : (zuord && !fzLehrerListe(f).length) ? `<div class="fz-link-name"><b>${esc(f.name || f.bezeichnung || "")}</b></div><div class="leise klein fz-ohne-lehrer">Erst Fahrlehrer zuordnen (Bearbeiten), dann gibt es einen Buchungslink</div>` : `<div class="fz-link-name"><b>${esc(fzBeschriftung(f))}</b></div><div class="leise klein fz-link-url" title="${esc(fzLink(f))}">${esc(fzLinkKurz(f))}</div><div class="knopfreihe"><button class="knopf klein" data-fzlink="${esc(f.id)}" type="button">Link kopieren</button><button class="knopf klein" data-fzqr="${esc(f.id)}" type="button">QR drucken</button></div>`}</td>
-        <td class="aktionen"><div class="aktionen-box">${admin ? `<button class="knopf klein" data-fzbearb="${esc(f.id)}" type="button">Bearbeiten</button><button class="knopf klein" data-fzweg="${esc(f.id)}" type="button">Entfernen</button>` : ""}</div></td></tr>`).join("")}</tbody></table>` : `<p class="leer">Noch keine Fahrzeuge eingetragen.</p>`}
+    ${typeof fpLeisteHTML === "function" && S.fahrzeuge.length ? fpLeisteHTML() : ""}
+    <div class="karte"><div class="karte-kopf"><div><h2>Alle Autos (${S.fahrzeuge.length})</h2>${bild ? `<p class="fp-zahl">${esc(bild)}</p>` : ""}</div>${admin ? '<button class="knopf haupt" id="fzNeu" type="button">+ Auto</button>' : ""}</div>
+      ${fehlt ? `<p class="fp-meldung">Fristen, Verlauf und Mängel werden gerade eingerichtet. Die Liste der Autos geht wie bisher.</p>` : ""}
+      ${fp ? `<p class="fp-hinweis fp-legende">Rot: Frist überfällig oder Auto ausgefallen. Gelb: Frist in den nächsten 30 Tagen, offener Mangel oder Werkstatt. Ein Tipp auf den Namen öffnet die Akte.</p>` : ""}
+      <div id="fpTabelle">${fzTabelleHTML()}</div>
       ${(S.fahrzeugeWeg || []).length ? `<details class="fz-weg"><summary>Entfernte Fahrzeuge (${S.fahrzeugeWeg.length})</summary><table class="tabelle"><tbody>${S.fahrzeugeWeg.map((f) => `<tr>
         <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>
         <td class="aktionen"><div class="aktionen-box">${admin ? `<button class="knopf klein" data-fzzurueck="${esc(f.id)}" type="button">Zurückholen</button>` : ""}</div></td></tr>`).join("")}</tbody></table></details>` : ""}
@@ -4979,15 +5000,25 @@ function fzGleicherName(name, ohneId) {
 function fahrzeugDialog(f) {
   const typen = [["schalt", "Pkw Schaltung"], ["automatik", "Pkw Automatik"], ["lkw", "Lkw (C)"], ["transporter", "Transporter (C1)"], ["anhaenger", "Anhänger"]];
   const zuordnen = fzHatZuordnung();
+  // W44: Kennzeichen, Marke/Modell, Stand und Notiz – nur wenn die Datenbank die Spalten schon hat
+  const mehr = fzAlle().some((x) => x && "status" in x) || (typeof fpBereit === "function" && fpBereit());
+  const stand = (f && f.status) || "faehrt";
   const typAlt = f ? (String(f.typ || "").toLowerCase() === "schalter" ? "schalt" : String(f.typ || "").toLowerCase()) : "schalt";
   const dlg = oeffneDialog(f ? "Fahrzeug bearbeiten" : "Fahrzeug anlegen", `<div class="formular">
       <label class="voll">Bezeichnung (z. B. „Golf Schalter“)<input type="text" name="name" required maxlength="60" value="${esc(f ? (f.name || f.bezeichnung || "") : "")}"></label>
       <label>Art<select name="typ">${typen.map(([k, n]) => `<option value="${k}"${k === typAlt ? " selected" : ""}>${n}</option>`).join("")}</select></label>
       <label>Für Klasse<select name="klasse">${["B", "BE", "C1", "C1E", "C", "CE"].map((k) => `<option value="${k}"${f && f.klasse === k ? " selected" : ""}>${k}</option>`).join("")}</select></label>
+      ${mehr ? `<label>Kennzeichen<input type="text" name="kennzeichen" maxlength="15" autocomplete="off" value="${esc(f ? (f.kennzeichen || "") : "")}"></label>
+      <label>Marke und Modell<input type="text" name="marke_modell" maxlength="60" autocomplete="off" placeholder="z. B. VW Golf 8" value="${esc(f ? (f.marke_modell || "") : "")}"></label>
+      <label class="voll">Stand<select name="status">${[["faehrt", "im Einsatz"], ["werkstatt", "in der Werkstatt"], ["ausgefallen", "ausgefallen"], ["verkauft", "verkauft (Verlauf bleibt erhalten)"]].map(([k, n]) => `<option value="${k}"${k === stand ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="voll">Notiz zum Auto<input type="text" name="notiz" maxlength="300" autocomplete="off" placeholder="z. B. Zweitschlüssel liegt im Büro" value="${esc(f ? (f.notiz || "") : "")}"></label>` : ""}
       ${zuordnen ? `<fieldset class="voll fz-zuordnung"><legend>Wer fährt das Auto?</legend>${S.lehrer.filter((l) => l.aktiv !== false).map((l) => `<label class="wahl"><input type="checkbox" name="fahrlehrer" value="${esc(l.id)}"${f && Array.isArray(f.fahrlehrer_ids) && f.fahrlehrer_ids.includes(l.id) ? " checked" : ""}> ${esc(l.name || l.email)}</label>`).join("")}<p class="leise klein">Schüler, die den Link dieses Autos öffnen, buchen bei diesen Fahrlehrern.</p></fieldset>` : ""}</div>
       <p class="leise klein">Anhänger: die Klasse wählen, für die er gebraucht wird (BE, C1E oder CE).${f ? " Bei einer Umbenennung wirst du gefragt, ob künftige Termine mitgehen." : ""}</p>`, async (form) => {
     const name = form.name.value.trim();
     if (!name) { toast("Bitte eine Bezeichnung eintragen.", true); return false; }
+    // W44: Zusatzfelder; das Getriebe folgt der Art (Pkw Schaltung/Automatik), andere Arten haben keins
+    const zusatz = mehr ? { kennzeichen: form.kennzeichen.value.trim().toUpperCase() || null, marke_modell: form.marke_modell.value.trim() || null, status: form.status.value, notiz: form.notiz.value.trim() || null,
+      getriebe: form.typ.value === "schalt" ? "schalter" : form.typ.value === "automatik" ? "automatik" : null } : {};
     const gleich = fzGleicherName(name, f && f.id);
     if (gleich && !(await bestaetige("Name gibt es schon", `Ein Fahrzeug „${gleich.name || gleich.bezeichnung}“ ist schon in der Liste. Trotzdem ${f ? "so benennen" : "neu anlegen"}?`, f ? "Ja, so benennen" : "Ja, anlegen"))) return false;
     if (f) {
@@ -5006,7 +5037,7 @@ function fahrzeugDialog(f) {
         if (w === null) return false;
         umbenennen = w === "ja";
       }
-      const werte = { name, typ: form.typ.value, klasse: form.klasse.value };
+      const werte = Object.assign({ name, typ: form.typ.value, klasse: form.klasse.value }, zusatz);
       if (zuordnen) werte.fahrlehrer_ids = [...form.querySelectorAll("input[name=fahrlehrer]:checked")].map((x) => x.value);
       const res = await supa.from("fahrschule_fahrzeuge").update(werte).eq("id", f.id).select("*");
       if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
@@ -5021,9 +5052,9 @@ function fahrzeugDialog(f) {
         if (r.error) toast("Fahrzeug geändert, die Termine aber nicht: " + dbFehlerText(r.error), true);
         else { const ids = new Set((r.data || []).map((x) => x.id)); const neu = new Map((r.data || []).map((x) => [x.id, x])); S.termine.forEach((t) => { if (ids.has(t.id)) { t.fahrzeug = name; if ("fahrzeug_id" in neu.get(t.id)) t.fahrzeug_id = neu.get(t.id).fahrzeug_id; } }); /* die Datenbank verbindet dabei mit dem Auto */ hinweis = `Fahrzeug geändert, ${ids.size} künftige Termine umbenannt`; }
       }
-      toast(hinweis); zeichne(); return true;
+      toast(hinweis); zeichne(); if (typeof FP !== "undefined") FP.akteZeichnen(); return true;
     }
-    const neuWerte = { fahrschule_id: S.fsId, name, typ: form.typ.value, klasse: form.klasse.value, aktiv: true };
+    const neuWerte = Object.assign({ fahrschule_id: S.fsId, name, typ: form.typ.value, klasse: form.klasse.value, aktiv: true }, zusatz);
     if (zuordnen) neuWerte.fahrlehrer_ids = [...form.querySelectorAll("input[name=fahrlehrer]:checked")].map((x) => x.value);
     const res = await supa.from("fahrschule_fahrzeuge").insert(neuWerte).select("*");
     if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
@@ -5057,7 +5088,8 @@ async function konfGesehenLoeschen(id, text) {
   if (text) toast(text);
 }
 let konfBusy = false;
-function bindeFlotte(ziel) {
+function bindeFlotte(ziel, nurTabelle) {
+  if (!nurTabelle && typeof fpLeisteBinden === "function") fpLeisteBinden(ziel); // W44: Suche und Filter
   // Sperre: Doppeltipp darf keine zweite Zeile erwischen (die nächste rückt sonst unter den Finger)
   const konfSperre = async (fn) => {
     if (konfBusy) return;
@@ -5428,6 +5460,7 @@ async function ladeDaten() {
     const gekappt = gekapptHinweis({ notizen, aufgaben, zahlungsMails, konfGesehen: konfGes, erinnerungsMails }); // W33: sichtbar statt still abgeschnitten
     if (gekappt) setStatus("warn", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · nicht alles geladen"), $("status").classList.add("gekappt"); // W36 (E3): sichtbar, nicht nur im Tooltip
     $("status").title = "Daten von " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Wird alle 2 Minuten neu geladen." + (gekappt ? " " + gekappt : "");
+    if (typeof fpLaden === "function") await fpLaden(); // W44: Fristen, Verlauf, Mängel der Autos (Zusatz, Fehler bleiben still)
     zeichne();
     if (typeof bkPruefeSpalten === "function") bkPruefeSpalten(); // Werkstatt 13: alte Datenbank ohne Vorlagen erkennen
     pruefeSitzungNoch(); // alle 2 Minuten mit: PIN zurückgesetzt oder Person ausgetreten → neu anmelden

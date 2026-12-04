@@ -118,11 +118,26 @@ function bauDaten(heute) {
       theorie_teilnahme: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"].map((l, i) => ({ id: "tt-" + i, fahrschule_id: FS, schueler_id: "s1", lektion: l, datum: addTage(heute, -40 + i), bearbeiter: "Anton Muster", entfernt_am: null }))
         .concat([{ id: "tt-a", fahrschule_id: FS, schueler_id: "s2", lektion: "7", datum: addTage(heute, -3), bearbeiter: "Anton Muster", entfernt_am: null }, { id: "tt-b", fahrschule_id: FS, schueler_id: "s2", lektion: "8", datum: addTage(heute, -3), bearbeiter: "Anton Muster", entfernt_am: null }]),
       fahrschule_fahrzeuge: [
-        { id: "fz-1", fahrschule_id: FS, name: "Golf Schalter 1", typ: "schalt", aktiv: true, erstellt_am: "2026-01-01" },
-        { id: "fz-2", fahrschule_id: FS, name: "Golf Schalter 2", typ: "schalt", aktiv: true, erstellt_am: "2026-01-02" },
-        { id: "fz-3", fahrschule_id: FS, name: "Golf Automatik 1", typ: "automatik", aktiv: true, erstellt_am: "2026-01-03" },
-        { id: "fz-4", fahrschule_id: FS, name: "Golf Automatik 2", typ: "automatik", aktiv: true, erstellt_am: "2026-01-04" },
+        // W44 Fuhrpark: Kennzeichen, Stand und Km sind erfunden
+        { id: "fz-1", fahrschule_id: FS, name: "Golf Schalter 1", typ: "schalt", aktiv: true, erstellt_am: "2026-01-01", kennzeichen: "XX-KO 101", marke_modell: "VW Golf 8", getriebe: "schalter", status: "faehrt", km_stand: 48210, km_stand_am: addTage(heute, -2), notiz: "Zweitschlüssel liegt im Büro." },
+        { id: "fz-2", fahrschule_id: FS, name: "Golf Schalter 2", typ: "schalt", aktiv: true, erstellt_am: "2026-01-02", kennzeichen: "XX-KO 102", marke_modell: "VW Golf 8", getriebe: "schalter", status: "faehrt", km_stand: null, km_stand_am: null, notiz: null },
+        { id: "fz-3", fahrschule_id: FS, name: "Golf Automatik 1", typ: "automatik", aktiv: true, erstellt_am: "2026-01-03", kennzeichen: "XX-KO 203", marke_modell: "VW Golf 8", getriebe: "automatik", status: "werkstatt", km_stand: 31500, km_stand_am: addTage(heute, -20), notiz: null },
+        { id: "fz-4", fahrschule_id: FS, name: "Golf Automatik 2", typ: "automatik", aktiv: true, erstellt_am: "2026-01-04", kennzeichen: null, marke_modell: null, getriebe: "automatik", status: "faehrt", km_stand: null, km_stand_am: null, notiz: null },
       ],
+      fahrzeug_fristen: [
+        { id: "ff-1", fahrschule_id: FS, fahrzeug_id: "fz-1", art: "hu", titel: "Hauptuntersuchung (HU)", faellig_am: addTage(heute, -4), intervall_monate: 24, erinnern_tage: [30, 7], verantwortlich: null, erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: null, erstellt_am: "2026-01-10T09:00:00Z", erstellt_von: "ad-1", erstellt_von_name: "Leitung Muster", aktualisiert_am: "2026-01-10T09:00:00Z", geloescht_am: null, geloescht_von: null },
+        { id: "ff-2", fahrschule_id: FS, fahrzeug_id: "fz-1", art: "uvv", titel: "Unfallverhütung (UVV)", faellig_am: addTage(heute, 12), intervall_monate: 12, erinnern_tage: [30, 7], verantwortlich: null, erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: null, erstellt_am: "2026-01-10T09:01:00Z", erstellt_von: "ad-1", erstellt_von_name: "Leitung Muster", aktualisiert_am: "2026-01-10T09:01:00Z", geloescht_am: null, geloescht_von: null },
+        { id: "ff-3", fahrschule_id: FS, fahrzeug_id: "fz-1", art: "reifen", titel: "Reifen wechseln", faellig_am: addTage(heute, 120), intervall_monate: null, erinnern_tage: [30, 7], verantwortlich: "fl-1", erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: null, erstellt_am: "2026-01-10T09:02:00Z", erstellt_von: "fl-1", erstellt_von_name: "Anton Muster", aktualisiert_am: "2026-01-10T09:02:00Z", geloescht_am: null, geloescht_von: null },
+        { id: "ff-4", fahrschule_id: FS, fahrzeug_id: "fz-2", art: "inspektion", titel: "Inspektion", faellig_am: addTage(heute, 200), intervall_monate: 12, erinnern_tage: [30, 7], verantwortlich: null, erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: null, erstellt_am: "2026-01-10T09:03:00Z", erstellt_von: "ad-1", erstellt_von_name: "Leitung Muster", aktualisiert_am: "2026-01-10T09:03:00Z", geloescht_am: null, geloescht_von: null },
+        { id: "ff-5", fahrschule_id: FS, fahrzeug_id: "fz-1", art: "fuehrerscheinkontrolle", titel: "Führerscheinkontrolle", faellig_am: addTage(heute, 60), intervall_monate: 6, erinnern_tage: [30, 7], verantwortlich: null, erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: null, erstellt_am: "2026-01-10T09:04:00Z", erstellt_von: "ad-1", erstellt_von_name: "Leitung Muster", aktualisiert_am: "2026-01-10T09:04:00Z", geloescht_am: null, geloescht_von: null },
+      ],
+      fahrzeug_eintraege: [
+        { id: "fe-1", fahrschule_id: FS, fahrzeug_id: "fz-1", art: "mangel", datum: addTage(heute, -2), km: null, text: "Wischerblatt hinten schmiert", kosten: null, mangel_status: "offen", verfasser: "fl-1", verfasser_name: "Anton Muster", erstellt_am: "2026-01-11T08:00:00Z", aktualisiert_am: "2026-01-11T08:00:00Z", geloescht_am: null, geloescht_von: null },
+        { id: "fe-2", fahrschule_id: FS, fahrzeug_id: "fz-1", art: "reparatur", datum: addTage(heute, -14), km: 47900, text: "Bremsen vorn erneuert", kosten: 412.5, mangel_status: null, verfasser: "ad-1", verfasser_name: "Leitung Muster", erstellt_am: "2026-01-11T08:01:00Z", aktualisiert_am: "2026-01-11T08:01:00Z", geloescht_am: null, geloescht_von: null },
+        { id: "fe-3", fahrschule_id: FS, fahrzeug_id: "fz-1", art: "km", datum: addTage(heute, -2), km: 48210, text: null, kosten: null, mangel_status: null, verfasser: "fl-1", verfasser_name: "Anton Muster", erstellt_am: "2026-01-11T08:02:00Z", aktualisiert_am: "2026-01-11T08:02:00Z", geloescht_am: null, geloescht_von: null },
+        { id: "fe-4", fahrschule_id: FS, fahrzeug_id: "fz-3", art: "schaden", datum: addTage(heute, -20), km: 31500, text: "Kratzer an der Stoßstange hinten", kosten: null, mangel_status: null, verfasser: "ad-1", verfasser_name: "Leitung Muster", erstellt_am: "2026-01-11T08:03:00Z", aktualisiert_am: "2026-01-11T08:03:00Z", geloescht_am: null, geloescht_von: null },
+      ],
+      fahrzeug_eintrag_verursacher: [{ eintrag_id: "fe-4", fahrschule_id: FS, verursacher: "beim Einparken in der Fahrstunde", bearbeiter: "Leitung Muster", aktualisiert_am: "2026-01-11T08:03:00Z" }],
       // Werkstatt 13: mit Klasse und Posten (Paket-Baukasten). Ohne „posten“ gilt die Datenbank als alt (Reiter „Pakete“ verborgen).
       fahrschule_pakete: [
         { id: "p-1", fahrschule_id: FS, name: "Boost-Paket 1", reihenfolge: 1, aktiv: true, klasse: "B", posten: [{ art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent_fest: null }, { art: "fahrstunde", bezeichnung: "Übungsstunden", anzahl: 20, preis_cent_fest: null }], aktualisiert_am: null, bearbeiter: null },
@@ -714,6 +729,112 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     if (p.status === "geplant" && r.fahrlehrer_id && r.fahrlehrer_id !== alt.fahrlehrer_id) p.fahrlehrer_id = r.fahrlehrer_id;
     else r.fahrlehrer_id = alt.fahrlehrer_id;
   }
+  /* W44 Fuhrpark: Regeln und Auslöser wie in der Datenbank (Migration 20261210_w44_02): wer liest und schreibt was, Stempel vom Server,
+     „erledigt → nächste Frist“, Km-Stand am Auto, Ausfall. Ergebnis null = diese Tabelle gehört nicht zum Fuhrpark. */
+  const FP_TABELLEN = ["fahrzeug_fristen", "fahrzeug_eintraege", "fahrzeug_eintrag_verursacher"];
+  function fpWer() {
+    const p = meinProfil() || {}, si = meineSitzung(), person = si && personen().find((x) => x.id === si.person);
+    return { uid: p.id || null, fs: p.fahrschule_id || null, rolle: p.rolle, buero: p.rolle === "buero", alles: p.rolle === "super_admin" || (darfVerwalten() && ["fahrschule_admin", "buero"].includes(p.rolle)), name: person ? person.name : (p.name || null) };
+  }
+  const fpAuto = (id) => tabelle("fahrschule_fahrzeuge").find((x) => x.id === id) || null;
+  const fpPlusMonate = (iso, n) => { const d = new Date(iso + "T00:00:00Z"), tag = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(tag, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return d.toISOString().slice(0, 10); };
+  function fpLesbar(name, r, w) {
+    const fs = r.fahrschule_id, a = name === "fahrzeug_eintrag_verursacher" ? null : fpAuto(r.fahrzeug_id);
+    if (w.rolle === "super_admin") return true;
+    if (!w.fs || fs !== w.fs || ["entfernt", ""].includes(w.rolle || "")) return false;
+    if (w.alles || w.buero) return true;
+    if (name === "fahrzeug_eintrag_verursacher") return false;
+    return !!a && (a.fahrlehrer_ids || []).includes(w.uid) && !(name === "fahrzeug_fristen" && r.art === "fuehrerscheinkontrolle");
+  }
+  function fpSchreibbar(name, r, w) { // wie die Regeln zum Anlegen/Ändern
+    if (name === "fahrzeug_eintrag_verursacher") return w.alles && (w.rolle === "super_admin" || r.fahrschule_id === w.fs);
+    const a = fpAuto(r.fahrzeug_id);
+    if (!a) return false;
+    if (w.rolle === "super_admin" || (w.alles && a.fahrschule_id === w.fs)) return true;
+    return a.fahrschule_id === w.fs && (w.buero || (a.fahrlehrer_ids || []).includes(w.uid)) && !(name === "fahrzeug_fristen" && r.art === "fuehrerscheinkontrolle");
+  }
+  const FP_RLS = { data: null, error: { code: "42501", message: 'new row violates row-level security policy' } };
+  function fuhrparkRegel(q) {
+    if (!FP_TABELLEN.includes(q.name)) return null;
+    const name = q.name, t = tabelle(name), w = fpWer(), jetzt = new Date().toISOString(), heuteISO = jetzt.slice(0, 10);
+    const fertig = (daten) => { F.log.push({ tabelle: name, art: q.art, anzahl: daten.length, werte: q.werte || q.daten || null }); return { data: (q.art === "select" || q.nachher) ? kopie(daten) : null, error: null }; };
+    const stempelVerursacher = (r) => { const e = tabelle("fahrzeug_eintraege").find((x) => x.id === r.eintrag_id); if (!e) return "Diesen Eintrag gibt es nicht."; r.fahrschule_id = e.fahrschule_id; r.verursacher = String(r.verursacher || "").trim(); r.bearbeiter = w.name; r.aktualisiert_am = jetzt; return null; };
+    if (q.art === "select") {
+      let daten = t.filter((r) => q.passt(r) && fpLesbar(name, r, w));
+      for (const [k, auf] of q.sort.slice().reverse()) daten = daten.slice().sort((a, b) => { const x = a[k], y = b[k]; if (x == y) return 0; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : 1) * (auf ? 1 : -1); });
+      if (q.grenze != null) daten = daten.slice(q.ab || 0, (q.ab || 0) + q.grenze);
+      return fertig(daten);
+    }
+    if (q.art === "delete") {
+      const weg = t.filter((r) => q.passt(r) && fpLesbar(name, r, w) && w.alles && (name === "fahrzeug_eintrag_verursacher" || r.geloescht_am));
+      F.tabellen[name] = t.filter((r) => !weg.includes(r));
+      if (name === "fahrzeug_eintraege") F.tabellen.fahrzeug_eintrag_verursacher = tabelle("fahrzeug_eintrag_verursacher").filter((v) => !weg.some((e) => e.id === v.eintrag_id));
+      return fertig(weg);
+    }
+    if (name === "fahrzeug_eintrag_verursacher") {
+      const zeilen = q.art === "update" ? t.filter((r) => q.passt(r) && fpLesbar(name, r, w)) : q.daten.map(kopie);
+      const aus = [];
+      for (const z of zeilen) {
+        const neu = q.art === "update" ? Object.assign(z, kopie(q.werte)) : z;
+        const f = stempelVerursacher(neu); if (f) return { data: null, error: { message: f } };
+        if (!fpSchreibbar(name, neu, w)) return FP_RLS;
+        if (q.art !== "update") { const alt = t.find((x) => x.eintrag_id === neu.eintrag_id); if (alt) { if (q.art === "insert") return { data: null, error: { message: "duplicate key value" } }; Object.assign(alt, neu); aus.push(alt); } else { t.push(neu); aus.push(neu); } } else aus.push(neu);
+      }
+      return fertig(aus);
+    }
+    const istFrist = name === "fahrzeug_fristen";
+    if (q.art === "insert") {
+      const neu = [];
+      for (const roh of q.daten) {
+        const r = kopie(roh), a = fpAuto(r.fahrzeug_id);
+        if (!a) return { data: null, error: { message: "Dieses Auto gibt es nicht." } };
+        r.fahrschule_id = a.fahrschule_id;
+        if (!fpSchreibbar(name, r, w)) return FP_RLS;
+        Object.assign(r, { id: "fake-" + Math.random().toString(36).slice(2, 10), erstellt_am: jetzt, aktualisiert_am: jetzt, geloescht_am: null, geloescht_von: null });
+        if (istFrist) {
+          if (!String(r.titel || "").trim() || !r.faellig_am) return { data: null, error: { message: "null value violates not-null constraint" } };
+          Object.assign(r, { titel: String(r.titel).trim(), erstellt_von: w.uid, erstellt_von_name: w.name, erinnern_tage: [...new Set(r.erinnern_tage || [30, 7])].filter((x) => x >= 0 && x <= 365).sort((x, y) => y - x), vorgaenger_id: null,
+            intervall_monate: r.intervall_monate == null ? null : r.intervall_monate, verantwortlich: r.verantwortlich || null, notiz: r.notiz || null, erledigt_am: r.erledigt_am || null, erledigt_von: r.erledigt_am ? w.uid : null, erledigt_von_name: r.erledigt_am ? w.name : null });
+        } else {
+          r.text = String(r.text || "").trim() || null;
+          if (r.art === "km" ? r.km == null : !r.text) return { data: null, error: { message: 'new row violates check constraint "fahrzeug_eintraege_inhalt"' } };
+          Object.assign(r, { verfasser: w.uid, verfasser_name: w.name, mangel_status: r.art === "mangel" ? (r.mangel_status || "offen") : null, datum: r.datum || heuteISO, km: r.km == null ? null : r.km, kosten: r.kosten == null ? null : r.kosten });
+          if (r.km != null && (!a.km_stand_am || r.datum >= a.km_stand_am)) { a.km_stand = r.km; a.km_stand_am = r.datum; }
+          if (r.art === "ausfall" && ["faehrt", "werkstatt", undefined].includes(a.status)) a.status = "ausgefallen";
+        }
+        t.push(r); neu.push(r);
+      }
+      return fertig(neu);
+    }
+    if (q.art === "update") {
+      const zeilen = t.filter((r) => q.passt(r) && fpLesbar(name, r, w) && fpSchreibbar(name, r, w));
+      for (const r of zeilen) {
+        const alt = kopie(r), n = Object.assign(kopie(r), kopie(q.werte));
+        ["fahrzeug_id", "fahrschule_id", "erstellt_am", "vorgaenger_id", istFrist ? "erstellt_von" : "verfasser", istFrist ? "erstellt_von_name" : "verfasser_name"].forEach((k) => { n[k] = alt[k]; });
+        const eigen = (istFrist ? alt.erstellt_von : alt.verfasser) === w.uid;
+        const fest = istFrist ? ["art", "titel", "faellig_am", "intervall_monate", "erinnern_tage", "verantwortlich", "notiz", "geloescht_am"] : ["art", "datum", "km", "text", "kosten", "geloescht_am"];
+        if (!w.alles && !eigen && fest.some((k) => JSON.stringify(n[k] == null ? null : n[k]) !== JSON.stringify(alt[k] == null ? null : alt[k])))
+          return { data: null, error: { message: istFrist ? "Diese Frist hat jemand anderes angelegt. Du kannst sie erledigen, aber nicht ändern oder löschen." : "Diesen Eintrag hat jemand anderes geschrieben. Du kannst ihn nicht ändern oder löschen." } };
+        if (!!n.geloescht_am !== !!alt.geloescht_am) { n.geloescht_am = n.geloescht_am ? jetzt : null; n.geloescht_von = n.geloescht_am ? w.uid : null; }
+        n.aktualisiert_am = jetzt;
+        if (istFrist) {
+          if ((n.erledigt_am || null) !== (alt.erledigt_am || null)) { n.erledigt_von = n.erledigt_am ? w.uid : null; n.erledigt_von_name = n.erledigt_am ? w.name : null; }
+          Object.assign(r, n);
+          if (r.erledigt_am && !alt.erledigt_am && r.intervall_monate && !r.geloescht_am && !t.some((x) => x.vorgaenger_id === r.id && !x.geloescht_am))
+            t.push({ id: "fake-" + Math.random().toString(36).slice(2, 10), fahrschule_id: r.fahrschule_id, fahrzeug_id: r.fahrzeug_id, art: r.art, titel: r.titel, faellig_am: fpPlusMonate(r.erledigt_am, r.intervall_monate), intervall_monate: r.intervall_monate, erinnern_tage: r.erinnern_tage, verantwortlich: r.verantwortlich,
+              erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: r.id, erstellt_am: jetzt, erstellt_von: null, erstellt_von_name: "von selbst (Folge-Frist)", aktualisiert_am: jetzt, geloescht_am: null, geloescht_von: null });
+          if (!r.erledigt_am && alt.erledigt_am) t.forEach((x) => { if (x.vorgaenger_id === r.id && !x.geloescht_am && !x.erledigt_am && x.aktualisiert_am === x.erstellt_am && !x.erstellt_von) x.geloescht_am = jetzt; });
+        } else {
+          n.mangel_status = n.art === "mangel" ? (n.mangel_status || "offen") : null;
+          Object.assign(r, n);
+          const a = fpAuto(r.fahrzeug_id);
+          if (a && r.km != null && !r.geloescht_am && (r.km !== alt.km || r.datum !== alt.datum) && (!a.km_stand_am || r.datum >= a.km_stand_am)) { a.km_stand = r.km; a.km_stand_am = r.datum; }
+        }
+      }
+      return fertig(zeilen);
+    }
+    return null;
+  }
   class Abfrage {
     constructor(name) { this.name = name; this.filter = []; this.art = "select"; this.einzeln = null; this.sort = []; this.grenze = null; this.nachher = false; }
     select() { if (this.art !== "select") this.nachher = true; return this; }
@@ -739,6 +860,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     ausfuehren() {
       const t = tabelle(this.name);
       if (F.fehler && F.fehler[this.name]) return { data: null, error: { message: F.fehler[this.name] } };
+      { const fp = fuhrparkRegel(this); if (fp) return fp; } // W44
       let daten;
       if (this.art === "insert") {
         daten = this.daten.map((r) => Object.assign({ id: r.id || ("fake-" + Math.random().toString(36).slice(2, 10)), erstellt_am: new Date().toISOString() }, kopie(r)));
