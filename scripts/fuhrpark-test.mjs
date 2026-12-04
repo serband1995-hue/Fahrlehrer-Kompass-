@@ -494,17 +494,25 @@ const HANDY = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch:
   const ctx = await browser.newContext(HANDY); const page = await ctx.newPage(); const jsFehler = [];
   page.on("pageerror", (e) => jsFehler.push(String(e)));
   await starteApp(page);
-  // A0 (Entscheidung HS10): Die App schickt die feste Verbindung zum Auto selbst mit; der Prüfwert des Abgleichs bleibt gleich
-  gleich(await page.evaluate(() => {
-    const l = { id: "t-auto", sid: null, date: "2027-01-05", von: "10:00", bis: "11:30", art: "fahrstunde", status: "geplant", fahrzeug: "golf  schalter 1" };
+  // A0 (Entscheidung HS10 + Fable-Richter): Die App schickt die feste Verbindung zum Auto selbst mit – aber nie als null (das löste
+  // eine bestehende Verbindung). Kennt sie das Auto nicht eindeutig, fehlt die Spalte ganz. Der Prüfwert des Abgleichs bleibt gleich.
+  gleich(await page.evaluate(async () => {
+    const morgen = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
+    const l = { id: "t-auto", sid: null, date: morgen, von: "10:00", bis: "11:30", art: "fahrstunde", status: "geplant", fahrzeug: "golf  schalter 1" };
+    const hat = (z) => ("fahrzeug_id" in z ? z.fahrzeug_id : "fehlt");
     const merk = _w34.fz; _w34.fz = null;
-    const ohne = _terminZeileMitAuto(l).fahrzeug_id, w1 = _abglWertVon("termine", l);
+    const ohne = hat(_terminZeileMitAuto(l)), w1 = _abglWertVon("termine", l);
     _w34.fz = [{ id: "fz-1", name: "Golf Schalter 1" }, { id: "d1", name: "Doppelt" }, { id: "d2", name: "doppelt" }];
-    const mit = _terminZeileMitAuto(l).fahrzeug_id, w2 = _abglWertVon("termine", l);
-    const doppelt = _terminZeileMitAuto(Object.assign({}, l, { fahrzeug: "Doppelt" })).fahrzeug_id, frei = _terminZeileMitAuto(Object.assign({}, l, { fahrzeug: "Leihwagen" })).fahrzeug_id, leer = _terminZeileMitAuto(Object.assign({}, l, { fahrzeug: "" }));
-    _w34.fz = merk;
-    return [ohne, mit, w1 === w2, doppelt, frei, leer.fahrzeug_id, leer.fahrzeug, "fahrzeug_id" in _terminZeile(l)];
-  }), [null, "fz-1", true, null, null, null, null, false], "A0 App schreibt fahrzeug_id: eindeutiger Name → id; Liste fehlt/Name doppelt/freier Text → leer (Datenbank verbindet); Prüfwert unverändert");
+    const mit = hat(_terminZeileMitAuto(l)), w2 = _abglWertVon("termine", l);
+    const mk = (x) => hat(_terminZeileMitAuto(Object.assign({}, l, x)));
+    const aus = [ohne, mit, w1 === w2, mk({ fahrzeug: "Doppelt" }), mk({ fahrzeug: "Leihwagen" }), mk({ fahrzeug: "" }), mk({ date: "2020-01-05" }), "fahrzeug_id" in _terminZeile(l)];
+    // Sammel-Schreiben: Zeilen mit und ohne die Spalte gehen getrennt hoch (sonst füllte der Sammel-Upsert die Spalte mit null)
+    const echt = getSupa, bloecke = [];
+    window.getSupa = () => ({ from: () => ({ upsert: async (block) => { bloecke.push(block.map((r) => Object.keys(r).sort().join(","))); return { error: null }; } }) });
+    let ok; try { ok = await _upsertRobust("kalender_termine", [_terminZeileMitAuto(l), _terminZeileMitAuto(Object.assign({}, l, { id: "t2", fahrzeug: "Leihwagen" })), _terminZeileMitAuto(Object.assign({}, l, { id: "t3" }))], "id"); } finally { window.getSupa = echt; _w34.fz = merk; }
+    aus.push(bloecke.length, bloecke.every((b) => new Set(b).size === 1), ok.slice().sort().join());
+    return aus;
+  }), ["fehlt", "fz-1", true, "fehlt", "fehlt", "fehlt", "fehlt", false, 2, true, "t-auto,t2,t3"], "A0 App schreibt fahrzeug_id nur, wenn sie das Auto sicher kennt (sonst fehlt die Spalte, nie null); getrennte Schreibblöcke; Prüfwert unverändert");
   // A1 Menü › Autos mit Zahl
   await page.evaluate(() => FPA.zahlLaden(true)); await page.waitForTimeout(500);
   await page.evaluate(() => openDrawer()); await page.waitForTimeout(350);

@@ -5058,11 +5058,19 @@ function _terminZeile(l) {
 // W44 (Phase 1, Entscheidung HS10 04.12.2026): Die App schickt die feste Verbindung zum Auto (fahrzeug_id) selbst mit. Sie steht
 // bewusst NICHT in _terminZeile: der Prüfwert des Abgleichs (_abglWertVon) bliebe sonst nicht gleich, sobald die Autoliste lädt,
 // und alle Termine gingen noch einmal hoch. Kennt die App das Auto nicht eindeutig (Liste noch nicht da, Name doppelt, freier
-// Text), schickt sie null: dann verbindet die Datenbank wie bisher über den Namen (Auslöser trg_termin_d_fahrzeug).
+// Text, Termin in der Vergangenheit), schickt sie die Spalte GAR NICHT mit – nie null: Ein mitgeschicktes null wertet die Datenbank als
+// „Verbindung bewusst gelöst“ und nähme die Wahl des Büros zurück (Fable-Richter 04.12.2026, in PGlite nachgestellt). Ohne die Spalte
+// verbindet die Datenbank wie bisher über den Namen (Auslöser trg_termin_d_fahrzeug) und lässt eine bestehende Verbindung stehen.
+// Nur für Termine ab heute: bei alten Terminen könnte ein neues Auto inzwischen so heißen wie ein verkauftes.
 function _terminAutoId(name, autos) {
   try { const f = name && Array.isArray(autos) && window.KR && KR.autoAusName ? KR.autoAusName(name, autos) : null; return f ? f.id : null; } catch (e) { return null; }
 }
-function _terminZeileMitAuto(l) { const z = _terminZeile(l); z.fahrzeug_id = _terminAutoId(z.fahrzeug, typeof _w34 !== "undefined" ? _w34.fz : null); return z; }
+function _terminZeileMitAuto(l) {
+  const z = _terminZeile(l);
+  const id = z.datum && z.datum >= todayISO() ? _terminAutoId(z.fahrzeug, typeof _w34 !== "undefined" ? _w34.fz : null) : null;
+  if (id) z.fahrzeug_id = id;
+  return z;
+}
 function _pruefungZeile(ex) {
   const { id, sid, date, result, pruefer, attempt, _syncedAt, ...rest } = ex;
   return { id: ex.id, fahrschule_id: _authProfile.fahrschule_id, fahrlehrer_id: _authUser.id,
@@ -5187,8 +5195,12 @@ async function _schuelerNameTelVomServer(ids) {
 async function _upsertRobust(tabelle, rows, konflikt) {
   const supa = getSupa(); const ok = []; const abgelehnt = []; // W23: abgelehnte Zeilen bleiben im Sync-Fenster markiert
   const kanal = window.SYNC ? SYNC.kanalVon(tabelle) : null;
-  for (let i = 0; i < rows.length; i += 200) {
-    const block = rows.slice(i, i + 200);
+  // W44: Zeilen mit gleichen Spalten zusammen schicken. Ein Sammel-Upsert füllt sonst jede Spalte, die nur manche Zeilen haben
+  // (fahrzeug_id), bei den anderen mit null – und null löst dort die Verbindung zum Auto.
+  const gruppen = new Map();
+  rows.forEach(r => { const k = Object.keys(r).sort().join(","); if (!gruppen.has(k)) gruppen.set(k, []); gruppen.get(k).push(r); });
+  for (const liste of gruppen.values()) for (let i = 0; i < liste.length; i += 200) {
+    const block = liste.slice(i, i + 200);
     const { error } = await supa.from(tabelle).upsert(block, { onConflict: konflikt });
     if (!error) { block.forEach(r => ok.push(r[konflikt])); continue; }
     const rechteFehler = error.code === "42501" || error.code === "P0001" || /row-level security|Nur Fahrschule-Admin/i.test(error.message || "");
@@ -8468,7 +8480,7 @@ async function fsTerminAnlegen(fahrschuleId){
   const {data:sessionData}=await supa.auth.getSession();
   const {error}=await supa.from("kalender_termine").insert({
     id:uid(), fahrschule_id:fahrschuleId, fahrlehrer_id:fahrlehrerId, datum, von, bis,
-    fahrzeug:fahrzeug||null, fahrzeug_id:_terminAutoId(fahrzeug,_fsAgg&&_fsAgg.fahrzeuge), status:"geplant", erstellt_von:_uidAus(sessionData), aktualisiert_am:new Date().toISOString()
+    fahrzeug:fahrzeug||null, ...(_terminAutoId(fahrzeug,_fsAgg&&_fsAgg.fahrzeuge)?{fahrzeug_id:_terminAutoId(fahrzeug,_fsAgg&&_fsAgg.fahrzeuge)}:{}), status:"geplant", erstellt_von:_uidAus(sessionData), aktualisiert_am:new Date().toISOString()
   });
   if(error){toast("Fehler: "+error.message);return;}
   toast("Termin angelegt ✓");

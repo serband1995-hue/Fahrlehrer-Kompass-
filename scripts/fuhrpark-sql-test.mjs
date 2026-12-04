@@ -108,7 +108,7 @@ await db.exec("reset role");
 ok("Fahrlehrer erledigt die Frist des Büros", 1, await als(PA, () => n(`update public.fahrzeug_fristen set erledigt_am = '2026-12-18' where id = '${f1.id}'`)));
 let z = await q(`select titel, faellig_am::text, intervall_monate, erledigt_am::text, erledigt_von, erledigt_von_name, vorgaenger_id, erstellt_von, erstellt_von_name from public.fahrzeug_fristen where fahrzeug_id = '${Q2}' and art = 'hu' order by faellig_am`);
 ok("erledigt: wer und Name vom Server", { erledigt_am: "2026-12-18", erledigt_von: PA, erledigt_von_name: "Patrick Muster" }, (({ erledigt_am, erledigt_von, erledigt_von_name }) => ({ erledigt_am, erledigt_von, erledigt_von_name }))(z[0]));
-ok("erledigt mit Abstand: nächste Frist ab dem Erledigt-Datum, gleicher Abstand, verbunden", { titel: "HU", faellig_am: "2028-12-18", intervall_monate: 24, erledigt_am: null, vorgaenger_id: f1.id, erstellt_von: null, erstellt_von_name: "von selbst (Folge-Frist)" },
+ok("erledigt mit Abstand: nächste Frist ab dem Erledigt-Datum, gleicher Abstand, verbunden", { titel: "HU", faellig_am: "2028-12-18", intervall_monate: 24, erledigt_am: null, vorgaenger_id: f1.id, erstellt_von: BU, erstellt_von_name: "von selbst (Folge-Frist)" },
   (({ titel, faellig_am, intervall_monate, erledigt_am, vorgaenger_id, erstellt_von, erstellt_von_name }) => ({ titel, faellig_am, intervall_monate, erledigt_am, vorgaenger_id, erstellt_von, erstellt_von_name }))(z[1]));
 ok("genau zwei HU-Zeilen (keine Kette)", 2, z.length);
 await als(PA, () => n(`update public.fahrzeug_fristen set notiz = null where id = '${f1.id}' and false`));
@@ -241,6 +241,15 @@ ok("Spur nennt die PIN-Person", "Kristina", (await q(`select bearbeiter from pub
   await als(BU, () => n(`update public.fahrzeug_fristen set erledigt_am = '2027-01-11' where id = '${fx.id}'`));
   await als(BU, () => n(`update public.fahrzeug_fristen set geloescht_am = null where vorgaenger_id = '${fx.id}'`));
   ok("Folge-Frist im Papierkorb, Original erneut erledigt, Folge zurückgeholt → genau eine offene Folge", 1, (await q(`select count(*)::int c from public.fahrzeug_fristen where vorgaenger_id = '${fx.id}' and geloescht_am is null and erledigt_am is null`))[0].c);
+
+  // Folge-Frist erbt den Anleger (Fable-Richter): Der Fahrlehrer kann die nächste Frist seiner eigenen Frist ändern und löschen
+  const eigen = await frist(RA, A1, "inspektion", "Inspektion eigen", "2027-07-01", "intervall_monate=12");
+  await als(RA, () => n(`update public.fahrzeug_fristen set erledigt_am = '2027-07-01' where id = '${eigen.id}'`));
+  const folge = (await q(`select id, erstellt_von, erstellt_von_name from public.fahrzeug_fristen where vorgaenger_id = '${eigen.id}'`))[0];
+  ok("Folge-Frist einer Fahrlehrer-Frist gehört dem Fahrlehrer", { erstellt_von: RA, erstellt_von_name: "von selbst (Folge-Frist)" }, { erstellt_von: folge.erstellt_von, erstellt_von_name: folge.erstellt_von_name });
+  ok("… er kann den Abstand der Folge-Frist ändern", "kein Fehler", await fehler(() => als(RA, () => n(`update public.fahrzeug_fristen set intervall_monate = 6, faellig_am = '2028-01-01' where id = '${folge.id}'`))));
+  await als(RA, () => n(`update public.fahrzeug_fristen set erledigt_am = null where id = '${eigen.id}'`));
+  ok("… eine geänderte Folge-Frist bleibt beim „Wieder offen“ stehen (nur unberührte verschwinden)", 1, (await q(`select count(*)::int c from public.fahrzeug_fristen where vorgaenger_id = '${eigen.id}'`))[0].c);
 
   // vorgaenger_id lässt sich beim Anlegen nicht fälschen (sonst bliebe die Folge-Frist des Büros aus)
   const fy = await frist(BU, A1, "reifen", "Reifen Probe", "2027-02-01", "intervall_monate=6");

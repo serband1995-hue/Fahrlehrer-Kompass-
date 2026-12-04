@@ -836,8 +836,8 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
           Object.assign(r, n);
           if (r.erledigt_am && !alt.erledigt_am && r.intervall_monate && !r.geloescht_am && !t.some((x) => x.vorgaenger_id === r.id))
             t.push({ id: "fake-" + Math.random().toString(36).slice(2, 10), fahrschule_id: r.fahrschule_id, fahrzeug_id: r.fahrzeug_id, art: r.art, titel: r.titel, faellig_am: fpPlusMonate(r.erledigt_am, r.intervall_monate), intervall_monate: r.intervall_monate, erinnern_tage: r.erinnern_tage, verantwortlich: r.verantwortlich,
-              erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: r.id, erstellt_am: jetzt, erstellt_von: null, erstellt_von_name: "von selbst (Folge-Frist)", aktualisiert_am: jetzt, geloescht_am: null, geloescht_von: null });
-          if (!r.erledigt_am && alt.erledigt_am) { const weg = t.filter((x) => x.vorgaenger_id === r.id && !x.geloescht_am && !x.erledigt_am && x.aktualisiert_am === x.erstellt_am && !x.erstellt_von); weg.forEach((x) => t.splice(t.indexOf(x), 1)); }
+              erledigt_am: null, erledigt_von: null, erledigt_von_name: null, notiz: null, vorgaenger_id: r.id, erstellt_am: jetzt, erstellt_von: r.erstellt_von || null, erstellt_von_name: "von selbst (Folge-Frist)", aktualisiert_am: jetzt, geloescht_am: null, geloescht_von: null });
+          if (!r.erledigt_am && alt.erledigt_am) { const weg = t.filter((x) => x.vorgaenger_id === r.id && !x.geloescht_am && !x.erledigt_am && x.aktualisiert_am === x.erstellt_am && x.erstellt_von_name === "von selbst (Folge-Frist)"); weg.forEach((x) => t.splice(t.indexOf(x), 1)); }
         } else {
           n.mangel_status = n.art === "mangel" ? (n.mangel_status || "offen") : null;
           Object.assign(r, n);

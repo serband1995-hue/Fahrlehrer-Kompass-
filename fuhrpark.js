@@ -83,7 +83,7 @@
           async () => supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fs).order("erstellt_am"), // auch im Büro: Km-Stand und „ausgefallen“ setzt die Datenbank
           async () => ((wer() && (wer().alles || wer().buero)) ? alle(() => supa.from("fahrzeug_eintrag_verursacher").select("*").eq("fahrschule_id", fs).order("eintrag_id")) : null),
         ].map((f) => f()));
-        if (st !== mein) return false;
+        if (st !== mein || (um.fsId && um.fsId() !== mein.fs)) return false; // abgemeldet oder Fahrschule gewechselt: Antwort verwerfen
         if ((fr && fr.error && fehltTabelle(fr.error)) || (ei && ei.error && fehltTabelle(ei.error))) { mein.fehlt = true; mein.fehler = ""; mein.fristen = []; mein.eintraege = []; if (au && !au.error) autosSetzen(au.data || []); mein.geladen = true; mein.zeit = Date.now(); return true; }
         const kaputt = [fr, ei, au].find((r) => r && r.error);
         if (kaputt) { mein.fehler = "Der Fuhrpark konnte nicht geladen werden: " + um.fehlerText(kaputt.error); return false; }
@@ -158,7 +158,6 @@
     akte: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h6l2 2h8v10H4z"/></svg>',
   };
   // kurzer Name für enge Stellen: „HU“ statt „Hauptuntersuchung (HU)“, solange der Titel der Vorschlag der Art ist
-  const fristKurz = (f) => { const art = K.FRIST_ARTEN[f.art]; return art && K.fristName(f) === art.name ? art.kurz : K.fristName(f); };
   const ampelVon = (a) => K.ampel(a, st.fristen, st.eintraege, heute());
   const ampelHTML = (x) => `<span class="fp-ampel ${x.stufe}">${esc(x.wort)}</span>`;
   const statusHTML = (a) => { const s = K.STATUS[K.status(a)]; return `<span class="fp-marke ${s.farbe}">${esc(s.name)}</span>`; };
@@ -284,7 +283,7 @@
     return {
       stufe: amp.stufe,
       name: `<button type="button" class="fp-auto" data-fp-auto="${esc(a.id)}" aria-label="Akte öffnen: ${esc(K.autoName(a))}"><b>${esc(K.autoName(a))}</b>${a.kennzeichen || unterHTML ? `<span class="fp-unter">${a.kennzeichen ? `<span class="fp-kz">${esc(a.kennzeichen)}</span> ` : ""}${unterHTML || ""}</span>` : ""}${treffer && treffer.length ? `<span class="fp-treffer">Treffer: ${esc(treffer.join(" · "))}</span>` : ""}</button>`,
-      stand: `<div class="fp-stand">${ampelHTML(amp)}<span class="fp-unter">${esc(K.STATUS[K.status(a)].name)}${n ? " · " + esc(fristKurz(n)) + " " + esc(s.wort === "heute fällig" ? "heute" : s.text) : ""}${m ? " · Mängel: " + m : ""}</span></div>`,
+      stand: `<div class="fp-stand">${ampelHTML(amp)}<span class="fp-unter">${esc(K.STATUS[K.status(a)].name)}${n ? " · " + esc(K.fristKurz(n)) + " " + esc(s.wort === "heute fällig" ? "heute" : s.text) : ""}${m ? " · Mängel: " + m : ""}</span></div>`,
     };
   }
   // App: eigene Autos als Karten, darunter die anderen Autos der Fahrschule (nur Name, Stand, Belegung)
@@ -411,7 +410,8 @@
       },
     };
   }
-  const ERINNERN = [["30,7", "30 und 7 Tage vorher"], ["60,30,7", "60, 30 und 7 Tage vorher"], ["14,3", "14 und 3 Tage vorher"], ["7", "7 Tage vorher"], ["", "erst am Tag selbst"]];
+  // Die Ampel wird immer spätestens 30 Tage vorher gelb; wählbar ist nur, ob sie früher gelb werden soll
+  const ERINNERN = [["30,7", "30 Tage vorher (üblich)"], ["60,30,7", "60 Tage vorher"], ["90,30,7", "90 Tage vorher"]];
   function formFrist(a, f) {
     const w = wer(), arten = K.fristArtenFuer(w);
     const art0 = f ? f.art : "eigene", erin = f ? (f.erinnern_tage || []).join(",") : "30,7";
