@@ -1013,6 +1013,125 @@ for (const R of ROLLEN) {
   bServer.close();
 }
 
+// ───────── W44 Fuhrpark: Bereich „Autos“ je Rolle (sehen, anlegen, löschen, fremdes Auto) ─────────
+// 🗣 Serband 03.12.2026: Fahrlehrer hat seine Autos ganz, fremde nur mit Name und Stand; Büro, Leitung und Super-Admin alle.
+// Attrappe mit denselben Regeln wie die Migration (buero-vorfuehrung.js › fuhrparkRegel). Keine Schülerdaten.
+{
+  const { createRequire } = await import("node:module");
+  const { createServer } = await import("node:http");
+  const { starteFuhrparkApp } = await import("./fuhrpark-hilfe.mjs");
+  const { bauDaten } = createRequire(import.meta.url)("../buero-vorfuehrung.js");
+  const fakeText = await readFile(join(ROOT, "buero-vorfuehrung.js"), "utf8");
+  const HEUTE = new Date().toISOString().slice(0, 10);
+  const tab = (page, t) => page.evaluate((x) => JSON.parse(JSON.stringify(window.__FAKE.tabellen[x] || [])), t);
+  // direkt an der Datenbank (ohne Bildschirm): wird ein Eintrag am Auto angenommen?
+  const schreibe = (page, auto) => page.evaluate(async (a) => { const c = getSupa(); const r = await c.from("fahrzeug_eintraege").insert({ fahrzeug_id: a, fahrschule_id: "fs-test-1", art: "notiz", text: "Rollen-Probe " + a }).select("id"); return r.error ? "abgewiesen" : "gespeichert"; }, auto);
+
+  // a) App
+  const APP = [
+    { n: "Fahrlehrer", nutzer: "fl-1", rolle: "fahrlehrer", eigene: ["fz-1"], alles: false },
+    { n: "Fahrlehrer mit faehrt_selbst", nutzer: "fl-1", rolle: "fahrlehrer", profil: { faehrt_selbst: true }, eigene: ["fz-1"], alles: false },
+    { n: "Leitung fährt selbst", nutzer: "ad-1", rolle: "fahrschule_admin", profil: { faehrt_selbst: true }, eigene: ["fz-1", "fz-2", "fz-3", "fz-4"], alles: true },
+    { n: "Super-Admin", nutzer: "sa-1", rolle: "super_admin", eigene: ["fz-1", "fz-2", "fz-3", "fz-4"], alles: true },
+  ];
+  for (const A of APP) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } }); const page = await ctx.newPage();
+    const js = []; page.on("pageerror", (e) => js.push(String(e)));
+    await starteFuhrparkApp(page, { basis, fake: fakeText, bauDaten, heute: HEUTE, nutzer: A.nutzer, rolle: A.rolle, profil: A.profil || {} });
+    await page.evaluate(() => routeAutos()); await page.waitForSelector("#fpSeite"); await warte(page, 800);
+    await pruefe("R44a", `[${A.n}] App › Autos sehen: Karten mit Knöpfen nur für die Autos, die die Rolle bearbeiten darf`, async () => {
+      const karten = await page.evaluate(() => [...document.querySelectorAll("#fpSeite .fp-karte [data-fp-auto].fp-karte-kopf")].map((k) => k.dataset.fpAuto).sort());
+      const andere = await page.locator("#fpSeite .fp-andere li").count(), knopfFremd = await page.locator("#fpSeite .fp-andere button, #fpSeite .fp-andere [data-fp-auto]").count();
+      return (JSON.stringify(karten) === JSON.stringify(A.eigene) && andere === 4 - A.eigene.length && knopfFremd === 0) || `Karten ${karten}, andere ${andere}, Knöpfe an fremden ${knopfFremd}`;
+    });
+    await pruefe("R44b", `[${A.n}] App › Mangel am eigenen Auto anlegen`, async () => {
+      await page.click('#fpSeite .fp-karte [data-fp-tun="mangel"]'); await page.waitForSelector("#sheet.open #fpForm"); await warte(page, 350);
+      await page.fill('#fpForm [name="text"]', "Rollen-Mangel " + A.n); await page.click("#fpFormOk"); await warte(page, 700);
+      const e = (await tab(page, "fahrzeug_eintraege")).find((x) => x.text === "Rollen-Mangel " + A.n);
+      return (e && e.art === "mangel" && e.mangel_status === "offen" && e.verfasser === A.nutzer) || `Eintrag: ${JSON.stringify(e)}`;
+    });
+    await pruefe("R44c", `[${A.n}] App › eigenen Eintrag löschen (Papierkorb) und zurückholen`, async () => {
+      const e = (await tab(page, "fahrzeug_eintraege")).find((x) => x.text === "Rollen-Mangel " + A.n);
+      await page.evaluate(([i]) => routeAutoAkte(i, "verlauf"), [e.fahrzeug_id]); await page.waitForSelector("#fpAkte"); await warte(page, 500);
+      await page.click(`#fpAkte [data-fp-eintrag="${e.id}"]`); await page.waitForSelector("#sheet.open #fpForm"); await warte(page, 350);
+      await page.click("#fpFormWeg"); await warte(page, 700);
+      const weg = !!(await tab(page, "fahrzeug_eintraege")).find((x) => x.id === e.id).geloescht_am;
+      await page.locator("#toast [data-undo], #toast button, #toast .toast-undo-btn").first().click(); await warte(page, 700);
+      const da = !(await tab(page, "fahrzeug_eintraege")).find((x) => x.id === e.id).geloescht_am;
+      return (weg && da) || `gelöscht ${weg}, zurückgeholt ${da}`;
+    });
+    await pruefe("R44d", `[${A.n}] App › Auto eines Kollegen (fz-2): ${A.alles ? "ganze Akte, Eintrag erlaubt, fremder Eintrag löschbar" : "nur Name und Stand, Eintrag abgewiesen"}`, async () => {
+      await page.evaluate(() => routeAutoAkte("fz-2", "ueberblick")); await page.waitForSelector("#fpAkte"); await warte(page, 500);
+      const t = await page.textContent("#fpAkte"), bedien = await page.locator("#fpAkte .fp-reiter, #fpAkte [data-fp-tun], #fpAkte [data-fp-erledigt]").count();
+      const fremdeFristen = await page.evaluate(() => FP.stand().fristen.filter((f) => f.fahrzeug_id === "fz-2").length);
+      const ins = await schreibe(page, "fz-2");
+      if (!A.alles) return (/Dieses Auto fährst du nicht/.test(t) && bedien === 0 && !/XX-KO/.test(t) && fremdeFristen === 0 && ins === "abgewiesen") || `Bedienteile ${bedien}, Fristen ${fremdeFristen}, Schreiben ${ins}`;
+      // Leitung/Super-Admin: Eintrag eines Fahrlehrers (fe-1 an fz-1) ändern und löschen dürfen
+      await page.evaluate(() => routeAutoAkte("fz-1", "verlauf")); await page.waitForSelector("#fpAkte"); await warte(page, 500);
+      const fremdLoeschbar = await page.locator('#fpAkte [data-fp-eintrag="fe-1"]').count();
+      return (bedien > 0 && ins === "gespeichert" && fremdLoeschbar === 1) || `Bedienteile ${bedien}, Schreiben ${ins}, fremder Eintrag änderbar ${fremdLoeschbar}`;
+    });
+    await pruefe("R44e", `[${A.n}] App › Führerscheinkontrolle und Verursacher: ${A.alles ? "sichtbar" : "nicht lesbar"}`, async () => {
+      const r = await page.evaluate(async () => { const c = getSupa(); const f = await c.from("fahrzeug_fristen").select("id,art"), v = await c.from("fahrzeug_eintrag_verursacher").select("eintrag_id"); return [(f.data || []).filter((x) => x.art === "fuehrerscheinkontrolle").length, (v.data || []).length]; });
+      return (A.alles ? r[0] > 0 && r[1] > 0 : r[0] === 0 && r[1] === 0) || `Führerscheinkontrollen ${r[0]}, Verursacher ${r[1]}`;
+    });
+    await pruefe("R44f", `[${A.n}] App › Autos: keine JS-Fehler`, () => js.length === 0 || js);
+    await ctx.close();
+  }
+
+  // b) Büro-Seite
+  const bServer = createServer(async (req, res) => {
+    try { const pfad = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, ""); const datei = await readFile(join(ROOT, pfad === "/" ? "buero.html" : pfad)); res.writeHead(200, { "Content-Type": TYPES[extname(pfad)] || "application/octet-stream" }); res.end(datei); }
+    catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((ok) => bServer.listen(0, "127.0.0.1", ok));
+  const bBasis = `http://127.0.0.1:${bServer.address().port}/`;
+  // verwalten: darf Autos anlegen/ändern und endgültig aufräumen. Büro ohne Verwalten-Recht: liest alles, schreibt Einträge an jedem Auto.
+  const BUERO = [
+    { n: "Büro ohne Verwalten-Recht", id: "bu-1", person: ["Paula Muster", "7352"], verwalten: false },
+    { n: "Büro, PIN-Person mit Verwalten-Recht", id: "bu-1", person: ["Mia Muster", "5917"], verwalten: true },
+    { n: "Leitung", id: "ad-1", verwalten: true }, { n: "Super-Admin", id: "sa-1", verwalten: true },
+  ];
+  for (const B of BUERO) {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } }); const page = await ctx.newPage();
+    const js = []; page.on("pageerror", (e) => js.push(String(e)));
+    await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fakeText }));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
+    await page.addInitScript(([d, ses]) => { window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: ses }; }, [bauDaten(HEUTE), { user: { id: B.id, email: B.id + "@example.org" } }]);
+    await page.goto(bBasis + "buero.html#flotte"); await warte(page, 700);
+    const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1200 }).catch(() => null);
+    if (frage && B.person) { await page.click(`#werListe button:has-text("${B.person[0]}")`); await page.keyboard.type(B.person[1], { delay: 20 }); await warte(page, 600); }
+    await page.evaluate(() => { location.hash = "#flotte"; }); await warte(page, 600);
+    await pruefe("R44g", `[${B.n}] Büro › Autos sehen: alle vier Autos mit Ampel, Akte mit vier Reitern`, async () => {
+      const autos = await page.locator("#fpTabelle [data-fp-auto]").count();
+      await page.click('#fpTabelle [data-fp-auto="fz-2"]'); await page.waitForSelector(".fp-akte[open]"); await warte(page, 400);
+      const reiter = await page.locator(".fp-akte .fp-reiter button").count();
+      return (autos >= 4 && reiter === 4) || `Autos ${autos}, Reiter ${reiter}`;
+    });
+    await pruefe("R44h", `[${B.n}] Büro › Mangel an einem beliebigen Auto anlegen, löschen (Papierkorb), zurückholen`, async () => {
+      await page.click('.fp-akte [data-fp-reiter="maengel"]'); await warte(page, 200);
+      await page.click('.fp-akte [data-fp-tun="mangel"]'); await page.waitForSelector("dialog[open] .fp-form");
+      const f = page.locator("dialog[open].dialog").last();
+      await f.locator('[name="text"]').fill("Büro-Rollen-Mangel"); await f.locator("footer button[value=ok]").click(); await warte(page, 600);
+      const e = (await tab(page, "fahrzeug_eintraege")).find((x) => x.text === "Büro-Rollen-Mangel");
+      if (!e || e.fahrzeug_id !== "fz-2") return `nicht gespeichert: ${JSON.stringify(e)}`;
+      const r = await page.evaluate(async (id) => { const a = await supa.from("fahrzeug_eintraege").update({ geloescht_am: new Date().toISOString() }).eq("id", id).select("id"); const b = await supa.from("fahrzeug_eintraege").update({ geloescht_am: null }).eq("id", id).select("id"); return [!a.error && (a.data || []).length, !b.error && (b.data || []).length]; }, e.id);
+      return (r[0] === 1 && r[1] === 1) || `löschen ${r[0]}, zurückholen ${r[1]}`;
+    });
+    await pruefe("R44i", `[${B.n}] Büro › Führerscheinkontrolle und Verursacher lesbar; fremden Eintrag (fe-1) löschen: ${B.verwalten ? "erlaubt" : "nicht erlaubt"}`, async () => {
+      const r = await page.evaluate(async () => { const f = await supa.from("fahrzeug_fristen").select("id,art"), v = await supa.from("fahrzeug_eintrag_verursacher").select("eintrag_id"); const w = await supa.from("fahrzeug_eintraege").update({ geloescht_am: new Date().toISOString() }).eq("id", "fe-1").select("id"); return [(f.data || []).some((x) => x.art === "fuehrerscheinkontrolle"), (v.data || []).length > 0, !w.error && (w.data || []).length === 1]; });
+      return (r[0] && r[1] && r[2] === B.verwalten) || `Führerscheinkontrolle ${r[0]}, Verursacher ${r[1]}, fremden Eintrag gelöscht ${r[2]}`;
+    });
+    await pruefe("R44j", `[${B.n}] Büro › „Auto anlegen“ und „Bearbeiten“: ${B.verwalten ? "da" : "nicht da"}; keine JS-Fehler`, async () => {
+      const knopf = await page.evaluate(() => [...document.querySelectorAll("#ansicht button, .fp-akte button")].filter((b) => /Auto anlegen|Neues Auto|Bearbeiten/.test(b.textContent) && b.offsetParent !== null).length);
+      return ((B.verwalten ? knopf > 0 : knopf === 0) && js.length === 0) || `Knöpfe ${knopf}, JS ${js}`;
+    });
+    await ctx.close();
+  }
+  bServer.close();
+}
+
+
 await browser.close();
 server.close();
 console.log(`\nRollen-Test: ${okZahl} ok, ${fehlerZahl} Fehler`);

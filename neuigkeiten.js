@@ -4,6 +4,14 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.04.1", datum: "2026-12-04", kurz: "Neu: der Bereich „Autos“ mit Fristen und Mängeln.",
+    punkte: ["Neu im Menü: „Autos“. Dort siehst du deine Autos mit Stand, Kennzeichen und der nächsten Frist.",
+             "Mit einem Tipp trägst du den Km-Stand ein oder meldest einen Mangel. Unter „Mehr“ liegt die ganze Akte: Überblick, Fristen, Verlauf, Mängel.",
+             "Fristen wie HU, UVV, Inspektion oder Reifen erinnern von selbst. Tippst du „Erledigt“, legt sich die nächste Frist allein an. Bei der HU bitte den Abstand beim TÜV prüfen.",
+             "Eine Ampel zeigt, wie es um das Auto steht: Rot heißt Frist überfällig oder Auto ausgefallen, Gelb heißt bald fällig oder offener Mangel.",
+             "Im Büro heißt die Seite „Fahrzeuge“ jetzt „Autos“. Dort gibt es Suche, Filter und die Akte zu jedem Auto. Fällige Fristen stehen auch auf „Heute“.",
+             "Gelöschtes kannst du gleich zurückholen. Ein verkauftes Auto behält seinen Verlauf.",
+             "Autos von Kollegen siehst du nur mit Name und Stand. Für den Bereich brauchst du Internet; ohne Netz sagt die App das klar und es geht nichts verloren."] },
   { version: "2026.12.03.1", datum: "2026-12-03", kurz: "Termine merken sich jetzt fest ihr Auto.",
     punkte: ["Ein Termin merkt sich ab jetzt fest, zu welchem Auto der Fahrschule er gehört. Bisher stand dort nur der Name als Text.",
              "Wird ein Auto im Büro umbenannt, zeigt das Büro bei diesen Terminen von selbst den neuen Namen.",

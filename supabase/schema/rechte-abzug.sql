@@ -440,3 +440,40 @@ CREATE TRIGGER trg_pt_ergebnis_spiegel AFTER INSERT OR UPDATE ON public.pruefung
 CREATE TRIGGER trg_kp_ergebnis_spiegel AFTER INSERT OR UPDATE ON public.kalender_pruefungen FOR EACH ROW EXECUTE FUNCTION kp_ergebnis_spiegel();   -- App-Ergebnis → pruefungstermine.status
 CREATE TRIGGER trg_termin_a_pruefung_spiegel BEFORE UPDATE ON public.kalender_termine FOR EACH ROW EXECUTE FUNCTION kt_pruefung_spiegel();   -- Spiegelzeile: Tag/Zeit/Personen/gelöscht nur aus pruefungstermine
 -- RPCs (EXECUTE nur authenticated): pruefung_tauschen(a,b) security invoker; pruefungstage_belegung(von,bis) security definer (fremde Schüler nie sichtbar).
+
+-- ───────── W44 Fuhrpark (Migration 20261210_w44_02, aus der Datei nachgetragen, nicht live gezogen) ─────────
+-- Neue Tabellen fahrzeug_fristen, fahrzeug_eintraege, fahrzeug_eintrag_verursacher (alle mit RLS). Hilfsfunktionen (security definer,
+-- fester search_path): fuhrpark_darf_alles(fahrschule) = Super-Admin, Leitung oder Büro mit Verwalten-Recht der Fahrschule;
+-- fuhrpark_darf_mit(fahrzeug) = darf_alles, Büro der Fahrschule oder Fahrlehrer, der das Auto fährt (fahrlehrer_ids);
+-- fuhrpark_ist_buero(fahrschule) = Büro, Leitung oder Super-Admin (liest Führerscheinkontrolle und Verursacher).
+-- Fahrlehrer: liest und schreibt nur an eigenen Autos, ändert/löscht nur Eigenes, nie Führerscheinkontrolle/Verursacher.
+-- Löschen = geloescht_am (Papierkorb); endgültig nur darf_alles und nur, was schon im Papierkorb liegt.
+-- fahrschule_fahrzeuge: Regeln unverändert (alle der Fahrschule lesen die Zeile, also auch Kennzeichen und Notiz).
+create trigger trg_fahrzeug_fristen_a_stempel before insert or update on public.fahrzeug_fristen for each row execute function public.fahrzeug_fristen_stempel();
+create trigger trg_fahrzeug_fristen_z_folge after insert or update on public.fahrzeug_fristen for each row execute function public.fahrzeug_fristen_folge();
+create trigger trg_fahrzeug_eintraege_a_stempel before insert or update on public.fahrzeug_eintraege for each row execute function public.fahrzeug_eintraege_stempel();
+create trigger trg_fahrzeug_eintraege_z_folge after insert or update on public.fahrzeug_eintraege for each row execute function public.fahrzeug_eintraege_folge();
+create trigger trg_fahrzeug_verursacher_stempel before insert or update on public.fahrzeug_eintrag_verursacher for each row execute function public.fahrzeug_verursacher_stempel();
+create trigger trg_fahrzeug_status_spur after update of status on public.fahrschule_fahrzeuge for each row execute function public.fahrzeug_status_spur();
+create policy "Fuhrpark Fristen lesen" on public.fahrzeug_fristen for select to authenticated
+  using (public.fuhrpark_darf_alles(fahrschule_id) or public.fuhrpark_ist_buero(fahrschule_id) or (public.fuhrpark_darf_mit(fahrzeug_id) and art <> 'fuehrerscheinkontrolle'));
+create policy "Fuhrpark Fristen anlegen" on public.fahrzeug_fristen for insert to authenticated
+  with check (public.fuhrpark_darf_alles(fahrschule_id) or (public.fuhrpark_darf_mit(fahrzeug_id) and art <> 'fuehrerscheinkontrolle'));
+create policy "Fuhrpark Fristen aendern" on public.fahrzeug_fristen for update to authenticated
+  using (public.fuhrpark_darf_alles(fahrschule_id) or (public.fuhrpark_darf_mit(fahrzeug_id) and art <> 'fuehrerscheinkontrolle'))
+  with check (public.fuhrpark_darf_alles(fahrschule_id) or (public.fuhrpark_darf_mit(fahrzeug_id) and art <> 'fuehrerscheinkontrolle'));
+create policy "Fuhrpark Fristen endgueltig loeschen" on public.fahrzeug_fristen for delete to authenticated
+  using (public.fuhrpark_darf_alles(fahrschule_id) and geloescht_am is not null);
+create policy "Fuhrpark Eintraege lesen" on public.fahrzeug_eintraege for select to authenticated
+  using (public.fuhrpark_darf_alles(fahrschule_id) or public.fuhrpark_darf_mit(fahrzeug_id));
+create policy "Fuhrpark Eintraege anlegen" on public.fahrzeug_eintraege for insert to authenticated
+  with check (public.fuhrpark_darf_alles(fahrschule_id) or public.fuhrpark_darf_mit(fahrzeug_id));
+create policy "Fuhrpark Eintraege aendern" on public.fahrzeug_eintraege for update to authenticated
+  using (public.fuhrpark_darf_alles(fahrschule_id) or public.fuhrpark_darf_mit(fahrzeug_id))
+  with check (public.fuhrpark_darf_alles(fahrschule_id) or public.fuhrpark_darf_mit(fahrzeug_id));
+create policy "Fuhrpark Eintraege endgueltig loeschen" on public.fahrzeug_eintraege for delete to authenticated
+  using (public.fuhrpark_darf_alles(fahrschule_id) and geloescht_am is not null);
+create policy "Fuhrpark Verursacher lesen nur Buero und Leitung" on public.fahrzeug_eintrag_verursacher for select to authenticated
+  using (public.fuhrpark_darf_alles(fahrschule_id) or public.fuhrpark_ist_buero(fahrschule_id));
+create policy "Fuhrpark Verursacher schreiben" on public.fahrzeug_eintrag_verursacher for all to authenticated
+  using (public.fuhrpark_darf_alles(fahrschule_id)) with check (public.fuhrpark_darf_alles(fahrschule_id));
