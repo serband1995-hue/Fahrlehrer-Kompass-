@@ -25,10 +25,12 @@ function maAbsagbar(t) {
   return t.datum > heute || (t.datum === heute && (t.bis || t.von || "") > maJetzt());
 }
 function maGesperrt(t) { return typeof nwIstNachweis === "function" && NW_FAHRT_ARTEN.includes(t.art || "fahrstunde") && nwIstNachweis(t); }
+// W44: Auto über die feste Verbindung (fahrzeug_id), sonst der Text im Termin
+function maAutoName(t) { return typeof terminAutoName === "function" ? terminAutoName(t) : String(t.fahrzeug || ""); }
 function maKandidaten(z) {
   return S.termine.filter((t) => t.datum >= z.von && t.datum <= z.bis && maAbsagbar(t) && kArtSichtbar(t)
       && (z.lehrer ? t.fahrlehrer_id === z.lehrer : (!z.lehrerMenge || z.lehrerMenge.includes(t.fahrlehrer_id)))
-      && (!z.auto || (KR.fahrzeugNorm ? KR.fahrzeugNorm(t.fahrzeug) === KR.fahrzeugNorm(z.auto) : String(t.fahrzeug || "").trim().toLowerCase() === z.auto.trim().toLowerCase())))
+      && (!z.auto || (KR.fahrzeugNorm ? KR.fahrzeugNorm(maAutoName(t)) === KR.fahrzeugNorm(z.auto) : maAutoName(t).trim().toLowerCase() === z.auto.trim().toLowerCase())))
     .sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")) || lehrerName(a.fahrlehrer_id).localeCompare(lehrerName(b.fahrlehrer_id)));
 }
 // herkunftId: Termin aus dem Termin-Fenster (angehakt) oder null („⋯“ im Kalender)
@@ -75,7 +77,7 @@ function maOeffnen(herkunftId) {
       return `<label class="ma-zeile${gesperrt ? " aus" : ""}${pr ? " pr" : ""}"><input type="checkbox" data-entwurf data-maid="${esc(t.id)}"${z.sel.has(t.id) ? " checked" : ""}${gesperrt ? " disabled" : ""}>
         <span class="ma-zeit">${esc(t.von || "")}–${esc(t.bis || "")}</span>
         <span class="ma-was"><b>${esc(sch ? sch.name : (t.interessent_name || ARTEN[t.art] || t.art || "Termin"))}</b>
-        <span>${esc(ARTEN[t.art] || t.art || "")} · ${esc(lehrerName(t.fahrlehrer_id))}${t.fahrzeug ? " · " + esc(t.fahrzeug) : ""}${(t.payload || {}).onlineBookingId ? " · online gebucht" : ""}</span>
+        <span>${esc(ARTEN[t.art] || t.art || "")} · ${esc(lehrerName(t.fahrlehrer_id))}${maAutoName(t) ? " · " + esc(maAutoName(t)) : ""}${(t.payload || {}).onlineBookingId ? " · online gebucht" : ""}</span>
         ${gesperrt ? `<span class="ma-hinweis">Unterschrieben – bitte einzeln im Ausbildungsnachweis stornieren</span>` : ""}${pr ? `<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>` : ""}</span></label>`;
     };
     dlg.querySelector(".ma-liste").innerHTML = z.liste.length

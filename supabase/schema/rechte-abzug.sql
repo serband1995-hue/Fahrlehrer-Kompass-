@@ -57,6 +57,9 @@ CREATE TRIGGER trg_pruefung_verschiebung_schutz BEFORE UPDATE ON public.kalender
 -- Vermerk (payload.fc), Uhrzeit, Art oder Schüler, springt der Haken auf „offen“ zurück; Zahl und Nachreich-Datum werden geleert.
 -- Für alle: ohne „abgegeben“ keine Zahl.
 CREATE TRIGGER trg_termin_c_fc_haken BEFORE INSERT OR UPDATE ON public.kalender_termine FOR EACH ROW EXECUTE FUNCTION termin_fc_haken_schutz();
+-- W44 (Migration 20261209_w44_01): hält kalender_termine.fahrzeug_id (Verbindung zum Auto) und den Text fahrzeug zusammen.
+CREATE TRIGGER trg_fahrzeug_name_nachziehen AFTER UPDATE OF name ON public.fahrschule_fahrzeuge FOR EACH ROW EXECUTE FUNCTION fahrzeug_name_nachziehen(); -- künftige verbundene Termine bekommen den neuen Namen als Text
+CREATE TRIGGER trg_termin_d_fahrzeug BEFORE INSERT OR UPDATE ON public.kalender_termine FOR EACH ROW EXECUTE FUNCTION termin_fahrzeug_verbinden();
 CREATE TRIGGER trg_termin_entfernt_schutz BEFORE UPDATE ON public.kalender_termine FOR EACH ROW EXECUTE FUNCTION termin_entfernt_schutz();
 CREATE TRIGGER trg_termin_verschiebung_schutz BEFORE UPDATE ON public.kalender_termine FOR EACH ROW EXECUTE FUNCTION termin_verschiebung_schutz();
 -- ab Migration 20261123_k8_01 (Sperre bei offener Zahlung):

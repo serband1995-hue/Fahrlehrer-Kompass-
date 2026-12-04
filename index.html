@@ -8500,7 +8500,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.02.4";
+const APP_VERSION="2026.12.03.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -13924,7 +13924,7 @@ async function _w34Hole(von,bis){
   try{
     const r=await supa.rpc("fs_fahrzeug_belegung",{p_von:von,p_bis:bis});
     // nur die erlaubten Felder übernehmen (nie Schülerdaten, selbst wenn der Server mehr schickte)
-    if(r&&!r.error&&Array.isArray(r.data)) rows=r.data.filter(x=>x&&x.datum&&x.von&&x.bis).map(x=>({id:String(x.id||""),datum:String(x.datum).slice(0,10),von:String(x.von).slice(0,5),bis:String(x.bis).slice(0,5),art:x.art||"fahrstunde",fahrzeug:x.fahrzeug||null,fahrlehrer_id:x.fahrlehrer_id||null,fahrlehrer_name:x.fahrlehrer_name||"",eigen:!!x.eigen}));
+    if(r&&!r.error&&Array.isArray(r.data)) rows=r.data.filter(x=>x&&x.datum&&x.von&&x.bis).map(x=>({id:String(x.id||""),datum:String(x.datum).slice(0,10),von:String(x.von).slice(0,5),bis:String(x.bis).slice(0,5),art:x.art||"fahrstunde",fahrzeug:x.fahrzeug||null,fahrlehrer_id:x.fahrlehrer_id||null,fahrlehrer_name:x.fahrlehrer_name||"",eigen:!!x.eigen,fahrzeug_id:x.fahrzeug_id||null})); // W44: fahrzeug_id = feste Verbindung zum Auto (fehlt bei alter Datenbank)
   }catch(e){}
   delete _w34.lauf[key];
   if(rows===null){ _w34.bel[key]={t:Date.now()-30000,rows:c?c.rows:[],fehler:true}; return null; } // Fehler/offline: still leer, in 30 s neuer Versuch

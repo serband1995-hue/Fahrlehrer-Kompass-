@@ -1,0 +1,107 @@
+/* Fuhrpark (W44) – ENTWURF für Phase 1. Nur feste Design-Werte aus buero.css (:root): Abstände --a1…--a6, Rundungen
+   --r-feld/--r-karte/--r-marke, Schatten --schatten-auf, Schrift --s-klein…--s-seite, Farben --surface/--txt/--muted/… und Ampelfarben.
+   Kein neuer Stil: Karten, Tabellen, Marken und Knöpfe kommen aus buero.css; das Blatt von rechts aus filterleiste.css (.fl-blatt). */
+
+/* ---------- Ampel: Punkt + Wort (nie nur Farbe) ---------- */
+.fp-ampel{display:inline-flex;align-items:center;gap:var(--a2);font-size:var(--s-klein);font-weight:600;color:var(--muted);white-space:nowrap;}
+.fp-ampel::before{content:"";flex:0 0 auto;width:12px;height:12px;border-radius:var(--r-marke);background:var(--gruen);}
+.fp-ampel.gelb::before{background:var(--gelb);}
+.fp-ampel.rot::before{background:var(--rot);}
+.fp-ampel.grau::before{background:var(--line);}
+.fp-ampel.rot{color:var(--pill-rot);} .fp-ampel.gelb{color:var(--pill-gelb);}
+
+/* ---------- Liste der Autos (Büro) ---------- */
+.fp-liste{display:grid;gap:var(--a2);margin:0;padding:0;list-style:none;}
+.fp-zeile{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,1.3fr) auto;align-items:center;gap:var(--a2) var(--a4);
+  width:100%;min-height:64px;padding:var(--a3) var(--a4);border:1px solid var(--line-soft);border-radius:var(--r-karte);background:var(--surface);color:var(--txt);
+  font:inherit;text-align:left;cursor:pointer;}
+.fp-zeile:hover{background:var(--bg);border-color:var(--line);}
+.fp-zeile:focus-visible,.fp-reiter button:focus-visible,.fp-akte button:focus-visible{outline:3px solid var(--fokus);outline-offset:2px;}
+.fp-zeile.rot{border-left:4px solid var(--rot);} .fp-zeile.gelb{border-left:4px solid var(--gelb);} .fp-zeile.gruen{border-left:4px solid var(--gruen);} .fp-zeile.grau{border-left:4px solid var(--line);}
+.fp-name{min-width:0;display:grid;gap:2px;}
+.fp-name b{font-size:var(--s-basis);overflow-wrap:anywhere;}
+.fp-unter{color:var(--muted);font-size:var(--s-klein);}
+.fp-kz{display:inline-block;padding:1px var(--a2);border:1px solid var(--line);border-radius:6px;font-size:var(--s-klein);font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.fp-spalte{min-width:0;display:grid;gap:2px;font-size:var(--s-text);}
+.fp-spalte .fp-kopf{color:var(--faint);font-size:var(--s-klein);font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+.fp-pfeil{color:var(--muted);font-size:var(--s-titel);line-height:1;}
+.fp-leiste{display:flex;align-items:center;justify-content:space-between;gap:var(--a3);flex-wrap:wrap;margin:0 0 var(--a3);}
+.fp-zahl{color:var(--muted);font-size:var(--s-text);}
+@media (max-width:900px){
+  .fp-zeile{grid-template-columns:minmax(0,1fr) auto;}
+  .fp-zeile .fp-spalte{grid-column:1/-1;grid-template-columns:auto 1fr;gap:var(--a2);align-items:baseline;}
+  .fp-zeile .fp-pfeil{grid-row:1;grid-column:2;}
+}
+
+/* ---------- Akte: Blatt von rechts (wie das Filter-Blatt, breiter) ---------- */
+.fl-blatt.fp-akte{width:min(600px,100vw);}
+.fp-akte .fl-kopf{align-items:flex-start;}
+.fp-akte-titel{min-width:0;display:grid;gap:var(--a1);}
+.fp-akte-titel h2{overflow-wrap:anywhere;}
+.fp-akte-zeile{display:flex;align-items:center;gap:var(--a2);flex-wrap:wrap;}
+.fp-reiter{flex:0 0 auto;display:flex;gap:var(--a1);padding:0 var(--a4);border-bottom:1px solid var(--line-soft);overflow-x:auto;scrollbar-width:none;}
+.fp-reiter::-webkit-scrollbar{display:none;}
+.fp-reiter button{flex:0 0 auto;min-height:48px;padding:0 var(--a3);border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;white-space:nowrap;}
+.fp-reiter button[aria-selected="true"]{color:var(--txt);border-bottom-color:var(--akzent-dark);}
+.fp-reiter .fp-n{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:var(--a1);padding:0 var(--a1);border-radius:var(--r-marke);background:var(--surface-2);color:var(--txt);font-size:var(--s-klein);font-weight:700;}
+.fp-reiter .fp-n.rot{background:var(--rot-soft);color:var(--pill-rot);} .fp-reiter .fp-n.gelb{background:var(--gelb-soft);color:var(--pill-gelb);}
+.fp-tun{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--a2);margin:var(--a3) 0 var(--a4);}
+.fp-tun button{display:grid;justify-items:center;align-content:center;gap:var(--a1);min-height:64px;padding:var(--a2);border:1px solid var(--line);border-radius:var(--r-feld);background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-klein);font-weight:700;cursor:pointer;text-align:center;line-height:1.2;}
+.fp-tun button:hover{background:var(--surface-2);}
+.fp-tun svg{width:22px;height:22px;color:var(--akzent-dark);}
+.fp-block{padding:var(--a4) 0;border-bottom:1px solid var(--line-soft);}
+.fp-block:last-child{border-bottom:0;}
+.fp-block>h3{font-family:inherit;font-size:var(--s-basis);font-weight:700;margin:0 0 var(--a2);display:flex;align-items:baseline;justify-content:space-between;gap:var(--a3);}
+.fp-block>h3 .fp-mehr{border:0;background:transparent;color:var(--akzent-dark);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;min-height:44px;padding:0 var(--a2);margin:-12px calc(-1 * var(--a2)) -12px 0;}
+.fp-daten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a3) var(--a4);margin:0;}
+.fp-daten div{min-width:0;}
+.fp-daten dt{color:var(--faint);font-size:var(--s-klein);font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+.fp-daten dd{margin:0;font-size:var(--s-text);overflow-wrap:anywhere;}
+.fp-eintraege{display:grid;gap:var(--a2);margin:0;padding:0;list-style:none;}
+.fp-eintrag{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--a1) var(--a3);align-items:start;padding:var(--a3);border:1px solid var(--line-soft);border-radius:var(--r-feld);background:var(--bg);}
+.fp-eintrag.rot{border-left:4px solid var(--rot);} .fp-eintrag.gelb{border-left:4px solid var(--gelb);} .fp-eintrag.gruen{border-left:4px solid var(--gruen);}
+.fp-eintrag .fp-wann{font-size:var(--s-klein);font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:2px;}
+.fp-eintrag .fp-was{min-width:0;display:grid;gap:2px;}
+.fp-eintrag .fp-was b{font-size:var(--s-text);overflow-wrap:anywhere;}
+.fp-eintrag .fp-neben{display:flex;gap:var(--a1);align-items:center;}
+.fp-eintrag .knopf.klein{min-height:44px;}
+.fp-ik{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--r-feld);background:transparent;color:var(--muted);font:inherit;cursor:pointer;}
+.fp-ik:hover{background:var(--surface-2);color:var(--txt);}
+.fp-chips{display:flex;gap:var(--a2);overflow-x:auto;margin:0 0 var(--a3);padding-bottom:2px;scrollbar-width:none;}
+.fp-chip{flex:0 0 auto;min-height:44px;padding:0 var(--a3);border:1px solid var(--line);border-radius:var(--r-marke);background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-klein);font-weight:700;cursor:pointer;white-space:nowrap;}
+.fp-chip[aria-pressed="true"]{background:var(--txt);border-color:var(--txt);color:var(--surface);}
+.fp-hinweis{margin:var(--a2) 0 0;color:var(--muted);font-size:var(--s-klein);}
+
+/* ---------- App (Handy): Karten der eigenen Autos ---------- */
+.fp-karten{display:grid;gap:var(--a3);}
+.fp-karte{border:1px solid var(--line-soft);border-radius:var(--r-karte);background:var(--surface);overflow:hidden;}
+.fp-karte.rot{border-top:4px solid var(--rot);} .fp-karte.gelb{border-top:4px solid var(--gelb);} .fp-karte.gruen{border-top:4px solid var(--gruen);}
+.fp-karte-kopf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a1) var(--a2);align-items:center;width:100%;min-height:64px;padding:var(--a3) var(--a4);border:0;background:transparent;color:var(--txt);font:inherit;text-align:left;cursor:pointer;}
+.fp-karte-kopf b{font-size:var(--s-basis);}
+.fp-karte-infos{display:grid;gap:var(--a1);padding:0 var(--a4) var(--a3);font-size:var(--s-text);}
+.fp-karte-infos span{display:flex;align-items:center;gap:var(--a2);}
+.fp-karte .fp-tun{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:0 var(--a3) var(--a3);}
+.fp-karte .fp-tun button{grid-auto-flow:column;justify-content:start;justify-items:start;text-align:left;min-height:48px;padding:0 var(--a3);gap:var(--a2);font-size:var(--s-text);}
+.fp-andere{display:grid;gap:0;margin:0;padding:0;list-style:none;border:1px solid var(--line-soft);border-radius:var(--r-karte);background:var(--surface);}
+.fp-andere li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a2);align-items:center;min-height:52px;padding:var(--a2) var(--a4);border-bottom:1px solid var(--line-soft);font-size:var(--s-text);}
+.fp-andere li:last-child{border-bottom:0;}
+@media (max-width:600px){
+  .fl-blatt.fp-akte{width:100vw;border-left:0;}
+  .fp-tun{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .fp-daten{grid-template-columns:minmax(0,1fr);}
+  .fp-eintrag{grid-template-columns:minmax(0,1fr) auto;}
+  .fp-eintrag .fp-wann{grid-column:1/-1;}
+}
+
+/* Nachbesserung nach der Design-Kritik (03.12.2026) */
+.fp-wort{font-weight:700;} .fp-wort.rot{color:var(--pill-rot);} .fp-wort.gelb{color:var(--pill-gelb);}
+.fp-legende{margin:0 0 var(--a3);}
+.fp-karte .fp-tun.fp-tun-kurz{grid-template-columns:repeat(3,minmax(0,1fr));}
+.fp-karte .fp-tun.fp-tun-kurz button{justify-content:center;justify-items:center;padding:0 var(--a2);}
+.fp-punkte{font-size:var(--s-titel);line-height:1;color:var(--akzent-dark);}
+@media (max-width:600px){
+  /* vier Reiter passen ohne Wischen auf 360 px */
+  .fp-reiter{padding:0 var(--a2);gap:0;overflow:visible;}
+  .fp-reiter button{flex:1 1 0;min-width:0;padding:0 var(--a1);font-size:var(--s-klein);}
+  .fp-reiter .fp-n{min-width:18px;height:18px;margin-left:2px;}
+}

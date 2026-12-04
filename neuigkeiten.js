@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.03.1", datum: "2026-12-03", kurz: "Termine merken sich jetzt fest ihr Auto.",
+    punkte: ["Ein Termin merkt sich ab jetzt fest, zu welchem Auto der Fahrschule er gehört. Bisher stand dort nur der Name als Text.",
+             "Wird ein Auto im Büro umbenannt, zeigt das Büro bei diesen Terminen von selbst den neuen Namen.",
+             "Im Büro steht im Termin-Fenster die Autoliste der Fahrschule. Ein Auto, das dort nicht steht, bleibt trotzdem im Termin stehen.",
+             "Für dich ändert sich sonst nichts. Das ist die Vorbereitung für den neuen Bereich „Autos“."] },
   { version: "2026.12.02.4", datum: "2026-12-02", kurz: "Neu: mehrere Termine auf einmal absagen.",
     punkte: ["Kalender: Oben beim Kalender gibt es den Knopf „⋯“. Darin steht „Mehrere Termine absagen“.",
              "Beim Löschen eines Termins gibt es jetzt auch „Weitere Termine mit absagen“. Der Termin ist dann schon angehakt.",

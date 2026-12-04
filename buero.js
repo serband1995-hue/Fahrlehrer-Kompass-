@@ -505,7 +505,7 @@ function renderHeute() {
       <td>${esc(lehrerName(t.fahrlehrer_id))}</td>
       <td>${esc(schuelerName(t.schueler_id) || t.interessent_name || "")}</td>
       <td><span class="marke-pill">${esc(ARTEN[t.art] || t.art || "")}</span></td>
-      <td>${esc(t.fahrzeug || "")}</td>
+      <td>${esc(terminAutoName(t))}</td>
     </tr>`).join("");
   const liste = `<div class="karte"><div class="karte-kopf"><h2>Termine heute, ${esc(datumDE(heute))}</h2></div>
     ${termineHeute.length ? `<table class="tabelle"><thead><tr><th>Zeit</th><th>Fahrlehrer</th><th>Schüler</th><th>Art</th><th>Fahrzeug</th></tr></thead><tbody>${zeilen}</tbody></table>`
@@ -2881,7 +2881,7 @@ function kGewaehlteLehrer() { return (kParam("lehrer") || "").split(",").filter(
 // Nur ein Hinweis („Abbrechen“ ist der Hauptknopf), nichts wird gesperrt. Fahrzeug über den Namen (Groß/Klein, Leerzeichen egal).
 function kfForm(t) {
   return { id: t.id, datum: t.datum, von: t.von, bis: t.bis, art: t.art, status: (t.payload && t.payload.status) || t.status || "geplant",
-    fahrlehrer: t.fahrlehrer_id || null, schueler: t.schueler_id || "", fahrzeug: t.fahrzeug || "", geloescht: !!t.geloescht };
+    fahrlehrer: t.fahrlehrer_id || null, schueler: t.schueler_id || "", fahrzeug: terminAutoName(t), geloescht: !!t.geloescht }; // W44: Auto über die Verbindung, sonst Text
 }
 // Ältere kompass-rechnen.js aus einem Zwischenspeicher (ohne den Baustein): keine Rückfrage, kein Zeichen, volle Breite
 function kfDa() { return typeof KR !== "undefined" && !!KR.terminKonflikte && !!KR.konfliktIds && !!KR.spaltenLayout; }
@@ -2925,7 +2925,7 @@ function kTerminBlock(t, sp) {
   const kf = t.art !== "block" && kfIdsAmTag(t.datum).has(t.id);
   const spStil = sp && sp.spalten > 1 ? `left:calc(${(sp.spalte * 100 / sp.spalten).toFixed(3)}% + 2px);right:auto;width:calc(${(100 / sp.spalten).toFixed(3)}% - 4px);` : "";
   return `<button type="button" class="k-termin${t.art === "block" ? " block" : ""}${gesperrt ? " gesperrt" : ""}${kf ? " kf-ueber" : ""}${spStil ? " k-schmal" : ""}" data-termin="${esc(t.id)}"${gesperrt ? ' title="Zahlung ausstehend" data-zahlung-hinweis' : kf ? ' title="Überschneidung: gleicher Fahrlehrer, Schüler oder Fahrzeug zur gleichen Zeit"' : ""} style="top:${(a - K_START) * K_PX}px;height:${Math.max((b - a) * K_PX - 2, 22)}px;${spStil}--farbe:${K_FARBEN[t.art] || "#6a6a74"}">
-        ${kf && spStil ? '<span class="kf-zeichen kf-ecke" aria-label="Überschneidung">⇄</span>' : ""}<span class="k-zeit">${kf && !spStil ? '<span class="kf-zeichen" aria-label="Überschneidung">⇄</span>' : ""}${esc(t.von)}${spStil ? "" : "–" + esc(t.bis)}</span><span class="k-name">${gesperrt ? "⚠ " : ""}${esc(sn)}</span>${gesperrt ? `<span class="k-fz k-zahlung">Zahlung ausstehend</span>` : ""}${t.fahrzeug ? `<span class="k-fz">${esc(t.fahrzeug)}</span>` : ""}</button>`;
+        ${kf && spStil ? '<span class="kf-zeichen kf-ecke" aria-label="Überschneidung">⇄</span>' : ""}<span class="k-zeit">${kf && !spStil ? '<span class="kf-zeichen" aria-label="Überschneidung">⇄</span>' : ""}${esc(t.von)}${spStil ? "" : "–" + esc(t.bis)}</span><span class="k-name">${gesperrt ? "⚠ " : ""}${esc(sn)}</span>${gesperrt ? `<span class="k-fz k-zahlung">Zahlung ausstehend</span>` : ""}${terminAutoName(t) ? `<span class="k-fz">${esc(terminAutoName(t))}</span>` : ""}</button>`;
 }
 function kStundenAchse() {
   const stunden = [];
@@ -3002,13 +3002,22 @@ function kArtWahlSetzen(liste) { try { if (liste.length) localStorage.setItem(K_
 let kArtWahlFluechtig = null; // falls localStorage gesperrt ist: Auswahl bis zum Neuladen der Seite
 function kArtAktiv() { const g = kArtWahl(); return g.length ? g : (kArtWahlFluechtig || []).filter(kArtGueltig); }
 // W34: Auto-Filter. In der Adresse als „auto=<id>,<id>“ (wie „lehrer“); nichts = alle Autos; „keiner“ = kein Auto.
+// W44 (Fuhrpark Phase 0): Auto eines Termins – zuerst die feste Verbindung (fahrzeug_id), sonst der Text im Termin.
+function fzAlle() { return S.fahrzeuge.concat(S.fahrzeugeWeg || []); }
+// Spalte fahrzeug_id vorhanden? Nur „ja“, wenn ein geladener Termin sie zeigt: Bei leerem Kalender wird sie nicht mitgeschickt
+// (die Datenbank trägt die Verbindung dann selbst aus dem Namen ein); so scheitert auf einer alten Datenbank kein Speichern.
+function fzSpalteDa() { return S.termine.some((x) => x && "fahrzeug_id" in x); }
+function terminAuto(t) { return KR.terminAuto ? KR.terminAuto(t, fzAlle()) : null; }
+function terminAutoName(t) { return KR.terminAutoName ? KR.terminAutoName(t, fzAlle()) : String((t && t.fahrzeug) || "").trim(); }
 function kAutoWahl() { return (kParam("auto") || "").split(",").filter(Boolean); }
 function kAutoName(f) { return String(f.name || f.bezeichnung || "").trim(); }
 function kAutoSichtbar(t) {
   const w = kAutoWahl();
   if (!w.length) return true;
   const norm = (n) => (KR.fahrzeugNorm ? KR.fahrzeugNorm(n) : String(n == null ? "" : n).trim().toLowerCase().replace(/\s+/g, " "));
-  const namen = S.fahrzeuge.filter((f) => w.includes(f.id)).map((f) => norm(kAutoName(f)));
+  const f = terminAuto(t);
+  if (f) return w.includes(f.id);
+  const namen = S.fahrzeuge.filter((x) => w.includes(x.id)).map((x) => norm(kAutoName(x))); // z. B. zwei Autos mit gleichem Namen
   return !!t.fahrzeug && namen.includes(norm(t.fahrzeug));
 }
 function kArtSichtbar(t) { const w = kArtAktiv(); return (!w.length || w.includes(t.art)) && kAutoSichtbar(t); }
@@ -3308,7 +3317,20 @@ function pruefungZuSpiegel(t) {
 function terminDialog(id, vorgabe) {
   const t = id ? S.termine.find((x) => x.id === id) : Object.assign({ art: "fahrstunde" }, vorgabe, { bis: plusMinuten(vorgabe.von, 90) });
   if (!t) return;
-  const fahrzeuge = S.fahrzeuge.map((f) => f.bezeichnung || f.name || "").filter(Boolean);
+  // W44: Die Auswahl nennt Autos der Büro-Liste (Wert „id:…“). Gespeichert wird beides: die Verbindung (fahrzeug_id) und der Name
+  // als Text (für alte App-Versionen). Steht im Termin ein Text, den die Liste nicht kennt, bleibt er als eigene Zeile wählbar.
+  const fzJetzt = terminAuto(t);
+  const fzListe = S.fahrzeuge.filter((f) => kAutoName(f)).concat(fzJetzt && !S.fahrzeuge.includes(fzJetzt) ? [fzJetzt] : []);
+  const fzNurText = !fzJetzt && String(t.fahrzeug || "").trim() ? String(t.fahrzeug) : "";
+  const fzOptionen = fzListe.map((f) => `<option value="id:${esc(f.id)}"${fzJetzt === f ? " selected" : ""}>${esc(kAutoName(f))}${f.aktiv === false ? " (entfernt)" : ""}</option>`).join("")
+    + (fzNurText ? `<option value="text" selected>${esc(fzNurText)} (${fzListe.some((f) => KR.fahrzeugNorm(kAutoName(f)) === KR.fahrzeugNorm(fzNurText)) ? "Name gibt es mehrfach, bitte Auto wählen" : "nicht in der Autoliste"})</option>` : "");
+  const fzWahl = (wert) => { // → { name, id } wie es gespeichert wird
+    if (wert === "text") return { name: fzNurText || null, id: t.fahrzeug_id || null }; // Auto nicht geladen: eine vorhandene Verbindung nicht anfassen
+    const f = String(wert || "").startsWith("id:") ? fzListe.find((x) => "id:" + x.id === wert) : null;
+    if (!f) return { name: null, id: null };
+    return { name: f === fzJetzt && String(t.fahrzeug || "").trim() ? t.fahrzeug : kAutoName(f), id: f.id }; // gleiches Auto: Text im Termin bleibt
+  };
+  const fzWerte = (w) => Object.assign({ fahrzeug: w.name }, fzSpalteDa() ? { fahrzeug_id: w.id } : {});
   const spiegel = id && pruefungZuSpiegel(t);
   const body = `<div class="formular">
       ${spiegel ? `<p class="voll fl-warnung bald" id="spiegelHinweis">Diese Prüfung bitte unter „Prüfungen“ ändern. Datum, Uhrzeit, Personen und Absagen kommen von dort. <button class="knopf klein" type="button" data-zurtafel>Zur Prüfungstafel</button></p>` : ""}
@@ -3317,7 +3339,7 @@ function terminDialog(id, vorgabe) {
       <label>Fahrlehrer<select name="fahrlehrer_id" required>${lehrerAuswahl(t.fahrlehrer_id).map((l) => `<option value="${esc(l.id)}"${l.id === t.fahrlehrer_id ? " selected" : ""}>${esc(l.name || l.email)}</option>`).join("")}</select></label>
       <p class="voll fl-hinweis-nb leise klein" id="nurBueroHinweis" hidden>Nur im Büro: Dieser Termin erscheint nicht in der App des Fahrlehrers und zählt nicht für Lohn, UE oder Statistik. In seiner App wirkt diese Zeit frei.</p>
       <label>Datum<input type="date" name="datum" required value="${esc(t.datum || "")}"></label>
-      <label>Fahrzeug<select name="fahrzeug"><option value="">–</option>${fahrzeuge.map((f) => `<option${t.fahrzeug === f ? " selected" : ""}>${esc(f)}</option>`).join("")}</select></label>
+      <label>Fahrzeug<select name="fahrzeug"><option value="">–</option>${fzOptionen}</select></label>
       <label>Von<input type="time" name="von" required value="${esc(t.von || "")}"></label>
       <label>Bis<input type="time" name="bis" required value="${esc(t.bis || "")}"></label>
       <div class="voll raster-zwei" id="beratungFeld" hidden>
@@ -3341,14 +3363,15 @@ function terminDialog(id, vorgabe) {
     ${id ? `<p class="k-link-zeile"><button class="knopf klein" type="button" data-klink>Link kopieren</button> <span class="leise klein">öffnet diesen Termin im Büro (nur nach Anmeldung)</span></p>` : ""}`;
   const tdlg = oeffneDialog(id ? "Termin bearbeiten" : "Termin anlegen", body, async (form) => {
     if (spiegel) { // nur das Fahrzeug gehört dem Kalender; alles andere lässt der Server nicht zu
-      const fz = form.querySelector("select[name=fahrzeug]").value || null;
-      if ((t.fahrzeug || null) === fz) return true;
-      if (fz && !(await kfFrage(kfFinde(Object.assign({}, t, { fahrzeug: fz }))))) return false; // W25: Fahrzeug schon belegt?
-      const r = await supa.from("kalender_termine").update({ fahrzeug: fz, aktualisiert_am: new Date().toISOString() }).eq("id", id).select("*");
+      const w = fzWahl(form.querySelector("select[name=fahrzeug]").value);
+      if ((t.fahrzeug || null) === w.name && (!fzSpalteDa() || (t.fahrzeug_id || null) === w.id)) return true;
+      if (w.name && (fzJetzt ? fzJetzt.id : null) !== w.id && !(await kfFrage(kfFinde(Object.assign({}, t, { fahrzeug: w.name, fahrzeug_id: w.id }))))) return false; // W25: Fahrzeug schon belegt?
+      const r = await supa.from("kalender_termine").update(Object.assign(fzWerte(w), { aktualisiert_am: new Date().toISOString() })).eq("id", id).select("*");
       if (r.error || !r.data || !r.data.length) { toast("Nicht gespeichert: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return false; }
       Object.assign(t, r.data[0]); toast("Fahrzeug gespeichert"); zeichne(); return true;
     }
     const d = Object.fromEntries(new FormData(form).entries());
+    const fzNeu = fzWahl(d.fahrzeug); d.fahrzeug = fzNeu.name || ""; // W44: ab hier ist d.fahrzeug wieder der Name
     if (!d.fahrlehrer_id || !d.datum || !d.von || !d.bis) { toast("Bitte Fahrlehrer, Datum und Uhrzeit eintragen.", true); return false; }
     if (KR.hm2min(d.bis) <= KR.hm2min(d.von)) { toast("„Bis“ muss nach „Von“ liegen.", true); return false; }
     const jetzt = new Date().toISOString();
@@ -3374,13 +3397,14 @@ function terminDialog(id, vorgabe) {
     }
     // P1.4a (W25): Überschneidung – gleicher Fahrlehrer, Schüler oder Fahrzeug (gemeinsamer Baustein mit der App).
     // Beim Bearbeiten nur fragen, wenn sich Zeit, Tag, Personen oder Fahrzeug ändern (sonst störte eine alte Überschneidung jedes Speichern).
-    const geaendert = !id || ["datum", "von", "bis", "fahrlehrer_id", "schueler_id", "fahrzeug", "art"].some((k) => (t[k] || "") !== (d[k] || ""));
-    if (geaendert && !(await kfFrage(kfFinde(Object.assign({}, t, { id: id || null, schueler_id: d.schueler_id || null, art: d.art, fahrlehrer_id: d.fahrlehrer_id, datum: d.datum, von: d.von, bis: d.bis, fahrzeug: d.fahrzeug || null }))))) return false;
+    const geaendert = !id || ["datum", "von", "bis", "fahrlehrer_id", "schueler_id", "fahrzeug", "art"].some((k) => (t[k] || "") !== (d[k] || "")) || (fzJetzt ? fzJetzt.id : null) !== fzNeu.id;
+    if (geaendert && !(await kfFrage(kfFinde(Object.assign({}, t, { id: id || null, schueler_id: d.schueler_id || null, art: d.art, fahrlehrer_id: d.fahrlehrer_id, datum: d.datum, von: d.von, bis: d.bis, fahrzeug: d.fahrzeug || null, fahrzeug_id: fzNeu.id }))))) return false;
     // W16 Teil 2: Urlaub des Fahrlehrers (buero-verwaltung.js) – in der App sind diese Tage blockiert; hier eine Warnung, wenn Tag oder Fahrlehrer neu sind
     // vorsichtig: „Abbrechen“ ist der Hauptknopf (Design-Kritiker: nicht aus Gewohnheit speichern)
     if (typeof vwUrlaubWarnen === "function" && (!id || t.datum !== d.datum || t.fahrlehrer_id !== d.fahrlehrer_id)
       && !(await vwUrlaubWarnen(d.fahrlehrer_id, d.datum))) return false;
     const werte = { schueler_id: d.schueler_id || null, art: d.art, fahrlehrer_id: d.fahrlehrer_id, datum: d.datum, von: d.von, bis: d.bis, fahrzeug: d.fahrzeug || null, aktualisiert_am: jetzt };
+    if (fzSpalteDa() && (!id || (t.fahrzeug_id || null) !== fzNeu.id)) werte.fahrzeug_id = fzNeu.id; // W44: Verbindung zum Auto mitschreiben
     // W16 Teil 3: Büro-Spalten wie in der App (kalender_termine.kurs_bezahlt, interessent_name, interessent_telefon), nur bei der passenden Art
     // und nur, wenn die Datenbank die Spalte hat (sie steht in den geladenen Terminen); die App lässt diese Spalten beim Abgleich stehen.
     // Nur, was im Fenster geändert wurde: sonst überschriebe ein altes Fenster einen neueren Wert von einem anderen Gerät.
@@ -4833,10 +4857,12 @@ function fahrzeugKonflikteAlle() {
   const heute = KR.todayISO(), bis = KR.addDaysISO(heute, 14), out = [];
   const nach = {};
   for (const t of S.termine) {
-    if (!t.fahrzeug || !t.von || !t.bis || t.art === "block" || t.datum < heute || t.datum > bis) continue;
+    const name = terminAutoName(t); // W44: verbundenes Auto zuerst, sonst der Text
+    if (!name || !t.von || !t.bis || t.art === "block" || t.datum < heute || t.datum > bis) continue;
     // Gesamtprüfung (K1): dieselbe Regel wie die Überschneidungs-Warnung (W25) – Name ohne Groß/Klein und Leerzeichen, abgesagte/abgebrochene zählen nicht
     if (kfDa() && !KR.terminZaehltFuerKonflikt(kfForm(t))) continue;
-    const fz = kfDa() ? KR.fahrzeugNorm(t.fahrzeug) : t.fahrzeug;
+    const auto = terminAuto(t);
+    const fz = auto ? "id:" + auto.id : (kfDa() ? KR.fahrzeugNorm(name) : name);
     (nach[t.datum + "|" + fz] = nach[t.datum + "|" + fz] || []).push(t);
   }
   for (const liste of Object.values(nach)) {
@@ -4919,22 +4945,22 @@ function fzQrDrucken(f) {
 function renderFlotte() {
   const heute = KR.todayISO(), bis = KR.addDaysISO(heute, 6);
   const nutzung = {};
-  for (const t of S.termine) if (t.fahrzeug && t.datum >= heute && t.datum <= bis && t.art !== "block") nutzung[t.fahrzeug] = (nutzung[t.fahrzeug] || 0) + 1;
+  for (const t of S.termine) if ((t.fahrzeug || t.fahrzeug_id) && t.datum >= heute && t.datum <= bis && t.art !== "block" && !t.geloescht) { const a = terminAuto(t); if (a) nutzung[a.id] = (nutzung[a.id] || 0) + 1; } // W44: je Auto (Verbindung, sonst Name)
   const konf = fahrzeugKonflikte(), gesehenListe = konfGesehenListe();
   const admin = istAdmin() || darfPersonenVerwalten();
   const typName = FZ_TYPEN;
   const zuord = fzHatZuordnung();
   return `${konf.length ? `<div class="karte warnkarte"><h2>${konf.length} Doppelbelegung${konf.length === 1 ? "" : "en"} in den nächsten 14 Tagen</h2><table class="tabelle konf-tab"><tbody>${konf.map(([a, b]) => `<tr>
-      <td class="zeitspalte">${esc(datumDE(a.datum))}</td><td><b>${esc(a.fahrzeug)}</b></td>
+      <td class="zeitspalte">${esc(datumDE(a.datum))}</td><td><b>${esc(terminAutoName(a))}</b></td>
       <td>${esc(a.von)}–${esc(a.bis)} ${esc(lehrerName(a.fahrlehrer_id))}</td><td>${esc(b.von)}–${esc(b.bis)} ${esc(lehrerName(b.fahrlehrer_id))}</td>${S.konfGesehen ? `<td class="aktionen"><div class="aktionen-box"><button class="knopf" type="button" data-konfgesehen="${esc(konfSchluessel(a, b))}">Gesehen</button></div></td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
     ${gesehenListe.length ? `<details class="fz-weg fz-gesehen"><summary>${gesehenListe.length} als gesehen markiert</summary><table class="tabelle konf-tab"><tbody>${gesehenListe.map(({ a, b, eintrag }) => `<tr>
-      <td class="zeitspalte">${esc(datumDE(a.datum))}</td><td><b>${esc(a.fahrzeug)}</b></td>
+      <td class="zeitspalte">${esc(datumDE(a.datum))}</td><td><b>${esc(terminAutoName(a))}</b></td>
       <td>${esc(a.von)}–${esc(a.bis)} ${esc(lehrerName(a.fahrlehrer_id))}<br>${esc(b.von)}–${esc(b.bis)} ${esc(lehrerName(b.fahrlehrer_id))}</td>
       <td class="leise">${esc(eintrag.bearbeiter || "Büro")}${eintrag.gesehen_am ? ", " + esc(datumDE(String(eintrag.gesehen_am).slice(0, 10))) : ""}</td>
       <td class="aktionen"><div class="aktionen-box"><button class="knopf" type="button" data-konfwieder="${esc(eintrag.id)}">Wieder anzeigen</button></div></td></tr>`).join("")}</tbody></table></details>` : ""}
     <div class="karte"><div class="karte-kopf"><h2>Fahrzeuge (${S.fahrzeuge.length})</h2>${admin ? '<button class="knopf haupt" id="fzNeu" type="button">+ Fahrzeug</button>' : ""}</div>
       ${S.fahrzeuge.length ? `<table class="tabelle"><thead><tr><th>Fahrzeug</th><th>Typ</th>${zuord ? "<th>Fahrlehrer</th>" : ""}<th class="zahlspalte">Termine in 7 Tagen</th><th>Buchungslink</th><th></th></tr></thead><tbody>${S.fahrzeuge.map((f) => `<tr>
-        <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>${zuord ? `<td class="fz-lehrer">${fzLehrerSpalte(f) || '<span class="leise">–</span>'}</td>` : ""}<td class="zahlspalte">${nutzung[f.name || f.bezeichnung] || 0}</td>
+        <td><b>${esc(f.name || f.bezeichnung || "")}</b></td><td>${esc(typName[String(f.typ || "").toLowerCase()] || f.typ || "")}${f.klasse ? ` <span class="marke-pill">${esc(f.klasse)}</span>` : ""}</td>${zuord ? `<td class="fz-lehrer">${fzLehrerSpalte(f) || '<span class="leise">–</span>'}</td>` : ""}<td class="zahlspalte">${nutzung[f.id] || 0}</td>
         <td class="fz-link">${!fzLink(f) ? '<span class="leise klein">Nur für Pkw (Schaltung, Automatik)</span>' : (zuord && fzLehrerListe(f).length && !fzLehrerListe(f).some(fzBuchbar)) ? `<div class="fz-link-name"><b>${esc(f.name || f.bezeichnung || "")}</b></div><div class="leise klein">Noch kein Fahrlehrer mit Online-Buchung (ohne App)</div>` : (zuord && !fzLehrerListe(f).length) ? `<div class="fz-link-name"><b>${esc(f.name || f.bezeichnung || "")}</b></div><div class="leise klein fz-ohne-lehrer">Erst Fahrlehrer zuordnen (Bearbeiten), dann gibt es einen Buchungslink</div>` : `<div class="fz-link-name"><b>${esc(fzBeschriftung(f))}</b></div><div class="leise klein fz-link-url" title="${esc(fzLink(f))}">${esc(fzLinkKurz(f))}</div><div class="knopfreihe"><button class="knopf klein" data-fzlink="${esc(f.id)}" type="button">Link kopieren</button><button class="knopf klein" data-fzqr="${esc(f.id)}" type="button">QR drucken</button></div>`}</td>
         <td class="aktionen"><div class="aktionen-box">${admin ? `<button class="knopf klein" data-fzbearb="${esc(f.id)}" type="button">Bearbeiten</button><button class="knopf klein" data-fzweg="${esc(f.id)}" type="button">Entfernen</button>` : ""}</div></td></tr>`).join("")}</tbody></table>` : `<p class="leer">Noch keine Fahrzeuge eingetragen.</p>`}
       ${(S.fahrzeugeWeg || []).length ? `<details class="fz-weg"><summary>Entfernte Fahrzeuge (${S.fahrzeugeWeg.length})</summary><table class="tabelle"><tbody>${S.fahrzeugeWeg.map((f) => `<tr>
@@ -4967,7 +4993,11 @@ function fahrzeugDialog(f) {
     if (f) {
       const alt = f.name || f.bezeichnung || "";
       const heute = KR.todayISO();
-      const betroffen = name !== alt ? S.termine.filter((t) => t.fahrzeug === alt && t.datum >= heute && !t.geloescht) : [];
+      // W44: Fest verbundene künftige Termine (fahrzeug_id) benennt die Datenbank von selbst mit. Gefragt wird nur noch für Termine,
+      // die das Auto nur als Text tragen.
+      const verbunden = (t) => fzSpalteDa() && t.fahrzeug_id === f.id;
+      // Termine, die fest an einem (anderen) Auto hängen, bleiben außen vor: sonst wanderten bei zwei gleichnamigen Autos fremde Termine mit
+      const betroffen = name !== alt ? S.termine.filter((t) => t.fahrzeug === alt && !(fzSpalteDa() && t.fahrzeug_id) && t.datum >= heute && !t.geloescht) : [];
       let umbenennen = false;
       if (betroffen.length) {
         const w = await frageDrei(`${betroffen.length === 1 ? "1 künftigen Termin" : betroffen.length + " künftige Termine"} auch umbenennen?`,
@@ -4981,11 +5011,15 @@ function fahrzeugDialog(f) {
       const res = await supa.from("fahrschule_fahrzeuge").update(werte).eq("id", f.id).select("*");
       if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       Object.assign(f, res.data[0]);
+      if (name !== alt) S.termine.forEach((t) => { if (verbunden(t) && t.datum >= heute && !t.geloescht && !t.admin_entfernt_am) t.fahrzeug = name; }); // wie in der Datenbank
       let hinweis = "Fahrzeug geändert";
       if (umbenennen) {
-        const r = await supa.from("kalender_termine").update({ fahrzeug: name, aktualisiert_am: new Date().toISOString() }).eq("fahrschule_id", S.fsId).eq("fahrzeug", alt).gte("datum", heute).eq("geloescht", false).select("id");
+        let abfrage = supa.from("kalender_termine").update({ fahrzeug: name, aktualisiert_am: new Date().toISOString() }).eq("fahrschule_id", S.fsId).eq("fahrzeug", alt).gte("datum", heute).eq("geloescht", false);
+        if (fzSpalteDa()) abfrage = abfrage.is("fahrzeug_id", null); // nur reine Text-Termine (W44)
+        if (terminSpalteDa("admin_entfernt_am")) abfrage = abfrage.is("admin_entfernt_am", null); // von der Leitung entfernte Termine lässt die Datenbank nicht ändern
+        const r = await abfrage.select("*");
         if (r.error) toast("Fahrzeug geändert, die Termine aber nicht: " + dbFehlerText(r.error), true);
-        else { const ids = new Set((r.data || []).map((x) => x.id)); S.termine.forEach((t) => { if (ids.has(t.id)) t.fahrzeug = name; }); hinweis = `Fahrzeug geändert, ${ids.size} künftige Termine umbenannt`; }
+        else { const ids = new Set((r.data || []).map((x) => x.id)); const neu = new Map((r.data || []).map((x) => [x.id, x])); S.termine.forEach((t) => { if (ids.has(t.id)) { t.fahrzeug = name; if ("fahrzeug_id" in neu.get(t.id)) t.fahrzeug_id = neu.get(t.id).fahrzeug_id; } }); /* die Datenbank verbindet dabei mit dem Auto */ hinweis = `Fahrzeug geändert, ${ids.size} künftige Termine umbenannt`; }
       }
       toast(hinweis); zeichne(); return true;
     }

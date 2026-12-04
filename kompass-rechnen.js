@@ -663,6 +663,27 @@
   // Abgesagte, abgebrochene, geplatzte und gelöschte Termine zählen nicht. Fahrzeug über den Namen (Groß/Klein, Leerzeichen egal).
   const KONFLIKT_AUS = ["abgesagt", "abgebrochen", "geplatzt", "storniert"];
   function fahrzeugNorm(n) { return String(n == null ? "" : n).trim().toLowerCase().replace(/\s+/g, " "); }
+  // W44 (Fuhrpark Phase 0): Termin ↔ Auto. Zuerst die feste Verbindung (fahrzeug_id), sonst der Name (alte Termine, alte
+  // App-Versionen). Über den Namen nur bei GENAU EINEM Auto (aktive zuerst) – dieselbe Regel wie in der Datenbank
+  // (fahrzeug_id_aus_text, Migration 20261209_w44_01). autos: [{ id, name, aktiv }]
+  function autoAusName(name, autos) {
+    const n = fahrzeugNorm(name);
+    if (!n) return null;
+    const alle = (autos || []).filter((f) => f && fahrzeugNorm(f.name || f.bezeichnung) === n);
+    const aktive = alle.filter((f) => f.aktiv !== false);
+    return aktive.length === 1 ? aktive[0] : (!aktive.length && alle.length === 1 ? alle[0] : null);
+  }
+  function terminAuto(t, autos) {
+    if (!t) return null;
+    if (t.fahrzeug_id) { const f = (autos || []).find((x) => x && x.id === t.fahrzeug_id); if (f) return f; }
+    return autoAusName(t.fahrzeug, autos);
+  }
+  // Name zum Anzeigen: aktueller Name des verbundenen Autos, sonst der Text im Termin
+  function terminAutoName(t, autos) {
+    if (!t) return "";
+    const f = t.fahrzeug_id ? (autos || []).find((x) => x && x.id === t.fahrzeug_id) : null;
+    return String((f && (f.name || f.bezeichnung)) || t.fahrzeug || "").trim();
+  }
   function terminZaehltFuerKonflikt(t) {
     return !!t && !t.geloescht && !!t.datum && !!t.von && !!t.bis && KONFLIKT_AUS.indexOf(t.status || "") < 0 && hm2min(t.bis) > hm2min(t.von);
   }
@@ -718,7 +739,7 @@
     abschliessen();
     return res;
   }
-  const api = { NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
+  const api = { NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
     kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };
