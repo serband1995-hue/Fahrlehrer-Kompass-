@@ -63,7 +63,7 @@ await db.exec(`
     ('${FZB}','${B}','Fremdes Auto','schalt',true,'B', array['${FREMD}']::uuid[]),
     ('bbbbbbbb-0000-4000-8000-000000000009','${A}','Lkw','lkw',true,'C','{}');
 `);
-const PRUEF = { spalten: 7, tabellen: 3, regeln: 10, ausloeser: 6, funktionen: 10, in_sicherung: 3, getriebe_offen: 0 };
+const PRUEF = { spalten: 7, tabellen: 3, regeln: 10, ausloeser: 6, funktionen: 11, in_sicherung: 3, getriebe_offen: 0 };
 let res = await db.exec(sql("migrations/20261210_w44_02_fuhrpark.sql"));
 ok("Prüf-Abfrage", PRUEF, res[res.length - 1].rows[0]);
 res = await db.exec(sql("migrations/20261210_w44_02_fuhrpark.sql"));
@@ -216,6 +216,22 @@ ok("Spur nennt die PIN-Person", "Kristina", (await q(`select bearbeiter from pub
   await als(BU, () => n(`update public.fahrzeug_eintraege set km = 48000 where id = '${tipp.id}'`));
   ok("Km-Eintrag berichtigt → Stand folgt", 48000, (await km()).km_stand);
   await als(BU, () => n(`update public.fahrzeug_eintraege set geloescht_am = now() where id = '${tipp.id}'`));
+
+  // „Wieder im Einsatz“: wer am Auto mitarbeitet, meldet es nach einem Ausfall zurück – sonst niemand, und nur von „ausgefallen“
+  const stand = async () => (await q(`select status from public.fahrschule_fahrzeuge where id = '${A1}'`))[0].status;
+  const einsatz = (uid) => als(uid, async () => (await q(`select public.fuhrpark_wieder_im_einsatz('${A1}') as r`))[0].r);
+  await eintrag(RA, A1, "ausfall", "Springt nicht an");
+  ok("Fahrlehrer meldet Ausfall → Auto „ausgefallen“", "ausgefallen", await stand());
+  ok("Fahrlehrer eines anderen Autos darf nicht zurückmelden", "Dafür fehlt die Berechtigung.", await fehler(() => einsatz(PA)));
+  ok("Andere Fahrschule darf nicht zurückmelden", "Dafür fehlt die Berechtigung.", await fehler(() => einsatz(FREMD)));
+  ok("Fahrlehrer des Autos meldet zurück → „faehrt“", [true, "faehrt"], [await einsatz(RA), await stand()]);
+  ok("… noch einmal: nichts zu tun", false, await einsatz(RA));
+  await q(`update public.fahrschule_fahrzeuge set status = 'werkstatt' where id = '${A1}'`);
+  ok("„Werkstatt“ bleibt (der Weg gilt nur für „ausgefallen“)", [false, "werkstatt"], [await einsatz(BO), await stand()]);
+  await q(`update public.fahrschule_fahrzeuge set status = 'ausgefallen' where id = '${A1}'`);
+  ok("Büro ohne Verwalten-Recht meldet zurück", [true, "faehrt"], [await einsatz(BO), await stand()]);
+  ok("… mit Spur im Änderungsprotokoll", true, (await q(`select count(*)::int c from public.aenderungsprotokoll where tabelle = 'fahrschule_fahrzeuge' and feld = 'status' and neu = 'faehrt' and datensatz_id = '${A1}'`))[0].c >= 2);
+  ok("anon darf die Funktion nicht aufrufen", false, (await q(`select has_function_privilege('anon', 'public.fuhrpark_wieder_im_einsatz(uuid)', 'execute') as r`))[0].r);
 
   // Folge-Frist im Papierkorb + Original wieder offen + erneut erledigt → keine zweite Folge
   const fx = await frist(BU, A1, "inspektion", "Inspektion Probe", "2027-01-10", "intervall_monate=12");

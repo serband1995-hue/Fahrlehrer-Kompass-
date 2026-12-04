@@ -7,6 +7,7 @@ drop trigger if exists trg_fahrzeug_status_spur on public.fahrschule_fahrzeuge;
 drop table if exists public.fahrzeug_eintrag_verursacher;
 drop table if exists public.fahrzeug_eintraege;
 drop table if exists public.fahrzeug_fristen;
+drop function if exists public.fuhrpark_wieder_im_einsatz(uuid);
 drop function if exists public.fahrzeug_status_spur();
 drop function if exists public.fahrzeug_verursacher_stempel();
 drop function if exists public.fahrzeug_eintraege_folge();
@@ -77,5 +78,5 @@ select (select count(*) from information_schema.columns where table_schema = 'pu
           and column_name in ('kennzeichen', 'marke_modell', 'getriebe', 'status', 'km_stand', 'km_stand_am', 'notiz')) as spalten,
        (select count(*) from pg_tables where schemaname = 'public' and tablename in ('fahrzeug_fristen', 'fahrzeug_eintraege', 'fahrzeug_eintrag_verursacher')) as tabellen,
        (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and (proname like 'fuhrpark\_%' or proname in ('fahrzeug_fristen_stempel', 'fahrzeug_fristen_folge',
-          'fahrzeug_eintraege_stempel', 'fahrzeug_eintraege_folge', 'fahrzeug_verursacher_stempel', 'fahrzeug_status_spur'))) as funktionen,
+          'fuhrpark_wieder_im_einsatz', 'fahrzeug_eintraege_stempel', 'fahrzeug_eintraege_folge', 'fahrzeug_verursacher_stempel', 'fahrzeug_status_spur'))) as funktionen,
        (select count(*) from public.w24_tabellen_liste() where tabelle like 'fahrzeug\_fristen' or tabelle like 'fahrzeug\_eintr%') as in_sicherung;

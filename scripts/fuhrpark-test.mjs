@@ -347,6 +347,19 @@ const AUTOS_BUERO = function () { F.tabellen.fahrschule_fahrzeuge.forEach((f) =>
   pruefe(/ausgefallen/.test(await fenster(page).locator('[data-fp-feld="art"] [data-fp-hinweis]').textContent()), "B11 Art „Ausfall“: Hinweis, dass das Auto auf „ausgefallen“ gesetzt wird");
   await fenster(page).locator('[name="text"]').fill("Springt nicht an"); await fenster(page).locator("footer button[value=ok]").click(); await page.waitForTimeout(500);
   gleich([(await fake(page, "fahrschule_fahrzeuge")).find((f) => f.id === "fz-1").status, (await zeilen(page))[0].stufe], ["ausgefallen", "rot"], "B11 Ausfall gemeldet: Auto „ausgefallen“, Ampel rot");
+  // B11b „Wieder im Einsatz“ (Prüfer Bedienung): der Ausfall lässt sich in der Akte zurückmelden
+  await page.click('.fp-akte [data-fp-einsatz="fz-1"]'); await page.waitForTimeout(600);
+  gleich([(await fake(page, "fahrschule_fahrzeuge")).find((f) => f.id === "fz-1").status, await page.locator(".fp-akte [data-fp-einsatz]").count(), /wieder im Einsatz/.test(await toastText(page))], ["faehrt", 0, true], "B11b „Wieder im Einsatz“: Auto fährt wieder, Hinweis verschwindet");
+  await page.evaluate(() => { window.__FAKE.tabellen.fahrschule_fahrzeuge.find((f) => f.id === "fz-1").status = "ausgefallen"; }); await page.evaluate(() => fpLaden().then(fpNeu)); await page.waitForTimeout(500);
+  // B11c Km-Stand, der nicht zum letzten passt: einmal nachfragen, beim zweiten Tipp speichern; unsinniges Jahr wird abgewiesen
+  await page.click('.fp-akte [data-fp-reiter="ueberblick"]'); await page.waitForTimeout(200);
+  await page.click('.fp-akte [data-fp-tun="km"]'); await page.waitForSelector("dialog[open] .fp-form");
+  await fenster(page).locator('[name="km"]').fill("100"); await fenster(page).locator("footer button[value=ok]").click(); await page.waitForTimeout(300);
+  pruefe((await fenster(page).count()) === 1 && /weniger als der letzte Stand/.test(await fenster(page).locator("[data-fp-fehler]").textContent()) && !(await fake(page, "fahrzeug_eintraege")).some((e) => e.km === 100), "B11c Km kleiner als der letzte Stand: Nachfrage, noch nichts gespeichert");
+  await fenster(page).locator('[name="datum"]').fill("0026-01-01"); await fenster(page).locator("footer button[value=ok]").click(); await page.waitForTimeout(300);
+  pruefe(/Bitte das Jahr prüfen/.test(await fenster(page).locator("[data-fp-fehler]").textContent()), "B11c Datum mit unsinnigem Jahr wird abgewiesen");
+  await page.evaluate(() => { const d = [...document.querySelectorAll("dialog[open].dialog")].pop(); delete d.dataset.geaendert; d.close(); }); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__FAKE.tabellen.fahrschule_fahrzeuge.find((f) => f.id === "fz-1").status = "ausgefallen"; }); await page.evaluate(() => fpLaden().then(fpNeu)); await page.waitForTimeout(400);
   // B12 Auto bearbeiten: Stand, Kennzeichen
   await page.click('.fp-akte [data-fpb="bearb"]'); await page.waitForSelector('dialog[open] select[name="status"]');
   await fenster(page).locator('select[name="status"]').selectOption("faehrt"); await fenster(page).locator('[name="kennzeichen"]').fill("xx-ko 111");

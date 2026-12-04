@@ -357,6 +357,25 @@ begin
   return null;
 end $function$;
 
+-- „Wieder im Einsatz“: Wer einen Ausfall melden darf (wer das Auto fährt, Büro, Leitung), darf das Auto auch wieder zurückmelden.
+-- Die Auto-Zeile selbst dürfen Fahrlehrer und Büro ohne Verwalten-Recht nicht ändern; deshalb dieser eine, enge Weg:
+-- nur von „ausgefallen“ auf „faehrt“, nichts sonst. Die Spur schreibt trg_fahrzeug_status_spur.
+create or replace function public.fuhrpark_wieder_im_einsatz(p_fahrzeug uuid)
+ returns boolean language plpgsql security definer set search_path to 'public'
+as $function$
+declare fs uuid; n integer;
+begin
+  select f.fahrschule_id into fs from public.fahrschule_fahrzeuge f where f.id = p_fahrzeug;
+  if fs is null or not (public.fuhrpark_darf_alles(fs) or public.fuhrpark_darf_mit(p_fahrzeug)) then
+    raise exception 'Dafür fehlt die Berechtigung.' using errcode = '42501';
+  end if;
+  update public.fahrschule_fahrzeuge set status = 'faehrt' where id = p_fahrzeug and status = 'ausgefallen';
+  get diagnostics n = row_count;
+  return n > 0;
+end $function$;
+revoke all on function public.fuhrpark_wieder_im_einsatz(uuid) from public, anon;
+grant execute on function public.fuhrpark_wieder_im_einsatz(uuid) to authenticated;
+
 revoke all on function public.fahrzeug_fristen_stempel(), public.fahrzeug_fristen_folge(), public.fahrzeug_eintraege_stempel(),
   public.fahrzeug_eintraege_folge(), public.fahrzeug_verursacher_stempel(), public.fahrzeug_status_spur() from public, anon, authenticated;
 
@@ -468,14 +487,14 @@ $function$;
 
 commit;
 
--- Prüf-Abfrage: spalten 7, tabellen 3, regeln 10, ausloeser 6, funktionen 10, in_sicherung 3, getriebe_offen 0
+-- Prüf-Abfrage: spalten 7, tabellen 3, regeln 10, ausloeser 6, funktionen 11, in_sicherung 3, getriebe_offen 0
 select (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'fahrschule_fahrzeuge'
           and column_name in ('kennzeichen', 'marke_modell', 'getriebe', 'status', 'km_stand', 'km_stand_am', 'notiz')) as spalten,
        (select count(*) from pg_tables where schemaname = 'public' and tablename in ('fahrzeug_fristen', 'fahrzeug_eintraege', 'fahrzeug_eintrag_verursacher') and rowsecurity) as tabellen,
        (select count(*) from pg_policies where schemaname = 'public' and tablename in ('fahrzeug_fristen', 'fahrzeug_eintraege', 'fahrzeug_eintrag_verursacher')) as regeln,
        (select count(*) from pg_trigger where not tgisinternal and tgenabled = 'O' and tgname in ('trg_fahrzeug_fristen_a_stempel', 'trg_fahrzeug_fristen_z_folge',
           'trg_fahrzeug_eintraege_a_stempel', 'trg_fahrzeug_eintraege_z_folge', 'trg_fahrzeug_verursacher_stempel', 'trg_fahrzeug_status_spur')) as ausloeser,
-       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('fuhrpark_darf_alles', 'fuhrpark_darf_mit', 'fuhrpark_ist_buero', 'fuhrpark_wer',
+       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('fuhrpark_darf_alles', 'fuhrpark_darf_mit', 'fuhrpark_ist_buero', 'fuhrpark_wer', 'fuhrpark_wieder_im_einsatz',
           'fahrzeug_fristen_stempel', 'fahrzeug_fristen_folge', 'fahrzeug_eintraege_stempel', 'fahrzeug_eintraege_folge', 'fahrzeug_verursacher_stempel', 'fahrzeug_status_spur')) as funktionen,
        (select count(*) from public.w24_tabellen_liste() where tabelle in ('fahrzeug_fristen', 'fahrzeug_eintraege', 'fahrzeug_eintrag_verursacher')) as in_sicherung,
        (select count(*) from public.fahrschule_fahrzeuge where getriebe is null and lower(btrim(coalesce(typ, ''))) in ('schalt', 'schalter', 'automatik')) as getriebe_offen;

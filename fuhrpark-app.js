@@ -86,7 +86,7 @@
     const vw = v(); if (!vw) return;
     const p = prof();
     const rumpf = !p || !p.fahrschule_id ? `<p class="fp-leer">Autos gibt es je Fahrschule. Bitte mit einem Konto einer Fahrschule öffnen.</p>` : FP.kartenHTML();
-    vw.innerHTML = `<div class="view-inner fp fp-app" id="fpSeite"><h1 class="fp-titel">Autos</h1><p class="fp-zahl">Deine Autos: Stand, Fristen und Mängel.</p>${rumpf}</div>`;
+    vw.innerHTML = `<div class="view-inner fp fp-app" id="fpSeite"><h1 class="fp-titel">Autos</h1><p class="fp-zahl">${wer() && wer().alles ? "Alle Autos der Fahrschule" : "Deine Autos"}: Stand, Fristen und Mängel.</p>${rumpf}</div>`;
     binde(vw.querySelector("#fpSeite"));
     zahlZeigen();
   }
@@ -110,7 +110,7 @@
 
   /* ---------- Formular im Blatt von unten ---------- */
   function formular(spec) {
-    openSheet(`<div class="sheet-h">${e(spec.titel)}</div>${spec.auto ? `<p class="muted-p" style="margin:-8px 0 14px">${e(FPK.autoName(spec.auto))}</p>` : ""}
+    openSheet(`<div class="sheet-h">${e(spec.titel)}</div>${spec.auto ? `<p class="muted-p" style="margin:-8px 0 14px;overflow-wrap:anywhere">${e(FPK.autoName(spec.auto))}</p>` : ""}
       <form id="fpForm" class="fp-app" novalidate>${FP.formHTML(spec)}
         <div class="fp-form" style="margin-top:16px"><div class="fp-fuss">${spec.loeschen ? `<button type="button" class="fp-k" id="fpFormWeg">${e(spec.loeschen.text)}</button>` : "<span></span>"}<button type="submit" class="fp-k haupt" id="fpFormOk">${e(spec.knopf)}</button></div></div></form>`, { neu: true });
     const form = document.getElementById("fpForm"); if (!form) return;

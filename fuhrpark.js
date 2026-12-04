@@ -75,12 +75,14 @@
     mein.laedt = (async () => {
       try {
         if (!online()) { mein.fehler = "Ohne Internet kann der Fuhrpark nicht geladen werden."; return false; }
+        // Jede Anfrage als eigene async-Funktion: wirft eine schon beim Aufbau, bleibt keine der anderen als
+        // unbehandelter Fehler zurück (Promise.all fängt alle).
         const [fr, ei, au, vu] = await Promise.all([
-          alle(() => supa.from("fahrzeug_fristen").select("*").eq("fahrschule_id", fs).order("faellig_am").order("id")),
-          alle(() => supa.from("fahrzeug_eintraege").select("*").eq("fahrschule_id", fs).order("datum", { ascending: false }).order("id")),
-          supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fs).order("erstellt_am"), // auch im Büro: Km-Stand und „ausgefallen“ setzt die Datenbank
-          (wer() && (wer().alles || wer().buero)) ? alle(() => supa.from("fahrzeug_eintrag_verursacher").select("*").eq("fahrschule_id", fs).order("eintrag_id")) : Promise.resolve(null),
-        ]);
+          async () => alle(() => supa.from("fahrzeug_fristen").select("*").eq("fahrschule_id", fs).order("faellig_am").order("id")),
+          async () => alle(() => supa.from("fahrzeug_eintraege").select("*").eq("fahrschule_id", fs).order("datum", { ascending: false }).order("id")),
+          async () => supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fs).order("erstellt_am"), // auch im Büro: Km-Stand und „ausgefallen“ setzt die Datenbank
+          async () => ((wer() && (wer().alles || wer().buero)) ? alle(() => supa.from("fahrzeug_eintrag_verursacher").select("*").eq("fahrschule_id", fs).order("eintrag_id")) : null),
+        ].map((f) => f()));
         if (st !== mein) return false;
         if ((fr && fr.error && fehltTabelle(fr.error)) || (ei && ei.error && fehltTabelle(ei.error))) { mein.fehlt = true; mein.fehler = ""; mein.fristen = []; mein.eintraege = []; if (au && !au.error) autosSetzen(au.data || []); mein.geladen = true; mein.zeit = Date.now(); return true; }
         const kaputt = [fr, ei, au].find((r) => r && r.error);
@@ -118,6 +120,11 @@
   const fristAendern = (id, werte, fehler) => schreibe(() => tab("fahrzeug_fristen").update(werte).eq("id", id).select("id"), fehler);
   const eintragAendern = (id, werte, fehler) => schreibe(() => tab("fahrzeug_eintraege").update(werte).eq("id", id).select("id"), fehler);
 
+  // Auto nach einem Ausfall zurückmelden (Datenbank-Funktion: nur „ausgefallen“ → „im Einsatz“)
+  async function wiederImEinsatz(a) {
+    const gut = await schreibe(async () => { const r = await um.supa().rpc("fuhrpark_wieder_im_einsatz", { p_fahrzeug: a.id }); return r.error ? r : { data: [r.data] }; });
+    if (gut) { um.melde(K.autoName(a) + " ist wieder im Einsatz."); neu(); }
+  }
   async function fristErledigen(f) {
     const am = heute(), naechste = K.folgeDatum(f, am);
     if (!(await fristAendern(f.id, { erledigt_am: am }))) return;
@@ -214,6 +221,9 @@
       ? `<div class="fp-akte-kopf"><h2 class="fp-titel">${esc(K.autoName(a))}</h2><div class="fp-akte-zeile">${unterzeile(a)} ${statusHTML(a)}</div><div>${ampelHTML(amp)}</div></div>`
       : `<header class="fl-kopf"><div class="fp-akte-titel"><h2 id="fpAkteTitel">${esc(K.autoName(a))}</h2><div class="fp-akte-zeile">${unterzeile(a)} ${statusHTML(a)} ${ampelHTML(amp)}</div></div><button type="button" class="fl-x" data-fp-zu aria-label="Akte schließen">✕</button></header>`;
     const leiste = `<div class="fp-reiter" role="tablist" aria-label="Bereiche der Akte">${REITER.map(([k, n]) => `<button type="button" role="tab" data-fp-reiter="${k}" aria-selected="${k === reiter}">${n}${zaehler[k] || ""}</button>`).join("")}</div>`;
+    // Ausfall gemeldet: Wer am Auto mitarbeitet, meldet es hier auch wieder zurück (sonst bliebe es für Fahrlehrer dauerhaft rot)
+    const ausfall = !st.fehlt && K.status(a) === "ausgefallen" && (mit || (w && w.alles))
+      ? `<p class="fp-meldung fp-ausfall">Das Auto ist als ausgefallen gemeldet. <button type="button" class="fp-k haupt" data-fp-einsatz="${esc(a.id)}">Wieder im Einsatz</button></p>` : "";
     let inhalt = "";
     if (st.fehlt) inhalt = `<p class="fp-meldung">Der Fuhrpark wird gerade eingerichtet. Fristen, Verlauf und Mängel gibt es in Kürze.</p>`;
     else if (reiter === "fristen") {
@@ -250,7 +260,7 @@
         <div class="fp-block"><h3>Auto</h3><dl class="fp-daten">${daten.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></div>
         ${um.akteExtra ? um.akteExtra(a) : ""}`;
     }
-    return um.ort === "app" ? `${kopf}${leiste}<div class="fp-seite">${inhalt}</div>` : `<div class="fl-innen">${kopf}${leiste}<div class="fl-inhalt">${inhalt}</div></div>`;
+    return um.ort === "app" ? `${kopf}${leiste}<div class="fp-seite">${ausfall}${inhalt}</div>` : `<div class="fl-innen">${kopf}${leiste}<div class="fl-inhalt">${ausfall}${inhalt}</div></div>`;
   }
   // Akte in einen Behälter zeichnen (Büro: das Blatt, App: die Seite). Bleibt aktuell, bis akteZu() gerufen wird.
   function akteIn(el, autoId, reiter) {
@@ -330,12 +340,30 @@
   }
   const setze = (form, name, wert) => { const x = form.querySelector(`[name="${name}"]`); if (x) x.value = wert == null ? "" : wert; };
   const hinweis = (form, name, text) => { const x = form.querySelector(`[data-fp-feld="${name}"] [data-fp-hinweis]`); if (x) x.textContent = text || ""; };
-  const pruefeDatum = (d, fehler, was) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) { fehler.text = "Bitte " + was + " eintragen."; return false; } return true; };
+  // Datum: vorhanden und in einem sinnvollen Rahmen (ein Tippfehler wie 0026 oder 2206 gäbe sonst „überfällig seit 2000 Jahren“)
+  const pruefeDatum = (d, fehler, was) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) { fehler.text = "Bitte " + was + " eintragen."; return false; }
+    const jahr = Number(d.slice(0, 4)), jetzt = Number(heute().slice(0, 4));
+    if (jahr < 2000 || jahr > jetzt + 30) { fehler.text = "Bitte das Jahr prüfen: " + K.datumDE(d) + " kann nicht stimmen."; return false; }
+    return true;
+  };
+  // Km-Stand, der nicht zum letzten passt (kleiner oder über 100.000 km mehr): einmal nachfragen, beim zweiten Tipp speichern
+  let kmBestaetigt = "";
+  function kmUnklar(a, km, datum, fehler) {
+    if (km == null || a.km_stand == null || (a.km_stand_am && datum < a.km_stand_am)) return false;
+    const merk = [a.id, km, datum].join("|");
+    if (kmBestaetigt === merk) return false;
+    const kleiner = km < a.km_stand, sprung = km > a.km_stand + 100000;
+    if (!kleiner && !sprung) return false;
+    kmBestaetigt = merk;
+    fehler.text = (kleiner ? "Das ist weniger als der letzte Stand (" : "Das ist viel mehr als der letzte Stand (") + K.kmText(a.km_stand) + "). Bitte prüfen. Stimmt die Zahl, tippe noch einmal auf Speichern.";
+    return true;
+  }
 
   function formEintrag(a, art, e) {
     const w = wer(), fest = art === "mangel" || art === "km";
     const felder = [];
-    if (!fest) felder.push({ name: "art", label: "Was war es?", typ: "select", wert: e ? e.art : (art || "wartung"), optionen: ["wartung", "reparatur", "reifen", "schaden", "ausfall", "notiz"].map((k) => [k, K.EINTRAG_ARTEN[k]]), hinweis: (e ? e.art : art) === "ausfall" ? "Das Auto wird auf „ausgefallen“ gesetzt." : "" });
+    if (!fest) felder.push({ name: "art", label: "Was war es?", typ: "select", wert: e ? e.art : (art || "wartung"), optionen: ["wartung", "reparatur", "reifen", "schaden", "ausfall", "notiz"].map((k) => [k, K.EINTRAG_ARTEN[k]]), hinweis: !e && art === "ausfall" ? "Das Auto wird auf „ausgefallen“ gesetzt. In der Akte meldest du es mit „Wieder im Einsatz“ zurück." : "" });
     felder.push({ name: "datum", label: "Datum", typ: "date", wert: e ? e.datum : heute(), pflicht: true });
     if (art === "km") felder.push({ name: "km", label: "Km-Stand", typ: "zahl", wert: e ? e.km : "", pflicht: true, platz: a.km_stand != null ? "zuletzt " + K.zahlDE(a.km_stand) : "z. B. 48.210", max: 9 });
     else {
@@ -346,7 +374,7 @@
     }
     return {
       titel: e ? "Eintrag ändern" : art === "mangel" ? "Mangel melden" : art === "km" ? "Km eintragen" : "Eintrag", knopf: e ? "Speichern" : art === "mangel" ? "Mangel melden" : "Eintragen", felder, auto: a,
-      aenderung: fest ? null : (name, werte, form) => { if (name === "art") hinweis(form, "art", !e && werte.art === "ausfall" ? "Das Auto wird auf „ausgefallen“ gesetzt." : ""); },
+      aenderung: fest ? null : (name, werte, form) => { if (name === "art") hinweis(form, "art", !e && werte.art === "ausfall" ? "Das Auto wird auf „ausgefallen“ gesetzt. In der Akte meldest du es mit „Wieder im Einsatz“ zurück." : ""); },
       loeschen: e && K.darfEintragAendern(e, w) ? { text: "Löschen", tun: () => loeschen("fahrzeug_eintraege", e, "Eintrag") } : null,
       speichern: async (werte, fehler) => {
         const artNeu = fest ? art : werte.art;
@@ -355,6 +383,8 @@
         const km = K.zahlAus(werte.km), kosten = K.zahlAus(werte.kosten);
         if (isNaN(km) || (km != null && (km % 1 || km > 2000000))) { fehler.text = "Bitte den Km-Stand als ganze Zahl eintragen."; return false; }
         if (artNeu === "km" && km == null) { fehler.text = "Bitte den Km-Stand eintragen."; return false; }
+        if (km != null && km < 1) { fehler.text = "Bitte den Km-Stand eintragen (mehr als 0)."; return false; }
+        if ((!e || km !== e.km) && kmUnklar(a, km, werte.datum, fehler)) return false;
         if (isNaN(kosten)) { fehler.text = "Bitte die Kosten als Zahl eintragen, zum Beispiel 412,50."; return false; }
         const text = String(werte.text || "").trim();
         if (artNeu !== "km" && !text) { fehler.text = "Bitte kurz beschreiben."; return false; }
@@ -426,7 +456,7 @@
   // Ein Klick-Verteiler für einen Bereich (Tabelle, Karten, Akte). oeffne(autoId, reiter) zeigt die Akte (kommt von der Seite).
   function binden(wurzel, oeffne) {
     wurzel.addEventListener("click", (ev) => {
-      const t = ev.target.closest("[data-fp-auto],[data-fp-tun],[data-fp-reiter],[data-fp-erledigt],[data-fp-offen],[data-fp-frist],[data-fp-eintrag],[data-fp-mangel],[data-fp-art],[data-fp-zurueck],[data-fp-endgueltig],[data-fp-zu],[data-fp-neu-laden]");
+      const t = ev.target.closest("[data-fp-auto],[data-fp-tun],[data-fp-reiter],[data-fp-erledigt],[data-fp-einsatz],[data-fp-offen],[data-fp-frist],[data-fp-eintrag],[data-fp-mangel],[data-fp-art],[data-fp-zurueck],[data-fp-endgueltig],[data-fp-zu],[data-fp-neu-laden]");
       if (!t || !wurzel.contains(t)) return;
       const d = t.dataset;
       if ("fpZu" in d) { if (um.akteZu) um.akteZu(); return; }
@@ -438,6 +468,7 @@
       if (t.disabled) return;
       const sperren = async (fn) => { t.disabled = true; try { await fn(); } finally { if (t.isConnected) t.disabled = false; } }; // Doppel-Tipp
       const f = (id) => st.fristen.find((x) => x.id === id), e = (id) => st.eintraege.find((x) => x.id === id);
+      if ("fpEinsatz" in d) { const a = auto(d.fpEinsatz); if (a) sperren(() => wiederImEinsatz(a)); return; }
       if ("fpErledigt" in d) { const x = f(d.fpErledigt); if (x) sperren(() => fristErledigen(x)); return; }
       if ("fpOffen" in d) { const x = f(d.fpOffen); if (x) sperren(() => fristOffen(x)); return; }
       if ("fpFrist" in d) { const x = f(d.fpFrist), a = x && auto(x.fahrzeug_id); if (a) um.formular(formFrist(a, x)); return; }

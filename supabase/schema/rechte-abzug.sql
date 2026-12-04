@@ -448,6 +448,9 @@ CREATE TRIGGER trg_termin_a_pruefung_spiegel BEFORE UPDATE ON public.kalender_te
 -- fuhrpark_ist_buero(fahrschule) = Büro, Leitung oder Super-Admin (liest Führerscheinkontrolle und Verursacher).
 -- Fahrlehrer: liest und schreibt nur an eigenen Autos, ändert/löscht nur Eigenes, nie Führerscheinkontrolle/Verursacher.
 -- Löschen = geloescht_am (Papierkorb); endgültig nur darf_alles und nur, was schon im Papierkorb liegt.
+-- fuhrpark_wieder_im_einsatz(fahrzeug) (security definer, EXECUTE nur authenticated): wer am Auto mitarbeiten darf, setzt den
+--   Stand von „ausgefallen“ auf „faehrt“ zurück – sonst nichts. Die Auto-Zeile selbst bleibt für Fahrlehrer gesperrt.
+-- Autos werden nie endgültig gelöscht (Fremdschlüssel der neuen Tabellen: restrict).
 -- fahrschule_fahrzeuge: Regeln unverändert (alle der Fahrschule lesen die Zeile, also auch Kennzeichen und Notiz).
 create trigger trg_fahrzeug_fristen_a_stempel before insert or update on public.fahrzeug_fristen for each row execute function public.fahrzeug_fristen_stempel();
 create trigger trg_fahrzeug_fristen_z_folge after insert or update on public.fahrzeug_fristen for each row execute function public.fahrzeug_fristen_folge();

@@ -754,6 +754,14 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     return a.fahrschule_id === w.fs && (w.buero || (a.fahrlehrer_ids || []).includes(w.uid)) && !(name === "fahrzeug_fristen" && r.art === "fuehrerscheinkontrolle");
   }
   const FP_RLS = { data: null, error: { code: "42501", message: 'new row violates row-level security policy' } };
+  // „Wieder im Einsatz“ (wie die Migration): wer am Auto mitarbeiten darf, nur von „ausgefallen“ auf „faehrt“
+  F.rpcs = F.rpcs || {};
+  F.rpcs.fuhrpark_wieder_im_einsatz = (args) => {
+    const a = fpAuto(args && args.p_fahrzeug), w = fpWer();
+    if (!a || !fpSchreibbar("fahrzeug_eintraege", { fahrzeug_id: a.id }, w)) throw new Error("Dafür fehlt die Berechtigung.");
+    if (a.status !== "ausgefallen") return false;
+    a.status = "faehrt"; return true;
+  };
   // Km-Stand am Auto = neuester nicht gelöschter Eintrag mit Km (wie die Migration)
   function fpKmNeu(autoId) {
     const a = fpAuto(autoId); if (!a) return;
