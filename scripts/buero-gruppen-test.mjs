@@ -73,7 +73,7 @@ const log = (page, tab, art) => page.evaluate(([t, a]) => window.__FAKE.log.filt
 // ---- Werkstatt 11 Schritt 1: flache Leiste ----
 const HAUPT = [["#heute", "Heute"], ["#kalender", "Kalender"], ["#schueler", "Schüler"], ["#pruefungen", "Prüfungen"], ["#fristen", "Fristen"], ["#zahlungen", "Zahlungen"], ["#fahrchecks", "Fahrcheck"], ["#zahlen", "Statistik"]];
 // W16 Teil 2 + W11 (Leiste kürzer): Urlaub und Schichtplan liegen im Kalender, Backups unter Einstellungen – kein eigener Leistenpunkt
-const NEBEN = [["#team", "Fahrlehrer & Büro"], ["#flotte", "Fahrzeuge"], ["#strecken", "Strecken"], ["#neuigkeiten", "Neuigkeiten"], ["#einstellungen", "Einstellungen"]];
+const NEBEN = [["#team", "Fahrlehrer & Büro"], ["#flotte", "Autos"], ["#strecken", "Strecken"], ["#neuigkeiten", "Neuigkeiten"], ["#einstellungen", "Einstellungen"]];
 const punkte = (page) => page.$$eval("#nav .nav-punkt", (l) => l.map((a) => [a.getAttribute("href"), a.querySelector(".nav-text").textContent.trim(), !!a.querySelector("svg"), Math.round(a.getBoundingClientRect().height), a.getAttribute("aria-current") === "page"]));
 const markiert = (page) => page.$$eval('#nav .nav-punkt[aria-current="page"]', (l) => l.map((a) => a.getAttribute("href")).join(","));
 {

@@ -1,0 +1,150 @@
+/* Fuhrpark (W44) – Aussehen für Büro (buero.html) und App (index.html). Nur feste Design-Werte aus buero.css (:root):
+   Abstände --a1…--a6, Rundungen --r-feld/--r-karte/--r-marke, Schatten --schatten-auf, Schrift --s-klein…--s-seite,
+   Farben --surface/--txt/--muted/… und die Ampelfarben. Kein neuer Stil: Karten, Tabellen, Marken und Knöpfe kommen im Büro aus
+   buero.css, das Blatt von rechts aus filterleiste.css (.fl-blatt). Die App bringt dieselben Farbnamen mit; die fehlenden festen
+   Werte stehen unten bei .fp-app (gleiche Zahlen wie im Büro). */
+
+/* ---------- Ampel: Punkt + Wort (nie nur Farbe) ---------- */
+.fp-ampel{display:inline-flex;align-items:center;gap:var(--a2);font-size:var(--s-klein);font-weight:600;color:var(--muted);}
+.fp-ampel::before{content:"";flex:0 0 auto;width:12px;height:12px;border-radius:var(--r-marke);background:var(--gruen);}
+.fp-ampel.gelb::before{background:var(--gelb);}
+.fp-ampel.rot::before{background:var(--rot);}
+.fp-ampel.grau::before{background:var(--line);}
+.fp-ampel.rot{color:var(--pill-rot);} .fp-ampel.gelb{color:var(--pill-gelb);}
+.fp-wort{font-weight:700;} .fp-wort.rot{color:var(--pill-rot);} .fp-wort.gelb{color:var(--pill-gelb);}
+.fp-unter{color:var(--muted);font-size:var(--s-klein);overflow-wrap:anywhere;min-width:0;}
+.fp-ausfall{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--a2);border-left-color:var(--rot);}
+.fp-kz{display:inline-block;padding:1px var(--a2);border:1px solid var(--line);border-radius:6px;font-size:var(--s-klein);font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.fp-zahl{margin:0;color:var(--muted);font-size:var(--s-text);}
+.fp-hinweis{margin:var(--a2) 0 0;color:var(--muted);font-size:var(--s-klein);}
+.fp-legende{margin:0 0 var(--a3);}
+.fp-leer{margin:0;padding:var(--a3) 0;color:var(--muted);font-size:var(--s-text);}
+.fp-meldung{margin:0 0 var(--a3);padding:var(--a3) var(--a4);border:1px solid var(--line);border-left:4px solid var(--gelb);border-radius:var(--r-feld);background:var(--surface);font-size:var(--s-text);}
+
+/* ---------- Büro: Tabelle der Autos (Tabelle selbst aus buero.css) ---------- */
+.fp-tab tr.rot>td:first-child{box-shadow:inset 4px 0 0 var(--rot);} .fp-tab tr.gelb>td:first-child{box-shadow:inset 4px 0 0 var(--gelb);}
+.fp-tab tr.gruen>td:first-child{box-shadow:inset 4px 0 0 var(--gruen);} .fp-tab tr.grau>td:first-child{box-shadow:inset 4px 0 0 var(--line);}
+.fp-auto{display:grid;gap:2px;justify-items:start;width:100%;min-height:44px;padding:var(--a1) 0;border:0;background:transparent;color:var(--txt);font:inherit;text-align:left;cursor:pointer;}
+.fp-auto b{font-size:var(--s-basis);overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;}
+.fp-auto:hover b{text-decoration-color:var(--akzent-dark);}
+.fp-auto:focus-visible,.fp-reiter button:focus-visible,.fp-akte button:focus-visible,.fp button:focus-visible,.fp-form :focus-visible{outline:3px solid var(--fokus);outline-offset:2px;}
+.fp-stand{display:grid;gap:2px;margin-top:var(--a1);}
+.fp-treffer{display:block;color:var(--muted);font-size:var(--s-klein);}
+
+/* ---------- Akte: Blatt von rechts (wie das Filter-Blatt, breiter) ---------- */
+.fl-blatt.fp-akte{width:min(600px,100vw);}
+.fp-akte-huelle{height:100%;}
+.fp-akte .fl-kopf{align-items:flex-start;}
+.fp-akte .fl-x{flex:0 0 44px;}
+.fp-akte-titel{min-width:0;display:grid;gap:var(--a1);}
+.fp-akte-titel h2{overflow-wrap:anywhere;margin:0;}
+.fp-akte-zeile{display:flex;align-items:center;gap:var(--a2);flex-wrap:wrap;}
+.fp-reiter{flex:0 0 auto;display:flex;gap:var(--a1);padding:0 var(--a4);border-bottom:1px solid var(--line-soft);}
+.fp-reiter button{flex:0 0 auto;min-height:48px;padding:0 var(--a3);border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;white-space:nowrap;}
+.fp-reiter button[aria-selected="true"]{color:var(--txt);border-bottom-color:var(--akzent-dark);}
+.fp-n{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:var(--a1);padding:0 var(--a1);border-radius:var(--r-marke);background:var(--surface-2);color:var(--txt);font-size:var(--s-klein);font-weight:700;}
+.fp-n.rot{background:var(--rot-soft);color:var(--pill-rot);} .fp-n.gelb{background:var(--gelb-soft);color:var(--pill-gelb);}
+.fp-tun{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--a2);margin:var(--a3) 0 var(--a4);}
+.fp-tun button{display:grid;justify-items:center;align-content:center;gap:var(--a1);min-height:64px;padding:var(--a2);border:1px solid var(--line);border-radius:var(--r-feld);background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-klein);font-weight:700;cursor:pointer;text-align:center;line-height:1.2;}
+.fp-tun button:hover{background:var(--surface-2);}
+.fp-tun svg{width:22px;height:22px;color:var(--akzent-dark);}
+.fp-block{padding:var(--a4) 0;border-bottom:1px solid var(--line-soft);}
+.fp-block:last-child{border-bottom:0;}
+.fp-block>h3{font-family:inherit;font-size:var(--s-basis);font-weight:700;margin:0 0 var(--a2);display:flex;align-items:center;justify-content:space-between;gap:var(--a3);min-height:44px;}
+.fp-textknopf{min-height:44px;padding:0 var(--a2);border:0;border-radius:var(--r-feld);background:transparent;color:var(--akzent-dark);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;}
+.fp-textknopf:hover{background:var(--surface-2);}
+.fp-daten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a3) var(--a4);margin:0;}
+.fp-daten div{min-width:0;}
+.fp-daten dt{color:var(--faint);font-size:var(--s-klein);font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+.fp-daten dd{margin:0;font-size:var(--s-text);overflow-wrap:anywhere;}
+.fp-eintraege{display:grid;gap:var(--a2);margin:0;padding:0;list-style:none;}
+.fp-eintrag{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--a1) var(--a3);align-items:start;padding:var(--a3);border:1px solid var(--line-soft);border-radius:var(--r-feld);background:var(--bg);}
+.fp-eintrag.rot{border-left:4px solid var(--rot);} .fp-eintrag.gelb{border-left:4px solid var(--gelb);} .fp-eintrag.gruen{border-left:4px solid var(--gruen);}
+.fp-wann{font-size:var(--s-klein);font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:2px;}
+.fp-was{min-width:0;display:grid;gap:2px;}
+.fp-was b{font-size:var(--s-text);overflow-wrap:anywhere;white-space:pre-line;}
+.fp-neben{display:flex;gap:var(--a2);align-items:center;flex-wrap:wrap;justify-content:flex-end;}
+.fp-k{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--a3);border:1px solid var(--line);border-radius:var(--r-feld);background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-text);font-weight:600;cursor:pointer;white-space:nowrap;}
+.fp-k:hover{background:var(--surface-2);}
+.fp-k.haupt{background:var(--akzent);border-color:var(--akzent);color:#fff;}
+.fp-k:disabled{opacity:.55;cursor:default;}
+.fp-chips{display:flex;gap:var(--a2);overflow-x:auto;margin:0 0 var(--a3);padding-bottom:2px;scrollbar-width:none;}
+.fp-chips::-webkit-scrollbar{display:none;}
+.fp-chip{flex:0 0 auto;min-height:44px;padding:0 var(--a3);border:1px solid var(--line);border-radius:var(--r-marke);background:var(--surface);color:var(--txt);font:inherit;font-size:var(--s-klein);font-weight:700;cursor:pointer;white-space:nowrap;}
+.fp-chip[aria-pressed="true"]{background:var(--txt);border-color:var(--txt);color:var(--surface);}
+.fp-korb{margin-top:var(--a3);}
+.fp-korb summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted);font-size:var(--s-text);font-weight:600;}
+.fp-marke{display:inline-flex;align-items:center;padding:2px var(--a2);border-radius:var(--r-marke);background:var(--surface-2);color:var(--muted);font-size:var(--s-klein);font-weight:600;white-space:nowrap;}
+.fp-marke.rot{background:var(--rot-soft);color:var(--pill-rot);} .fp-marke.gelb{background:var(--gelb-soft);color:var(--pill-gelb);} .fp-marke.gruen{background:var(--gruen-soft);color:var(--pill-gruen);}
+
+/* ---------- Formulare (gleich in Büro und App) ---------- */
+.fp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a4) var(--a4);}
+.fp-feld{display:grid;gap:var(--a1);min-width:0;font-size:var(--s-text);font-weight:600;}
+.fp-feld.voll{grid-column:1/-1;}
+.fp-feld input,.fp-feld select,.fp-feld textarea{min-height:46px;min-width:0;width:100%;padding:0 var(--a3);border:1px solid var(--feld);border-radius:var(--r-feld);background:var(--bg);color:var(--txt);font:inherit;font-weight:400;}
+.fp-feld textarea{min-height:92px;padding:var(--a2) var(--a3);resize:vertical;}
+.fp-feld .fp-hinweis{margin:0;font-weight:400;}
+.fp-form .fp-fuss{grid-column:1/-1;display:flex;gap:var(--a2);justify-content:space-between;flex-wrap:wrap;}
+.fp-fehler{grid-column:1/-1;margin:0;color:var(--pill-rot);font-size:var(--s-text);font-weight:600;}
+.fp-fehler:empty{display:none;}
+
+/* ---------- App (Handy): Karten der eigenen Autos ---------- */
+.fp-app{--a1:4px;--a2:8px;--a3:12px;--a4:16px;--a5:24px;--a6:32px;--r-feld:10px;--r-karte:14px;--r-marke:999px;
+  --s-klein:13px;--s-text:15px;--s-basis:17px;--s-titel:22px;--s-seite:28px;--schatten-auf:0 8px 28px rgba(0,0,0,.5);
+  --rot-soft:rgba(207,90,72,.18);--gelb-soft:rgba(207,154,62,.2);--gruen-soft:rgba(76,175,114,.18);
+  --pill-rot:#f5a094;--pill-gelb:#d9a64a;--pill-gruen:#8fd6a9;--akzent-dark:#8fcaa4;
+  font-family:var(--k-font-text,inherit);color:var(--txt);}
+body.light .fp-app{--schatten-auf:0 8px 28px rgba(30,30,45,.16);--rot-soft:rgba(192,80,63,.12);--gelb-soft:rgba(207,154,62,.16);--gruen-soft:rgba(76,175,114,.14);
+  --pill-rot:#a03a2b;--pill-gelb:#7a5410;--pill-gruen:#24693f;--akzent-dark:#2f6b47;--rot:#c0503f;--gelb:#a07018;--gruen:#3f9a62;}
+.fp-app .fp-titel{font-family:var(--k-font-titel,Georgia,serif);font-size:30px;font-weight:700;margin:0 0 var(--a1);letter-spacing:-.01em;overflow-wrap:anywhere;}
+.fp-app h3{font-family:inherit;}
+.fp-karten{display:grid;gap:var(--a3);margin-top:var(--a4);}
+.fp-karte{border:1px solid var(--line-soft);border-radius:var(--r-karte);background:var(--surface);overflow:hidden;}
+.fp-karte.rot{border-top:4px solid var(--rot);} .fp-karte.gelb{border-top:4px solid var(--gelb);} .fp-karte.gruen{border-top:4px solid var(--gruen);} .fp-karte.grau{border-top:4px solid var(--line);}
+.fp-karte-kopf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a1) var(--a2);align-items:center;width:100%;min-height:64px;padding:var(--a3) var(--a4);border:0;background:transparent;color:var(--txt);font:inherit;text-align:left;cursor:pointer;}
+.fp-karte-kopf b{font-size:var(--s-basis);overflow-wrap:anywhere;}
+.fp-name{min-width:0;display:grid;gap:2px;}
+.fp-karte-infos{display:grid;gap:var(--a1);padding:0 var(--a4) var(--a3);font-size:var(--s-text);}
+.fp-karte .fp-tun{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:0 var(--a3) var(--a3);}
+.fp-karte .fp-tun button{grid-auto-flow:column;justify-content:center;min-height:48px;padding:0 var(--a2);gap:var(--a2);font-size:var(--s-text);}
+.fp-zwischen{font-size:var(--s-basis);font-weight:700;margin:var(--a5) 0 var(--a2);}
+.fp-andere{display:grid;gap:0;margin:0;padding:0;list-style:none;border:1px solid var(--line-soft);border-radius:var(--r-karte);background:var(--surface);}
+.fp-andere li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a2);align-items:center;min-height:52px;padding:var(--a2) var(--a4);border-bottom:1px solid var(--line-soft);font-size:var(--s-text);}
+.fp-andere li:last-child{border-bottom:0;}
+.fp-app .fp-akte-kopf{display:grid;gap:var(--a2);margin:0 0 var(--a2);}
+.fp-app .fp-reiter{padding:0;margin:0 calc(-1 * var(--a1));}
+.fp-app .fp-seite{padding-top:var(--a2);}
+
+@media (max-width:600px){
+  .fl-blatt.fp-akte{width:100vw;border-left:0;}
+  /* vier Reiter passen ohne Wischen auf 360 px */
+  .fp-reiter{padding:0 var(--a2);gap:0;}
+  .fp-reiter button{flex:1 1 0;min-width:0;padding:0 var(--a1);font-size:var(--s-klein);}
+  .fp-n{min-width:18px;height:18px;margin-left:2px;}
+  .fp-tun{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .fp-daten{grid-template-columns:minmax(0,1fr);}
+  .fp-eintrag{grid-template-columns:minmax(0,1fr);}
+  .fp-neben{justify-content:flex-start;}
+  .fp-form{grid-template-columns:minmax(0,1fr);}
+  /* Büro-Liste der Autos am Handy: jede Zeile als Karte (Name und Stand, Termine, Buchungslink, Knöpfe untereinander) */
+  .fp-tab,.fp-tab tbody{display:block;}
+  .fp-tab thead{display:none;}
+  .fp-tab tr{display:grid;gap:var(--a2);padding:var(--a3) 0 var(--a3) var(--a3);border-bottom:1px solid var(--line-soft);}
+  .fp-tab tr:last-child{border-bottom:0;}
+  .fp-tab td,.fp-tab td.zahlspalte{display:block;padding:0;border:0;text-align:left;}
+  .fp-tab tr[class]>td:first-child{box-shadow:none;}
+  .fp-tab tr.rot{box-shadow:inset 4px 0 0 var(--rot);} .fp-tab tr.gelb{box-shadow:inset 4px 0 0 var(--gelb);}
+  .fp-tab tr.gruen{box-shadow:inset 4px 0 0 var(--gruen);} .fp-tab tr.grau{box-shadow:inset 4px 0 0 var(--line);}
+  .fp-tab td.zahlspalte{font-size:var(--s-klein);color:var(--muted);}
+  .fp-tab td.zahlspalte::after{content:" Termine in den nächsten 7 Tagen";}
+  .fp-tab .fz-link-name{display:none;}
+  .tabelle.fp-tab td.aktionen{width:auto;}
+  .tabelle.fp-tab td .aktionen-box{flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:flex-start;max-width:none;margin-left:0;min-width:0;}
+}
+
+/* ---------- App: Zahl am Menü-Eintrag „Autos“ und am Reiter „Mehr“ (fällige Fristen) ---------- */
+.fp-nav-zahl,.fp-tab-zahl{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--pill-rot,#a03a2b);color:#fff;font:700 12px/1 system-ui,sans-serif;}
+.fp-nav-zahl{margin-left:auto;}
+.fp-nav-zahl[hidden],.fp-tab-zahl[hidden]{display:none;}
+.tab-i:has(.fp-tab-zahl){position:relative;}
+.fp-tab-zahl{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;font-size:11px;}

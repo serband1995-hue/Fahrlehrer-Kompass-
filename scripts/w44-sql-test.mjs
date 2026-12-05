@@ -81,6 +81,24 @@ await als(PA, () => q(`insert into public.kalender_termine (id, fahrschule_id, f
 ok("neu, zwei Autos heißen gleich → nichts geraten", { fahrzeug: "Golf", fahrzeug_id: null }, await t("n3"));
 await als(PA, () => q(`insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum, von, bis, fahrzeug) values ('n4','${A}','${PA}','2026-12-10','16:00','17:30','Altes Auto')`));
 ok("neu, nur ein entferntes Auto heißt so → dieses", { fahrzeug: "Altes Auto", fahrzeug_id: ALT }, await t("n4"));
+// --- Phase 1 (Fable-Richter 04.12.2026): Die App schickt fahrzeug_id nur mit, wenn sie das Auto kennt – nie als null ---
+{
+  const golf = (await q(`select id from public.fahrschule_fahrzeuge where fahrschule_id = '${A}' and lower(btrim(name)) = 'golf' order by id limit 1`))[0].id;
+  await q(`insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum, von, bis, fahrzeug, fahrzeug_id) values ('r1','${A}','${PA}','2026-12-11','10:00','11:30','Golf','${golf}')`);
+  // Upsert der App OHNE die Spalte (Zeit geändert): die Wahl des Büros bleibt
+  await als(PA, () => q(`insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum, von, bis, fahrzeug) values ('r1','${A}','${PA}','2026-12-11','10:15','11:45','Golf')
+    on conflict (id) do update set von = excluded.von, bis = excluded.bis, fahrzeug = excluded.fahrzeug`));
+  ok("Upsert ohne die Spalte (Name doppelt, Büro hat gewählt) lässt die Verbindung stehen", { fahrzeug: "Golf", fahrzeug_id: golf }, await t("r1"));
+  // Upsert MIT der richtigen id (App kennt das Auto): bleibt
+  await als(PA, () => q(`insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum, von, bis, fahrzeug, fahrzeug_id) values ('n1','${A}','${PA}','2026-12-10','10:00','11:30','q2  SCHALTER ','${Q2}')
+    on conflict (id) do update set von = excluded.von, fahrzeug = excluded.fahrzeug, fahrzeug_id = excluded.fahrzeug_id`));
+  ok("Upsert mit der id des Autos: Verbindung bleibt", { fahrzeug: "q2  SCHALTER ", fahrzeug_id: Q2 }, await t("n1"));
+  // Zur Warnung festgehalten: ein mitgeschicktes null löst die Verbindung – deshalb schickt die App es nie
+  await als(PA, () => q(`insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum, von, bis, fahrzeug, fahrzeug_id) values ('r1','${A}','${PA}','2026-12-11','10:15','11:45','Golf', null)
+    on conflict (id) do update set fahrzeug = excluded.fahrzeug, fahrzeug_id = excluded.fahrzeug_id`));
+  ok("(Grund der Regel) Upsert mit null löst die Verbindung bei doppeltem Namen", { fahrzeug: "Golf", fahrzeug_id: null }, await t("r1"));
+  await q(`delete from public.kalender_termine where id = 'r1'`);
+}
 await als(PA, () => q(`insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum, von, bis) values ('n5','${A}','${PA}','2026-12-10','18:00','19:30')`));
 ok("neu, ohne Auto → beides leer", { fahrzeug: null, fahrzeug_id: null }, await t("n5"));
 await als(FREMD, () => q(`insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum, von, bis, fahrzeug) values ('fn1','${B}','${FREMD}','2026-12-10','10:00','11:30','Q2 Schalter')`));

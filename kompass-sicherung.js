@@ -22,6 +22,7 @@
     schueler_verschiebungen: "Verschiebungen", schueler_punkte: "Punkte", provisionen: "Provisionen", pruefungstage: "Prüfungstage",
     kalender_termine: "Termine (mit Papierkorb)", pruefungstermine: "Prüfungen", kalender_pruefungen: "Prüfungsergebnisse",
     fc_abgaben: "Fahrcheck-Abgaben", public_bookings: "Online-Buchungen", fahrzeug_konflikt_gesehen: "Fahrzeug-Hinweise gesehen",
+    fahrzeug_fristen: "Autos: Fristen", fahrzeug_eintraege: "Autos: Verlauf und Mängel", fahrzeug_eintrag_verursacher: "Autos: Verursacher",
     zahlungsbelege: "Belege", zahlungs_mails: "Zahlungs-Mails", erinnerungs_mails: "Erinnerungs-Mails",
     aenderungsprotokoll: "Änderungsprotokoll", snapshots: "Handy-Stände der Fahrlehrer",
     theorie_teilnahme: "Theorie-Teilnahme", lc_zuordnung: "LeadConnector-Zuordnung"
