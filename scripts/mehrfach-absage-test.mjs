@@ -165,7 +165,9 @@ const oeffneUeberMenue = async () => {
   await p.click("#cmAbsagen"); await warte(p, 650); // Absage-Knopf ist nach dem Öffnen 0,6 s gegen Doppel-Tipp gesperrt
 };
 const ebenso = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-const eWoche = await p.evaluate(() => isoWeekStart(window.__tag(2)) === isoWeekStart(window.__tag(1)));
+// ma-e (übermorgen) wird angeboten, wenn er im Auswahl-Zeitraum liegt: Woche des angezeigten Tags,
+// am Wochenende (Sa/So) bis Ende der nächsten Woche (wie openMehrfachAbsage). Sonst schlägt der Test samstags fehl.
+const eWoche = await p.evaluate(() => { const ref = window.__tag(1); const ws = isoWeekStart(ref); return window.__tag(2) <= addDays(ws, weekdayMon0(ref) >= 5 ? 13 : 6); });
 
 await pruefe("A1", "„⋯“ im Kalender-Kopf (≥ 44 px) → „Mehrere Termine absagen“; angeboten: kommende Termine, Unterschriebene gesperrt, keine Sperrzeit, nichts Vergangenes", async () => {
   const f = []; await setzeTermine();
