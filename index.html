@@ -5195,7 +5195,7 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
       const geaendertIds = new Set(art === "schueler" ? [] : (noch || []).filter(r => merk[r.id] !== undefined && _w46ServerWert(art, r) !== merk[r.id]).map(r => r.id));
       geaendertIds.forEach(id => { const r = (noch || []).find(x => x.id === id); konfliktWeg.push(r); if (loeschWertFuer && loeschWertFuer(id)) _stornoVergessen(id); });
       // W28: Büro-Termine (Vortest, Simulator, Beratung, MPU) löscht die App nie – auch nicht über eine alte Kopie
-      let zuLoeschen = (noch || []).filter(r => (!termine || !istNurBueroArt(r.art)) && !geaendertIds.has(r.id)).map(r => r.id);
+      let zuLoeschen = (noch || []).filter(r => !termine || !istNurBueroArt(r.art)).filter(r => !geaendertIds.has(r.id)).map(r => r.id);
       // K7: Stornierte Stunden einzeln (mit Grund und Vermerk); was es aktiv nicht mehr gibt, braucht keinen Storno mehr
       if (loeschWertFuer) {
         const aktiv = new Set(zuLoeschen);
@@ -8716,7 +8716,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION = "2026.12.06.1";
+const APP_VERSION="2026.12.06.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
