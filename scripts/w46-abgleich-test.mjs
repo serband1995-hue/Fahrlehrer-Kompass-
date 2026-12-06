@@ -444,14 +444,37 @@ fall("2 Zwei Fenster (App + Browser): ein Termin aus dem einen Fenster geht durc
   if (hinweisB) f("Hinweis im aktiven Fenster B");
   if (!gespeichert.includes("L1") || !(JSON.parse(await ruf(() => localStorage.getItem(STORE_KEY))).lessons.find((l) => l.id === "L1") || {}).notiz) f("Speichern im aktiven Fenster B klappt nicht");
   await B.close();
-  // Zurück in A: „Hier weiterarbeiten“ lädt neu und übernimmt
+  // Zurück in A: „Hier nutzen“ lädt neu und übernimmt
   if (hinweisA) {
     await ruf(() => document.querySelector("#w46TabHinweis button").click());
     await page.waitForTimeout(1500);
     const ids = await ruf(() => (DB.lessons || []).map((l) => l.id));
-    if (!ids.includes("L1")) f("nach „Hier weiterarbeiten“ fehlt der Stand: " + ids);
+    if (!ids.includes("L1")) f("nach „Hier nutzen“ fehlt der Stand: " + ids);
     await page.evaluate(attrappeEinbauen);
   }
+});
+
+fall("2b Zwei Fenster, Büro ohne eigenen Stand: kein Hinweisbalken, kein Neuladen; mit offenem Blatt beim Zurückkommen Hinweis statt Neuladen", async (f) => {
+  await sauber();
+  await ruf(() => { _authProfile = { id: "fl-1", fahrschule_id: "fs-1", rolle: "buero" }; window.__marke = 1; });
+  const B = await ctx.newPage();
+  await B.route(/vendor\/supabase-js|fonts\.(googleapis|gstatic)/, (r) => r.abort());
+  await B.goto(basis + "index.html"); await B.waitForTimeout(1200);
+  await ruf(() => { _tabHinweis(); document.dispatchEvent(new Event("visibilitychange")); });
+  await page.waitForTimeout(400);
+  const r1 = await ruf(() => ({ balken: !!document.getElementById("w46TabHinweis"), marke: window.__marke }));
+  if (r1.balken) f("Büro: Hinweisbalken");
+  if (r1.marke !== 1) f("Büro: Fenster wurde neu geladen");
+  // Fahrlehrer mit offenem Blatt: anderes Fenster übernimmt, Rückkehr → Hinweis statt Neuladen
+  await ruf(() => { _authProfile = { id: "fl-1", fahrschule_id: "fs-1", rolle: null }; openSheet("<div>Test</div>"); });
+  await B.reload(); await B.waitForTimeout(800);
+  await ruf(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForTimeout(400);
+  const r2 = await ruf(() => ({ balken: !!document.getElementById("w46TabHinweis"), marke: window.__marke }));
+  if (r2.marke !== 1) f("offenes Blatt: Fenster wurde neu geladen (Eingabe weg)");
+  if (!r2.balken) f("offenes Blatt: kein Hinweis");
+  await B.close();
+  await ruf(() => { try { closeSheet(); } catch (e) {} const h = document.getElementById("w46TabHinweis"); if (h) h.remove(); _tabUebernehmen(); });
 });
 
 let rot = 0;

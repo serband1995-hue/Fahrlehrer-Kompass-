@@ -4617,18 +4617,31 @@ const _TAB_KEY = "kompass-tab-v1";
 const _TAB_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function _tabFremd() { try { const o = localStorage.getItem(_TAB_KEY); return !!o && o !== _TAB_ID; } catch (e) { return false; } }
 function _tabUebernehmen() { try { localStorage.setItem(_TAB_KEY, _TAB_ID); } catch (e) {} const h = document.getElementById("w46TabHinweis"); if (h) h.remove(); }
+// Büro und reine Leitung haben in der App keinen eigenen Stand: dort weder Hinweis noch Neuladen (Prüf-Team W46).
+function _tabOhneStand() { try { return typeof _ohneEigenenStand === "function" && !!_authProfile && _ohneEigenenStand(); } catch (e) { return false; } }
 function _tabHinweis() {
-  if (!_tabFremd() || document.getElementById("w46TabHinweis") || !document.body) return;
+  if (!_tabFremd() || _tabOhneStand() || document.getElementById("w46TabHinweis") || !document.body) return;
   const h = document.createElement("div"); h.id = "w46TabHinweis"; h.setAttribute("role", "alert");
-  h.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#92400e;color:#fff;font-size:14px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.25);";
-  h.innerHTML = '<span style="flex:1 1 200px;">Die App ist in einem anderen Fenster offen. <b>Hier wird nichts gespeichert.</b></span><button type="button" style="min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#fff;color:#92400e;font-weight:700;font-size:14px;">Hier weiterarbeiten</button>';
+  h.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;gap:10px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 10px 6px 14px;background:#92400e;color:#fff;font-size:13px;line-height:1.3;box-shadow:0 2px 8px rgba(0,0,0,.25);";
+  h.innerHTML = '<span style="flex:1;min-width:0;">In einem anderen Fenster offen.<br><b>Hier wird nichts gespeichert.</b></span><button type="button" style="flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#92400e;font-weight:700;font-size:14px;">Hier nutzen</button>';
   h.querySelector("button").addEventListener("click", () => { _tabUebernehmen(); location.reload(); });
   document.body.appendChild(h);
 }
 try { if (document.visibilityState !== "hidden" || !localStorage.getItem(_TAB_KEY)) _tabUebernehmen(); } catch (e) {}
 window.addEventListener("storage", (e) => { if ((e.key === _TAB_KEY || e.key === null) && _tabFremd() && document.visibilityState === "visible") _tabHinweis(); });
-function _tabWiederDa() { if (document.visibilityState !== "visible") return; if (_tabFremd()) { _tabUebernehmen(); location.reload(); } else _tabUebernehmen(); }
+// Wieder sichtbar und ein anderes Fenster hat übernommen: neu laden (aktueller Stand). Ist gerade etwas in Bearbeitung (offenes Blatt,
+// Eingabefeld), nicht still verwerfen, sondern den Hinweis zeigen – „Hier nutzen“ lädt dann neu.
+function _tabWiederDa() {
+  if (document.visibilityState !== "visible") return;
+  if (!_tabFremd() || _tabOhneStand()) { if (!_tabFremd()) _tabUebernehmen(); return; }
+  let inArbeit = false;
+  try { const sh = document.getElementById("sheet"), a = document.activeElement; inArbeit = !!(sh && sh.classList.contains("open")) || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); } catch (e) {}
+  if (inArbeit) { _tabHinweis(); return; }
+  _tabUebernehmen(); location.reload();
+}
 window.addEventListener("pageshow", _tabWiederDa);
+// Bewusst KEINE Freigabe beim Schließen: ein übrig gebliebenes Fenster hat einen alten Stand im Arbeitsspeicher und dürfte sonst wieder
+// schreiben. Es bleibt beim Hinweis, bis „Hier nutzen“ (neu laden) oder ein Fensterwechsel es neu lädt.
 document.addEventListener("visibilitychange", _tabWiederDa);
 function _supabaseSitzungEntfernen() {
   try {
