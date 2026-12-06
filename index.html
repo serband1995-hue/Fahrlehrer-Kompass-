@@ -4557,7 +4557,7 @@ function _lokalerDatenEigentuemer() {
 // Entfernt alle personenbezogenen App-Daten vom Gerät (nicht die App-Version und Geräte-Einstellungen).
 function _lokaleNutzerdatenLoeschen() {
   ["serband-app-v1", "serband-sync-stamp", "serband-restore-stamp", "serband-session-cache", "serband-backup-stamp",
-   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", OWNER_KEY].forEach(k => {
+   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", OWNER_KEY].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
@@ -4976,7 +4976,7 @@ async function pullFromCloud() {
     if (error && error.code !== "PGRST116") throw error; // PGRST116 = noch kein Snapshot (neuer Nutzer) -> ok
     if (data && data.data) {
       const cloudUpdated = new Date(data.updated_at).getTime();
-      const localStamp = parseInt(localStorage.getItem("serband-sync-stamp") || "0");
+      const localStamp = _syncStempel();
       if (_lokalerSpeicherGehoertAnderem()) { location.reload(); return; } // anderer Tab hat anderes Konto angemeldet
       const d = data.data;
       _cloudHatteDaten = !!((d.students && d.students.length) || (d.lessons && d.lessons.length));
@@ -4985,10 +4985,20 @@ async function pullFromCloud() {
       if (!_lokalDefekt && !lokalLeer && basis && basis.roh !== data.updated_at) {
         // Ein anderes Gerät hat gespeichert: zusammenführen statt ersetzen - so gehen Änderungen dieses
         // Geräts (z.B. offline gemacht) nicht verloren. Ohne gemeinsamen Stand gilt bei Unterschieden die Cloud.
+        await _snapHolenUndZusammenfuehren(supa, _speicherWarVoll() ? "cloudStark" : "cloud", data);
+        if (_cloudHatteDaten) _sitzungHatteDaten = true;
+      } else if (!_lokalDefekt && !lokalLeer && !basis && cloudUpdated > localStamp && _w46Ungesendet()) {
+        // W46 (Fund 1 und 7): kein gemeinsamer Stand, aber hier liegen ungesendete Änderungen (oder der Speicher war voll):
+        // Kopie sichern, dann zusammenführen – nichts nur Lokales geht verloren, bei Unterschieden gilt die Cloud.
+        // Das Abgleich-Gedächtnis gehört zum alten Gerätestand: leeren (dann wird beim Büro nichts aufgrund alter Einträge gelöscht).
+        _w46KopieVorCloud();
+        _abglSpeichern({ user: _authUser.id, schueler: {}, termine: {}, pruefungen: {} });
+        _termineAbgerufen = false; _schuelerAbgerufen = false;
         await _snapHolenUndZusammenfuehren(supa, "cloud", data);
         if (_cloudHatteDaten) _sitzungHatteDaten = true;
       } else if (_lokalDefekt || (lokalLeer && _cloudHatteDaten) || (!basis && cloudUpdated > localStamp)) {
         // Gerät defekt oder leer → Cloud-Stand übernehmen
+        if (!_lokalDefekt && !lokalLeer) _w46KopieVorCloud(); // W46 (Fund 7)
         const cloudDB = data.data;
         DB = cloudDB;
         // Das Abgleich-Gedächtnis beschreibt den alten Gerätestand - mit dem Cloud-Stand passt es nicht mehr.
@@ -4996,9 +5006,9 @@ async function pullFromCloud() {
         // Einträge gelöscht. (Unbekanntes wird nie gelöscht.)
         _abglSpeichern({ user: _authUser.id, schueler: {}, termine: {}, pruefungen: {} });
         _termineAbgerufen = false; _schuelerAbgerufen = false;
-        localStorage.setItem(STORE_KEY, JSON.stringify(DB));
-        localStorage.setItem("serband-sync-stamp", cloudUpdated + "");
-        _snapBasisSetzen(DB, data.updated_at);
+        let lokalOk = true; try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) { lokalOk = false; } // W46: voller Speicher bricht den Abruf nicht mehr ab
+        _syncStempelSetzen(cloudUpdated, lokalOk);
+        _snapBasisSetzen(DB, data.updated_at, lokalOk);
         console.log("[Kompass] Cloud-Daten geladen (" + new Date(cloudUpdated).toLocaleString("de") + ")");
         if (_cloudHatteDaten) _sitzungHatteDaten = true;
         if (_lokalDefekt) { _lokalDefekt = false; if (_cloudHatteDaten) try { localStorage.removeItem("serband-db-defekt"); } catch (e) {} toast("Speicher war defekt – Cloud-Stand geladen"); }
@@ -5222,7 +5232,7 @@ async function _w46Konflikte(tabelle, art, offen, merk) {
   }
   const mem = _abglLaden(); const weg = (mem.weg && mem.weg[art]) || {};
   const raus = new Set(); const konflikte = [];
-  const bekanntNie = o => merk[o.e.id] === undefined && !o.e._syncedAt;
+  const bekanntNie = o => merk[o.e.id] === undefined && !o.e._syncedAt; let gleich = false;
   offen.forEach(o => {
     const r = server.get(o.e.id); if (!r) return; // neu (oder einem anderen Fahrlehrer gegeben – die Datenbank lehnt das ab)
     const rZeit = _w46Ms(r.aktualisiert_am);
@@ -5232,12 +5242,14 @@ async function _w46Konflikte(tabelle, art, offen, merk) {
       raus.add(o.e.id); konflikte.push({ o, r, wie: "weg" }); return;
     }
     const serverW = _w46ServerWert(art, r), bekannt = merk[o.e.id];
+    if (serverW === o.w) { raus.add(o.e.id); mem[art][o.e.id] = o.w; merk[o.e.id] = o.w; gleich = true; return; } // schon so auf dem Server
     const geaendert = bekannt !== undefined ? (serverW !== bekannt && !(o.e._syncedAt && rZeit === o.e._syncedAt))
       : !!(o.e._syncedAt && rZeit != null && rZeit > o.e._syncedAt);
     if (!geaendert) return;
     if (art === "termine" && o.e.signed && !(r.payload && r.payload.signed)) return; // frische Unterschrift gewinnt
     raus.add(o.e.id); konflikte.push({ o, r, wie: "geaendert" });
   });
+  if (gleich) { _abglSpeichern(mem); _abglGen++; }
   if (konflikte.length) _w46Melden(tabelle, art, konflikte);
   return raus;
 }
@@ -5346,7 +5358,31 @@ async function _upsertRobust(tabelle, rows, konflikt) {
    nur hier geändert → hier gilt; nur dort geändert → dort gilt; beide → dieses Gerät gilt;
    hier gelöscht und dort unverändert → bleibt gelöscht (und umgekehrt); neu auf einer Seite → kommt dazu. */
 const _BASIS_KEY = "serband-snapbasis-v1";
+/* W46 (Fund 1 und 7, 06.12.2026): Gerätespeicher voll / kein gemeinsamer Stand.
+   Vorher: Scheiterte das lokale Speichern, setzte _pushFertig trotzdem den Sync-Stempel; nach einem Neustart galt der alte lokale Stand
+   als „so neu wie die Cloud“, wurde hochgeladen, und die Brücke löschte die neuen Termine beim Büro (ihr Gedächtnis kannte sie).
+   Jetzt: Klappt das lokale Speichern nicht, wandern neuer gemeinsamer Stand und Stempel nur in den Arbeitsspeicher (der Abgleich läuft in
+   dieser Sitzung normal weiter). Auf dem Gerät bleiben die alten – sie passen zum alten gespeicherten Stand – und „Speicher war voll“
+   wird gemerkt. Nach einem Neustart: Abgleich-Gedächtnis leeren (es passt nicht zum alten Stand) und mit dem alten gemeinsamen Stand
+   zusammenführen, wobei bei beidseitiger Änderung die Cloud gilt („cloudStark“: dort steht, was in der Sitzung danach hochging).
+   „Ungesendet“ (kompass-ungesendet-v1) merkt, dass auf dem Gerät Änderungen liegen, die noch nicht in der Cloud sind: ohne gemeinsamen Stand
+   wird dann zusammengeführt (Cloud gilt bei Unterschieden, nichts nur Lokales geht verloren) statt ersetzt. Vorher eine Kopie des
+   Gerätestands (kompass-vor-cloud-v1, 7 Tage). */
+const _VOLL_KEY = "kompass-speicher-voll-v1", _UNGESENDET_KEY = "kompass-ungesendet-v1", _VOR_CLOUD_KEY = "kompass-vor-cloud-v1";
+var _basisRam = null, _stempelRam = null;
+function _syncStempel() { if (_stempelRam != null) return _stempelRam; try { return parseInt(localStorage.getItem("serband-sync-stamp") || "0") || 0; } catch (e) { return 0; } }
+function _syncStempelSetzen(ms, lokalOk) {
+  if (lokalOk !== false && _stempelRam == null) { try { localStorage.setItem("serband-sync-stamp", ms + ""); return; } catch (e) {} }
+  _stempelRam = ms; _speicherVollMerken(); // auf dem Gerät bleibt der alte Stempel (passt zum alten Stand)
+}
+function _speicherVollMerken() { try { if (localStorage.getItem(_VOLL_KEY) === null) localStorage.setItem(_VOLL_KEY, String(Date.now())); } catch (e) {} }
+function _speicherWarVoll() { try { return localStorage.getItem(_VOLL_KEY) !== null; } catch (e) { return false; } }
+function _w46Ungesendet() { try { return localStorage.getItem(_UNGESENDET_KEY) !== null || localStorage.getItem(_VOLL_KEY) !== null; } catch (e) { return false; } }
+function _w46KopieVorCloud() {
+  try { const j = JSON.stringify({ am: new Date().toISOString(), user: _authUser && _authUser.id, daten: DB }); if (j.length < 1500000) localStorage.setItem(_VOR_CLOUD_KEY, j); } catch (e) {}
+}
 function _snapBasisLaden() {
+  if (_basisRam && _authUser && _basisRam.user === _authUser.id) return _basisRam;
   try { const o = JSON.parse(localStorage.getItem(_BASIS_KEY) || "null"); if (o && _authUser && o.user === _authUser.id) return o; } catch (e) {}
   return null;
 }
@@ -5402,14 +5438,21 @@ function _snapBasisBauen(daten, roh) {
   return b;
 }
 function _snapGesamt(daten) { return _snapBasisBauen(daten, null).gesamt; }
-function _snapBasisSetzen(daten, roh) { try { localStorage.setItem(_BASIS_KEY, JSON.stringify(_snapBasisBauen(daten, roh))); } catch (e) {} }
+// W46: lokalOk=false (der Stand selbst ließ sich nicht speichern) → gemeinsamer Stand nur im Arbeitsspeicher, auf dem Gerät „Speicher voll“.
+// Einmal im Arbeitsspeicher, bleibt es dort bis zum Neustart (der Gerätestand dazu ist ab dann nur nach Zusammenführen wieder sicher).
+function _snapBasisSetzen(daten, roh, lokalOk) {
+  const b = _snapBasisBauen(daten, roh);
+  if (lokalOk !== false && !_basisRam) { try { localStorage.setItem(_BASIS_KEY, JSON.stringify(b)); return true; } catch (e) {} }
+  _basisRam = b; _speicherVollMerken(); return false;
+}
 // Ersetzt den Inhalt eines Objekts, ohne die Referenz zu ändern (offene Ansichten halten sie fest).
 function _ersetzeInhalt(ziel, quelle) { Object.keys(ziel).forEach(k => { if (!(k in quelle)) delete ziel[k]; }); Object.assign(ziel, quelle); }
 /* Führt den Cloud-Stand C in den Gerätestand L (= DB, wird an Ort und Stelle geändert) zusammen.
    basis darf null sein (erster Start): dann geht nichts verloren - alles von beiden Seiten bleibt,
    bei Unterschieden gilt "vorrang" ("lokal" oder "cloud"). Liefert {vonCloud: Anzahl übernommener Änderungen, ids: {liste:[ids]}}. */
 function _snapZusammenfuehren(L, C, basis, vorrang) {
-  const cloudVor = !basis && vorrang === "cloud";
+  // W46: "cloudStark" = auch MIT gemeinsamem Stand gilt bei beidseitiger Änderung die Cloud (nach vollem Gerätespeicher, siehe _VOLL_KEY)
+  const cloudVor = (!basis && (vorrang === "cloud" || vorrang === "cloudStark")) || vorrang === "cloudStark";
   const B = basis || { listen: {}, felder: {}, mengen: {} };
   let vonCloud = 0; const ids = {};
   // Alte Einträge ohne id (z.B. aus frühen Versionen) bekämen sonst die ganze Liste als ein Feld behandelt:
@@ -5532,9 +5575,9 @@ async function _snapHolenUndZusammenfuehren(supa, vorrang, schonGelesen, gen) {
   ensureDB();
   let lokalOk = true;
   try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) { lokalOk = false; }
-  if (lokalOk) _snapBasisSetzen(data.data, data.updated_at); else try { localStorage.removeItem(_BASIS_KEY); } catch (e) {}
+  _snapBasisSetzen(data.data, data.updated_at, lokalOk); // W46: ohne lokales Speichern nur im Arbeitsspeicher
   const t = new Date(data.updated_at).getTime();
-  if (isFinite(t)) localStorage.setItem("serband-sync-stamp", t + "");
+  if (isFinite(t)) _syncStempelSetzen(t, lokalOk);
   _abglNachZusammenfuehren(erg.ids);
   if (erg.vonCloud) {
     _cloudHatteDaten = true; _sitzungHatteDaten = true;
@@ -5558,8 +5601,8 @@ function _snapErsetzeDurch(data) {
   let lokalOk = true;
   try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) { lokalOk = false; }
   const t = new Date(data.updated_at).getTime();
-  if (isFinite(t)) localStorage.setItem("serband-sync-stamp", t + "");
-  if (lokalOk) _snapBasisSetzen(DB, data.updated_at);
+  if (isFinite(t)) _syncStempelSetzen(t, lokalOk);
+  _snapBasisSetzen(DB, data.updated_at, lokalOk);
   const d = DB; _cloudHatteDaten = !!((d.students && d.students.length) || (d.lessons && d.lessons.length));
   if (_cloudHatteDaten) _sitzungHatteDaten = true;
 }
@@ -5607,10 +5650,15 @@ function _pushFertig(d, gespeichert) {
   let lokalOk = true;
   // In der Gesamtansicht ist d der eigene Stand (DB enthält dort alle Fahrlehrer).
   try { const j = JSON.stringify(_fsAgg ? d : DB); localStorage.setItem(STORE_KEY, j); if (window.SYNC) SYNC.speicherOk(j.length); } catch (e) { lokalOk = false; if (window.SYNC) SYNC.speicherVoll(); }
-  if (lokalOk) _snapBasisSetzen(d, gespeichert); else try { localStorage.removeItem(_BASIS_KEY); } catch (e) {}
+  // W46 (Fund 1): Stempel und gemeinsamen Stand nur dann aufs Gerät, wenn der Stand selbst dort liegt – sonst nur im Arbeitsspeicher.
+  const basisOk = _snapBasisSetzen(d, gespeichert, lokalOk);
   _cloudHatteDaten = !(!(d.students && d.students.length) && !(d.lessons && d.lessons.length));
   const serverStamp = gespeichert ? new Date(gespeichert).getTime() : NaN;
-  localStorage.setItem("serband-sync-stamp", (isFinite(serverStamp) ? serverStamp : Date.now()) + "");
+  _syncStempelSetzen(isFinite(serverStamp) ? serverStamp : Date.now(), lokalOk);
+  if (lokalOk && basisOk) {
+    try { localStorage.removeItem(_VOLL_KEY); } catch (e) {} // Gerät und Cloud passen wieder zusammen
+    if (!_snapGeaendert) try { localStorage.removeItem(_UNGESENDET_KEY); } catch (e) {} // nichts mehr, was nur hier liegt
+  }
   // Sync-Status im Admin-Panel aktualisieren
   const el = document.getElementById("apSyncStatus");
   if (el) el.textContent = new Date().toLocaleTimeString("de");
@@ -5657,15 +5705,16 @@ async function _pushToCloudJetzt(gen) {
         // Kein gemeinsamer Stand bekannt (erster Start nach dem Update, voller Speicher): wie früher gilt der
         // neuere Stand ganz - ein Vereinigen holte sonst längst gelöschte Einträge zurück.
         if (_fsAgg) return false;
-        const tLok = parseInt(localStorage.getItem("serband-sync-stamp") || "0"), tCloud = new Date(roh).getTime();
+        const tLok = _syncStempel(), tCloud = new Date(roh).getTime();
         if (tCloud > tLok) {
           const r = await supa.from("snapshots").select("data, updated_at").eq("user_id", _authUser.id).single();
           if (veraltet()) return false;
           if (r.error) throw r.error;
           if (_fsAgg) return false;
           // Speicher voll: hier können ungesicherte Änderungen liegen - dann zusammenführen statt ersetzen.
-          if (_speicherVollGemeldet) { await _snapHolenUndZusammenfuehren(supa, "cloud", r.data, gen); continue; }
-          if (r.data && r.data.data) { _snapErsetzeDurch(r.data); toast("🔄 Stand vom anderen Gerät geladen"); _ansichtNeuZeigen(); }
+          // W46 (Fund 7): ungesendete Änderungen auf dem Gerät → zusammenführen statt ersetzen (Kopie vorher)
+          if (_speicherVollGemeldet || _w46Ungesendet()) { _w46KopieVorCloud(); await _snapHolenUndZusammenfuehren(supa, "cloud", r.data, gen); continue; }
+          if (r.data && r.data.data) { _w46KopieVorCloud(); _snapErsetzeDurch(r.data); toast("🔄 Stand vom anderen Gerät geladen"); _ansichtNeuZeigen(); }
           continue;
         }
       } else if (kopf && basis.roh !== roh) {
@@ -8708,14 +8757,20 @@ function load(){
   return {students:[]};
 }
 let DB=load();
+// W46 (Fund 1): War der Gerätespeicher beim letzten Mal voll, passt das Abgleich-Gedächtnis nicht zum gespeicherten (älteren) Stand –
+// es könnte die Brücke neue Termine beim Büro löschen lassen. Leeren: Unbekanntes löscht die Brücke nie, der Abruf holt den Büro-Stand.
+try{ if(localStorage.getItem("kompass-speicher-voll-v1")!==null){ localStorage.removeItem("serband-abgleich-v1"); } }catch(e){}
+try{ const k=JSON.parse(localStorage.getItem("kompass-vor-cloud-v1")||"null"); if(k&&!(Date.parse(k.am)>Date.now()-7*86400000))localStorage.removeItem("kompass-vor-cloud-v1"); }catch(e){}
 if((DB.students&&DB.students.length)||(DB.lessons&&DB.lessons.length)) _sitzungHatteDaten=true;
 function save(){
   _snapGeaendert=true;
   if(_fsAgg){ _fsSyncAggChanges(); return; }
   if((DB.students&&DB.students.length)||(DB.lessons&&DB.lessons.length)) _sitzungHatteDaten=true;
   if(_lokalerSpeicherGehoertAnderem()){ location.reload(); return; } // anderer Tab hat anderes Konto angemeldet
+  // W46: „hier liegt etwas, das noch nicht in der Cloud ist“ – vor dem Stand schreiben (klein, klappt auch bei fast vollem Speicher)
+  if(_authUser&&!_ohneEigenenStand()) try{ if(localStorage.getItem(_UNGESENDET_KEY)===null)localStorage.setItem(_UNGESENDET_KEY,"1"); }catch(e){}
   try{const j=JSON.stringify(DB);localStorage.setItem(STORE_KEY,j);if(window.SYNC)SYNC.speicherOk(j.length);}
-  catch(e){ if(window.SYNC)SYNC.speicherVoll(); if(!_speicherVollGemeldet){ _speicherVollGemeldet=true; toast("⚠ Gerätespeicher voll – nur Cloud sichert"); } }
+  catch(e){ _speicherVollMerken(); if(window.SYNC)SYNC.speicherVoll(); if(!_speicherVollGemeldet){ _speicherVollGemeldet=true; toast("⚠ Gerätespeicher voll – nur Cloud sichert"); } }
   if(_authUser&&_pullOk&&window.SYNC&&!_ohneEigenenStand())SYNC.offen("snap"); // W23: gelb, bis der Stand oben ist
   if(_authUser&&_pullOk){clearTimeout(_saveSyncDebounce);_saveSyncDebounce=setTimeout(pushToCloud,4000);_syncSchuelerBridge();_syncTermineBridge();_syncPruefungenBridge();}
 }

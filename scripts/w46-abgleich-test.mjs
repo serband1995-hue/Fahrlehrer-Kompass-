@@ -344,6 +344,83 @@ fall("6 Sync-Punkt: Brücke bricht ab, ohne zu senden (anderes Konto im Speicher
   if (z.von === "07:00") f("Vorbedingung verletzt: Brücke hat doch gesendet");
 });
 
+/* ---------- Fund 1 und 7: Speicher voll / ohne gemeinsamen Stand, mit echtem Neustart der Seite ---------- */
+function vollMachen() {
+  if (!window.__vollOrig) {
+    const orig = Storage.prototype.setItem; window.__vollOrig = orig;
+    // Wie ein voller Gerätespeicher: große Einträge (der ganze Stand, die Basis, Kopien) scheitern, kleine (Gedächtnis, Zeitstempel) nicht –
+    // genau die gefährliche Mischung.
+    Storage.prototype.setItem = function (k, v) {
+      if (window.__voll && (k === "serband-app-v1" || k === "serband-snapbasis-v1" || String(v).length > 5000)) { const e = new Error("QuotaExceededError"); e.name = "QuotaExceededError"; throw e; }
+      return orig.call(this, k, v);
+    };
+  }
+  window.__voll = true;
+}
+async function sauber() {
+  await neu();
+  await ruf(() => { ["serband-snapbasis-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", "kompass-konflikte-v1", "kompass-tab-v1"].forEach((k) => localStorage.removeItem(k)); window.__voll = false; window.__fake.T.snapshots = []; });
+}
+async function neustart({ voll = false, ohneBasis = false } = {}) {
+  await lauf();
+  const T = await ruf(() => JSON.parse(JSON.stringify(window.__fake.T)));
+  await page.reload(); await page.waitForTimeout(1200); // (der volle Speicher bleibt bis zum Entladen voll – auch pagehide schreibt nichts)
+  if (ohneBasis) await ruf(() => { localStorage.removeItem("serband-snapbasis-v1"); });
+  await page.evaluate(attrappeEinbauen);
+  await rufMit((t) => { Object.assign(window.__fake.T, t); }, T);
+  if (voll) await page.evaluate(vollMachen);
+  await page.evaluate(`(${grundzustand.toString()})(${JSON.stringify({ speicher: false, db: false })})`);
+  await ruf(() => { _pullOk = false; _termineAbgerufen = false; _schuelerAbgerufen = false; });
+  if (process.env.W46_DEBUG) console.log("  nach Neustart lokal:", await ruf(() => ({ ids: (DB.lessons || []).map((l) => l.id), stamp: localStorage.getItem("serband-sync-stamp"), basis: !!localStorage.getItem("serband-snapbasis-v1"), mem: Object.keys(JSON.parse(localStorage.getItem("serband-abgleich-v1") || "{}").termine || {}), cloud: window.__fake.T.snapshots[0] && window.__fake.T.snapshots[0].updated_at })));
+  await ruf(async () => { await pullFromCloud(); });
+  if (process.env.W46_DEBUG) console.log("  nach pullFromCloud:", await ruf(() => ({ ids: (DB.lessons || []).map((l) => l.id), pullOk: _pullOk })));
+  await ruf(async () => { await pullTermineZuweisungen(); });
+  await speichern(); await lauf(); await lauf();
+}
+const cloudIds = () => ruf(() => { const r = window.__fake.T.snapshots[0]; return r ? (r.data.lessons || []).map((l) => l.id) : []; });
+
+for (const voll of [false, true]) fall("1" + (voll ? "b" : "a") + " Speicher voll: neuer Termin geht hoch, nach Neustart (Speicher " + (voll ? "weiter voll" : "wieder frei") + ") geht nichts verloren", async (f) => {
+  await sauber();
+  await lokalMit([termin("X1"), termin("L1")]);
+  await speichern(); await lauf(); // Cloud und Büro kennen X1, L1
+  await page.evaluate(vollMachen);
+  await ruf(() => { DB.lessons.push({ id: "L2", sid: null, date: "2026-11-05", von: "08:00", bis: "09:30", art: "fahrstunde", status: "geplant" }); });
+  await speichern(); await lauf();
+  if (!(await zeile("kalender_termine", "L2"))) f("Vorbedingung: L2 nicht beim Büro angekommen");
+  if (!(await cloudIds()).includes("L2")) f("Vorbedingung: L2 nicht in der Cloud");
+  await neustart({ voll });
+  const z = await zeile("kalender_termine", "L2");
+  if (!z || z.geloescht) f("L2 beim Büro gelöscht: " + JSON.stringify(z && z.geloescht));
+  if (!(await cloudIds()).includes("L2")) f("L2 in der Cloud überschrieben (alter Stand hochgeladen): " + (await cloudIds()));
+  if (!(await dbIds("lessons")).includes("L2")) f("L2 nach dem Neustart nicht auf dem Handy: " + (await dbIds("lessons")));
+});
+fall("7a Ohne gemeinsamen Stand: ungesendete Änderung bleibt, neuer Stand vom anderen Gerät kommt dazu, Kopie gesichert", async (f) => {
+  await sauber();
+  await lokalMit([termin("X1"), termin("L1")]);
+  await speichern(); await lauf();
+  // offline: neuer Termin L4, Hochladen klappt nicht (Cloud noch nicht gelesen)
+  await ruf(() => { _pullOk = false; DB.lessons.push({ id: "L4", sid: null, date: "2026-11-06", von: "08:00", bis: "09:30", art: "fahrstunde", status: "geplant" }); save(); });
+  // anderes Gerät speichert inzwischen L3
+  await ruf(() => { const r = window.__fake.T.snapshots[0]; r.data.lessons.push({ id: "L3", sid: null, date: "2026-11-07", von: "08:00", bis: "09:30", art: "fahrstunde", status: "geplant" }); r.updated_at = new Date(Date.now() + 60000).toISOString(); });
+  await neustart({ ohneBasis: true });
+  const ids = await dbIds("lessons");
+  if (!ids.includes("L4")) f("ungesendeter Termin L4 vom Cloud-Stand ersetzt: " + ids);
+  if (!ids.includes("L3")) f("L3 vom anderen Gerät fehlt: " + ids);
+  if (!(await cloudIds()).includes("L4")) f("L4 nicht in der Cloud: " + (await cloudIds()));
+  const kopie = await ruf(() => localStorage.getItem("kompass-vor-cloud-v1"));
+  if (!kopie || !/L4/.test(kopie)) f("keine Kopie des Gerätestands vor dem Zusammenführen");
+});
+fall("7b Ohne gemeinsamen Stand, nichts ungesendet: Cloud gilt wie bisher (auf dem anderen Gerät gelöscht bleibt gelöscht)", async (f) => {
+  await sauber();
+  await lokalMit([termin("X1"), termin("L1"), termin("L5", { von: "12:00", bis: "13:30" })]);
+  await speichern(); await lauf();
+  await aendereZeile("kalender_termine", "L5", { geloescht: true, aktualisiert_am: "+1s" }); // das andere Gerät hat L5 gelöscht (Brücke)
+  await ruf(() => { const r = window.__fake.T.snapshots[0]; r.data.lessons = r.data.lessons.filter((l) => l.id !== "L5"); r.updated_at = new Date(Date.now() + 60000).toISOString(); });
+  await neustart({ ohneBasis: true });
+  const ids = await dbIds("lessons");
+  if (ids.includes("L5")) f("auf dem anderen Gerät gelöschter Termin L5 ist wieder da: " + ids);
+});
+
 let rot = 0;
 for (const { name, fn } of faelle) {
   const probleme = [];
