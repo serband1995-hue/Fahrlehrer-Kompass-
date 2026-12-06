@@ -277,6 +277,15 @@ const AUTOS_BUERO = function () { F.tabellen.fahrschule_fahrzeuge.forEach((f) =>
   await page.locator(".toast-undo [data-undo]").click(); await page.waitForTimeout(600);
   fr = await fake(page, "fahrzeug_fristen");
   gleich([fr.find((f) => f.id === "ff-1").erledigt_am, fr.filter((f) => f.vorgaenger_id === "ff-1").length], [null, 0], "B5 „Rückgängig“: wieder offen, die Folge-Frist ist ganz zurückgenommen (liegt auch nicht im Papierkorb)");
+  // B5b (W45 7c) Folge-Frist schon geändert → „Wieder offen“ wird abgewiesen, keine zweite offene HU
+  await page.click('.fp-akte [data-fp-erledigt="ff-1"]'); await page.waitForTimeout(500);
+  await page.evaluate(() => { const n = window.__FAKE.tabellen.fahrzeug_fristen.find((f) => f.vorgaenger_id === "ff-1"); n.aktualisiert_am = "2030-01-01T00:00:00Z"; });
+  await page.evaluate(() => fpLaden().then(fpNeu)); await page.waitForTimeout(400);
+  await page.click('.fp-akte [data-fp-offen="ff-1"]'); await page.waitForTimeout(400);
+  fr = await fake(page, "fahrzeug_fristen");
+  pruefe(/Nicht wieder geöffnet: Es gibt schon die offene Frist/.test(await toastText(page)) && !!fr.find((f) => f.id === "ff-1").erledigt_am && fr.filter((f) => f.art === "hu" && f.fahrzeug_id === "fz-1" && !f.erledigt_am && !f.geloescht_am).length === 1, "B5b „Wieder offen“ bei geänderter Folge-Frist: abgewiesen mit Erklärung, nur eine offene HU");
+  await page.evaluate(() => { const t = window.__FAKE.tabellen.fahrzeug_fristen; t.splice(t.findIndex((f) => f.vorgaenger_id === "ff-1"), 1); const f = t.find((x) => x.id === "ff-1"); f.erledigt_am = null; f.erledigt_von = null; f.erledigt_von_name = null; });
+  await page.evaluate(() => fpLaden().then(fpNeu)); await page.waitForTimeout(400);
   // B6 neue Frist: Vorschlag je Art, nichts fest
   await page.click('.fp-akte [data-fp-tun="frist"]'); await page.waitForSelector("dialog[open] .fp-form");
   await fenster(page).locator('select[name="art"]').selectOption("hu"); await page.waitForTimeout(150);
@@ -532,6 +541,15 @@ const HANDY = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch:
   const kmE = (await fake(page, "fahrzeug_eintraege")).find((e) => e.km === 48300);
   gleich(kmE && [kmE.art, kmE.fahrzeug_id, kmE.verfasser, kmE.verfasser_name], ["km", "fz-1", "fl-1", "Anton Muster"], "A3 Km eintragen: gespeichert, Verfasser vom Server");
   pruefe(!(await blattOffen(page)) && /Km-Stand eingetragen/.test(await appToast(page)), "A3 Blatt zu, kurzer Hinweis");
+  // A3b (W45 7d) Fahrlehrer: Sprung über 5.000 km wird abgewiesen, mit Erklärung; nichts gespeichert
+  await page.click('#fpSeite [data-fp-tun="km"]'); await blattAufApp(page);
+  await page.fill('#fpForm [name="km"]', "60000"); await page.click("#fpFormOk"); await page.waitForTimeout(400);
+  pruefe((await blattOffen(page)) && /mehr als 5\.000 km .*Büro oder die Leitung/.test(await page.textContent("#fpForm [data-fp-fehler]")) && !(await fake(page, "fahrzeug_eintraege")).some((e) => e.km === 60000), "A3b Km-Sprung über 5.000 km: Fahrlehrer bekommt die Erklärung, nichts gespeichert");
+  await page.click("#fpFormOk"); await page.waitForTimeout(400);
+  pruefe(!(await fake(page, "fahrzeug_eintraege")).some((e) => e.km === 60000), "A3b … auch beim zweiten Tipp nicht gespeichert (nur Büro/Leitung dürfen bestätigen)");
+  await page.fill('#fpForm [name="km"]', "48000"); await page.click("#fpFormOk"); await page.waitForTimeout(400);
+  pruefe(/weniger als der letzte Stand \(48\.300 km/.test(await page.textContent("#fpForm [data-fp-fehler]")), "A3b Km kleiner als der letzte Stand: Erklärung mit Stand und Datum");
+  await page.evaluate(() => closeSheet()); await page.waitForTimeout(400);
   // A4 Mangel melden
   await page.click('#fpSeite [data-fp-tun="mangel"]'); await blattAufApp(page);
   await page.click("#fpFormOk"); await page.waitForTimeout(300);

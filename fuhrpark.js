@@ -126,12 +126,21 @@
     if (gut) { um.melde(K.autoName(a) + " ist wieder im Einsatz."); neu(); }
   }
   async function fristErledigen(f) {
-    const am = heute(), naechste = K.folgeDatum(f, am);
-    if (!(await fristAendern(f.id, { erledigt_am: am }))) return;
-    um.meldeUndo(naechste ? `Erledigt. Nächste Frist am ${K.datumDE(naechste)} angelegt.` : "Erledigt.", async () => { if (await fristAendern(f.id, { erledigt_am: null })) { um.melde("Die Frist ist wieder offen."); neu(); } });
+    // W45 7b: „Nächste Frist … angelegt“ nur, wenn der Server wirklich eine neue angelegt hat (nach dem Speichern frisch geladen).
+    // Keine neue z. B. bei einmaliger Frist, wenn es schon eine Folge-Frist gibt oder wenn das Laden danach scheitert.
+    const vorher = new Set(st.fristen.map((x) => x.id));
+    if (!(await fristAendern(f.id, { erledigt_am: heute() }))) return;
+    const n = st.fristen.find((x) => x.vorgaenger_id === f.id && !vorher.has(x.id) && K.istOffen(x));
+    um.meldeUndo(n ? `Erledigt. Nächste Frist am ${K.datumDE(n.faellig_am)} angelegt.` : "Erledigt.", async () => { const jetzt = st.fristen.find((x) => x.id === f.id) || f; if (await fristOeffnen(jetzt)) { um.melde("Die Frist ist wieder offen."); neu(); } });
     neu();
   }
-  async function fristOffen(f) { if (await fristAendern(f.id, { erledigt_am: null })) { um.melde("Die Frist ist wieder offen."); neu(); } }
+  // W45 7c: „Wieder offen“ nur, wenn danach nicht zwei offene Fristen gleicher Art am Auto stünden (die Datenbank prüft dasselbe)
+  async function fristOeffnen(f) {
+    const k = K.wiederOffenKonflikt(f, st.fristen);
+    if (k) { um.melde(`Nicht wieder geöffnet: Es gibt schon die offene Frist „${K.fristName(k)}“ (fällig am ${K.datumDE(k.faellig_am)}). Bitte diese ändern.`, true); return false; }
+    return fristAendern(f.id, { erledigt_am: null });
+  }
+  async function fristOffen(f) { if (await fristOeffnen(f)) { um.melde("Die Frist ist wieder offen."); neu(); } }
   async function loeschen(tabelle, zeile, was) {
     const aendern = tabelle === "fahrzeug_fristen" ? fristAendern : eintragAendern;
     if (!(await aendern(zeile.id, { geloescht_am: new Date().toISOString() }))) return false;
@@ -346,16 +355,24 @@
     if (jahr < 2000 || jahr > jetzt + 30) { fehler.text = "Bitte das Jahr prüfen: " + K.datumDE(d) + " kann nicht stimmen."; return false; }
     return true;
   };
-  // Km-Stand, der nicht zum letzten passt (kleiner oder über 100.000 km mehr): einmal nachfragen, beim zweiten Tipp speichern
+  // W45 7d: Km-Stand, der nicht zum Verlauf passt (kleiner als der letzte, größer als ein späterer, mehr als 5.000 km Sprung).
+  // Fahrlehrer: abgewiesen mit Erklärung (die Datenbank weist ihn ab 20261211_w45_02 ebenso ab).
+  // Büro und Leitung: einmal nachfragen, beim zweiten Tipp speichern (Tacho getauscht, lange nichts eingetragen).
   let kmBestaetigt = "";
-  function kmUnklar(a, km, datum, fehler) {
-    if (km == null || a.km_stand == null || (a.km_stand_am && datum < a.km_stand_am)) return false;
-    const merk = [a.id, km, datum].join("|");
+  function kmUnklar(a, km, datum, fehler, ohneId) {
+    if (km == null) return false;
+    const p = K.kmPruefen(st.eintraege, a.id, km, datum, ohneId);
+    if (!p.art) return false;
+    const w = wer();
+    if (!(w && (w.alles || w.buero))) {
+      fehler.text = p.text + (p.art === "sprung" ? " So einen großen Sprung trägt das Büro oder die Leitung ein. Bitte dort Bescheid sagen."
+        : " Bitte Zahl und Datum prüfen. Ist ein älterer Stand falsch, bitte dem Büro Bescheid sagen.");
+      return true;
+    }
+    const merk = [a.id, km, datum, ohneId || ""].join("|");
     if (kmBestaetigt === merk) return false;
-    const kleiner = km < a.km_stand, sprung = km > a.km_stand + 100000;
-    if (!kleiner && !sprung) return false;
     kmBestaetigt = merk;
-    fehler.text = (kleiner ? "Das ist weniger als der letzte Stand (" : "Das ist viel mehr als der letzte Stand (") + K.kmText(a.km_stand) + "). Bitte prüfen. Stimmt die Zahl, tippe noch einmal auf Speichern.";
+    fehler.text = p.text + " Bitte prüfen. Stimmt die Zahl, tippe noch einmal auf Speichern.";
     return true;
   }
 
@@ -383,7 +400,7 @@
         if (isNaN(km) || (km != null && (km % 1 || km > 2000000))) { fehler.text = "Bitte den Km-Stand als ganze Zahl eintragen."; return false; }
         if (artNeu === "km" && km == null) { fehler.text = "Bitte den Km-Stand eintragen."; return false; }
         if (km != null && km < 1) { fehler.text = "Bitte den Km-Stand eintragen (mehr als 0)."; return false; }
-        if ((!e || km !== e.km) && kmUnklar(a, km, werte.datum, fehler)) return false;
+        if ((!e || km !== e.km || werte.datum !== e.datum) && kmUnklar(a, km, werte.datum, fehler, e && e.id)) return false;
         if (isNaN(kosten)) { fehler.text = "Bitte die Kosten als Zahl eintragen, zum Beispiel 412,50."; return false; }
         const text = String(werte.text || "").trim();
         if (artNeu !== "km" && !text) { fehler.text = "Bitte kurz beschreiben."; return false; }
