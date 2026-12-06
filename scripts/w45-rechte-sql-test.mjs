@@ -82,6 +82,7 @@ await db.exec(`
   revoke all on function public.fahrzeug_buchung_info(uuid) from public; grant execute on function public.fahrzeug_buchung_info(uuid) to anon, authenticated;
   create function public.quiz_beitreten(p_code text, p_name text) returns text language sql security definer as $$ select 'drin' $$;
   create function public.quiz_steuern(p_raum uuid, p_key text, p_aktion text) returns text language sql security definer as $$ select 'ok' $$;
+  create function public.quiz_zeit() returns timestamptz language sql security definer as $$ select now() $$;
   create function public.darf_buero_termine() returns boolean language sql stable security definer as $$ select coalesce(public.is_buero(auth.uid()), false) $$;
   revoke all on function public.darf_buero_termine() from public; grant execute on function public.darf_buero_termine() to authenticated, anon;
   create function public.get_decrypted_secret(secret_name text) returns text language sql security definer as $$ select 'geheim' $$;
@@ -157,6 +158,7 @@ ok("anon: anlegen → nein", "nein", await als("anon", null, async () => { try {
 // ---- Teil B: EXECUTE ----
 ok("anon: fahrzeug_buchung_info bleibt", "ja", await darf("anon", `public.fahrzeug_buchung_info('${A}')`));
 ok("anon: quiz_beitreten bleibt", "ja", await darf("anon", `public.quiz_beitreten('1234','Mia')`));
+ok("anon: quiz_zeit bleibt (Uhrabgleich Live-Quiz, Prüfer Büro W45)", "ja", await darf("anon", `public.quiz_zeit()`));
 ok("anon: quiz_steuern bleibt", "ja", await darf("anon", `public.quiz_steuern('${A}','k','start')`));
 ok("anon: darf_buero_termine bleibt (liefert false)", "ja", await darf("anon", `public.darf_buero_termine()`));
 ok("anon: is_buero → nein", "nein", await darf("anon", `public.is_buero('${BU}')`));
@@ -173,7 +175,7 @@ ok("authenticated: Funktion nur über PUBLIC bleibt erreichbar", true, await rec
 ok("anon über PUBLIC: trig_fn zu", false, await recht("anon", "public.trig_fn()"));
 const offen = (await q(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'EXECUTE') order by 1`)).map((r) => r.proname);
-ok("anon darf genau die Ausnahmeliste", ["darf_buero_termine", "fahrzeug_buchung_info", "quiz_beitreten", "quiz_steuern"], offen);
+ok("anon darf genau die Ausnahmeliste", ["darf_buero_termine", "fahrzeug_buchung_info", "quiz_beitreten", "quiz_steuern", "quiz_zeit"], offen);
 
 // ---- Rückweg ----
 await db.exec("delete from public.pruefungstermine");

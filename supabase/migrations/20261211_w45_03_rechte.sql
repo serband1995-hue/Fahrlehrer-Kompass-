@@ -26,7 +26,7 @@
 --   * buchen.html: rpc/fahrzeug_buchung_info (Buchungsseite über QR-Code am Auto) – ÖFFENTLICH.
 --   * buchen.html, storno.html: sonst nur Edge Function public-booking (Service-Schlüssel, keine anon-RPC).
 --   * quiz.html, quiz-tafel.html, quiz-lehrer.html über quiz-gemeinsam.js (anon-Schlüssel, ohne Anmeldung):
---     quiz_beitreten, quiz_ich, quiz_antworten_senden, quiz_erstellen, quiz_steuern, quiz_entfernen, quiz_verlauf – ÖFFENTLICH
+--     quiz_beitreten, quiz_ich, quiz_antworten_senden, quiz_erstellen, quiz_steuern, quiz_entfernen, quiz_verlauf, quiz_zeit (Uhrabgleich in quiz-gemeinsam.js) – ÖFFENTLICH
 --     (live angelegt, keine Migration; Schutz über Raum-Code/Spieler-Token/Lehrer-Schlüssel in der Funktion).
 --   * einladung.html, check.html, reaktion.html, quiz-loesungen.html: keine Datenbank-Aufrufe.
 --   * theorie.html, index.html, buero.html (+ buero*.js, kompass-*.js, schueler-ueberblick.js, fuhrpark*.js): RPCs erst nach der
@@ -78,7 +78,7 @@ declare
   v_offen constant text[] := array[
     'fahrzeug_buchung_info',                                                   -- buchen.html (QR-Code am Auto)
     'quiz_beitreten', 'quiz_ich', 'quiz_antworten_senden',                     -- quiz.html (Schüler ohne Konto)
-    'quiz_erstellen', 'quiz_steuern', 'quiz_entfernen', 'quiz_verlauf',        -- quiz-tafel.html / quiz-lehrer.html
+    'quiz_erstellen', 'quiz_steuern', 'quiz_entfernen', 'quiz_verlauf', 'quiz_zeit',        -- quiz-tafel.html / quiz-lehrer.html
     'darf_buero_termine'];                                                     -- W28-Regeln „to public“, liefert für anon false
   f record; r record;
   v_halten text[];

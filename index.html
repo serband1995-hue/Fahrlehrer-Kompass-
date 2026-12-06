@@ -14879,7 +14879,9 @@ async function _onlineBuchungMelden(lessonId, type, patch) {
     const r = await fetch(SUPA_URL + "/functions/v1/public-booking?action=teacher_update", {
       method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify(body)
     });
-    return !!(r && r.ok);
+    // W45 (Prüfer Büro): dauerhafte Ablehnung (400/403/404 …) wird nicht endlos wiederholt – nur Netz, Anmeldung (401),
+    // Zeitüberschreitung (408), zu viele Anfragen (429) und Server-Fehler (5xx) heißen „später nochmal“
+    return !!(r && (r.ok || (r.status >= 400 && r.status < 500 && ![401, 408, 429].includes(r.status))));
   } catch (e) { return false; }
 }
 // Für Verschiebungen (läuft im Hintergrund, blockiert nichts)
@@ -14986,6 +14988,7 @@ async function _absageSenden(id){
   if(_absageLaeuft.has(id))return; _absageLaeuft.add(id);
   try{
     const x=_absagenLesen().find(a=>a.id===id); if(!x)return; // schon erledigt oder vergessen (z. B. Rückgängig)
+    if(Date.now()-x.t>14*86400000){ _absageVergessen(id); return; } // W45: nach 14 Tagen nicht mehr nachschicken (Termin längst vorbei)
     const w=await _absagePruefen(id,x.t);
     if(w==="vergessen"){ _absageVergessen(id); return; }
     if(w==="warten"){ if(Date.now()-x.t>14*86400000)_absageVergessen(id); // nie übertragen: nach 14 Tagen nicht mehr nachschicken

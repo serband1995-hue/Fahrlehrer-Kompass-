@@ -3556,6 +3556,8 @@ async function sendeAbsagen(ids, keepalive) {
     if (ABSAGE_LAEUFT.has(id)) continue;
     ABSAGE_LAEUFT.add(id);
     try {
+      const m = absagenLesen().find((x) => x.id === id);
+      if (m && Date.now() - m.t > 14 * 86400000) { vergissAbsagen([id]); continue; } // W45: nach 14 Tagen nicht mehr nachschicken
       const gueltig = await absageNochGueltig(id).catch(() => null);
       if (gueltig === false) { vergissAbsagen([id]); continue; }
       if (gueltig === null) continue;
@@ -3611,7 +3613,8 @@ async function onlineBuchungMelden(lessonId, type, zeit, keepalive) {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, keepalive: !!keepalive,
       body: JSON.stringify(Object.assign({ merged_lesson_id: lessonId, type }, zeit || {})),
     });
-    return !!(r && r.ok);
+    // dauerhafte Ablehnung (400/403/404 …) nicht endlos wiederholen; 401/408/429/5xx = später nochmal (gleich wie die App)
+    return !!(r && (r.ok || (r.status >= 400 && r.status < 500 && ![401, 408, 429].includes(r.status))));
   } catch (e) { return false; /* Benachrichtigung ist Zusatz, die Änderung selbst ist gespeichert; Merker bleibt */ }
 }
 

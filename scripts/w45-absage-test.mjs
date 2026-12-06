@@ -39,7 +39,7 @@ function appWelt(o) {
     setTimeout: () => 0,
     localStorage: { getItem: (k) => (k in speicher ? speicher[k] : null), setItem: (k, v) => { speicher[k] = String(v); }, removeItem: (k) => { delete speicher[k]; } },
     getSupa: () => ({ from: tab, auth: { getSession: async () => ({ data: { session: { access_token: "t" } } }) } }),
-    fetch: async (url, opt) => { aufrufe.push(JSON.parse(opt.body)); if (o.netz === false) throw new Error("offline"); return { ok: o.serverOk !== false }; },
+    fetch: async (url, opt) => { aufrufe.push(JSON.parse(opt.body)); if (o.netz === false) throw new Error("offline"); return { ok: o.serverOk !== false && !o.status, status: o.status || (o.serverOk === false ? 500 : 200) }; },
   };
   vm.createContext(ctx);
   vm.runInContext(appCode, ctx);
@@ -58,6 +58,9 @@ await fall("gelöscht, Server 2xx → 1 Mail, Merker weg", { tabellen: { ...buch
 await fall("Lesefehler public_bookings → keine Mail, Merker bleibt", { tabellen: { ...buchung, ...geloescht }, fehler: { public_bookings: 1 } }, 0, 1);
 await fall("kein Netz beim Senden → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, netz: false }, 1, 1);
 await fall("Server antwortet mit Fehler → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, serverOk: false }, 1, 1);
+await fall("Server lehnt dauerhaft ab (403) → nicht endlos wiederholen, Merker weg", { tabellen: { ...buchung, ...geloescht }, status: 403 }, 1, 0);
+await fall("Anmeldung abgelaufen (401) → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, status: 401 }, 1, 1);
+await fall("zu viele Anfragen (429) → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, status: 429 }, 1, 1);
 await fall("sicher keine offene Buchung → keine Mail, Merker weg", { tabellen: { ...geloescht } }, 0, 0);
 await fall("aus dem Papierkorb zurückgeholt (nach dem Merker geändert) → keine Mail, Merker weg",
   { tabellen: { ...buchung, kalender_termine: [{ id: "L1", geloescht: false, aktualisiert_am: new Date().toISOString() }] } }, 0, 0);
@@ -85,7 +88,7 @@ async function bFall(name, o, erwartetMails, erwartetMerker) {
   const ctx = { console, JSON, Set, Promise, Date, String, Array, SUPA_URL: "https://x", toast() {},
     localStorage: { getItem: (k) => (k in speicher ? speicher[k] : null), setItem: (k, v) => { speicher[k] = String(v); }, removeItem: (k) => { delete speicher[k]; } },
     supa: { from: tab, auth: { getSession: async () => ({ data: { session: { access_token: "t" } } }) } },
-    fetch: async (url, opt) => { aufrufe.push(JSON.parse(opt.body)); if (o.netz === false) throw new Error("offline"); return { ok: o.serverOk !== false }; } };
+    fetch: async (url, opt) => { aufrufe.push(JSON.parse(opt.body)); if (o.netz === false) throw new Error("offline"); return { ok: o.serverOk !== false && !o.status, status: o.status || (o.serverOk === false ? 500 : 200) }; } };
   vm.createContext(ctx); vm.runInContext(bCode, ctx);
   ctx.merkeAbsagen(["L1"]);
   await ctx.sendeAbsagen(["L1"], o.keepalive);
@@ -96,6 +99,8 @@ await bFall("Lesefehler public_bookings (kein Netz) → Merker bleibt (vorher: w
 await bFall("Seite wird verlassen, Abfrage abgebrochen → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, fehler: { kalender_termine: 1 }, keepalive: true }, 0, 1);
 await bFall("Server-Fehler → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, serverOk: false }, 1, 1);
 await bFall("Termin aus dem Papierkorb zurückgeholt → keine Mail, Merker weg", { tabellen: { ...buchung, kalender_termine: [{ id: "L1", geloescht: false }] } }, 0, 0);
+await bFall("Server lehnt dauerhaft ab (403) → Merker weg", { tabellen: { ...buchung, ...geloescht }, status: 403 }, 1, 0);
+await bFall("Server 503 → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, status: 503 }, 1, 1);
 await bFall("Termin endgültig gelöscht (keine Zeile) → Mail", { tabellen: { ...buchung } }, 1, 0);
 
 console.log(bad ? `\nW45-Absage-Test: ${bad} von ${n} abweichend` : `\nW45-Absage-Test: alle ${n} ok`);
