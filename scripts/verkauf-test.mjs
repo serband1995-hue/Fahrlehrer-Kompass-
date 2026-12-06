@@ -160,6 +160,42 @@ const T = (page) => page.evaluate(() => window.__FAKE.tabellen);
   }
 }
 
+// 8) W45b: „Als ausgezahlt markieren“ ändert nur Zeilen, die in der Datenbank noch offen sind; Betrag aus den geänderten Zeilen.
+//    Rückgängig setzt nur diese wieder auf offen. Monat der Verkäufe nach Berliner Zeit, bezahlt_am vor aktualisiert_am.
+{
+  const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", hash: "#verkaeufe", breite: 1920, hoehe: 1080, vorbereiten: function () {
+    F.tabellen.provisionen.push({ id: "pv-w45b-a", fahrlehrer_id: "fl-1", fahrschule_id: F.tabellen.provisionen[0].fahrschule_id, typ: "simulator", schueler_id: "s11", betrag: 20, status: "offen", erstellt_am: F.tabellen.provisionen[0].erstellt_am });
+  } });
+  // Ein zweiter Büro-PC storniert pv1 (15 €), diese Seite weiß es noch nicht
+  await page.evaluate(() => { window.__FAKE.tabellen.provisionen.find((p) => p.id === "pv1").status = "storniert"; });
+  await page.click('[data-pausz="fl-1"]'); await page.waitForTimeout(200);
+  await page.click("dialog[open] button[value=ok]"); await page.waitForTimeout(400);
+  let pv = (await T(page)).provisionen;
+  if (pv.find((p) => p.id === "pv1").status !== "storniert") fehler("8: stornierte Provision wurde auf ausgezahlt gesetzt");
+  if (pv.find((p) => p.id === "pv-w45b-a").status !== "ausgezahlt") fehler("8: offene Provision nicht ausgezahlt");
+  const hinweis = await page.evaluate(() => { const t = document.querySelector(".toast-undo .toast-text"); return t ? t.textContent : ""; });
+  if (!/20\s*€/.test(hinweis) || /35/.test(hinweis)) fehler("8: Hinweis nennt nicht den echten Betrag (20 €): " + hinweis);
+  if (!/1 von 2/.test(hinweis)) fehler("8: Hinweis sagt nicht, dass nur 1 von 2 geändert wurde: " + hinweis);
+  await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(400);
+  pv = (await T(page)).provisionen;
+  if (pv.find((p) => p.id === "pv1").status !== "storniert") fehler("8: Rückgängig hat die stornierte Provision geöffnet");
+  if (pv.find((p) => p.id === "pv-w45b-a").status !== "offen") fehler("8: Rückgängig hat die Provision nicht wieder geöffnet");
+  const m = await page.evaluate(() => [monatVon("2026-11-30T23:30:00Z"), monatVon("2026-11-30T22:59:00Z"), monatVon("2026-06-30T22:30:00+00:00"), monatVon("2026-12-31"), monatVon(""),
+    vkBezahltAm({ bezahlt_am: "2026-10-31T23:30:00Z", aktualisiert_am: "2026-12-02T10:00:00Z" }), vkBezahltAm({ aktualisiert_am: "2026-12-02T10:00:00Z" })]);
+  const soll = ["2026-12", "2026-11", "2026-07", "2026-12", "", "2026-10-31T23:30:00Z", "2026-12-02T10:00:00Z"];
+  if (JSON.stringify(m) !== JSON.stringify(soll)) fehler("8: Monat/Bezahlt-Datum falsch: " + JSON.stringify(m));
+  if (konsole.length) fehler("8: Konsole: " + konsole.join(" | "));
+  await ctx.close();
+}
+
+// 9) W45b: Die App rechnet die Aufteilung über KR.aufteilung (eine Rechnung mit dem Büro), nicht mehr selbst mit Math.round
+{
+  const html = await readFile(join(ROOT, "index.html"), "utf8");
+  if (/Math\.round\(betrag\*split\./.test(html)) fehler("9: App rechnet die Aufteilung noch selbst (Math.round(betrag*split…))");
+  if (!/function _empfAufteilung\(betrag,split\)\{ return \(window\.KR&&KR\.aufteilung\)\?KR\.aufteilung\(betrag,split\)/.test(html)) fehler("9: _empfAufteilung nutzt nicht KR.aufteilung");
+  if ((html.match(/_empfAufteilung\(betrag,cfg\.splitKollege\)/g) || []).length !== 2) fehler("9: Vorschau und Speichern nutzen nicht beide _empfAufteilung");
+}
+
 await browser.close(); server.close();
 console.log(probleme ? `${probleme} Fehler` : "Verkauf-Test: alles gut");
 process.exit(probleme ? 1 : 0);

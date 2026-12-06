@@ -197,7 +197,7 @@ function luMonatsberichtDaten(monat) {
   ueJeFahrlehrer(S.termine.filter((t) => t.datum && t.datum.slice(0, 7) === monat && t.datum <= heute), (fl, u) => { l(fl).ue += u; });
   for (const x of aktiveSchueler()) if (x.fahrlehrer_id) l(x.fahrlehrer_id).schueler++;
   let anm = 0; for (const x of S.schueler) { const d = anmeldeDatum(x); if (d && d.slice(0, 7) === monat) anm++; }
-  const verk = S.verkaeufe.filter((v) => v.status === "bezahlt" && monatVon(v.aktualisiert_am || v.erstellt_am) === monat);
+  const verk = S.verkaeufe.filter((v) => v.status === "bezahlt" && monatVon(typeof vkBezahltAm === "function" ? vkBezahltAm(v) : v.aktualisiert_am || v.erstellt_am) === monat);
   const summe = (a) => a.reduce((s, e) => ({ ok: s.ok + (e.ok ? 1 : 0), n: s.n + 1 }), { ok: 0, n: 0 });
   return {
     monat, aktive: aktiveSchueler().length, fahrlehrer: S.lehrer.filter((x) => x.aktiv !== false).length, anm,

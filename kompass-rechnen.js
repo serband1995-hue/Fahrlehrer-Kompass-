@@ -25,9 +25,13 @@
     if (art === "pruefung") return 2;
     if (typeof tatsaechlicheDauer === "number" && tatsaechlicheDauer >= 0) { return Math.round((tatsaechlicheDauer / 90) * 2 * 100) / 100; }
     if (art === "theorie") { if (von && bis) { const dur = hm2min(bis) - hm2min(von); if (dur > 0) return Math.round((dur / 90) * 2 * 100) / 100; } return 4; }   // W38: Ende vor Beginn ergab negative UE
-    if ((art === "fahrstunde" || art === "sonder" || art === "nacht") && von && bis) { const dur = hm2min(bis) - hm2min(von); if (dur > 0) return Math.round((dur / 45) * 100) / 100; }
+    // W45b: über Mitternacht (Nachtfahrt 23:00–00:00 = 1,33 UE, nicht 2) zählt die echte Dauer, bis 6 Std. (terminMinuten)
+    if ((art === "fahrstunde" || art === "sonder" || art === "nacht") && von && bis) { const dur = terminMinuten(von, bis); if (dur > 0) return Math.round((dur / 45) * 100) / 100; }
     return 2;
   }
+  // W45b: Summen aus Kommazahlen (1,78 / 0,33 UE) auf 2 Stellen runden, bevor verglichen wird (150 × 1,78 = 266,99999… ≠ 267).
+  // Gleich wie ueRund in index.html.
+  function ueRund(x) { return Math.round((Number(x) || 0) * 100) / 100; }
 
   // Datum + Monate. Fällt der Tag weg (31. → Februar), gilt der letzte Tag des Zielmonats.
   function addMonthsISO(iso, monate) {
@@ -479,6 +483,9 @@
     for (const t of termine || []) {
       const datum = t.datum || t.date;
       if (!datum) continue;
+      // W45b: abgebrochene / nicht erschienene Termine haben keinen Fahrcheck: weder Soll noch „fehlt“
+      const ausgefallen = t.status === "abgebrochen" || t.status === "nicht erschienen";
+      if (ausgefallen) continue;
       if (datum >= von && datum <= bis && (datum < heute || (datum === heute && ende(t) <= jetztMin))) {
         const n = fcErhalten(t);
         const fehlt = fcGebucht(t) - n;
@@ -536,7 +543,8 @@
     if (Math.abs(summe - 100) > 0.001) return null;
     const out = {};
     for (const k of teile) out[k] = Math.round((Number(betrag) || 0) * Number(split[k]) / 100);
-    out.fahrschule += (Number(betrag) || 0) - teile.reduce((a, k) => a + out[k], 0);
+    // W45b: Rest auf Cent runden (49,90 € ergab sonst 13.899999999999999 für die Fahrschule)
+    out.fahrschule = Math.round((out.fahrschule + (Number(betrag) || 0) - teile.reduce((a, k) => a + out[k], 0)) * 100) / 100;
     return out;
   }
 
@@ -739,7 +747,7 @@
     abschliessen();
     return res;
   }
-  const api = { NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
+  const api = { NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
     kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };

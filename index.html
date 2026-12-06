@@ -6875,6 +6875,10 @@ async function renderFsEmpfehlungenListe(){
     renderFsEmpfehlungenListe();
   }));
 }
+// W45b: Aufteilung einer Zahlung wie im Büro (KR.aufteilung): ganze Euro je Anteil, Rest auf Cent an die Fahrschule, Summe = Betrag.
+// null, wenn Prozente fehlen oder nicht 100 ergeben.
+function _empfAufteilung(betrag,split){ return (window.KR&&KR.aufteilung)?KR.aufteilung(betrag,split):null; }
+function _empfSplitFalsch(split){ const k=["fahrlehrer","fahrschule","plattform","akademie"]; return !!split&&k.every(x=>split[x]!=null&&!isNaN(Number(split[x])))&&Math.abs(k.reduce((a,x)=>a+Number(split[x]),0)-100)>0.001; }
 // Betrag eintragen + automatische Aufteilung (nur wenn in den Einstellungen konfiguriert)
 async function openEmpfehlungBezahltSheet(id,empf){
   if(!empf)return;
@@ -6900,13 +6904,14 @@ async function openEmpfehlungBezahltSheet(id,empf){
       box.innerHTML=`<p class="muted-p" style="font-size:12px;">Direktverkauf durch dich selbst — keine Aufteilung, das Geld bleibt komplett bei dir.</p>`;
       return;
     }
-    const split=cfg.splitKollege||{};
-    if(!betrag||split.akademie==null||split.fahrschule==null||split.fahrlehrer==null||split.plattform==null){
-      box.innerHTML=`<p class="muted-p" style="font-size:12px;">Aufteilung noch nicht konfiguriert (Einstellungen → Fahrschule-Verwaltung → Akademie-Vermittlung) — Betrag wird trotzdem gespeichert.</p>`;
+    // W45b: eine Rechnung mit dem Büro (KR.aufteilung): Rest auf Cent an die Fahrschule, Prozente müssen 100 ergeben
+    const a=betrag?_empfAufteilung(betrag,cfg.splitKollege):null;
+    if(!a){
+      box.innerHTML=`<p class="muted-p" style="font-size:12px;">${_empfSplitFalsch(cfg.splitKollege)?"Die Aufteilung ergibt nicht 100 %. Bitte in den Einstellungen prüfen (Fahrschule-Verwaltung → Akademie-Vermittlung)":"Aufteilung noch nicht konfiguriert (Einstellungen → Fahrschule-Verwaltung → Akademie-Vermittlung)"} — Betrag wird trotzdem gespeichert.</p>`;
       return;
     }
-    const akademieEuro=Math.round(betrag*split.akademie/100), fsEuro=Math.round(betrag*split.fahrschule/100),
-      flEuro=Math.round(betrag*split.fahrlehrer/100), platEuro=Math.round(betrag*split.plattform/100);
+    const akademieEuro=a.akademie, fsEuro=a.fahrschule, flEuro=a.fahrlehrer, platEuro=a.plattform;
+    const eur=n=>Number(n||0).toLocaleString("de-DE",{minimumFractionDigits:Number(n)%1?2:0,maximumFractionDigits:2})+" €"; // mit Cent: die Summe passt zum Betrag
     box.innerHTML=`<div class="res-block" style="animation:none;padding:12px;">
       <div style="font-size:12.5px;display:flex;justify-content:space-between;"><span>${esc(empf.fahrlehrer_name)}</span><b>${eur(flEuro)}</b></div>
       <div style="font-size:12.5px;display:flex;justify-content:space-between;"><span>Fahrschule</span><b>${eur(fsEuro)}</b></div>
@@ -6922,12 +6927,7 @@ async function openEmpfehlungBezahltSheet(id,empf){
     const keine=istKeineProvision(empf);
     const istEigen=!keine&&empf.fahrlehrer_id===(_authUser&&_authUser.id);
     let aufteilung=keine?{keine_provision:true}:null;
-    if(!istEigen&&!keine){
-      const split=cfg.splitKollege||{};
-      if(split.akademie!=null&&split.fahrschule!=null&&split.fahrlehrer!=null&&split.plattform!=null){
-        aufteilung={akademie:Math.round(betrag*split.akademie/100),fahrschule:Math.round(betrag*split.fahrschule/100),fahrlehrer:Math.round(betrag*split.fahrlehrer/100),plattform:Math.round(betrag*split.plattform/100)};
-      }
-    }
+    if(!istEigen&&!keine) aufteilung=_empfAufteilung(betrag,cfg.splitKollege); // W45b: wie das Büro (KR.aufteilung); ≠ 100 % → keine Aufteilung
     await supa.from("fahrschule_empfehlungen").update({status:"bezahlt",betrag,aufteilung,aktualisiert_am:new Date().toISOString()}).eq("id",id);
     closeSheet(); toast("Eingetragen ✓"); renderFsEmpfehlungenListe();
   });
@@ -14534,9 +14534,12 @@ function ueOf(art,von,bis,tatsaechlicheDauer){
   if(typeof tatsaechlicheDauer==="number"&&tatsaechlicheDauer>=0){ return Math.round((tatsaechlicheDauer/90)*2*100)/100; }
   if(art==="theorie"){ if(von&&bis){ const dur=hm2min(bis)-hm2min(von); if(dur>0)return Math.round((dur/90)*2*100)/100; } return 4; } // W38: Ende vor Beginn ergab negative UE (Verdienst/Wochen-UE)
   // Fahrstunde/Sonder/Nacht nach echter Dauer: 45 Min = 1 UE, 90 Min = 2 UE, 135 Min = 3 UE
-  if((art==="fahrstunde"||art==="sonder"||art==="nacht")&&von&&bis){ const dur=hm2min(bis)-hm2min(von); if(dur>0)return Math.round((dur/45)*100)/100; }
+  // W45b: über Mitternacht (Nachtfahrt 23:00–00:00) zählt die echte Dauer, bis 6 Std. (wie KR.terminMinuten); sonst gäbe es 2 statt 1,33 UE
+  if((art==="fahrstunde"||art==="sonder"||art==="nacht")&&von&&bis){ let dur=hm2min(bis)-hm2min(von); if(dur<0&&dur+1440<=360)dur+=1440; if(dur>0)return Math.round((dur/45)*100)/100; }
   return 2;
 } // Fahrstunde/Prüfung/Nacht/Sonder=2 (oder tatsächliche Dauer, falls eingetragen), Theorie=2 pro 90-Min-Block, Schalt=0,33, Block/Büro-Kategorien=0
+// W45b: Summen aus Kommazahlen (1,78 / 0,33 UE) auf 2 Stellen runden, bevor verglichen wird (150 × 1,78 = 266,99999… ≠ 267). Gleich wie KR.ueRund.
+function ueRund(x){ return Math.round((Number(x)||0)*100)/100; }
 function isAbsolved(iso,bisHM){ const today=todayISO(); if(iso<today)return true; if(iso>today)return false; const now=new Date(); return hm2min(bisHM)<=now.getHours()*60+now.getMinutes(); }
 
 /* ===== Verdienst-Engine ===== */
@@ -14647,7 +14650,8 @@ function ueRange(fromISO,toISO){
     const dm=(""+(ex.date||ex.earnAt||"")).slice(0,10);
     if(dm&&dm>=fromISO&&dm<=toISO){ const u=ueOf("pruefung"); done+=u; fcCounted+=u; if(dm<=todayISO())fcDone+=u; }
   });
-  return {done,plan,total:done+plan,fcCounted,fcDone,fcOffen,fcWartet,fcFehlt};
+  done=ueRund(done); plan=ueRund(plan); // W45b: Kommazahlen-Reste weg, sonst fällt der Bonus bei 266,99999… statt 267 weg
+  return {done,plan,total:ueRund(done+plan),fcCounted:ueRund(fcCounted),fcDone:ueRund(fcDone),fcOffen:ueRund(fcOffen),fcWartet:ueRund(fcWartet),fcFehlt:ueRund(fcFehlt)};
 }
 // Offene FCs (gefahren, nicht abgegeben) in einem Zeitraum
 function offeneFCs(fromISO,toISO){
@@ -14666,6 +14670,7 @@ function offeneFCs(fromISO,toISO){
 // Gehalt aus UE nach Stufenmodell (Fixum + UE über fixUE × Satz + Bonus ab bonusUE)
 function gehaltAusUE(ue){
   const v=DB.verdienst;
+  ue=ueRund(ue); // W45b: 266,99999… zählt als 267
   let g=v.fixum;
   if(ue>v.fixUE)g+=(ue-v.fixUE)*v.proUE;
   if(ue>=v.bonusUE)g+=v.bonus;
@@ -14685,8 +14690,9 @@ function routeKalenderRefresh(){ if($("#calBody"))routeKalender(); }
 
 // Zeit-Helfer
 function hm2min(hm){ const p=(""+hm).split(":"); return (+p[0])*60+(+(p[1]||0)); }
-// W38: Zahl aus einem Textfeld. „1,5“, „1.5“, „1.299,50“, „37“ → Zahl (Punkt ohne Komma = Dezimalpunkt: „1.500“ = 1,5); leer → null; Unsinn oder negativ → NaN (dann Hinweis statt still 0)
-function zahlAusText(t){ let s=String(t==null?"":t).replace(/[\s€%]/g,"").replace(/^[.,](?=\d)/,"0$&").replace(/(\d)[.,]$/,"$1"); if(!s)return null; if(s.includes(","))s=s.replace(/\./g,"").replace(",","."); if(!/^\d+(\.\d+)?$/.test(s))return NaN; return Number(s); }
+// W38: Zahl aus einem Textfeld. „1,5“, „1.5“, „1.299,50“, „37“ → Zahl; leer → null; Unsinn oder negativ → NaN (dann Hinweis statt still 0)
+// W45b: Punkt mit genau 3 Ziffern danach = Tausender wie im Büro („1.200“ = 1200, „12.345.678“ = 12345678), sonst Dezimalpunkt („1.5“, „0.333“)
+function zahlAusText(t){ let s=String(t==null?"":t).replace(/[\s€%]/g,"").replace(/^[.,](?=\d)/,"0$&").replace(/(\d)[.,]$/,"$1"); if(!s)return null; if(s.includes(","))s=s.replace(/\./g,"").replace(",","."); else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,""); if(!/^\d+(\.\d+)?$/.test(s))return NaN; return Number(s); }
 function zahlFeld(n){ return n==null||n===""||Number.isNaN(+n)?"":String(+n).replace(".",","); }
 function min2hm(m){ const h=Math.floor(m/60), mm=m%60; return String(h).padStart(2,"0")+":"+String(mm).padStart(2,"0"); }
 function dateISO(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }

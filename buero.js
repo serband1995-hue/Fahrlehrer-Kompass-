@@ -4021,19 +4021,30 @@ function vkVorschlag(typ) {
 // Die Datenbank verlangt eine Fahrlehrer-ID; darum steht dort die ID des Büro-Nutzers und aufteilung.keine_provision = true.
 function istKeineProvision(e) { return !!e && (!e.fahrlehrer_id || !!(e.aufteilung && e.aufteilung.keine_provision === true)); }
 function vkLehrerId(e) { return istKeineProvision(e) ? null : e.fahrlehrer_id; }
-function monatVon(iso) { return String(iso || "").slice(0, 7); }
+// W45b: Monat nach Berliner Zeit (ein Zeitstempel „…-11-30T23:30:00Z“ ist schon der 1. Dezember). Reines Datum bleibt, wie es ist.
+const _monatBerlin = (() => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit" }); } catch (e) { return null; } })();
+function monatVon(iso) {
+  const s = String(iso || "");
+  if (!/T\d/.test(s) || !_monatBerlin) return s.slice(0, 7);
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return s.slice(0, 7);
+  const t = _monatBerlin.formatToParts(d), j = (t.find((x) => x.type === "year") || {}).value, m = (t.find((x) => x.type === "month") || {}).value;
+  return j && m ? j + "-" + m : s.slice(0, 7);
+}
+// Wann bezahlt: bezahlt_am (W45b, setzt die Datenbank selbst), sonst wie bisher aktualisiert_am (ohne die neue Spalte)
+function vkBezahltAm(v) { return (v && (v.bezahlt_am || v.aktualisiert_am || v.erstellt_am)) || ""; }
 function renderVerkaeufe() {
   const monat = /^\d{4}-\d\d$/.test(fristenParam("monat")) ? fristenParam("monat") : KR.todayISO().slice(0, 7);
   const lehrerF = fristenParam("lehrer");
   const statusF = fristenParam("status");
-  let liste = S.verkaeufe.filter((v) => monatVon(v.erstellt_am) === monat || (v.status === "bezahlt" && monatVon(v.aktualisiert_am) === monat) || (v.status !== "bezahlt" && v.status !== "storniert"));
+  let liste = S.verkaeufe.filter((v) => monatVon(v.erstellt_am) === monat || (v.status === "bezahlt" && monatVon(vkBezahltAm(v)) === monat) || (v.status !== "bezahlt" && v.status !== "storniert"));
   if (lehrerF) liste = liste.filter((v) => vkLehrerId(v) === lehrerF);
   if (statusF) liste = liste.filter((v) => v.status === statusF);
-  const bezahltMonat = S.verkaeufe.filter((v) => v.status === "bezahlt" && monatVon(v.aktualisiert_am || v.erstellt_am) === monat);
+  const bezahltMonat = S.verkaeufe.filter((v) => v.status === "bezahlt" && monatVon(vkBezahltAm(v)) === monat);
   const umsatz = bezahltMonat.reduce((a, v) => a + Number(v.betrag || 0), 0);
   const provOffen = S.provisionen.filter((p) => p.status === "offen");
   const offenSumme = provOffen.reduce((a, p) => a + Number(p.betrag || 0), 0);
-  const monate = [...new Set([KR.todayISO().slice(0, 7), ...S.verkaeufe.map((v) => monatVon(v.erstellt_am))])].sort().reverse().slice(0, 12);
+  const monate = [...new Set([KR.todayISO().slice(0, 7), ...S.verkaeufe.map((v) => monatVon(v.erstellt_am)), ...S.verkaeufe.filter((v) => v.status === "bezahlt").map((v) => monatVon(vkBezahltAm(v)))])].sort().reverse().slice(0, 12);
   const monatName = (m) => KR.parseISO(m + "-01").toLocaleDateString("de-DE", { month: "long", year: "numeric" });
   const zeilen = liste.map((v) => {
     const [sf, st] = V_STATUS[v.status] || ["", v.status];
@@ -4181,15 +4192,23 @@ async function provisionAusgezahlt(lehrerId) {
   const offen = S.provisionen.filter((p) => p.status === "offen" && p.fahrlehrer_id === lehrerId);
   const summe = offen.reduce((a, p) => a + Number(p.betrag || 0), 0);
   if (!(await bestaetige("Provision ausgezahlt?", `${euro(summe)} an ${lehrerName(lehrerId)} (${offen.length === 1 ? "1 Eintrag" : offen.length + " Einträge"}) als ausgezahlt markieren?`, "Ja, ausgezahlt"))) return;
-  const res = await supa.from("provisionen").update({ status: "ausgezahlt" }).in("id", offen.map((p) => p.id)).select("id");
+  // W45b: nur Zeilen, die in der Datenbank noch „offen“ sind (ein zweiter Büro-PC kann eine inzwischen storniert haben);
+  // Betrag und Anzahl aus den Zeilen, die wirklich geändert wurden.
+  const res = await supa.from("provisionen").update({ status: "ausgezahlt" }).in("id", offen.map((p) => p.id)).eq("status", "offen").select("id,betrag,status");
   if (res.error) { toast("Nicht gespeichert: " + dbFehlerText(res.error), true); return; }
-  offen.forEach((p) => { p.status = "ausgezahlt"; });
+  const geaendert = new Set((res.data || []).map((r) => r.id));
+  const betroffen = offen.filter((p) => geaendert.has(p.id));
+  const istSumme = (res.data || []).reduce((a, r) => a + Number(r.betrag || 0), 0);
+  betroffen.forEach((p) => { p.status = "ausgezahlt"; });
   zeichne();
-  toastUndo(`${euro(summe)} als ausgezahlt vermerkt`, async () => {
-    const r = await supa.from("provisionen").update({ status: "offen" }).in("id", offen.map((p) => p.id)).select("id");
+  if (!betroffen.length) { toast("Nichts geändert: Diese Provisionen sind nicht mehr offen. Bitte Seite neu laden.", true); return; }
+  const anders = betroffen.length !== offen.length;
+  toastUndo(`${euro(istSumme)} als ausgezahlt vermerkt${anders ? ` (${betroffen.length} von ${offen.length}, der Rest war nicht mehr offen)` : ""}`, async () => {
+    const r = await supa.from("provisionen").update({ status: "offen" }).in("id", betroffen.map((p) => p.id)).eq("status", "ausgezahlt").select("id");
     if (r.error) { toast("Rückgängig ging nicht: " + dbFehlerText(r.error), true); return; }
-    offen.forEach((p) => { p.status = "offen"; });
-    toast("Wieder offen"); zeichne();
+    const zurueck = new Set((r.data || []).map((x) => x.id));
+    betroffen.forEach((p) => { if (zurueck.has(p.id)) p.status = "offen"; });
+    toast(zurueck.size === betroffen.length ? "Wieder offen" : `${zurueck.size} von ${betroffen.length} wieder offen`, zurueck.size !== betroffen.length); zeichne();
   });
 }
 function verkaufNeuDialog() {
