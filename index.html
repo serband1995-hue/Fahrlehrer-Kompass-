@@ -15249,7 +15249,7 @@ function _maNichtZeigen(nicht){
     return `<li>${l?esc(isoDE(l.date)+" "+(l.von||"")+"–"+(l.bis||"")+(st?" · "+st.name:"")):"Termin"} – ${esc(x.grund)}</li>`; };
   openSheet(`<div class="sheet-h">${nicht.length===1?"1 Termin wurde nicht abgesagt":nicht.length+" Termine wurden nicht abgesagt"}</div>
     <ul class="ma-folgen" id="maNichtListe">${nicht.map(zeile).join("")}</ul>
-    <p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender. Gelaufene oder unterschriebene Stunden bitte einzeln stornieren.</p>
+    ${nicht.some(x=>(DB.lessons||[]).some(l=>l.id===x.id))?`<p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender. Gelaufene oder unterschriebene Stunden bitte einzeln stornieren.</p>`:""}
     <div class="ma-fuss zwei"><button type="button" class="btn btn-primary" id="maNichtOk" style="flex:1;min-height:50px;">Verstanden</button></div>`);
   $("#maNichtOk").addEventListener("click",()=>closeSheet());
 }
