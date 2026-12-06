@@ -107,6 +107,7 @@ async function starteApp(prof, tabellen) {
     _authUser = user;
     window.__abs = [];
     window._notifyOnlineBookingChange = (id, typ) => { window.__abs.push([id, typ]); };
+    window._onlineBuchungMelden = async (id, typ) => { window.__abs.push([id, typ]); return true; }; // W45: Absagen laufen über diesen Weg (mit Ergebnis)
     await afterLogin(user);
   }, { prof, FS, tabellen });
   await warte(page, 1000);

@@ -123,14 +123,33 @@ function maOeffnen(herkunftId) {
 }
 // Bestätigung mit allen Folgen in einfachen Worten (genau die der Einzel-Absage im Termin-Fenster), gleiche Worte wie in der App.
 // Absagen ist der rote Hauptknopf, „Zurück“ führt zur Auswahl (wie in der App).
-function maBestaetigen(wahl) {
+// W45: Wer bekommt wirklich eine Absage-E-Mail? Dieselbe Quelle wie der Server (public_bookings: mit diesem Termin zusammengeführt,
+// noch bestätigt, mit E-Mail, nicht aus Google-Kalender/LeadConnector). null = nicht lesbar → wie bisher das Merkmal am Termin.
+async function maMailIds(wahl) {
+  const ids = wahl.map((t) => t.id);
+  if (!ids.length || navigator.onLine === false) return null;
+  try {
+    const out = new Set();
+    const lesen = (async () => {
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await supa.from("public_bookings").select("merged_lesson_id, schueler_email, art, lc_termin_id").in("merged_lesson_id", ids.slice(i, i + 100)).eq("status", "bestaetigt");
+        if (error) return null;
+        for (const b of data || []) if (b.schueler_email && !b.art && !b.lc_termin_id) out.add(b.merged_lesson_id);
+      }
+      return out;
+    })();
+    return await Promise.race([lesen, new Promise((r) => setTimeout(() => r(null), 2500))]);
+  } catch (e) { return null; }
+}
+async function maBestaetigen(wahl) {
   const n = wahl.length;
-  const online = wahl.filter((t) => (t.payload || {}).onlineBookingId).length, rest = n - online;
+  const mailIds = await maMailIds(wahl);
+  const online = mailIds ? wahl.filter((t) => mailIds.has(t.id)).length : wahl.filter((t) => (t.payload || {}).onlineBookingId).length, rest = n - online;
   const pr = wahl.filter((t) => t.art === "pruefung").length;
   const nurBuero = wahl.every((t) => typeof nurBueroArt === "function" && nurBueroArt(t.art));
   // Prüfer Büro W43: wie #appHinweis im Termin-Fenster – kein App-Satz für Fahrlehrer ohne App und für reine Büro-Arten
   const mitApp = wahl.filter((t) => !(typeof nurBueroArt === "function" && nurBueroArt(t.art)) && !((S.lehrer.find((l) => l.id === t.fahrlehrer_id) || {}).ohne_app));
-  const sek = Math.round(undoMs() / 1000);
+  const sek = Math.round((typeof undoMsFuer === "function" ? undoMsFuer(n) : undoMs()) / 1000); // W45: mehr als 5 → mindestens 15 s
   const folgen = [
     nurBuero ? "Die Termine fallen aus. Sie liegen danach im Papierkorb." : "Die Termine fallen aus und zählen nicht mehr (kein Verdienst, keine UE). Sie liegen danach im Papierkorb.",
     mitApp.length ? (mitApp.length === wahl.length ? "Der Fahrlehrer sieht das in seiner App innerhalb einer Minute." : "Fahrlehrer mit App sehen das dort innerhalb einer Minute.") : "",
@@ -158,11 +177,24 @@ async function maAusfuehren(wahl) {
   maLaeuft = true;
   try {
     const erg = {};
-    const text = (ab, nicht) => (nicht ? `${ab} abgesagt, ${nicht} nicht (keine Berechtigung oder schon weg)` : (ab === 1 ? "1 Termin abgesagt" : ab + " Termine abgesagt"));
+    const text = (ab, nicht, grund) => (nicht ? `${ab} abgesagt, ${nicht} nicht (${grund || "keine Berechtigung oder schon weg"})` : (ab === 1 ? "1 Termin abgesagt" : ab + " Termine abgesagt"));
     const gut = await sageTermineAb(wahl, text, erg);
     if (!gut) return erg.fehler ? null : { ab: [], nicht: wahl.map((t) => t.id) };
+    // W45: bleibt stehen, bis man es schließt – erst nach dem Schließen des Auswahl-Fensters öffnen (eigener Verlaufseintrag)
+    if ((erg.nicht || []).length) { const nicht = wahl.filter((t) => erg.nicht.includes(t.id)), g = erg.grund; setTimeout(() => maNichtZeigen(nicht, g), 400); }
     return { ab: erg.ab || [], nicht: erg.nicht || [] };
   } finally { maLaeuft = false; }
+}
+// W45: Teilfehler dauerhaft sichtbar: Fenster mit den NICHT abgesagten Terminen und dem Grund (der Rückgängig-Hinweis läuft weiter)
+function maNichtZeigen(liste, grund) {
+  const zeile = (t) => { const sch = t.schueler_id && S.schueler.find((x) => x.id === t.schueler_id);
+    return `<li>${esc(maTagText(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")} · ${esc(sch ? sch.name : (t.interessent_name || ARTEN[t.art] || "Termin"))} · ${esc(lehrerName(t.fahrlehrer_id))}</li>`; };
+  const dlg = oeffneDialog(liste.length === 1 ? "1 Termin wurde nicht abgesagt" : liste.length + " Termine wurden nicht abgesagt",
+    `<p>Grund: ${esc(grund || "keine Berechtigung oder schon weg")}</p><ul class="ma-folgen ma-nicht">${liste.map(zeile).join("")}</ul>
+     <p class="leise klein">Diese Termine stehen weiter im Kalender. Bitte nochmal versuchen oder einzeln absagen.</p>`, () => {}, "Verstanden");
+  dlg.classList.add("ma-dialog");
+  const ab = dlg.querySelector("footer [data-schliessen]"); if (ab) ab.remove();
+  return dlg;
 }
 // „⋯“ oben im Kalender: kleines Menü
 function maMenue(knopf) {

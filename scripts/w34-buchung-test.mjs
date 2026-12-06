@@ -99,7 +99,7 @@ const ALLE = ["08:00", "09:30", "11:00", "13:00", "14:30", "16:00"];
 
 ok("ohne auto: Patrick wie bisher alle Fenster", ALLE, await zeiten("&lehrer=patrick"));
 abfragen = []; await zeiten("&lehrer=patrick");
-ok("ohne auto: keine zusätzliche Abfrage (nur Profil + Kalender-Stand)", ["profiles", "snapshots"], abfragen);
+ok("ohne auto: keine zusätzliche Abfrage (nur Profil + Fahrschule (W45) + Kalender-Stand)", ["profiles", "fahrschulen", "snapshots"], abfragen);
 ok("auto=Q2, Patrick: Ramis Q2-Termin, Ramis Termin ohne Auto (Stamm), Ramis offene Online-Buchung belegt", ["11:00", "13:00", "16:00"], await zeiten("&lehrer=patrick&auto=" + Q2));
 ok("auto=Q2, Rami: Patricks Q2-Termin 16:00 belegt (Ramis eigene über seinen Kalender-Stand)", ["08:00", "09:30", "11:00", "13:00", "14:30"], await zeiten("&lehrer=rami&auto=" + Q2));
 ok("auto=A1, Emel (allein): nichts von Kollegen außer Ramis Termin mit A1 13:00", ["08:00", "09:30", "11:00", "14:30", "16:00"], await zeiten("&lehrer=emel&auto=" + A1));
@@ -110,7 +110,7 @@ ok("auto unbekannt → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehre
 ok("auto kein gültiges Format → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=patrick&auto=abc"));
 
 // W37b S5: Leitung nur mit „fährt selbst“ über den Auto-Link buchbar
-ok("auto + Leitung ohne faehrt_selbst → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=leitung&auto=" + QL));
+ok("auto + Leitung ohne faehrt_selbst → 404 (W45: schon der Fahrlehrer gilt als nicht buchbar)", "404 Fahrlehrer nicht gefunden", await zeiten("&lehrer=leitung&auto=" + QL));
 ok("auto + Leitung mit faehrt_selbst → Fenster", ALLE, await zeiten("&lehrer=leitungf&auto=" + QL));
 ok("buchen: Leitung ohne faehrt_selbst über Auto-Link → 404", 404, (await rufe("action=book&lehrer=leitung&auto=" + QL, { typ: "schalt", subtyp: "uebung", date: TAG, von: "08:00", bis: "09:30", name: "Max Muster" })).status);
 

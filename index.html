@@ -1045,6 +1045,8 @@ body.light .tv{--tv-akzent-hell:#e8f0ea;--tv-weg:#b4321f;--tv-schatten:0 6px 22p
   width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;line-height:1.35;overflow-wrap:anywhere;
   box-shadow:0 12px 34px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:all .3s var(--ease);z-index:210;} /* über dem Startbild (200): Zurück- und Rückgängig-Hinweise bleiben beim Logo-Tipp sichtbar */
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.neben{bottom:calc(100px + env(safe-area-inset-bottom));} /* W45: Meldung während eines Rückgängig-Hinweises, darüber */
+body:has(#sheet.open) .toast.neben{top:calc(92px + env(safe-area-inset-top));}
 .toast.undo{display:flex;align-items:center;gap:14px;pointer-events:auto;}
 .toast.undo .ut-txt{font-weight:800;min-width:0;}
 .toast.undo .ut-btn{background:#1a1b1f;color:#fff;border:none;padding:10px 16px;min-height:44px;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;flex:0 0 auto;}
@@ -5790,7 +5792,10 @@ window.addEventListener("ke:geladen",_sonderMinAusKE);
 function _fristenAusKE(){ if(window.KR&&KR.setzeFristen) KR.setzeFristen(KR.fristenAusKE?KR.fristenAusKE(window.KE):null); }
 window.addEventListener("ke:geladen",_fristenAusKE);
 /* W11 S3: wie lange der „Rückgängig“-Hinweis steht (Einstellung rueckgaengig.sekunden, 4–30, Vorgabe 6). Fehlt KE: 6 s. */
-function _undoMs(){ try{ return (window.KE&&KE.zahl?KE.zahl("rueckgaengig.sekunden","sekunden",6,4,30):6)*1000; }catch(e){ return 6000; } }
+// W45: _undoMindestMs hebt die Zeit kurz an (Mehrfach-Absage mit mehr als 5 Terminen: mindestens 15 s)
+let _undoMindestMs=0;
+function _undoMs(){ let ms; try{ ms=(window.KE&&KE.zahl?KE.zahl("rueckgaengig.sekunden","sekunden",6,4,30):6)*1000; }catch(e){ ms=6000; } return Math.max(ms,_undoMindestMs); }
+function _undoMsFuer(n){ return n>5?Math.max(_undoMs(),15000):_undoMs(); }
 // fsId: Fahrschule der Gesamtansicht (Büro, Leitung, Super-Admin auch für eine fremde Fahrschule); ohne = eigene Fahrschule
 async function _ladeReaktRegel(supa,fsId){
   if(!window.KR||!KR.setzeReaktRegel)return;
@@ -8530,7 +8535,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.04.1";
+const APP_VERSION="2026.12.06.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -9031,6 +9036,7 @@ function _syncTermineBridge(warte){
       const geschrieben=await _brueckeAbgleichen({ tabelle:"kalender_termine", art:"termine", eintraege:P.lessons, zeileVon:_terminZeileMitAuto,
         loeschWert:{geloescht:true}, aktivFilter:q=>q.eq("geloescht",false), loeschWertFuer:_stornoWert });
       if(geschrieben.length) _lokalAblegen();
+      if(geschrieben.length&&_absagenLesen().length){ try{ _absagenNachholen(); }catch(e){} } // W45: gerade übertragene Löschung → wartende Absage jetzt senden
     }catch(e){ console.warn("[Kompass] Kalender-Sync fehlgeschlagen:",e.message); if(window.SYNC)SYNC.fehlerMerken("termine",e); return false; }
   },"termine"),warte===0?0:4000);
 }
@@ -9266,7 +9272,13 @@ function countUp(el,target,suffix){
     if(k<1)requestAnimationFrame(step);}
   requestAnimationFrame(step);
 }
-function toast(m){if(window.KMELD)m=KMELD.inText(m);const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
+// W45: Läuft gerade ein Rückgängig-Hinweis, kommt eine normale Meldung in ein zweites Feld darüber – sie darf das Rückgängig
+// nicht wegnehmen (vorher: Knopf weg, Absage-Mail ging sofort raus, obwohl „Rückgängig“ noch angeboten war).
+function _undoLaeuft(){ const t=$("#toast"); return !!(t&&t.classList.contains("undo")&&t.classList.contains("show")&&t._undos&&t._undos.length); }
+function toast(m){if(window.KMELD)m=KMELD.inText(m);
+  if(_undoLaeuft()){ let n=$("#toastNeben"); if(!n){ n=document.createElement("div"); n.id="toastNeben"; n.className="toast neben"; n.setAttribute("role","status"); document.body.appendChild(n); }
+    n.textContent=m; n.classList.add("show"); clearTimeout(n._t); n._t=setTimeout(()=>n.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65))); return; }
+  const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
 /* Undo-Toast: zeigt kurz eine Aktion + "Rückgängig"-Link (ca. 5s). onUndo wird bei Klick ausgeführt. */
 // Lädt den aktuellen Stand als Backup-Datei herunter (zusatz landet im Dateinamen).
 function _backupHerunterladen(zusatz){
@@ -13297,7 +13309,7 @@ function openEventSheet(kind,id,sid){
   if($("#esEdit"))$("#esEdit").addEventListener("click",()=>openEventEdit(id));
   if($("#esOther"))$("#esOther").addEventListener("click",()=>{ closeSheet(); nsQuickAction("other",id,"lesson",routeKalender); });
   if($("#esNoshow"))$("#esNoshow").addEventListener("click",()=>openNoshowChoice(id,routeKalender));
-  if($("#esCancel"))$("#esCancel").addEventListener("click",()=>{ l.status="abgebrochen"; save(); _notifyOnlineBookingChange(id,"cancelled"); closeSheet(); toast("Als abgebrochen vermerkt"); routeKalender(); });
+  if($("#esCancel"))$("#esCancel").addEventListener("click",()=>{ l.status="abgebrochen"; save(); if(l.onlineBookingId){ _absageMerken(id); _absageSenden(id); } else _notifyOnlineBookingChange(id,"cancelled"); closeSheet(); toast("Als abgebrochen vermerkt"); routeKalender(); });
   const gb=$("#esGift"); if(gb)gb.addEventListener("click",()=>openGiftTimeSheet(id,routeKalender));
   const rs=$("#esReset"); if(rs)rs.addEventListener("click",()=>{ l.status="geplant"; save(); closeSheet(); toast("Status zurückgesetzt"); routeKalender(); });
   if($("#esDelete"))$("#esDelete").addEventListener("click",()=>{ closeSheet(); deleteLessonMitRueckgaengig(id,()=>refreshCurrentView()); });
@@ -14836,39 +14848,39 @@ function removeSonderFromKalender(s,grp,idx){
   if(ex)deleteLesson(ex.id);
 }
 /* Benachrichtigt (per E-Mail) den Schüler, falls dieser Termin ursprünglich online gebucht wurde.
-   Läuft im Hintergrund (fire-and-forget), blockiert die eigentliche Aktion nicht. */
-function _notifyOnlineBookingChange(lessonId, type, patch) {
-  if (!_authUser || !lessonId) return;
+   _onlineBuchungMelden: true = erledigt (Server hat angenommen ODER sicher keine offene Online-Buchung),
+   false = später nochmal (Lesefehler, kein Netz, abgebrochen, kein Token, Server-Fehler). W45: vorher galt ein Lesefehler
+   als „keine Buchung“ und ein Fehler des Servers als erledigt – die Absage-Mail ging dann still verloren. */
+async function _onlineBuchungMelden(lessonId, type, patch) {
+  if (!_authUser || !lessonId) return false;
   try {
-    const supa = getSupa();
-    supa.from("public_bookings").select("id, lc_termin_id, art").eq("merged_lesson_id", lessonId).eq("status", "bestaetigt").maybeSingle().then(async ({ data }) => {
-      if (!data) return;
-      // LeadConnector-Termine und Sperrzeiten aus dem Google-Kalender werden dort verwaltet: keine Mail vom Kompass.
-      if (data.art) {
-        toast("Hinweis: Eintrag stammt aus dem Google-Kalender „Fahrschule Boost“ – bitte dort ebenfalls ändern.");
-        return;
-      }
-      if (data.lc_termin_id) {
-        toast("Hinweis: Termin stammt aus LeadConnector – bitte dort ebenfalls absagen bzw. verschieben.");
-        return;
-      }
-      const body = { merged_lesson_id: lessonId, type };
-      if (type === "changed" && patch) {
-        if (patch.date) body.new_date = patch.date;
-        if (patch.von) body.new_von = patch.von;
-        if (patch.bis) body.new_bis = patch.bis;
-      }
-      // Der Server prüft über das Anmelde-Token, wer ändert und ob er das darf. Ändert jemand anderes
-      // als der Fahrlehrer selbst (Büro, Admin), informiert er den Fahrlehrer zusätzlich per Push.
-      const { data: sessionData } = await supa.auth.getSession();
-      const token = sessionData && sessionData.session && sessionData.session.access_token;
-      if (!token) return;
-      fetch(SUPA_URL + "/functions/v1/public-booking?action=teacher_update", {
-        method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify(body)
-      }).catch(() => {});
-    }).catch(() => {});
-  } catch (e) {}
+    const supa = getSupa(); if (!supa) return false;
+    const { data, error } = await supa.from("public_bookings").select("id, lc_termin_id, art").eq("merged_lesson_id", lessonId).eq("status", "bestaetigt").limit(1);
+    if (error) return false;
+    const b = (data || [])[0];
+    if (!b) return true;
+    // LeadConnector-Termine und Sperrzeiten aus dem Google-Kalender werden dort verwaltet: keine Mail vom Kompass.
+    if (b.art) { toast("Hinweis: Eintrag stammt aus dem Google-Kalender „Fahrschule Boost“ – bitte dort ebenfalls ändern."); return true; }
+    if (b.lc_termin_id) { toast("Hinweis: Termin stammt aus LeadConnector – bitte dort ebenfalls absagen bzw. verschieben."); return true; }
+    const body = { merged_lesson_id: lessonId, type };
+    if (type === "changed" && patch) {
+      if (patch.date) body.new_date = patch.date;
+      if (patch.von) body.new_von = patch.von;
+      if (patch.bis) body.new_bis = patch.bis;
+    }
+    // Der Server prüft über das Anmelde-Token, wer ändert und ob er das darf. Ändert jemand anderes
+    // als der Fahrlehrer selbst (Büro, Admin), informiert er den Fahrlehrer zusätzlich per Push.
+    const { data: sessionData } = await supa.auth.getSession();
+    const token = sessionData && sessionData.session && sessionData.session.access_token;
+    if (!token) return false;
+    const r = await fetch(SUPA_URL + "/functions/v1/public-booking?action=teacher_update", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify(body)
+    });
+    return !!(r && r.ok);
+  } catch (e) { return false; }
 }
+// Für Verschiebungen (läuft im Hintergrund, blockiert nichts)
+function _notifyOnlineBookingChange(lessonId, type, patch) { _onlineBuchungMelden(lessonId, type, patch).catch(() => {}); }
 function updateLesson(id,patch){ const l=(DB.lessons||[]).find(x=>x.id===id); if(l){
   // Den Schüler nur benachrichtigen, wenn sich Datum oder Uhrzeit wirklich ändern (nicht bei Notiz, Fahrzeug …).
   const zeit={}; ["date","von","bis"].forEach(k=>{ if(k in patch&&patch[k]&&patch[k]!==l[k])zeit[k]=patch[k]; });
@@ -14943,11 +14955,47 @@ function _absagenLesen(){ try{ const a=JSON.parse(localStorage.getItem(_ABSAGE_K
 function _absagenSchreiben(a){ try{ if(a.length)localStorage.setItem(_ABSAGE_KEY,JSON.stringify(a)); else localStorage.removeItem(_ABSAGE_KEY); }catch(e){} }
 function _absageMerken(id){ const a=_absagenLesen().filter(x=>x.id!==id); a.push({id,t:Date.now(),uid:_authUser&&_authUser.id||null}); _absagenSchreiben(a); }
 function _absageVergessen(id){ _absagenSchreiben(_absagenLesen().filter(x=>x.id!==id)); }
-function _absageSenden(id){ _absageVergessen(id); _notifyOnlineBookingChange(id,"cancelled"); }
+/* W45: Vor dem Senden prüfen, ob der Termin wirklich (noch) abgesagt ist:
+   - Termin wieder da (Rückgängig, aus dem Papierkorb zurückgeholt – auch vom Büro –, Gesamtansicht konnte nicht löschen) → keine Mail.
+   - Mit Fahrschule entscheidet die Zeile in kalender_termine: gelöscht/abgebrochen → senden; nicht gelöscht und NACH dem Merker
+     geändert → zurückgeholt, Merker weg; nicht gelöscht und älter → Löschen noch nicht übertragen → warten.
+   - Ohne Fahrschule (nur dieses Gerät): Termin fehlt im Kalender oder ist abgebrochen → senden.
+   Ergebnis: "senden" | "vergessen" | "warten" (Lesefehler, kein Netz, Abgleich läuft noch). */
+function _lessonAktiv(id){ const l=(DB.lessons||[]).find(x=>x.id===id); return !!l&&l.status!=="abgebrochen"; }
+async function _absagePruefen(id,t){
+  const mitFs=!!(_authProfile&&_authProfile.fahrschule_id);
+  if(!mitFs) return _lessonAktiv(id)?"vergessen":"senden";
+  try{
+    const supa=getSupa(); if(!supa)return "warten";
+    const {data,error}=await supa.from("kalender_termine").select("id, geloescht, status, aktualisiert_am").eq("id",id).limit(1);
+    if(error)return "warten";
+    const z=(data||[])[0];
+    if(!z) return (!_fsAgg&&_lessonAktiv(id))?"vergessen":"senden";
+    if(z.geloescht===true||["abgebrochen","storniert","abgesagt"].includes(String(z.status||"")))return "senden";
+    const geaendert=Date.parse(z.aktualisiert_am||"");
+    if(!isNaN(geaendert)&&geaendert>t+1000)return "vergessen";
+    if(!_fsAgg&&_lessonAktiv(id))return "vergessen";
+    return "warten";
+  }catch(e){ return "warten"; }
+}
+const _absageLaeuft=new Set();
+async function _absageSenden(id){
+  if(_absageLaeuft.has(id))return; _absageLaeuft.add(id);
+  try{
+    const x=_absagenLesen().find(a=>a.id===id); if(!x)return; // schon erledigt oder vergessen (z. B. Rückgängig)
+    const w=await _absagePruefen(id,x.t);
+    if(w==="vergessen"){ _absageVergessen(id); return; }
+    if(w==="warten"){ if(Date.now()-x.t>14*86400000)_absageVergessen(id); // nie übertragen: nach 14 Tagen nicht mehr nachschicken
+      else if(Date.now()-x.t<3*60000)setTimeout(()=>_absageSenden(id),8000); // frisch: Abgleich abwarten
+      return; }
+    if(await _onlineBuchungMelden(id,"cancelled"))_absageVergessen(id); // Merker nur nach sicherem Erfolg weg, sonst beim nächsten Abgleich nochmal
+  }finally{ _absageLaeuft.delete(id); }
+}
 function _absagenNachholen(){ if(!_authUser)return; const uid=_authUser.id, jetzt=Date.now();
   // Fable K7: läuft noch ein (zusammengefasstes) Rückgängig, wartet die Absage (sonst Mail trotz „Rückgängig“)
   try{ const t=$("#toast"); if(t&&t.classList.contains("show")&&t.classList.contains("undo")&&t._undos&&t._undos.length){ setTimeout(_absagenNachholen,1500); return; } }catch(e){}
-  _absagenLesen().forEach(x=>{ if(x.uid&&x.uid!==uid)return; if(jetzt-x.t>_undoMs()+1000&&!(DB.lessons||[]).some(l=>l.id===x.id))_absageSenden(x.id); }); }
+  // W45: ob der Termin wirklich abgesagt ist, prüft _absageSenden (vorher reichte „fehlt in DB.lessons“ – auch vor dem ersten Abruf)
+  _absagenLesen().forEach(x=>{ if(x.uid&&x.uid!==uid)return; if(jetzt-x.t>_undoMs()+1000)_absageSenden(x.id); }); }
 function _lessonEntfernen(l, text, neuZeichnen, nachAblauf, beiRueckgaengig, ohneAbsage){
   // W13: alle Kästchen des Termins leeren (90 Minuten = 2), Rückgängig stellt alle wieder her
   let sonderAlt=null;
@@ -15008,7 +15056,7 @@ function deleteLesson(id){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return;
   if(l.srcSonder){ const [sid,grp]=l.srcSonder.split(":"); const s=DB.students.find(x=>x.id===sid); if(s)_sfFreigeben(s,grp,l); } // W13: alle Kästchen des Termins
   DB.lessons=(DB.lessons||[]).filter(x=>x.id!==id); save();
-  _notifyOnlineBookingChange(id,"cancelled");
+  if(l.onlineBookingId){ _absageMerken(id); _absageSenden(id); } else _notifyOnlineBookingChange(id,"cancelled"); // W45: mit Merker, geht nicht still verloren
 }
 /* W43 (🗣 Serband 02.12.2026: „viele Termine hintereinander absagen … schnell zu finden“).
    Mehrfach-Absage = für jeden gewählten Termin GENAU der Weg von „Termin löschen“ (deleteLessonMitRueckgaengig):
@@ -15115,11 +15163,29 @@ function _maBinden(){
   const los=$("#maWeiter"); if(los)los.addEventListener("click",()=>{ if(Date.now()<(m.sperreBis||0))return; _maBestaetigen(); });
   _maStand();
 }
-function _maBestaetigen(){
+/* W45: Wer bekommt wirklich eine Absage-E-Mail? Dieselbe Quelle wie der Server (public_bookings: zusammengeführt mit dieser
+   Stunde, noch bestätigt, mit E-Mail, nicht aus Google-Kalender/LeadConnector). Ergebnis: Set der Termin-IDs oder null
+   (offline, Fehler, zu langsam) – dann zählt wie bisher das Merkmal „online gebucht“ am Termin. */
+async function _onlineMailIds(ids){
+  if(!ids.length||!_authUser||navigator.onLine===false)return null;
+  try{
+    const supa=getSupa(); if(!supa)return null;
+    const abfrage=(async()=>{ const out=new Set();
+      for(let i=0;i<ids.length;i+=100){ const {data,error}=await supa.from("public_bookings").select("merged_lesson_id, schueler_email, art, lc_termin_id").in("merged_lesson_id",ids.slice(i,i+100)).eq("status","bestaetigt");
+        if(error)return null; (data||[]).forEach(b=>{ if(b.schueler_email&&!b.art&&!b.lc_termin_id)out.add(b.merged_lesson_id); }); }
+      return out; })();
+    return await Promise.race([abfrage,new Promise(r=>setTimeout(()=>r(null),2500))]);
+  }catch(e){ return null; }
+}
+async function _maBestaetigen(){
   const m=_ma; if(!m||!m.sel.size)return;
   const wahl=m.liste.filter(x=>m.sel.has(x.id)), n=wahl.length;
-  const online=wahl.filter(x=>x.online).length, rest=n-online, pr=wahl.filter(x=>x.pruefung).length, sf=wahl.some(x=>x.sonder);
-  const sek=Math.round(_undoMs()/1000);
+  const kandidaten=wahl.filter(x=>x.online).map(x=>x.id);
+  if(m.fragtMail)return; m.fragtMail=true; // Doppel-Tipp: nur eine Bestätigung
+  let mailIds=null; try{ mailIds=await _onlineMailIds(kandidaten); }finally{ m.fragtMail=false; }
+  if(_ma!==m)return; // inzwischen geschlossen
+  const online=mailIds?wahl.filter(x=>mailIds.has(x.id)).length:wahl.filter(x=>x.online).length, rest=n-online, pr=wahl.filter(x=>x.pruefung).length, sf=wahl.some(x=>x.sonder);
+  const sek=Math.round(_undoMsFuer(n)/1000); // W45: bei mehr als 5 Terminen mindestens 15 s
   // Fehlersucher Daten W43 (F1): Wäre der eigene Kalender danach ganz leer, überträgt der Abgleich das Löschen nicht
   // (Schutzsperre gegen Lade-Fehler, 18.08.26). Dann nicht absagen, sondern das klar sagen.
   const wahlIds=new Set(wahl.map(x=>x.id));
@@ -15156,6 +15222,7 @@ function _maAusfuehren(ids){
   try{
     closeSheet();
     const t=$("#toast"); const vorher=t&&t.classList.contains("show")&&t.classList.contains("undo")&&t._undos?t._undos.length:0;
+    if(ids.length>5)_undoMindestMs=15000; // W45: viele Termine → länger Zeit für „Rückgängig“ (gilt für den gemeinsamen Hinweis)
     for(const id of ids){
       try{
         const l=(DB.lessons||[]).find(x=>x.id===id);
@@ -15169,8 +15236,19 @@ function _maAusfuehren(ids){
     if(ok.length){ const u=$("#toast .ut-txt"); if(u)u.textContent=text+(vorher?` (+ ${vorher} frühere Änderung${vorher===1?"":"en"})`:""); }
     else toast("Nichts abgesagt"+(gr?" ("+gr+")":""));
     _ma=null;
+    if(nicht.length&&ok.length)_maNichtZeigen(nicht); // W45: Teilfehler bleiben sichtbar (nicht nur im kurzen Hinweis)
     return { ok, nicht, text };
-  } finally { _maLaeuft=false; }
+  } finally { _maLaeuft=false; _undoMindestMs=0; }
+}
+// W45: Was NICHT abgesagt wurde, steht in einem Fenster, bis man es schließt (Rückgängig-Hinweis läuft daneben weiter)
+function _maNichtZeigen(nicht){
+  const zeile=x=>{ const l=(DB.lessons||[]).find(y=>y.id===x.id); const st=l&&DB.students.find(s=>s.id===l.sid);
+    return `<li>${l?esc(isoDE(l.date)+" "+(l.von||"")+"–"+(l.bis||"")+(st?" · "+st.name:"")):"Termin"} – ${esc(x.grund)}</li>`; };
+  openSheet(`<div class="sheet-h">${nicht.length===1?"1 Termin wurde nicht abgesagt":nicht.length+" Termine wurden nicht abgesagt"}</div>
+    <ul class="ma-folgen" id="maNichtListe">${nicht.map(zeile).join("")}</ul>
+    <p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender. Gelaufene oder unterschriebene Stunden bitte einzeln stornieren.</p>
+    <div class="ma-fuss zwei"><button type="button" class="btn" id="maNichtOk" style="flex:1;">Verstanden</button></div>`);
+  $("#maNichtOk").addEventListener("click",()=>closeSheet());
 }
 function openCalMehrSheet(){
   openSheet(`<div class="sheet-h">Kalender</div>

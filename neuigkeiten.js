@@ -4,6 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.06.1", datum: "2026-12-06", kurz: "Reparaturen: Absage-Mails, Online-Buchung und Autos.",
+    punkte: ["Sagst du einen online gebuchten Termin ab, geht die E-Mail an den Schüler nicht mehr verloren, wenn gerade kein Netz ist. Sie wird später nachgeholt.",
+             "Holst du einen abgesagten Termin aus dem Papierkorb zurück, bekommt der Schüler keine Absage mehr.",
+             "Beim Absagen mehrerer Termine siehst du genau, wer eine E-Mail bekommt. Was nicht abgesagt werden konnte, bleibt in einer Liste stehen.",
+             "Bei mehr als 5 Terminen hast du mindestens 15 Sekunden für „Rückgängig“. Andere Meldungen schieben den Knopf nicht mehr weg.",
+             "Online-Buchung: Ein verkauftes Auto ist nicht mehr buchbar. Für abgesagte Fahrstunden geht keine Erinnerung mehr raus.",
+             "Online-Buchung ist besser gegen Massen-Buchungen geschützt. Für Schüler ändert sich beim Buchen nichts."] },
   { version: "2026.12.04.1", datum: "2026-12-04", kurz: "Neu: der Bereich „Autos“ mit Fristen und Mängeln.",
     punkte: ["Neu im Menü: „Autos“. Dort siehst du deine Autos mit Stand, Kennzeichen und der nächsten Frist.",
              "Mit einem Tipp trägst du den Km-Stand ein oder meldest einen Mangel. Unter „Mehr“ liegt die ganze Akte: Überblick, Fristen, Verlauf, Mängel.",
