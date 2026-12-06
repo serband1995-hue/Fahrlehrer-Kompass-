@@ -9096,7 +9096,7 @@ function _syncSchuelerBridge(warte){
   clearTimeout(_schuelerSyncDebounce); if(window.SYNC)SYNC.offen("schueler");
   _schuelerSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
     // Stand erst beim Auslösen lesen - und nie den Fahrschul-Bestand der Gesamtansicht.
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.students)||_lokalerSpeicherGehoertAnderem())return;
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.students)||_lokalerSpeicherGehoertAnderem()){ if(window.SYNC)SYNC.wartet("schueler","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     // Erst nach einem Abruf schreiben: sonst überschriebe ein leeres Gedächtnis Büro-Änderungen.
     if(!_schuelerAbgerufen){ setTimeout(_syncSchuelerBridge,6000); if(window.SYNC)SYNC.wartet("schueler","Wartet auf den ersten Abruf vom Server"); return false; }
     let allesOben=true;
@@ -9136,7 +9136,7 @@ function _syncTermineBridge(warte){
   if(!_authUser||!_pullOk||!_authProfile||!_authProfile.fahrschule_id||!DB.lessons)return;
   clearTimeout(_termineSyncDebounce); if(window.SYNC)SYNC.offen("termine");
   _termineSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.lessons)||_lokalerSpeicherGehoertAnderem())return;
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.lessons)||_lokalerSpeicherGehoertAnderem()){ if(window.SYNC)SYNC.wartet("termine","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     if(!_termineAbgerufen){ setTimeout(_syncTermineBridge,6000); if(window.SYNC)SYNC.wartet("termine","Wartet auf den ersten Abruf vom Server"); return false; }
     try{ _absagenNachholen(); _stornoAufraeumen(); _theorieOffenNachholen(); }catch(e){}
     try{
@@ -9153,7 +9153,7 @@ function _syncPruefungenBridge(warte){
   if(!_authUser||!_pullOk||!_authProfile||!_authProfile.fahrschule_id||!DB.exams)return;
   clearTimeout(_pruefungenSyncDebounce); if(window.SYNC)SYNC.offen("pruefungen");
   _pruefungenSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.exams)||_lokalerSpeicherGehoertAnderem())return;
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.exams)||_lokalerSpeicherGehoertAnderem()){ if(window.SYNC)SYNC.wartet("pruefungen","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     try{
       const geschrieben=await _brueckeAbgleichen({ tabelle:"kalender_pruefungen", art:"pruefungen", eintraege:P.exams, zeileVon:_pruefungZeile,
         loeschWert:{geloescht:true}, aktivFilter:q=>q.eq("geloescht",false) });

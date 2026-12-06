@@ -324,6 +324,26 @@ fall("5b Handy löscht, Büro hat nichts geändert: gelöscht (kein Rückschritt
   if (z.geloescht !== true) f("eigene Löschung kommt nicht an");
 });
 
+fall("6 Sync-Punkt: Brücke bricht ab, ohne zu senden (anderes Konto im Speicher) – nicht grün", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T9")]);
+  await bruecke();
+  const ergebnis = await ruf(async () => {
+    const alt = localStorage.getItem(OWNER_KEY); localStorage.setItem(OWNER_KEY, "fremd");
+    const kan = ["schueler", "termine", "pruefungen"];
+    try {
+      DB.lessons.find((l) => l.id === "T9").von = "07:00";
+      _syncSchuelerBridge(0); _syncTermineBridge(0); _syncPruefungenBridge(0);
+      return kan;
+    } finally { window.__ownerAlt = alt; }
+  }).catch(() => null);
+  await page.clock.runFor(100); await page.waitForTimeout(150);
+  const zust = await ruf(() => { const K = SYNC._intern().K; const o = {}; ["schueler", "termine", "pruefungen"].forEach((k) => { o[k] = { fehler: K[k].fehler && K[k].fehler.text, offen: K[k].offen }; }); if (window.__ownerAlt !== undefined) { if (window.__ownerAlt === null) localStorage.removeItem(OWNER_KEY); else localStorage.setItem(OWNER_KEY, window.__ownerAlt); } return o; });
+  ["schueler", "termine", "pruefungen"].forEach((k) => { if (!zust[k].fehler) f(k + ": gilt als angekommen, obwohl nichts gesendet wurde " + JSON.stringify(zust[k])); });
+  const z = await zeile("kalender_termine", "T9");
+  if (z.von === "07:00") f("Vorbedingung verletzt: Brücke hat doch gesendet");
+});
+
 let rot = 0;
 for (const { name, fn } of faelle) {
   const probleme = [];

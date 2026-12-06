@@ -3361,6 +3361,7 @@ function terminDialog(id, vorgabe) {
     </div>
     <p class="leise klein" id="appHinweis">Der Fahrlehrer sieht die Änderung innerhalb einer Minute in seiner App.${id && t.payload && t.payload.onlineBookingId ? " Online gebuchte Termine: Der Schüler bekommt eine E-Mail." : ""}</p>
     ${id ? `<p class="k-link-zeile"><button class="knopf klein" type="button" data-klink>Link kopieren</button> <span class="leise klein">öffnet diesen Termin im Büro (nur nach Anmeldung)</span></p>` : ""}`;
+  const amBeimOeffnen = id ? (t.aktualisiert_am || null) : null; // W46: Stand beim Öffnen (Vorbedingung beim Speichern)
   const tdlg = oeffneDialog(id ? "Termin bearbeiten" : "Termin anlegen", body, async (form) => {
     if (spiegel) { // nur das Fahrzeug gehört dem Kalender; alles andere lässt der Server nicht zu
       const w = fzWahl(form.querySelector("select[name=fahrzeug]").value);
@@ -3420,7 +3421,14 @@ function terminDialog(id, vorgabe) {
       werte.payload = Object.assign({}, neuester.payload || {}, zus);
     }
     if (id) {
-      const res = await supa.from("kalender_termine").update(werte).eq("id", id).select("*");
+      // W46: Vorbedingung auf den Stand beim Öffnen – hat die App oder ein anderer Büro-PC den Termin inzwischen geändert, nicht still überschreiben
+      let q = supa.from("kalender_termine").update(werte).eq("id", id);
+      if (amBeimOeffnen) q = q.eq("aktualisiert_am", amBeimOeffnen);
+      const res = await q.select("*");
+      if (!res.error && amBeimOeffnen && (!res.data || !res.data.length)) {
+        const neu = await supa.from("kalender_termine").select("aktualisiert_am").eq("id", id);
+        if (!neu.error && neu.data && neu.data.length && neu.data[0].aktualisiert_am !== amBeimOeffnen) { toast("Dieser Termin wurde inzwischen geändert. Bitte das Fenster schließen und neu öffnen.", true); return false; }
+      }
       if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       const zeitGeaendert = d.datum !== t.datum || d.von !== t.von || d.bis !== t.bis;
       Object.assign(t, res.data[0]);
