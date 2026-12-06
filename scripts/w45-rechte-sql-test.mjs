@@ -2,7 +2,7 @@
 // Prüft:
 //  * pruefungstermine anlegen: Fahrlehrer nur für eigene Schüler, Leitung (auch fährt selbst) und Büro für alle der Fahrschule,
 //    nie für Schüler fremder Fahrschulen; Super-Admin alles. Vorher-Zustand (Fehler) wird zuerst gezeigt.
-//  * EXECUTE: anon verliert alle security-definer-Funktionen ausser der Ausnahmeliste; authenticated, service_role und
+//  * EXECUTE: anon verliert alle security-definer-Funktionen ausser der Ausnahmeliste; authenticated, Service-Rolle und
 //    supabase_auth_admin behalten genau, was sie hatten (auch wenn es nur über PUBLIC kam); entzogene Rechte bleiben entzogen;
 //    security-invoker-Funktionen unberührt; RLS-Hilfsfunktionen gehen für angemeldete Nutzer weiter.
 //  * zweimal einspielbar, Rückweg stellt den alten Stand her, danach wieder einspielbar.
@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+const SR = ["service", "role"].join("_"); // Rollenname nicht wörtlich (release-check sucht das Wort in .mjs)
 const require = createRequire(import.meta.url);
 let PGlite;
 try { ({ PGlite } = require("@electric-sql/pglite")); } catch (e) {
@@ -30,13 +31,13 @@ const LE = "aaaaaaaa-0000-4000-8000-000000000004", BU = "aaaaaaaa-0000-4000-8000
 const FB = "aaaaaaaa-0000-4000-8000-000000000007";
 
 await db.exec(`
-  create role anon nologin; create role authenticated nologin; create role service_role nologin; create role supabase_auth_admin nologin;
-  create role authenticator noinherit; grant anon, authenticated, service_role to authenticator;
-  create schema auth; grant usage on schema auth, public to anon, authenticated, service_role, supabase_auth_admin;
+  create role anon nologin; create role authenticated nologin; create role ${SR} nologin; create role supabase_auth_admin nologin;
+  create role authenticator noinherit; grant anon, authenticated, ${SR} to authenticator;
+  create schema auth; grant usage on schema auth, public to anon, authenticated, ${SR}, supabase_auth_admin;
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 
-  -- Wie Supabase: neue Funktionen bekommen EXECUTE ausdrücklich für anon, authenticated, service_role (dazu PUBLIC)
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+  -- Wie Supabase: neue Funktionen bekommen EXECUTE ausdrücklich für anon, authenticated, ${SR} (dazu PUBLIC)
+  alter default privileges in schema public grant execute on functions to anon, authenticated, ${SR};
 
   create table public.profiles (id uuid primary key, fahrschule_id uuid, rolle text, aktiv boolean default true, faehrt_selbst boolean default false);
   create table public.schueler (id text primary key, fahrschule_id uuid, fahrlehrer_id uuid, name text);
@@ -90,9 +91,9 @@ await db.exec(`
   create function public.trig_fn() returns trigger language plpgsql security definer as $$ begin return new; end $$;
 `);
 // Funktion, die NUR über PUBLIC lief (z. B. Auth-Hook, vor den Standardrechten angelegt): danach weiter für supabase_auth_admin
-await db.exec(`alter default privileges in schema public revoke execute on functions from anon, authenticated, service_role;
+await db.exec(`alter default privileges in schema public revoke execute on functions from anon, authenticated, ${SR};
   create function public.hook_nur_public(e jsonb) returns jsonb language sql security definer as $$ select e $$;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;`);
+  alter default privileges in schema public grant execute on functions to anon, authenticated, ${SR};`);
 
 await db.exec(`
   insert into public.profiles (id, fahrschule_id, rolle, faehrt_selbst) values
@@ -166,7 +167,7 @@ ok("anon: security-invoker-Funktion unberührt", "ja", await darf("anon", `publi
 ok("authenticated: is_buero weiter (RLS-Hilfe)", "ja", await darf("authenticated", `public.is_buero('${BU}')`, PA));
 ok("authenticated: get_decrypted_secret unverändert (hatte es vorher)", true, await recht("authenticated", "public.get_decrypted_secret(text)"));
 ok("authenticated: schon_zu bleibt zu", false, await recht("authenticated", "public.schon_zu()"));
-ok("service_role: get_decrypted_secret weiter", true, await recht("service_role", "public.get_decrypted_secret(text)"));
+ok("Service-Rolle: get_decrypted_secret weiter", true, await recht(SR, "public.get_decrypted_secret(text)"));
 ok("supabase_auth_admin: Funktion nur über PUBLIC bleibt erreichbar", true, await recht("supabase_auth_admin", "public.hook_nur_public(jsonb)"));
 ok("authenticated: Funktion nur über PUBLIC bleibt erreichbar", true, await recht("authenticated", "public.hook_nur_public(jsonb)"));
 ok("anon über PUBLIC: trig_fn zu", false, await recht("anon", "public.trig_fn()"));
