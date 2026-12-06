@@ -1,4 +1,5 @@
 -- Rückweg zu 20261211_w45_01_buchung.sql: fahrzeug_buchung_info wie W37b, Aufräum-Funktion weg, Spalten weg.
+-- VORHER: offene Nachhol-Mails prüfen (select id, datum from public.public_bookings where absage_mail_offen) – sie gehen mit der Spalte verloren.
 -- Vorher die alte Edge Function public-booking deployen (die neue fällt ohne die Spalten zwar zurück, verliert aber die Grenzen).
 begin;
 create or replace function public.fahrzeug_buchung_info(p_fahrzeug uuid)

@@ -14977,8 +14977,9 @@ async function _absagePruefen(id,t){
     const z=(data||[])[0];
     if(!z) return (!_fsAgg&&_lessonAktiv(id))?"vergessen":"senden";
     if(z.geloescht===true||["abgebrochen","storniert","abgesagt"].includes(String(z.status||"")))return "senden";
-    const geaendert=Date.parse(z.aktualisiert_am||"");
-    if(!isNaN(geaendert)&&geaendert>t+1000)return "vergessen";
+    // Fehlersucher Daten W45: keine Zeitregel (Uhren von Handy und Büro können abweichen). Nicht gelöscht + lokal wieder aktiv
+    // → zurückgeholt; sonst warten (Löschen noch nicht übertragen ODER im Papierkorb zurückgeholt – dann geht nie eine Mail raus,
+    // der Merker verfällt nach 14 Tagen).
     if(!_fsAgg&&_lessonAktiv(id))return "vergessen";
     return "warten";
   }catch(e){ return "warten"; }

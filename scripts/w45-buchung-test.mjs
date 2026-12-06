@@ -71,7 +71,7 @@ function builder(tab) {
   const b = {
     select(c, o) { if (o && o.head) kopf = true; if (upd || ins) mitSelect = true; return b; },
     eq(k, v) { spalten.push(k); f.push((r) => (r[k] ?? null) === v); return b; }, neq(k, v) { spalten.push(k); f.push((r) => r[k] !== v); return b; },
-    gte(k, v) { spalten.push(k); f.push((r) => String(r[k]) >= String(v)); return b; }, lte(k, v) { f.push((r) => String(r[k]) <= String(v)); return b; },
+    gte(k, v) { spalten.push(k); f.push((r) => String(r[k]) >= String(v)); return b; }, lte(k, v) { f.push((r) => String(r[k]) <= String(v)); return b; }, lt(k, v) { f.push((r) => r[k] == null || String(r[k]) < String(v)); return b; },
     in(k, v) { f.push((r) => v.includes(r[k])); return b; }, is(k, v) { spalten.push(k); f.push((r) => (r[k] ?? null) === v); return b; },
     not(k, op, v) { f.push((r) => (r[k] ?? null) !== null); return b; }, order() { return b; }, limit(n) { lim = n; return b; },
     single() { einzel = "s"; return b; }, maybeSingle() { einzel = "m"; return b; },
@@ -94,7 +94,7 @@ function builder(tab) {
 const CRON = "c".repeat(40);
 let angemeldet = PA;
 globalThis.__supa = { createClient: () => ({ from: builder,
-  rpc: async (_n, a) => ({ data: a.secret_name === "resend_api_key" ? "re_test" : a.secret_name === "booking_cron_secret" ? CRON : null, error: null }),
+  rpc: async (_n, a = {}) => ({ data: a.secret_name === "resend_api_key" ? "re_test" : a.secret_name === "booking_cron_secret" ? CRON : null, error: null }),
   auth: { getUser: async (jwt) => ({ data: jwt ? { user: { id: angemeldet } } : null, error: null }) } }) };
 globalThis.fetch = async (url, opt) => { // Attrappe Mail-Dienst – keine echte Mail
   if (String(url).includes("resend")) { const b = JSON.parse(opt.body); if (mailKaputt) return { ok: false, status: 500, text: async () => "kaputt" }; mails.push({ an: b.to[0], betreff: b.subject }); return { ok: true, status: 200, text: async () => "" }; }
@@ -177,8 +177,11 @@ neuStart(); mails = [];
 const ipKopf = { "x-forwarded-for": "198.51.100.9" };
 const lehrerReihe = ["patrick", "rami", "solo", "leitungf"], zeitenReihe = ["08:00", "09:30", "11:00", "13:00", "14:30", "16:00"];
 let gebucht = 0, ersteSperre = null;
-for (let i = 0; i < 10; i++) { const r = await buch(lehrerReihe[i % 4], zeitenReihe[Math.floor(i / 4)], { name: "Person " + i }, ipKopf); if (r.status === 200) gebucht++; else if (!ersteSperre) ersteSperre = r.status; }
-ok("je IP höchstens 8 Buchungen je Stunde, die 9. → 429", [8, 429], [gebucht, ersteSperre]);
+for (let i = 0; i < 14; i++) T.public_bookings.push({ id: "ip" + i, fahrlehrer_id: "andere-" + i, status: "storniert", datum: TAG, von: "07:00", bis: "07:30", ip_hash: null, created_at: new Date().toISOString() });
+for (let i = 0; i < 4; i++) { const r = await buch(lehrerReihe[i % 4], zeitenReihe[0], { name: "Person " + i }, ipKopf); if (r.status === 200) gebucht++; else if (!ersteSperre) ersteSperre = r.status; }
+const hash1 = T.public_bookings.find((b) => b.ip_hash)?.ip_hash; T.public_bookings.filter((b) => b.id.startsWith("ip")).forEach((b) => { b.ip_hash = hash1; });
+for (let i = 4; i < 10; i++) { const r = await buch(lehrerReihe[i % 4], zeitenReihe[Math.floor(i / 4)], { name: "Person " + i }, ipKopf); if (r.status === 200) gebucht++; else if (!ersteSperre) ersteSperre = r.status; }
+ok("je IP höchstens 20 Buchungen je Stunde (auch stornierte zählen): 4 + 14 stornierte + 2 → die 21. → 429", [6, 429], [gebucht, ersteSperre]);
 ok("andere IP bucht weiter", 200, (await buch("emel", "08:00", {}, { "x-forwarded-for": "198.51.100.10" })).status);
 // 15/h je Fahrlehrer ohne stornierte
 neuStart();
@@ -194,6 +197,19 @@ ok("alte Datenbank (Spalten fehlen) → Buchung gespeichert ohne Schutz-Spalten"
 for (const v of ["09:30", "11:00"]) await buch("patrick", v, { email: "x@y.de" });
 ok("alte Datenbank: Kontakt-Grenze greift weiter über den Rohtext → 429", 429, (await buch("rami", "08:00", { email: "x@y.de" })).status);
 fehlendeSpalten = [];
+
+// ---- Fehlersucher Daten W45: alte Typ-Schreibweisen am Auto ----
+neuStart();
+T.fahrschule_fahrzeuge.find((a) => a.id === Q2).typ = "Schalter ";
+ok("Auto mit altem Typ „Schalter “ bleibt mit typ=schalt buchbar", 200, (await rufe(`action=slots&typ=schalt&date=${TAG}&lehrer=patrick&auto=${Q2}`)).status);
+ok("… aber nicht mit typ=automatik", 404, (await rufe(`action=slots&typ=automatik&date=${TAG}&lehrer=patrick&auto=${Q2}`)).status);
+T.fahrschule_fahrzeuge.find((a) => a.id === Q2).typ = "lkw";
+ok("Auto mit anderem Typ (Lkw) sperrt den Link nicht", 200, (await rufe(`action=slots&typ=schalt&date=${TAG}&lehrer=patrick&auto=${Q2}`)).status);
+// IP: x-forwarded-for vorne selbst befüllt → zählt der vom Dienst gesetzte Eintrag
+neuStart();
+await buch("patrick", "08:00", {}, { "cf-connecting-ip": "198.51.100.77", "x-forwarded-for": "1.2.3.4, 198.51.100.77" });
+await buch("rami", "08:00", {}, { "cf-connecting-ip": "198.51.100.77", "x-forwarded-for": "5.6.7.8, 198.51.100.77" });
+ok("IP aus cf-connecting-ip: selbst befülltes x-forwarded-for umgeht die Grenze nicht (gleicher Schlüssel)", true, !!T.public_bookings[0].ip_hash && T.public_bookings[0].ip_hash === T.public_bookings[1].ip_hash);
 
 // ---- 1) teacher_update / Absage-Mail ----
 neuStart(); mails = [];
@@ -230,6 +246,7 @@ T.kalender_termine.push({ id: "LG", fahrschule_id: FS, geloescht: true }, { id: 
 T.snapshots.find((s) => s.user_id === "p-solo").data.lessons = [{ id: "SOLO-DA", date: MDAT }];
 const rb = (id, lid, fl = PA) => ({ id, fahrlehrer_id: fl, status: "bestaetigt", reminder_sent: false, datum: MDAT, von: MVON, bis: MVON, schueler_name: id, schueler_email: id + "@test.invalid", merged_lesson_id: lid });
 T.public_bookings.push(rb("geloescht", "LG"), rb("abgebrochen", "LA"), rb("normal", "LOK"), rb("ohnemerge", null), rb("solo-weg", "SOLO-WEG", "p-solo"), rb("solo-da", "SOLO-DA", "p-solo"));
+T.public_bookings.push({ id: "gerade", fahrlehrer_id: PA, status: "storniert", absage_mail_offen: true, storniert_at: new Date().toISOString(), datum: TAG, von: "08:00", bis: "09:30", schueler_name: "G", schueler_email: "gerade@test.invalid" });
 T.public_bookings.push({ id: "nachholen", fahrlehrer_id: PA, status: "storniert", absage_mail_offen: true, datum: TAG, von: "08:00", bis: "09:30", schueler_name: "N", schueler_email: "nach@test.invalid" });
 T.public_bookings.push({ id: "vorbei", fahrlehrer_id: PA, status: "storniert", absage_mail_offen: true, datum: "2020-01-01", von: "08:00", bis: "09:30", schueler_name: "V", schueler_email: "vorbei@test.invalid" });
 ok("send_reminders ohne Geheimnis → 401", 401, (await rufe("action=send_reminders")).status);

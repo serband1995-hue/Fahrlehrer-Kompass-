@@ -2,14 +2,14 @@
 -- 1) public_bookings bekommt vier Spalten (alle dürfen leer sein, alte Zeilen bleiben unverändert):
 --    kontakt_email   – E-Mail klein geschrieben (Grenze „3 offene Termine je Kontakt“ jetzt über ALLE Fahrlehrer)
 --    kontakt_telefon – Telefon nur Ziffern, +49 → 0 (gleiche Grenze)
---    ip_hash         – Schlüssel-Hash der IP (HMAC in der Edge Function, nie die IP selbst) für „höchstens 8/Stunde, 20/Tag je Anschluss“
+--    ip_hash         – Schlüssel-Hash der IP (HMAC in der Edge Function, nie die IP selbst) für „höchstens 20/Stunde, 40/Tag je Anschluss“
 --    absage_mail_offen – Absage-Mail an den Schüler ging nicht raus; der stündliche Lauf send_reminders holt sie nach
 --    Indizes nur für die Zählungen. Kein Recht für anon/authenticated dazu (Schreiben macht nur die Edge Function mit Service-Key).
 -- 2) fahrzeug_buchung_info: Autos mit Fuhrpark-Status „verkauft“ (W44) sind nicht mehr buchbar (wie „entfernt“);
 --    Fahrlehrer einer abgeschalteten Fahrschule (fahrschulen.aktiv = false) werden nicht mehr angeboten – gleiche Regel wie
 --    getFahrlehrerId in public-booking. „ausgefallen“ bleibt buchbar (meist vorübergehend).
--- 3) ip_hash wird nach 30 Tagen geleert (Datensparsamkeit): eigene Funktion, läuft beim stündlichen send_reminders nicht mit –
---    darum hier als einmaliger Aufruf + Hinweis; die Hauptsitzung kann sie per pg_cron täglich einplanen (siehe unten, auskommentiert).
+-- 3) ip_hash wird nach 30 Tagen geleert (Datensparsamkeit): buchung_ip_hash_aufraeumen(), der stündliche Lauf send_reminders
+--    ruft sie mit auf (Service-Rolle); hier zusätzlich einmal beim Einspielen.
 -- Reihenfolge: ERST diese Migration, DANN die Edge Function public-booking neu deployen. Die neue Edge Function läuft auch
 -- ohne diese Migration (fällt auf das alte Verhalten zurück), die Migration schadet der alten Edge Function nicht.
 -- Einmal ausführbar und wiederholbar. Rückweg: supabase/rueckweg/20261211_w45_01_rueckweg.sql

@@ -267,7 +267,13 @@ const AUTO_WEG = ["verkauft"];
 const AUTO_NICHT_STAMM = ["verkauft", "ausgefallen"];
 function autoBuchbar(a: any): boolean { return !!a && a.aktiv !== false && !AUTO_WEG.includes(String(a.status || "")); }
 // Fahrzeugtyp der Anfrage muss zum Auto passen (Auto ohne Typ: alles erlaubt)
-function typPasst(auto: any, typ: unknown): boolean { return !auto.typ || !typ || auto.typ === typ; }
+// (Fehlersucher Daten W45) Alte Schreibweisen wie im Büro/buchen.html: „schalter“ = „schalt“, Groß/Klein und Leerzeichen egal.
+// Nur Schalt/Automatik werden verglichen; andere Typen (Lkw, Anhänger …) sperren den Link nicht.
+function typKurz(t: unknown): string { const s = String(t || "").trim().toLowerCase(); return s === "schalter" ? "schalt" : s; }
+function typPasst(auto: any, typ: unknown): boolean {
+  const a = typKurz(auto.typ);
+  return !a || !typ || !["schalt", "automatik"].includes(a) || a === typKurz(typ);
+}
 
 async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: string, bis: string, typ?: unknown): Promise<AutoBelegung | null> {
   if (!autoId) return null;
@@ -411,7 +417,9 @@ function normTelefon(t: unknown): string | null {
 }
 // W45: IP nur als Schlüssel-Hash (HMAC-SHA-256 mit dem Service-Schlüssel als Geheimnis, gekürzt), nie im Klartext gespeichert.
 async function ipSchluessel(req: Request): Promise<string | null> {
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || (req.headers.get("cf-connecting-ip") || "").trim();
+  // cf-connecting-ip / x-real-ip setzt der vorgeschaltete Dienst; x-forwarded-for kann der Absender vorne selbst befüllen → dort nur als Notlösung
+  const ip = (req.headers.get("cf-connecting-ip") || "").trim() || (req.headers.get("x-real-ip") || "").trim()
+    || (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean).pop() || "";
   if (!ip || !SERVICE_KEY) return null;
   try {
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SERVICE_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -481,7 +489,7 @@ Deno.serve(async (req: Request) => {
       // Schutz gegen Massenbuchungen (W45 erweitert, Ablauf für Schüler unverändert):
       //  * je E-Mail und je Telefon höchstens 3 offene Online-Termine – jetzt über ALLE Fahrlehrer (vorher je Fahrlehrer),
       //    E-Mail ohne Groß/Klein, Telefon nur Ziffern (+49 = 0); alte Zeilen ohne diese Spalten zählen weiter über den Rohtext;
-      //  * je Gerät/Anschluss (IP) höchstens 8 Buchungen je Stunde und 20 je Tag. Gespeichert wird nur ein Schlüssel-Hash
+      //  * je Gerät/Anschluss (IP) höchstens 20 Buchungen je Stunde und 40 je Tag (großzügig: Fahrschul-WLAN, Mobilfunk teilen eine IP). Gespeichert wird nur ein Schlüssel-Hash
       //    (HMAC mit einem Server-Geheimnis), nie die IP selbst; stornierte zählen hier mit (sonst Buchen+Stornieren im Kreis);
       //  * je Fahrlehrer höchstens 15 neue Online-Buchungen je Stunde – stornierte zählen nicht mehr mit.
       const heute = todayISO();
@@ -501,7 +509,7 @@ Deno.serve(async (req: Request) => {
       if (ipHash) {
         const stunde = await zaehle(supa.from("public_bookings").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", new Date(Date.now() - 3600000).toISOString()));
         const tag = await zaehle(supa.from("public_bookings").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", new Date(Date.now() - 86400000).toISOString()));
-        if (stunde >= 8 || tag >= 20) return json({ error: "Von diesem Gerät kamen gerade sehr viele Buchungen. Bitte versuche es später noch einmal oder ruf kurz in der Fahrschule an." }, 429);
+        if (stunde >= 20 || tag >= 40) return json({ error: "Von diesem Gerät kamen gerade sehr viele Buchungen. Bitte versuche es später noch einmal oder ruf kurz in der Fahrschule an." }, 429);
       }
       const letzteStunde = await zaehle(supa.from("public_bookings").select("id", { count: "exact", head: true })
         .eq("fahrlehrer_id", fahrlehrerId).neq("status", "storniert").gte("created_at", new Date(Date.now() - 3600000).toISOString()));
@@ -641,11 +649,14 @@ Deno.serve(async (req: Request) => {
       // W45: 1) Absage-Mails nachholen, die beim Absagen nicht rausgingen (absage_mail_offen). Nur für Termine, die noch kommen.
       let nachgeholt = 0;
       const { data: offeneAbsagen, error: oaErr } = await supa.from("public_bookings").select("*")
-        .eq("status", "storniert").eq("absage_mail_offen", true).gte("datum", todayISO()).limit(200);
+        .eq("status", "storniert").eq("absage_mail_offen", true).gte("datum", todayISO())
+        .lt("storniert_at", new Date(now - 120000).toISOString()).limit(200); // nicht die gerade laufende Absage doppelt senden
       if (!oaErr) for (const b of offeneAbsagen || []) {
         if (!b.schueler_email || berlinZeitpunkt(b.datum, b.von) <= now) { await supa.from("public_bookings").update({ absage_mail_offen: false }).eq("id", b.id); continue; }
         if (await sendeAbsageMail(b)) { await supa.from("public_bookings").update({ absage_mail_offen: false }).eq("id", b.id); nachgeholt++; }
       }
+      // IP-Schlüssel älter als 30 Tage leeren (Datensparsamkeit); fehlt die Funktion (alte Datenbank), egal
+      try { await supa.rpc("buchung_ip_hash_aufraeumen"); } catch (_e) { /* egal */ }
       // 2) Erinnerungen. W45: keine Erinnerung, wenn die Fahrstunde im Kalender schon abgesagt/gelöscht ist (merged_lesson_id
       //    zeigt auf kalender_termine bzw. bei Fahrlehrern ohne Fahrschule auf den Kalender-Stand der App).
       const { data: candidates } = await supa.from("public_bookings").select("*")

@@ -62,8 +62,8 @@ await fall("Server lehnt dauerhaft ab (403) → nicht endlos wiederholen, Merker
 await fall("Anmeldung abgelaufen (401) → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, status: 401 }, 1, 1);
 await fall("zu viele Anfragen (429) → Merker bleibt", { tabellen: { ...buchung, ...geloescht }, status: 429 }, 1, 1);
 await fall("sicher keine offene Buchung → keine Mail, Merker weg", { tabellen: { ...geloescht } }, 0, 0);
-await fall("aus dem Papierkorb zurückgeholt (nach dem Merker geändert) → keine Mail, Merker weg",
-  { tabellen: { ...buchung, kalender_termine: [{ id: "L1", geloescht: false, aktualisiert_am: new Date().toISOString() }] } }, 0, 0);
+await fall("aus dem Papierkorb zurückgeholt (Zeile nicht gelöscht) → keine Mail, Merker wartet (verfällt nach 14 Tagen)",
+  { tabellen: { ...buchung, kalender_termine: [{ id: "L1", geloescht: false, aktualisiert_am: new Date().toISOString() }] } }, 0, 1);
 await fall("Löschung noch nicht übertragen (Zeile alt, Termin lokal weg) → warten, Merker bleibt",
   { tabellen: { ...buchung, kalender_termine: [{ id: "L1", geloescht: false, aktualisiert_am: new Date(alt - 3600000).toISOString() }] } }, 0, 1);
 await fall("Termin lokal wieder da (Rückgängig) → keine Mail, Merker weg",
