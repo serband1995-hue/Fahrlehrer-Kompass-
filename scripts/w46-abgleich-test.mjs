@@ -1,0 +1,337 @@
+// W46 (06.12.2026): Datenverlust im Abgleich App <-> Büro – Brücke überschreibt keine Büro-Änderung, belebt Gelöschtes nicht wieder,
+// löscht keinen inzwischen vom Büro geänderten Termin. Harness aus w28-abgleich-test.mjs.
+// Black-Box: geprüft wird nur, was auf dem (nachgebauten) Server und in DB ankommt.
+// Die Datenbank wird nicht angesprochen: getSupa() wird durch eine Attrappe im Arbeitsspeicher ersetzt.
+// Die 4-Sekunden-Verzögerung der Sync-Brücken läuft über page.clock, der Test wartet nicht in Echtzeit.
+// Aufruf:  NODE_PATH=$(npm root -g) node scripts/w46-abgleich-test.mjs
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const ROOT = process.env.APP_ROOT || join(fileURLToPath(new URL(".", import.meta.url)), ".."); // APP_ROOT: anderen Stand der App prüfen
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
+const server = createServer(async (req, res) => {
+  try {
+    const pfad = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
+    res.writeHead(200, { "Content-Type": TYPES[extname(pfad)] || "application/octet-stream" });
+    res.end(await readFile(join(ROOT, pfad === "/" ? "index.html" : pfad)));
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const basis = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}); // GitHub: eigener Browser, hier: vorinstalliert
+const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } });
+const page = await ctx.newPage();
+let konsole = [];
+page.on("pageerror", (e) => konsole.push(String(e)));
+page.on("dialog", (d) => d.accept().catch(() => {}));
+await page.route(/vendor\/supabase-js|fonts\.(googleapis|gstatic)/, (r) => r.abort());
+await page.clock.install();
+await page.goto(basis + "index.html");
+await page.waitForTimeout(1200);
+
+/* ---------- Attrappe für Supabase (läuft im Browser) ---------- */
+function attrappeEinbauen() {
+  const C = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
+  const T = {};
+  ["schueler", "kalender_termine", "kalender_pruefungen", "snapshots", "schueler_privat", "schueler_verschiebungen",
+    "schueler_notizen", "schueler_notiz_gelesen", "profiles", "fahrschul_fristen", "public_bookings"].forEach((n) => { T[n] = []; });
+  const stats = { inflight: 0, upserts: {}, upsertAufrufe: {}, updates: {}, inserts: {} };
+  const fake = { T, stats, deckel: 1000 };
+  const zaehle = (o, t, n) => { o[t] = (o[t] || 0) + n; };
+  const tab = (n) => (T[n] = T[n] || []);
+  const proj = (r, cols) => {
+    if (!cols || cols === "*" || /[()]/.test(cols)) return C(r);
+    const o = {}; cols.split(",").map((c) => c.trim()).filter(Boolean).forEach((c) => { o[c] = C(r[c]); }); return o;
+  };
+  function ausfuehren(q) {
+    const rows = tab(q.table);
+    const passt = (r) => q.filters.every((f) => f(r));
+    const err = (code, message) => ({ data: null, error: { code, message } });
+    const liefere = (liste, cols) => {
+      const data = liste.map((r) => proj(r, cols));
+      if (q.mode === "single") return data.length === 1 ? { data: data[0], error: null } : err("PGRST116", "Die Abfrage lieferte " + data.length + " Zeilen");
+      if (q.mode === "maybe") return data.length > 1 ? err("PGRST116", "mehrere Zeilen") : { data: data[0] || null, error: null };
+      return { data, error: null };
+    };
+    if (q.op === "select") {
+      let l = rows.filter(passt);
+      if (q.order) { const { c, asc } = q.order; l = l.slice().sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1)); }
+      let max = fake.deckel;
+      if (q.lim != null) max = Math.min(max, q.lim);
+      if (q.range) { l = l.slice(q.range[0]); max = Math.min(max, q.range[1] - q.range[0] + 1); }
+      return liefere(l.slice(0, max), q.cols);
+    }
+    if (q.op === "upsert" || q.op === "insert") {
+      const keys = ((q.opts && q.opts.onConflict) || "id").split(",").map((k) => k.trim());
+      const betroffen = [];
+      const arbeit = [];
+      for (const raw of q.payload) {
+        const row = C(raw);
+        Object.keys(row).forEach((k) => { if (row[k] === undefined) delete row[k]; });
+        const alt = q.op === "upsert" ? rows.find((r) => keys.every((k) => r[k] === row[k])) : null;
+        if (alt && alt.fahrlehrer_id && row.fahrlehrer_id && alt.fahrlehrer_id !== row.fahrlehrer_id) {
+          return err("42501", "new row violates row-level security policy for table \"" + q.table + "\"");
+        }
+        arbeit.push([alt, row]);
+      }
+      if (q.op === "upsert") { zaehle(stats.upserts, q.table, q.payload.length); zaehle(stats.upsertAufrufe, q.table, 1); }
+      else zaehle(stats.inserts, q.table, q.payload.length);
+      for (const [alt, row] of arbeit) {
+        if (q.table === "snapshots") row.updated_at = new Date().toISOString(); // Trigger: Serverzeit
+        if (["schueler", "kalender_termine", "kalender_pruefungen"].includes(q.table) && row.aktualisiert_am === undefined) row.aktualisiert_am = new Date().toISOString();
+        if (alt) { Object.assign(alt, row); betroffen.push(alt); } else { rows.push(row); betroffen.push(row); }
+      }
+      return q.retSel ? liefere(betroffen, q.retCols) : { data: null, error: null };
+    }
+    if (q.op === "update") {
+      // W14b: Test-Haken – „jemand ändert die Zeile genau jetzt“ (einmalig) und „kein Recht“ (Zeile wird nie getroffen)
+      if (fake.vorUpdate) { const h = fake.vorUpdate; fake.vorUpdate = null; h(q, T); }
+      const l = rows.filter(passt).filter((r) => !(fake.gesperrt || []).includes(r.id));
+      zaehle(stats.updates, q.table, l.length);
+      const patch = C(q.payload);
+      if (["schueler", "kalender_termine", "kalender_pruefungen"].includes(q.table) && patch.aktualisiert_am === undefined) patch.aktualisiert_am = new Date().toISOString();
+      l.forEach((r) => Object.assign(r, patch));
+      if (fake.nachUpdate) fake.nachUpdate(l); // W14b: wie ein BEFORE-UPDATE-Trigger, der die Zeile noch ändert
+      return q.retSel ? liefere(l, q.retCols) : { data: null, error: null };
+    }
+    return err("XX000", "unbekannte Operation");
+  }
+  function bauer(table) {
+    const q = { table, op: "select", filters: [], cols: "*", order: null, range: null, lim: null, mode: "many", payload: null, opts: null, retSel: false, retCols: "*" };
+    const b = {
+      select(c) { if (q.op === "select") q.cols = c || "*"; else { q.retSel = true; q.retCols = c || "*"; } return b; },
+      eq(c, v) { q.filters.push((r) => r[c] === v); return b; },
+      neq(c, v) { q.filters.push((r) => r[c] !== v); return b; },
+      in(c, a) { q.filters.push((r) => (a || []).includes(r[c])); return b; },
+      is(c, v) { q.filters.push((r) => (r[c] === undefined ? null : r[c]) === v); return b; },
+      or() { return b; },
+      order(c, o) { q.order = { c, asc: !o || o.ascending !== false }; return b; },
+      range(a, z) { q.range = [a, z]; return b; },
+      limit(n) { q.lim = n; return b; },
+      single() { q.mode = "single"; return b; },
+      maybeSingle() { q.mode = "maybe"; return b; },
+      upsert(rows, o) { q.op = "upsert"; q.payload = Array.isArray(rows) ? rows : [rows]; q.opts = o || {}; return b; },
+      insert(rows) { q.op = "insert"; q.payload = Array.isArray(rows) ? rows : [rows]; return b; },
+      update(o) { q.op = "update"; q.payload = o; return b; },
+      then(ok, fail) {
+        stats.inflight++;
+        return Promise.resolve().then(() => ausfuehren(q)).finally(() => { stats.inflight--; }).then(ok, fail);
+      },
+    };
+    return b;
+  }
+  fake.client = {
+    from: bauer,
+    rpc(name) {
+      let data = null;
+      if (name === "termine_nicht_mehr_meine") data = [];
+      else if (name === "schueler_uebergabe_historie") data = { fahrstunden: [], pruefungen: [] };
+      return { then(ok, fail) { return Promise.resolve({ data, error: null }).then(ok, fail); } };
+    },
+    auth: { getSession: async () => ({ data: { session: { user: { id: "fl-1" } } }, error: null }) },
+  };
+  window.__fake = fake;
+  window.getSupa = () => fake.client;
+  window.__toasts = [];
+  if (!window.__toastOrig) window.__toastOrig = window.toast;
+  window.toast = (m) => { window.__toasts.push(String(m)); try { window.__toastOrig(m); } catch (e) {} };
+}
+
+function grundzustand(opts) {
+  ["_schuelerSyncDebounce", "_termineSyncDebounce", "_pruefungenSyncDebounce", "_saveSyncDebounce"].forEach((n) => {
+    try { clearTimeout(eval(n)); } catch (e) {}
+  });
+  if (opts.speicher) ["serband-abgleich-v1", STORE_KEY, "serband-sync-stamp", "serband-db-defekt"].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  _authUser = { id: "fl-1" };
+  _authProfile = { id: "fl-1", fahrschule_id: "fs-1", rolle: null };
+  _pullOk = true;
+  // Wie nach dem Login: die Abrufe sind gelaufen, die Brücken dürfen schreiben.
+  try { _termineAbgerufen = true; _schuelerAbgerufen = true; _sitzungHatteDaten = false; } catch (e) {}
+  try { _fsAgg = null; _fsPersonalBackup = null; } catch (e) {}
+  try { _schuelerAbrufLaeuft = false; _schuelerFristen = {}; _bueroNotizen = {}; } catch (e) {}
+  if (opts.db) DB = { students: [], lessons: [], exams: [], termine: [] };
+}
+
+/* ---------- Hilfen im Test ---------- */
+async function lauf(ms = 4500) { // lässt die 4-s-Brücken laufen und wartet, bis die Attrappe ruhig ist
+  await page.clock.runFor(ms);
+  await page.waitForTimeout(120);
+  await page.waitForFunction(() => !window.__fake || window.__fake.stats.inflight === 0);
+  await page.waitForTimeout(60);
+}
+async function neu({ speicher = true, db = true } = {}) {
+  try { await lauf(); } catch (e) {}
+  await page.evaluate(attrappeEinbauen);
+  await page.evaluate(`(${grundzustand.toString()})(${JSON.stringify({ speicher, db })})`);
+  konsole = [];
+}
+const speichern = () => page.evaluate(() => save());
+const bruecke = async () => { await speichern(); await lauf(); };
+const tabelle = (n) => page.evaluate((t) => JSON.parse(JSON.stringify(window.__fake.T[t])), n);
+const zeile = async (n, id) => (await tabelle(n)).find((r) => r.id === id);
+const setzeTabelle = (n, rows) => page.evaluate(([t, r]) => { window.__fake.T[t] = r; }, [n, rows]);
+const aendereZeile = (n, id, patch) => page.evaluate(([t, i, p]) => {
+  const r = window.__fake.T[t].find((x) => x.id === i);
+  if (!r) throw new Error("Zeile fehlt: " + i);
+  if (p.aktualisiert_am === "+1s") p.aktualisiert_am = new Date(Date.now() + 1000).toISOString();
+  Object.assign(r, p);
+}, [n, id, patch]);
+const zaehler = (art, t) => page.evaluate(([a, tt]) => window.__fake.stats[a][tt] || 0, [art, t]);
+const zaehlerNull = () => page.evaluate(() => { const s = window.__fake.stats; s.upserts = {}; s.upsertAufrufe = {}; s.updates = {}; s.inserts = {}; });
+const dbIds = (feld) => page.evaluate((f) => (DB[f] || []).map((x) => x.id), feld);
+const ruf = (code) => page.evaluate(code);
+
+const termin = (id, extra = {}) => Object.assign({ id, sid: null, date: "2026-11-03", von: "09:00", bis: "10:30", art: "fahrstunde", status: "geplant" }, extra);
+const serverTermin = (id, extra = {}) => Object.assign({
+  id, fahrschule_id: "fs-1", fahrlehrer_id: "fl-1", schueler_id: null, datum: "2026-11-04", von: "13:00", bis: "14:30",
+  art: "fahrstunde", fahrzeug: null, status: "geplant", geloescht: false, payload: {}, aktualisiert_am: "2026-10-09T08:00:00.000Z",
+}, extra);
+const serverSchueler = (id, name, extra = {}) => Object.assign({
+  id, fahrschule_id: "fs-1", fahrlehrer_id: "fl-1", name, telefon: "0151 0000000", status: "aktiv", ausbildung: {}, bogen_ausgefuellt: false,
+  aktualisiert_am: "2026-10-09T08:00:00.000Z",
+}, extra);
+const setzeLokal = (feld, liste) => page.evaluate(([f, l]) => { DB[f] = l; }, [feld, liste]);
+
+/* ===================== W46: Brücke überschreibt Büro nicht mehr (Fund 3 und 5) ===================== */
+const faelle = [];
+const fall = (name, fn) => faelle.push({ name, fn });
+const lokalMit = (liste) => setzeLokal("lessons", liste);
+const rufMit = (fn, arg) => page.evaluate(fn, arg);
+const hinweise = () => ruf(() => window.__toasts.slice());
+const lokal = (id) => rufMit((i) => { const l = (DB.lessons || []).find((x) => x.id === i); return l ? JSON.parse(JSON.stringify(l)) : null; }, id);
+const lokalP = (id) => rufMit((i) => { const l = (DB.exams || []).find((x) => x.id === i); return l ? JSON.parse(JSON.stringify(l)) : null; }, id);
+const aendereLokal = (id, p) => rufMit(([i, pp]) => { Object.assign(DB.lessons.find((x) => x.id === i), pp); }, [id, p]);
+const pruefung = (id, extra = {}) => Object.assign({ id, sid: "S1", date: "2026-12-01", result: null, pruefer: "", attempt: 1, note: "" }, extra);
+
+fall("3a Büro verschiebt, Handy ändert offline denselben Termin: Server behält Büro-Zeit, Handy übernimmt sie, Hinweis", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T1")]);
+  await bruecke(); // beide kennen T1
+  await aendereZeile("kalender_termine", "T1", { von: "15:00", bis: "16:30", aktualisiert_am: "+1s" }); // Büro verschiebt
+  await aendereLokal("T1", { notiz: "offline geschrieben" }); // Handy ändert (offline), dann wieder Netz
+  await bruecke();
+  const z = await zeile("kalender_termine", "T1");
+  if (z.von !== "15:00") f("Server-Zeile überschrieben: von=" + z.von + " (Büro-Verschiebung rückgängig gemacht)");
+  const l = await lokal("T1");
+  if (!l || l.von !== "15:00") f("Handy zeigt nicht den Büro-Stand: von=" + (l && l.von));
+  if (!(await hinweise()).some((t) => /Büro|geändert/i.test(t))) f("kein Hinweis an den Fahrlehrer");
+  await bruecke(); // kein Hin und Her
+  const z2 = await zeile("kalender_termine", "T1");
+  if (z2.von !== "15:00") f("zweiter Lauf überschreibt: von=" + z2.von);
+});
+fall("3b Büro löscht, Handy ändert offline: bleibt gelöscht, verschwindet auf dem Handy", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T2")]);
+  await bruecke();
+  await aendereZeile("kalender_termine", "T2", { geloescht: true, aktualisiert_am: "+1s" });
+  await aendereLokal("T2", { notiz: "offline" });
+  await bruecke();
+  const z = await zeile("kalender_termine", "T2");
+  if (z.geloescht !== true) f("gelöschter Termin wiederbelebt (geloescht=" + z.geloescht + ")");
+  await ruf(() => pullTermineZuweisungen()); await lauf();
+  if (await lokal("T2")) f("T2 nach dem Abruf noch auf dem Handy");
+  const z2 = await zeile("kalender_termine", "T2");
+  if (z2.geloescht !== true) f("nach dem Abruf wiederbelebt");
+});
+fall("3c Büro storniert (Papierkorb mit Storno-Vermerk), Handy ändert offline: Storno bleibt", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T3")]);
+  await bruecke();
+  await aendereZeile("kalender_termine", "T3", { geloescht: true, payload: { storno: { am: "2026-11-02", grund: "krank" } }, aktualisiert_am: "+1s" });
+  await aendereLokal("T3", { status: "erledigt" });
+  await bruecke();
+  const z = await zeile("kalender_termine", "T3");
+  if (z.geloescht !== true || !z.payload || !z.payload.storno) f("Storno weg: " + JSON.stringify({ g: z.geloescht, p: z.payload }));
+});
+fall("3d Eigene Löschung, danach Rückgängig: Termin ist wieder aktiv (kein Rückschritt)", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T4")]);
+  await bruecke();
+  const kopie = await lokal("T4");
+  await lokalMit([termin("X1")]);
+  await bruecke(); // Handy löscht T4 auf dem Server
+  if ((await zeile("kalender_termine", "T4")).geloescht !== true) f("Vorbedingung: T4 nicht gelöscht");
+  await rufMit((k) => { DB.lessons.push(k); }, kopie); // „Rückgängig“
+  await bruecke();
+  const z = await zeile("kalender_termine", "T4");
+  if (z.geloescht !== false) f("Rückgängig nach eigener Löschung kommt nicht an (geloescht=" + z.geloescht + ")");
+});
+fall("3e Normalfall: nur das Handy ändert – geht hoch, kein Hinweis", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T5")]);
+  await bruecke();
+  await aendereLokal("T5", { von: "11:00", bis: "12:30" });
+  await bruecke();
+  const z = await zeile("kalender_termine", "T5");
+  if (z.von !== "11:00") f("eigene Änderung nicht hochgeladen: von=" + z.von);
+  if ((await hinweise()).some((t) => /Büro.*geändert|inzwischen/i.test(t))) f("falscher Konflikt-Hinweis: " + (await hinweise()).join(" | "));
+});
+fall("3f Unterschrift offline, Büro ändert eine Notiz: Unterschrift geht trotzdem hoch", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T6")]);
+  await bruecke();
+  await aendereZeile("kalender_termine", "T6", { payload: { notiz: "Büro" }, aktualisiert_am: "+1s" });
+  await aendereLokal("T6", { signed: true, signedAt: "2026-11-03", signatureSnap: "data:image/png;base64,AAA" });
+  await bruecke();
+  const z = await zeile("kalender_termine", "T6");
+  if (!z.payload || z.payload.signed !== true) f("Unterschrift ging verloren: " + JSON.stringify(z.payload));
+});
+fall("3g Prüfung: Büro löscht, Handy ändert offline: bleibt gelöscht, im Sync-Fenster sichtbar", async (f) => {
+  await neu();
+  await setzeLokal("exams", [pruefung("P1"), pruefung("P0")]);
+  await bruecke();
+  await aendereZeile("kalender_pruefungen", "P1", { geloescht: true, aktualisiert_am: "+1s" });
+  await ruf(() => { DB.exams.find((e) => e.id === "P1").note = "offline"; });
+  await bruecke();
+  const z = await zeile("kalender_pruefungen", "P1");
+  if (z.geloescht !== true) f("gelöschte Prüfung wiederbelebt");
+});
+fall("3h Prüfung: Büro korrigiert Ergebnis, Handy ändert Notiz offline: Büro-Ergebnis bleibt", async (f) => {
+  await neu();
+  await setzeLokal("exams", [pruefung("P2", { result: "fail" }), pruefung("P0")]);
+  await bruecke();
+  await aendereZeile("kalender_pruefungen", "P2", { result: "pass", payload: { buero_korrektur_am: "2026-11-02T10:00:00Z", note: "" }, aktualisiert_am: "+1s" });
+  await ruf(() => { DB.exams.find((e) => e.id === "P2").note = "offline"; });
+  await bruecke();
+  const z = await zeile("kalender_pruefungen", "P2");
+  if (z.result !== "pass") f("Büro-Korrektur überschrieben: result=" + z.result);
+});
+fall("5a Handy löscht offline, Büro hat den Termin inzwischen verschoben: nicht gelöscht, kommt zurück, Hinweis", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T7")]);
+  await bruecke();
+  await aendereZeile("kalender_termine", "T7", { von: "16:00", bis: "17:30", aktualisiert_am: "+1s" });
+  await lokalMit([termin("X1")]); // offline gelöscht
+  await bruecke();
+  const z = await zeile("kalender_termine", "T7");
+  if (z.geloescht) f("vom Büro geänderter Termin gelöscht");
+  await ruf(() => pullTermineZuweisungen()); await lauf();
+  const l = await lokal("T7");
+  if (!l || l.von !== "16:00") f("Termin kommt nicht mit Büro-Stand zurück: " + JSON.stringify(l && { von: l.von }));
+  if (!(await hinweise()).some((t) => /Büro|geändert/i.test(t))) f("kein Hinweis");
+});
+fall("5b Handy löscht, Büro hat nichts geändert: gelöscht (kein Rückschritt)", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T8")]);
+  await bruecke();
+  await lokalMit([termin("X1")]);
+  await bruecke();
+  const z = await zeile("kalender_termine", "T8");
+  if (z.geloescht !== true) f("eigene Löschung kommt nicht an");
+});
+
+let rot = 0;
+for (const { name, fn } of faelle) {
+  const probleme = [];
+  try { await fn((t) => probleme.push(t)); } catch (e) { probleme.push("Testfehler: " + String(e.message || e).split("\n")[0]); }
+  if (konsole.length) probleme.push("JS-Fehler: " + konsole.join(" | "));
+  if (probleme.length) { rot++; console.log("ROT   " + name); probleme.forEach((p) => console.log("        - " + p)); }
+  else console.log("GRÜN  " + name);
+}
+await browser.close(); server.close();
+console.log(rot ? `❌ ${rot} Fall/Fälle rot` : `✅ W46-Abgleich: alle ${faelle.length} Fälle grün`);
+process.exit(rot ? 1 : 0);

@@ -4557,7 +4557,7 @@ function _lokalerDatenEigentuemer() {
 // Entfernt alle personenbezogenen App-Daten vom Gerät (nicht die App-Version und Geräte-Einstellungen).
 function _lokaleNutzerdatenLoeschen() {
   ["serband-app-v1", "serband-sync-stamp", "serband-restore-stamp", "serband-session-cache", "serband-backup-stamp",
-   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", OWNER_KEY].forEach(k => {
+   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", OWNER_KEY].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
@@ -5118,8 +5118,11 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
   if (tabelle === "kalender_termine") eintraege = eintraege.filter(e => { if (e && istNurBueroArt(e.art)) { bueroLokal.add(e.id); return false; } return true; });
   const supa = getSupa(); const merk = _abglLaden()[art];
   const nowIso = new Date().toISOString();
-  const offen = [];
+  let offen = [];
   eintraege.forEach(e => { if (!e || !e.id) return; const w = _abglWertVon(art, e); if (merk[e.id] !== w) offen.push({ e, z: zeileVon(e), w, nt: art === "schueler" ? _abglNT(e.name || "(ohne Namen)", e.telefon || "") : null }); });
+  // W46 (Fund 3): vor dem Schreiben nachsehen, ob das Büro (oder ein anderes Gerät) den Termin / die Prüfung seit dem letzten
+  // gemeinsamen Stand geändert oder gelöscht hat – dann nicht blind überschreiben (siehe _w46Konflikte).
+  if (offen.length && art !== "schueler") { const raus = await _w46Konflikte(tabelle, art, offen, merk); if (raus.size) offen = offen.filter(o => !raus.has(o.e.id)); }
   let geschrieben = [];
   if (offen.length) {
     // W14c (24.11.2026): Name und Telefon pflegt das Büro (Telefon = Login der Fahr-Akademie). Hat dieses Gerät genau diese
@@ -5149,19 +5152,23 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
   if (bekanntWeg.length) {
     // Sicherheitssperre: leerer lokaler Bestand ist eher ein Lade-Fehler als echte Absicht (18.08.26: 200 Fahrstunden weg).
     if (!eintraege.length) { console.warn("[Kompass] " + tabelle + ": lokaler Bestand leer - Löschung übersprungen."); return geschrieben; }
+    const selbstWeg = []; const konfliktWeg = []; // W46
     for (let i = 0; i < bekanntWeg.length; i += 150) {
       const teil = bekanntWeg.slice(i, i + 150);
       const termine = tabelle === "kalender_termine";
-      const { data: noch, error } = await aktivFilter(supa.from(tabelle).select(termine ? "id,art" : "id").eq("fahrlehrer_id", _authUser.id).in("id", teil));
+      // W46 (Fund 5): bei Terminen und Prüfungen die ganze Zeile lesen – hat das Büro sie seit dem letzten gemeinsamen Stand geändert, nicht löschen
+      const { data: noch, error } = await aktivFilter(supa.from(tabelle).select(art !== "schueler" ? "*" : "id").eq("fahrlehrer_id", _authUser.id).in("id", teil));
       if (error) throw error;
+      const geaendertIds = new Set(art === "schueler" ? [] : (noch || []).filter(r => merk[r.id] !== undefined && _w46ServerWert(art, r) !== merk[r.id]).map(r => r.id));
+      geaendertIds.forEach(id => { const r = (noch || []).find(x => x.id === id); konfliktWeg.push(r); if (loeschWertFuer && loeschWertFuer(id)) _stornoVergessen(id); });
       // W28: Büro-Termine (Vortest, Simulator, Beratung, MPU) löscht die App nie – auch nicht über eine alte Kopie
-      let zuLoeschen = (noch || []).filter(r => !termine || !istNurBueroArt(r.art)).map(r => r.id);
+      let zuLoeschen = (noch || []).filter(r => (!termine || !istNurBueroArt(r.art)) && !geaendertIds.has(r.id)).map(r => r.id);
       // K7: Stornierte Stunden einzeln (mit Grund und Vermerk); was es aktiv nicht mehr gibt, braucht keinen Storno mehr
       if (loeschWertFuer) {
         const aktiv = new Set(zuLoeschen);
         for (const id of teil) {
-          if (!loeschWertFuer(id)) continue;
-          if (aktiv.has(id)) await _stornoSchreiben(id, nowIso);
+          if (!loeschWertFuer(id) || geaendertIds.has(id)) continue;
+          if (aktiv.has(id) && await _stornoSchreiben(id, nowIso)) selbstWeg.push(id);
           zuLoeschen = zuLoeschen.filter(x => x !== id); _stornoVergessen(id);
         }
       }
@@ -5169,12 +5176,119 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
         const upd = Object.assign({}, loeschWert); if (art !== "schueler") upd.aktualisiert_am = nowIso;
         const { error: dErr } = await supa.from(tabelle).update(upd).in("id", zuLoeschen);
         if (dErr) throw dErr;
+        selbstWeg.push(...zuLoeschen);
       }
     }
     // Was gelöscht ist oder nicht mehr diesem Fahrlehrer gehört, muss sich das Gerät nicht mehr merken.
-    const m2 = _abglLaden(); bekanntWeg.forEach(id => { delete m2[art][id]; if (art === "schueler" && m2.nt) delete m2.nt[id]; }); _abglSpeichern(m2); _abglGen++;
+    // W46: Bei einem Konflikt (vom Büro geändert, darum nicht gelöscht) ebenfalls vergessen – der nächste Abruf holt den Termin mit dem
+    // Stand vom Büro zurück. Eigene Löschungen mit ihrer Zeit merken: ein „Rückgängig“ darf sie wiederbeleben (_w46Konflikte).
+    const m2 = _abglLaden(); bekanntWeg.forEach(id => { delete m2[art][id]; if (art === "schueler" && m2.nt) delete m2.nt[id]; });
+    if (art !== "schueler") _w46WegMerken(m2, art, selbstWeg, Date.parse(nowIso));
+    _abglSpeichern(m2); _abglGen++;
+    if (konfliktWeg.length) _w46Melden(tabelle, art, konfliktWeg.map(r => ({ r, wie: "nichtGeloescht" })));
   }
   return geschrieben;
+}
+/* ===== W46 (06.12.2026, Fund 3 und 5): Die Brücke überschreibt keine Büro-Änderung mehr =====
+   Vorher schickte die Brücke jeden auf dem Gerät geänderten Termin blind hoch (geloescht:false, ganzes payload). Ein Gerät, das offline
+   war, machte so Verschiebungen, Löschungen und Stornos des Büros rückgängig (der Papierkorb-Trigger entfernt dann sogar payload.storno).
+   Jetzt wird vor dem Schreiben die Server-Zeile gelesen. Konflikt = die Zeile ist seit dem letzten gemeinsamen Stand anders:
+   - gemeinsamer Stand bekannt (Gedächtnis): Prüfwert der Server-Zeile ≠ gemerkter Prüfwert, und die Zeit ist nicht die eigene letzte
+     Schreibzeit (_syncedAt; gleiche Zeit = nur ein Datenbank-Trigger hat beim eigenen Schreiben etwas angepasst);
+   - ohne Gedächtnis (z. B. nach Cloud-Übernahme): Server-Zeit neuer als _syncedAt (wie beim Abruf). Ohne _syncedAt gilt das Gerät
+     (so kommt „Rückgängig“ nach Unterschrift-Entfernen an).
+   Gelöschte Zeilen werden nie per Upsert wiederbelebt – außer das Gerät hat sie selbst gelöscht (gemerkte Zeit = Server-Zeit), dann ist es
+   ein „Rückgängig“, oder der Eintrag gilt bewusst vom Gerät (weder Gedächtnis noch _syncedAt: Backup einspielen, D2). Termine: Büro-Stand übernehmen bzw. lokal entfernen, Fahrlehrer per Hinweis informieren (die eigene Fassung liegt
+   in „kompass-konflikte-v1“). Ausnahme: eine frische Unterschrift auf dem Gerät gewinnt (Ausbildungsnachweis, der Server prüft weiter).
+   Prüfungen: nicht schreiben, im Sync-Fenster als „im Büro geändert“ zeigen (Ergebnis-Folgen am Schüler übernimmt _ptBueroErgebnisse). */
+function _w46Ms(v) { const t = Date.parse(v || ""); return isFinite(t) ? t : null; }
+function _pruefungMerge(r) {
+  return Object.assign({}, r.payload || {}, { id: r.id, sid: r.schueler_id, date: r.datum, result: r.result, pruefer: r.pruefer, attempt: r.attempt });
+}
+function _w46ServerWert(art, r) { return _abglWertVon(art, art === "termine" ? Object.assign({ id: r.id }, _terminMerge(r)) : _pruefungMerge(r)); }
+function _w46WegMerken(mem, art, ids, zeit) {
+  if (!ids.length && !mem.weg) return;
+  mem.weg = mem.weg || {}; const w = mem.weg[art] = mem.weg[art] || {};
+  ids.forEach(id => { w[id] = zeit; });
+  const alt = Date.now() - 30 * 86400000; Object.keys(w).forEach(id => { if (!(w[id] > alt)) delete w[id]; });
+}
+async function _w46Konflikte(tabelle, art, offen, merk) {
+  const supa = getSupa(); const server = new Map();
+  const ids = offen.map(o => o.e.id);
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supa.from(tabelle).select("*").in("id", ids.slice(i, i + 150));
+    if (error) throw error; // nichts schreiben, nächster Lauf (wie bei jedem anderen Lesefehler)
+    (data || []).forEach(r => server.set(r.id, r));
+  }
+  const mem = _abglLaden(); const weg = (mem.weg && mem.weg[art]) || {};
+  const raus = new Set(); const konflikte = [];
+  const bekanntNie = o => merk[o.e.id] === undefined && !o.e._syncedAt;
+  offen.forEach(o => {
+    const r = server.get(o.e.id); if (!r) return; // neu (oder einem anderen Fahrlehrer gegeben – die Datenbank lehnt das ab)
+    const rZeit = _w46Ms(r.aktualisiert_am);
+    if (r.geloescht) {
+      if (weg[o.e.id] != null && weg[o.e.id] === rZeit) return; // selbst gelöscht: „Rückgängig“ darf zurück
+      if (bekanntNie(o)) return; // bewusst „Gerät gilt“ (Backup einspielen, Rückgängig): ohne Gedächtnis und ohne _syncedAt
+      raus.add(o.e.id); konflikte.push({ o, r, wie: "weg" }); return;
+    }
+    const serverW = _w46ServerWert(art, r), bekannt = merk[o.e.id];
+    const geaendert = bekannt !== undefined ? (serverW !== bekannt && !(o.e._syncedAt && rZeit === o.e._syncedAt))
+      : !!(o.e._syncedAt && rZeit != null && rZeit > o.e._syncedAt);
+    if (!geaendert) return;
+    if (art === "termine" && o.e.signed && !(r.payload && r.payload.signed)) return; // frische Unterschrift gewinnt
+    raus.add(o.e.id); konflikte.push({ o, r, wie: "geaendert" });
+  });
+  if (konflikte.length) _w46Melden(tabelle, art, konflikte);
+  return raus;
+}
+const _W46_KONFLIKT_KEY = "kompass-konflikte-v1";
+const _w46Gemeldet = new Set();
+function _w46Aufheben(tabelle, lokal) {
+  if (!lokal) return;
+  try {
+    const k = JSON.parse(localStorage.getItem(_W46_KONFLIKT_KEY) || "[]"); const liste = Array.isArray(k) ? k : [];
+    const kopie = JSON.parse(JSON.stringify(lokal)); delete kopie.signatureSnap; delete kopie._syncedAt;
+    liste.unshift({ am: new Date().toISOString(), tabelle, id: lokal.id, lokal: kopie });
+    localStorage.setItem(_W46_KONFLIKT_KEY, JSON.stringify(liste.slice(0, 20)));
+  } catch (e) {}
+}
+// Plan-Kästchen einer verknüpften Sonderfahrt freigeben, wenn das Büro den Termin entfernt hat (wie beim Löschen auf dem Gerät).
+// Eine schon gefahrene Sonderfahrt bleibt im Plan abgehakt (Daten 2); nur künftige werden frei.
+function _terminWegPlanFrei(l) {
+  const vorbei = (window.KR && KR.terminEndeMin) ? (l.date < todayISO() || (l.date === todayISO() && KR.terminEndeMin(l.von, l.bis) <= new Date().getHours() * 60 + new Date().getMinutes())) : isAbsolved(l.date, l.bis); // über Mitternacht: erst morgen vorbei
+  if (l.srcSonder && !vorbei) { const [sid, grp] = String(l.srcSonder).split(":"); const st = (DB.students || []).find(x => x.id === sid); if (st) _sfFreigeben(st, grp, l); }
+}
+function _w46Melden(tabelle, art, konflikte) {
+  const P = _persoenlicheDaten(); let lokalGeaendert = false; const texte = [];
+  const mem = _abglLaden();
+  konflikte.forEach(({ o, r, wie }) => {
+    const e = o ? o.e : null, wann = (r.datum ? isoDE(r.datum) : "") + (r.von ? " " + r.von : "");
+    if (art === "termine") {
+      if (e) _w46Aufheben(tabelle, e);
+      if (wie === "geaendert" && e && !_fsAgg) {
+        // Büro-Stand übernehmen (wie der Abruf pullTermineZuweisungen)
+        const merged = _terminMerge(r);
+        Object.assign(e, merged, { _syncedAt: _w46Ms(r.aktualisiert_am) || Date.now() });
+        for (const k of ["srcSonder", "srcSonderIdx", "srcSonderMin"]) if (!(k in merged)) delete e[k];
+        mem.termine[e.id] = _abglWertVon("termine", e); lokalGeaendert = true;
+        texte.push("Termin " + wann + " wurde im Büro geändert – deine Änderung daran wurde nicht übernommen.");
+      } else if (wie === "weg" && e && !_fsAgg && P && Array.isArray(P.lessons)) {
+        const i = P.lessons.indexOf(e); if (i >= 0) { P.lessons.splice(i, 1); try { _terminWegPlanFrei(e); } catch (x) {} }
+        delete mem.termine[e.id]; lokalGeaendert = true;
+        texte.push("Termin " + wann + " wurde im Büro gelöscht oder abgesagt – deine Änderung daran wurde nicht übernommen.");
+      } else if (wie === "nichtGeloescht") {
+        texte.push("Termin " + wann + " wurde im Büro geändert und deshalb nicht gelöscht. Er ist wieder in deinem Kalender.");
+      }
+    } else {
+      // Prüfungen: nichts überschreiben, im Sync-Fenster sichtbar lassen (kein Gedächtnis-Eintrag: jeder Lauf prüft erneut)
+      const grund = wie === "weg" ? "Im Büro gelöscht – bitte mit dem Büro klären" : wie === "nichtGeloescht" ? "Im Büro geändert, darum nicht gelöscht – bitte mit dem Büro klären" : "Im Büro inzwischen geändert – bitte mit dem Büro klären";
+      if (window.SYNC) SYNC.ergebnis(tabelle, [], [{ id: r.id, row: o ? o.z : r, error: { code: "W46K", message: grund } }]);
+      if (!_w46Gemeldet.has(tabelle + ":" + r.id)) texte.push("Prüfung " + wann + ": " + grund + ".");
+    }
+    _w46Gemeldet.add(tabelle + ":" + r.id);
+  });
+  if (lokalGeaendert) { _abglSpeichern(mem); _abglGen++; save(); _ansichtNeuZeigen(); }
+  if (texte.length) { console.warn("[Kompass] W46: " + texte.length + " Konflikt(e) mit dem Büro (" + tabelle + ")"); toast(texte.length === 1 ? texte[0] : texte.length + " Änderungen trafen auf neuere Änderungen im Büro – es gilt der Stand vom Büro."); }
 }
 // Speichert DB lokal, ohne die Brücken erneut auszulösen (für Merker wie _syncedAt).
 function _lokalAblegen() { if (_fsAgg || _lokalerSpeicherGehoertAnderem()) return; try { const j = JSON.stringify(DB); localStorage.setItem(STORE_KEY, j); if (window.SYNC) SYNC.speicherOk(j.length); } catch (e) { if (window.SYNC) SYNC.speicherVoll(); } }
@@ -6235,9 +6349,7 @@ async function pullTermineZuweisungen() {
         if (!bleibt) {
           delete mem.termine[l.id];
           // W13 PR 3: vom Büro abgesagt oder gelöscht → die Kästchen im Plan werden frei (wie beim Löschen auf dem Gerät)
-          // Eine schon gefahrene Sonderfahrt bleibt im Plan abgehakt (Daten 2); nur künftige werden frei.
-          const vorbei = (window.KR && KR.terminEndeMin) ? (l.date < todayISO() || (l.date === todayISO() && KR.terminEndeMin(l.von, l.bis) <= new Date().getHours() * 60 + new Date().getMinutes())) : isAbsolved(l.date, l.bis); // über Mitternacht: erst morgen vorbei
-          if (l.srcSonder && !weggegeben.has(l.id) && !vorbei) { const [sid, grp] = String(l.srcSonder).split(":"); const st = (DB.students || []).find(x => x.id === sid); if (st) _sfFreigeben(st, grp, l); }
+          if (!weggegeben.has(l.id)) _terminWegPlanFrei(l);
         }
         return bleibt;
       });
