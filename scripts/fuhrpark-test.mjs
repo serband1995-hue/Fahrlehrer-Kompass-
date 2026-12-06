@@ -493,7 +493,7 @@ import { starteFuhrparkApp, FS_APP } from "./fuhrpark-hilfe.mjs";
 const starteApp = (page, o = {}) => starteFuhrparkApp(page, Object.assign({ basis, fake: fake_, bauDaten, heute: HEUTE }, o));
 const appSeite = async (page) => { await page.evaluate(() => routeAutos()); await page.waitForSelector("#fpSeite"); await page.waitForTimeout(700); };
 const appAkte = async (page, id, reiter) => { await page.evaluate(([i, r]) => routeAutoAkte(i, r), [id, reiter || "ueberblick"]); await page.waitForSelector("#fpAkte"); await page.waitForTimeout(500); };
-const appToast = (page) => page.evaluate(() => (document.getElementById("toast") || {}).textContent || "");
+const appToast = (page) => page.evaluate(() => ((document.getElementById("toast") || {}).textContent || "") + " | " + ((document.getElementById("toastNeben") || {}).textContent || "")); // W45: zweites Feld während eines Rückgängig
 const appBreit = (page) => page.evaluate(() => { const v = document.getElementById("view"); return Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, v.scrollWidth - v.clientWidth); });
 const blattOffen = (page) => page.evaluate(() => document.getElementById("sheet").classList.contains("open") && !!document.querySelector("#sheet #fpForm"));
 const blattAufApp = (page) => page.waitForFunction(() => document.getElementById("sheet").classList.contains("open") && !!document.querySelector("#sheet #fpForm")).then(() => page.waitForTimeout(350));
@@ -580,6 +580,8 @@ const HANDY = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch:
   pruefe((await page.locator('#fpAkte [data-fp-eintrag="fe-2"]').count()) === 0 && (await page.locator('#fpAkte [data-fp-eintrag="fe-1"]').count()) === 1, "A9 „Ändern“ nur beim eigenen Eintrag, nicht beim Eintrag der Leitung");
   pruefe(!/Verursacher/.test(await page.textContent("#fpAkte")), "A9 Fahrlehrer sieht keinen Verursacher");
   await page.click('#fpAkte [data-fp-eintrag="fe-1"]'); await blattAufApp(page);
+  // W45: ein normaler Hinweis beendet ein laufendes Rückgängig nicht mehr – das aus A5 erst ablaufen lassen (sonst zusammengefasst)
+  await page.waitForFunction(() => { const t = document.getElementById("toast"); return !(t && t.classList.contains("undo") && t.classList.contains("show")); }, null, { timeout: 20000 }).catch(() => {});
   await page.click("#fpFormWeg"); await page.waitForTimeout(700);
   pruefe(!!(await fake(page, "fahrzeug_eintraege")).find((e) => e.id === "fe-1").geloescht_am && /Eintrag gelöscht/.test(await appToast(page)), "A8 eigenen Eintrag löschen: ohne Rückfrage, mit „Rückgängig“");
   await page.locator("#toast [data-undo], #toast button, #toast .toast-undo-btn").first().click(); await page.waitForTimeout(700);

@@ -3,6 +3,9 @@
 // die Funktion prüft den Anmelde-Token und die Rolle selbst). Version 9 (30.10.2026): Einladungs-Mail; Profil nach dem Anlegen ersetzen statt doppelt einfügen.
 // Version 10 (21.11.2026): Zugang bearbeiten (update_account) und löschen (delete_account), Regeln in regeln.ts.
 // Version 11 (21.11.2026): Kennzeichen „fährt selbst“ für die Leitung (faehrt_selbst, nur Betreiber).
+// Version 12 (W45, 06.12.2026): Neues Passwort nur in der eigenen Fahrschule (wie Einladung, auch wenn die Leitung keine Fahrschule hat);
+//   keine internen Fehlertexte mehr an die App (Details nur ins Protokoll, ohne E-Mail-Adresse); Einladungs-Mail höchstens
+//   3 je Zugang und Tag (gemerkt im Anmeldekonto unter app_metadata.einladungen, nur der Server kann das ändern).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { berlinJetzt, darfVerwalten, klassenListe, likeGenau, platzhalterEmail, pruefeAenderung, ROLLE_ENTFERNT, terminKommtNoch, uebergabeNoetig, unterrichtet } from "./regeln.ts";
 
@@ -10,6 +13,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const APP_URL = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/";
 const ABSENDER = "Fahrlehrer-Kompass <termine@fahr-akademie.info>";
+const EINLADUNGEN_JE_TAG = 3;
+const NOCHMAL = "Das hat gerade nicht geklappt. Bitte gleich noch einmal versuchen.";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -18,6 +23,12 @@ const corsHeaders = {
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
+
+// Fehler nur ins Protokoll, nie an die App. E-Mail-Adressen werden unkenntlich gemacht.
+function logFehler(ort: string, e: unknown) {
+  const roh = e && typeof e === "object" && "message" in (e as any) ? String((e as any).message) : String(e);
+  console.error("[admin-create-account] " + ort + ":", roh.replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, "<E-Mail>").slice(0, 300));
 }
 
 function randomPassword(n = 12) {
@@ -42,23 +53,24 @@ function esc(s: string): string {
 async function einladungsLink(supa: any, email: string): Promise<string | null> {
   const { data, error } = await supa.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: APP_URL } });
   const aktion = data?.properties?.action_link;
-  if (error || !aktion) { console.warn("Einladungslink fehlgeschlagen:", error?.message); return null; }
+  if (error || !aktion) { logFehler("Einladungslink", error || "kein Link"); return null; }
   return APP_URL + "einladung.html#" + encodeURIComponent(aktion);
 }
 
 async function sendEmail(supa: any, to: string, subject: string, html: string): Promise<boolean> {
   try {
     const { data: key, error } = await supa.rpc("get_decrypted_secret", { secret_name: "resend_api_key" });
-    if (error || !key) { console.warn("Kein Resend-Key, Einladung nicht gesendet."); return false; }
+    if (error || !key) { console.warn("[admin-create-account] Kein Resend-Key, Einladung nicht gesendet."); return false; }
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: ABSENDER, to: [to], subject, html }),
     });
-    if (!res.ok) console.warn("Resend Fehler:", res.status, await res.text());
+    // Nur der Status ins Protokoll: die Antwort von Resend kann den Empfänger enthalten
+    if (!res.ok) console.warn("[admin-create-account] Resend Fehler, Status", res.status);
     return res.ok;
   } catch (e) {
-    console.warn("E-Mail-Versand fehlgeschlagen:", String(e));
+    logFehler("E-Mail-Versand", e);
     return false;
   }
 }
@@ -92,10 +104,27 @@ function einladungsHtml(name: string, rolle: string, link: string, vonName: stri
   </div>`;
 }
 
-async function sendeEinladung(supa: any, email: string, name: string, rolle: string, vonName: string): Promise<boolean> {
+// Höchstens EINLADUNGEN_JE_TAG Einladungen je Zugang und Tag (Berliner Datum). Gemerkt im Anmeldekonto (app_metadata, nur der
+// Server schreibt dort), damit keine neue Tabelle nötig ist. Liefert die heutigen Zeitpunkte oder null (dann lieber nicht senden).
+async function einladungenHeute(supa: any, userId: string): Promise<string[] | null> {
+  const { data, error } = await supa.auth.admin.getUserById(userId);
+  if (error || !data?.user) { logFehler("Einladungen lesen", error || "kein Konto"); return null; }
+  const liste = data.user.app_metadata?.einladungen;
+  const heute = berlinJetzt().datum;
+  return (Array.isArray(liste) ? liste : []).filter((t: unknown) => typeof t === "string" && !isNaN(Date.parse(t)) && berlinJetzt(new Date(t)).datum === heute);
+}
+
+type Einladung = "gesendet" | "grenze" | "fehler";
+async function sendeEinladung(supa: any, userId: string, email: string, name: string, rolle: string, vonName: string): Promise<Einladung> {
+  const bisher = await einladungenHeute(supa, userId);
+  if (!bisher) return "fehler";
+  if (bisher.length >= EINLADUNGEN_JE_TAG) return "grenze";
   const link = await einladungsLink(supa, email);
-  if (!link) return false;
-  return await sendEmail(supa, email, "Dein Zugang zum Fahrlehrer-Kompass", einladungsHtml(name, rolle, link, vonName));
+  if (!link) return "fehler";
+  if (!(await sendEmail(supa, email, "Dein Zugang zum Fahrlehrer-Kompass", einladungsHtml(name, rolle, link, vonName)))) return "fehler";
+  const { error } = await supa.auth.admin.updateUserById(userId, { app_metadata: { einladungen: [...bisher, new Date().toISOString()] } });
+  if (error) logFehler("Einladung merken", error);
+  return "gesendet";
 }
 
 Deno.serve(async (req) => {
@@ -109,9 +138,9 @@ Deno.serve(async (req) => {
     const supa = createClient(SUPABASE_URL!, SERVICE_ROLE_KEY!);
 
     const { data: userData, error: userErr } = await supa.auth.getUser(requester_token);
-    if (userErr || !userData?.user) return json({ error: "Session ungueltig: " + (userErr?.message || "kein User") }, 401);
+    if (userErr || !userData?.user) return json({ error: "Anmeldung abgelaufen. Bitte neu anmelden." }, 401);
     const { data: requesterProfile, error: profErr } = await supa.from("profiles").select("id, rolle, fahrschule_id, aktiv, name").eq("id", userData.user.id).maybeSingle();
-    if (profErr) return json({ error: "Profil-Lookup fehlgeschlagen: " + profErr.message }, 500);
+    if (profErr) { logFehler("Profil lesen", profErr); return json({ error: NOCHMAL }, 500); }
     if (!requesterProfile || !requesterProfile.aktiv) return json({ error: "Kein aktiver Zugang" }, 403);
 
     const isSuperAdmin = requesterProfile.rolle === "super_admin";
@@ -162,7 +191,8 @@ Deno.serve(async (req) => {
       });
       if (createErr || !neuerUser?.user) {
         const schonDa = /already|registered|exists/i.test(createErr?.message || "");
-        return json({ error: schonDa ? "Diese E-Mail hat schon einen Zugang." : (createErr?.message || "Anlegen fehlgeschlagen") }, schonDa ? 409 : 500);
+        if (!schonDa) logFehler("Konto anlegen", createErr || "kein Konto");
+        return json({ error: schonDa ? "Diese E-Mail hat schon einen Zugang." : "Der Zugang konnte nicht angelegt werden. Bitte noch einmal versuchen." }, schonDa ? 409 : 500);
       }
 
       // Der Datenbank-Trigger handle_new_user legt beim Anlegen sofort ein Standard-Profil an (Rolle Fahrlehrer,
@@ -175,14 +205,15 @@ Deno.serve(async (req) => {
       if (profilErr) {
         // Kein halbes Konto zurücklassen: ohne Profil wäre die Anmeldung ein Fahrlehrer ohne Fahrschule
         await supa.auth.admin.deleteUser(neuerUser.user.id).catch(() => {});
-        return json({ error: "Profil konnte nicht angelegt werden: " + profilErr.message }, 500);
+        logFehler("Profil anlegen", profilErr);
+        return json({ error: "Der Zugang konnte nicht angelegt werden. Bitte noch einmal versuchen." }, 500);
       }
 
       if (ohneApp) return json({ ohne_app: true, id: neuerUser.user.id, rolle, fahrschule_id: zielFahrschuleId });
 
       // Einladung per E-Mail (nur wenn die App das ausdrücklich will). Klappt der Versand, bleibt das
       // Passwort unbekannt: die Person legt sich selbst eines fest. Sonst bekommt die Verwaltung es angezeigt.
-      const mailGesendet = body.einladung_senden === true ? await sendeEinladung(supa, email, name || "", rolle, vonName) : false;
+      const mailGesendet = body.einladung_senden === true && (await sendeEinladung(supa, neuerUser.user.id, email, name || "", rolle, vonName)) === "gesendet";
       if (mailGesendet) return json({ email, rolle, fahrschule_id: zielFahrschuleId, mail_gesendet: true });
       return json({ email, passwort, rolle, fahrschule_id: zielFahrschuleId, mail_gesendet: false });
     }
@@ -195,12 +226,14 @@ Deno.serve(async (req) => {
       if (!zielProfil) return json({ error: "Zugang nicht gefunden" }, 404);
       if (zielProfil.ohne_app) return json({ error: "Dieser Fahrlehrer hat keinen App-Zugang" }, 400);
 
-      const darfAendern = isSuperAdmin || (isFahrschuleAdmin && ["fahrlehrer","buero"].includes(zielProfil.rolle) && zielProfil.fahrschule_id === requesterProfile.fahrschule_id);
+      // W45: wie send_invite – ohne eigene Fahrschule nie (vorher galt null === null als „gleiche Fahrschule“)
+      const gleicheSchule = !!requesterProfile.fahrschule_id && zielProfil.fahrschule_id === requesterProfile.fahrschule_id;
+      const darfAendern = isSuperAdmin || (isFahrschuleAdmin && ["fahrlehrer", "buero"].includes(zielProfil.rolle) && gleicheSchule);
       if (!darfAendern) return json({ error: "Keine Berechtigung" }, 403);
 
       const neuesPasswort = randomPassword();
       const { error: pwErr } = await supa.auth.admin.updateUserById(target_user_id, { password: neuesPasswort });
-      if (pwErr) return json({ error: pwErr.message }, 500);
+      if (pwErr) { logFehler("Passwort setzen", pwErr); return json({ error: "Das neue Passwort konnte nicht gesetzt werden. Bitte noch einmal versuchen." }, 500); }
 
       return json({ passwort: neuesPasswort });
     }
@@ -221,8 +254,9 @@ Deno.serve(async (req) => {
         || (isBueroVerwalter && zielProfil.rolle === "fahrlehrer" && gleicheSchule);
       if (!darf) return json({ error: "Keine Berechtigung" }, 403);
 
-      const ok = await sendeEinladung(supa, zielProfil.email, zielProfil.name || "", zielProfil.rolle, vonName);
-      if (!ok) return json({ error: "Die E-Mail konnte nicht verschickt werden. Bitte stattdessen ein neues Passwort erzeugen und weitergeben." }, 502);
+      const ergebnis = await sendeEinladung(supa, zielProfil.id, zielProfil.email, zielProfil.name || "", zielProfil.rolle, vonName);
+      if (ergebnis === "grenze") return json({ error: "An diesen Zugang gingen heute schon " + EINLADUNGEN_JE_TAG + " Einladungen. Bitte morgen wieder oder stattdessen ein neues Passwort erzeugen." }, 429);
+      if (ergebnis !== "gesendet") return json({ error: "Die E-Mail konnte nicht verschickt werden. Bitte stattdessen ein neues Passwort erzeugen und weitergeben." }, 502);
       return json({ ok: true, email: zielProfil.email });
     }
 
@@ -250,7 +284,7 @@ Deno.serve(async (req) => {
           supa.from("public_bookings").select("id", { count: "exact", head: true }).eq("fahrlehrer_id", ziel.id).eq("merged", false).eq("status", "bestaetigt").gte("datum", jetzt.datum),
         ]);
         const fehler = sch.error || ter.error || pt.error || kp.error || pb.error;
-        if (fehler) throw new Error("Prüfung fehlgeschlagen: " + fehler.message);
+        if (fehler) { logFehler("Offenes prüfen", fehler); throw new Error("Prüfung fehlgeschlagen"); }
         const kommend = (ter.data || []).filter((t: any) => terminKommtNoch(t, jetzt));
         return {
           offen: { schueler: sch.count || 0, termine: kommend.filter((t: any) => t.art !== "block").length + (pb.count || 0), pruefungen: (pt.count || 0) + (kp.data || []).filter((x: any) => !x.result).length },
@@ -272,7 +306,8 @@ Deno.serve(async (req) => {
           const { error: mailErr } = await supa.auth.admin.updateUserById(ziel.id, { email: aend.neueEmail, email_confirm: true });
           if (mailErr) {
             const schonDa = /already|registered|exists/i.test(mailErr.message || "");
-            return json({ error: schonDa ? "Diese E-Mail hat schon einen Zugang." : mailErr.message }, schonDa ? 409 : 500);
+            if (!schonDa) logFehler("E-Mail ändern", mailErr);
+            return json({ error: schonDa ? "Diese E-Mail hat schon einen Zugang." : "Die E-Mail-Adresse konnte nicht geändert werden. Bitte noch einmal versuchen." }, schonDa ? 409 : 500);
           }
         }
         const profilNeu: Record<string, unknown> = { ...aend.profil };
@@ -283,7 +318,8 @@ Deno.serve(async (req) => {
         if (upErr) {
           // Anmeldekonto nicht halb umgestellt lassen (sonst scheitert ein zweiter Versuch an „schon einen Zugang“)
           if (aend.neueEmail && ziel.email) await supa.auth.admin.updateUserById(ziel.id, { email: ziel.email, email_confirm: true }).catch(() => {});
-          return json({ error: "Nicht gespeichert: " + upErr.message }, 500);
+          logFehler("Profil ändern", upErr);
+          return json({ error: "Nicht gespeichert. Bitte noch einmal versuchen." }, 500);
         }
         if (aend.rolleWeg) {
           // Nachprüfung: wurde während des Wechsels ein Schüler oder Termin zugeteilt, Rolle zurück
@@ -303,12 +339,12 @@ Deno.serve(async (req) => {
           // Urlaub und Schichtplan merken sich den Namen als Text: mit umbenennen (Urlaub greift seit W14 über fahrlehrer_id, der Name ist dort nur Anzeige)
           for (const tabelle of ["fahrschule_urlaub", "fahrschule_schichten"]) {
             const { error: nErr } = await supa.from(tabelle).update({ mitarbeiter_name: aend.profil.name }).eq("fahrschule_id", ziel.fahrschule_id).ilike("mitarbeiter_name", likeGenau(ziel.name));
-            if (nErr) console.warn("Name in " + tabelle + " nicht angepasst:", nErr.message);
+            if (nErr) logFehler("Name in " + tabelle + " anpassen", nErr);
           }
         }
         if (!aend.neueEmail) return json({ ok: true, geaendert: true });
         const rolleNeu = String(aend.profil.rolle || ziel.rolle);
-        const mailGesendet = body.einladung_senden === true ? await sendeEinladung(supa, aend.neueEmail, String(aend.profil.name || ziel.name || ""), rolleNeu, vonName) : false;
+        const mailGesendet = body.einladung_senden === true && (await sendeEinladung(supa, ziel.id, aend.neueEmail, String(aend.profil.name || ziel.name || ""), rolleNeu, vonName)) === "gesendet";
         if (mailGesendet) return json({ ok: true, geaendert: true, email: aend.neueEmail, mail_gesendet: true });
         const passwort = randomPassword();
         const { error: pwErr } = await supa.auth.admin.updateUserById(ziel.id, { password: passwort });
@@ -331,10 +367,10 @@ Deno.serve(async (req) => {
       const { data: authAlt } = await supa.auth.admin.getUserById(ziel.id);
       const alteMail = authAlt?.user?.email || ziel.email;
       const { error: authErr } = await supa.auth.admin.updateUserById(ziel.id, { email: ersatz, email_confirm: true, ban_duration: "876000h" });
-      if (authErr) return json({ error: "Nicht gelöscht: Das Anmeldekonto ließ sich nicht sperren (" + authErr.message + ")" }, 500);
+      if (authErr) { logFehler("Konto sperren", authErr); return json({ error: "Nicht gelöscht: Das Anmeldekonto ließ sich nicht sperren. Bitte noch einmal versuchen." }, 500); }
       const authZurueck = () => supa.auth.admin.updateUserById(ziel.id, { ...(alteMail ? { email: alteMail, email_confirm: true } : {}), ban_duration: "none" }).catch(() => {});
       const { error: delErr } = await supa.from("profiles").update({ rolle: ROLLE_ENTFERNT, aktiv: false, email: ersatz, slug: null }).eq("id", ziel.id);
-      if (delErr) { await authZurueck(); return json({ error: "Nicht gelöscht: " + delErr.message }, 500); }
+      if (delErr) { logFehler("Profil entfernen", delErr); await authZurueck(); return json({ error: "Nicht gelöscht. Bitte noch einmal versuchen." }, 500); }
       // Nachprüfung: wurde in der Zwischenzeit doch etwas zugeteilt, alles zurück
       const { offen: nachher } = await offenBeiFahrlehrer();
       const grund2 = uebergabeNoetig(nachher, ziel.name || "");
@@ -353,8 +389,9 @@ Deno.serve(async (req) => {
       return json({ ok: true, geloescht: true, hinweis: hinweise.join(" ") || undefined });
     }
 
-    return json({ error: "Unbekannte action: " + action }, 400);
+    return json({ error: "Unbekannte Aktion" }, 400);
   } catch (e) {
-    return json({ error: String(e) }, 500);
+    logFehler("unerwartet", e);
+    return json({ error: NOCHMAL }, 500);
   }
 });
