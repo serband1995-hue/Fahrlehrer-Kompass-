@@ -5288,8 +5288,10 @@ async function _w46Konflikte(tabelle, art, offen, merk) {
     const serverW = _w46ServerWert(art, r), bekannt = merk[o.e.id];
     // Prüfung: Ergebnis, Tag, Prüfer, Versuch und Schüler wie auf dem Server (z. B. Büro-Korrektur schon übernommen, _ptBueroErgebnisse):
     // kein Konflikt – nur als abgeglichen merken (sonst stünde dauerhaft ein roter Eintrag im Sync-Fenster, Prüf-Team W46)
-    if (art === "pruefungen") { const z = o.z; if (z.result === r.result && z.datum === r.datum && (z.pruefer || null) === (r.pruefer || null) && z.attempt === r.attempt && z.schueler_id === r.schueler_id) { raus.add(o.e.id); mem[art][o.e.id] = o.w; merk[o.e.id] = o.w; o.e._syncedAt = rZeit || o.e._syncedAt; gleich = true; return; } }
-    if (serverW === o.w) { raus.add(o.e.id); mem[art][o.e.id] = o.w; merk[o.e.id] = o.w; gleich = true; return; } // schon so auf dem Server
+    // Richter W46 B1: normal schreiben (Nachträge wie Durchfallgründe oder Notiz müssen ans Büro), nur nicht als Konflikt melden
+    if (art === "pruefungen") { const z = o.z; if (z.result === r.result && z.datum === r.datum && (z.pruefer || null) === (r.pruefer || null) && z.attempt === r.attempt && z.schueler_id === r.schueler_id) return; }
+    // Schon so auf dem Server: nichts schreiben, als angekommen melden (Richter W46 B2: ein früher gemeldeter Konflikt verschwindet)
+    if (serverW === o.w) { raus.add(o.e.id); mem[art][o.e.id] = o.w; merk[o.e.id] = o.w; gleich = true; if (window.SYNC) SYNC.ergebnis(tabelle, [o.e.id], []); return; }
     const geaendert = bekannt !== undefined ? (serverW !== bekannt && !(o.e._syncedAt && rZeit === o.e._syncedAt))
       : !!(o.e._syncedAt && rZeit != null && rZeit > o.e._syncedAt);
     if (!geaendert) return;
@@ -5305,7 +5307,7 @@ const _w46Gemeldet = new Set();
 function _w46Aufheben(tabelle, lokal) {
   if (!lokal) return;
   try {
-    const k = JSON.parse(localStorage.getItem(_W46_KONFLIKT_KEY) || "[]"); const liste = Array.isArray(k) ? k : [];
+    const k = JSON.parse(localStorage.getItem(_W46_KONFLIKT_KEY) || "[]"); const liste = (Array.isArray(k) ? k : []).filter(x => !(x && x.tabelle === tabelle && x.id === lokal.id)); // je Eintrag nur die neueste Fassung
     const kopie = JSON.parse(JSON.stringify(lokal)); if (!kopie.signed) delete kopie.signatureSnap; delete kopie._syncedAt; // Unterschrift bleibt erhalten
     liste.unshift({ am: new Date().toISOString(), tabelle, id: lokal.id, lokal: kopie });
     localStorage.setItem(_W46_KONFLIKT_KEY, JSON.stringify(liste.slice(0, 20)));

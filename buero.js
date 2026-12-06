@@ -3435,7 +3435,8 @@ function terminDialog(id, vorgabe) {
         if (z && z.aktualisiert_am !== amBeimOeffnen) {
           // Nur die Zeit ist anders (Inhalt wie beim Öffnen): einmal mit der neuen Zeit als Vorbedingung speichern
           if (w46Inhalt(z) === inhaltBeimOeffnen) res = await supa.from("kalender_termine").update(werte).eq("id", id).eq("aktualisiert_am", z.aktualisiert_am).select("*");
-          if (res.error || !res.data || !res.data.length) { toast("Dieser Termin wurde inzwischen geändert. Bitte das Fenster schließen und neu öffnen.", true); return false; }
+          // Richter W46 B3: den frisch gelesenen Stand übernehmen – sonst zeigte „neu öffnen“ wieder den alten und scheiterte erneut
+          if (res.error || !res.data || !res.data.length) { Object.assign(t, z); try { zeichne(); } catch (e) {} toast("Dieser Termin wurde inzwischen geändert. Bitte das Fenster schließen und neu öffnen.", true); return false; }
         }
       }
       if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }

@@ -57,8 +57,18 @@ async function lauf(titel, { mitStempel = true, zwischen }) {
   const nachher = await zeile();
   const toast = await page.evaluate(() => [...document.querySelectorAll("#toast, dialog[open] .fehler, dialog[open] .toast")].map((t) => t.textContent).join(" | "));
   const offen = await page.locator("dialog[open]").count();
+  // Richter W46 B3: nach der Meldung schließen und neu öffnen – zeigt den neuen Stand, Speichern klappt
+  let neuOffen = null;
+  if (offen) {
+    await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); });
+    await page.evaluate((i) => terminDialog(i), id); await page.waitForTimeout(300);
+    const vonFeld = await page.evaluate(() => { const e = document.querySelector("dialog[open] [name=von]"); return e ? e.value : null; });
+    await page.locator("dialog[open]").last().locator("footer button[value=ok]").click(); await page.waitForTimeout(700);
+    const t2 = await page.evaluate(() => [...document.querySelectorAll("#toast")].map((t) => t.textContent).join(" | "));
+    neuOffen = { von: vonFeld, toast: t2, offen: await page.locator("dialog[open]").count() };
+  }
   await ctx.close();
-  return { vorher, nachher, toast, offen };
+  return { vorher, nachher, toast, offen, neuOffen };
 }
 
 // 1) Konflikt: die App hat den Termin inzwischen geändert (neues aktualisiert_am, anderes Fahrzeug bleibt)
@@ -67,6 +77,7 @@ async function lauf(titel, { mitStempel = true, zwischen }) {
   pruefe(r.nachher.von === "07:05" && r.nachher.aktualisiert_am === NEU && r.nachher.fahrzeug === r.vorher.fahrzeug, "Konflikt: Zeile der App bleibt unverändert (von " + r.nachher.von + ", Fahrzeug " + r.nachher.fahrzeug + ")");
   pruefe(/inzwischen geändert/.test(r.toast), "Konflikt: Meldung „Dieser Termin wurde inzwischen geändert …“ (" + r.toast.slice(0, 80) + ")");
   pruefe(r.offen > 0, "Konflikt: Fenster bleibt offen");
+  pruefe(r.neuOffen && r.neuOffen.von === "07:05" && r.neuOffen.offen === 0, "Konflikt: neu geöffnet zeigt den neuen Stand und speichert (" + JSON.stringify(r.neuOffen) + ")");
 }
 // 2) Normalfall: nichts dazwischen, speichert
 {

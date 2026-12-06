@@ -515,6 +515,32 @@ fall("P3 Prüf-Team: Termin wurde einem anderen Fahrlehrer gegeben (Leitung sieh
   if (z.fahrlehrer_id !== "fl-2") f("Termin auf sich zurückgeschrieben: fahrlehrer_id=" + z.fahrlehrer_id);
 });
 
+fall("R1 Richter: nur Durchfallgründe an einer hochgeladenen Prüfung nachgetragen – kommen beim Büro an", async (f) => {
+  await neu();
+  await setzeLokal("exams", [pruefung("P4", { result: "fail", faults: [] }), pruefung("P0")]);
+  await bruecke();
+  await ruf(() => { DB.exams.find((x) => x.id === "P4").faults = ["vorfahrt"]; });
+  await bruecke();
+  const z = await zeile("kalender_pruefungen", "P4");
+  if (!z.payload || !Array.isArray(z.payload.faults) || !z.payload.faults.includes("vorfahrt")) f("Durchfallgründe nicht beim Büro: " + JSON.stringify(z.payload));
+});
+fall("R2 Richter: erst Konflikt gemeldet, dann übernimmt das Handy die Büro-Korrektur – roter Eintrag verschwindet", async (f) => {
+  await neu();
+  await setzeLokal("exams", [pruefung("P5", { result: "fail" }), pruefung("P0")]);
+  await bruecke();
+  await aendereZeile("kalender_pruefungen", "P5", { result: "pass", payload: { buero_korrektur_am: "2026-11-02T10:00:00Z", note: "" }, aktualisiert_am: "+1s" });
+  await ruf(() => { DB.exams.find((x) => x.id === "P5").note = "offline"; });
+  await bruecke(); // Konflikt (Ergebnis verschieden)
+  const vorher = await ruf(() => Object.keys(SYNC._intern().S.abgelehnt).filter((k) => /P5/.test(k)).length);
+  if (!vorher) f("Vorbedingung: Konflikt nicht gemeldet");
+  await ruf(() => { const e = DB.exams.find((x) => x.id === "P5"); e.result = "pass"; e.bueroKorrekturAm = "2026-11-02T10:00:00Z"; });
+  await bruecke(); await bruecke();
+  const nachher = await ruf(() => Object.keys(SYNC._intern().S.abgelehnt).filter((k) => /P5/.test(k)));
+  if (nachher.length) f("roter Eintrag bleibt: " + nachher);
+  const z = await zeile("kalender_pruefungen", "P5");
+  if (z.result !== "pass") f("Büro-Ergebnis überschrieben: " + z.result);
+});
+
 let rot = 0;
 for (const { name, fn } of faelle) {
   const probleme = [];
