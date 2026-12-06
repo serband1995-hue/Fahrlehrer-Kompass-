@@ -8,7 +8,8 @@
 //  · Name, Telefon, Kennung des Schülers und das Kürzel (fahrlehrer_slug) kommen aus der Kompass-Datenbank, nie aus der Anfrage.
 //  · Aufträge nur für Schüler, für die der Aufrufer zuständig ist (eigener Fahrlehrer, oder Leitung/Büro derselben Fahrschule).
 //  · Antworten und Statuscodes der Akademie gehen 1:1 zurück. Eigene Codes nur für Dinge, die die Akademie nicht sehen kann.
-//  · Der alte Tipp ({telefon, tag_id, stufe}) läuft genau wie vorher.
+//  · Der alte Tipp ({telefon, tag_id, stufe}) läuft wie vorher – seit W45 nur, wenn die Nummer zu einem Schüler gehört,
+//    für den der Aufrufer zuständig ist (sonst 403). Gleiches für den alten Fortschritt-Abruf nur mit Telefon.
 
 export const GRUENDE = [
   "zu_spaet_geschaut", "zu_zoegerlich", "vorfahrt_unsicher", "abstand", "spiegel", "geschwindigkeit", "spurwahl",
@@ -23,6 +24,8 @@ export type Deps = {
   nutzerId: (token: string) => Promise<string | null>;
   profil: (id: string) => Promise<{ data: Profil | null; error: boolean }>;
   schueler: (id: string) => Promise<{ data: Schueler | null; error: boolean }>;
+  // W45: Schüler EINER Fahrschule mit dieser Telefonnummer (alter Weg ohne Kennung). Vergleich über nummernGleich.
+  schuelerMitTelefon: (fahrschuleId: string, telefon: string) => Promise<{ data: Schueler[] | null; error: boolean }>;
   akademie: AkademieRuf; // holt das Geheimnis selbst (akademieRufer)
   heute: () => string; // Datum Europe/Berlin, YYYY-MM-DD
 };
@@ -42,6 +45,13 @@ export function telefonnummer(v: unknown): string | null {
   if (s.length > 60 || (s.match(/[0-9]/g) || []).length < 4) return null;
   return s;
 }
+// W45: Nummern vergleichen ohne Leerzeichen/Striche, +49/0049 = 0 (die Akademie vereinheitlicht ähnlich)
+export function nummerKern(v: unknown): string {
+  let d = String(v ?? "").replace(/[^\d+]/g, "");
+  if (d.startsWith("+49")) d = "0" + d.slice(3); else if (d.startsWith("0049")) d = "0" + d.slice(4);
+  return d.replace(/\D/g, "");
+}
+export function nummernGleich(a: unknown, b: unknown): boolean { const x = nummerKern(a); return x.length >= 4 && x === nummerKern(b); }
 export function idemSchluessel(v: unknown): string | undefined {
   if (typeof v !== "string") return undefined;
   return /^[A-Za-z0-9_.:\-]{8,100}$/.test(v) ? v : undefined;
@@ -167,6 +177,17 @@ async function schuelerLaden(id: unknown, deps: Deps): Promise<{ s?: Schueler | 
   if (error) return { fehler: f(500, "schueler_nicht_lesbar") };
   return { s: data };
 }
+// W45 (Fehlersuche 06.12.2026): Der alte Weg nur mit Telefonnummer prüfte keine Zuständigkeit – jeder angemeldete Zugang
+// konnte mit einer beliebigen Nummer den Lernstand fremder Schüler (auch anderer Fahrschulen) abfragen oder einen Tipp auslösen.
+// Jetzt: die Nummer muss zu einem Schüler der EIGENEN Fahrschule gehören, für den der Aufrufer zuständig ist (gleiche Regel wie
+// mit Kennung). Sonst 403 nicht_zustaendig – gleich, ob es die Nummer woanders gibt (verrät nichts). Die Anfrage an die
+// Akademie bleibt Byte für Byte wie vorher.
+async function zustaendigPerTelefon(p: Profil, telefon: string, art: "auftrag" | "lesen", deps: Deps): Promise<Antwort | null> {
+  const { data, error } = await deps.schuelerMitTelefon(p.fahrschule_id as string, telefon);
+  if (error) return f(500, "schueler_nicht_lesbar");
+  const passend = (data || []).filter((s) => s && s.fahrschule_id === p.fahrschule_id && nummernGleich(s.telefon, telefon));
+  return passend.some((s) => zustaendig(p, s, art) === null) ? null : f(403, "nicht_zustaendig");
+}
 const istNeu = (b: Record<string, unknown>) => "idempotenz_schluessel" in b || "video_id" in b || "grund" in b;
 
 // ---------- trigger-akademie-push ----------
@@ -198,6 +219,9 @@ export async function bearbeitePush(token: string, body: unknown, deps: Deps): P
     const z = zustaendig(p, l.s!, "auftrag");
     if (z) return zf(z);
     s = l.s!;
+  } else {
+    const nein = await zustaendigPerTelefon(p, telefon, "auftrag", deps);
+    if (nein) return nein;
   }
   return await deps.akademie("academy-send-notification", tippPayload(b, p, telefon, s));
 }
@@ -213,6 +237,8 @@ export async function bearbeiteFortschritt(token: string, body: unknown, deps: D
     // Alter Weg: nur Telefon, alte Antwort
     const telefon = telefonnummer(b.telefon);
     if (!telefon) return f(400, "telefon_fehlt");
+    const nein = await zustaendigPerTelefon(p, telefon, "lesen", deps);
+    if (nein) return nein;
     return await deps.akademie("academy-get-fortschritt", { telefon });
   }
   const l = await schuelerLaden(b.kompass_schueler_id, deps);

@@ -2,7 +2,7 @@
 // Prüft Zuständigkeit, neuen Auftrag (Felder, Grenzen, Fehlercodes), alten Tipp (unverändert), Fortschritt (alt/neu),
 // Video-Liste (nur erlaubte Felder), 1:1-Durchreichen von Status und Antwort, Netzfehler -> 502/504.
 // Aufruf: node --experimental-strip-types scripts/lernschleife-bruecke-test.mjs
-import { bearbeitePush, bearbeiteFortschritt, bearbeiteVideos, akademieRufer, zustaendig, satzBereinigen, fristGueltig, GRUENDE } from "../supabase/functions/_shared/akademie-bruecke.ts";
+import { bearbeitePush, bearbeiteFortschritt, bearbeiteVideos, akademieRufer, zustaendig, nummernGleich, satzBereinigen, fristGueltig, GRUENDE } from "../supabase/functions/_shared/akademie-bruecke.ts";
 let ok = 0, fehler = 0;
 const pruefe = (id, text, r) => { if (r === true) { ok++; console.log(`ok  ${id} ${text}`); } else { fehler++; console.log(`FEHLER  ${id} ${text}: ${r}`); } };
 const j = (x) => JSON.stringify(x);
@@ -30,6 +30,7 @@ function deps(wer, antwort = { status: 200, body: { ok: true, auftrag_id: "a1", 
     nutzerId: async (t) => (t === "gut" && wer ? PROFILE[wer].id : null),
     profil: async (id) => ({ data: Object.values(PROFILE).find((p) => p.id === id) || null, error: false }),
     schueler: async (id) => ({ data: SCHUELER[id] || null, error: false }),
+    schuelerMitTelefon: async (fs, tel) => ({ data: Object.values(SCHUELER).filter((s) => s.fahrschule_id === fs && nummernGleich(s.telefon, tel)), error: false }),
     akademie: async (name, payload) => { rufe.push({ name, payload }); return typeof antwort === "function" ? antwort(name, payload) : antwort; },
     heute: () => "2026-11-28",
     ...extra,
@@ -146,7 +147,19 @@ for (const [st, body] of [[403, { ok: false, error: "fahrlehrer_stimmt_nicht" }]
   pruefe("T3", "ohne Telefon 400 telefon_fehlt", r2.status === 400 && r2.body.error === "telefon_fehlt" || j(r2));
   const d3 = deps("fl2");
   r2 = await bearbeitePush("gut", { telefon: "0151 23456789", tag_id: "vorfahrt" }, d3);
-  pruefe("T4", "alter Tipp ohne Kennung: keine Zuständigkeitsprüfung (wie bisher)", r2.status === 200 && d3.rufe.length === 1 || j(r2));
+  pruefe("T4", "W45: alter Tipp ohne Kennung prüft jetzt die Zuständigkeit (Kollege, nicht sein Schüler → 403, nichts an die Akademie)", r2.status === 403 && r2.body.error === "nicht_zustaendig" && d3.rufe.length === 0 || j(r2));
+  { const d = deps("fl"); const r = await bearbeitePush("gut", { telefon: "+49 151 2345-6789", tag_id: "vorfahrt" }, d);
+    pruefe("T4b", "W45: eigener Schüler, Nummer anders geschrieben → erlaubt, Nummer wie gesendet", r.status === 200 && d.rufe[0]?.payload?.telefon === "+49 151 2345-6789" || j(r)); }
+  { const d = deps("fl"); const r = await bearbeitePush("gut", { telefon: "0151 2222", tag_id: "vorfahrt" }, d);
+    pruefe("T4c", "W45: Nummer eines Schülers einer anderen Fahrschule → 403, nichts an die Akademie", r.status === 403 && d.rufe.length === 0 || j(r)); }
+  { const d = deps("fl"); const r = await bearbeitePush("gut", { telefon: "0170 999999", tag_id: "vorfahrt" }, d);
+    pruefe("T4d", "W45: unbekannte Nummer → 403 (gleiche Antwort, verrät nichts)", r.status === 403 && r.body.error === "nicht_zustaendig" && d.rufe.length === 0 || j(r)); }
+  { const d = deps("leitung"); const r = await bearbeitePush("gut", { telefon: "0151 23456789", tag_id: "vorfahrt" }, d);
+    pruefe("T4e", "W45: Leitung derselben Fahrschule darf", r.status === 200 && d.rufe.length === 1 || j(r)); }
+  { const d = deps("fl"); const r = await bearbeitePush("gut", { telefon: "0151 1111", tag_id: "vorfahrt" }, d);
+    pruefe("T4f", "W45: gelöschter Schüler → 403", r.status === 403 || j(r)); }
+  { const d = deps("fl", undefined, { schuelerMitTelefon: async () => ({ data: null, error: true }) }); const r = await bearbeitePush("gut", { telefon: "0151 23456789", tag_id: "vorfahrt" }, d);
+    pruefe("T4g", "W45: Schüler nicht lesbar → 500, nichts an die Akademie", r.status === 500 && d.rufe.length === 0 || j(r)); }
   const d4 = deps("fl");
   await bearbeitePush("gut", { telefon: "0151 23456789", tag_id: "vorfahrt", kompass_schueler_id: "s-1" }, d4);
   pruefe("T5", "alter Tipp mit Kennung: Kennung und Name aus der Datenbank dazu", d4.rufe[0]?.payload?.kompass_schueler_id === "s-1" && d4.rufe[0]?.payload?.name === "Lena Beispiel" || j(d4.rufe[0]?.payload));
@@ -175,6 +188,12 @@ for (const [st, body] of [[403, { ok: false, error: "fahrlehrer_stimmt_nicht" }]
   pruefe("P6", "409 durchgereicht", r.status === 409 && r.body.grund === "name_passt_nicht" || j(r));
   r = await bearbeiteFortschritt("gut", {}, deps("fl"));
   pruefe("P7", "weder Telefon noch Kennung: 400 telefon_fehlt", r.status === 400 && r.body.error === "telefon_fehlt" || j(r));
+  { const dd = deps("fl"); const rr = await bearbeiteFortschritt("gut", { telefon: "0151 2222" }, dd);
+    pruefe("P1b", "W45: alter Weg mit Nummer eines Schülers einer anderen Fahrschule → 403, nichts an die Akademie", rr.status === 403 && dd.rufe.length === 0 || j(rr)); }
+  { const dd = deps("fl2", { status: 200, body: { ok: true } }); const rr = await bearbeiteFortschritt("gut", { telefon: "0151 23456789" }, dd);
+    pruefe("P1c", "W45: alter Weg, Kollege derselben Fahrschule darf lesen (wie mit Kennung)", rr.status === 200 && dd.rufe.length === 1 || j(rr)); }
+  { const dd = deps("fl"); const rr = await bearbeiteFortschritt("gut", { telefon: "0170 999999" }, dd);
+    pruefe("P1d", "W45: alter Weg, unbekannte Nummer → 403", rr.status === 403 && dd.rufe.length === 0 || j(rr)); }
   r = await bearbeiteFortschritt("", { telefon: "0151 1234" }, deps("fl"));
   pruefe("P8", "ohne Anmeldung 401", r.status === 401 || j(r));
 }
