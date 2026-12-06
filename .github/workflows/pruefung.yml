@@ -46,6 +46,8 @@ jobs:
         run: node scripts/cache-test.mjs
       - name: "W45: Absage-Mail geht nicht still verloren (App und Büro, Merker erst nach Erfolg weg)"
         run: node scripts/w45-absage-test.mjs
+      - name: "W45: admin-create-account (neutrale Fehler, Passwort nur gleiche Fahrschule, höchstens 3 Einladungen/Tag)"
+        run: node --experimental-strip-types scripts/w45-rechte-fn-test.mjs
       - name: Zugang-Regeln (bearbeiten/löschen, Rechte)
         run: node scripts/zugang-regeln-test.mjs
       - name: Startseite je Rolle (Weiterleitung ohne Schleife)
@@ -62,6 +64,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/punkte-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45-fuhrpark-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45-rechte-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w19-3-probe-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/kunden-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w31-sql-test.mjs
