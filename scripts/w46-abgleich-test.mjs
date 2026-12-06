@@ -359,7 +359,7 @@ function vollMachen() {
 }
 async function sauber() {
   await neu();
-  await ruf(() => { ["serband-snapbasis-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", "kompass-konflikte-v1", "kompass-tab-v1"].forEach((k) => localStorage.removeItem(k)); window.__voll = false; window.__fake.T.snapshots = []; });
+  await ruf(() => { ["serband-snapbasis-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", "kompass-konflikte-v1", "kompass-tab-v1"].forEach((k) => localStorage.removeItem(k)); window.__voll = false; window.__fake.T.snapshots = []; _basisRam = null; _stempelRam = null; });
 }
 async function neustart({ voll = false, ohneBasis = false } = {}) {
   await lauf();
@@ -371,7 +371,7 @@ async function neustart({ voll = false, ohneBasis = false } = {}) {
   if (voll) await page.evaluate(vollMachen);
   await page.evaluate(`(${grundzustand.toString()})(${JSON.stringify({ speicher: false, db: false })})`);
   await ruf(() => { _pullOk = false; _termineAbgerufen = false; _schuelerAbgerufen = false; });
-  if (process.env.W46_DEBUG) console.log("  nach Neustart lokal:", await ruf(() => ({ ids: (DB.lessons || []).map((l) => l.id), stamp: localStorage.getItem("serband-sync-stamp"), basis: !!localStorage.getItem("serband-snapbasis-v1"), mem: Object.keys(JSON.parse(localStorage.getItem("serband-abgleich-v1") || "{}").termine || {}), cloud: window.__fake.T.snapshots[0] && window.__fake.T.snapshots[0].updated_at })));
+  if (process.env.W46_DEBUG) console.log("  nach Neustart lokal:", await ruf(() => ({ voll: localStorage.getItem("kompass-speicher-voll-v1"), unges: localStorage.getItem("kompass-ungesendet-v1"), ids: (DB.lessons || []).map((l) => l.id), stamp: localStorage.getItem("serband-sync-stamp"), basis: !!localStorage.getItem("serband-snapbasis-v1"), mem: Object.keys(JSON.parse(localStorage.getItem("serband-abgleich-v1") || "{}").termine || {}), cloud: window.__fake.T.snapshots[0] && window.__fake.T.snapshots[0].updated_at })));
   await ruf(async () => { await pullFromCloud(); });
   if (process.env.W46_DEBUG) console.log("  nach pullFromCloud:", await ruf(() => ({ ids: (DB.lessons || []).map((l) => l.id), pullOk: _pullOk })));
   await ruf(async () => { await pullTermineZuweisungen(); });
@@ -408,6 +408,7 @@ fall("7a Ohne gemeinsamen Stand: ungesendete Änderung bleibt, neuer Stand vom a
   if (!ids.includes("L3")) f("L3 vom anderen Gerät fehlt: " + ids);
   if (!(await cloudIds()).includes("L4")) f("L4 nicht in der Cloud: " + (await cloudIds()));
   const kopie = await ruf(() => localStorage.getItem("kompass-vor-cloud-v1"));
+  if (process.env.W46_DEBUG) console.log("  voll-Merker:", await ruf(() => localStorage.getItem("kompass-speicher-voll-v1")));
   if (!kopie || !/L4/.test(kopie)) f("keine Kopie des Gerätestands vor dem Zusammenführen");
 });
 fall("7b Ohne gemeinsamen Stand, nichts ungesendet: Cloud gilt wie bisher (auf dem anderen Gerät gelöscht bleibt gelöscht)", async (f) => {
@@ -475,6 +476,43 @@ fall("2b Zwei Fenster, Büro ohne eigenen Stand: kein Hinweisbalken, kein Neulad
   if (!r2.balken) f("offenes Blatt: kein Hinweis");
   await B.close();
   await ruf(() => { try { closeSheet(); } catch (e) {} const h = document.getElementById("w46TabHinweis"); if (h) h.remove(); _tabUebernehmen(); });
+});
+
+fall("P1 Prüf-Team: Büro korrigiert Ergebnis, Handy übernimmt es (Büro-Korrektur) – kein dauerhafter Sync-Fehler", async (f) => {
+  await neu();
+  await setzeLokal("exams", [pruefung("P3", { result: "fail" }), pruefung("P0")]);
+  await bruecke();
+  await aendereZeile("kalender_pruefungen", "P3", { result: "pass", payload: { buero_korrektur_am: "2026-11-02T10:00:00Z", note: "" }, aktualisiert_am: "+1s" });
+  await ruf(() => { const e = DB.exams.find((x) => x.id === "P3"); e.result = "pass"; e.bueroKorrekturAm = "2026-11-02T10:00:00Z"; }); // wie _ptBueroErgebnisse
+  await bruecke(); await bruecke();
+  const abg = await ruf(() => Object.keys(SYNC._intern().S.abgelehnt).filter((k) => /P3/.test(k)));
+  if (abg.length) f("P3 bleibt im Sync-Fenster als nicht angekommen: " + abg);
+  if ((await hinweise()).some((t) => /Prüfung/.test(t))) f("Konflikt-Hinweis zur Prüfung, obwohl Ergebnis gleich");
+});
+fall("P2 Prüf-Team: Büro-Stand übernommen, lokales Zusatzfeld fällt weg – kein Hin und Her im Abruf", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T10")]);
+  await bruecke();
+  await aendereZeile("kalender_termine", "T10", { von: "15:00", bis: "16:30", aktualisiert_am: "+1s" });
+  await aendereLokal("T10", { notiz: "nur offline" });
+  await bruecke();
+  await ruf(() => { window.__toasts = []; });
+  for (let i = 0; i < 3; i++) { await ruf(() => pullTermineZuweisungen()); await lauf(); }
+  const t = await hinweise();
+  if (t.some((x) => /aktualisiert/.test(x))) f("Abruf übernimmt den Termin immer wieder: " + t.join(" | "));
+  const l = await lokal("T10");
+  if (l && l.notiz) f("Zusatzfeld nur auf dem Handy stehen geblieben");
+});
+fall("P3 Prüf-Team: Termin wurde einem anderen Fahrlehrer gegeben (Leitung sieht die Zeile) – nicht zurückgeholt", async (f) => {
+  await neu();
+  await lokalMit([termin("X1"), termin("T11")]);
+  await bruecke();
+  await aendereZeile("kalender_termine", "T11", { fahrlehrer_id: "fl-2", aktualisiert_am: "+1s" });
+  await ruf(() => { window.__fake.T.kalender_termine.find((r) => r.id === "T11").fahrlehrer_id = "fl-2"; });
+  await aendereLokal("T11", { notiz: "offline" });
+  await bruecke();
+  const z = await zeile("kalender_termine", "T11");
+  if (z.fahrlehrer_id !== "fl-2") f("Termin auf sich zurückgeschrieben: fahrlehrer_id=" + z.fahrlehrer_id);
 });
 
 let rot = 0;

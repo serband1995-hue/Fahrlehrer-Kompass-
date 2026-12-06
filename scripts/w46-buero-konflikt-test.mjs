@@ -84,6 +84,11 @@ async function lauf(titel, { mitStempel = true, zwischen }) {
   const r = await lauf("Zeile weg", { zwischen: ([i]) => { const t = window.__FAKE.tabellen.kalender_termine; t.splice(t.findIndex((x) => x.id === i), 1); } });
   pruefe(/Nicht gespeichert/.test(r.toast) && !/inzwischen geändert/.test(r.toast), "Zeile weg: bisherige Meldung „Nicht gespeichert …“ (" + r.toast.slice(0, 60) + ")");
 }
+// 5) Prüfer Büro: eine andere Büro-Aktion hat nur die Zeit verschoben (Inhalt gleich) – kein falscher Konflikt, speichert
+{
+  const r = await lauf("Nur Zeit", { zwischen: ([i, neu]) => { const z = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === i); z.aktualisiert_am = neu; } });
+  pruefe(r.nachher.fahrzeug === null && r.offen === 0 && !/inzwischen geändert/.test(r.toast), "Nur Zeit geändert: gespeichert, keine Konflikt-Meldung (" + r.toast.slice(0, 60) + ")");
+}
 await browser.close(); server.close();
 console.log(`\n${gruen} grün, ${rot} rot`);
 process.exit(rot ? 1 : 0);

@@ -4623,7 +4623,7 @@ function _tabHinweis() {
   if (!_tabFremd() || _tabOhneStand() || document.getElementById("w46TabHinweis") || !document.body) return;
   const h = document.createElement("div"); h.id = "w46TabHinweis"; h.setAttribute("role", "alert");
   h.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;gap:10px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 10px 6px 14px;background:#92400e;color:#fff;font-size:13px;line-height:1.3;box-shadow:0 2px 8px rgba(0,0,0,.25);";
-  h.innerHTML = '<span style="flex:1;min-width:0;">In einem anderen Fenster offen.<br><b>Hier wird nichts gespeichert.</b></span><button type="button" style="flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#92400e;font-weight:700;font-size:14px;">Hier nutzen</button>';
+  h.innerHTML = '<span style="flex:1;min-width:0;">Die App ist in einem anderen Fenster offen.<br><b>Hier speichert sie nichts.</b></span><button type="button" style="flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#92400e;font-weight:700;font-size:14px;">Hier nutzen</button>';
   h.querySelector("button").addEventListener("click", () => { _tabUebernehmen(); location.reload(); });
   document.body.appendChild(h);
 }
@@ -5247,6 +5247,12 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
    ein „Rückgängig“, oder der Eintrag gilt bewusst vom Gerät (weder Gedächtnis noch _syncedAt: Backup einspielen, D2). Termine: Büro-Stand übernehmen bzw. lokal entfernen, Fahrlehrer per Hinweis informieren (die eigene Fassung liegt
    in „kompass-konflikte-v1“). Ausnahme: eine frische Unterschrift auf dem Gerät gewinnt (Ausbildungsnachweis, der Server prüft weiter).
    Prüfungen: nicht schreiben, im Sync-Fenster als „im Büro geändert“ zeigen (Ergebnis-Folgen am Schüler übernimmt _ptBueroErgebnisse). */
+// Büro-Stand eines Termins ganz übernehmen: auch Felder, die es nur noch hier gibt, weg (sonst gälte der Termin als abgeglichen,
+// der Abruf übernähme ihn jede Minute neu und das Feld bliebe still nur auf dem Handy – Prüf-Team W46). _syncedAt bleibt Merker.
+function _terminUebernehmen(local, merged, zeit) {
+  Object.keys(local).forEach(k => { if (k !== "id" && k !== "_syncedAt" && !(k in merged)) delete local[k]; });
+  Object.assign(local, merged, { _syncedAt: zeit });
+}
 function _w46Ms(v) { const t = Date.parse(v || ""); return isFinite(t) ? t : null; }
 function _pruefungMerge(r) {
   return Object.assign({}, r.payload || {}, { id: r.id, sid: r.schueler_id, date: r.datum, result: r.result, pruefer: r.pruefer, attempt: r.attempt });
@@ -5277,7 +5283,12 @@ async function _w46Konflikte(tabelle, art, offen, merk) {
       if (bekanntNie(o)) return; // bewusst „Gerät gilt“ (Backup einspielen, Rückgängig): ohne Gedächtnis und ohne _syncedAt
       raus.add(o.e.id); konflikte.push({ o, r, wie: "weg" }); return;
     }
+    // Einem anderen Fahrlehrer gegeben (Leitung, die selbst fährt, sieht fremde Zeilen): nie auf sich zurückschreiben
+    if (r.fahrlehrer_id && _authUser && r.fahrlehrer_id !== _authUser.id) { raus.add(o.e.id); konflikte.push({ o, r, wie: art === "termine" ? "anderer" : "geaendert" }); return; }
     const serverW = _w46ServerWert(art, r), bekannt = merk[o.e.id];
+    // Prüfung: Ergebnis, Tag, Prüfer, Versuch und Schüler wie auf dem Server (z. B. Büro-Korrektur schon übernommen, _ptBueroErgebnisse):
+    // kein Konflikt – nur als abgeglichen merken (sonst stünde dauerhaft ein roter Eintrag im Sync-Fenster, Prüf-Team W46)
+    if (art === "pruefungen") { const z = o.z; if (z.result === r.result && z.datum === r.datum && (z.pruefer || null) === (r.pruefer || null) && z.attempt === r.attempt && z.schueler_id === r.schueler_id) { raus.add(o.e.id); mem[art][o.e.id] = o.w; merk[o.e.id] = o.w; o.e._syncedAt = rZeit || o.e._syncedAt; gleich = true; return; } }
     if (serverW === o.w) { raus.add(o.e.id); mem[art][o.e.id] = o.w; merk[o.e.id] = o.w; gleich = true; return; } // schon so auf dem Server
     const geaendert = bekannt !== undefined ? (serverW !== bekannt && !(o.e._syncedAt && rZeit === o.e._syncedAt))
       : !!(o.e._syncedAt && rZeit != null && rZeit > o.e._syncedAt);
@@ -5295,7 +5306,7 @@ function _w46Aufheben(tabelle, lokal) {
   if (!lokal) return;
   try {
     const k = JSON.parse(localStorage.getItem(_W46_KONFLIKT_KEY) || "[]"); const liste = Array.isArray(k) ? k : [];
-    const kopie = JSON.parse(JSON.stringify(lokal)); delete kopie.signatureSnap; delete kopie._syncedAt;
+    const kopie = JSON.parse(JSON.stringify(lokal)); if (!kopie.signed) delete kopie.signatureSnap; delete kopie._syncedAt; // Unterschrift bleibt erhalten
     liste.unshift({ am: new Date().toISOString(), tabelle, id: lokal.id, lokal: kopie });
     localStorage.setItem(_W46_KONFLIKT_KEY, JSON.stringify(liste.slice(0, 20)));
   } catch (e) {}
@@ -5316,16 +5327,15 @@ function _w46Melden(tabelle, art, konflikte) {
       if (wie === "geaendert" && e && !_fsAgg) {
         // Büro-Stand übernehmen (wie der Abruf pullTermineZuweisungen)
         const merged = _terminMerge(r);
-        Object.assign(e, merged, { _syncedAt: _w46Ms(r.aktualisiert_am) || Date.now() });
-        for (const k of ["srcSonder", "srcSonderIdx", "srcSonderMin"]) if (!(k in merged)) delete e[k];
+        _terminUebernehmen(e, merged, _w46Ms(r.aktualisiert_am) || Date.now());
         mem.termine[e.id] = _abglWertVon("termine", e); lokalGeaendert = true;
-        texte.push("Termin " + wann + " wurde im Büro geändert – deine Änderung daran wurde nicht übernommen.");
-      } else if (wie === "weg" && e && !_fsAgg && P && Array.isArray(P.lessons)) {
+        texte.push("Termin " + wann + ": Das Büro hat ihn geändert. Deine Änderung gilt nicht.");
+      } else if ((wie === "weg" || wie === "anderer") && e && !_fsAgg && P && Array.isArray(P.lessons)) {
         const i = P.lessons.indexOf(e); if (i >= 0) { P.lessons.splice(i, 1); try { _terminWegPlanFrei(e); } catch (x) {} }
         delete mem.termine[e.id]; lokalGeaendert = true;
-        texte.push("Termin " + wann + " wurde im Büro gelöscht oder abgesagt – deine Änderung daran wurde nicht übernommen.");
+        texte.push("Termin " + wann + (wie === "anderer" ? ": Das Büro hat ihn einem anderen Fahrlehrer gegeben." : ": Das Büro hat ihn gelöscht oder abgesagt.") + " Deine Änderung gilt nicht.");
       } else if (wie === "nichtGeloescht") {
-        texte.push("Termin " + wann + " wurde im Büro geändert und deshalb nicht gelöscht. Er ist wieder in deinem Kalender.");
+        texte.push("Termin " + wann + ": Das Büro hat ihn geändert, darum nicht gelöscht. Er ist wieder im Kalender.");
       }
     } else {
       // Prüfungen: nichts überschreiben, im Sync-Fenster sichtbar lassen (kein Gedächtnis-Eintrag: jeder Lauf prüft erneut)
@@ -5336,7 +5346,7 @@ function _w46Melden(tabelle, art, konflikte) {
     _w46Gemeldet.add(tabelle + ":" + r.id);
   });
   if (lokalGeaendert) { _abglSpeichern(mem); _abglGen++; save(); _ansichtNeuZeigen(); }
-  if (texte.length) { console.warn("[Kompass] W46: " + texte.length + " Konflikt(e) mit dem Büro (" + tabelle + ")"); toast(texte.length === 1 ? texte[0] : texte.length + " Änderungen trafen auf neuere Änderungen im Büro – es gilt der Stand vom Büro."); }
+  if (texte.length) { console.warn("[Kompass] W46: " + texte.length + " Konflikt(e) mit dem Büro (" + tabelle + ")"); toast(texte.length === 1 ? texte[0] : texte.length + " Termine hat das Büro inzwischen geändert. Es gilt der Stand vom Büro."); }
 }
 // Speichert DB lokal, ohne die Brücken erneut auszulösen (für Merker wie _syncedAt).
 function _lokalAblegen() { if (_fsAgg || _lokalerSpeicherGehoertAnderem() || _tabFremd()) return; try { const j = JSON.stringify(DB); localStorage.setItem(STORE_KEY, j); if (window.SYNC) SYNC.speicherOk(j.length); } catch (e) { if (window.SYNC) SYNC.speicherVoll(); } }
@@ -5415,6 +5425,7 @@ function _speicherVollMerken() { try { if (localStorage.getItem(_VOLL_KEY) === n
 function _speicherWarVoll() { try { return localStorage.getItem(_VOLL_KEY) !== null; } catch (e) { return false; } }
 function _w46Ungesendet() { try { return localStorage.getItem(_UNGESENDET_KEY) !== null || localStorage.getItem(_VOLL_KEY) !== null; } catch (e) { return false; } }
 function _w46KopieVorCloud() {
+  if (_speicherWarVoll()) return; // bei vollem Speicher machte die Kopie es nur schlimmer
   try { const j = JSON.stringify({ am: new Date().toISOString(), user: _authUser && _authUser.id, daten: DB }); if (j.length < 1500000) localStorage.setItem(_VOR_CLOUD_KEY, j); } catch (e) {}
 }
 function _snapBasisLaden() {
@@ -6414,9 +6425,9 @@ async function pullTermineZuweisungen() {
       // Kennt das Gerät seinen letzten Stand, steht fest: der Server hat etwas Neues (vom Büro) - unabhängig
       // von der Uhrzeit des Geräts. Ohne Gedächtnis entscheidet die Zeit.
       if (bekannt || !local._syncedAt || remoteTime > local._syncedAt) {
-        Object.assign(local, merged, { _syncedAt: remoteTime });
         // W13 (Daten-Prüfer): Verknüpfung mit dem Plan wie der Server – fehlt sie dort, auch hier weg (Object.assign löscht nichts)
-        for (const k of ["srcSonder", "srcSonderIdx", "srcSonderMin"]) if (!(k in merged)) delete local[k];
+        // W46: nicht nur srcSonder*, sondern jedes Feld, das der Server nicht (mehr) hat
+        _terminUebernehmen(local, merged, remoteTime);
         mem.termine[r.id] = _abglWertVon("termine", local);
         geaendert++;
       }
