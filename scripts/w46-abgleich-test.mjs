@@ -421,6 +421,39 @@ fall("7b Ohne gemeinsamen Stand, nichts ungesendet: Cloud gilt wie bisher (auf d
   if (ids.includes("L5")) f("auf dem anderen Gerät gelöschter Termin L5 ist wieder da: " + ids);
 });
 
+fall("2 Zwei Fenster (App + Browser): ein Termin aus dem einen Fenster geht durch das andere nicht verloren – oder es gibt einen klaren Hinweis", async (f) => {
+  await sauber();
+  await lokalMit([termin("X1"), termin("L1")]);
+  await speichern(); await lauf();
+  const B = await ctx.newPage();
+  B.on("pageerror", (e) => konsole.push("B: " + String(e)));
+  await B.route(/vendor\/supabase-js|fonts\.(googleapis|gstatic)/, (r) => r.abort());
+  await B.goto(basis + "index.html"); await B.waitForTimeout(1200);
+  await B.evaluate(attrappeEinbauen);
+  await B.evaluate(`(${grundzustand.toString()})(${JSON.stringify({ speicher: false, db: false })})`);
+  // Fenster A (das zuerst offene) legt einen Termin an
+  await ruf(() => { DB.lessons.push({ id: "L2", sid: null, date: "2026-11-08", von: "08:00", bis: "09:30", art: "fahrstunde", status: "geplant" }); save(); });
+  await page.waitForTimeout(100);
+  const hinweisA = await ruf(() => { const e = document.getElementById("w46TabHinweis"); return !!(e && e.getBoundingClientRect().height > 0); });
+  // Fenster B (alter Stand im Arbeitsspeicher) ändert etwas anderes und speichert
+  await B.evaluate(() => { DB.lessons.find((l) => l.id === "L1").notiz = "aus B"; save(); });
+  const gespeichert = await ruf(() => JSON.parse(localStorage.getItem(STORE_KEY) || "{}").lessons.map((l) => l.id));
+  if (!gespeichert.includes("L2") && !hinweisA) f("L2 aus Fenster A ist im Gerätespeicher überschrieben, ohne Hinweis in A: " + gespeichert);
+  if (gespeichert.includes("L2") && hinweisA) f("Hinweis in A, obwohl gespeichert");
+  const hinweisB = await B.evaluate(() => { const e = document.getElementById("w46TabHinweis"); return !!(e && e.getBoundingClientRect().height > 0); });
+  if (hinweisB) f("Hinweis im aktiven Fenster B");
+  if (!gespeichert.includes("L1") || !(JSON.parse(await ruf(() => localStorage.getItem(STORE_KEY))).lessons.find((l) => l.id === "L1") || {}).notiz) f("Speichern im aktiven Fenster B klappt nicht");
+  await B.close();
+  // Zurück in A: „Hier weiterarbeiten“ lädt neu und übernimmt
+  if (hinweisA) {
+    await ruf(() => document.querySelector("#w46TabHinweis button").click());
+    await page.waitForTimeout(1500);
+    const ids = await ruf(() => (DB.lessons || []).map((l) => l.id));
+    if (!ids.includes("L1")) f("nach „Hier weiterarbeiten“ fehlt der Stand: " + ids);
+    await page.evaluate(attrappeEinbauen);
+  }
+});
+
 let rot = 0;
 for (const { name, fn } of faelle) {
   const probleme = [];

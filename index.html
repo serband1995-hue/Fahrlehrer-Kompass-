@@ -4608,6 +4608,28 @@ window.addEventListener("storage", (e) => {
 // Eingefrorene oder aus dem Browser-Cache zurückgeholte Tabs bekommen keine storage-Ereignisse.
 window.addEventListener("pageshow", () => { if (_lokalerSpeicherGehoertAnderem()) location.reload(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && _lokalerSpeicherGehoertAnderem()) location.reload(); });
+/* W46 (Fund 2, 06.12.2026): Zwei Fenster derselben App (installierte App + Browser-Tab, zwei Tabs) teilten sich den Gerätespeicher –
+   wer zuletzt speicherte, gewann, und die Brücke des Fensters mit altem Stand konnte beim Büro Termine löschen, die das andere Fenster
+   gerade angelegt hatte (gemeinsames Abgleich-Gedächtnis). Jetzt speichert immer nur EIN Fenster: das zuletzt geöffnete oder sichtbar
+   gewordene. Ein anderes Fenster speichert und gleicht nichts mehr ab; ist es sichtbar, zeigt es einen klaren Hinweis, wird es wieder
+   sichtbar, lädt es neu (dann mit dem aktuellen Stand) und übernimmt. */
+const _TAB_KEY = "kompass-tab-v1";
+const _TAB_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function _tabFremd() { try { const o = localStorage.getItem(_TAB_KEY); return !!o && o !== _TAB_ID; } catch (e) { return false; } }
+function _tabUebernehmen() { try { localStorage.setItem(_TAB_KEY, _TAB_ID); } catch (e) {} const h = document.getElementById("w46TabHinweis"); if (h) h.remove(); }
+function _tabHinweis() {
+  if (!_tabFremd() || document.getElementById("w46TabHinweis") || !document.body) return;
+  const h = document.createElement("div"); h.id = "w46TabHinweis"; h.setAttribute("role", "alert");
+  h.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#92400e;color:#fff;font-size:14px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.25);";
+  h.innerHTML = '<span style="flex:1 1 200px;">Die App ist in einem anderen Fenster offen. <b>Hier wird nichts gespeichert.</b></span><button type="button" style="min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#fff;color:#92400e;font-weight:700;font-size:14px;">Hier weiterarbeiten</button>';
+  h.querySelector("button").addEventListener("click", () => { _tabUebernehmen(); location.reload(); });
+  document.body.appendChild(h);
+}
+try { if (document.visibilityState !== "hidden" || !localStorage.getItem(_TAB_KEY)) _tabUebernehmen(); } catch (e) {}
+window.addEventListener("storage", (e) => { if ((e.key === _TAB_KEY || e.key === null) && _tabFremd() && document.visibilityState === "visible") _tabHinweis(); });
+function _tabWiederDa() { if (document.visibilityState !== "visible") return; if (_tabFremd()) { _tabUebernehmen(); location.reload(); } else _tabUebernehmen(); }
+window.addEventListener("pageshow", _tabWiederDa);
+document.addEventListener("visibilitychange", _tabWiederDa);
 function _supabaseSitzungEntfernen() {
   try {
     const weg = [];
@@ -4966,6 +4988,7 @@ var _pullOk = false;
 var _cloudHatteDaten = false; // hatte der zuletzt gelesene Cloud-Stand Schüler oder Termine?
 var _sitzungHatteDaten = false; // hatte dieses Gerät seit dem Start schon einmal Schüler oder Termine?
 async function pullFromCloud() {
+  if (_tabFremd()) return; // W46 (Fund 2): nur das aktive Fenster gleicht ab
   // In der Fahrschul-Gesamtansicht steht in DB der Bestand aller Fahrlehrer - ein Pull würde ihn
   // mit dem eigenen Snapshot vermischen. Der nächste Timer-Lauf nach dem Verlassen holt es nach.
   if (_fsAgg) return;
@@ -5040,7 +5063,7 @@ function _abglLaden() {
   try { const o = JSON.parse(localStorage.getItem(_ABGL_KEY) || "null"); if (o && o.user === uid) return o; } catch (e) {}
   return { user: uid, schueler: {}, termine: {}, pruefungen: {} };
 }
-function _abglSpeichern(o) { try { localStorage.setItem(_ABGL_KEY, JSON.stringify(o)); } catch (e) {} }
+function _abglSpeichern(o) { if (_tabFremd()) return; try { localStorage.setItem(_ABGL_KEY, JSON.stringify(o)); } catch (e) {} }
 // Stabiler Prüfwert: Reihenfolge der Felder spielt keine Rolle, undefined zählt wie fehlend.
 function _abglWert(x) {
   const s = JSON.stringify(x, (k, v) => (v && typeof v === "object" && !Array.isArray(v)) ? Object.keys(v).sort().reduce((o, kk) => (o[kk] = v[kk], o), {}) : v);
@@ -5303,7 +5326,7 @@ function _w46Melden(tabelle, art, konflikte) {
   if (texte.length) { console.warn("[Kompass] W46: " + texte.length + " Konflikt(e) mit dem Büro (" + tabelle + ")"); toast(texte.length === 1 ? texte[0] : texte.length + " Änderungen trafen auf neuere Änderungen im Büro – es gilt der Stand vom Büro."); }
 }
 // Speichert DB lokal, ohne die Brücken erneut auszulösen (für Merker wie _syncedAt).
-function _lokalAblegen() { if (_fsAgg || _lokalerSpeicherGehoertAnderem()) return; try { const j = JSON.stringify(DB); localStorage.setItem(STORE_KEY, j); if (window.SYNC) SYNC.speicherOk(j.length); } catch (e) { if (window.SYNC) SYNC.speicherVoll(); } }
+function _lokalAblegen() { if (_fsAgg || _lokalerSpeicherGehoertAnderem() || _tabFremd()) return; try { const j = JSON.stringify(DB); localStorage.setItem(STORE_KEY, j); if (window.SYNC) SYNC.speicherOk(j.length); } catch (e) { if (window.SYNC) SYNC.speicherVoll(); } }
 /* W14c: Aktueller Name und aktuelles Telefon dieser Schüler auf dem Server (eine Abfrage je 150). Liefert {id:{name,telefon}}
    (fehlt ein Schüler, gibt es die Zeile nicht oder sie gehört einem anderen) oder null bei einem Lesefehler. */
 async function _schuelerNameTelVomServer(ids) {
@@ -5639,6 +5662,7 @@ const _PUSH_GRUND = {
   "Push übersprungen: Cloud-Stand noch nicht gelesen.": "Wartet auf die Verbindung zur Cloud",
   "Push übersprungen: persönlicher Stand nicht verfügbar.": "Wartet – bitte die App einmal neu öffnen",
   "Push übersprungen: anderer Tab hat das Konto gewechselt.": "In einem anderen Fenster ist ein anderes Konto angemeldet",
+  "Push übersprungen: anderes Fenster ist aktiv.": "Die App ist in einem anderen Fenster offen – dort wird gespeichert",
   "Push übersprungen: leerer Stand, Cloud hat Daten.": "Nicht gesendet: auf dem Handy ist nichts, in der Cloud schon (Schutz vor Datenverlust)",
   "Push verschoben: anderes Gerät hat gespeichert, Zusammenführen nach der Gesamtansicht.": "Wartet, bis du die Fahrschul-Ansicht verlässt",
   "Push: nach 3 Runden noch Konflikt - nächster Versuch beim nächsten Speichern.": "Ein anderes Gerät speichert gerade – wird gleich erneut versucht",
@@ -5673,6 +5697,7 @@ async function _pushToCloudJetzt(gen) {
   const daten = _persoenlicheDaten();
   if (!daten) return _pushNicht("Push übersprungen: persönlicher Stand nicht verfügbar.");
   if (_lokalerSpeicherGehoertAnderem()) return _pushNicht("Push übersprungen: anderer Tab hat das Konto gewechselt.");
+  if (_tabFremd()) return _pushNicht("Push übersprungen: anderes Fenster ist aktiv."); // W46 (Fund 2)
   // Ein leerer Stand überschreibt nie eine Cloud mit Daten (z.B. nach beschädigtem Gerätespeicher).
   const leer = !(daten.students && daten.students.length) && !(daten.lessons && daten.lessons.length);
   if (!leer) _sitzungHatteDaten = true;
@@ -6142,7 +6167,7 @@ function _umschreiberVomBuero(s, art, ohneZeit) {
 // W22: Hat dieser Fahrlehrer ein Büro (Fahrschule)? Dann ist der Umschreiber-Schalter in der App nur Anzeige.
 function _umschreiberImBuero() { return !!(_fsAgg || (_authProfile && _authProfile.fahrschule_id)); }
 async function pullSchuelerZuweisungen() {
-  if (!_authUser || !_authProfile || !_authProfile.fahrschule_id || _fsAgg || _schuelerAbrufLaeuft) return;
+  if (!_authUser || !_authProfile || !_authProfile.fahrschule_id || _fsAgg || _schuelerAbrufLaeuft || _tabFremd()) return; // W46: nur das aktive Fenster
   _schuelerAbrufLaeuft = true;
   try {
     const supa = getSupa();
@@ -6321,7 +6346,7 @@ function _terminMerge(r) {
   return Object.assign({}, p, { id: r.id, sid: r.schueler_id, date: r.datum, von: r.von, bis: r.bis, art: r.art, fahrzeug: r.fahrzeug, status: r.status });
 }
 async function pullTermineZuweisungen() {
-  if (!_authUser || !_authProfile || !_authProfile.fahrschule_id || !DB.lessons || _fsAgg || _termineAbrufLaeuft) return;
+  if (!_authUser || !_authProfile || !_authProfile.fahrschule_id || !DB.lessons || _fsAgg || _termineAbrufLaeuft || _tabFremd()) return;
   _termineAbrufLaeuft = true;
   try {
     const supa = getSupa();
@@ -8691,7 +8716,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.04.1";
+const APP_VERSION = "2026.12.06.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -8767,6 +8792,7 @@ function save(){
   if(_fsAgg){ _fsSyncAggChanges(); return; }
   if((DB.students&&DB.students.length)||(DB.lessons&&DB.lessons.length)) _sitzungHatteDaten=true;
   if(_lokalerSpeicherGehoertAnderem()){ location.reload(); return; } // anderer Tab hat anderes Konto angemeldet
+  if(_tabFremd()){ _tabHinweis(); return; } // W46 (Fund 2): ein anderes Fenster speichert
   // W46: „hier liegt etwas, das noch nicht in der Cloud ist“ – vor dem Stand schreiben (klein, klappt auch bei fast vollem Speicher)
   if(_authUser&&!_ohneEigenenStand()) try{ if(localStorage.getItem(_UNGESENDET_KEY)===null)localStorage.setItem(_UNGESENDET_KEY,"1"); }catch(e){}
   try{const j=JSON.stringify(DB);localStorage.setItem(STORE_KEY,j);if(window.SYNC)SYNC.speicherOk(j.length);}
@@ -9151,7 +9177,7 @@ function _syncSchuelerBridge(warte){
   clearTimeout(_schuelerSyncDebounce); if(window.SYNC)SYNC.offen("schueler");
   _schuelerSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
     // Stand erst beim Auslösen lesen - und nie den Fahrschul-Bestand der Gesamtansicht.
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.students)||_lokalerSpeicherGehoertAnderem()){ if(window.SYNC)SYNC.wartet("schueler","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.students)||_lokalerSpeicherGehoertAnderem()||_tabFremd()){ if(window.SYNC)SYNC.wartet("schueler","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     // Erst nach einem Abruf schreiben: sonst überschriebe ein leeres Gedächtnis Büro-Änderungen.
     if(!_schuelerAbgerufen){ setTimeout(_syncSchuelerBridge,6000); if(window.SYNC)SYNC.wartet("schueler","Wartet auf den ersten Abruf vom Server"); return false; }
     let allesOben=true;
@@ -9191,7 +9217,7 @@ function _syncTermineBridge(warte){
   if(!_authUser||!_pullOk||!_authProfile||!_authProfile.fahrschule_id||!DB.lessons)return;
   clearTimeout(_termineSyncDebounce); if(window.SYNC)SYNC.offen("termine");
   _termineSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.lessons)||_lokalerSpeicherGehoertAnderem()){ if(window.SYNC)SYNC.wartet("termine","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.lessons)||_lokalerSpeicherGehoertAnderem()||_tabFremd()){ if(window.SYNC)SYNC.wartet("termine","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     if(!_termineAbgerufen){ setTimeout(_syncTermineBridge,6000); if(window.SYNC)SYNC.wartet("termine","Wartet auf den ersten Abruf vom Server"); return false; }
     try{ _absagenNachholen(); _stornoAufraeumen(); _theorieOffenNachholen(); }catch(e){}
     try{
@@ -9208,7 +9234,7 @@ function _syncPruefungenBridge(warte){
   if(!_authUser||!_pullOk||!_authProfile||!_authProfile.fahrschule_id||!DB.exams)return;
   clearTimeout(_pruefungenSyncDebounce); if(window.SYNC)SYNC.offen("pruefungen");
   _pruefungenSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.exams)||_lokalerSpeicherGehoertAnderem()){ if(window.SYNC)SYNC.wartet("pruefungen","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.exams)||_lokalerSpeicherGehoertAnderem()||_tabFremd()){ if(window.SYNC)SYNC.wartet("pruefungen","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     try{
       const geschrieben=await _brueckeAbgleichen({ tabelle:"kalender_pruefungen", art:"pruefungen", eintraege:P.exams, zeileVon:_pruefungZeile,
         loeschWert:{geloescht:true}, aktivFilter:q=>q.eq("geloescht",false) });
