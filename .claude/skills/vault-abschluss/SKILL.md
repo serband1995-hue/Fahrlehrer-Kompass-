@@ -24,7 +24,7 @@ Regeln stehen in `CLAUDE.md` des Vaults und `Vorlagen/Notiz-Konventionen.md`. Be
    - Keine Schülerdaten (viele sind minderjährig).
    - Nichts gelöscht, was Serban selbst geschrieben hat.
    - Neue Notizen im Hub und im `Index` verlinkt.
-8. **Pushen:** Auf `main` des Vaults (das ist hier erlaubt): `git add -A && git commit && git push origin main`. Bei Netzwerkfehler bis zu 4 Mal mit 2, 4, 8, 16 Sekunden Wartezeit wiederholen.
+8. **Pushen (Merge-Regel 0a vom 04.11.2026):** Im Vault auf einem eigenen Branch committen, `git push -u origin <branch>`, Pull Request anlegen und selbst nach `main` mergen (über `gh api`). Direkt auf `main` pushen ist seit 07.12.2026 gesperrt (Sperrregel in `.claude/settings.json`). Bei Netzwerkfehler bis zu 4 Mal mit 2, 4, 8, 16 Sekunden Wartezeit wiederholen.
 
 ## Bericht an Serban
 Deutsch, einfach, höchstens 5 Sätze: welche Notizen geändert wurden und was als Nächstes offen ist. Kein Fachwort.
