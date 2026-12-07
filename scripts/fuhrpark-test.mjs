@@ -13,7 +13,9 @@ const { bauDaten } = require("../buero-vorfuehrung.js");
 const { chromium } = require("playwright");
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
-const HEUTE = new Date().toISOString().slice(0, 10);
+// Datum „heute“ wie die App: deutsche Ortszeit (nicht UTC – sonst zwischen 0 und 1/2 Uhr ein Tag zu früh, HS12 07.12.2026)
+const berlinISO = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const HEUTE = berlinISO();
 const server = createServer(async (req, res) => {
   try {
     const pfad = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
@@ -39,7 +41,7 @@ const gleich = (ist, soll, text) => pruefe(JSON.stringify(ist) === JSON.stringif
 async function oeffne({ nutzer = "ad-1", breite = 1366, hoehe = 900, hash = "", vorbereiten }) {
   const daten = bauDaten(HEUTE);
   const session = { user: { id: nutzer, email: nutzer + "@example.org" } };
-  const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe } });
+  const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe }, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage();
   const konsole = [];
   page.on("console", (m) => { if (m.type() === "error" && !/\/logos\/[^/]+\.png/.test((m.location() || {}).url || "")) konsole.push(m.text()); });
@@ -208,7 +210,7 @@ const speichern = async (page) => {
 
 
 /* ================= Phase 1: Büro › Autos ================= */
-const heuteISO = () => new Date().toISOString().slice(0, 10);
+const heuteISO = () => berlinISO();
 const plusMonate = (iso, n) => { const d = new Date(iso + "T00:00:00Z"), t = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(t, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return d.toISOString().slice(0, 10); };
 const fake = (page, tab) => page.evaluate((t) => JSON.parse(JSON.stringify(window.__FAKE.tabellen[t] || [])), tab);
 const zeilen = (page) => page.evaluate(() => [...document.querySelectorAll("#fpTabelle tbody tr")].map((tr) => ({ id: (tr.querySelector("[data-fp-auto]") || {}).dataset ? tr.querySelector("[data-fp-auto]").dataset.fpAuto : null, stufe: tr.className, text: tr.textContent.replace(/\s+/g, " ").trim() })));
@@ -463,7 +465,7 @@ const AUTOS_BUERO = function () { F.tabellen.fahrschule_fahrzeuge.forEach((f) =>
 // B16 Breiten, hell und dunkel: nichts läuft seitlich über, Tippflächen mindestens 44 px
 for (const [b, h, schema] of [[1366, 900, "light"], [1366, 900, "dark"], [900, 700, "light"], [412, 900, "light"], [360, 740, "dark"], [740, 360, "light"]]) {
   const daten = bauDaten(HEUTE);
-  const ctx = await browser.newContext({ viewport: { width: b, height: h }, colorScheme: schema });
+  const ctx = await browser.newContext({ viewport: { width: b, height: h }, colorScheme: schema, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage(); const konsole = [];
   page.on("pageerror", (e) => konsole.push(String(e)));
   await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake_ }));
