@@ -116,6 +116,7 @@ async function starteApp(prof, tabellen, { breite = 360, hoehe = 780, dunkel = f
     _authUser = user;
     window.__abs = [];
     window._notifyOnlineBookingChange = (id, typ) => { window.__abs.push([id, typ]); };
+    window._onlineBuchungMelden = async (id, typ) => { window.__abs.push([id, typ]); return true; }; // W45: Absagen laufen über diesen Weg (mit Ergebnis)
     await afterLogin(user);
   }, { prof, FS, tabellen });
   await warte(page, 1000);
@@ -130,7 +131,7 @@ const ausbildungJS = () => { ensureAusbildungsplaene(); const c = DB.ausbildungs
 const tagJS = (n) => { const d = new Date(Date.now() + n * 864e5); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 
 // ================= App =================
-const A = await starteApp({ rolle: "fahrlehrer" }, {});
+const A = await starteApp({ rolle: "fahrlehrer" }, { public_bookings: [{ id: "ob-b", merged_lesson_id: "ma-b", status: "bestaetigt", schueler_email: "max@test.invalid" }] }); // W45: E-Mail-Hinweis kommt aus public_bookings
 const p = A.page;
 await p.evaluate(({ ausb, m }) => {
   const a = eval("(" + ausb + ")")(); window.__tag = eval("(" + m + ")");

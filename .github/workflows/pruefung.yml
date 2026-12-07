@@ -44,6 +44,10 @@ jobs:
         run: node scripts/meldung-test.mjs
       - name: Cache-Test (nur eigene Caches löschen)
         run: node scripts/cache-test.mjs
+      - name: "W45: Absage-Mail geht nicht still verloren (App und Büro, Merker erst nach Erfolg weg)"
+        run: node scripts/w45-absage-test.mjs
+      - name: "W45: admin-create-account (neutrale Fehler, Passwort nur gleiche Fahrschule, höchstens 3 Einladungen/Tag)"
+        run: node --experimental-strip-types scripts/w45-rechte-fn-test.mjs
       - name: Zugang-Regeln (bearbeiten/löschen, Rechte)
         run: node scripts/zugang-regeln-test.mjs
       - name: Startseite je Rolle (Weiterleitung ohne Schleife)
@@ -58,6 +62,9 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/belege-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w19-probe-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/punkte-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45-fuhrpark-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45-rechte-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w19-3-probe-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/kunden-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w31-sql-test.mjs
@@ -209,6 +216,7 @@ jobs:
           NODE_PATH=$(npm root -g) node scripts/w34-app-test.mjs
           NODE_PATH=$(npm root -g) node scripts/w34-buero-test.mjs
           NODE_PATH=$(npm root -g) node scripts/w34-buchung-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/w45-buchung-test.mjs
       - name: "W18 Live-Probe als Trockenlauf in PGlite (Rücknahme, Trennung, Migration Rolle im WITH CHECK)"
         run: |
           npm i --silent --no-save --prefix /tmp/w18-pg @electric-sql/pglite@0.2.17

@@ -1,7 +1,7 @@
 // Fahrlehrer-Kompass: echte Zugriffe (Datenbank, Vault, Netz) für die Akademie-Brücke (W31). Nur lesend.
 // Die Regeln selbst stehen in akademie-bruecke.ts und werden dort mit Mocks getestet.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { akademieRufer, berlinHeute, type Deps } from "./akademie-bruecke.ts";
+import { akademieRufer, berlinHeute, nummerKern, nummernGleich, type Deps } from "./akademie-bruecke.ts";
 
 export const AKADEMIE_BASIS = "https://fxgljvhpikjcejhghgbp.supabase.co";
 
@@ -30,6 +30,14 @@ export function echteDeps(): Deps {
       const { data, error } = await supa.from("schueler")
         .select("id, name, telefon, fahrschule_id, fahrlehrer_id, status").eq("id", id).maybeSingle();
       return { data: data as any, error: !!error };
+    },
+    // W45: alter Weg nur mit Telefon – Schüler der eigenen Fahrschule mit dieser Nummer (Vergleich ohne Leerzeichen/Striche)
+    schuelerMitTelefon: async (fahrschuleId, telefon) => {
+      const kern = nummerKern(telefon);
+      if (kern.length < 4) return { data: [], error: false };
+      const { data, error } = await supa.from("schueler")
+        .select("id, name, telefon, fahrschule_id, fahrlehrer_id, status").eq("fahrschule_id", fahrschuleId).not("telefon", "is", null).limit(5000);
+      return { data: error ? null : ((data || []) as any[]).filter((s) => nummernGleich(s.telefon, telefon)), error: !!error };
     },
     akademie: akademieRufer(AKADEMIE_BASIS, geheimnis),
     heute: () => berlinHeute(),

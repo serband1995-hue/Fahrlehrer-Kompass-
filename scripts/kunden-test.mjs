@@ -227,7 +227,7 @@ try {
     await page.evaluate(() => { routeDetail("s1"); }); await page.waitForTimeout(200);
     await page.evaluate(() => { document.querySelector("#anschriftBearb").click(); __fehler = { code: "PGRST204", message: "Could not find the 'strasse' column of 'schueler' in the schema cache" }; _adrHinweisGezeigt = false; }); await page.waitForTimeout(250);
     await page.fill("#adrSStrasse", "Fehlerweg 1"); await page.click("#adrSpeichern"); await page.waitForTimeout(500);
-    await pruefe("3.8", "Spalte fehlt auf dem Server: Merker bleibt, Hinweis „Datenbank noch nicht bereit“, kein Absturz", () => page.evaluate(() => { const m = DB.students.find((x) => x.id === "s1")._adresseOffen; return [!m && "Merker weg", m && m.strasse !== "Fehlerweg 1" && "Merker falsch", !/Datenbank noch nicht bereit/.test(document.querySelector("#toast").textContent) && "kein Hinweis"].filter(Boolean); }));
+    await pruefe("3.8", "Spalte fehlt auf dem Server: Merker bleibt, Hinweis „Datenbank noch nicht bereit“, kein Absturz", () => page.evaluate(() => { const m = DB.students.find((x) => x.id === "s1")._adresseOffen; return [!m && "Merker weg", m && m.strasse !== "Fehlerweg 1" && "Merker falsch", !/Datenbank noch nicht bereit/.test((document.querySelector("#toast").textContent + " " + ((document.querySelector("#toastNeben") || {}).textContent || ""))) && "kein Hinweis"].filter(Boolean); }));
     await page.evaluate(() => { __fehler = null; });
     srvNachSpeichern = await page.evaluate(() => JSON.parse(JSON.stringify(__srv)));
     srvNachSpeichern.s1.strasse = "Musterweg 2"; // Stand, wie der Server ihn nach 3.5 hat (3.8 schrieb nichts)

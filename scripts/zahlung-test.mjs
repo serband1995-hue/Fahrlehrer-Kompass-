@@ -517,7 +517,7 @@ const lesson = (id, sid, date, von, bis) => ({ id, date, von, bis, art: "fahrstu
       { id: "L-a", date: "2026-11-24", von: "11:00", bis: "12:30", art: "fahrstunde", sid: "s-a", name: "", status: "geplant", note: "", fc: null },
       { id: "L-bh", date: "2026-11-23", von: "11:00", bis: "12:30", art: "fahrstunde", sid: "s-b", name: "", status: "geplant", note: "", fc: null }]; DB.workCfg.fahrzeuge = []; save(); } });
   const anzahl = (sid) => page.evaluate((i) => DB.lessons.filter((l) => l.sid === i).length, sid);
-  const toastApp = () => page.evaluate(() => document.getElementById("toast").textContent);
+  const toastApp = () => page.evaluate(() => document.getElementById("toast").textContent + " | " + ((document.getElementById("toastNeben") || {}).textContent || "")); // W45: zweites Feld während eines Rückgängig
   await pruefe("Z6a", "App: Anmeldeweg übernimmt die Sperre aus der Datenbank (Berta ja, Anna nein, Clara = überfällig ja)", () =>
     page.evaluate(() => { const r = { a: _zahlungGesperrt("s-a"), b: _zahlungGesperrt("s-b"), c: _zahlungGesperrt("s-c") }; return r.a === false && r.b === true && r.c === true ? null : JSON.stringify(r); }));
   // Neuer Termin für Berta
@@ -638,7 +638,7 @@ const lesson = (id, sid, date, von, bis) => ({ id, date, von, bis, art: "fahrstu
     { id: "L-t2", date: "2026-11-30", von: "10:00", bis: "11:30", art: "fahrstunde", sid: "s-b", name: "", status: "geplant", note: "", fc: null }); save(); });
   const tausch = async (lid, ziel) => {
     await page.evaluate((i) => { try { closeSheet(); } catch (e) {} nsQuickAction("other", i, "fahrstunde", () => {}); }, lid); await warte(page, 300);
-    await page.evaluate(() => { document.getElementById("toast").textContent = ""; });
+    await page.evaluate(() => { document.getElementById("toast").textContent = ""; const n = document.getElementById("toastNeben"); if (n) n.textContent = ""; });
     await page.click(`#nsoList [data-sid="${ziel}"]`); await warte(page, 400);
   };
   await tausch("L-t1", "s-b");

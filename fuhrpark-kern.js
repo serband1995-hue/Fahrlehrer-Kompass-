@@ -104,8 +104,28 @@
   }
   function naechsteFrist(fristen, autoId) { return offeneFristen(fristen, autoId)[0] || null; }
   function intervallText(f) { const n = f && f.intervall_monate; return !n ? "einmalig" : n === 12 ? "jedes Jahr" : n % 12 === 0 ? "alle " + n / 12 + " Jahre" : n === 1 ? "jeden Monat" : "alle " + n + " Monate"; }
-  // Wann wäre die nächste fällig, wenn heute (oder am) erledigt wird? (dieselbe Regel wie die Datenbank: ab dem Erledigt-Datum)
-  function folgeDatum(f, erledigtAm) { return f && f.intervall_monate ? plusMonate(erledigtAm, f.intervall_monate) : ""; }
+  // Wann wäre die nächste fällig, wenn am „erledigtAm“ erledigt wird? DIESELBE Regel wie die Datenbank (fahrzeug_fristen_folge,
+  // Migration 20261211_w45_02), W45 Punkt 8:
+  //   * früh erledigt  → ab dem Fälligkeitsdatum (der Abstand wandert nicht nach vorn, man verliert keine Zeit)
+  //   * spät erledigt  → ab dem Erledigt-Datum (sonst wäre die nächste schon wieder fast fällig)
+  //   * HU (mit AU)    → immer ab dem Prüfdatum = Erledigt-Datum, wie gesetzlich (die neue Plakette zählt ab dem Prüfmonat)
+  function folgeBasis(f, erledigtAm) {
+    const e = text(erledigtAm).slice(0, 10), d = text(f && f.faellig_am).slice(0, 10);
+    if (!f || f.art === "hu" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return e;
+    return d > e ? d : e;
+  }
+  function folgeDatum(f, erledigtAm) { return f && f.intervall_monate ? plusMonate(folgeBasis(f, erledigtAm), f.intervall_monate) : ""; }
+  // Die Folge-Frist, die der Server beim Erledigen von selbst anlegt und noch niemand angefasst hat (nimmt „wieder offen“ zurück)
+  function istUnberuehrteFolge(n, f) { return !!n && !!f && n.vorgaenger_id === f.id && !n.geloescht_am && !n.erledigt_am && n.erstellt_von_name === "von selbst (Folge-Frist)" && text(n.aktualisiert_am) === text(n.erstellt_am); }
+  // „Wieder offen“ darf keine zweite offene Frist gleicher Art am selben Auto erzeugen (W45 Punkt 7c; die Datenbank prüft dasselbe).
+  // Gegenspieler: eine offene Folge-Frist dieser Frist, die schon jemand geändert hat, oder (außer bei „eigene“) jede andere offene Frist
+  // derselben Art am Auto. Die unberührte Folge-Frist zählt nicht: sie wird beim Öffnen zurückgenommen. Ergebnis: die Frist oder null.
+  function wiederOffenKonflikt(f, fristen) {
+    if (!f || !f.erledigt_am) return null;
+    return (fristen || []).filter((n) => n && n.id !== f.id && n.fahrzeug_id === f.fahrzeug_id && istOffen(n)
+      && (n.vorgaenger_id === f.id || (f.art !== "eigene" && n.art === f.art)) && !istUnberuehrteFolge(n, f))
+      .sort((a, b) => text(a.faellig_am).localeCompare(text(b.faellig_am)))[0] || null;
+  }
 
   /* ---------- Einträge ---------- */
   function sichtbar(e) { return !!e && !e.geloescht_am; }
@@ -116,6 +136,27 @@
   function maengel(eintraege, autoId) { return verlauf(eintraege, autoId, "mangel"); }
   function offeneMaengel(eintraege, autoId) { return maengel(eintraege, autoId).filter((e) => e.mangel_status !== "erledigt"); }
   function eintragTitel(e) { return e.art === "km" ? kmText(e.km) : text(e.text); }
+  // Km-Stand plausibel? (W45 Punkt 7d; die Datenbank prüft dasselbe in fahrzeug_eintraege_stempel, Migration 20261211_w45_02)
+  // Verglichen wird mit den Nachbarn im Verlauf: dem letzten Km-Stand am oder vor dem Datum und dem ersten danach.
+  //   kleiner  – weniger als der letzte Stand
+  //   groesser – mehr als ein späterer Stand (Eintrag nachgetragen)
+  //   sprung   – mehr als KM_SPRUNG km über dem letzten Stand
+  // Fahrlehrer: alle drei werden abgewiesen. Büro und Leitung: einmal nachfragen (Tacho getauscht, lange nichts eingetragen).
+  const KM_SPRUNG = 5000;
+  function kmPruefen(eintraege, autoId, km, datum, ohneId) {
+    const leer = { art: "", text: "", vorher: null, nachher: null };
+    if (km == null || isNaN(Number(km))) return leer;
+    const d = text(datum).slice(0, 10);
+    const mit = (eintraege || []).filter((e) => sichtbar(e) && e.fahrzeug_id === autoId && e.km != null && (!ohneId || e.id !== ohneId))
+      .sort((a, b) => text(a.datum).localeCompare(text(b.datum)) || text(a.erstellt_am).localeCompare(text(b.erstellt_am)));
+    const vorher = mit.filter((e) => text(e.datum) <= d).pop() || null, nachher = mit.find((e) => text(e.datum) > d) || null;
+    const bei = (e) => kmText(e.km) + " am " + datumDE(e.datum);
+    const r = Object.assign({}, leer, { vorher, nachher });
+    if (vorher && km < vorher.km) return Object.assign(r, { art: "kleiner", text: "Das ist weniger als der letzte Stand (" + bei(vorher) + ")." });
+    if (nachher && km > nachher.km) return Object.assign(r, { art: "groesser", text: "Das ist mehr als ein späterer Stand (" + bei(nachher) + ")." });
+    if (vorher && km - vorher.km > KM_SPRUNG) return Object.assign(r, { art: "sprung", text: "Das sind mehr als " + zahlDE(KM_SPRUNG) + " km mehr als der letzte Stand (" + bei(vorher) + ")." });
+    return r;
+  }
 
   /* ---------- Ampel je Auto ---------- */
   // rot = Frist überfällig oder Auto ausgefallen · gelb = Frist bald fällig, offener Mangel oder Werkstatt · grau = verkauft
@@ -197,11 +238,11 @@
   function darfEintragAendern(e, wer) { return !!wer && (wer.alles || (!!e.verfasser && e.verfasser === wer.id)); }
   function fristArtenFuer(wer) { return Object.keys(FRIST_ARTEN).filter((k) => !FRIST_ARTEN[k].nurBuero || (wer && wer.alles)); }
 
-  const api = { FRIST_ARTEN, EINTRAG_ARTEN, STATUS, MANGEL_STATUS, GETRIEBE, BALD_TAGE,
+  const api = { FRIST_ARTEN, EINTRAG_ARTEN, STATUS, MANGEL_STATUS, GETRIEBE, BALD_TAGE, KM_SPRUNG,
     norm, tageBis, datumDE, plusMonate, zahlDE, kmText, geldText, zahlAus, dauerText,
     autoName, getriebe, getriebeName, status, faehrt,
-    fristName, fristKurz, fristStand, istOffen, offeneFristen, erledigteFristen, naechsteFrist, intervallText, folgeDatum,
-    verlauf, maengel, offeneMaengel, eintragTitel,
+    fristName, fristKurz, fristStand, istOffen, offeneFristen, erledigteFristen, naechsteFrist, intervallText, folgeBasis, folgeDatum, istUnberuehrteFolge, wiederOffenKonflikt,
+    verlauf, maengel, offeneMaengel, eintragTitel, kmPruefen,
     ampel, zusammenfassung, faelligZahl, sortiert, suche, filtern, filterAnzahl,
     darfMit, darfFristErledigen, darfFristAendern, darfEintragAendern, fristArtenFuer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
