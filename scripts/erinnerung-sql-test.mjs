@@ -235,6 +235,23 @@ gleich("vorlagen.js der Erinnerung = kompass-vorlagen.js", readFileSync(join(ROO
 let wirft = false; try { MAIL.betreff({ vorlage_art: "pruefung" }); } catch (e) { wirft = true; }
 gleich("Mail: fremde Vorlage-Art wird abgelehnt", true, wirft);
 
+// ---------- 4b. W45c_03: Umschreiber nur über ausbildungsart (Fund 24) ----------
+{
+  const M3 = sql("migrations/20261212_w45c_03_umschreiber.sql"), RK3 = sql("rueckweg/20261212_w45c_03_rueckweg.sql");
+  const w = KR.addMonthsISO(tag(5), -6);
+  await db.query(`insert into public.schueler (id, fahrschule_id, name, email, ausbildung, ausbildungsart, auslands_fs, wohnsitz_de_seit) values
+    ('w45c-echo', $1, 'Echo Muster', 'echo@example.org', '{"umschreiber": true}', 'ersterwerb', $2::jsonb, $3),
+    ('w45c-buero', $1, 'Buero Muster', 'buero@example.org', '{}', 'umschreibung', $2::jsonb, $3)`, [FS, JSON.stringify([TR]), w]);
+  gleich("W45c vorher: App-Echo allein löst die Umschreiber-Erinnerung aus (alter Stand)", "erinnerung_umschreiber", (await vorbereiten("w45c-echo", "umschreiber")).vorlage_art);
+  await db.exec(M3); await db.exec(M3);
+  gleich("W45c_03: nur App-Echo (ausbildungsart ersterwerb) → keine Frist", { fehler: "keine_frist" }, kurz(await vorbereiten("w45c-echo", "umschreiber")));
+  gleich("W45c_03: Büro-Spalte umschreibung → Erinnerung wie bisher", "erinnerung_umschreiber", (await vorbereiten("w45c-buero", "umschreiber")).vorlage_art);
+  gleich("W45c_03: Server = Büro/App (KR.umschreibInfo mit Spalte)", KR.umschreibInfo({ ausbildungsart: "ersterwerb", ausbildung: { umschreiber: true }, auslands_fs: [TR], wohnsitz_de_seit: w }, heute).stufe, "kein");
+  await db.exec(RK3);
+  gleich("W45c_03 Rückweg: alter Stand wieder", "erinnerung_umschreiber", (await vorbereiten("w45c-echo", "umschreiber")).vorlage_art);
+  await db.exec("delete from public.erinnerungs_mails; delete from public.schueler where id like 'w45c-%'");
+}
+
 // ---------- 5. Rückweg und wieder einspielen ----------
 // Prüf-Team Daten: Rückweg w15_03 vor dem Rückweg w15_04 bricht ab (sonst wäre das Limit nicht mehr gemeinsam)
 const RUECK3 = sql("rueckweg/20261128_w15_03_rueckweg.sql");

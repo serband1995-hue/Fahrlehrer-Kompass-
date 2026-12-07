@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.07.3", datum: "2026-12-07", kurz: "Strecken schützen jetzt die Abholadresse.",
+    punkte: ["Gespeicherte Strecken beginnen und enden immer mindestens 150 m vom Abholort entfernt.",
+             "Bei Notizen an Strecken steht ein Hinweis: bitte keine Namen oder Adressen.",
+             "Gibst du einen Schüler weiter, gehen auch seine geplanten Prüfungen mit.",
+             "Lkw-Prüfungen zeigen im Büro dieselbe Endzeit wie im Kalender.",
+             "Die Reaktivierung bleibt auf dem Tag des Vertrags und rutscht nicht mehr nach vorn."] },
   { version: "2026.12.07.2", datum: "2026-12-07", kurz: "Geld und Stunden werden jetzt genauer gerechnet.",
     punkte: ["Der Bonus fällt nicht mehr wegen kleiner Rundungsreste weg.",
              "„1.200“ wird als 1200 € gelesen.",

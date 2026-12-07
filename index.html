@@ -8758,7 +8758,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.07.2";
+const APP_VERSION="2026.12.07.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -12782,6 +12782,11 @@ async function saveAkademieVermittlungCfg(){
   };
   if(falsch){toast("Bitte nur Zahlen eintragen, z. B. 49,90");try{falsch.focus();}catch(e){}return;}
   const supa=getSupa();
+  // W45c: nur diesen Schlüssel schreiben (Datenbank fügt ihn in einem Schritt ein, wie im Büro). Ohne die Funktion (alte Datenbank): wie bisher.
+  const rpc=await Promise.resolve(supa.rpc?supa.rpc("fahrschule_konfig_setzen",{p_fahrschule:_authProfile.fahrschule_id,p_werte:{akademieVermittlung:neu}}):{error:{code:"PGRST202"}}).catch(e=>({error:e}));
+  const rpcFehlt=e=>!!e&&(["PGRST202","42883"].includes(e.code)||e.status===404||/could not find the function|does not exist|schema cache/i.test(String(e.message||"")));
+  if(!rpc.error){ if(rpc.data&&typeof rpc.data==="object"){toast("Gespeichert ✓");return;} toast("Fehler: keine Berechtigung – nichts gespeichert");return; }
+  if(!rpcFehlt(rpc.error)){toast("Fehler: "+(rpc.error.message||"nicht gespeichert"));return;}
   const{data:cur,error:curErr}=await supa.from("fahrschulen").select("konfiguration").eq("id",_authProfile.fahrschule_id).single();
   if(curErr||!cur){toast("Fehler: Einstellungen konnten nicht geladen werden – nichts gespeichert");return;} // sonst würde die ganze Konfiguration überschrieben
   const konfiguration=Object.assign({},(cur&&cur.konfiguration)||{},{akademieVermittlung:neu});
@@ -15828,7 +15833,7 @@ function _ptZeit(tag,fenster,anzahl,datum,von,klasse){ return PT.zeitraum?PT.zei
 // Zeile aus pruefungstermine → Eintrag für _ptKfFrage (an neuer Stelle: tag+fenster oder datum+von)
 function _ptKfAus(row,tag,fenster,datum,von){ const anzahl=Number(row.fenster_anzahl)||PT.fensterAnzahlFuer(row.klasse);
   return Object.assign({id:row.id,kt:row.kalender_termin_id||null,sid:row.schueler_id,fahrlehrer:row.fahrlehrer_id||null},_ptZeit(tag,fenster,anzahl,datum,von,row.klasse)); }
-function _ptZeitText(row){ const tag=row.pruefungstag_id?_pt.tage.find(t=>t.id===row.pruefungstag_id):null; return tag&&row.fenster!=null?`${PT.fensterVon(tag,row.fenster)}–${PT.fensterBis(tag,row.fenster,row.fenster_anzahl||1)}`:(PT.hm(row.von)||""); }
+function _ptZeitText(row){ const tag=row.pruefungstag_id?_pt.tage.find(t=>t.id===row.pruefungstag_id):null; return tag&&row.fenster!=null?(PT.pruefungZeitText?PT.pruefungZeitText(tag,row):`${PT.fensterVon(tag,row.fenster)}–${PT.fensterBis(tag,row.fenster,row.fenster_anzahl||1)}`):(PT.hm(row.von)||""); }
 
 // Lkw (zwei Fenster) nur dorthin tauschen, wo am Platz des anderen genug frei ist
 function _ptTauschPasst(aId,b){ const a=_pt.eigene.find(r=>r.id===aId); if(!a||!b)return false; const ta=_pt.tage.find(t=>t.id===a.pruefungstag_id), tb=_pt.tage.find(t=>t.id===b.pruefungstag_id); if(!ta||!tb)return false;

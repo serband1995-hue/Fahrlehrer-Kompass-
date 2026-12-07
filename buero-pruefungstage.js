@@ -14,12 +14,14 @@ function ptWochentag(iso) { return KR.parseISO(iso).toLocaleDateString("de-DE", 
 function ptTagTitel(tag) { return `${ptWochentag(tag.datum)}, ${datumDE(tag.datum)}`; }
 function ptTagTermine(tag) { return S.pruefungstermine.filter((p) => p.pruefungstag_id === tag.id && p.status !== "abgesagt"); }
 function ptTag(id) { return (S.pruefungstage || []).find((t) => t.id === id); }
-// Uhrzeit einer Prüfung: im Fenster „08:00–08:55“ (Lkw: zwei Fenster), sonst die freie Uhrzeit
+// Uhrzeit einer Prüfung: im Fenster „08:00–08:55“, sonst die freie Uhrzeit.
+// W45c: Lkw endet wie im Kalender nach 85 Minuten (vorher hier 2 × 55 = 110, im Kalender 85).
 function ptZeitText(p) {
   const von = PT.hm(p.von);
   if (!von) return "–";
   if (!p.pruefungstag_id) return von;
-  return von + "–" + PT.min2hm(PT.hm2min(von) + (Number(p.fenster_anzahl) || 1) * PT.FENSTER_MIN);
+  const lang = Number(p.fenster_anzahl) === 2 || PT.istLkwKlasse(p.klasse) ? 85 : PT.FENSTER_MIN;
+  return von + "–" + PT.min2hm(Math.min(PT.hm2min(von) + lang, 23 * 60 + 59));
 }
 function ptStatusKlasse(p) { return " pt-st-" + PT.statusInfo(p.status).farbe; }
 

@@ -57,6 +57,13 @@
   SK.NAME_MAX = 80;
   SK.PUNKTE_MAX = 5000;
   SK.MARKIERUNGEN_MAX = 200;
+  // W45c: Anfang und Ende werden immer mindestens so weit gekürzt (Schutz der Abholadresse, sonst sehen alle Fahrlehrer der
+  // Fahrschule den genauen Startpunkt und der Maps-Link führt hin). Die Datenbank kürzt dasselbe nach (fs_strecken_schutz).
+  SK.KUERZEN_MIN = 150;
+  SK.REST_MIN_M = 50;              // so viel Strecke muss nach dem Kürzen übrig bleiben
+  SK.kuerzWert = function (m) { const n = Number(m); return Math.max(SK.KUERZEN_MIN, isFinite(n) ? Math.round(n) : 0); };
+  // Reicht die Länge für das Mindest-Kürzen? (Gesamtlänge in Metern, gewählte Kürzung vorn/hinten)
+  SK.langGenug = function (punkte, vonM, bisM) { return SK.laenge(punkte || []) - SK.kuerzWert(vonM) - SK.kuerzWert(bisM) >= SK.REST_MIN_M; };
   SK.GENAU_MAX_M = 25;             // ungenauere Punkte verwerfen
   SK.ABSTAND_MIN_M = 5;            // Punkte näher als 5 m am letzten nicht speichern
   SK.TEMPO_MAX_MS = 70;            // > 250 km/h zwischen zwei Punkten = Sprung, verwerfen
@@ -145,10 +152,12 @@
     return { punkte: p, markierungen: mk, weg: (markierungen || []).length - mk.length };
   };
 
-  /* Fertig machen zum Speichern: kürzen, Markierungs-Meter berechnen, Linie vereinfachen (Markierungs-Stellen bleiben), runden. */
+  /* Fertig machen zum Speichern: kürzen (mindestens SK.KUERZEN_MIN an jedem Ende), Markierungs-Meter berechnen, Linie
+     vereinfachen (Markierungs-Stellen bleiben), runden. Antwort enthält vonM/bisM = tatsächlich gekürzte Meter. */
   SK.zumSpeichern = function (rohPunkte, rohMarkierungen, opts) {
     const o = opts || {};
-    const k = SK.kuerzen(rohPunkte, rohMarkierungen, o.vonM, o.bisM);
+    const vonM = o.ohneKuerzen ? 0 : SK.kuerzWert(o.vonM), bisM = o.ohneKuerzen ? 0 : SK.kuerzWert(o.bisM);
+    const k = SK.kuerzen(rohPunkte, rohMarkierungen, vonM, bisM);
     const behalten = k.markierungen.map((m) => SK.naechsterIndex(k.punkte, [m.lat, m.lon]));
     let linie = SK.vereinfachen(k.punkte, o.toleranz == null ? 4 : o.toleranz, behalten);
     // Sehr lange Aufnahmen: Toleranz verdoppeln, bis die Grenze passt
@@ -161,7 +170,7 @@
       if (m.typ === "baustelle" && /^\d{4}-\d{2}-\d{2}$/.test(m.bis || "")) r.bis = m.bis;
       return r;
     }).sort((a, b) => a.m - b.m);
-    return { punkte: linie, markierungen, laenge_m: Math.round(SK.laenge(linie)), weg: k.weg };
+    return { punkte: linie, markierungen, laenge_m: Math.round(SK.laenge(linie)), weg: k.weg, vonM, bisM };
   };
 
   /* Prüfung vor dem Speichern (gleiche Grenzen wie die Datenbank). Antwort: null = ok, sonst Text für den Bildschirm */

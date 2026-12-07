@@ -415,7 +415,17 @@ try {
       await page.evaluate(() => { window.__FAKE.fehler = {}; });
       return ok2 ? null : "gespeichert oder keine Zeile";
     })());
-    await page.fill("input[name=ue]", "50"); // zurück auf den gespeicherten Wert: kein Entwurf mehr
+    pruefe("EG3", "W45c: Speichern schickt nur den geänderten Schlüssel (fahrschule_konfig_setzen)", await page.evaluate(() => {
+      const l = window.__FAKE.log.filter((x) => x.rpc === "fahrschule_konfig_setzen"); const a = l.length && l[l.length - 1].args;
+      return !!a && JSON.stringify(Object.keys(a.p_werte)) === '["ueProWoche"]' && a.p_fahrschule === "fs-test-1"; }) ? null : "nicht über die Funktion");
+    pruefe("EG4", "W45c: ohne die neue Funktion (alte Datenbank) wie bisher frisch holen und schreiben", await (async () => {
+      await page.evaluate(() => { window.__FAKE.konfigRpcFehlt = true; window.__FAKE.tabellen.fahrschulen.find((f) => f.id === "fs-test-1").konfiguration.vomAnderenPc2 = 8; });
+      await page.fill("input[name=ue]", "52"); await page.click("#esFahrschuleForm button[type=submit]"); await warte(page, 500);
+      const k2 = await konfig(page);
+      await page.evaluate(() => { window.__FAKE.konfigRpcFehlt = false; });
+      return k2.ueProWoche === 52 && k2.vomAnderenPc2 === 8 && k2.vomAnderenPc === 7 ? null : JSON.stringify(k2);
+    })());
+    await page.fill("input[name=ue]", "52"); // zurück auf den gespeicherten Wert: kein Entwurf mehr
     await setzeHash(page, "#einstellungen?thema=preise");
     pruefe("EI1", "Preise & Pakete nennt „Eine abweichende Zahlung (z. B. Sonderangebot) …“ (auch ohne Schreibrecht)", /Eine abweichende Zahlung \(z\. B\. Sonderangebot\) trägst du direkt beim Eintragen der Zahlung ein\./.test(await page.locator("#esBox").innerText()) ? null : "fehlt");
     const d = await page.evaluate(() => { const fuss = document.querySelector("#esPreiseForm .es-fuss"), kn = fuss.querySelector("button"), f = document.querySelector("#esPreiseForm").getBoundingClientRect(); return { knoepfe: document.querySelectorAll("#esBox .es-knopf").length, links: document.querySelectorAll("#esBox a.es-link").length, speichern: document.querySelectorAll("#esBox button.haupt").length, rechts: Math.abs(kn.getBoundingClientRect().right - f.right) < 2 }; });

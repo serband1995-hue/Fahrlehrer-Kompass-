@@ -236,6 +236,17 @@ gleich("fcErhalten 80 Min ohne Vermerk", 1, KR.fcErhalten({ art: "fahrstunde", v
 gleich("fcErhalten 80 Min v1", 0, KR.fcErhalten({ art: "fahrstunde", von: "10:00", bis: "11:20", status: "geplant", fc: "v1" }));
 gleich("fcVomBuero 80 Min, Büro wählt 2", 1, KR.fcVomBuero({ art: "fahrstunde", von: "10:00", bis: "11:20", status: "geplant", bueroFcAnzahl: 2 }));
 gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.einheitenGeld(80));
+// W45c Punkt 26: Reaktivierung nach Zahlung vom Vertragstag aus (kein Wandern 31.08. → 28.02. → 28.08.)
+{
+  const R6 = { monate: 6, frei: [] };
+  gleich("W45c 31.08. + 6 = 28.02.", "2027-02-28", KR.reaktFaellig({ reakt_status: "pruefen", vertrag_am: "2026-08-31" }, R6));
+  gleich("W45c nach Zahlung: 31.08. (nicht 28.08.)", "2027-08-31", KR.reaktNachZahlung({ reakt_status: "pruefen", vertrag_am: "2026-08-31" }, R6));
+  gleich("W45c zweite Zahlung: 29.02.2028 (Schaltjahr, nicht 28.02.)", "2028-02-29", KR.reaktNachZahlung({ reakt_status: "bezahlt", vertrag_am: "2026-08-31", reakt_bezahlt_bis: "2027-08-31" }, R6));
+  gleich("W45c dritte Zahlung: 31.08.2028", "2028-08-31", KR.reaktNachZahlung({ reakt_status: "bezahlt", vertrag_am: "2026-08-31", reakt_bezahlt_bis: "2028-02-29" }, R6));
+  gleich("W45c 12 Monate ab 29.02.: 28.02. → 29.02.2028", "2028-02-29", KR.reaktNachZahlung({ reakt_status: "bezahlt", vertrag_am: "2024-02-29", reakt_bezahlt_bis: "2027-02-28" }, { monate: 12, frei: [] }));
+  gleich("W45c Datum von Hand (nicht auf dem Raster): + Monate wie bisher", "2027-09-15", KR.reaktNachZahlung({ reakt_status: "bezahlt", vertrag_am: "2026-08-31", reakt_bezahlt_bis: "2027-03-15" }, R6));
+  gleich("W45c ohne Vertrag: + Monate wie bisher", "2027-09-30", KR.reaktNachZahlung({ reakt_status: "bezahlt", reakt_bezahlt_bis: "2027-03-30" }, R6));
+}
 
 console.log(fehler ? `Rechen-Test: ${fehler} von ${faelle} Fällen weichen ab.` : `Rechen-Test: alle ${faelle} Fälle gleich.`);
 process.exit(fehler ? 1 : 0);

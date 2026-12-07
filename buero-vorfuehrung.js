@@ -406,6 +406,15 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
       const monate = ein && window.KR.fristZahl ? window.KR.fristZahl(ein.wert && ein.wert.monate, 12, 1, 60) : (F.reaktMonate || 12);
       return window.KR.reaktRegelAusPreisen(tabelle("fahrschule_preise").filter((x) => x.fahrschule_id === p_fs), monate);
     },
+    // W45c: wie fahrschule_konfig_setzen (20261212_w45c_04): nur die übergebenen Schlüssel einfügen. F.konfigRpcFehlt = true: alte Datenbank
+    fahrschule_konfig_setzen: ({ p_fahrschule, p_werte }) => {
+      if (F.konfigRpcFehlt) throw new Error("Could not find the function public.fahrschule_konfig_setzen in the schema cache");
+      if (F.fehler && F.fehler.fahrschulen) throw new Error(F.fehler.fahrschulen);
+      const f = tabelle("fahrschulen").find((x) => x.id === p_fahrschule);
+      if (!f) return null;
+      f.konfiguration = Object.assign({}, f.konfiguration || {}, p_werte || {});
+      return JSON.parse(JSON.stringify(f.konfiguration));
+    },
     // W19 Teil 3: wie punkte_kontostand und punkte_verschenken (20261202_w19_03_punkte.sql)
     punkte_kontostand: ({ p_fahrschule, p_schueler }) => punkteStand(p_fahrschule, p_schueler),
     punkte_verschenken: ({ p_fahrschule, p_von, p_an, p_punkte, p_grund }) => {

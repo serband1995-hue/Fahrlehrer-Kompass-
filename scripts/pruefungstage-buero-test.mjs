@@ -245,7 +245,7 @@ async function tagAnlegen(page, datum, pruefer, start) {
     pruefe(`L${b} Tabellen ragen nicht aus der Karte`, raus === 0, String(raus));
     if (b === 1280) {
       const t = await page.locator("#ansicht").innerText();
-      pruefe("L1 Lkw braucht zwei Fenster: Folgezeile da", /gehört zur Prüfung darüber/.test(t) && /11:40–13:30/.test(t), t.slice(0, 300));
+      pruefe("L1 Lkw braucht zwei Fenster: Folgezeile da", /gehört zur Prüfung darüber/.test(t) && /11:40–13:05/.test(t) && !/11:40–13:30/.test(t), t.slice(0, 300)); // W45c: Lkw endet wie im Kalender nach 85 Min (vorher 2 × 55 = 110)
       pruefe("L2 heutiger Tag: Kopf „5 geplant“ wird so gezählt (4 Prüfungen im Tag)", /4 geplant, 4 frei/.test(t), t.slice(0, 200));
       pruefe("L3 Hinweis „2 neue Prüfungen aus der App – Zahlungsaufforderung offen“", /2 neue Prüfungen aus der App – Zahlungsaufforderung offen/.test(t), t.slice(0, 400));
       // Ergebnis direkt: bestanden / nicht bestanden

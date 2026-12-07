@@ -94,6 +94,9 @@
     if (/W21:nur_fenster/.test(m)) return "Tauschen geht nur zwischen Zeitfenstern.";
     if (/W21:tag_hat_ergebnisse/.test(m)) return "An diesem Tag stehen schon Ergebnisse. Datum und Uhrzeit bleiben deshalb, wie sie sind.";
     if (/W21:tausch_passt_nicht/.test(m)) return "Tauschen geht nicht: Eine Lkw-Prüfung braucht zwei freie Fenster hintereinander.";
+    if (/W21:fenster_zahl_belegt/.test(m)) return "Weniger Fenster geht nicht: In den wegfallenden Fenstern stehen noch Prüfungen. Erst verschieben oder absagen."; // W45c
+    if (/W45c:schueler_fest/.test(m)) return "Den Schüler einer Prüfung kann nur das Büro ändern."; // W45c
+    if (/W45c:fahrlehrer_fest/.test(m)) return "Den Fahrlehrer einer Prüfung kann nur das Büro ändern."; // W45c
     if (/W21:start_zu_spaet/.test(m)) return "So spät geht nicht: Das letzte Fenster muss vor Mitternacht enden (Start spätestens " + startMax() + ").";
     if (/W21:(nicht_gefunden|keine_berechtigung)/.test(m) || /row-level security|permission denied/i.test(m)) return "Dafür fehlt die Berechtigung.";
     if (/Zahlung ausstehend/.test(m)) return m.replace(/^.*?(Zahlung ausstehend)/, "$1") + " – bitte zuerst im Büro klären.";
@@ -172,6 +175,14 @@
     const lang = Number(anzahl) === 2 || istLkwKlasse(klasse) ? 85 : FENSTER_MIN;
     return { datum: tag && fenster != null ? tag.datum : datum, von: v, bis: min2hm(Math.min(hm2min(v) + lang, 23 * 60 + 59)) };   // wie der Server: spätestens 23:59
   }
+  // W45c: Text „von–bis“ einer Prüfung im Fenster für Büro und App: Ende wie im Kalender (Pkw 55 Min, Lkw/zwei Fenster 85 Min,
+  // FeV Anlage 7), nicht das Ende des reservierten Doppelfensters (110 Min). Ohne Fenster: nur die Uhrzeit.
+  function pruefungZeitText(tag, p) {
+    if (!p) return "";
+    if (!tag || p.fenster == null) return hm(p.von);
+    const z = zeitraum(tag, p.fenster, Number(p.fenster_anzahl) || 1, null, null, p.klasse);
+    return z.von + "–" + z.bis;
+  }
   // W36: Vorschau für „Mehrere einteilen“: dieselbe Reihenfolge wie mehrereEinplanen, ohne zu speichern. [{sid, fenster, anzahl}]
   function planVorschau(tag, termine, schueler) {
     const liste = (termine || []).slice(), out = [];
@@ -188,7 +199,7 @@
     FENSTER_MIN, FENSTER_ZAHL, START,
     hm2min, min2hm, hm, istLkwKlasse, istFensterKlasse, nurFreieUhrzeit, fensterAnzahlFuer, dauerFuer,
     tagStart, tagZahl, fensterVon, fensterBis, fensterListe, belegung, passt, tauschPasst, startOk, startMax, freieFenster, zaehle, zaehlText, statusInfo, STATUS, fehlerText,
-    zeitraum, planVorschau, ladeBelegung, tagAnlegen, tagAendern, tagLoeschen, einplanen, aendern, verschieben, fahrlehrerAendern, ergebnis, absagen, tauschen, mehrereEinplanen,
+    zeitraum, pruefungZeitText, planVorschau, ladeBelegung, tagAnlegen, tagAendern, tagLoeschen, einplanen, aendern, verschieben, fahrlehrerAendern, ergebnis, absagen, tauschen, mehrereEinplanen,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = PT;
   root.PT = PT;

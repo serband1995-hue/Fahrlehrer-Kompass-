@@ -1,14 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { berlinHeute, termineBauen, mehrdeutigeNummern, bestandenBauen, appBestanden, type ExportSchueler, type BestandenPruefung, type AppPruefung } from "./termine.ts";
+import { berlinHeute, termineBauen, bestandenBauen, appBestanden, type ExportSchueler, type BestandenPruefung, type AppPruefung, type BestandenEintrag } from "./termine.ts";
 
 /*
   kompass-termine-export (10.10.2026)
   -----------------------------------
   Lese-Schnittstelle neben kompass-schueler-export: die Fahr-Akademie holt hier naechtlich die kommenden
   Praxispruefungs-Termine ab, damit der Countdown in der Akademie zaehlt.
-  Es wird NICHTS geschrieben. Herausgegeben werden je aktivem Schueler nur zwei Felder: Telefon und Datum
-  (frueheste geplante Praxispruefung ab heute). Keine Namen, keine Ergebnisse, keine Pruefer.
+  Es wird NICHTS geschrieben. Herausgegeben werden je aktivem Schueler Telefon und Datum (frueheste geplante
+  Praxispruefung ab heute), seit W45c dazu Kennung und Name (siehe unten). Keine Ergebnisse, keine Pruefer.
   Absicherung wie beim Schueler-Export: geteiltes Geheimnis im Kopf x-bridge-secret (Maschine zu Maschine,
   daher verify_jwt aus, keine CORS-Kopfzeilen).
 
@@ -29,6 +29,12 @@ import { berlinHeute, termineBauen, mehrdeutigeNummern, bestandenBauen, appBesta
   zaehlen mit (Klasse dann aus der Sicht), ausser B197 und Eintraegen am selben Tag wie ein Tafel-Eintrag desselben
   Schuelers (bestanden oder nicht). Faellt die App-Abfrage aus, fehlt nur die App; faellt die Tafel aus, fehlen beide
   (ohne Tafel ist ein Widerspruch nicht erkennbar). Die Termine kommen in jedem Fall.
+
+  --- W45c, 07.12.2026 (Akademie: Geschwister mit gleicher Nummer) ---
+  Jeder Eintrag in "termine" und "bestanden" hat zusaetzlich kompass_schueler_id (schueler.id als Text) und name
+  (schueler.name ohne Zusaetze in Klammern, z. B. "(Mutter)"). Gebaut wird je SCHUELER statt je Telefonnummer:
+  Geschwister mit derselben Nummer kommen beide, die Akademie ordnet ueber die Kennung zu. Doppelte Nummern fuehren nicht
+  mehr zum Weglassen. Die alten Felder (telefon, datum, klasse) bleiben unveraendert, alte Leser laufen weiter.
 */
 function secretsMatch(a: string, b: string): boolean {
   const ea = new TextEncoder().encode(a), eb = new TextEncoder().encode(b);
@@ -53,7 +59,7 @@ async function geheimnisErmitteln(client: ReturnType<typeof createClient> | null
 }
 
 // v4/v4.1: Bestandene Praxispruefungen aus Tafel (pruefungstermine) und Fahrlehrer-App (kalender_pruefungen). Nur lesen. Jeder Fehler ergibt eine leere Liste (die Termine gehen trotzdem raus).
-async function bestandenLaden(client: ReturnType<typeof createClient>, heute: string): Promise<{ telefon: string; datum: string; klasse: string | null }[]> {
+async function bestandenLaden(client: ReturnType<typeof createClient>, heute: string): Promise<BestandenEintrag[]> {
   try {
     const ab = berlinHeute(new Date(Date.now() - 120 * 86400000));
     // Quelle 1: Tafel des Bueros (pruefungstermine). Fehler -> Tafel UND App leer (siehe tafelOk).
@@ -92,11 +98,11 @@ async function bestandenLaden(client: ReturnType<typeof createClient>, heute: st
     } catch (e) { console.error("Fehler (Bestanden App):", e instanceof Error ? e.message : String(e)); }
     const pb = tafel.concat(app);
     if (!pb.length) return [];
-    // ALLE Schueler im Export (seitenweise, PostgREST liefert hoechstens 1000 je Abfrage), damit Geschwister sicher erkannt werden
+    // ALLE Schueler im Export (seitenweise, PostgREST liefert hoechstens 1000 je Abfrage)
     const alle: ExportSchueler[] = [];
     for (let seite = 0; ; seite++) {
       if (seite >= 50) { console.error("Zu viele Schueler im Export"); return []; }
-      const { data, error } = await client.from("v_akademie_export_schueler").select("id, telefon, klasse")
+      const { data, error } = await client.from("v_akademie_export_schueler").select("id, telefon, klasse, name")
         .order("id", { ascending: true }).range(alle.length, alle.length + 999);   // ab der Zahl schon geladener Zeilen: keine Luecke, auch wenn der Server weniger liefert
       if (error) { console.error("Datenbankfehler (Bestanden-Schueler):", error.message); return []; }
       alle.push(...((data || []) as ExportSchueler[]));
@@ -133,28 +139,20 @@ Deno.serve(async (req: Request) => {
     // wuerde sie faelschlich entfernen -- lieber ein Fehler als stilles Abschneiden.
     if ((pt || []).length >= 1000) { console.error("Zu viele Termine fuer eine Abfrage"); return antwort(500, { fehler: "Serverfehler" }); }
     const ids = Array.from(new Set((pt || []).map((p: { schueler_id: string }) => String(p.schueler_id))));
-    const schueler: { id: string; telefon: string | null; status: string | null }[] = [];
+    const schueler: { id: string; telefon: string | null; status: string | null; name: string | null }[] = [];
     for (let i = 0; i < ids.length; i += 200) {
       // Nur Schueler in Ausbildung aus Fahrschulen mit Akademie-Export (Sicht filtert die Fahrschule)
-      const { data, error } = await client.from("v_akademie_export_schueler").select("id, telefon, status")
+      const { data, error } = await client.from("v_akademie_export_schueler").select("id, telefon, status, name")
         .eq("in_ausbildung", true).in("id", ids.slice(i, i + 200));
       if (error) { console.error("Datenbankfehler (Schueler):", error.message); return antwort(500, { fehler: "Serverfehler" }); }
       schueler.push(...(data || []));
     }
-    // Mehrdeutige Nummern: alle aktiv gefuehrten Schueler (auch bestandene) mit einer der betroffenen Nummern laden und zaehlen
-    const nummern = Array.from(new Set(schueler.map((x) => String(x.telefon || "").trim()).filter((x) => x)));
-    const gleiche: { id: string; telefon: string | null; status: string | null }[] = [];
-    for (let i = 0; i < nummern.length; i += 100) {
-      const { data, error } = await client.from("v_akademie_export_schueler").select("id, telefon, status").in("telefon", nummern.slice(i, i + 100));
-      if (error) { console.error("Datenbankfehler (Nummern):", error.message); return antwort(500, { fehler: "Serverfehler" }); }
-      gleiche.push(...(data || []));
-    }
-    const termine = termineBauen(pt || [], schueler, heute, mehrdeutigeNummern(gleiche));
+    const termine = termineBauen(pt || [], schueler, heute);   // W45c: je Schueler, Geschwister mit gleicher Nummer kommen beide
     // Haengt der Bestanden-Teil, gehen die Termine nach hoechstens 10 Sekunden trotzdem raus (dann bestanden = []).
     let uhr: ReturnType<typeof setTimeout> | undefined;
     const bestanden = await Promise.race([
       bestandenLaden(client, heute),
-      new Promise<{ telefon: string; datum: string; klasse: string | null }[]>((r) => { uhr = setTimeout(() => { console.error("Bestanden-Teil zu langsam"); r([]); }, 10000); }),
+      new Promise<BestandenEintrag[]>((r) => { uhr = setTimeout(() => { console.error("Bestanden-Teil zu langsam"); r([]); }, 10000); }),
     ]);
     clearTimeout(uhr);
     console.log("Termine ausgeliefert: " + termine.length + ", bestanden: " + bestanden.length);   // nur Anzahlen, keine Daten
