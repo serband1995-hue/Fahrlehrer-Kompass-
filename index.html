@@ -7153,8 +7153,11 @@ async function openEmpfehlungBezahltSheet(id,empf){
     const istEigen=!keine&&empf.fahrlehrer_id===(_authUser&&_authUser.id);
     let aufteilung=keine?{keine_provision:true}:null;
     if(!istEigen&&!keine) aufteilung=_empfAufteilung(betrag,cfg.splitKollege); // W45b: wie das Büro (KR.aufteilung); ≠ 100 % → keine Aufteilung
-    await supa.from("fahrschule_empfehlungen").update({status:"bezahlt",betrag,aufteilung,aktualisiert_am:new Date().toISOString()}).eq("id",id);
-    closeSheet(); toast(!keine&&!istEigen&&!aufteilung?"Eingetragen ✓ – ohne Aufteilung (Prozente ergeben nicht 100 %)":"Eingetragen ✓"); renderFsEmpfehlungenListe();
+    const {error:updErr}=await supa.from("fahrschule_empfehlungen").update({status:"bezahlt",betrag,aufteilung,aktualisiert_am:new Date().toISOString()}).eq("id",id);
+    if(updErr){toast("Nicht gespeichert: "+updErr.message);return;} // W45b (Richter): Fehler nicht still als „Eingetragen“ melden
+    // W45b (Richter): Zusatz nur, wenn wirklich eine falsche Aufteilung eingerichtet ist – nicht bei „noch nicht eingerichtet“
+    const ohne=!keine&&!istEigen&&!aufteilung;
+    closeSheet(); toast(ohne?(_empfSplitFalsch(cfg.splitKollege)?"Eingetragen ✓ – ohne Aufteilung (Prozente ergeben nicht 100 %)":"Eingetragen ✓ – ohne Aufteilung (noch nicht eingerichtet)"):"Eingetragen ✓"); renderFsEmpfehlungenListe();
   });
 }
 
@@ -12770,7 +12773,7 @@ async function renderAkademieVermittlungCfg(){
 async function saveAkademieVermittlungCfg(){
   if(!_authProfile||!_authProfile.fahrschule_id)return;
   let falsch=null; const num=sel=>{const el=$(sel);const n=zahlAusText(el?el.value:"");if(Number.isNaN(n)&&!falsch)falsch=el;return Number.isNaN(n)?null:n;};
-  const pct=sel=>{const el=$(sel);const v=String(el?el.value:"").trim();if(!v)return null;const n=Number(v.replace(",","."));if(!Number.isFinite(n)){if(!falsch)falsch=el;return null;}return n;};   // W38: Komma erlaubt, Unsinn → Hinweis
+  const pct=sel=>{const el=$(sel);const v=String(el?el.value:"").trim();if(!v)return null;const n=Number(v.replace(",","."));if(!Number.isFinite(n)||n<0||n>100){if(!falsch)falsch=el;return null;}return n;};   // W38: Komma erlaubt, Unsinn → Hinweis
   const neu={
     betragAkademie:num("#cfgBetragAkademie"),
     betragSimulator:num("#cfgBetragSimulator"),
