@@ -513,8 +513,10 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (!E.fest) { E.vonM = SK.kuerzWert(E.vonM); E.bisM = SK.kuerzWert(E.bisM); }
     const vs = vorschau(), ges = Math.round(SK.laenge(E.punkte)), maxK = Math.max(0, Math.floor((ges - SK.REST_MIN_M) / 2 / 10) * 10);
     const kurzMin = SK.KUERZEN_MIN, schieber = !E.fest && maxK > kurzMin;
+    const zuKurz = !E.fest && !SK.langGenug(E.punkte, E.vonM, E.bisM); // W45c (Design): vorher sichtbar, Knopf gesperrt
+    const minGes = 2 * kurzMin + SK.REST_MIN_M;
     const scrollAlt = (document.querySelector("#strVoll .ss-rumpf") || {}).scrollTop || 0;
-    d.innerHTML = `<div class="sa-kopf"><button class="sa-x" id="ssZu" aria-label="Schließen">‹</button><div class="sa-titel">${E.id ? "Strecke bearbeiten" : "Strecke speichern"}</div><span class="sa-gps" style="border:0;background:transparent;">${SK.kmText(vs.laenge_m)}</span></div>
+    d.innerHTML = `<div class="sa-kopf"><button class="sa-x" id="ssZu" aria-label="Schließen">‹</button><div class="sa-titel">${E.id ? "Strecke bearbeiten" : "Strecke speichern"}</div><span class="sa-gps" style="border:0;background:transparent;">${SK.kmText(zuKurz ? ges : vs.laenge_m)}</span></div>
       <div class="ss-rumpf">
         <div class="str-feld">${SK.svg(vs.punkte, { w: 340, hAuto: [170, 260], markierungen: vs.markierungen, label: "Vorschau der Strecke" })}</div>
         <label class="ss-lab" for="ssName">Name</label>
@@ -524,7 +526,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         ${!E.fest ? `<span class="ss-lab">Anfang und Ende kürzen</span>
         ${schieber ? `<div class="ss-kurz"><label>Anfang <b id="ssVonT">${SK.meterText(E.vonM)}</b><input type="range" id="ssVon" min="${kurzMin}" max="${maxK}" step="10" value="${Math.min(E.vonM, maxK)}" aria-label="Anfang kürzen in Metern"></label>
           <label>Ende <b id="ssBisT">${SK.meterText(E.bisM)}</b><input type="range" id="ssBis" min="${kurzMin}" max="${maxK}" step="10" value="${Math.min(E.bisM, maxK)}" aria-label="Ende kürzen in Metern"></label></div>` : ""}
-        <p class="ss-dsgvo" style="margin-top:6px;" id="ssKurzHinweis">${SK.langGenug(E.punkte, E.vonM, E.bisM) ? `Anfang und Ende werden immer mindestens ${kurzMin} m gekürzt. So sieht niemand, wo der Schüler abgeholt wurde.` : `Die Strecke ist zu kurz zum Speichern: Anfang und Ende werden je ${kurzMin} m gekürzt (Schutz der Abholadresse).`}</p>
+        <p class="ss-dsgvo${zuKurz ? " ss-zukurz" : ""}" style="margin-top:6px;${zuKurz ? "background:#FFF3C4;color:#5C4400;border-radius:10px;padding:10px 12px;font-weight:700;" : ""}" id="ssKurzHinweis" role="${zuKurz ? "alert" : "note"}">${zuKurz ? `Zu kurz zum Speichern: mindestens ${SK.meterText(minGes)} nötig, diese Strecke hat ${SK.meterText(ges)}. Anfang und Ende werden je ${kurzMin} m gekürzt (Schutz der Abholadresse).` : SK.langGenug(E.punkte, E.vonM, E.bisM) ? `Anfang und Ende werden immer mindestens ${kurzMin} m gekürzt. So sieht niemand, wo der Schüler abgeholt wurde.` : `Die Strecke ist zu kurz zum Speichern: Anfang und Ende werden je ${kurzMin} m gekürzt (Schutz der Abholadresse).`}</p>
         ${vs.weg ? `<p class="ss-dsgvo" style="margin-top:8px;">${vs.weg} ${vs.weg === 1 ? "Markierung fällt" : "Markierungen fallen"} durch das Kürzen weg.</p>` : ""}` : ""}
         <span class="ss-lab">Gemerkte Stellen · Schild wählen</span>
         ${E.merk.length ? vs.markierungen.map((m) => { const i = m._i; const sc = SK.schild(m.typ); const zus = [SK.meterText(m.m || 0) + " nach dem Start", m.bis ? "bis " + SK.datumText(m.bis) : "", m.notiz || ""].filter(Boolean);
@@ -532,7 +534,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
           : `<p class="ss-dsgvo" style="margin-top:0;">Keine Stelle gemerkt. Du kannst die Strecke trotzdem speichern.</p>`}
         <p class="ss-dsgvo">Gespeichert werden nur die Linie, die Schilder und das Datum – kein Schüler, keine Uhrzeit. Alle Fahrlehrer der Fahrschule sehen die Strecke.</p>
       </div>
-      <div class="ss-fuss"><button class="ss-verwerfen" id="ssWeg">${E.id ? "Abbrechen" : "Verwerfen"}</button><button class="ss-speichern" id="ssOk">Speichern</button></div>`;
+      <div class="ss-fuss"><button class="ss-verwerfen" id="ssWeg">${E.id ? "Abbrechen" : "Verwerfen"}</button><button class="ss-speichern" id="ssOk"${zuKurz ? " disabled" : ""}>${zuKurz ? "Zu kurz" : "Speichern"}</button></div>`;
     const rumpf = d.querySelector(".ss-rumpf"); if (rumpf) rumpf.scrollTop = scrollAlt;
     const nm = document.getElementById("ssName"); nm.addEventListener("input", () => { E.name = nm.value; formMerkenSpaeter(); });
     d.querySelectorAll("[data-sszweck]").forEach((b) => b.addEventListener("click", () => { const k = b.dataset.sszweck; E.zwecke = E.zwecke.includes(k) ? E.zwecke.filter((x) => x !== k) : E.zwecke.concat(k); formMerken(); speichernZeichnen(); }));
@@ -571,8 +573,9 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         <div class="sw-blatt"><div class="sw-raster">${SK.SCHILDER.map((s) => `<button class="sw-s${wahl === s.k ? " on" : ""}" data-swk="${s.k}" aria-pressed="${wahl === s.k}">${SK.schildHTML(s.k, 46)}<span>${e(s.t)}</span></button>`).join("")}</div>
         <div class="sw-zusatz">${sc && sc.bis ? `<label class="ss-lab" for="swBis" style="margin-top:6px;">Gilt bis (Baustelle)</label><input type="date" id="swBis" value="${e(bis)}">` : ""}
           <label class="ss-lab" for="swNotiz" style="margin-top:12px;">${wahl === "notiz" ? "Notiz" : "Notiz (freiwillig)"}</label>
+          <p class="ss-dsgvo" id="swNotizHinweis" style="margin:0 0 6px;">Keine Namen und keine Adressen eintragen – alle Fahrlehrer der Fahrschule sehen die Notiz.</p>
           <textarea id="swNotiz" maxlength="${SK.NOTIZ_MAX}" placeholder="z. B. Schild schlecht zu sehen" aria-describedby="swNotizHinweis">${e(notiz)}</textarea><div class="sw-rest" id="swRest">${notiz.length}/${SK.NOTIZ_MAX}</div>
-          <p class="ss-dsgvo" id="swNotizHinweis" style="margin-top:4px;">Keine Namen und keine Adressen eintragen – alle Fahrlehrer der Fahrschule sehen die Notiz.</p></div>
+</div>
         </div><div class="btn-row sheet-knoepfe sw-blatt"><button class="btn btn-ghost" id="swAbbr">Abbrechen</button><button class="btn btn-primary" id="swOk">Übernehmen</button></div>`);
       document.querySelectorAll("[data-swk]").forEach((b) => b.addEventListener("click", () => { notiz = document.getElementById("swNotiz").value; const bi = document.getElementById("swBis"); if (bi) bis = bi.value; wahl = b.dataset.swk; zeichne(); }));
       const nz = document.getElementById("swNotiz"); nz.addEventListener("input", () => { document.getElementById("swRest").textContent = nz.value.length + "/" + SK.NOTIZ_MAX; });
