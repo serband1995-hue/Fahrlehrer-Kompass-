@@ -12,6 +12,11 @@ BASIS="${BASIS:-origin/main}"
 if [ "$BASIS" = "origin/main" ]; then git fetch -q origin main 2>/dev/null || true; fi
 git rev-parse --verify -q "$BASIS" >/dev/null || git fetch -q origin main 2>/dev/null
 
+# Richter-Wächter (07.12.2026, Fallstrick HS7 27.11.: Richter lief auf Opus statt Fable): R558 verlangt Fable.
+if ! grep -qE '^model:[[:space:]]*fable[[:space:]]*$' .claude/agents/richter.md 2>/dev/null; then
+  echo "FEHLER: .claude/agents/richter.md hat nicht 'model: fable' (Regel R558)."; fehler=1
+fi
+
 app_neu=$(grep -oP 'const APP_VERSION\s*=\s*"\K[^"]+' index.html | head -1)
 cache_neu=$(grep -oP 'const CACHE_VERSION\s*=\s*"\K[^"]+' sw.js | head -1)
 app_alt=$(git show "$BASIS:index.html" 2>/dev/null | grep -oP 'const APP_VERSION\s*=\s*"\K[^"]+' | head -1)
