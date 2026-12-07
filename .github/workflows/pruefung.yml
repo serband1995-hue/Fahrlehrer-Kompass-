@@ -73,6 +73,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45c-strecken-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45c-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w44-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45b-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/fuhrpark-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w46-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs

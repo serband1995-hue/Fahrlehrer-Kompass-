@@ -21,7 +21,7 @@ function holeFunktion(name) {
   return html.slice(start, i + 1);
 }
 const artenZeile = html.match(/const FS_BUERO_ARTEN=\[[^\]]*\];/)[0];
-const original = new Function(artenZeile + holeFunktion("hm2min") + holeFunktion("ueOf") + "return {ueOf};")();
+const original = new Function(artenZeile + holeFunktion("hm2min") + holeFunktion("ueOf") + holeFunktion("ueRund") + "return {ueOf, ueRund};")();
 
 let fehler = 0, faelle = 0;
 function gleich(name, a, b) {
@@ -44,6 +44,25 @@ gleich("Theorie 09:00–09:00 = Standard 4 UE", 4, KR.ueOf("theorie", "09:00", "
 gleich("Theorie 08:00–09:30 = 2 UE", 2, KR.ueOf("theorie", "08:00", "09:30"));
 for (const art of arten) for (const [von, bis] of zeiten) gleich(`ueOf(${art},${von},${bis}) nie negativ`, true, original.ueOf(art, von, bis) >= 0 && KR.ueOf(art, von, bis) >= 0);
 
+// W45b: über Mitternacht zählt die echte Dauer (Nachtfahrt 23:00–00:00 = 1,33 UE, nicht 2), bis 6 Stunden
+gleich("W45b Nacht 23:00–00:00 = 1,33 UE", 1.33, KR.ueOf("nacht", "23:00", "00:00"));
+gleich("W45b Nacht 23:00–00:00 index.html = 1,33 UE", 1.33, original.ueOf("nacht", "23:00", "00:00"));
+gleich("W45b Nacht 22:30–00:00 = 2 UE", 2, KR.ueOf("nacht", "22:30", "00:00"));
+gleich("W45b Fahrstunde 23:30–00:15 = 1 UE", 1, original.ueOf("fahrstunde", "23:30", "00:15"));
+gleich("W45b Tippfehler 10:00–09:00 = Standard 2 UE", 2, original.ueOf("fahrstunde", "10:00", "09:00"));
+// W45b: Kommazahlen-Summen runden (150 × 1,78 = 266,99999… darf den Bonus ab 267 nicht verlieren)
+{
+  let s = 0; for (let i = 0; i < 150; i++) s += 1.78;
+  gleich("W45b Summe ungerundet ist nicht 267 (Ausgangsfehler)", true, s !== 267);
+  gleich("W45b ueRund(150 × 1,78) = 267", 267, KR.ueRund(s));
+  gleich("W45b ueRund index.html = KR", original.ueRund(s), KR.ueRund(s));
+  let t = 0; for (let i = 0; i < 30; i++) t += 0.33;
+  gleich("W45b ueRund(30 × 0,33) = 9,9", 9.9, original.ueRund(t));
+  for (const x of [0, 1.005, 2.675, -1.5, 266.999, null, undefined, "3,5"]) gleich(`W45b ueRund(${x}) gleich`, original.ueRund(x), KR.ueRund(x));
+  // gehaltAusUE vergleicht nach dem Runden
+  const g = new Function("DB", holeFunktion("ueRund") + holeFunktion("gehaltAusUE") + "return gehaltAusUE;")({ verdienst: { fixum: 1000, fixUE: 140, proUE: 10, bonusUE: 267, bonus: 300 } });
+  gleich("W45b Bonus bei 150 × 1,78 UE", 1000 + Math.round((267 - 140) * 10) + 300, g(s));
+}
 // Sonderfahrten nach Anlage 4: Büro (KR.sonderSoll) = App (SONDER_SOLL, LKW_WEGE, sonderWerte ohne Vorbesitz)
 {
   const soll = new Function(html.match(/const SONDER_SOLL=\{[^\n]*\};/)[0] + html.match(/const LKW_WEGE=\{[\s\S]*?\n\};/)[0] + "return {SONDER_SOLL, LKW_WEGE};")();
@@ -154,6 +173,13 @@ const z = KR.fcSoll([
 ], "2026-10-01", "2026-10-15", "2026-10-10");
 gleich("FC-Soll Zeitraum (ohne Zukunft, mit nachgereicht)", 5, z.soll);
 gleich("FC fehlend", 1, z.fehlend.length);
+// W45b: abgebrochene / nicht erschienene Termine sind weder Soll noch „fehlend“ (auch nicht nachgereicht)
+{
+  const z2 = KR.fcSoll([T({ id: "x1", status: "abgebrochen" }), T({ id: "x2", status: "nicht erschienen" }), T({ id: "x3", status: "abgebrochen", fc: "nachgereicht", nachAm: "2026-10-08" }), T({ id: "x4" })], "2026-10-01", "2026-10-15", "2026-10-10");
+  gleich("W45b FC-Soll ohne Ausfälle", 2, z2.soll);
+  gleich("W45b FC fehlend ohne Ausfälle", 0, z2.fehlend.length);
+  gleich("W45b FC Posten ohne Ausfälle", "x4", z2.posten.map((p) => p.id).join(","));
+}
 
 // Führerscheinantrag: 12 Monate, nach bestandener Theorie ab Prüfung
 const ai = (s) => { const r = KR.antragInfo(s, H); return r.stufe + "|" + r.ablauf + "|" + r.grund; };
@@ -178,6 +204,16 @@ const a2 = KR.aufteilung(99, { fahrlehrer: 33.3, fahrschule: 33.4, plattform: 33
 gleich("Aufteilung Summe bleibt Betrag", 99, a2.fahrlehrer + a2.fahrschule + a2.plattform + a2.akademie);
 gleich("Aufteilung ≠ 100 % abgelehnt", null, KR.aufteilung(100, { fahrlehrer: 50, fahrschule: 40, plattform: 0, akademie: 0 }));
 gleich("Aufteilung fehlt", null, KR.aufteilung(100, null));
+// W45b: Rest auf Cent (49,90 € gab 13.899999999999999)
+{
+  const a3 = KR.aufteilung(49.9, { fahrlehrer: 15, fahrschule: 45, plattform: 20, akademie: 20 });
+  gleich("W45b Aufteilung 49,90 € Fahrschule auf Cent (22 + Rest 0,90)", 22.9, a3.fahrschule);
+  gleich("W45b Aufteilung 49,90 € Summe", 49.9, Math.round((a3.fahrlehrer + a3.fahrschule + a3.plattform + a3.akademie) * 100) / 100);
+  for (const b of [0.01, 1.99, 13.9, 49.9, 99.99, 129.95, 1234.56]) {
+    const x = KR.aufteilung(b, { fahrlehrer: 33.3, fahrschule: 33.4, plattform: 33.3, akademie: 0 });
+    gleich(`W45b Aufteilung ${b} € Fahrschule hat höchstens 2 Nachkommastellen`, true, Math.round(x.fahrschule * 100) / 100 === x.fahrschule);
+  }
+}
 
 // Wartet auf Theorie: endet, wenn das Büro „Theorie bestanden“ eingetragen hat (T1)
 gleich("wartetInfo theorie ohne Büro", "theorie", KR.wartetInfo({ theorieWait: "2026-10-01T10:00:00Z" }, {}));

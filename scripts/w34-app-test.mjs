@@ -90,7 +90,9 @@ async function starteApp(page, modus) {
     _dbEigentuemer = user.id;
     ensureDB(); DB.students = [{ id: "s1", name: "Eigener Schueler", form: "B", status: "aktiv" }]; DB.exams = [];
     DB.workCfg.fahrzeuge = [{ id: "f1", name: "Auto A", typ: "schalt" }, { id: "fp", name: "Privat 1", typ: "automatik" }];
-    DB.lessons = [{ id: "l1", date: heute, von: "08:30", bis: "10:00", art: "fahrstunde", sid: "s1", name: "Eigener Schueler", status: "geplant", note: "", fc: null, fahrzeug: "Auto B" }];
+    // W45b: läuft der Test zwischen 8 und 10:30 Uhr, würde die Stunde mitten im Test „vorbei“ (Zähler ändert sich) → dann abends
+    const _h = new Date().getHours(), _spaet = _h >= 8 && _h < 11;
+    DB.lessons = [{ id: "l1", date: heute, von: _spaet ? "18:30" : "08:30", bis: _spaet ? "20:00" : "10:00", art: "fahrstunde", sid: "s1", name: "Eigener Schueler", status: "geplant", note: "", fc: null, fahrzeug: "Auto B" }];
     _authUser = user;
     await afterLogin(user);
     for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) { e.classList.add("hidden"); e.style.display = "none"; } }
