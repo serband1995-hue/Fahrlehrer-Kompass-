@@ -7154,7 +7154,7 @@ async function openEmpfehlungBezahltSheet(id,empf){
     let aufteilung=keine?{keine_provision:true}:null;
     if(!istEigen&&!keine) aufteilung=_empfAufteilung(betrag,cfg.splitKollege); // W45b: wie das Büro (KR.aufteilung); ≠ 100 % → keine Aufteilung
     await supa.from("fahrschule_empfehlungen").update({status:"bezahlt",betrag,aufteilung,aktualisiert_am:new Date().toISOString()}).eq("id",id);
-    closeSheet(); toast("Eingetragen ✓"); renderFsEmpfehlungenListe();
+    closeSheet(); toast(!keine&&!istEigen&&!aufteilung?"Eingetragen ✓ – ohne Aufteilung (Prozente ergeben nicht 100 %)":"Eingetragen ✓"); renderFsEmpfehlungenListe();
   });
 }
 
@@ -12769,11 +12769,13 @@ async function renderAkademieVermittlungCfg(){
 }
 async function saveAkademieVermittlungCfg(){
   if(!_authProfile||!_authProfile.fahrschule_id)return;
-  let falsch=null; const num=sel=>{const el=$(sel);const n=zahlAusText(el?el.value:"");if(Number.isNaN(n)&&!falsch)falsch=el;return Number.isNaN(n)?null:n;};   // W38: Komma erlaubt, Unsinn → Hinweis
+  let falsch=null; const num=sel=>{const el=$(sel);const n=zahlAusText(el?el.value:"");if(Number.isNaN(n)&&!falsch)falsch=el;return Number.isNaN(n)?null:n;};
+  const pct=sel=>{const el=$(sel);const v=String(el?el.value:"").trim();if(!v)return null;const n=Number(v.replace(",","."));if(!Number.isFinite(n)){if(!falsch)falsch=el;return null;}return n;};   // W38: Komma erlaubt, Unsinn → Hinweis
   const neu={
     betragAkademie:num("#cfgBetragAkademie"),
     betragSimulator:num("#cfgBetragSimulator"),
-    splitKollege:{akademie:num("#cfgKollegeAkademie"),fahrschule:num("#cfgKollegeFahrschule"),fahrlehrer:num("#cfgKollegeFahrlehrer"),plattform:num("#cfgKollegePlattform")}
+    // W45b (Fehlersucher Daten): Prozentfelder sind type=number (Punkt = Dezimaltrenner) → nicht über die Tausender-Regel lesen (33.333 % blieb sonst 33333)
+    splitKollege:{akademie:pct("#cfgKollegeAkademie"),fahrschule:pct("#cfgKollegeFahrschule"),fahrlehrer:pct("#cfgKollegeFahrlehrer"),plattform:pct("#cfgKollegePlattform")}
   };
   if(falsch){toast("Bitte nur Zahlen eintragen, z. B. 49,90");try{falsch.focus();}catch(e){}return;}
   const supa=getSupa();
@@ -18233,6 +18235,11 @@ function openVerdienstSheet(){
       if(Number.isNaN(n)){ toast("Bitte nur eine Zahl eintragen, z. B. 37,50"); f.focus(); return; }
       neu[k]=n==null?0:n;
     }
+    // W45b (Fehlersucher Bedienung): „37.500“ ist jetzt 37500 – auffällig hohe Werte einmal bestätigen lassen
+    const hoch=(neu.proUE>500?["€ pro UE",neu.proUE]:null)||(neu.fixum>20000?["Fixum",neu.fixum]:null)||(neu.bonus>20000?["Bonus",neu.bonus]:null);
+    // ohne Bestätigungsfenster (🗣 K7): erster Tipp zeigt den Hinweis, zweiter Tipp mit denselben Werten speichert
+    const sig=JSON.stringify(neu), knopf=$("#vdSave");
+    if(hoch&&knopf.dataset.hochOk!==sig){ knopf.dataset.hochOk=sig; toast(`${hoch[0]}: ${hoch[1].toLocaleString("de-DE")} € – stimmt das? Nochmal „Speichern“ tippen. Für Cent ein Komma, z. B. 37,50.`); return; }
     Object.assign(v,neu);
     save(); closeSheet(); toast("Gespeichert ✓"); routeStats('cur');
   });

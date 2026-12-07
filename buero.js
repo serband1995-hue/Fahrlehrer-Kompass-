@@ -4411,7 +4411,7 @@ function renderZahlen() {
   const fr = zaehleFristen();
   const provOffen = S.provisionen.filter((p) => p.status === "offen").reduce((a, p) => a + Number(p.betrag || 0), 0);
   const fcFehlt = S.fcAbgaben.filter((q) => q.ist < q.soll).reduce((a, q) => a + (q.soll - q.ist), 0);
-  const verkaufMonat = S.verkaeufe.filter((v) => v.status === "bezahlt" && monatVon(v.aktualisiert_am || v.erstellt_am) === dieser);
+  const verkaufMonat = S.verkaeufe.filter((v) => v.status === "bezahlt" && monatVon(vkBezahltAm(v)) === dieser); // W45b: wie Seite „Verkäufe“ und Monatsbericht
   const diff = (anm[dieser] || 0) - (anm[vorher] || 0);
   const bereich3 = letzte3[0] + ".." + letzte3[letzte3.length - 1];
   const kacheln = `<div class="kacheln">
