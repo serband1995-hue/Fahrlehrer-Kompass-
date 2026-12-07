@@ -22,6 +22,8 @@
   const e = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const meldung = (t) => { try { toast(t); } catch (x) { /* Test ohne App */ } };
   const fehltTabelle = (x) => !!x && (x.code === "42P01" || x.code === "PGRST205" || /does not exist|Could not find the table/i.test(x.message || ""));
+  // W45c: Spalte gekuerzt_anfang_m/gekuerzt_ende_m fehlt (alte Datenbank)
+  const spalteFehlt = (x) => !!x && (x.code === "PGRST204" || x.code === "42703" || (/gekuerzt_/.test(x.message || "") && /column|schema cache|does not exist|Could not find/i.test(x.message || "")));
   const plattform = () => SK.plattform(typeof navigator !== "undefined" ? navigator.userAgent : "");
   const v = () => document.getElementById("view");
 
@@ -479,12 +481,12 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     }
     const f = A.form || {};
     speichernOeffnen({ punkte: A.punkte.map((p) => [p.lat, p.lon]), merk: A.merk.map((m, i) => Object.assign({ lat: m.lat, lon: m.lon, typ: "" }, (f.merk || [])[i] || {})),
-      name: f.name || "", zwecke: f.zwecke || [], vonM: f.vonM || 0, bisM: f.bisM || 0, neuId: f.neuId || null });
+      name: f.name || "", zwecke: f.zwecke || [], vonM: SK.kuerzWert(f.vonM), bisM: SK.kuerzWert(f.bisM), neuId: f.neuId || null });
   }
   function entwurfAusSpeicher(a) {
     const f = (a && a.meta && a.meta.form) || {};
     const merk = (a ? a.merk : []).map((m, i) => Object.assign({ lat: m.lat, lon: m.lon, typ: "" }, (f.merk || [])[i] || {}));
-    return { punkte: (a ? a.punkte : []).map((p) => [p.lat, p.lon]), merk, name: f.name || "", zwecke: f.zwecke || [], vonM: f.vonM || 0, bisM: f.bisM || 0, neuId: f.neuId || null };
+    return { punkte: (a ? a.punkte : []).map((p) => [p.lat, p.lon]), merk, name: f.name || "", zwecke: f.zwecke || [], vonM: SK.kuerzWert(f.vonM), bisM: SK.kuerzWert(f.bisM), neuId: f.neuId || null };
   }
 
   /* ---------- Speichern (nach „Fertig“ oder beim Bearbeiten) ---------- */
@@ -503,12 +505,14 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     // _i = Platz in E.merk (zwei Stellen am selben Ort sind trotzdem zwei Zeilen)
     const mitI = E.merk.map((m, i) => Object.assign({}, m, { _i: i }));
     if (E.fest) return { punkte: E.punkte, markierungen: mitI.map((m) => Object.assign(m, { m: SK.meterBei(E.punkte, [m.lat, m.lon]) })).sort((a, b) => a.m - b.m), laenge_m: Math.round(SK.laenge(E.punkte)), weg: 0 };
-    const k = SK.kuerzen(E.punkte, mitI, E.vonM, E.bisM);
+    const k = SK.kuerzen(E.punkte, mitI, SK.kuerzWert(E.vonM), SK.kuerzWert(E.bisM)); // W45c: mindestens 150 m an jedem Ende
     return { punkte: k.punkte, markierungen: k.markierungen.map((m) => Object.assign(m, { m: SK.meterBei(k.punkte, [m.lat, m.lon]) })).sort((a, b) => a.m - b.m), laenge_m: Math.round(SK.laenge(k.punkte)), weg: k.weg };
   }
   function speichernZeichnen() {
     const d = voll(); d.hidden = false; d.classList.remove("sa-dunkel");
-    const vs = vorschau(), ges = Math.round(SK.laenge(E.punkte)), maxK = Math.max(0, Math.floor(ges / 2 / 10) * 10);
+    if (!E.fest) { E.vonM = SK.kuerzWert(E.vonM); E.bisM = SK.kuerzWert(E.bisM); }
+    const vs = vorschau(), ges = Math.round(SK.laenge(E.punkte)), maxK = Math.max(0, Math.floor((ges - SK.REST_MIN_M) / 2 / 10) * 10);
+    const kurzMin = SK.KUERZEN_MIN, schieber = !E.fest && maxK > kurzMin;
     const scrollAlt = (document.querySelector("#strVoll .ss-rumpf") || {}).scrollTop || 0;
     d.innerHTML = `<div class="sa-kopf"><button class="sa-x" id="ssZu" aria-label="Schließen">‹</button><div class="sa-titel">${E.id ? "Strecke bearbeiten" : "Strecke speichern"}</div><span class="sa-gps" style="border:0;background:transparent;">${SK.kmText(vs.laenge_m)}</span></div>
       <div class="ss-rumpf">
@@ -517,9 +521,10 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         <input class="ss-name" id="ssName" maxlength="${SK.NAME_MAX}" placeholder="z. B. Runde Industriegebiet" value="${e(E.name)}" autocomplete="off" enterkeyhint="done">
         <span class="ss-lab">Wofür? (mehrere möglich)</span>
         <div class="ss-zwecke">${SK.ZWECKE.map((z) => `<button class="str-z${E.zwecke.includes(z.k) ? " on" : ""}" data-sszweck="${z.k}" aria-pressed="${E.zwecke.includes(z.k)}">${E.zwecke.includes(z.k) ? "✓ " : ""}${e(z.t)}</button>`).join("")}</div>
-        ${!E.fest && maxK >= 10 ? `<span class="ss-lab">Anfang und Ende kürzen</span>
-        <div class="ss-kurz"><label>Anfang <b id="ssVonT">${SK.meterText(E.vonM)}</b><input type="range" id="ssVon" min="0" max="${maxK}" step="10" value="${E.vonM}" aria-label="Anfang kürzen in Metern"></label>
-          <label>Ende <b id="ssBisT">${SK.meterText(E.bisM)}</b><input type="range" id="ssBis" min="0" max="${maxK}" step="10" value="${E.bisM}" aria-label="Ende kürzen in Metern"></label></div>
+        ${!E.fest ? `<span class="ss-lab">Anfang und Ende kürzen</span>
+        ${schieber ? `<div class="ss-kurz"><label>Anfang <b id="ssVonT">${SK.meterText(E.vonM)}</b><input type="range" id="ssVon" min="${kurzMin}" max="${maxK}" step="10" value="${Math.min(E.vonM, maxK)}" aria-label="Anfang kürzen in Metern"></label>
+          <label>Ende <b id="ssBisT">${SK.meterText(E.bisM)}</b><input type="range" id="ssBis" min="${kurzMin}" max="${maxK}" step="10" value="${Math.min(E.bisM, maxK)}" aria-label="Ende kürzen in Metern"></label></div>` : ""}
+        <p class="ss-dsgvo" style="margin-top:6px;" id="ssKurzHinweis">${SK.langGenug(E.punkte, E.vonM, E.bisM) ? `Anfang und Ende werden immer mindestens ${kurzMin} m gekürzt. So sieht niemand, wo der Schüler abgeholt wurde.` : `Die Strecke ist zu kurz zum Speichern: Anfang und Ende werden je ${kurzMin} m gekürzt (Schutz der Abholadresse).`}</p>
         ${vs.weg ? `<p class="ss-dsgvo" style="margin-top:8px;">${vs.weg} ${vs.weg === 1 ? "Markierung fällt" : "Markierungen fallen"} durch das Kürzen weg.</p>` : ""}` : ""}
         <span class="ss-lab">Gemerkte Stellen · Schild wählen</span>
         ${E.merk.length ? vs.markierungen.map((m) => { const i = m._i; const sc = SK.schild(m.typ); const zus = [SK.meterText(m.m || 0) + " nach dem Start", m.bis ? "bis " + SK.datumText(m.bis) : "", m.notiz || ""].filter(Boolean);
@@ -566,7 +571,8 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         <div class="sw-blatt"><div class="sw-raster">${SK.SCHILDER.map((s) => `<button class="sw-s${wahl === s.k ? " on" : ""}" data-swk="${s.k}" aria-pressed="${wahl === s.k}">${SK.schildHTML(s.k, 46)}<span>${e(s.t)}</span></button>`).join("")}</div>
         <div class="sw-zusatz">${sc && sc.bis ? `<label class="ss-lab" for="swBis" style="margin-top:6px;">Gilt bis (Baustelle)</label><input type="date" id="swBis" value="${e(bis)}">` : ""}
           <label class="ss-lab" for="swNotiz" style="margin-top:12px;">${wahl === "notiz" ? "Notiz" : "Notiz (freiwillig)"}</label>
-          <textarea id="swNotiz" maxlength="${SK.NOTIZ_MAX}" placeholder="z. B. Schild schlecht zu sehen">${e(notiz)}</textarea><div class="sw-rest" id="swRest">${notiz.length}/${SK.NOTIZ_MAX}</div></div>
+          <textarea id="swNotiz" maxlength="${SK.NOTIZ_MAX}" placeholder="z. B. Schild schlecht zu sehen" aria-describedby="swNotizHinweis">${e(notiz)}</textarea><div class="sw-rest" id="swRest">${notiz.length}/${SK.NOTIZ_MAX}</div>
+          <p class="ss-dsgvo" id="swNotizHinweis" style="margin-top:4px;">Keine Namen und keine Adressen eintragen – alle Fahrlehrer der Fahrschule sehen die Notiz.</p></div>
         </div><div class="btn-row sheet-knoepfe sw-blatt"><button class="btn btn-ghost" id="swAbbr">Abbrechen</button><button class="btn btn-primary" id="swOk">Übernehmen</button></div>`);
       document.querySelectorAll("[data-swk]").forEach((b) => b.addEventListener("click", () => { notiz = document.getElementById("swNotiz").value; const bi = document.getElementById("swBis"); if (bi) bis = bi.value; wahl = b.dataset.swk; zeichne(); }));
       const nz = document.getElementById("swNotiz"); nz.addEventListener("input", () => { document.getElementById("swRest").textContent = nz.value.length + "/" + SK.NOTIZ_MAX; });
@@ -598,16 +604,22 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     if (laedtHoch) return;
     E.name = (document.getElementById("ssName") || {}).value || E.name;
     if (vorschau().markierungen.some((m) => !SK.schild(m.typ))) { meldung("Bitte für jede gemerkte Stelle ein Schild wählen (oder die Stelle mit ✕ entfernen)."); return; }
+    if (!E.fest && !SK.langGenug(E.punkte, E.vonM, E.bisM)) { meldung(`Die Strecke ist zu kurz: Anfang und Ende werden je ${SK.KUERZEN_MIN} m gekürzt.`); return; }
     const fertigS = E.fest
-      ? { punkte: E.punkte, markierungen: SK.zumSpeichern(E.punkte, E.merk, { toleranz: 0 }).markierungen, laenge_m: Math.round(SK.laenge(E.punkte)) }
+      ? { punkte: E.punkte, markierungen: SK.zumSpeichern(E.punkte, E.merk, { toleranz: 0, ohneKuerzen: true }).markierungen, laenge_m: Math.round(SK.laenge(E.punkte)) }
       : SK.zumSpeichern(E.punkte, E.merk, { vonM: E.vonM, bisM: E.bisM });
     const zeile = { name: String(E.name || "").trim(), zwecke: E.zwecke.slice(), punkte: fertigS.punkte, markierungen: fertigS.markierungen, laenge_m: fertigS.laenge_m };
+    // W45c: der Server kürzt nach, was hier fehlt (mindestens 150 m). Er muss wissen, wie viel schon gekürzt ist.
+    const gekuerzt = E.fest ? null : { gekuerzt_anfang_m: fertigS.vonM, gekuerzt_ende_m: fertigS.bisM };
     const f = SK.pruefen(zeile); if (f) { meldung(f); return; }
     const p = prof(), sb = supa();
     if (!p || !p.fahrschule_id || !sb) { meldung("Ohne Anmeldung oder Netz geht Speichern nicht. Die Aufnahme bleibt im Handy."); return; }
     laedtHoch = true; const knopf = document.getElementById("ssOk"); if (knopf) { knopf.disabled = true; knopf.textContent = "Speichert …"; }
     try {
-      let r = E.id ? await sb.from("fs_strecken").update(zeile).eq("id", E.id).select("*") : await sb.from("fs_strecken").insert(Object.assign({ id: E.neuId, fahrschule_id: p.fahrschule_id, verfasser_id: ich().id }, zeile)).select("*");
+      const neueZeile = (mit) => Object.assign({ id: E.neuId, fahrschule_id: p.fahrschule_id, verfasser_id: ich().id }, zeile, mit && gekuerzt ? gekuerzt : {});
+      let r = E.id ? await sb.from("fs_strecken").update(zeile).eq("id", E.id).select("*") : await sb.from("fs_strecken").insert(neueZeile(true)).select("*");
+      // Datenbank ohne die neuen Spalten (Migration w45c_01 noch nicht eingespielt): ohne sie speichern (die Linie ist hier schon gekürzt)
+      if (!E.id && r.error && spalteFehlt(r.error)) r = await sb.from("fs_strecken").insert(neueZeile(false)).select("*");
       // Schon da (erstes Speichern kam an, nur die Antwort ging verloren): die gespeicherte Strecke holen
       if (r.error && r.error.code === "23505" && !E.id) r = await sb.from("fs_strecken").select("*").eq("id", E.neuId);
       if (r.error) throw r.error;

@@ -42,10 +42,22 @@ const k = SK.kuerzen(gerade, [{ lat: gerade[3][0], lon: 8.76, typ: "stopp" }, { 
 pruefe("A13 Kürzen: 300 m weniger (±15 m)", Math.abs(SK.laenge(k.punkte) - (ges - 300)) < 15, [ges, SK.laenge(k.punkte)]);
 pruefe("A14 Kürzen: Markierung am Anfang fällt weg, Mitte bleibt", k.markierungen.length === 1 && k.markierungen[0].typ === "ampel" && k.weg === 1);
 const fs = SK.zumSpeichern(gerade.map((p, i) => [p[0], p[1] + (i % 2 ? 0.000002 : 0)]), [{ lat: gerade[150][0], lon: 8.76, typ: "stopp", notiz: "  Schild  \u0007 ", t: 123, schueler: "x" }, { lat: gerade[50][0], lon: 8.76, typ: "baustelle", bis: "2027-01-31" }], {});
-pruefe("A15 Speichern: Markierungen nach Meter sortiert, Meter stimmen", fs.markierungen[0].typ === "baustelle" && Math.abs(fs.markierungen[1].m - 1668) < 15, fs.markierungen);
+pruefe("A15 Speichern: Markierungen nach Meter sortiert, Meter stimmen (W45c: ab dem gekürzten Start, 150 m weniger)", fs.markierungen[0].typ === "baustelle" && Math.abs(fs.markierungen[1].m - 1518) < 15, fs.markierungen);
 pruefe("A16 Speichern: nur erlaubte Felder (keine Zeit, kein Schüler), Notiz bereinigt", JSON.stringify(Object.keys(fs.markierungen[1]).sort()) === JSON.stringify(["lat", "lon", "m", "notiz", "typ"]) && fs.markierungen[1].notiz === "Schild", fs.markierungen[1]);
 pruefe("A17 Speichern: auf 5 Nachkommastellen gerundet", fs.punkte.every((p) => p.every((x) => Math.round(x * 1e5) / 1e5 === x)));
-pruefe("A18 Speichern: Länge stimmt (±5 m)", Math.abs(fs.laenge_m - ges) < 5, [fs.laenge_m, ges]);
+pruefe("A18 Speichern: Länge stimmt (W45c: 2 × 150 m gekürzt, ±15 m)", Math.abs(fs.laenge_m - (ges - 300)) < 15 && fs.vonM === 150 && fs.bisM === 150, [fs.laenge_m, ges, fs.vonM, fs.bisM]);
+// W45c Punkt 22: Mindest-Kürzen schützt die Abholadresse
+{
+  const z0 = SK.zumSpeichern(gerade, [], { vonM: 0, bisM: 0 });
+  pruefe("A18a W45c: 0 m gewählt → trotzdem 150 m vorn und hinten gekürzt", z0.vonM === 150 && z0.bisM === 150 && SK.abstand(z0.punkte[0], gerade[0]) > 140 && SK.abstand(z0.punkte[z0.punkte.length - 1], gerade[199]) > 140, [z0.vonM, z0.bisM, Math.round(SK.abstand(z0.punkte[0], gerade[0]))]);
+  const z3 = SK.zumSpeichern(gerade, [], { vonM: 300, bisM: 200 });
+  pruefe("A18b W45c: mehr als 150 m gewählt bleibt", z3.vonM === 300 && z3.bisM === 200 && Math.abs(z3.laenge_m - (ges - 500)) < 15, [z3.vonM, z3.bisM, z3.laenge_m]);
+  pruefe("A18c W45c: Maps-Link startet nicht an der Abholadresse", new URL(SK.googleMapsUrl(z0.punkte)).searchParams.get("origin") !== gerade[0].join(","));
+  pruefe("A18d W45c: kuerzWert", SK.kuerzWert(0) === 150 && SK.kuerzWert(undefined) === 150 && SK.kuerzWert("abc") === 150 && SK.kuerzWert(260) === 260 && SK.KUERZEN_MIN === 150);
+  const kurz = gerade.slice(0, 30); // ~320 m
+  pruefe("A18e W45c: zu kurz für das Mindest-Kürzen erkannt", !SK.langGenug(kurz, 0, 0) && SK.langGenug(gerade, 0, 0), Math.round(SK.laenge(kurz)));
+  pruefe("A18f W45c: Bearbeiten (ohneKuerzen) lässt die gespeicherte Linie, wie sie ist", SK.zumSpeichern(gerade, [], { ohneKuerzen: true, toleranz: 0 }).punkte.length === 200);
+}
 // Google Maps
 const demo = DEMO.strecken(SK, "fs");
 const url = SK.googleMapsUrl(demo[2].punkte, 8), u = new URL(url);
@@ -177,8 +189,10 @@ for (const [i, typ] of [[0, "ampel"], [1, "baustelle"]]) {
   if (typ === "baustelle") { await page.fill("#swBis", "2027-02-28"); await page.fill("#swNotiz", "Engstelle, nur eine Spur"); }
   await page.click("#swOk"); await page.waitForTimeout(300);
 }
-// Anfang kürzen (100 m)
-await page.evaluate(() => { const r = document.getElementById("ssVon"); r.value = 100; r.dispatchEvent(new Event("change")); }); await page.waitForTimeout(200);
+// W45c: Schieber beginnt bei 150 m (Mindest-Kürzen), Hinweis steht da; Anfang auf 200 m
+pruefe("B13a W45c: Schieber Anfang/Ende ab 150 m, Standard 150 m, Hinweis zur Abholadresse", await page.evaluate(() => { const v = document.getElementById("ssVon"), b = document.getElementById("ssBis");
+  return !!v && v.min === "150" && v.value === "150" && b.min === "150" && b.value === "150" && /mindestens 150 m/.test(document.getElementById("ssKurzHinweis").textContent); }));
+await page.evaluate(() => { const r = document.getElementById("ssVon"); r.value = 200; r.dispatchEvent(new Event("change")); }); await page.waitForTimeout(200);
 await page.click("#ssOk"); await page.waitForTimeout(700);
 const gesendet = await page.evaluate(() => window.__T.gesendet[0]);
 pruefe("B14 gesendet: Name, Zweck, Fahrschule, Verfasser", gesendet && gesendet.name === "Testrunde Kaiserlei" && JSON.stringify(gesendet.zwecke) === '["fahrstreifenwechsel"]' && gesendet.fahrschule_id === "fs-A" && gesendet.verfasser_id === "u-serban", gesendet);
@@ -186,7 +200,8 @@ pruefe("B15 gesendet: Linie vereinfacht (weniger Punkte als aufgenommen), gülti
 pruefe("B16 gesendet: keine Zeiten, kein Schüler", gesendet && !/"t":|zeit|uhr|schueler|termin/i.test(JSON.stringify(gesendet)), Object.keys(gesendet || {}));
 pruefe("B17 gesendet: Markierungen mit Schild, Baustelle mit Datum und Notiz", gesendet && gesendet.markierungen.length === 2 && gesendet.markierungen[0].typ === "ampel" && gesendet.markierungen[1].bis === "2027-02-28" && gesendet.markierungen[1].notiz === "Engstelle, nur eine Spur", gesendet && gesendet.markierungen);
 const rohLaenge = SK.laenge(roh.slice(6));
-pruefe("B18 Kürzen wirkt (~100 m kürzer)", gesendet && gesendet.laenge_m < rohLaenge - 60 && gesendet.laenge_m > rohLaenge - 160, [gesendet && gesendet.laenge_m, Math.round(rohLaenge)]);
+pruefe("B18 Kürzen wirkt (W45c: 200 m vorn + 150 m hinten, ~350 m kürzer)", gesendet && gesendet.laenge_m < rohLaenge - 300 && gesendet.laenge_m > rohLaenge - 410, [gesendet && gesendet.laenge_m, Math.round(rohLaenge)]);
+pruefe("B18a W45c: gesendet, wie viel schon gekürzt ist (der Server kürzt nur nach, was fehlt)", gesendet && gesendet.gekuerzt_anfang_m === 200 && gesendet.gekuerzt_ende_m === 150, gesendet && [gesendet.gekuerzt_anfang_m, gesendet.gekuerzt_ende_m]);
 pruefe("B19 nach Speichern: Detail offen, Vollbild zu", await page.evaluate(() => !STR.offen() && /Testrunde Kaiserlei/.test(document.querySelector(".str-d-titel").textContent)));
 pruefe("B20 Handy-Speicher nach Speichern leer", await page.evaluate(() => STR._idb.alles().then((a) => !a.meta && !a.punkte.length && !a.merk.length)));
 await page.click("#strMaps"); await page.waitForTimeout(150);

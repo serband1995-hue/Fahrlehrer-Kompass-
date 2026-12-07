@@ -156,9 +156,17 @@
     if (s.vertrag_am) return addMonthsISO(s.vertrag_am, reaktMonate(regel));
     return null;
   }
+  // W45c: vom Vertragstag aus rechnen, nicht vom letzten Fälligkeitstag. Sonst wandert der Tag (31.08. → 28.02. → 28.08.).
+  // Liegt die Fälligkeit auf dem Raster Vertrag + k·Monate, ist die nächste Vertrag + (k+1)·Monate; sonst (vom Büro von Hand
+  // gesetztes Datum) wie bisher Fälligkeit + Monate.
   function reaktNachZahlung(s, regel) {
-    const f = reaktFaellig(s, regel);
-    return f ? addMonthsISO(f, reaktMonate(regel)) : null;
+    const f = reaktFaellig(s, regel), m = reaktMonate(regel);
+    if (!f) return null;
+    const v = s && s.vertrag_am ? String(s.vertrag_am).slice(0, 10) : "";
+    if (ISO_TAG.test(v) && m > 0 && f > v) {
+      for (let k = 1; k <= 600; k++) { const d = addMonthsISO(v, k * m); if (d === f) return addMonthsISO(v, (k + 1) * m); if (d > f) break; }
+    }
+    return addMonthsISO(f, m);
   }
   // Reaktivierung für diesen Schüler frei? Frei heute oder am Vertragstag (Entscheidung 1a der Hauptsitzung, 24.11.2026)
   function reaktEntfaellt(s, heute, regel) {

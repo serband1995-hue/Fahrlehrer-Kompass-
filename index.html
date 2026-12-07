@@ -15817,7 +15817,7 @@ function _ptZeit(tag,fenster,anzahl,datum,von,klasse){ return PT.zeitraum?PT.zei
 // Zeile aus pruefungstermine → Eintrag für _ptKfFrage (an neuer Stelle: tag+fenster oder datum+von)
 function _ptKfAus(row,tag,fenster,datum,von){ const anzahl=Number(row.fenster_anzahl)||PT.fensterAnzahlFuer(row.klasse);
   return Object.assign({id:row.id,kt:row.kalender_termin_id||null,sid:row.schueler_id,fahrlehrer:row.fahrlehrer_id||null},_ptZeit(tag,fenster,anzahl,datum,von,row.klasse)); }
-function _ptZeitText(row){ const tag=row.pruefungstag_id?_pt.tage.find(t=>t.id===row.pruefungstag_id):null; return tag&&row.fenster!=null?`${PT.fensterVon(tag,row.fenster)}–${PT.fensterBis(tag,row.fenster,row.fenster_anzahl||1)}`:(PT.hm(row.von)||""); }
+function _ptZeitText(row){ const tag=row.pruefungstag_id?_pt.tage.find(t=>t.id===row.pruefungstag_id):null; return tag&&row.fenster!=null?(PT.pruefungZeitText?PT.pruefungZeitText(tag,row):`${PT.fensterVon(tag,row.fenster)}–${PT.fensterBis(tag,row.fenster,row.fenster_anzahl||1)}`):(PT.hm(row.von)||""); }
 
 // Lkw (zwei Fenster) nur dorthin tauschen, wo am Platz des anderen genug frei ist
 function _ptTauschPasst(aId,b){ const a=_pt.eigene.find(r=>r.id===aId); if(!a||!b)return false; const ta=_pt.tage.find(t=>t.id===a.pruefungstag_id), tb=_pt.tage.find(t=>t.id===b.pruefungstag_id); if(!ta||!tb)return false;

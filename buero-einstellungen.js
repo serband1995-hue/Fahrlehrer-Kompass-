@@ -87,15 +87,26 @@
   const entwurfWeg = (id) => { delete Z.entwurf[ek(id)]; };
   const entwurfFeldWeg = (id, name) => { const d = Z.entwurf[ek(id)]; if (d) { delete d[name]; if (!Object.keys(d).length) entwurfWeg(id); } };
 
+  // Funktion fahrschule_konfig_setzen fehlt (Migration noch nicht eingespielt)?
+  const konfigRpcFehlt = (e) => !!e && (["PGRST202", "42883"].includes(e.code) || e.status === 404 || /could not find the function|does not exist|schema cache/i.test(String(e.message || "")));
   // Eine Zahl in fahrschulen.konfiguration speichern: gleicher Weg wie vorher auf der Fristen-Seite
   async function konfigSpeichern(feld, wert, ctx, thema) {
-    // frisch holen und nur das eigene Feld ergänzen: zwei PCs überschreiben einander nicht (wie in der App)
+    // W45c: nur den geänderten Schlüssel schreiben. Die Datenbank fügt ihn in einem Schritt ein (jsonb-Merge), so kann ein
+    // zweiter PC zwischen Lesen und Schreiben nichts verlieren. Ohne die Funktion (Migration w45c_04 noch nicht eingespielt):
+    // wie bisher frisch holen, ergänzen, schreiben.
     const fsId = S.fsId;
-    const cur = await supa.from("fahrschulen").select("konfiguration").eq("id", fsId).single();
-    if (cur.error || !cur.data) { ctx.meldung("Nicht gespeichert: Die Einstellungen konnten nicht geladen werden.", "fehler"); return false; }
-    const neu = Object.assign({}, cur.data.konfiguration || {}, { [feld]: wert });
-    const res = await supa.from("fahrschulen").update({ konfiguration: neu }).eq("id", fsId).select("id");
-    if (res.error || !res.data || !res.data.length) { ctx.meldung("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), "fehler"); return false; }
+    let neu = null;
+    const rpc = await supa.rpc("fahrschule_konfig_setzen", { p_fahrschule: fsId, p_werte: { [feld]: wert } });
+    if (!rpc.error && rpc.data && typeof rpc.data === "object" && !Array.isArray(rpc.data)) neu = rpc.data;
+    else if (rpc.error && !konfigRpcFehlt(rpc.error)) { ctx.meldung("Nicht gespeichert: " + dbFehlerText(rpc.error), "fehler"); return false; }
+    else if (!rpc.error) { ctx.meldung("Nicht gespeichert: keine Berechtigung", "fehler"); return false; }
+    else {
+      const cur = await supa.from("fahrschulen").select("konfiguration").eq("id", fsId).single();
+      if (cur.error || !cur.data) { ctx.meldung("Nicht gespeichert: Die Einstellungen konnten nicht geladen werden.", "fehler"); return false; }
+      neu = Object.assign({}, cur.data.konfiguration || {}, { [feld]: wert });
+      const res = await supa.from("fahrschulen").update({ konfiguration: neu }).eq("id", fsId).select("id");
+      if (res.error || !res.data || !res.data.length) { ctx.meldung("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), "fehler"); return false; }
+    }
     if (S.fsId === fsId && S.fs) S.fs.konfiguration = neu;
     entwurfWeg(thema);
     toast("Einstellungen gespeichert");
