@@ -39,7 +39,39 @@ gl("Monate und Jahre", [st({ faellig_am: "2027-04-01" })[2], st({ faellig_am: "2
 gl("erledigt", st({ erledigt_am: "2026-12-01", erledigt_von_name: "Büro" }), ["erledigt", "erledigt", "erledigt am 01.12.2026 von Büro"]);
 gl("gelöscht zählt nicht", st({ geloescht_am: "x", faellig_am: "2020-01-01" })[0], "weg");
 gl("Abstand in Worten", [K.intervallText({ intervall_monate: 24 }), K.intervallText({ intervall_monate: 12 }), K.intervallText({ intervall_monate: 6 }), K.intervallText({}), K.intervallText({ intervall_monate: 1 })], ["alle 2 Jahre", "jedes Jahr", "alle 6 Monate", "einmalig", "jeden Monat"]);
-gl("erledigt → nächste: ab dem Erledigt-Datum; einmalig: keine", [K.folgeDatum(F({ intervall_monate: 24 }), "2026-12-18"), K.folgeDatum(F({ intervall_monate: null }), "2026-12-18")], ["2028-12-18", ""]);
+gl("erledigt → nächste: HU ab dem Erledigt-Datum; einmalig: keine", [K.folgeDatum(F({ intervall_monate: 24 }), "2026-12-18"), K.folgeDatum(F({ intervall_monate: null }), "2026-12-18")], ["2028-12-18", ""]);
+// W45 Punkt 8: früh erledigt → ab Fälligkeit (kein Wandern nach vorn), spät → ab Erledigt-Datum, HU (mit AU) immer ab dem Prüfdatum
+const R6 = F({ art: "reifen", faellig_am: "2027-04-01", intervall_monate: 6 });
+gl("8 früh erledigt → ab dem Fälligkeitsdatum", K.folgeDatum(R6, "2027-03-20"), "2027-10-01");
+gl("8 pünktlich erledigt → ab dem Tag", K.folgeDatum(R6, "2027-04-01"), "2027-10-01");
+gl("8 spät erledigt → ab dem Erledigt-Datum", K.folgeDatum(R6, "2027-04-15"), "2027-10-15");
+gl("8 HU früh und spät → immer ab dem Prüfdatum", [K.folgeDatum(F({ faellig_am: "2027-06-01" }), "2027-05-10"), K.folgeDatum(F({ faellig_am: "2027-06-01" }), "2027-07-20")], ["2029-05-10", "2029-07-20"]);
+gl("8 Monatsende bleibt wie die Datenbank", K.folgeDatum(F({ art: "inspektion", faellig_am: "2027-01-31", intervall_monate: 1 }), "2027-01-10"), "2027-02-28");
+gl("8 Basis", [K.folgeBasis(R6, "2027-03-20"), K.folgeBasis(R6, "2027-04-15"), K.folgeBasis(F({}), "2027-05-10")], ["2027-04-01", "2027-04-15", "2027-05-10"]);
+// W45 7c: „wieder offen“ darf keine zweite offene Frist gleicher Art erzeugen
+{
+  const alt = F({ id: "h0", erledigt_am: "2026-12-01" });
+  const folgeUnberuehrt = F({ id: "h1", vorgaenger_id: "h0", erstellt_von_name: "von selbst (Folge-Frist)", erstellt_am: "2026-12-01T10:00:00Z", aktualisiert_am: "2026-12-01T10:00:00Z" });
+  const folgeGeaendert = Object.assign({}, folgeUnberuehrt, { aktualisiert_am: "2026-12-02T08:00:00Z" });
+  gl("7c unberührte Folge-Frist: kein Konflikt (wird zurückgenommen)", K.wiederOffenKonflikt(alt, [alt, folgeUnberuehrt]), null);
+  gl("7c geänderte Folge-Frist: Konflikt", (K.wiederOffenKonflikt(alt, [alt, folgeGeaendert]) || {}).id, "h1");
+  gl("7c andere offene HU am selben Auto: Konflikt", (K.wiederOffenKonflikt(alt, [alt, F({ id: "h9" })]) || {}).id, "h9");
+  gl("7c offene HU an einem anderen Auto / im Papierkorb / erledigt: kein Konflikt", [K.wiederOffenKonflikt(alt, [alt, F({ fahrzeug_id: "b" })]), K.wiederOffenKonflikt(alt, [alt, F({ geloescht_am: "x" })]), K.wiederOffenKonflikt(alt, [alt, F({ erledigt_am: "2026-01-01" })])], [null, null, null]);
+  const ei = F({ id: "e0", art: "eigene", erledigt_am: "2026-12-01" });
+  gl("7c „eigene“: andere offene eigene Erinnerung stört nicht", K.wiederOffenKonflikt(ei, [ei, F({ art: "eigene" })]), null);
+  gl("7c offene Frist: nichts zu prüfen", K.wiederOffenKonflikt(F({}), [F({})]), null);
+}
+// W45 7d: Km-Stand plausibel
+{
+  const KM = [Ei({ id: "k1", art: "km", km: 48000, datum: "2026-12-01" }), Ei({ id: "k2", art: "km", km: 50000, datum: "2026-12-05" }), Ei({ id: "kx", art: "km", km: 999999, datum: "2026-12-04", geloescht_am: "x" }), Ei({ id: "kb", art: "km", km: 1, datum: "2026-12-04", fahrzeug_id: "b" })];
+  const p = (km, d, ohne) => K.kmPruefen(KM, "a", km, d, ohne).art;
+  gl("7d passend: neuer Stand, nachgetragen dazwischen, genau 5.000 mehr", [p(50100, "2026-12-06"), p(49000, "2026-12-03"), p(55000, "2026-12-06")], ["", "", ""]);
+  gl("7d kleiner / größer als später / Sprung", [p(49999, "2026-12-06"), p(50001, "2026-12-03"), p(55001, "2026-12-06")], ["kleiner", "groesser", "sprung"]);
+  gl("7d gelöschte Einträge und andere Autos zählen nicht; erster Stand ohne Vergleich", [p(49000, "2026-12-04"), K.kmPruefen([], "a", 5, "2026-12-01").art], ["", ""]);
+  gl("7d beim Ändern zählt der Eintrag selbst nicht", p(45000, "2026-12-05", "k2"), "kleiner");
+  gl("7d Text nennt Stand und Datum", K.kmPruefen(KM, "a", 100, "2026-12-06").text, "Das ist weniger als der letzte Stand (50.000 km am 05.12.2026).");
+  gl("7d Grenze 5.000 km", K.KM_SPRUNG, 5000);
+}
 // Listen
 const FR = [F({ id: "1", faellig_am: "2026-12-15", titel: "UVV" }), F({ id: "2", faellig_am: "2026-11-29" }), F({ id: "3", faellig_am: "2026-01-01", erledigt_am: "2026-01-02" }), F({ id: "4", faellig_am: "2026-01-01", geloescht_am: "x" }), F({ id: "5", fahrzeug_id: "b", faellig_am: "2027-01-12", titel: "Inspektion" }), F({ id: "6", fahrzeug_id: "e", art: "fuehrerscheinkontrolle", titel: "", faellig_am: "2026-12-04" })];
 gl("offene Fristen: nach Fälligkeit, ohne erledigte und gelöschte", K.offeneFristen(FR, "a").map((f) => f.id), ["2", "1"]);

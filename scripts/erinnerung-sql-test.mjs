@@ -106,9 +106,10 @@ const FAELLE = [
   ["Behörde in 30 Tagen", { theorie_frist_bis: tag(30) }, "behoerde", { vorlage_art: "erinnerung_behoerde", frist_am: tag(30), tage: 30 }],
   ["Behörde: Theorie bestanden = erledigt", { theorie_frist_bis: tag(30), theorie_bestanden_am: tag(-3) }, "behoerde", { fehler: "erledigt" }],
   ["Behörde in 70 Tagen noch nicht", { theorie_frist_bis: tag(70) }, "behoerde", { fehler: "nicht_faellig" }],
-  ["Umschreiber Türkei, in 25 Tagen", { ausbildungsart: "umschreibung", auslands_fs: [TR], wohnsitz_de_seit: KR.addMonthsISO(tag(25), -6) }, "umschreiber", { vorlage_art: "erinnerung_umschreiber", frist_am: tag(25), tage: 25 }],
+  // W45: am Monatsende (z. B. heute+25 = 31.12.) ergibt „−6 Monate, dann +6 Monate“ nicht wieder denselben Tag → Frist aus dem Wohnsitz rechnen
+  ["Umschreiber Türkei, in 25 Tagen", { ausbildungsart: "umschreibung", auslands_fs: [TR], wohnsitz_de_seit: KR.addMonthsISO(tag(25), -6) }, "umschreiber", (() => { const f = KR.addMonthsISO(KR.addMonthsISO(tag(25), -6), 6); let n = 0; while (tag(n) < f) n++; return { vorlage_art: "erinnerung_umschreiber", frist_am: f, tage: n }; })()],
   ["Umschreiber in 31 Tagen noch nicht", { ausbildungsart: "umschreibung", auslands_fs: [TR], wohnsitz_de_seit: fruehestens(tag(31), 6) }, "umschreiber", { fehler: "nicht_faellig" }],
-  ["Umschreiber über ausbildung.umschreiber", { ausbildung: { umschreiber: true }, auslands_fs: [TR], wohnsitz_de_seit: KR.addMonthsISO(tag(5), -6) }, "umschreiber", { vorlage_art: "erinnerung_umschreiber", frist_am: tag(5), tage: 5 }],
+  ["Umschreiber über ausbildung.umschreiber", { ausbildung: { umschreiber: true }, auslands_fs: [TR], wohnsitz_de_seit: KR.addMonthsISO(tag(5), -6) }, "umschreiber", (() => { const f = KR.addMonthsISO(KR.addMonthsISO(tag(5), -6), 6); let n = 0; while (tag(n) < f) n++; return { vorlage_art: "erinnerung_umschreiber", frist_am: f, tage: n }; })()],
   ["Umschreiber EU (Polen + Türkei): keine Frist", { ausbildungsart: "umschreibung", auslands_fs: [TR, { land: "polen" }], wohnsitz_de_seit: tag(-170) }, "umschreiber", { fehler: "keine_frist" }],
   ["Umschreiber Land unbekannt", { ausbildungsart: "umschreibung", auslands_fs: [{ land: "Atlantis" }], wohnsitz_de_seit: tag(-170) }, "umschreiber", { fehler: "keine_frist" }],
   ["kein Umschreiber", { ausbildungsart: "ersterwerb", auslands_fs: [TR], wohnsitz_de_seit: tag(-170) }, "umschreiber", { fehler: "keine_frist" }],

@@ -4,6 +4,22 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.07.1", datum: "2026-12-07", kurz: "Reparaturen: Absage-Mails, Online-Buchung und Autos.",
+    punkte: ["Sagst du einen online gebuchten Termin ab, geht die E-Mail an den Schüler nicht mehr verloren, wenn gerade kein Netz ist. Sie wird später nachgeholt.",
+             "Holst du einen abgesagten Termin aus dem Papierkorb zurück, bekommt der Schüler keine Absage mehr.",
+             "Beim Absagen mehrerer Termine siehst du genau, wer eine E-Mail bekommt. Was nicht abgesagt werden konnte, bleibt in einer Liste stehen.",
+             "Bei mehr als 5 Terminen hast du mindestens 15 Sekunden für „Rückgängig“. Andere Meldungen schieben den Knopf nicht mehr weg.",
+             "Online-Buchung: Ein verkauftes Auto ist nicht mehr buchbar. Für abgesagte Fahrstunden geht keine Erinnerung mehr raus.",
+             "Online-Buchung ist besser gegen Massen-Buchungen geschützt. Für Schüler ändert sich beim Buchen nichts.",
+             "Autos: Wird eine Frist früh erledigt, zählt die nächste ab dem alten Termin. Die HU zählt wie gesetzlich ab der Prüfung.",
+             "Autos: Der Km-Stand muss zum letzten Stand passen. Große Sprünge trägt das Büro ein."] },
+  { version: "2026.12.06.1", datum: "2026-12-06", kurz: "Sicherer Abgleich zwischen Handy, Cloud und Büro.",
+    punkte: ["Hat das Büro einen Termin verschoben oder abgesagt, während dein Handy offline war, bleibt jetzt der Stand vom Büro. Du bekommst einen Hinweis, statt dass das Handy die Änderung still zurückdreht.",
+             "Ein Termin, den das Büro inzwischen geändert hat, wird beim Löschen auf dem Handy nicht mehr mit gelöscht. Er kommt mit dem Stand vom Büro zurück.",
+             "Ist der Speicher auf dem Handy voll, gehen nach einem Neustart keine neuen Termine mehr verloren.",
+             "Ist die App in zwei Fenstern offen (zum Beispiel App und Browser), speichert nur noch eines. Das andere zeigt oben einen Hinweis mit dem Knopf „Hier nutzen“.",
+             "Der Punkt oben wird nur noch grün, wenn wirklich alles angekommen ist.",
+             "Büro: Hat jemand einen Termin geändert, während du ihn offen hattest, wird er nicht mehr still überschrieben. Du bekommst die Bitte, ihn neu zu öffnen."] },
   { version: "2026.12.04.1", datum: "2026-12-04", kurz: "Neu: der Bereich „Autos“ mit Fristen und Mängeln.",
     punkte: ["Neu im Menü: „Autos“. Dort siehst du deine Autos mit Stand, Kennzeichen und der nächsten Frist.",
              "Mit einem Tipp trägst du den Km-Stand ein oder meldest einen Mangel. Unter „Mehr“ liegt die ganze Akte: Überblick, Fristen, Verlauf, Mängel.",

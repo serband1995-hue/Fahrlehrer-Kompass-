@@ -114,7 +114,7 @@ await pruefe("A4", "Eingetragene lassen sich nicht laden → nichts wird gespeic
   const f = [];
   const n = await page.evaluate(() => window.__rpc.filter((x) => x.name === "theorie_teilnahme_setzen").length);
   if (n) f.push(n + " setzen-Aufrufe trotz Fehler");
-  const toastT = await page.evaluate(() => document.getElementById("toast").textContent);
+  const toastT = await page.evaluate(() => document.getElementById("toast").textContent + " | " + ((document.getElementById("toastNeben") || {}).textContent || "")); // W45: zweites Feld während eines Rückgängig
   if (!/nicht geladen/.test(toastT)) f.push("Meldung: " + toastT);
   if (!(await page.isVisible("#sheet.open"))) f.push("Blatt zu früh geschlossen");
   await page.evaluate(() => { window.__modus = {}; closeSheet(); });
@@ -124,7 +124,7 @@ await pruefe("A5", "Keine Berechtigung (Datenbank meldet Fehler) → verständli
   await page.evaluate(() => { window.__modus = { setzenFehler: "keine_berechtigung" }; });
   await page.click(".theorie-besuch .tb-nachtragen"); await page.waitForTimeout(200);
   await page.click('#tnLekt .pill[data-k="9"]'); await page.click("#tnSpeichern"); await page.waitForTimeout(400);
-  const toastT = await page.evaluate(() => document.getElementById("toast").textContent);
+  const toastT = await page.evaluate(() => document.getElementById("toast").textContent + " | " + ((document.getElementById("toastNeben") || {}).textContent || "")); // W45: zweites Feld während eines Rückgängig
   const lokal = await page.evaluate(() => _theorieBesuch.b1.map((x) => x.lektion).join());
   await page.evaluate(() => { window.__modus = {}; closeSheet(); });
   const f = [];
@@ -159,7 +159,7 @@ await pruefe("A8", "Entfernen bei archiviertem Schüler (Datenbank wählt nicht 
   await page.waitForTimeout(200);
   await page.evaluate(() => { document.querySelector(".tb-liste").open = true; });
   await page.click('.theorie-besuch [data-tb="weg"][data-lektion="8"]'); await page.waitForTimeout(500);
-  const toastT = await page.evaluate(() => document.getElementById("toast").textContent);
+  const toastT = await page.evaluate(() => document.getElementById("toast").textContent + " | " + ((document.getElementById("toastNeben") || {}).textContent || "")); // W45: zweites Feld während eines Rückgängig
   const lokal = await page.evaluate(() => _theorieBesuch.b1.map((x) => x.lektion).join());
   const f = [];
   if (!/nicht entfernt/.test(toastT)) f.push("Meldung: " + toastT);

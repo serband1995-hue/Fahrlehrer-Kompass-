@@ -63,6 +63,11 @@
       <input id="fTel" type="tel" placeholder="0151 23456789" autocomplete="tel">
       <label>E-Mail (optional, für die Bestätigung)</label>
       <input id="fEmail" type="email" placeholder="du@beispiel.de" autocomplete="email">
+      <!-- W45: Honigtopf gegen Buchungs-Bots. Für Menschen unsichtbar und nicht erreichbar (kein Tab, kein Vorlesen); bleibt leer. -->
+      <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
+        <label for="fWebseite">Bitte leer lassen</label>
+        <input id="fWebseite" name="kmp-feld-x" type="text" tabindex="-1" autocomplete="off" value=""> <!-- kein üblicher Name: Autofill soll es nicht füllen -->
+      </div>
       <label>Art der Fahrstunde</label>
       <select id="fSubtyp">
         <option value="uebung">Übungsfahrt</option>
@@ -110,7 +115,7 @@ async function holeJson(url, opt){
   try { res = await fetch(url, opt); } catch (e) { throw new Error("netz"); }
   let data = null; try { data = await res.json(); } catch (e) {}
   if (!res.ok) {
-    if (data && /nicht gefunden/i.test(data.error || "")) throw new Error("link"); // auch „Fahrzeug nicht gefunden“
+    if (data && /nicht gefunden|nicht eindeutig/i.test(data.error || "")) throw new Error("link"); // auch „Fahrzeug nicht gefunden“, W45: doppelter Link-Name
     const err = new Error("server"); err.data = data; err.status = res.status; throw err;
   }
   return data || {};
@@ -291,7 +296,8 @@ if(AUTO || TYP === "schalt" || TYP === "automatik"){
           typ: TYP, auto: AUTO || undefined, subtyp: document.getElementById("fSubtyp").value,
           date: selDate, von: selSlot.von, bis: selSlot.bis,
           name, telefon: document.getElementById("fTel").value.trim(),
-          email: document.getElementById("fEmail").value.trim()
+          email: document.getElementById("fEmail").value.trim(),
+          webseite: document.getElementById("fWebseite").value
         })
       });
       let data = {}, jsonOk = true; try { data = await res.json(); } catch (e2) { jsonOk = false; }

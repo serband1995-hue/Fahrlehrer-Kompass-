@@ -105,6 +105,8 @@ function toast(text, fehler = false) {
 const UNDO = { offen: null };
 // W11 S3: wie lange der Hinweis steht (Einstellung rueckgaengig.sekunden, 4–30, Vorgabe 6); ohne KE 6 s
 function undoMs() { try { return (window.KE && KE.zahl ? KE.zahl("rueckgaengig.sekunden", "sekunden", 6, 4, 30) : 6) * 1000; } catch (e) { return 6000; } }
+// W45: mehr als 5 Termine auf einmal → mindestens 15 s zum Rückgängigmachen (gleiche Regel wie in der App)
+function undoMsFuer(n) { return n > 5 ? Math.max(undoMs(), 15000) : undoMs(); }
 function undoPlatzieren() {
   const u = UNDO.offen;
   if (!u) return;
@@ -3361,6 +3363,11 @@ function terminDialog(id, vorgabe) {
     </div>
     <p class="leise klein" id="appHinweis">Der Fahrlehrer sieht die Änderung innerhalb einer Minute in seiner App.${id && t.payload && t.payload.onlineBookingId ? " Online gebuchte Termine: Der Schüler bekommt eine E-Mail." : ""}</p>
     ${id ? `<p class="k-link-zeile"><button class="knopf klein" type="button" data-klink>Link kopieren</button> <span class="leise klein">öffnet diesen Termin im Büro (nur nach Anmeldung)</span></p>` : ""}`;
+  const amBeimOeffnen = id ? (t.aktualisiert_am || null) : null; // W46: Stand beim Öffnen (Vorbedingung beim Speichern)
+  // W46 (Prüfer Büro): Inhalt beim Öffnen – hat eine andere Büro-Aktion nur die Zeit verschoben (Fahrlehrerwechsel, Rückgängig), ist das kein Konflikt
+  const W46_SP = ["schueler_id", "art", "fahrlehrer_id", "datum", "von", "bis", "fahrzeug", "fahrzeug_id", "kurs_bezahlt", "interessent_name", "interessent_telefon", "payload", "geloescht"];
+  const w46Inhalt = (z) => JSON.stringify(W46_SP.map((k) => (z && z[k] !== undefined ? z[k] : null)));
+  const inhaltBeimOeffnen = id ? w46Inhalt(t) : null;
   const tdlg = oeffneDialog(id ? "Termin bearbeiten" : "Termin anlegen", body, async (form) => {
     if (spiegel) { // nur das Fahrzeug gehört dem Kalender; alles andere lässt der Server nicht zu
       const w = fzWahl(form.querySelector("select[name=fahrzeug]").value);
@@ -3420,7 +3427,20 @@ function terminDialog(id, vorgabe) {
       werte.payload = Object.assign({}, neuester.payload || {}, zus);
     }
     if (id) {
-      const res = await supa.from("kalender_termine").update(werte).eq("id", id).select("*");
+      // W46: Vorbedingung auf den Stand beim Öffnen – hat die App oder ein anderer Büro-PC den Termin inzwischen geändert, nicht still überschreiben
+      let q = supa.from("kalender_termine").update(werte).eq("id", id);
+      if (amBeimOeffnen) q = q.eq("aktualisiert_am", amBeimOeffnen);
+      let res = await q.select("*");
+      if (!res.error && amBeimOeffnen && (!res.data || !res.data.length)) {
+        const neu = await supa.from("kalender_termine").select("*").eq("id", id);
+        const z = !neu.error && neu.data && neu.data.length ? neu.data[0] : null;
+        if (z && z.aktualisiert_am !== amBeimOeffnen) {
+          // Nur die Zeit ist anders (Inhalt wie beim Öffnen): einmal mit der neuen Zeit als Vorbedingung speichern
+          if (w46Inhalt(z) === inhaltBeimOeffnen) res = await supa.from("kalender_termine").update(werte).eq("id", id).eq("aktualisiert_am", z.aktualisiert_am).select("*");
+          // Richter W46 B3: den frisch gelesenen Stand übernehmen – sonst zeigte „neu öffnen“ wieder den alten und scheiterte erneut
+          if (res.error || !res.data || !res.data.length) { Object.assign(t, z); try { zeichne(); } catch (e) {} toast("Dieser Termin wurde inzwischen geändert. Bitte das Fenster schließen und neu öffnen.", true); return false; }
+        }
+      }
       if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       const zeitGeaendert = d.datum !== t.datum || d.von !== t.von || d.bis !== t.bis;
       Object.assign(t, res.data[0]);
@@ -3486,7 +3506,7 @@ function terminDialog(id, vorgabe) {
 // Termine absagen (geloescht: true). 6 Sekunden „Rückgängig“; die Absage-Mail an Online-Buchende geht erst nach Ablauf raus
 // W43: text darf eine Funktion (abgesagt, nicht) sein; erg (optional) bekommt { ab: [ids], nicht: [ids], fehler }
 async function sageTermineAb(termine, text, erg) {
-  const txt = (ab, nicht) => (typeof text === "function" ? text(ab, nicht) : text);
+  const txt = (ab, nicht, grund) => (typeof text === "function" ? text(ab, nicht, grund) : text);
   // W21: Spiegelzeilen (und Prüfungen aus der Archiv-Frage) sagt man über die Prüfung ab; der Server zieht den Kalender nach
   const prf = {};
   for (const t of termine) { if (t._pruefung) prf[t.id] = t; else { const sp = pruefungZuSpiegel(t); if (sp) prf[sp.id] = sp; } }
@@ -3506,15 +3526,18 @@ async function sageTermineAb(termine, text, erg) {
     if (r.error) { if (!res.error) res.error = r.error; continue; }
     res.data.push(...(r.data || []));
   }
+  // W45: Grund für „nicht abgesagt“ – bei Netz-/Serverfehler dessen Text, nicht „keine Berechtigung“
+  const teilFehler = res.error;
+  const grund = teilFehler ? dbFehlerText(teilFehler) : "keine Berechtigung oder schon weg";
   if (res.data.length) res.error = null; // Teilerfolg: die übrigen erscheinen als „nicht“
-  if (res.error || !res.data || !res.data.length) { if (erg) { erg.fehler = res.error ? dbFehlerText(res.error) : ""; erg.ab = []; erg.nicht = termine.map((t) => t.id); } toast("Nicht abgesagt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
+  if (res.error || !res.data || !res.data.length) { if (erg) { erg.fehler = res.error ? dbFehlerText(res.error) : ""; erg.grund = grund; erg.ab = []; erg.nicht = termine.map((t) => t.id); } toast("Nicht abgesagt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
   const weg = new Set(res.data.map((r) => r.id));
   const echt = termine.filter((t) => weg.has(t.id));
-  if (erg) { erg.ab = echt.map((t) => t.id); erg.nicht = termine.filter((t) => !weg.has(t.id)).map((t) => t.id); }
+  if (erg) { erg.ab = echt.map((t) => t.id); erg.nicht = termine.filter((t) => !weg.has(t.id)).map((t) => t.id); erg.grund = grund; }
   S.termine = S.termine.filter((x) => !weg.has(x.id));
   if (typeof PK !== "undefined") PK.zeit = 0; // K7: Papierkorb neu laden
   zeichne();
-  toastUndo(txt(echt.length, termine.length - echt.length), async () => {
+  toastUndo(txt(echt.length, termine.length - echt.length, grund), async () => {
     const r = { data: [], error: null };
     for (let i = 0; i < echt.length; i += 100) {
       const x = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).in("id", echt.slice(i, i + 100).map((t) => t.id)).select("id");
@@ -3527,7 +3550,7 @@ async function sageTermineAb(termine, text, erg) {
     if (wieder.length < echt.length) toast(`${wieder.length} wieder da, ${echt.length - wieder.length} nicht: ` + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true);
     else toast(echt.length === 1 ? "Termin ist wieder da" : `${echt.length} Termine sind wieder da`);
     zeichne();
-  }, { ids: echt.map((t) => t.id), nachAblauf: (ka) => sendeAbsagen(echt.map((t) => t.id), ka) });
+  }, { ids: echt.map((t) => t.id), ms: undoMsFuer(echt.length), nachAblauf: (ka) => sendeAbsagen(echt.map((t) => t.id), ka) });
   merkeAbsagen(echt.map((t) => t.id));
   return true;
 }
@@ -3538,11 +3561,26 @@ function absagenSchreiben(l) { try { if (l.length) localStorage.setItem(ABSAGE_K
 function merkeAbsagen(ids) { const l = absagenLesen(); for (const id of ids) if (!l.some((x) => x.id === id)) l.push({ id, t: Date.now() }); absagenSchreiben(l); }
 function vergissAbsagen(ids) { absagenSchreiben(absagenLesen().filter((x) => !ids.includes(x.id))); }
 const ABSAGE_LAEUFT = new Set();
+// W45: vor dem Senden prüfen, ob der Termin noch abgesagt ist (aus dem Papierkorb zurückgeholt → keine Mail, Merker weg).
+// Lesefehler/kein Netz → Merker bleibt, der nächste Start holt es nach. Zeile weg (endgültig gelöscht) → zählt als abgesagt.
+async function absageNochGueltig(id) {
+  const { data, error } = await supa.from("kalender_termine").select("id, geloescht").eq("id", id).limit(1);
+  if (error) return null;
+  const z = (data || [])[0];
+  return !z || z.geloescht === true;
+}
 async function sendeAbsagen(ids, keepalive) {
   for (const id of ids) {
     if (ABSAGE_LAEUFT.has(id)) continue;
     ABSAGE_LAEUFT.add(id);
-    try { if (await onlineBuchungMelden(id, "cancelled", null, keepalive)) vergissAbsagen([id]); } finally { ABSAGE_LAEUFT.delete(id); }
+    try {
+      const m = absagenLesen().find((x) => x.id === id);
+      if (m && Date.now() - m.t > 14 * 86400000) { vergissAbsagen([id]); continue; } // W45: nach 14 Tagen nicht mehr nachschicken
+      const gueltig = await absageNochGueltig(id).catch(() => null);
+      if (gueltig === false) { vergissAbsagen([id]); continue; }
+      if (gueltig === null) continue;
+      if (await onlineBuchungMelden(id, "cancelled", null, keepalive)) vergissAbsagen([id]);
+    } finally { ABSAGE_LAEUFT.delete(id); }
   }
 }
 // Beim Start: Absagen nachholen, die vor dem Schließen nicht mehr rausgingen (Rückgängig entfernt den Merker sofort)
@@ -3569,7 +3607,7 @@ async function frageKuenftigeTermine(x) {
   const nT = l.length - pr.length;
   const zahlText = (nT ? (nT === 1 ? "1 künftigen Termin" : nT + " künftige Termine") : "") + (nT && pr.length ? " und " : "") + (pr.length ? (pr.length === 1 ? "1 Prüfung" : pr.length + " Prüfungen") : "");
   const w = await frageDrei(`${zahlText} auch absagen?`,
-    `${x.name} hat noch ${zahlText} (der nächste am ${datumDE(l.map((t) => t.datum).sort()[0])}). Wenn du sie absagst, verschwinden sie beim Fahrlehrer, und online gebuchte Schüler bekommen eine E-Mail. Du kannst die Absage 6 Sekunden lang rückgängig machen.`,
+    `${x.name} hat noch ${zahlText} (der nächste am ${datumDE(l.map((t) => t.datum).sort()[0])}). Wenn du sie absagst, verschwinden sie beim Fahrlehrer, und online gebuchte Schüler bekommen eine E-Mail. Du kannst die Absage ${Math.round(undoMsFuer(l.length) / 1000)} Sekunden lang rückgängig machen.`,
     l.length === 1 ? "Ja, Termin absagen" : "Ja, alle absagen", "Nein, nur archivieren", "Abbrechen");
   if (w === null) return null;
   return w === "ja" ? l : [];
@@ -3577,9 +3615,13 @@ async function frageKuenftigeTermine(x) {
 
 // Online gebuchte Termine: Schüler per E-Mail informieren (wie in index.html, läuft im Hintergrund)
 // Gibt true zurück, wenn nichts mehr zu tun ist (gesendet oder keine Online-Buchung), false bei Fehler (später nochmal)
+// W45: Lesefehler (kein Netz, abgebrochen beim Schließen der Seite) = „später nochmal“ (false), nicht „keine Buchung“;
+// erledigt nur nach Antwort 2xx des Servers oder sicher keiner offenen Online-Buchung.
 async function onlineBuchungMelden(lessonId, type, zeit, keepalive) {
   try {
-    const { data } = await supa.from("public_bookings").select("id, lc_termin_id, art").eq("merged_lesson_id", lessonId).eq("status", "bestaetigt").maybeSingle();
+    const { data: liste, error } = await supa.from("public_bookings").select("id, lc_termin_id, art").eq("merged_lesson_id", lessonId).eq("status", "bestaetigt").limit(1);
+    if (error) return false;
+    const data = (liste || [])[0];
     if (!data) return true;
     if (data.art || data.lc_termin_id) { toast("Hinweis: Termin stammt aus Auda/Google-Kalender, bitte dort ebenfalls ändern."); return true; }
     const { data: sd } = await supa.auth.getSession();
@@ -3589,8 +3631,9 @@ async function onlineBuchungMelden(lessonId, type, zeit, keepalive) {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, keepalive: !!keepalive,
       body: JSON.stringify(Object.assign({ merged_lesson_id: lessonId, type }, zeit || {})),
     });
-    return r.ok;
-  } catch (e) { return false; /* Benachrichtigung ist Zusatz, die Änderung selbst ist gespeichert */ }
+    // dauerhafte Ablehnung (400/403/404 …) nicht endlos wiederholen; 401/408/429/5xx = später nochmal (gleich wie die App)
+    return !!(r && (r.ok || (r.status >= 400 && r.status < 500 && ![401, 408, 429].includes(r.status))));
+  } catch (e) { return false; /* Benachrichtigung ist Zusatz, die Änderung selbst ist gespeichert; Merker bleibt */ }
 }
 
 /* ---------- Fahrchecks ---------- */

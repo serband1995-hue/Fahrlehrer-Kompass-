@@ -13,7 +13,9 @@ const { bauDaten } = require("../buero-vorfuehrung.js");
 const { chromium } = require("playwright");
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
-const HEUTE = new Date().toISOString().slice(0, 10);
+// Datum „heute“ wie die App: deutsche Ortszeit (nicht UTC – sonst zwischen 0 und 1/2 Uhr ein Tag zu früh, HS12 07.12.2026)
+const berlinISO = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const HEUTE = berlinISO();
 const server = createServer(async (req, res) => {
   try {
     const pfad = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
@@ -39,7 +41,7 @@ const gleich = (ist, soll, text) => pruefe(JSON.stringify(ist) === JSON.stringif
 async function oeffne({ nutzer = "ad-1", breite = 1366, hoehe = 900, hash = "", vorbereiten }) {
   const daten = bauDaten(HEUTE);
   const session = { user: { id: nutzer, email: nutzer + "@example.org" } };
-  const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe } });
+  const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe }, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage();
   const konsole = [];
   page.on("console", (m) => { if (m.type() === "error" && !/\/logos\/[^/]+\.png/.test((m.location() || {}).url || "")) konsole.push(m.text()); });
@@ -208,7 +210,7 @@ const speichern = async (page) => {
 
 
 /* ================= Phase 1: Büro › Autos ================= */
-const heuteISO = () => new Date().toISOString().slice(0, 10);
+const heuteISO = () => berlinISO();
 const plusMonate = (iso, n) => { const d = new Date(iso + "T00:00:00Z"), t = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(t, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return d.toISOString().slice(0, 10); };
 const fake = (page, tab) => page.evaluate((t) => JSON.parse(JSON.stringify(window.__FAKE.tabellen[t] || [])), tab);
 const zeilen = (page) => page.evaluate(() => [...document.querySelectorAll("#fpTabelle tbody tr")].map((tr) => ({ id: (tr.querySelector("[data-fp-auto]") || {}).dataset ? tr.querySelector("[data-fp-auto]").dataset.fpAuto : null, stufe: tr.className, text: tr.textContent.replace(/\s+/g, " ").trim() })));
@@ -277,6 +279,15 @@ const AUTOS_BUERO = function () { F.tabellen.fahrschule_fahrzeuge.forEach((f) =>
   await page.locator(".toast-undo [data-undo]").click(); await page.waitForTimeout(600);
   fr = await fake(page, "fahrzeug_fristen");
   gleich([fr.find((f) => f.id === "ff-1").erledigt_am, fr.filter((f) => f.vorgaenger_id === "ff-1").length], [null, 0], "B5 „Rückgängig“: wieder offen, die Folge-Frist ist ganz zurückgenommen (liegt auch nicht im Papierkorb)");
+  // B5b (W45 7c) Folge-Frist schon geändert → „Wieder offen“ wird abgewiesen, keine zweite offene HU
+  await page.click('.fp-akte [data-fp-erledigt="ff-1"]'); await page.waitForTimeout(500);
+  await page.evaluate(() => { const n = window.__FAKE.tabellen.fahrzeug_fristen.find((f) => f.vorgaenger_id === "ff-1"); n.aktualisiert_am = "2030-01-01T00:00:00Z"; });
+  await page.evaluate(() => fpLaden().then(fpNeu)); await page.waitForTimeout(400);
+  await page.click('.fp-akte [data-fp-offen="ff-1"]'); await page.waitForTimeout(400);
+  fr = await fake(page, "fahrzeug_fristen");
+  pruefe(/Nicht wieder geöffnet: Es gibt schon die offene Frist/.test(await toastText(page)) && !!fr.find((f) => f.id === "ff-1").erledigt_am && fr.filter((f) => f.art === "hu" && f.fahrzeug_id === "fz-1" && !f.erledigt_am && !f.geloescht_am).length === 1, "B5b „Wieder offen“ bei geänderter Folge-Frist: abgewiesen mit Erklärung, nur eine offene HU");
+  await page.evaluate(() => { const t = window.__FAKE.tabellen.fahrzeug_fristen; t.splice(t.findIndex((f) => f.vorgaenger_id === "ff-1"), 1); const f = t.find((x) => x.id === "ff-1"); f.erledigt_am = null; f.erledigt_von = null; f.erledigt_von_name = null; });
+  await page.evaluate(() => fpLaden().then(fpNeu)); await page.waitForTimeout(400);
   // B6 neue Frist: Vorschlag je Art, nichts fest
   await page.click('.fp-akte [data-fp-tun="frist"]'); await page.waitForSelector("dialog[open] .fp-form");
   await fenster(page).locator('select[name="art"]').selectOption("hu"); await page.waitForTimeout(150);
@@ -454,7 +465,7 @@ const AUTOS_BUERO = function () { F.tabellen.fahrschule_fahrzeuge.forEach((f) =>
 // B16 Breiten, hell und dunkel: nichts läuft seitlich über, Tippflächen mindestens 44 px
 for (const [b, h, schema] of [[1366, 900, "light"], [1366, 900, "dark"], [900, 700, "light"], [412, 900, "light"], [360, 740, "dark"], [740, 360, "light"]]) {
   const daten = bauDaten(HEUTE);
-  const ctx = await browser.newContext({ viewport: { width: b, height: h }, colorScheme: schema });
+  const ctx = await browser.newContext({ viewport: { width: b, height: h }, colorScheme: schema, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage(); const konsole = [];
   page.on("pageerror", (e) => konsole.push(String(e)));
   await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake_ }));
@@ -484,7 +495,7 @@ import { starteFuhrparkApp, FS_APP } from "./fuhrpark-hilfe.mjs";
 const starteApp = (page, o = {}) => starteFuhrparkApp(page, Object.assign({ basis, fake: fake_, bauDaten, heute: HEUTE }, o));
 const appSeite = async (page) => { await page.evaluate(() => routeAutos()); await page.waitForSelector("#fpSeite"); await page.waitForTimeout(700); };
 const appAkte = async (page, id, reiter) => { await page.evaluate(([i, r]) => routeAutoAkte(i, r), [id, reiter || "ueberblick"]); await page.waitForSelector("#fpAkte"); await page.waitForTimeout(500); };
-const appToast = (page) => page.evaluate(() => (document.getElementById("toast") || {}).textContent || "");
+const appToast = (page) => page.evaluate(() => ((document.getElementById("toast") || {}).textContent || "") + " | " + ((document.getElementById("toastNeben") || {}).textContent || "")); // W45: zweites Feld während eines Rückgängig
 const appBreit = (page) => page.evaluate(() => { const v = document.getElementById("view"); return Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, v.scrollWidth - v.clientWidth); });
 const blattOffen = (page) => page.evaluate(() => document.getElementById("sheet").classList.contains("open") && !!document.querySelector("#sheet #fpForm"));
 const blattAufApp = (page) => page.waitForFunction(() => document.getElementById("sheet").classList.contains("open") && !!document.querySelector("#sheet #fpForm")).then(() => page.waitForTimeout(350));
@@ -532,6 +543,15 @@ const HANDY = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch:
   const kmE = (await fake(page, "fahrzeug_eintraege")).find((e) => e.km === 48300);
   gleich(kmE && [kmE.art, kmE.fahrzeug_id, kmE.verfasser, kmE.verfasser_name], ["km", "fz-1", "fl-1", "Anton Muster"], "A3 Km eintragen: gespeichert, Verfasser vom Server");
   pruefe(!(await blattOffen(page)) && /Km-Stand eingetragen/.test(await appToast(page)), "A3 Blatt zu, kurzer Hinweis");
+  // A3b (W45 7d) Fahrlehrer: Sprung über 5.000 km wird abgewiesen, mit Erklärung; nichts gespeichert
+  await page.click('#fpSeite [data-fp-tun="km"]'); await blattAufApp(page);
+  await page.fill('#fpForm [name="km"]', "60000"); await page.click("#fpFormOk"); await page.waitForTimeout(400);
+  pruefe((await blattOffen(page)) && /mehr als 5\.000 km .*Büro oder die Leitung/.test(await page.textContent("#fpForm [data-fp-fehler]")) && !(await fake(page, "fahrzeug_eintraege")).some((e) => e.km === 60000), "A3b Km-Sprung über 5.000 km: Fahrlehrer bekommt die Erklärung, nichts gespeichert");
+  await page.click("#fpFormOk"); await page.waitForTimeout(400);
+  pruefe(!(await fake(page, "fahrzeug_eintraege")).some((e) => e.km === 60000), "A3b … auch beim zweiten Tipp nicht gespeichert (nur Büro/Leitung dürfen bestätigen)");
+  await page.fill('#fpForm [name="km"]', "48000"); await page.click("#fpFormOk"); await page.waitForTimeout(400);
+  pruefe(/weniger als der letzte Stand \(48\.300 km/.test(await page.textContent("#fpForm [data-fp-fehler]")), "A3b Km kleiner als der letzte Stand: Erklärung mit Stand und Datum");
+  await page.evaluate(() => closeSheet()); await page.waitForTimeout(400);
   // A4 Mangel melden
   await page.click('#fpSeite [data-fp-tun="mangel"]'); await blattAufApp(page);
   await page.click("#fpFormOk"); await page.waitForTimeout(300);
@@ -562,6 +582,8 @@ const HANDY = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch:
   pruefe((await page.locator('#fpAkte [data-fp-eintrag="fe-2"]').count()) === 0 && (await page.locator('#fpAkte [data-fp-eintrag="fe-1"]').count()) === 1, "A9 „Ändern“ nur beim eigenen Eintrag, nicht beim Eintrag der Leitung");
   pruefe(!/Verursacher/.test(await page.textContent("#fpAkte")), "A9 Fahrlehrer sieht keinen Verursacher");
   await page.click('#fpAkte [data-fp-eintrag="fe-1"]'); await blattAufApp(page);
+  // W45: ein normaler Hinweis beendet ein laufendes Rückgängig nicht mehr – das aus A5 erst ablaufen lassen (sonst zusammengefasst)
+  await page.waitForFunction(() => { const t = document.getElementById("toast"); return !(t && t.classList.contains("undo") && t.classList.contains("show")); }, null, { timeout: 20000 }).catch(() => {});
   await page.click("#fpFormWeg"); await page.waitForTimeout(700);
   pruefe(!!(await fake(page, "fahrzeug_eintraege")).find((e) => e.id === "fe-1").geloescht_am && /Eintrag gelöscht/.test(await appToast(page)), "A8 eigenen Eintrag löschen: ohne Rückfrage, mit „Rückgängig“");
   await page.locator("#toast [data-undo], #toast button, #toast .toast-undo-btn").first().click(); await page.waitForTimeout(700);

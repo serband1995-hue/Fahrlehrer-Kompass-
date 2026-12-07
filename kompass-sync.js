@@ -36,6 +36,7 @@
   function grund(e) {
     e = e || {}; var msg = String(e.message || e.details || ""), code = String(e.code || "");
     var offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (code === "W46K") return { art: "server", text: msg || "Im Büro inzwischen geändert – bitte mit dem Büro klären" }; // W46: Konflikt mit dem Büro (kein Netzfehler)
     if (offline) return { art: "netz", text: "Keine Verbindung – wird automatisch gesendet, sobald Internet da ist" };
     if (code === "P0001" && /Zahlung ausstehend/i.test(msg)) return { art: "server", text: "Zahlung ausstehend – das Büro hat gesperrt. Kommt an, sobald das Büro „Bezahlt“ drückt" };
     if (code === "42501" || /row-level security|permission denied/i.test(msg)) return { art: "server", text: "Keine Berechtigung – der Eintrag gehört wohl inzwischen einem anderen Fahrlehrer (vom Büro verschoben)" };

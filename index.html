@@ -1045,6 +1045,8 @@ body.light .tv{--tv-akzent-hell:#e8f0ea;--tv-weg:#b4321f;--tv-schatten:0 6px 22p
   width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;line-height:1.35;overflow-wrap:anywhere;
   box-shadow:0 12px 34px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:all .3s var(--ease);z-index:210;} /* über dem Startbild (200): Zurück- und Rückgängig-Hinweise bleiben beim Logo-Tipp sichtbar */
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.neben{bottom:calc(100px + env(safe-area-inset-bottom));} /* W45: Meldung während eines Rückgängig-Hinweises, darüber */
+body:has(#sheet.open) .toast.neben{top:calc(92px + env(safe-area-inset-top));}
 .toast.undo{display:flex;align-items:center;gap:14px;pointer-events:auto;}
 .toast.undo .ut-txt{font-weight:800;min-width:0;}
 .toast.undo .ut-btn{background:#1a1b1f;color:#fff;border:none;padding:10px 16px;min-height:44px;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;flex:0 0 auto;}
@@ -2456,6 +2458,9 @@ body:not(.light) .nav-item.primary svg,body:not(.light) .nav-item.primary{color:
 /* Block 1: bei offenem Fenster (Sheet) oben statt unten – die !important-Regel darüber hatte die Sheet-Regel (Zeile ~928) überstimmt */
 .toast{bottom:calc(156px + env(safe-area-inset-bottom)) !important;} /* F3: über dem Plus-Knopf (Oberkante ~146 px) */
 body:has(#sheet.open) .toast{bottom:auto !important;top:calc(14px + env(safe-area-inset-top)) !important;}
+/* W45 (Design-Kritiker): zweites Meldungsfeld während eines Rückgängig über dem Hinweis, nicht deckungsgleich (die !important-Regeln oben gewannen sonst) */
+.toast.neben{bottom:calc(236px + env(safe-area-inset-bottom)) !important;}
+body:has(#sheet.open) .toast.neben{bottom:auto !important;top:calc(100px + env(safe-area-inset-top)) !important;}
 .view-inner{padding-bottom:160px !important;}
 /* Umbau 2026-10: Farb- und Schrift-Grundlagen aus dem freigegebenen Entwurf (werden ab Schritt 2 genutzt) */
 :root{--k-grund:#F1F1F4;--k-tinte:#24242A;--k-text2:#5A5A65;--k-rand:#CDCDD5;--k-karte:#FFFFFF;
@@ -4007,6 +4012,8 @@ function _akademieTippText(vn,res){
   if(d.error==="nicht_eingeloggt")return ["Nicht geschickt · bitte neu anmelden","fehler"];
   if(d.error==="telefon_fehlt")return ["Nicht geschickt · Handynummer von "+vn+" ungültig","fehler"];
   if(d.error==="konto_gesperrt"||d.error==="keine_fahrschule")return ["Nicht geschickt · dein Konto ist für die Akademie nicht frei","fehler"];
+  // W45 (Richter): seit W45 prüft der Server auch beim alten Weg, ob die Nummer zu einem eigenen Schüler in der Cloud gehört
+  if(d.error==="nicht_zustaendig"||d.error==="schueler_unbekannt")return ["Nicht geschickt · "+vn+" ist noch nicht abgeglichen oder nicht dein Schüler – später nochmal","fehler"];
   return ["Nicht geschickt · Akademie nicht erreichbar","fehler"];
 }
 // Meldung erst zeigen, wenn die App wieder im Vordergrund ist (das Video öffnet sich in einem neuen Tab)
@@ -4557,7 +4564,7 @@ function _lokalerDatenEigentuemer() {
 // Entfernt alle personenbezogenen App-Daten vom Gerät (nicht die App-Version und Geräte-Einstellungen).
 function _lokaleNutzerdatenLoeschen() {
   ["serband-app-v1", "serband-sync-stamp", "serband-restore-stamp", "serband-session-cache", "serband-backup-stamp",
-   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", OWNER_KEY].forEach(k => {
+   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", OWNER_KEY].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
@@ -4608,6 +4615,41 @@ window.addEventListener("storage", (e) => {
 // Eingefrorene oder aus dem Browser-Cache zurückgeholte Tabs bekommen keine storage-Ereignisse.
 window.addEventListener("pageshow", () => { if (_lokalerSpeicherGehoertAnderem()) location.reload(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && _lokalerSpeicherGehoertAnderem()) location.reload(); });
+/* W46 (Fund 2, 06.12.2026): Zwei Fenster derselben App (installierte App + Browser-Tab, zwei Tabs) teilten sich den Gerätespeicher –
+   wer zuletzt speicherte, gewann, und die Brücke des Fensters mit altem Stand konnte beim Büro Termine löschen, die das andere Fenster
+   gerade angelegt hatte (gemeinsames Abgleich-Gedächtnis). Jetzt speichert immer nur EIN Fenster: das zuletzt geöffnete oder sichtbar
+   gewordene. Ein anderes Fenster speichert und gleicht nichts mehr ab; ist es sichtbar, zeigt es einen klaren Hinweis, wird es wieder
+   sichtbar, lädt es neu (dann mit dem aktuellen Stand) und übernimmt. */
+const _TAB_KEY = "kompass-tab-v1";
+const _TAB_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function _tabFremd() { try { const o = localStorage.getItem(_TAB_KEY); return !!o && o !== _TAB_ID; } catch (e) { return false; } }
+function _tabUebernehmen() { try { localStorage.setItem(_TAB_KEY, _TAB_ID); } catch (e) {} const h = document.getElementById("w46TabHinweis"); if (h) h.remove(); }
+// Büro und reine Leitung haben in der App keinen eigenen Stand: dort weder Hinweis noch Neuladen (Prüf-Team W46).
+function _tabOhneStand() { try { return typeof _ohneEigenenStand === "function" && !!_authProfile && _ohneEigenenStand(); } catch (e) { return false; } }
+function _tabHinweis() {
+  if (!_tabFremd() || _tabOhneStand() || document.getElementById("w46TabHinweis") || !document.body) return;
+  const h = document.createElement("div"); h.id = "w46TabHinweis"; h.setAttribute("role", "alert");
+  h.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;gap:10px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 10px 6px 14px;background:#92400e;color:#fff;font-size:13px;line-height:1.3;box-shadow:0 2px 8px rgba(0,0,0,.25);";
+  h.innerHTML = '<span style="flex:1;min-width:0;">Die App ist in einem anderen Fenster offen.<br><b>Hier speichert sie nichts.</b></span><button type="button" style="flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#92400e;font-weight:700;font-size:14px;">Hier nutzen</button>';
+  h.querySelector("button").addEventListener("click", () => { _tabUebernehmen(); location.reload(); });
+  document.body.appendChild(h);
+}
+try { if (document.visibilityState !== "hidden" || !localStorage.getItem(_TAB_KEY)) _tabUebernehmen(); } catch (e) {}
+window.addEventListener("storage", (e) => { if ((e.key === _TAB_KEY || e.key === null) && _tabFremd() && document.visibilityState === "visible") _tabHinweis(); });
+// Wieder sichtbar und ein anderes Fenster hat übernommen: neu laden (aktueller Stand). Ist gerade etwas in Bearbeitung (offenes Blatt,
+// Eingabefeld), nicht still verwerfen, sondern den Hinweis zeigen – „Hier nutzen“ lädt dann neu.
+function _tabWiederDa() {
+  if (document.visibilityState !== "visible") return;
+  if (!_tabFremd() || _tabOhneStand()) { if (!_tabFremd()) _tabUebernehmen(); return; }
+  let inArbeit = false;
+  try { const sh = document.getElementById("sheet"), a = document.activeElement; inArbeit = !!(sh && sh.classList.contains("open")) || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); } catch (e) {}
+  if (inArbeit) { _tabHinweis(); return; }
+  _tabUebernehmen(); location.reload();
+}
+window.addEventListener("pageshow", _tabWiederDa);
+// Bewusst KEINE Freigabe beim Schließen: ein übrig gebliebenes Fenster hat einen alten Stand im Arbeitsspeicher und dürfte sonst wieder
+// schreiben. Es bleibt beim Hinweis, bis „Hier nutzen“ (neu laden) oder ein Fensterwechsel es neu lädt.
+document.addEventListener("visibilitychange", _tabWiederDa);
 function _supabaseSitzungEntfernen() {
   try {
     const weg = [];
@@ -4761,7 +4803,10 @@ function _profilNachladen(uid){
     } catch (e) { _profilNachladen(uid); }
   }, 20000);
 }
+// W45 (Richter): wartende Absage-Mails auch ohne Fahrschule nachholen (die Abgleich-Brücke läuft dort nicht) – nach dem Login und wenn das Netz zurückkommt
+window.addEventListener("online",()=>{ try{ if(_authUser&&_absagenLesen().length)_absagenNachholen(); }catch(e){} });
 async function afterLogin(user) {
+  setTimeout(()=>{ try{ if(_authUser&&_absagenLesen().length)_absagenNachholen(); }catch(e){} },15000); // W45: Absagen nachholen (auch ohne Fahrschule)
   const pwReset = _pwResetAusstehend; _pwResetAusstehend = false;
   // Lokale Daten eines anderen (oder unbekannten) Kontos werden vor jedem Abgleich vom Gerät entfernt,
   // danach startet die App sauber neu - nichts davon darf in dieses Konto hochgeladen werden.
@@ -4966,6 +5011,7 @@ var _pullOk = false;
 var _cloudHatteDaten = false; // hatte der zuletzt gelesene Cloud-Stand Schüler oder Termine?
 var _sitzungHatteDaten = false; // hatte dieses Gerät seit dem Start schon einmal Schüler oder Termine?
 async function pullFromCloud() {
+  if (_tabFremd()) return; // W46 (Fund 2): nur das aktive Fenster gleicht ab
   // In der Fahrschul-Gesamtansicht steht in DB der Bestand aller Fahrlehrer - ein Pull würde ihn
   // mit dem eigenen Snapshot vermischen. Der nächste Timer-Lauf nach dem Verlassen holt es nach.
   if (_fsAgg) return;
@@ -4976,7 +5022,7 @@ async function pullFromCloud() {
     if (error && error.code !== "PGRST116") throw error; // PGRST116 = noch kein Snapshot (neuer Nutzer) -> ok
     if (data && data.data) {
       const cloudUpdated = new Date(data.updated_at).getTime();
-      const localStamp = parseInt(localStorage.getItem("serband-sync-stamp") || "0");
+      const localStamp = _syncStempel();
       if (_lokalerSpeicherGehoertAnderem()) { location.reload(); return; } // anderer Tab hat anderes Konto angemeldet
       const d = data.data;
       _cloudHatteDaten = !!((d.students && d.students.length) || (d.lessons && d.lessons.length));
@@ -4985,10 +5031,20 @@ async function pullFromCloud() {
       if (!_lokalDefekt && !lokalLeer && basis && basis.roh !== data.updated_at) {
         // Ein anderes Gerät hat gespeichert: zusammenführen statt ersetzen - so gehen Änderungen dieses
         // Geräts (z.B. offline gemacht) nicht verloren. Ohne gemeinsamen Stand gilt bei Unterschieden die Cloud.
+        await _snapHolenUndZusammenfuehren(supa, _speicherWarVoll() ? "cloudStark" : "cloud", data);
+        if (_cloudHatteDaten) _sitzungHatteDaten = true;
+      } else if (!_lokalDefekt && !lokalLeer && !basis && cloudUpdated > localStamp && _w46Ungesendet()) {
+        // W46 (Fund 1 und 7): kein gemeinsamer Stand, aber hier liegen ungesendete Änderungen (oder der Speicher war voll):
+        // Kopie sichern, dann zusammenführen – nichts nur Lokales geht verloren, bei Unterschieden gilt die Cloud.
+        // Das Abgleich-Gedächtnis gehört zum alten Gerätestand: leeren (dann wird beim Büro nichts aufgrund alter Einträge gelöscht).
+        _w46KopieVorCloud();
+        _abglSpeichern({ user: _authUser.id, schueler: {}, termine: {}, pruefungen: {} });
+        _termineAbgerufen = false; _schuelerAbgerufen = false;
         await _snapHolenUndZusammenfuehren(supa, "cloud", data);
         if (_cloudHatteDaten) _sitzungHatteDaten = true;
       } else if (_lokalDefekt || (lokalLeer && _cloudHatteDaten) || (!basis && cloudUpdated > localStamp)) {
         // Gerät defekt oder leer → Cloud-Stand übernehmen
+        if (!_lokalDefekt && !lokalLeer) _w46KopieVorCloud(); // W46 (Fund 7)
         const cloudDB = data.data;
         DB = cloudDB;
         // Das Abgleich-Gedächtnis beschreibt den alten Gerätestand - mit dem Cloud-Stand passt es nicht mehr.
@@ -4996,9 +5052,9 @@ async function pullFromCloud() {
         // Einträge gelöscht. (Unbekanntes wird nie gelöscht.)
         _abglSpeichern({ user: _authUser.id, schueler: {}, termine: {}, pruefungen: {} });
         _termineAbgerufen = false; _schuelerAbgerufen = false;
-        localStorage.setItem(STORE_KEY, JSON.stringify(DB));
-        localStorage.setItem("serband-sync-stamp", cloudUpdated + "");
-        _snapBasisSetzen(DB, data.updated_at);
+        let lokalOk = true; try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) { lokalOk = false; } // W46: voller Speicher bricht den Abruf nicht mehr ab
+        _syncStempelSetzen(cloudUpdated, lokalOk);
+        _snapBasisSetzen(DB, data.updated_at, lokalOk);
         console.log("[Kompass] Cloud-Daten geladen (" + new Date(cloudUpdated).toLocaleString("de") + ")");
         if (_cloudHatteDaten) _sitzungHatteDaten = true;
         if (_lokalDefekt) { _lokalDefekt = false; if (_cloudHatteDaten) try { localStorage.removeItem("serband-db-defekt"); } catch (e) {} toast("Speicher war defekt – Cloud-Stand geladen"); }
@@ -5030,7 +5086,7 @@ function _abglLaden() {
   try { const o = JSON.parse(localStorage.getItem(_ABGL_KEY) || "null"); if (o && o.user === uid) return o; } catch (e) {}
   return { user: uid, schueler: {}, termine: {}, pruefungen: {} };
 }
-function _abglSpeichern(o) { try { localStorage.setItem(_ABGL_KEY, JSON.stringify(o)); } catch (e) {} }
+function _abglSpeichern(o) { if (_tabFremd()) return; try { localStorage.setItem(_ABGL_KEY, JSON.stringify(o)); } catch (e) {} }
 // Stabiler Prüfwert: Reihenfolge der Felder spielt keine Rolle, undefined zählt wie fehlend.
 function _abglWert(x) {
   const s = JSON.stringify(x, (k, v) => (v && typeof v === "object" && !Array.isArray(v)) ? Object.keys(v).sort().reduce((o, kk) => (o[kk] = v[kk], o), {}) : v);
@@ -5118,8 +5174,11 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
   if (tabelle === "kalender_termine") eintraege = eintraege.filter(e => { if (e && istNurBueroArt(e.art)) { bueroLokal.add(e.id); return false; } return true; });
   const supa = getSupa(); const merk = _abglLaden()[art];
   const nowIso = new Date().toISOString();
-  const offen = [];
+  let offen = [];
   eintraege.forEach(e => { if (!e || !e.id) return; const w = _abglWertVon(art, e); if (merk[e.id] !== w) offen.push({ e, z: zeileVon(e), w, nt: art === "schueler" ? _abglNT(e.name || "(ohne Namen)", e.telefon || "") : null }); });
+  // W46 (Fund 3): vor dem Schreiben nachsehen, ob das Büro (oder ein anderes Gerät) den Termin / die Prüfung seit dem letzten
+  // gemeinsamen Stand geändert oder gelöscht hat – dann nicht blind überschreiben (siehe _w46Konflikte).
+  if (offen.length && art !== "schueler") { const raus = await _w46Konflikte(tabelle, art, offen, merk); if (raus.size) offen = offen.filter(o => !raus.has(o.e.id)); }
   let geschrieben = [];
   if (offen.length) {
     // W14c (24.11.2026): Name und Telefon pflegt das Büro (Telefon = Login der Fahr-Akademie). Hat dieses Gerät genau diese
@@ -5149,19 +5208,23 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
   if (bekanntWeg.length) {
     // Sicherheitssperre: leerer lokaler Bestand ist eher ein Lade-Fehler als echte Absicht (18.08.26: 200 Fahrstunden weg).
     if (!eintraege.length) { console.warn("[Kompass] " + tabelle + ": lokaler Bestand leer - Löschung übersprungen."); return geschrieben; }
+    const selbstWeg = []; const konfliktWeg = []; // W46
     for (let i = 0; i < bekanntWeg.length; i += 150) {
       const teil = bekanntWeg.slice(i, i + 150);
       const termine = tabelle === "kalender_termine";
-      const { data: noch, error } = await aktivFilter(supa.from(tabelle).select(termine ? "id,art" : "id").eq("fahrlehrer_id", _authUser.id).in("id", teil));
+      // W46 (Fund 5): bei Terminen und Prüfungen die ganze Zeile lesen – hat das Büro sie seit dem letzten gemeinsamen Stand geändert, nicht löschen
+      const { data: noch, error } = await aktivFilter(supa.from(tabelle).select(art !== "schueler" ? "*" : "id").eq("fahrlehrer_id", _authUser.id).in("id", teil));
       if (error) throw error;
+      const geaendertIds = new Set(art === "schueler" ? [] : (noch || []).filter(r => merk[r.id] !== undefined && _w46ServerWert(art, r) !== merk[r.id]).map(r => r.id));
+      geaendertIds.forEach(id => { const r = (noch || []).find(x => x.id === id); konfliktWeg.push(r); if (loeschWertFuer && loeschWertFuer(id)) _stornoVergessen(id); });
       // W28: Büro-Termine (Vortest, Simulator, Beratung, MPU) löscht die App nie – auch nicht über eine alte Kopie
-      let zuLoeschen = (noch || []).filter(r => !termine || !istNurBueroArt(r.art)).map(r => r.id);
+      let zuLoeschen = (noch || []).filter(r => !termine || !istNurBueroArt(r.art)).filter(r => !geaendertIds.has(r.id)).map(r => r.id);
       // K7: Stornierte Stunden einzeln (mit Grund und Vermerk); was es aktiv nicht mehr gibt, braucht keinen Storno mehr
       if (loeschWertFuer) {
         const aktiv = new Set(zuLoeschen);
         for (const id of teil) {
-          if (!loeschWertFuer(id)) continue;
-          if (aktiv.has(id)) await _stornoSchreiben(id, nowIso);
+          if (!loeschWertFuer(id) || geaendertIds.has(id)) continue;
+          if (aktiv.has(id) && await _stornoSchreiben(id, nowIso)) selbstWeg.push(id);
           zuLoeschen = zuLoeschen.filter(x => x !== id); _stornoVergessen(id);
         }
       }
@@ -5169,15 +5232,136 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
         const upd = Object.assign({}, loeschWert); if (art !== "schueler") upd.aktualisiert_am = nowIso;
         const { error: dErr } = await supa.from(tabelle).update(upd).in("id", zuLoeschen);
         if (dErr) throw dErr;
+        selbstWeg.push(...zuLoeschen);
       }
     }
     // Was gelöscht ist oder nicht mehr diesem Fahrlehrer gehört, muss sich das Gerät nicht mehr merken.
-    const m2 = _abglLaden(); bekanntWeg.forEach(id => { delete m2[art][id]; if (art === "schueler" && m2.nt) delete m2.nt[id]; }); _abglSpeichern(m2); _abglGen++;
+    // W46: Bei einem Konflikt (vom Büro geändert, darum nicht gelöscht) ebenfalls vergessen – der nächste Abruf holt den Termin mit dem
+    // Stand vom Büro zurück. Eigene Löschungen mit ihrer Zeit merken: ein „Rückgängig“ darf sie wiederbeleben (_w46Konflikte).
+    const m2 = _abglLaden(); bekanntWeg.forEach(id => { delete m2[art][id]; if (art === "schueler" && m2.nt) delete m2.nt[id]; });
+    if (art !== "schueler") _w46WegMerken(m2, art, selbstWeg, Date.parse(nowIso));
+    _abglSpeichern(m2); _abglGen++;
+    if (konfliktWeg.length) _w46Melden(tabelle, art, konfliktWeg.map(r => ({ r, wie: "nichtGeloescht" })));
   }
   return geschrieben;
 }
+/* ===== W46 (06.12.2026, Fund 3 und 5): Die Brücke überschreibt keine Büro-Änderung mehr =====
+   Vorher schickte die Brücke jeden auf dem Gerät geänderten Termin blind hoch (geloescht:false, ganzes payload). Ein Gerät, das offline
+   war, machte so Verschiebungen, Löschungen und Stornos des Büros rückgängig (der Papierkorb-Trigger entfernt dann sogar payload.storno).
+   Jetzt wird vor dem Schreiben die Server-Zeile gelesen. Konflikt = die Zeile ist seit dem letzten gemeinsamen Stand anders:
+   - gemeinsamer Stand bekannt (Gedächtnis): Prüfwert der Server-Zeile ≠ gemerkter Prüfwert, und die Zeit ist nicht die eigene letzte
+     Schreibzeit (_syncedAt; gleiche Zeit = nur ein Datenbank-Trigger hat beim eigenen Schreiben etwas angepasst);
+   - ohne Gedächtnis (z. B. nach Cloud-Übernahme): Server-Zeit neuer als _syncedAt (wie beim Abruf). Ohne _syncedAt gilt das Gerät
+     (so kommt „Rückgängig“ nach Unterschrift-Entfernen an).
+   Gelöschte Zeilen werden nie per Upsert wiederbelebt – außer das Gerät hat sie selbst gelöscht (gemerkte Zeit = Server-Zeit), dann ist es
+   ein „Rückgängig“, oder der Eintrag gilt bewusst vom Gerät (weder Gedächtnis noch _syncedAt: Backup einspielen, D2). Termine: Büro-Stand übernehmen bzw. lokal entfernen, Fahrlehrer per Hinweis informieren (die eigene Fassung liegt
+   in „kompass-konflikte-v1“). Ausnahme: eine frische Unterschrift auf dem Gerät gewinnt (Ausbildungsnachweis, der Server prüft weiter).
+   Prüfungen: nicht schreiben, im Sync-Fenster als „im Büro geändert“ zeigen (Ergebnis-Folgen am Schüler übernimmt _ptBueroErgebnisse). */
+// Büro-Stand eines Termins ganz übernehmen: auch Felder, die es nur noch hier gibt, weg (sonst gälte der Termin als abgeglichen,
+// der Abruf übernähme ihn jede Minute neu und das Feld bliebe still nur auf dem Handy – Prüf-Team W46). _syncedAt bleibt Merker.
+function _terminUebernehmen(local, merged, zeit) {
+  Object.keys(local).forEach(k => { if (k !== "id" && k !== "_syncedAt" && !(k in merged)) delete local[k]; });
+  Object.assign(local, merged, { _syncedAt: zeit });
+}
+function _w46Ms(v) { const t = Date.parse(v || ""); return isFinite(t) ? t : null; }
+function _pruefungMerge(r) {
+  return Object.assign({}, r.payload || {}, { id: r.id, sid: r.schueler_id, date: r.datum, result: r.result, pruefer: r.pruefer, attempt: r.attempt });
+}
+function _w46ServerWert(art, r) { return _abglWertVon(art, art === "termine" ? Object.assign({ id: r.id }, _terminMerge(r)) : _pruefungMerge(r)); }
+function _w46WegMerken(mem, art, ids, zeit) {
+  if (!ids.length && !mem.weg) return;
+  mem.weg = mem.weg || {}; const w = mem.weg[art] = mem.weg[art] || {};
+  ids.forEach(id => { w[id] = zeit; });
+  const alt = Date.now() - 30 * 86400000; Object.keys(w).forEach(id => { if (!(w[id] > alt)) delete w[id]; });
+}
+async function _w46Konflikte(tabelle, art, offen, merk) {
+  const supa = getSupa(); const server = new Map();
+  const ids = offen.map(o => o.e.id);
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supa.from(tabelle).select("*").in("id", ids.slice(i, i + 150));
+    if (error) throw error; // nichts schreiben, nächster Lauf (wie bei jedem anderen Lesefehler)
+    (data || []).forEach(r => server.set(r.id, r));
+  }
+  const mem = _abglLaden(); const weg = (mem.weg && mem.weg[art]) || {};
+  const raus = new Set(); const konflikte = [];
+  const bekanntNie = o => merk[o.e.id] === undefined && !o.e._syncedAt; let gleich = false;
+  offen.forEach(o => {
+    const r = server.get(o.e.id); if (!r) return; // neu (oder einem anderen Fahrlehrer gegeben – die Datenbank lehnt das ab)
+    const rZeit = _w46Ms(r.aktualisiert_am);
+    if (r.geloescht) {
+      if (weg[o.e.id] != null && weg[o.e.id] === rZeit) return; // selbst gelöscht: „Rückgängig“ darf zurück
+      if (bekanntNie(o)) return; // bewusst „Gerät gilt“ (Backup einspielen, Rückgängig): ohne Gedächtnis und ohne _syncedAt
+      raus.add(o.e.id); konflikte.push({ o, r, wie: "weg" }); return;
+    }
+    // Einem anderen Fahrlehrer gegeben (Leitung, die selbst fährt, sieht fremde Zeilen): nie auf sich zurückschreiben
+    if (r.fahrlehrer_id && _authUser && r.fahrlehrer_id !== _authUser.id) { raus.add(o.e.id); konflikte.push({ o, r, wie: art === "termine" ? "anderer" : "geaendert" }); return; }
+    const serverW = _w46ServerWert(art, r), bekannt = merk[o.e.id];
+    // Prüfung: Ergebnis, Tag, Prüfer, Versuch und Schüler wie auf dem Server (z. B. Büro-Korrektur schon übernommen, _ptBueroErgebnisse):
+    // kein Konflikt – nur als abgeglichen merken (sonst stünde dauerhaft ein roter Eintrag im Sync-Fenster, Prüf-Team W46)
+    // Richter W46 B1: normal schreiben (Nachträge wie Durchfallgründe oder Notiz müssen ans Büro), nur nicht als Konflikt melden
+    if (art === "pruefungen") { const z = o.z; if (z.result === r.result && z.datum === r.datum && (z.pruefer || null) === (r.pruefer || null) && z.attempt === r.attempt && z.schueler_id === r.schueler_id) return; }
+    // Schon so auf dem Server: nichts schreiben, als angekommen melden (Richter W46 B2: ein früher gemeldeter Konflikt verschwindet)
+    if (serverW === o.w) { raus.add(o.e.id); mem[art][o.e.id] = o.w; merk[o.e.id] = o.w; gleich = true; if (window.SYNC) SYNC.ergebnis(tabelle, [o.e.id], []); return; }
+    const geaendert = bekannt !== undefined ? (serverW !== bekannt && !(o.e._syncedAt && rZeit === o.e._syncedAt))
+      : !!(o.e._syncedAt && rZeit != null && rZeit > o.e._syncedAt);
+    if (!geaendert) return;
+    if (art === "termine" && o.e.signed && !(r.payload && r.payload.signed)) return; // frische Unterschrift gewinnt
+    raus.add(o.e.id); konflikte.push({ o, r, wie: "geaendert" });
+  });
+  if (gleich) { _abglSpeichern(mem); _abglGen++; }
+  if (konflikte.length) _w46Melden(tabelle, art, konflikte);
+  return raus;
+}
+const _W46_KONFLIKT_KEY = "kompass-konflikte-v1";
+const _w46Gemeldet = new Set();
+function _w46Aufheben(tabelle, lokal) {
+  if (!lokal) return;
+  try {
+    const k = JSON.parse(localStorage.getItem(_W46_KONFLIKT_KEY) || "[]"); const liste = (Array.isArray(k) ? k : []).filter(x => !(x && x.tabelle === tabelle && x.id === lokal.id)); // je Eintrag nur die neueste Fassung
+    const kopie = JSON.parse(JSON.stringify(lokal)); if (!kopie.signed) delete kopie.signatureSnap; delete kopie._syncedAt; // Unterschrift bleibt erhalten
+    liste.unshift({ am: new Date().toISOString(), tabelle, id: lokal.id, lokal: kopie });
+    localStorage.setItem(_W46_KONFLIKT_KEY, JSON.stringify(liste.slice(0, 20)));
+  } catch (e) {}
+}
+// Plan-Kästchen einer verknüpften Sonderfahrt freigeben, wenn das Büro den Termin entfernt hat (wie beim Löschen auf dem Gerät).
+// Eine schon gefahrene Sonderfahrt bleibt im Plan abgehakt (Daten 2); nur künftige werden frei.
+function _terminWegPlanFrei(l) {
+  const vorbei = (window.KR && KR.terminEndeMin) ? (l.date < todayISO() || (l.date === todayISO() && KR.terminEndeMin(l.von, l.bis) <= new Date().getHours() * 60 + new Date().getMinutes())) : isAbsolved(l.date, l.bis); // über Mitternacht: erst morgen vorbei
+  if (l.srcSonder && !vorbei) { const [sid, grp] = String(l.srcSonder).split(":"); const st = (DB.students || []).find(x => x.id === sid); if (st) _sfFreigeben(st, grp, l); }
+}
+function _w46Melden(tabelle, art, konflikte) {
+  const P = _persoenlicheDaten(); let lokalGeaendert = false; const texte = [];
+  const mem = _abglLaden();
+  konflikte.forEach(({ o, r, wie }) => {
+    const e = o ? o.e : null, wann = (r.datum ? isoDE(r.datum) : "") + (r.von ? " " + r.von : "");
+    if (art === "termine") {
+      if (e) _w46Aufheben(tabelle, e);
+      if (wie === "geaendert" && e && !_fsAgg) {
+        // Büro-Stand übernehmen (wie der Abruf pullTermineZuweisungen)
+        const merged = _terminMerge(r);
+        _terminUebernehmen(e, merged, _w46Ms(r.aktualisiert_am) || Date.now());
+        mem.termine[e.id] = _abglWertVon("termine", e); lokalGeaendert = true;
+        texte.push("Termin " + wann + ": Das Büro hat ihn geändert. Deine Änderung gilt nicht.");
+      } else if ((wie === "weg" || wie === "anderer") && e && !_fsAgg && P && Array.isArray(P.lessons)) {
+        const i = P.lessons.indexOf(e); if (i >= 0) { P.lessons.splice(i, 1); try { _terminWegPlanFrei(e); } catch (x) {} }
+        delete mem.termine[e.id]; lokalGeaendert = true;
+        texte.push("Termin " + wann + (wie === "anderer" ? ": Das Büro hat ihn einem anderen Fahrlehrer gegeben." : ": Das Büro hat ihn gelöscht oder abgesagt.") + " Deine Änderung gilt nicht.");
+      } else if (wie === "nichtGeloescht") {
+        texte.push("Termin " + wann + ": Das Büro hat ihn geändert, darum nicht gelöscht. Er ist wieder im Kalender.");
+      }
+    } else {
+      // Prüfungen: nichts überschreiben, im Sync-Fenster sichtbar lassen (kein Gedächtnis-Eintrag: jeder Lauf prüft erneut)
+      const grund = wie === "weg" ? "Im Büro gelöscht – bitte mit dem Büro klären" : wie === "nichtGeloescht" ? "Im Büro geändert, darum nicht gelöscht – bitte mit dem Büro klären" : "Im Büro inzwischen geändert – bitte mit dem Büro klären";
+      if (window.SYNC) SYNC.ergebnis(tabelle, [], [{ id: r.id, row: o ? o.z : r, error: { code: "W46K", message: grund } }]);
+      if (!_w46Gemeldet.has(tabelle + ":" + r.id)) texte.push("Prüfung " + wann + ": " + grund + ".");
+    }
+    _w46Gemeldet.add(tabelle + ":" + r.id);
+  });
+  if (lokalGeaendert) { _abglSpeichern(mem); _abglGen++; save(); _ansichtNeuZeigen(); }
+  if (texte.length) { console.warn("[Kompass] W46: " + texte.length + " Konflikt(e) mit dem Büro (" + tabelle + ")"); toast(texte.length === 1 ? texte[0] : texte.length + " Termine hat das Büro inzwischen geändert. Es gilt der Stand vom Büro."); }
+}
 // Speichert DB lokal, ohne die Brücken erneut auszulösen (für Merker wie _syncedAt).
-function _lokalAblegen() { if (_fsAgg || _lokalerSpeicherGehoertAnderem()) return; try { const j = JSON.stringify(DB); localStorage.setItem(STORE_KEY, j); if (window.SYNC) SYNC.speicherOk(j.length); } catch (e) { if (window.SYNC) SYNC.speicherVoll(); } }
+function _lokalAblegen() { if (_fsAgg || _lokalerSpeicherGehoertAnderem() || _tabFremd()) return; try { const j = JSON.stringify(DB); localStorage.setItem(STORE_KEY, j); if (window.SYNC) SYNC.speicherOk(j.length); } catch (e) { if (window.SYNC) SYNC.speicherVoll(); } }
 /* W14c: Aktueller Name und aktuelles Telefon dieser Schüler auf dem Server (eine Abfrage je 150). Liefert {id:{name,telefon}}
    (fehlt ein Schüler, gibt es die Zeile nicht oder sie gehört einem anderen) oder null bei einem Lesefehler. */
 async function _schuelerNameTelVomServer(ids) {
@@ -5232,7 +5416,32 @@ async function _upsertRobust(tabelle, rows, konflikt) {
    nur hier geändert → hier gilt; nur dort geändert → dort gilt; beide → dieses Gerät gilt;
    hier gelöscht und dort unverändert → bleibt gelöscht (und umgekehrt); neu auf einer Seite → kommt dazu. */
 const _BASIS_KEY = "serband-snapbasis-v1";
+/* W46 (Fund 1 und 7, 06.12.2026): Gerätespeicher voll / kein gemeinsamer Stand.
+   Vorher: Scheiterte das lokale Speichern, setzte _pushFertig trotzdem den Sync-Stempel; nach einem Neustart galt der alte lokale Stand
+   als „so neu wie die Cloud“, wurde hochgeladen, und die Brücke löschte die neuen Termine beim Büro (ihr Gedächtnis kannte sie).
+   Jetzt: Klappt das lokale Speichern nicht, wandern neuer gemeinsamer Stand und Stempel nur in den Arbeitsspeicher (der Abgleich läuft in
+   dieser Sitzung normal weiter). Auf dem Gerät bleiben die alten – sie passen zum alten gespeicherten Stand – und „Speicher war voll“
+   wird gemerkt. Nach einem Neustart: Abgleich-Gedächtnis leeren (es passt nicht zum alten Stand) und mit dem alten gemeinsamen Stand
+   zusammenführen, wobei bei beidseitiger Änderung die Cloud gilt („cloudStark“: dort steht, was in der Sitzung danach hochging).
+   „Ungesendet“ (kompass-ungesendet-v1) merkt, dass auf dem Gerät Änderungen liegen, die noch nicht in der Cloud sind: ohne gemeinsamen Stand
+   wird dann zusammengeführt (Cloud gilt bei Unterschieden, nichts nur Lokales geht verloren) statt ersetzt. Vorher eine Kopie des
+   Gerätestands (kompass-vor-cloud-v1, 7 Tage). */
+const _VOLL_KEY = "kompass-speicher-voll-v1", _UNGESENDET_KEY = "kompass-ungesendet-v1", _VOR_CLOUD_KEY = "kompass-vor-cloud-v1";
+var _basisRam = null, _stempelRam = null;
+function _syncStempel() { if (_stempelRam != null) return _stempelRam; try { return parseInt(localStorage.getItem("serband-sync-stamp") || "0") || 0; } catch (e) { return 0; } }
+function _syncStempelSetzen(ms, lokalOk) {
+  if (lokalOk !== false && _stempelRam == null) { try { localStorage.setItem("serband-sync-stamp", ms + ""); return; } catch (e) {} }
+  _stempelRam = ms; _speicherVollMerken(); // auf dem Gerät bleibt der alte Stempel (passt zum alten Stand)
+}
+function _speicherVollMerken() { try { if (localStorage.getItem(_VOLL_KEY) === null) localStorage.setItem(_VOLL_KEY, String(Date.now())); } catch (e) {} }
+function _speicherWarVoll() { try { return localStorage.getItem(_VOLL_KEY) !== null; } catch (e) { return false; } }
+function _w46Ungesendet() { try { return localStorage.getItem(_UNGESENDET_KEY) !== null || localStorage.getItem(_VOLL_KEY) !== null; } catch (e) { return false; } }
+function _w46KopieVorCloud() {
+  if (_speicherWarVoll()) return; // bei vollem Speicher machte die Kopie es nur schlimmer
+  try { const j = JSON.stringify({ am: new Date().toISOString(), user: _authUser && _authUser.id, daten: DB }); if (j.length < 1500000) localStorage.setItem(_VOR_CLOUD_KEY, j); } catch (e) {}
+}
 function _snapBasisLaden() {
+  if (_basisRam && _authUser && _basisRam.user === _authUser.id) return _basisRam;
   try { const o = JSON.parse(localStorage.getItem(_BASIS_KEY) || "null"); if (o && _authUser && o.user === _authUser.id) return o; } catch (e) {}
   return null;
 }
@@ -5288,14 +5497,21 @@ function _snapBasisBauen(daten, roh) {
   return b;
 }
 function _snapGesamt(daten) { return _snapBasisBauen(daten, null).gesamt; }
-function _snapBasisSetzen(daten, roh) { try { localStorage.setItem(_BASIS_KEY, JSON.stringify(_snapBasisBauen(daten, roh))); } catch (e) {} }
+// W46: lokalOk=false (der Stand selbst ließ sich nicht speichern) → gemeinsamer Stand nur im Arbeitsspeicher, auf dem Gerät „Speicher voll“.
+// Einmal im Arbeitsspeicher, bleibt es dort bis zum Neustart (der Gerätestand dazu ist ab dann nur nach Zusammenführen wieder sicher).
+function _snapBasisSetzen(daten, roh, lokalOk) {
+  const b = _snapBasisBauen(daten, roh);
+  if (lokalOk !== false && !_basisRam) { try { localStorage.setItem(_BASIS_KEY, JSON.stringify(b)); return true; } catch (e) {} }
+  _basisRam = b; _speicherVollMerken(); return false;
+}
 // Ersetzt den Inhalt eines Objekts, ohne die Referenz zu ändern (offene Ansichten halten sie fest).
 function _ersetzeInhalt(ziel, quelle) { Object.keys(ziel).forEach(k => { if (!(k in quelle)) delete ziel[k]; }); Object.assign(ziel, quelle); }
 /* Führt den Cloud-Stand C in den Gerätestand L (= DB, wird an Ort und Stelle geändert) zusammen.
    basis darf null sein (erster Start): dann geht nichts verloren - alles von beiden Seiten bleibt,
    bei Unterschieden gilt "vorrang" ("lokal" oder "cloud"). Liefert {vonCloud: Anzahl übernommener Änderungen, ids: {liste:[ids]}}. */
 function _snapZusammenfuehren(L, C, basis, vorrang) {
-  const cloudVor = !basis && vorrang === "cloud";
+  // W46: "cloudStark" = auch MIT gemeinsamem Stand gilt bei beidseitiger Änderung die Cloud (nach vollem Gerätespeicher, siehe _VOLL_KEY)
+  const cloudVor = (!basis && (vorrang === "cloud" || vorrang === "cloudStark")) || vorrang === "cloudStark";
   const B = basis || { listen: {}, felder: {}, mengen: {} };
   let vonCloud = 0; const ids = {};
   // Alte Einträge ohne id (z.B. aus frühen Versionen) bekämen sonst die ganze Liste als ein Feld behandelt:
@@ -5418,9 +5634,9 @@ async function _snapHolenUndZusammenfuehren(supa, vorrang, schonGelesen, gen) {
   ensureDB();
   let lokalOk = true;
   try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) { lokalOk = false; }
-  if (lokalOk) _snapBasisSetzen(data.data, data.updated_at); else try { localStorage.removeItem(_BASIS_KEY); } catch (e) {}
+  _snapBasisSetzen(data.data, data.updated_at, lokalOk); // W46: ohne lokales Speichern nur im Arbeitsspeicher
   const t = new Date(data.updated_at).getTime();
-  if (isFinite(t)) localStorage.setItem("serband-sync-stamp", t + "");
+  if (isFinite(t)) _syncStempelSetzen(t, lokalOk);
   _abglNachZusammenfuehren(erg.ids);
   if (erg.vonCloud) {
     _cloudHatteDaten = true; _sitzungHatteDaten = true;
@@ -5444,8 +5660,8 @@ function _snapErsetzeDurch(data) {
   let lokalOk = true;
   try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) { lokalOk = false; }
   const t = new Date(data.updated_at).getTime();
-  if (isFinite(t)) localStorage.setItem("serband-sync-stamp", t + "");
-  if (lokalOk) _snapBasisSetzen(DB, data.updated_at);
+  if (isFinite(t)) _syncStempelSetzen(t, lokalOk);
+  _snapBasisSetzen(DB, data.updated_at, lokalOk);
   const d = DB; _cloudHatteDaten = !!((d.students && d.students.length) || (d.lessons && d.lessons.length));
   if (_cloudHatteDaten) _sitzungHatteDaten = true;
 }
@@ -5482,6 +5698,7 @@ const _PUSH_GRUND = {
   "Push übersprungen: Cloud-Stand noch nicht gelesen.": "Wartet auf die Verbindung zur Cloud",
   "Push übersprungen: persönlicher Stand nicht verfügbar.": "Wartet – bitte die App einmal neu öffnen",
   "Push übersprungen: anderer Tab hat das Konto gewechselt.": "In einem anderen Fenster ist ein anderes Konto angemeldet",
+  "Push übersprungen: anderes Fenster ist aktiv.": "Die App ist in einem anderen Fenster offen – dort wird gespeichert",
   "Push übersprungen: leerer Stand, Cloud hat Daten.": "Nicht gesendet: auf dem Handy ist nichts, in der Cloud schon (Schutz vor Datenverlust)",
   "Push verschoben: anderes Gerät hat gespeichert, Zusammenführen nach der Gesamtansicht.": "Wartet, bis du die Fahrschul-Ansicht verlässt",
   "Push: nach 3 Runden noch Konflikt - nächster Versuch beim nächsten Speichern.": "Ein anderes Gerät speichert gerade – wird gleich erneut versucht",
@@ -5493,10 +5710,15 @@ function _pushFertig(d, gespeichert) {
   let lokalOk = true;
   // In der Gesamtansicht ist d der eigene Stand (DB enthält dort alle Fahrlehrer).
   try { const j = JSON.stringify(_fsAgg ? d : DB); localStorage.setItem(STORE_KEY, j); if (window.SYNC) SYNC.speicherOk(j.length); } catch (e) { lokalOk = false; if (window.SYNC) SYNC.speicherVoll(); }
-  if (lokalOk) _snapBasisSetzen(d, gespeichert); else try { localStorage.removeItem(_BASIS_KEY); } catch (e) {}
+  // W46 (Fund 1): Stempel und gemeinsamen Stand nur dann aufs Gerät, wenn der Stand selbst dort liegt – sonst nur im Arbeitsspeicher.
+  const basisOk = _snapBasisSetzen(d, gespeichert, lokalOk);
   _cloudHatteDaten = !(!(d.students && d.students.length) && !(d.lessons && d.lessons.length));
   const serverStamp = gespeichert ? new Date(gespeichert).getTime() : NaN;
-  localStorage.setItem("serband-sync-stamp", (isFinite(serverStamp) ? serverStamp : Date.now()) + "");
+  _syncStempelSetzen(isFinite(serverStamp) ? serverStamp : Date.now(), lokalOk);
+  if (lokalOk && basisOk) {
+    try { localStorage.removeItem(_VOLL_KEY); } catch (e) {} // Gerät und Cloud passen wieder zusammen
+    if (!_snapGeaendert) try { localStorage.removeItem(_UNGESENDET_KEY); } catch (e) {} // nichts mehr, was nur hier liegt
+  }
   // Sync-Status im Admin-Panel aktualisieren
   const el = document.getElementById("apSyncStatus");
   if (el) el.textContent = new Date().toLocaleTimeString("de");
@@ -5511,6 +5733,7 @@ async function _pushToCloudJetzt(gen) {
   const daten = _persoenlicheDaten();
   if (!daten) return _pushNicht("Push übersprungen: persönlicher Stand nicht verfügbar.");
   if (_lokalerSpeicherGehoertAnderem()) return _pushNicht("Push übersprungen: anderer Tab hat das Konto gewechselt.");
+  if (_tabFremd()) return _pushNicht("Push übersprungen: anderes Fenster ist aktiv."); // W46 (Fund 2)
   // Ein leerer Stand überschreibt nie eine Cloud mit Daten (z.B. nach beschädigtem Gerätespeicher).
   const leer = !(daten.students && daten.students.length) && !(daten.lessons && daten.lessons.length);
   if (!leer) _sitzungHatteDaten = true;
@@ -5543,15 +5766,16 @@ async function _pushToCloudJetzt(gen) {
         // Kein gemeinsamer Stand bekannt (erster Start nach dem Update, voller Speicher): wie früher gilt der
         // neuere Stand ganz - ein Vereinigen holte sonst längst gelöschte Einträge zurück.
         if (_fsAgg) return false;
-        const tLok = parseInt(localStorage.getItem("serband-sync-stamp") || "0"), tCloud = new Date(roh).getTime();
+        const tLok = _syncStempel(), tCloud = new Date(roh).getTime();
         if (tCloud > tLok) {
           const r = await supa.from("snapshots").select("data, updated_at").eq("user_id", _authUser.id).single();
           if (veraltet()) return false;
           if (r.error) throw r.error;
           if (_fsAgg) return false;
           // Speicher voll: hier können ungesicherte Änderungen liegen - dann zusammenführen statt ersetzen.
-          if (_speicherVollGemeldet) { await _snapHolenUndZusammenfuehren(supa, "cloud", r.data, gen); continue; }
-          if (r.data && r.data.data) { _snapErsetzeDurch(r.data); toast("🔄 Stand vom anderen Gerät geladen"); _ansichtNeuZeigen(); }
+          // W46 (Fund 7): ungesendete Änderungen auf dem Gerät → zusammenführen statt ersetzen (Kopie vorher)
+          if (_speicherVollGemeldet || _w46Ungesendet()) { _w46KopieVorCloud(); await _snapHolenUndZusammenfuehren(supa, "cloud", r.data, gen); continue; }
+          if (r.data && r.data.data) { _w46KopieVorCloud(); _snapErsetzeDurch(r.data); toast("🔄 Stand vom anderen Gerät geladen"); _ansichtNeuZeigen(); }
           continue;
         }
       } else if (kopf && basis.roh !== roh) {
@@ -5790,7 +6014,10 @@ window.addEventListener("ke:geladen",_sonderMinAusKE);
 function _fristenAusKE(){ if(window.KR&&KR.setzeFristen) KR.setzeFristen(KR.fristenAusKE?KR.fristenAusKE(window.KE):null); }
 window.addEventListener("ke:geladen",_fristenAusKE);
 /* W11 S3: wie lange der „Rückgängig“-Hinweis steht (Einstellung rueckgaengig.sekunden, 4–30, Vorgabe 6). Fehlt KE: 6 s. */
-function _undoMs(){ try{ return (window.KE&&KE.zahl?KE.zahl("rueckgaengig.sekunden","sekunden",6,4,30):6)*1000; }catch(e){ return 6000; } }
+// W45: _undoMindestMs hebt die Zeit kurz an (Mehrfach-Absage mit mehr als 5 Terminen: mindestens 15 s)
+let _undoMindestMs=0;
+function _undoMs(){ let ms; try{ ms=(window.KE&&KE.zahl?KE.zahl("rueckgaengig.sekunden","sekunden",6,4,30):6)*1000; }catch(e){ ms=6000; } return Math.max(ms,_undoMindestMs); }
+function _undoMsFuer(n){ return n>5?Math.max(_undoMs(),15000):_undoMs(); }
 // fsId: Fahrschule der Gesamtansicht (Büro, Leitung, Super-Admin auch für eine fremde Fahrschule); ohne = eigene Fahrschule
 async function _ladeReaktRegel(supa,fsId){
   if(!window.KR||!KR.setzeReaktRegel)return;
@@ -5979,7 +6206,7 @@ function _umschreiberVomBuero(s, art, ohneZeit) {
 // W22: Hat dieser Fahrlehrer ein Büro (Fahrschule)? Dann ist der Umschreiber-Schalter in der App nur Anzeige.
 function _umschreiberImBuero() { return !!(_fsAgg || (_authProfile && _authProfile.fahrschule_id)); }
 async function pullSchuelerZuweisungen() {
-  if (!_authUser || !_authProfile || !_authProfile.fahrschule_id || _fsAgg || _schuelerAbrufLaeuft) return;
+  if (!_authUser || !_authProfile || !_authProfile.fahrschule_id || _fsAgg || _schuelerAbrufLaeuft || _tabFremd()) return; // W46: nur das aktive Fenster
   _schuelerAbrufLaeuft = true;
   try {
     const supa = getSupa();
@@ -6158,7 +6385,7 @@ function _terminMerge(r) {
   return Object.assign({}, p, { id: r.id, sid: r.schueler_id, date: r.datum, von: r.von, bis: r.bis, art: r.art, fahrzeug: r.fahrzeug, status: r.status });
 }
 async function pullTermineZuweisungen() {
-  if (!_authUser || !_authProfile || !_authProfile.fahrschule_id || !DB.lessons || _fsAgg || _termineAbrufLaeuft) return;
+  if (!_authUser || !_authProfile || !_authProfile.fahrschule_id || !DB.lessons || _fsAgg || _termineAbrufLaeuft || _tabFremd()) return;
   _termineAbrufLaeuft = true;
   try {
     const supa = getSupa();
@@ -6213,9 +6440,9 @@ async function pullTermineZuweisungen() {
       // Kennt das Gerät seinen letzten Stand, steht fest: der Server hat etwas Neues (vom Büro) - unabhängig
       // von der Uhrzeit des Geräts. Ohne Gedächtnis entscheidet die Zeit.
       if (bekannt || !local._syncedAt || remoteTime > local._syncedAt) {
-        Object.assign(local, merged, { _syncedAt: remoteTime });
         // W13 (Daten-Prüfer): Verknüpfung mit dem Plan wie der Server – fehlt sie dort, auch hier weg (Object.assign löscht nichts)
-        for (const k of ["srcSonder", "srcSonderIdx", "srcSonderMin"]) if (!(k in merged)) delete local[k];
+        // W46: nicht nur srcSonder*, sondern jedes Feld, das der Server nicht (mehr) hat
+        _terminUebernehmen(local, merged, remoteTime);
         mem.termine[r.id] = _abglWertVon("termine", local);
         geaendert++;
       }
@@ -6235,9 +6462,7 @@ async function pullTermineZuweisungen() {
         if (!bleibt) {
           delete mem.termine[l.id];
           // W13 PR 3: vom Büro abgesagt oder gelöscht → die Kästchen im Plan werden frei (wie beim Löschen auf dem Gerät)
-          // Eine schon gefahrene Sonderfahrt bleibt im Plan abgehakt (Daten 2); nur künftige werden frei.
-          const vorbei = (window.KR && KR.terminEndeMin) ? (l.date < todayISO() || (l.date === todayISO() && KR.terminEndeMin(l.von, l.bis) <= new Date().getHours() * 60 + new Date().getMinutes())) : isAbsolved(l.date, l.bis); // über Mitternacht: erst morgen vorbei
-          if (l.srcSonder && !weggegeben.has(l.id) && !vorbei) { const [sid, grp] = String(l.srcSonder).split(":"); const st = (DB.students || []).find(x => x.id === sid); if (st) _sfFreigeben(st, grp, l); }
+          if (!weggegeben.has(l.id)) _terminWegPlanFrei(l);
         }
         return bleibt;
       });
@@ -8530,7 +8755,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.04.1";
+const APP_VERSION="2026.12.07.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -8596,14 +8821,21 @@ function load(){
   return {students:[]};
 }
 let DB=load();
+// W46 (Fund 1): War der Gerätespeicher beim letzten Mal voll, passt das Abgleich-Gedächtnis nicht zum gespeicherten (älteren) Stand –
+// es könnte die Brücke neue Termine beim Büro löschen lassen. Leeren: Unbekanntes löscht die Brücke nie, der Abruf holt den Büro-Stand.
+try{ if(localStorage.getItem("kompass-speicher-voll-v1")!==null){ localStorage.removeItem("serband-abgleich-v1"); } }catch(e){}
+try{ const k=JSON.parse(localStorage.getItem("kompass-vor-cloud-v1")||"null"); if(k&&!(Date.parse(k.am)>Date.now()-7*86400000))localStorage.removeItem("kompass-vor-cloud-v1"); }catch(e){}
 if((DB.students&&DB.students.length)||(DB.lessons&&DB.lessons.length)) _sitzungHatteDaten=true;
 function save(){
   _snapGeaendert=true;
   if(_fsAgg){ _fsSyncAggChanges(); return; }
   if((DB.students&&DB.students.length)||(DB.lessons&&DB.lessons.length)) _sitzungHatteDaten=true;
   if(_lokalerSpeicherGehoertAnderem()){ location.reload(); return; } // anderer Tab hat anderes Konto angemeldet
+  if(_tabFremd()){ _tabHinweis(); return; } // W46 (Fund 2): ein anderes Fenster speichert
+  // W46: „hier liegt etwas, das noch nicht in der Cloud ist“ – vor dem Stand schreiben (klein, klappt auch bei fast vollem Speicher)
+  if(_authUser&&!_ohneEigenenStand()) try{ if(localStorage.getItem(_UNGESENDET_KEY)===null)localStorage.setItem(_UNGESENDET_KEY,"1"); }catch(e){}
   try{const j=JSON.stringify(DB);localStorage.setItem(STORE_KEY,j);if(window.SYNC)SYNC.speicherOk(j.length);}
-  catch(e){ if(window.SYNC)SYNC.speicherVoll(); if(!_speicherVollGemeldet){ _speicherVollGemeldet=true; toast("⚠ Gerätespeicher voll – nur Cloud sichert"); } }
+  catch(e){ _speicherVollMerken(); if(window.SYNC)SYNC.speicherVoll(); if(!_speicherVollGemeldet){ _speicherVollGemeldet=true; toast("⚠ Gerätespeicher voll – nur Cloud sichert"); } }
   if(_authUser&&_pullOk&&window.SYNC&&!_ohneEigenenStand())SYNC.offen("snap"); // W23: gelb, bis der Stand oben ist
   if(_authUser&&_pullOk){clearTimeout(_saveSyncDebounce);_saveSyncDebounce=setTimeout(pushToCloud,4000);_syncSchuelerBridge();_syncTermineBridge();_syncPruefungenBridge();}
 }
@@ -8984,7 +9216,7 @@ function _syncSchuelerBridge(warte){
   clearTimeout(_schuelerSyncDebounce); if(window.SYNC)SYNC.offen("schueler");
   _schuelerSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
     // Stand erst beim Auslösen lesen - und nie den Fahrschul-Bestand der Gesamtansicht.
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.students)||_lokalerSpeicherGehoertAnderem())return;
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.students)||_lokalerSpeicherGehoertAnderem()||_tabFremd()){ if(window.SYNC)SYNC.wartet("schueler","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     // Erst nach einem Abruf schreiben: sonst überschriebe ein leeres Gedächtnis Büro-Änderungen.
     if(!_schuelerAbgerufen){ setTimeout(_syncSchuelerBridge,6000); if(window.SYNC)SYNC.wartet("schueler","Wartet auf den ersten Abruf vom Server"); return false; }
     let allesOben=true;
@@ -9024,13 +9256,14 @@ function _syncTermineBridge(warte){
   if(!_authUser||!_pullOk||!_authProfile||!_authProfile.fahrschule_id||!DB.lessons)return;
   clearTimeout(_termineSyncDebounce); if(window.SYNC)SYNC.offen("termine");
   _termineSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.lessons)||_lokalerSpeicherGehoertAnderem())return;
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.lessons)||_lokalerSpeicherGehoertAnderem()||_tabFremd()){ if(window.SYNC)SYNC.wartet("termine","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     if(!_termineAbgerufen){ setTimeout(_syncTermineBridge,6000); if(window.SYNC)SYNC.wartet("termine","Wartet auf den ersten Abruf vom Server"); return false; }
     try{ _absagenNachholen(); _stornoAufraeumen(); _theorieOffenNachholen(); }catch(e){}
     try{
       const geschrieben=await _brueckeAbgleichen({ tabelle:"kalender_termine", art:"termine", eintraege:P.lessons, zeileVon:_terminZeileMitAuto,
         loeschWert:{geloescht:true}, aktivFilter:q=>q.eq("geloescht",false), loeschWertFuer:_stornoWert });
       if(geschrieben.length) _lokalAblegen();
+      if(geschrieben.length&&_absagenLesen().length){ try{ _absagenNachholen(); }catch(e){} } // W45: gerade übertragene Löschung → wartende Absage jetzt senden
     }catch(e){ console.warn("[Kompass] Kalender-Sync fehlgeschlagen:",e.message); if(window.SYNC)SYNC.fehlerMerken("termine",e); return false; }
   },"termine"),warte===0?0:4000);
 }
@@ -9041,7 +9274,7 @@ function _syncPruefungenBridge(warte){
   if(!_authUser||!_pullOk||!_authProfile||!_authProfile.fahrschule_id||!DB.exams)return;
   clearTimeout(_pruefungenSyncDebounce); if(window.SYNC)SYNC.offen("pruefungen");
   _pruefungenSyncDebounce=setTimeout(()=>_brueckeLauf(async()=>{
-    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.exams)||_lokalerSpeicherGehoertAnderem())return;
+    const P=_persoenlicheDaten(); if(!P||!Array.isArray(P.exams)||_lokalerSpeicherGehoertAnderem()||_tabFremd()){ if(window.SYNC)SYNC.wartet("pruefungen","Noch nicht gesendet – bitte die App einmal neu öffnen"); return false; } // W46: nichts gesendet = nicht grün
     try{
       const geschrieben=await _brueckeAbgleichen({ tabelle:"kalender_pruefungen", art:"pruefungen", eintraege:P.exams, zeileVon:_pruefungZeile,
         loeschWert:{geloescht:true}, aktivFilter:q=>q.eq("geloescht",false) });
@@ -9266,7 +9499,13 @@ function countUp(el,target,suffix){
     if(k<1)requestAnimationFrame(step);}
   requestAnimationFrame(step);
 }
-function toast(m){if(window.KMELD)m=KMELD.inText(m);const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
+// W45: Läuft gerade ein Rückgängig-Hinweis, kommt eine normale Meldung in ein zweites Feld darüber – sie darf das Rückgängig
+// nicht wegnehmen (vorher: Knopf weg, Absage-Mail ging sofort raus, obwohl „Rückgängig“ noch angeboten war).
+function _undoLaeuft(){ const t=$("#toast"); return !!(t&&t.classList.contains("undo")&&t.classList.contains("show")&&t._undos&&t._undos.length); }
+function toast(m){if(window.KMELD)m=KMELD.inText(m);
+  if(_undoLaeuft()){ let n=$("#toastNeben"); if(!n){ n=document.createElement("div"); n.id="toastNeben"; n.className="toast neben"; n.setAttribute("role","status"); document.body.appendChild(n); }
+    n.textContent=m; n.classList.add("show"); clearTimeout(n._t); n._t=setTimeout(()=>n.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65))); return; }
+  const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
 /* Undo-Toast: zeigt kurz eine Aktion + "Rückgängig"-Link (ca. 5s). onUndo wird bei Klick ausgeführt. */
 // Lädt den aktuellen Stand als Backup-Datei herunter (zusatz landet im Dateinamen).
 function _backupHerunterladen(zusatz){
@@ -13297,7 +13536,7 @@ function openEventSheet(kind,id,sid){
   if($("#esEdit"))$("#esEdit").addEventListener("click",()=>openEventEdit(id));
   if($("#esOther"))$("#esOther").addEventListener("click",()=>{ closeSheet(); nsQuickAction("other",id,"lesson",routeKalender); });
   if($("#esNoshow"))$("#esNoshow").addEventListener("click",()=>openNoshowChoice(id,routeKalender));
-  if($("#esCancel"))$("#esCancel").addEventListener("click",()=>{ l.status="abgebrochen"; save(); _notifyOnlineBookingChange(id,"cancelled"); closeSheet(); toast("Als abgebrochen vermerkt"); routeKalender(); });
+  if($("#esCancel"))$("#esCancel").addEventListener("click",()=>{ l.status="abgebrochen"; save(); if(l.onlineBookingId){ _absageMerken(id); _absageSenden(id); } else _notifyOnlineBookingChange(id,"cancelled"); closeSheet(); toast("Als abgebrochen vermerkt"); routeKalender(); });
   const gb=$("#esGift"); if(gb)gb.addEventListener("click",()=>openGiftTimeSheet(id,routeKalender));
   const rs=$("#esReset"); if(rs)rs.addEventListener("click",()=>{ l.status="geplant"; save(); closeSheet(); toast("Status zurückgesetzt"); routeKalender(); });
   if($("#esDelete"))$("#esDelete").addEventListener("click",()=>{ closeSheet(); deleteLessonMitRueckgaengig(id,()=>refreshCurrentView()); });
@@ -14842,39 +15081,41 @@ function removeSonderFromKalender(s,grp,idx){
   if(ex)deleteLesson(ex.id);
 }
 /* Benachrichtigt (per E-Mail) den Schüler, falls dieser Termin ursprünglich online gebucht wurde.
-   Läuft im Hintergrund (fire-and-forget), blockiert die eigentliche Aktion nicht. */
-function _notifyOnlineBookingChange(lessonId, type, patch) {
-  if (!_authUser || !lessonId) return;
+   _onlineBuchungMelden: true = erledigt (Server hat angenommen ODER sicher keine offene Online-Buchung),
+   false = später nochmal (Lesefehler, kein Netz, abgebrochen, kein Token, Server-Fehler). W45: vorher galt ein Lesefehler
+   als „keine Buchung“ und ein Fehler des Servers als erledigt – die Absage-Mail ging dann still verloren. */
+async function _onlineBuchungMelden(lessonId, type, patch) {
+  if (!_authUser || !lessonId) return false;
   try {
-    const supa = getSupa();
-    supa.from("public_bookings").select("id, lc_termin_id, art").eq("merged_lesson_id", lessonId).eq("status", "bestaetigt").maybeSingle().then(async ({ data }) => {
-      if (!data) return;
-      // LeadConnector-Termine und Sperrzeiten aus dem Google-Kalender werden dort verwaltet: keine Mail vom Kompass.
-      if (data.art) {
-        toast("Hinweis: Eintrag stammt aus dem Google-Kalender „Fahrschule Boost“ – bitte dort ebenfalls ändern.");
-        return;
-      }
-      if (data.lc_termin_id) {
-        toast("Hinweis: Termin stammt aus LeadConnector – bitte dort ebenfalls absagen bzw. verschieben.");
-        return;
-      }
-      const body = { merged_lesson_id: lessonId, type };
-      if (type === "changed" && patch) {
-        if (patch.date) body.new_date = patch.date;
-        if (patch.von) body.new_von = patch.von;
-        if (patch.bis) body.new_bis = patch.bis;
-      }
-      // Der Server prüft über das Anmelde-Token, wer ändert und ob er das darf. Ändert jemand anderes
-      // als der Fahrlehrer selbst (Büro, Admin), informiert er den Fahrlehrer zusätzlich per Push.
-      const { data: sessionData } = await supa.auth.getSession();
-      const token = sessionData && sessionData.session && sessionData.session.access_token;
-      if (!token) return;
-      fetch(SUPA_URL + "/functions/v1/public-booking?action=teacher_update", {
-        method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify(body)
-      }).catch(() => {});
-    }).catch(() => {});
-  } catch (e) {}
+    const supa = getSupa(); if (!supa) return false;
+    const { data, error } = await supa.from("public_bookings").select("id, lc_termin_id, art").eq("merged_lesson_id", lessonId).eq("status", "bestaetigt").limit(1);
+    if (error) return false;
+    const b = (data || [])[0];
+    if (!b) return true;
+    // LeadConnector-Termine und Sperrzeiten aus dem Google-Kalender werden dort verwaltet: keine Mail vom Kompass.
+    if (b.art) { toast("Hinweis: Eintrag stammt aus dem Google-Kalender „Fahrschule Boost“ – bitte dort ebenfalls ändern."); return true; }
+    if (b.lc_termin_id) { toast("Hinweis: Termin stammt aus LeadConnector – bitte dort ebenfalls absagen bzw. verschieben."); return true; }
+    const body = { merged_lesson_id: lessonId, type };
+    if (type === "changed" && patch) {
+      if (patch.date) body.new_date = patch.date;
+      if (patch.von) body.new_von = patch.von;
+      if (patch.bis) body.new_bis = patch.bis;
+    }
+    // Der Server prüft über das Anmelde-Token, wer ändert und ob er das darf. Ändert jemand anderes
+    // als der Fahrlehrer selbst (Büro, Admin), informiert er den Fahrlehrer zusätzlich per Push.
+    const { data: sessionData } = await supa.auth.getSession();
+    const token = sessionData && sessionData.session && sessionData.session.access_token;
+    if (!token) return false;
+    const r = await fetch(SUPA_URL + "/functions/v1/public-booking?action=teacher_update", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify(body)
+    });
+    // W45 (Prüfer Büro): dauerhafte Ablehnung (400/403/404 …) wird nicht endlos wiederholt – nur Netz, Anmeldung (401),
+    // Zeitüberschreitung (408), zu viele Anfragen (429) und Server-Fehler (5xx) heißen „später nochmal“
+    return !!(r && (r.ok || (r.status >= 400 && r.status < 500 && ![401, 408, 429].includes(r.status))));
+  } catch (e) { return false; }
 }
+// Für Verschiebungen (läuft im Hintergrund, blockiert nichts)
+function _notifyOnlineBookingChange(lessonId, type, patch) { _onlineBuchungMelden(lessonId, type, patch).catch(() => {}); }
 function updateLesson(id,patch){ const l=(DB.lessons||[]).find(x=>x.id===id); if(l){
   // Den Schüler nur benachrichtigen, wenn sich Datum oder Uhrzeit wirklich ändern (nicht bei Notiz, Fahrzeug …).
   const zeit={}; ["date","von","bis"].forEach(k=>{ if(k in patch&&patch[k]&&patch[k]!==l[k])zeit[k]=patch[k]; });
@@ -14949,11 +15190,49 @@ function _absagenLesen(){ try{ const a=JSON.parse(localStorage.getItem(_ABSAGE_K
 function _absagenSchreiben(a){ try{ if(a.length)localStorage.setItem(_ABSAGE_KEY,JSON.stringify(a)); else localStorage.removeItem(_ABSAGE_KEY); }catch(e){} }
 function _absageMerken(id){ const a=_absagenLesen().filter(x=>x.id!==id); a.push({id,t:Date.now(),uid:_authUser&&_authUser.id||null}); _absagenSchreiben(a); }
 function _absageVergessen(id){ _absagenSchreiben(_absagenLesen().filter(x=>x.id!==id)); }
-function _absageSenden(id){ _absageVergessen(id); _notifyOnlineBookingChange(id,"cancelled"); }
+/* W45: Vor dem Senden prüfen, ob der Termin wirklich (noch) abgesagt ist:
+   - Termin wieder da (Rückgängig, aus dem Papierkorb zurückgeholt – auch vom Büro –, Gesamtansicht konnte nicht löschen) → keine Mail.
+   - Mit Fahrschule entscheidet die Zeile in kalender_termine: gelöscht/abgebrochen → senden; nicht gelöscht und NACH dem Merker
+     geändert → zurückgeholt, Merker weg; nicht gelöscht und älter → Löschen noch nicht übertragen → warten.
+   - Ohne Fahrschule (nur dieses Gerät): Termin fehlt im Kalender oder ist abgebrochen → senden.
+   Ergebnis: "senden" | "vergessen" | "warten" (Lesefehler, kein Netz, Abgleich läuft noch). */
+function _lessonAktiv(id){ const l=(DB.lessons||[]).find(x=>x.id===id); return !!l&&l.status!=="abgebrochen"; }
+async function _absagePruefen(id,t){
+  const mitFs=!!(_authProfile&&_authProfile.fahrschule_id);
+  if(!mitFs) return _lessonAktiv(id)?"vergessen":"senden";
+  try{
+    const supa=getSupa(); if(!supa)return "warten";
+    const {data,error}=await supa.from("kalender_termine").select("id, geloescht, status, aktualisiert_am").eq("id",id).limit(1);
+    if(error)return "warten";
+    const z=(data||[])[0];
+    if(!z) return (!_fsAgg&&_lessonAktiv(id))?"vergessen":"senden";
+    if(z.geloescht===true||["abgebrochen","storniert","abgesagt"].includes(String(z.status||"")))return "senden";
+    // Fehlersucher Daten W45: keine Zeitregel (Uhren von Handy und Büro können abweichen). Nicht gelöscht + lokal wieder aktiv
+    // → zurückgeholt; sonst warten (Löschen noch nicht übertragen ODER im Papierkorb zurückgeholt – dann geht nie eine Mail raus,
+    // der Merker verfällt nach 14 Tagen).
+    if(!_fsAgg&&_lessonAktiv(id))return "vergessen";
+    return "warten";
+  }catch(e){ return "warten"; }
+}
+const _absageLaeuft=new Set();
+async function _absageSenden(id){
+  if(_absageLaeuft.has(id))return; _absageLaeuft.add(id);
+  try{
+    const x=_absagenLesen().find(a=>a.id===id); if(!x)return; // schon erledigt oder vergessen (z. B. Rückgängig)
+    if(Date.now()-x.t>14*86400000){ _absageVergessen(id); return; } // W45: nach 14 Tagen nicht mehr nachschicken (Termin längst vorbei)
+    const w=await _absagePruefen(id,x.t);
+    if(w==="vergessen"){ _absageVergessen(id); return; }
+    if(w==="warten"){ if(Date.now()-x.t>14*86400000)_absageVergessen(id); // nie übertragen: nach 14 Tagen nicht mehr nachschicken
+      else if(Date.now()-x.t<3*60000)setTimeout(()=>_absageSenden(id),8000); // frisch: Abgleich abwarten
+      return; }
+    if(await _onlineBuchungMelden(id,"cancelled"))_absageVergessen(id); // Merker nur nach sicherem Erfolg weg, sonst beim nächsten Abgleich nochmal
+  }finally{ _absageLaeuft.delete(id); }
+}
 function _absagenNachholen(){ if(!_authUser)return; const uid=_authUser.id, jetzt=Date.now();
   // Fable K7: läuft noch ein (zusammengefasstes) Rückgängig, wartet die Absage (sonst Mail trotz „Rückgängig“)
   try{ const t=$("#toast"); if(t&&t.classList.contains("show")&&t.classList.contains("undo")&&t._undos&&t._undos.length){ setTimeout(_absagenNachholen,1500); return; } }catch(e){}
-  _absagenLesen().forEach(x=>{ if(x.uid&&x.uid!==uid)return; if(jetzt-x.t>_undoMs()+1000&&!(DB.lessons||[]).some(l=>l.id===x.id))_absageSenden(x.id); }); }
+  // W45: ob der Termin wirklich abgesagt ist, prüft _absageSenden (vorher reichte „fehlt in DB.lessons“ – auch vor dem ersten Abruf)
+  _absagenLesen().forEach(x=>{ if(x.uid&&x.uid!==uid)return; if(jetzt-x.t>_undoMs()+1000)_absageSenden(x.id); }); }
 function _lessonEntfernen(l, text, neuZeichnen, nachAblauf, beiRueckgaengig, ohneAbsage){
   // W13: alle Kästchen des Termins leeren (90 Minuten = 2), Rückgängig stellt alle wieder her
   let sonderAlt=null;
@@ -15014,7 +15293,7 @@ function deleteLesson(id){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return;
   if(l.srcSonder){ const [sid,grp]=l.srcSonder.split(":"); const s=DB.students.find(x=>x.id===sid); if(s)_sfFreigeben(s,grp,l); } // W13: alle Kästchen des Termins
   DB.lessons=(DB.lessons||[]).filter(x=>x.id!==id); save();
-  _notifyOnlineBookingChange(id,"cancelled");
+  if(l.onlineBookingId){ _absageMerken(id); _absageSenden(id); } else _notifyOnlineBookingChange(id,"cancelled"); // W45: mit Merker, geht nicht still verloren
 }
 /* W43 (🗣 Serband 02.12.2026: „viele Termine hintereinander absagen … schnell zu finden“).
    Mehrfach-Absage = für jeden gewählten Termin GENAU der Weg von „Termin löschen“ (deleteLessonMitRueckgaengig):
@@ -15121,11 +15400,29 @@ function _maBinden(){
   const los=$("#maWeiter"); if(los)los.addEventListener("click",()=>{ if(Date.now()<(m.sperreBis||0))return; _maBestaetigen(); });
   _maStand();
 }
-function _maBestaetigen(){
+/* W45: Wer bekommt wirklich eine Absage-E-Mail? Dieselbe Quelle wie der Server (public_bookings: zusammengeführt mit dieser
+   Stunde, noch bestätigt, mit E-Mail, nicht aus Google-Kalender/LeadConnector). Ergebnis: Set der Termin-IDs oder null
+   (offline, Fehler, zu langsam) – dann zählt wie bisher das Merkmal „online gebucht“ am Termin. */
+async function _onlineMailIds(ids){
+  if(!ids.length||!_authUser||navigator.onLine===false)return null;
+  try{
+    const supa=getSupa(); if(!supa)return null;
+    const abfrage=(async()=>{ const out=new Set();
+      for(let i=0;i<ids.length;i+=100){ const {data,error}=await supa.from("public_bookings").select("merged_lesson_id, schueler_email, art, lc_termin_id").in("merged_lesson_id",ids.slice(i,i+100)).eq("status","bestaetigt");
+        if(error)return null; (data||[]).forEach(b=>{ if(b.schueler_email&&!b.art&&!b.lc_termin_id)out.add(b.merged_lesson_id); }); }
+      return out; })();
+    return await Promise.race([abfrage,new Promise(r=>setTimeout(()=>r(null),2500))]);
+  }catch(e){ return null; }
+}
+async function _maBestaetigen(){
   const m=_ma; if(!m||!m.sel.size)return;
   const wahl=m.liste.filter(x=>m.sel.has(x.id)), n=wahl.length;
-  const online=wahl.filter(x=>x.online).length, rest=n-online, pr=wahl.filter(x=>x.pruefung).length, sf=wahl.some(x=>x.sonder);
-  const sek=Math.round(_undoMs()/1000);
+  const kandidaten=wahl.filter(x=>x.online).map(x=>x.id);
+  if(m.fragtMail)return; m.fragtMail=true; // Doppel-Tipp: nur eine Bestätigung
+  let mailIds=null; try{ mailIds=await _onlineMailIds(kandidaten); }finally{ m.fragtMail=false; }
+  if(_ma!==m)return; // inzwischen geschlossen
+  const online=mailIds?wahl.filter(x=>mailIds.has(x.id)).length:wahl.filter(x=>x.online).length, rest=n-online, pr=wahl.filter(x=>x.pruefung).length, sf=wahl.some(x=>x.sonder);
+  const sek=Math.round(_undoMsFuer(n)/1000); // W45: bei mehr als 5 Terminen mindestens 15 s
   // Fehlersucher Daten W43 (F1): Wäre der eigene Kalender danach ganz leer, überträgt der Abgleich das Löschen nicht
   // (Schutzsperre gegen Lade-Fehler, 18.08.26). Dann nicht absagen, sondern das klar sagen.
   const wahlIds=new Set(wahl.map(x=>x.id));
@@ -15162,6 +15459,7 @@ function _maAusfuehren(ids){
   try{
     closeSheet();
     const t=$("#toast"); const vorher=t&&t.classList.contains("show")&&t.classList.contains("undo")&&t._undos?t._undos.length:0;
+    if(ids.length>5)_undoMindestMs=15000; // W45: viele Termine → länger Zeit für „Rückgängig“ (gilt für den gemeinsamen Hinweis)
     for(const id of ids){
       try{
         const l=(DB.lessons||[]).find(x=>x.id===id);
@@ -15175,8 +15473,19 @@ function _maAusfuehren(ids){
     if(ok.length){ const u=$("#toast .ut-txt"); if(u)u.textContent=text+(vorher?` (+ ${vorher} frühere Änderung${vorher===1?"":"en"})`:""); }
     else toast("Nichts abgesagt"+(gr?" ("+gr+")":""));
     _ma=null;
+    if(nicht.length&&ok.length)_maNichtZeigen(nicht); // W45: Teilfehler bleiben sichtbar (nicht nur im kurzen Hinweis)
     return { ok, nicht, text };
-  } finally { _maLaeuft=false; }
+  } finally { _maLaeuft=false; _undoMindestMs=0; }
+}
+// W45: Was NICHT abgesagt wurde, steht in einem Fenster, bis man es schließt (Rückgängig-Hinweis läuft daneben weiter)
+function _maNichtZeigen(nicht){
+  const zeile=x=>{ const l=(DB.lessons||[]).find(y=>y.id===x.id); const st=l&&DB.students.find(s=>s.id===l.sid);
+    return `<li>${l?esc(isoDE(l.date)+" "+(l.von||"")+"–"+(l.bis||"")+(st?" · "+st.name:"")):"Termin"} – ${esc(x.grund)}</li>`; };
+  openSheet(`<div class="sheet-h">${nicht.length===1?"1 Termin wurde nicht abgesagt":nicht.length+" Termine wurden nicht abgesagt"}</div>
+    <ul class="ma-folgen" id="maNichtListe">${nicht.map(zeile).join("")}</ul>
+    ${nicht.some(x=>(DB.lessons||[]).some(l=>l.id===x.id))?`<p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender. Gelaufene oder unterschriebene Stunden bitte einzeln stornieren.</p>`:""}
+    <div class="ma-fuss zwei"><button type="button" class="btn btn-primary" id="maNichtOk" style="flex:1;min-height:50px;">Verstanden</button></div>`);
+  $("#maNichtOk").addEventListener("click",()=>closeSheet());
 }
 function openCalMehrSheet(){
   openSheet(`<div class="sheet-h">Kalender</div>

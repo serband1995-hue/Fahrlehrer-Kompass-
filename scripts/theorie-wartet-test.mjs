@@ -149,6 +149,8 @@ const zustand = (page, id) => page.evaluate((id) => { const r = DB.students.find
     await page.evaluate(() => { routeDetail("w2"); document.getElementById("dashTheoToggle").click(); }); await warte(page, 350);
     const r = await rec(); return r.length === 3 && r[2].v.theorie_bestanden_am === heute ? null : JSON.stringify(r);
   });
+  // W45: eine normale Meldung beendet ein laufendes Rückgängig nicht mehr – das aus T1c erst ablaufen lassen (sonst zusammengefasst)
+  await page.waitForFunction(() => { const t = document.getElementById("toast"); return !(t && t.classList.contains("undo") && t.classList.contains("show")); }, null, { timeout: 20000 }).catch(() => {});
   await page.evaluate(() => { _pruefTab = "wait"; routePruefungen(); });
   await tipp("w1");
   await pruefe("T2", "Rückgängig sendet den alten Wert (null)", async () => {

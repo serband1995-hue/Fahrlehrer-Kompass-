@@ -121,7 +121,7 @@ function attrappeEinbauen() {
   window.toast = () => {};
 }
 function geraetZuruecksetzen() { // wie ein frisch installiertes Gerät, angemeldet als fl-1
-  ["serband-snapbasis-v1", STORE_KEY, "serband-sync-stamp", "serband-abgleich-v1", "serband-db-defekt"].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  ["serband-snapbasis-v1", STORE_KEY, "serband-sync-stamp", "serband-abgleich-v1", "serband-db-defekt", "kompass-ungesendet-v1", "kompass-speicher-voll-v1", "kompass-vor-cloud-v1"].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
   _authUser = { id: "fl-1" };
   _authProfile = { id: "fl-1", fahrschule_id: null, rolle: null };
   _pullOk = false; _cloudHatteDaten = false; _sitzungHatteDaten = false;

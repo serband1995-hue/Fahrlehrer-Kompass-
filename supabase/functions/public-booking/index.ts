@@ -13,10 +13,31 @@ function svc() {
   return createClient(SUPA_URL, SERVICE_KEY);
 }
 
-async function getFahrlehrerId(slug: string | null): Promise<string | null> {
+// W45 (Fehlersuche 06.12.2026): Wer über den Buchungslink buchbar ist, gilt jetzt für ALLE Wege (mit und ohne ?auto=) gleich
+// wie in autoBelegung / fahrzeug_buchung_info: Zugang aktiv, Fahrschule (falls vorhanden) aktiv, Rolle Fahrlehrer oder Super-Admin,
+// Leitung (fahrschule_admin) nur mit faehrt_selbst, nicht „ohne App“ (ohne App gibt es keinen Kalender-Stand → alles wirkte frei).
+// Doppelte Link-Namen (slug) führen nicht mehr zu einem Fehler 500: passt genau ein buchbarer Zugang, gilt er; sonst eine klare Meldung.
+class LehrerFehler extends Error { status: number; constructor(status: number, msg: string) { super(msg); this.status = status; } }
+function darfOnlineGebuchtWerden(p: any): boolean {
+  return !!p && p.aktiv !== false && p.ohne_app !== true
+    && (p.rolle === "fahrlehrer" || p.rolle === "super_admin" || (p.rolle === "fahrschule_admin" && p.faehrt_selbst === true));
+}
+async function getFahrlehrerId(slug: string | null): Promise<string> {
   const supa = svc();
-  const { data } = await supa.from("profiles").select("id").eq("slug", slug || DEFAULT_LEHRER_SLUG).single();
-  return data?.id || null;
+  const s = String(slug || DEFAULT_LEHRER_SLUG).trim();
+  if (!s || s.length > 80) throw new LehrerFehler(404, "Fahrlehrer nicht gefunden");
+  const { data, error } = await supa.from("profiles").select("id, rolle, aktiv, faehrt_selbst, ohne_app, fahrschule_id").eq("slug", s).limit(5);
+  if (error) throw new Error("Profil nicht geladen");
+  const passend = (data || []).filter(darfOnlineGebuchtWerden);
+  if (!passend.length) throw new LehrerFehler(404, "Fahrlehrer nicht gefunden");
+  if (passend.length > 1) throw new LehrerFehler(409, "Dieser Buchungslink ist nicht eindeutig. Bitte frag deinen Fahrlehrer nach seinem Link.");
+  const p = passend[0];
+  if (p.fahrschule_id) {
+    const { data: fs, error: fsErr } = await supa.from("fahrschulen").select("aktiv").eq("id", p.fahrschule_id).maybeSingle();
+    if (fsErr) throw new Error("Fahrschule nicht geladen");
+    if (fs && fs.aktiv === false) throw new LehrerFehler(404, "Fahrlehrer nicht gefunden");
+  }
+  return p.id;
 }
 
 async function getSnapshot(fahrlehrerId: string): Promise<any> {
@@ -53,6 +74,16 @@ function gueltigesDatum(s: unknown): boolean {
 function gueltigeZeit(s: unknown): boolean {
   return typeof s === "string" && RE_ZEIT.test(s);
 }
+// W45: Fahrzeugtyp nur schalt/automatik; Monat 01–12 und nur in einem sinnvollen Fenster (Vormonat bis 24 Monate voraus),
+// sonst ließen sich mit „month=9999-13“ o. Ä. teure oder unsinnige Abfragen auslösen.
+function gueltigerTyp(t: unknown): boolean { return t === "schalt" || t === "automatik"; }
+function monatsIndex(iso: string): number { return Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1; }
+function gueltigerMonat(s: unknown): boolean {
+  if (typeof s !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(s)) return false;
+  const jetzt = monatsIndex(todayISO()), mi = monatsIndex(s + "-01");
+  return mi >= jetzt - 1 && mi <= jetzt + 24;
+}
+function imBuchungsfenster(iso: string): boolean { return gueltigerMonat(iso.slice(0, 7)); }
 
 async function sendEmail(to: string, subject: string, htmlBody: string): Promise<boolean> {
   try {
@@ -227,13 +258,30 @@ const OHNE_AUTO_NICHT = ["block", "theorie", "vortest", "simulator", "beratung",
 class AutoFehler extends Error {}
 function autoName(s: unknown): string { return String(s || "").trim().replace(/\s+/g, " ").toLowerCase(); } // wie KR.fahrzeugNorm in App und Büro
 
-async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: string, bis: string): Promise<AutoBelegung | null> {
+// W45: Fuhrpark-Status (W44). „verkauft“ = Auto ist weg → nicht mehr buchbar (wie entfernt). „ausgefallen“ (Mangel, Werkstatt
+// ohne Termin) bleibt buchbar: das ist meist vorübergehend, ein Link soll dadurch nicht „Fahrzeug nicht gefunden“ zeigen; der
+// Fahrlehrer sieht den Ausfall im Bereich „Autos“. Für die Stamm-Auto-Regel zählt ein verkauftes oder ausgefallenes ANDERES Auto
+// nicht mehr als „eigenes Auto dieses Typs“ (dann fährt der Kollege wahrscheinlich das geteilte → lieber belegt als doppelt vergeben).
+// Fehlt die Spalte status noch (alte Datenbank), gilt alles wie vorher.
+const AUTO_WEG = ["verkauft"];
+const AUTO_NICHT_STAMM = ["verkauft", "ausgefallen"];
+function autoBuchbar(a: any): boolean { return !!a && a.aktiv !== false && !AUTO_WEG.includes(String(a.status || "")); }
+// Fahrzeugtyp der Anfrage muss zum Auto passen (Auto ohne Typ: alles erlaubt)
+// (Fehlersucher Daten W45) Alte Schreibweisen wie im Büro/buchen.html: „schalter“ = „schalt“, Groß/Klein und Leerzeichen egal.
+// Nur Schalt/Automatik werden verglichen; andere Typen (Lkw, Anhänger …) sperren den Link nicht.
+function typKurz(t: unknown): string { const s = String(t || "").trim().toLowerCase(); return s === "schalter" ? "schalt" : s; }
+function typPasst(auto: any, typ: unknown): boolean {
+  const a = typKurz(auto.typ);
+  return !a || !typ || !["schalt", "automatik"].includes(a) || a === typKurz(typ);
+}
+
+async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: string, bis: string, typ?: unknown): Promise<AutoBelegung | null> {
   if (!autoId) return null;
   if (!RE_UUID.test(autoId)) throw new AutoFehler();
   const supa = svc();
-  const { data: auto } = await supa.from("fahrschule_fahrzeuge").select("id, name, typ, aktiv, fahrschule_id, fahrlehrer_ids").eq("id", autoId).maybeSingle();
+  const { data: auto } = await supa.from("fahrschule_fahrzeuge").select("*").eq("id", autoId).maybeSingle();
   const mit: string[] = (auto && Array.isArray(auto.fahrlehrer_ids)) ? auto.fahrlehrer_ids : [];
-  if (!auto || auto.aktiv === false || !mit.includes(fahrlehrerId)) throw new AutoFehler();
+  if (!autoBuchbar(auto) || !mit.includes(fahrlehrerId) || !typPasst(auto, typ)) throw new AutoFehler();
   // Nur Kollegen derselben Fahrschule zählen (falls in der Zuordnung eine fremde Kennung steht)
   // W37b S5: Leitung bucht nur, wenn sie selbst fährt (gleiche Regel wie fahrzeug_buchung_info, fs_kollegen und Büro-Liste)
   const { data: wer } = await supa.from("profiles").select("rolle, faehrt_selbst, aktiv, fahrschule_id").eq("id", fahrlehrerId).maybeSingle();
@@ -248,8 +296,9 @@ async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: st
     (out[d] = out[d] || []).push({ von: hm2min(v as string), bis: hm2min(b as string) });
   };
   // Stamm-Auto: Kollegen, für die dieses Auto das einzige aktive Auto dieses Typs ist
-  const { data: alleAutos } = await supa.from("fahrschule_fahrzeuge").select("id, typ, aktiv, fahrlehrer_ids").eq("fahrschule_id", auto.fahrschule_id).eq("aktiv", true);
-  const stamm = new Set(kollegen.filter((k) => !(alleAutos || []).some((a: any) => a.id !== auto.id && a.typ === auto.typ && Array.isArray(a.fahrlehrer_ids) && a.fahrlehrer_ids.includes(k))));
+  const { data: alleAutos } = await supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", auto.fahrschule_id).eq("aktiv", true);
+  const andereAutos = (alleAutos || []).filter((a: any) => a.id !== auto.id && !AUTO_NICHT_STAMM.includes(String(a.status || "")));
+  const stamm = new Set(kollegen.filter((k) => !andereAutos.some((a: any) => a.typ === auto.typ && Array.isArray(a.fahrlehrer_ids) && a.fahrlehrer_ids.includes(k))));
   const { data: termine, error } = await supa.from("kalender_termine").select("fahrlehrer_id, datum, von, bis, art, fahrzeug, status, admin_entfernt_am")
     .eq("fahrschule_id", auto.fahrschule_id).eq("geloescht", false).gte("datum", von).lte("datum", bis).limit(5000);
   if (error) throw new Error("Belegung nicht geladen");
@@ -320,6 +369,67 @@ function esc(s: string): string {
   return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 }
 
+// Absage-Mail an den Schüler (vom Fahrlehrer/Büro abgesagt). true = Resend hat angenommen.
+function sendeAbsageMail(b: any): Promise<boolean> {
+  return sendEmail(b.schueler_email, "Dein Termin wurde abgesagt", emailShell("Termin abgesagt", `
+            <p>Hey ${esc((b.schueler_name || "").split(" ")[0])},</p>
+            <p>dein Fahrlehrer hat deinen Termin am <b>${esc(fmtDatum(b.datum))} · ${esc(b.von)} Uhr</b> leider absagen müssen.</p>
+            <p>Bitte meld dich für einen neuen Termin.</p>
+          `));
+}
+
+// W45: Welche der zusammengeführten Stunden (merged_lesson_id) sind im Kalender abgesagt oder gelöscht?
+// Zeile in kalender_termine: gelöscht, von der Leitung entfernt oder Status abgebrochen/storniert/abgesagt → abgesagt.
+// Keine Zeile (Fahrlehrer ohne Fahrschule): im Kalender-Stand der App (snapshots) nachsehen; fehlt die Stunde dort → abgesagt.
+// Lesefehler → nichts als abgesagt werten (lieber eine Erinnerung zu viel als eine Fahrstunde ohne Erinnerung).
+async function abgesagteStunden(supa: any, buchungen: any[]): Promise<Set<string>> {
+  const weg = new Set<string>();
+  const ids = [...new Set(buchungen.map((b) => b.merged_lesson_id).filter(Boolean).map(String))];
+  if (!ids.length) return weg;
+  const { data: zeilen, error } = await supa.from("kalender_termine").select("id, geloescht, status, admin_entfernt_am").in("id", ids);
+  if (error) return weg;
+  const gefunden = new Set<string>();
+  for (const z of zeilen || []) {
+    gefunden.add(String(z.id));
+    if (z.geloescht === true || z.admin_entfernt_am || ["abgebrochen", "storniert", "abgesagt"].includes(String(z.status || ""))) weg.add(String(z.id));
+  }
+  const ohneZeile = buchungen.filter((b) => b.merged_lesson_id && !gefunden.has(String(b.merged_lesson_id)));
+  const lehrer = [...new Set(ohneZeile.map((b) => b.fahrlehrer_id))];
+  for (const fl of lehrer) {
+    const { data: snap, error: sErr } = await supa.from("snapshots").select("data").eq("user_id", fl).maybeSingle();
+    const lessons = !sErr && snap && snap.data && Array.isArray(snap.data.lessons) ? snap.data.lessons : null;
+    if (!lessons) continue;
+    for (const b of ohneZeile.filter((x) => x.fahrlehrer_id === fl)) {
+      const l = lessons.find((x: any) => x && String(x.id) === String(b.merged_lesson_id));
+      if (!l || l.status === "abgebrochen") weg.add(String(b.merged_lesson_id));
+    }
+  }
+  return weg;
+}
+
+// W45: Kontakt vergleichbar machen (für die Grenze „3 offene Termine“ über alle Fahrlehrer)
+function normEmail(e: unknown): string | null { const s = String(e || "").trim().toLowerCase(); return s ? s.slice(0, 200) : null; }
+function normTelefon(t: unknown): string | null {
+  let d = String(t || "").replace(/[^\d+]/g, "");
+  if (d.startsWith("+49")) d = "0" + d.slice(3); else if (d.startsWith("0049")) d = "0" + d.slice(4);
+  d = d.replace(/\D/g, "");
+  return d.length >= 5 ? d.slice(0, 20) : null;
+}
+// W45: IP nur als Schlüssel-Hash (HMAC-SHA-256 mit dem Service-Schlüssel als Geheimnis, gekürzt), nie im Klartext gespeichert.
+async function ipSchluessel(req: Request): Promise<string | null> {
+  // cf-connecting-ip / x-real-ip setzt der vorgeschaltete Dienst; x-forwarded-for kann der Absender vorne selbst befüllen → dort nur als Notlösung
+  const ip = (req.headers.get("cf-connecting-ip") || "").trim() || (req.headers.get("x-real-ip") || "").trim()
+    || (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean).pop() || "";
+  if (!ip || !SERVICE_KEY) return null;
+  try {
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SERVICE_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("kompass-buchung-ip:" + ip)));
+    return Array.from(sig.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch (_e) { return null; }
+}
+// Fehler „Spalte gibt es nicht“ (PostgREST PGRST204 / Postgres 42703): Datenbank ist älter als die Edge Function
+function spalteFehlt(e: any): boolean { return !!e && (e.code === "PGRST204" || e.code === "42703"); }
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders() });
   const url = new URL(req.url);
@@ -331,13 +441,12 @@ Deno.serve(async (req: Request) => {
     if (action === "availability") {
       const typ = url.searchParams.get("typ");
       const month = url.searchParams.get("month");
-      if (!typ || !month || !/^\d{4}-\d{2}$/.test(month)) return json({ error: "typ und month erforderlich" }, 400);
+      if (!gueltigerTyp(typ) || !gueltigerMonat(month)) return json({ error: "typ und month erforderlich" }, 400);
       const fahrlehrerId = await getFahrlehrerId(lehrer);
-      if (!fahrlehrerId) return json({ error: "Fahrlehrer nicht gefunden" }, 500);
       const dbData = await getSnapshot(fahrlehrerId);
-      const [y, m] = month.split("-").map(Number);
+      const [y, m] = (month as string).split("-").map(Number);
       const dim = new Date(y, m, 0).getDate();
-      const extra = await autoBelegung(autoId, fahrlehrerId, `${month}-01`, `${month}-${String(dim).padStart(2, "0")}`);
+      const extra = await autoBelegung(autoId, fahrlehrerId, `${month}-01`, `${month}-${String(dim).padStart(2, "0")}`, typ);
       const today = todayISO();
       const days: Record<string, boolean> = {};
       for (let d = 1; d <= dim; d++) {
@@ -351,51 +460,68 @@ Deno.serve(async (req: Request) => {
     if (action === "slots") {
       const typ = url.searchParams.get("typ");
       const date = url.searchParams.get("date");
-      if (!typ || !gueltigesDatum(date)) return json({ error: "typ und date erforderlich" }, 400);
+      if (!gueltigerTyp(typ) || !gueltigesDatum(date) || !imBuchungsfenster(date as string)) return json({ error: "typ und date erforderlich" }, 400);
       const fahrlehrerId = await getFahrlehrerId(lehrer);
-      if (!fahrlehrerId) return json({ error: "Fahrlehrer nicht gefunden" }, 500);
       const dbData = await getSnapshot(fahrlehrerId);
-      const extra = await autoBelegung(autoId, fahrlehrerId, date as string, date as string);
+      const extra = await autoBelegung(autoId, fahrlehrerId, date as string, date as string, typ);
       return json({ slots: kuenftigeSlots(date as string, freeSlotsForDay(date as string, dbData, extra)) });
     }
 
     if (action === "book" && req.method === "POST") {
-      const body = await req.json();
+      const body = await req.json().catch(() => null);
       const { typ, subtyp, date, von, bis, name, telefon, email } = body || {};
-      if (!typ || !["schalt", "automatik"].includes(typ)) return json({ error: "Ungültiger Fahrzeugtyp" }, 400);
+      // W45: unsichtbares Feld in buchen.html („Honigtopf“). Menschen sehen es nicht und lassen es leer; Bots füllen es aus.
+      // Neutrale Antwort (kein Hinweis, woran es lag), nichts wird gespeichert, keine Mail.
+      if (body && typeof body.webseite === "string" && body.webseite.trim()) return json({ error: "Online-Buchung gerade nicht möglich." }, 400);
+      if (!gueltigerTyp(typ)) return json({ error: "Ungültiger Fahrzeugtyp" }, 400);
       if (!["uebung", "sonder"].includes(subtyp)) return json({ error: "Ungültiger Fahrstundentyp" }, 400);
-      if (!gueltigesDatum(date) || !gueltigeZeit(von) || !gueltigeZeit(bis)) return json({ error: "Datum/Zeit fehlt" }, 400);
+      if (!gueltigesDatum(date) || !gueltigeZeit(von) || !gueltigeZeit(bis) || !imBuchungsfenster(date)) return json({ error: "Datum/Zeit fehlt" }, 400);
       if (!name || !String(name).trim() || String(name).length > 100) return json({ error: "Name fehlt" }, 400);
       if (telefon && String(telefon).length > 40) return json({ error: "Telefonnummer ist zu lang" }, 400);
       if (email && (String(email).length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email)))) return json({ error: "Bitte eine gültige E-Mail-Adresse eingeben." }, 400);
       if (berlinZeitpunkt(date, von) <= Date.now()) return json({ error: "Dieser Termin liegt in der Vergangenheit. Bitte wähle einen anderen." }, 409);
       const fahrlehrerId = await getFahrlehrerId(lehrer);
-      if (!fahrlehrerId) return json({ error: "Fahrlehrer nicht gefunden" }, 500);
       const dbData = await getSnapshot(fahrlehrerId);
-      const extra = await autoBelegung(autoId || (typeof body?.auto === "string" ? body.auto : null), fahrlehrerId, date, date);
+      const extra = await autoBelegung(autoId || (typeof body?.auto === "string" ? body.auto : null), fahrlehrerId, date, date, typ);
       const stillFree = freeSlotsForDay(date, dbData, extra).some((s) => s.von === von && s.bis === bis);
       if (!stillFree) return json({ error: "Dieser Termin ist leider nicht mehr frei. Bitte wähle einen anderen." }, 409);
       const supa = svc();
-      // Schutz gegen Massenbuchungen: pro Kontakt höchstens 3 offene Termine, pro Fahrlehrer höchstens
-      // 15 neue Online-Buchungen je Stunde.
+      // Schutz gegen Massenbuchungen (W45 erweitert, Ablauf für Schüler unverändert):
+      //  * je E-Mail und je Telefon höchstens 3 offene Online-Termine – jetzt über ALLE Fahrlehrer (vorher je Fahrlehrer),
+      //    E-Mail ohne Groß/Klein, Telefon nur Ziffern (+49 = 0); alte Zeilen ohne diese Spalten zählen weiter über den Rohtext;
+      //  * je Gerät/Anschluss (IP) höchstens 20 Buchungen je Stunde und 40 je Tag (großzügig: Fahrschul-WLAN, Mobilfunk teilen eine IP). Gespeichert wird nur ein Schlüssel-Hash
+      //    (HMAC mit einem Server-Geheimnis), nie die IP selbst; stornierte zählen hier mit (sonst Buchen+Stornieren im Kreis);
+      //  * je Fahrlehrer höchstens 15 neue Online-Buchungen je Stunde – stornierte zählen nicht mehr mit.
       const heute = todayISO();
-      for (const [spalte, wert] of [["schueler_email", email], ["schueler_telefon", telefon]] as [string, unknown][]) {
-        if (!wert || !String(wert).trim()) continue;
-        const { count: offene } = await supa.from("public_bookings").select("id", { count: "exact", head: true })
-          .eq("fahrlehrer_id", fahrlehrerId).eq("status", "bestaetigt").gte("datum", heute).eq(spalte, String(wert).trim());
-        if ((offene || 0) >= 3) return json({ error: "Du hast bereits 3 offene Online-Termine. Bitte melde dich für weitere direkt bei deinem Fahrlehrer." }, 429);
+      const emailNorm = normEmail(email), telNorm = normTelefon(telefon);
+      // Zählt; bei Fehler -1 (z. B. Spalte fehlt in alter Datenbank) – der Aufrufer entscheidet
+      const zaehleRoh = async (q: any) => { const { count, error: e } = await q; return e ? -1 : (count || 0); };
+      const zaehle = async (q: any) => Math.max(0, await zaehleRoh(q));
+      const offenBasis = () => supa.from("public_bookings").select("id", { count: "exact", head: true }).eq("status", "bestaetigt").gte("datum", heute);
+      for (const [spalte, roh, norm] of [["email", email, emailNorm], ["telefon", telefon, telNorm]] as [string, unknown, string | null][]) {
+        if (!norm) continue;
+        const neu = await zaehleRoh(offenBasis().eq(`kontakt_${spalte}`, norm));
+        const alt = neu < 0 ? await zaehle(offenBasis().eq(`schueler_${spalte}`, String(roh).trim())) // alte Datenbank: wie vorher (Rohtext, alle Fahrlehrer)
+          : await zaehle(offenBasis().is(`kontakt_${spalte}`, null).eq(`schueler_${spalte}`, String(roh).trim()));
+        if (Math.max(0, neu) + alt >= 3) return json({ error: "Du hast bereits 3 offene Online-Termine. Bitte melde dich für weitere direkt bei deinem Fahrlehrer." }, 429);
       }
-      const { count: letzteStunde } = await supa.from("public_bookings").select("id", { count: "exact", head: true })
-        .eq("fahrlehrer_id", fahrlehrerId).gte("created_at", new Date(Date.now() - 3600000).toISOString());
-      if ((letzteStunde || 0) >= 15) return json({ error: "Gerade sind sehr viele Buchungen eingegangen. Bitte versuche es später noch einmal." }, 429);
-      const { data: inserted, error } = await supa
-        .from("public_bookings")
-        .insert({
-          fahrlehrer_id: fahrlehrerId, fahrzeug_typ: typ, subtyp, datum: date, von, bis,
-          schueler_name: String(name).trim(), schueler_telefon: telefon ? String(telefon).trim() : null, schueler_email: email ? String(email).trim() : null,
-        })
-        .select("id, storno_token, created_at")
-        .single();
+      const ipHash = await ipSchluessel(req);
+      if (ipHash) {
+        const stunde = await zaehle(supa.from("public_bookings").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", new Date(Date.now() - 3600000).toISOString()));
+        const tag = await zaehle(supa.from("public_bookings").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", new Date(Date.now() - 86400000).toISOString()));
+        if (stunde >= 20 || tag >= 40) return json({ error: "Von diesem Gerät kamen gerade sehr viele Buchungen. Bitte versuche es später noch einmal oder ruf kurz in der Fahrschule an." }, 429);
+      }
+      const letzteStunde = await zaehle(supa.from("public_bookings").select("id", { count: "exact", head: true })
+        .eq("fahrlehrer_id", fahrlehrerId).neq("status", "storniert").gte("created_at", new Date(Date.now() - 3600000).toISOString()));
+      if (letzteStunde >= 15) return json({ error: "Gerade sind sehr viele Buchungen eingegangen. Bitte versuche es später noch einmal." }, 429);
+      const zeile: Record<string, unknown> = {
+        fahrlehrer_id: fahrlehrerId, fahrzeug_typ: typ, subtyp, datum: date, von, bis,
+        schueler_name: String(name).trim(), schueler_telefon: telefon ? String(telefon).trim() : null, schueler_email: email ? String(email).trim() : null,
+      };
+      const schutz = { kontakt_email: emailNorm, kontakt_telefon: telNorm, ip_hash: ipHash };
+      let { data: inserted, error } = await supa.from("public_bookings").insert({ ...zeile, ...schutz }).select("id, storno_token, created_at").single();
+      // Datenbank noch ohne die W45-Spalten (Migration 20261211_w45_01 nicht eingespielt): wie vorher speichern
+      if (error && spalteFehlt(error)) ({ data: inserted, error } = await supa.from("public_bookings").insert(zeile).select("id, storno_token, created_at").single());
       if (error) {
         if ((error as any).code === "23505") {
           return json({ error: "Dieser Termin wurde gerade eben von jemand anderem gebucht. Bitte wähle einen anderen." }, 409);
@@ -462,7 +588,10 @@ Deno.serve(async (req: Request) => {
       if (new_von != null && !gueltigeZeit(new_von)) return json({ error: "Ungültige Uhrzeit" }, 400);
       if (new_bis != null && !gueltigeZeit(new_bis)) return json({ error: "Ungültige Uhrzeit" }, 400);
 
-      const { data: booking } = await supa.from("public_bookings").select("*").eq("merged_lesson_id", merged_lesson_id).eq("status", "bestaetigt").maybeSingle();
+      // W45: Lesefehler ≠ „keine Buchung“ (sonst verwirft der Aufrufer seinen Merker und die Absage-Mail geht nie raus)
+      const { data: treffer, error: lesErr } = await supa.from("public_bookings").select("*").eq("merged_lesson_id", merged_lesson_id).eq("status", "bestaetigt").limit(2);
+      if (lesErr) return json({ error: "Buchung nicht geladen, bitte später nochmal." }, 503);
+      const booking = (treffer || [])[0];
       if (!booking) return json({ ok: true, info: "Keine passende Online-Buchung gefunden." });
 
       let darf = caller.rolle === "super_admin" || booking.fahrlehrer_id === caller.id;
@@ -474,13 +603,20 @@ Deno.serve(async (req: Request) => {
 
       const datum = new_date || booking.datum, von = new_von || booking.von, bis = new_bis || booking.bis;
       if (type === "cancelled") {
-        await supa.from("public_bookings").update({ status: "storniert", storniert_at: new Date().toISOString(), cancel_synced: true }).eq("id", booking.id);
-        if (booking.schueler_email) {
-          await sendEmail(booking.schueler_email, "Dein Termin wurde abgesagt", emailShell("Termin abgesagt", `
-            <p>Hey ${esc((booking.schueler_name || "").split(" ")[0])},</p>
-            <p>dein Fahrlehrer hat deinen Termin am <b>${esc(fmtDatum(booking.datum))} · ${esc(booking.von)} Uhr</b> leider absagen müssen.</p>
-            <p>Bitte meld dich für einen neuen Termin.</p>
-          `));
+        // W45: Erst den Status umstellen (nur wenn noch „bestätigt“ – zwei Geräte gleichzeitig schicken so nur EINE Mail),
+        // dann die Mail. Geht die Mail nicht raus (Resend-Fehler, kein Schlüssel), wird absage_mail_offen gemerkt und der
+        // stündliche Lauf send_reminders holt sie nach (solange der Termin noch in der Zukunft liegt).
+        const mailNoetig = !!booking.schueler_email;
+        const stornoZeile = { status: "storniert", storniert_at: new Date().toISOString(), cancel_synced: true };
+        let { data: umgestellt, error: updErr } = await supa.from("public_bookings").update({ ...stornoZeile, absage_mail_offen: mailNoetig })
+          .eq("id", booking.id).eq("status", "bestaetigt").select("id");
+        if (updErr && spalteFehlt(updErr)) ({ data: umgestellt, error: updErr } = await supa.from("public_bookings").update(stornoZeile).eq("id", booking.id).eq("status", "bestaetigt").select("id"));
+        if (updErr) return json({ error: "Konnte nicht absagen, bitte später nochmal." }, 503);
+        if (!umgestellt || !umgestellt.length) return json({ ok: true, info: "Schon abgesagt." });
+        if (mailNoetig) {
+          const mailOk = await sendeAbsageMail(booking);
+          if (mailOk) await supa.from("public_bookings").update({ absage_mail_offen: false }).eq("id", booking.id); // Fehler hier: nur eine Mail zu viel beim Nachholen, kein Verlust
+          else console.warn("Absage-Mail nicht gesendet, wird nachgeholt:", booking.id);
         }
       } else {
         await supa.from("public_bookings").update({ datum, von, bis }).eq("id", booking.id);
@@ -510,26 +646,40 @@ Deno.serve(async (req: Request) => {
       }
       const supa = svc();
       const now = Date.now();
+      // W45: 1) Absage-Mails nachholen, die beim Absagen nicht rausgingen (absage_mail_offen). Nur für Termine, die noch kommen.
+      let nachgeholt = 0;
+      const { data: offeneAbsagen, error: oaErr } = await supa.from("public_bookings").select("*")
+        .eq("status", "storniert").eq("absage_mail_offen", true).gte("datum", todayISO())
+        .lt("storniert_at", new Date(now - 120000).toISOString()).limit(200); // nicht die gerade laufende Absage doppelt senden
+      if (!oaErr) for (const b of offeneAbsagen || []) {
+        if (!b.schueler_email || berlinZeitpunkt(b.datum, b.von) <= now) { await supa.from("public_bookings").update({ absage_mail_offen: false }).eq("id", b.id); continue; }
+        if (await sendeAbsageMail(b)) { await supa.from("public_bookings").update({ absage_mail_offen: false }).eq("id", b.id); nachgeholt++; }
+      }
+      // IP-Schlüssel älter als 30 Tage leeren (Datensparsamkeit); fehlt die Funktion (alte Datenbank), egal
+      try { await supa.rpc("buchung_ip_hash_aufraeumen"); } catch (_e) { /* egal */ }
+      // 2) Erinnerungen. W45: keine Erinnerung, wenn die Fahrstunde im Kalender schon abgesagt/gelöscht ist (merged_lesson_id
+      //    zeigt auf kalender_termine bzw. bei Fahrlehrern ohne Fahrschule auf den Kalender-Stand der App).
       const { data: candidates } = await supa.from("public_bookings").select("*")
         .eq("status", "bestaetigt").eq("reminder_sent", false).not("schueler_email", "is", null);
-      let sent = 0;
-      for (const b of candidates || []) {
-        const stundenBis = (berlinZeitpunkt(b.datum, b.von) - now) / 3600000;
-        if (stundenBis > 0 && stundenBis <= 24) {
-          const ok = await sendEmail(b.schueler_email, "Erinnerung: Fahrstunde morgen", emailShell("Erinnerung 🚗", `
+      const faellig = (candidates || []).filter((b: any) => { const h = (berlinZeitpunkt(b.datum, b.von) - now) / 3600000; return h > 0 && h <= 24; });
+      const weg = await abgesagteStunden(supa, faellig);
+      let sent = 0, uebersprungen = 0;
+      for (const b of faellig) {
+        if (b.merged_lesson_id && weg.has(String(b.merged_lesson_id))) { uebersprungen++; continue; }
+        const ok = await sendEmail(b.schueler_email, "Erinnerung: Fahrstunde morgen", emailShell("Erinnerung 🚗", `
             <p>Hey ${esc((b.schueler_name || "").split(" ")[0])},</p>
             <p>kleine Erinnerung an deine Fahrstunde:</p>
             <p style="font-size:17px;font-weight:700;">${esc(fmtDatum(b.datum))} · ${esc(b.von)}–${esc(b.bis)} Uhr</p>
           `));
-          if (ok) { await supa.from("public_bookings").update({ reminder_sent: true }).eq("id", b.id); sent++; }
-        }
+        if (ok) { await supa.from("public_bookings").update({ reminder_sent: true }).eq("id", b.id); sent++; }
       }
-      return json({ ok: true, sent });
+      return json({ ok: true, sent, uebersprungen, nachgeholt });
     }
 
     return json({ error: "Unbekannte Aktion" }, 400);
   } catch (e) {
     if (e instanceof AutoFehler) return json({ error: "Fahrzeug nicht gefunden" }, 404);
+    if (e instanceof LehrerFehler) return json({ error: e.message }, e.status);
     console.error("public-booking Fehler:", String(e));
     return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500);
   }
