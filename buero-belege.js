@@ -58,7 +58,8 @@ function renderBelege() {
   const liste = S.belege.filter((b) => !suche || [b.schueler_name, String(b.nummer), b.zweck, datumDE(b.datum)].join(" ").toLowerCase().includes(suche));
   const heute = KR.todayISO();
   const heuteListe = S.belege.filter((b) => b.datum === heute);
-  const summeHeute = heuteListe.filter((b) => !b.storno_von).reduce((a, b) => a + Number(b.betrag || 0), 0);
+  // W45b: „heute erhalten“ ist netto: Stornos von heute (Gegenbelege mit negativem Betrag) sind abgezogen. Auf Cent gerundet.
+  const summeHeute = Math.round(heuteListe.reduce((a, b) => a + Number(b.betrag || 0), 0) * 100) / 100;
   const stornoHeute = heuteListe.filter((b) => b.storno_von);
   const zeilen = liste.slice(0, 300).map((b) => {
     const st = belegStorniert(b);
@@ -73,7 +74,7 @@ function renderBelege() {
   }).join("");
   return `<div class="kacheln">
       <div class="kachel"><div class="wert">${S.belege.length}</div><div class="name">Belege insgesamt</div></div>
-      <div class="kachel gruen"><div class="wert">${esc(belegEuro(summeHeute))}</div><div class="name">heute erhalten (${heuteListe.length - stornoHeute.length} Beleg${heuteListe.length - stornoHeute.length === 1 ? "" : "e"})</div></div>
+      <div class="kachel gruen"><div class="wert">${esc(belegEuro(summeHeute))}</div><div class="name">heute erhalten (${heuteListe.length - stornoHeute.length} Beleg${heuteListe.length - stornoHeute.length === 1 ? "" : "e"}${stornoHeute.length ? ", Storno abgezogen" : ""})</div></div>
       <div class="kachel${stornoHeute.length ? " rot" : ""}"><div class="wert">${esc(belegEuro(stornoHeute.reduce((a, b) => a + Number(b.betrag || 0), 0)))}</div><div class="name">heute storniert (${stornoHeute.length})</div></div>
     </div>
     <div class="karte">

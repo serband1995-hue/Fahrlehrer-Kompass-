@@ -96,6 +96,13 @@ try {
   const s = t.find((x) => x.storno_von);
   await pruefe("B5", "Storno: Gegenbeleg Nr. 2 mit −45,50 €, Original bleibt", () => (t.length === 2 && s && s.nummer === 2 && Number(s.betrag) === -45.5 && /Storno zu Beleg Nr\. 1/.test(s.zweck) ? null : JSON.stringify(t)));
   await pruefe("B6", "Liste: kein „Stornieren“ mehr, Pill „Storno“", () => page.evaluate(() => [document.querySelector("[data-belegstorno]") && "Stornieren noch da", !/Storno/.test(document.getElementById("ansicht").textContent) && "keine Pill"].filter(Boolean)));
+  // W45b: „heute erhalten“ ist netto (Storno von heute abgezogen): 45,50 − 45,50 = 0,00 €
+  await pruefe("B6b", "Kachel „heute erhalten“ zieht Storno von heute ab (0,00 €, „Storno abgezogen“)", () => page.evaluate(() => {
+    const k = [...document.querySelectorAll(".kachel")].find((x) => /heute erhalten/.test(x.textContent));
+    if (!k) return "Kachel fehlt";
+    const w = k.querySelector(".wert").textContent.replace(/\s/g, " ");
+    return [!/^0,00\s?€$/.test(w.trim()) && "Wert " + w, !/Storno abgezogen/.test(k.textContent) && "kein Hinweis „Storno abgezogen“"].filter(Boolean);
+  }));
   await pruefe("B7", "Belege-Seite: nicht seitlich wischbar", () => wischbar(page));
   // Bargeld einschalten (mit Rückfrage) und Bar-Beleg
   await page.goto(basis + "buero.html#einstellungen?thema=belege"); await page.waitForSelector("#belegEinst", { timeout: 4000 });

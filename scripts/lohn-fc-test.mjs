@@ -172,6 +172,21 @@ if (!process.env.LOHN_NUR_A) {
     const solo = await r("2026-12-01", "2026-12-31");
     await soll("B8", "ohne Fahrschule: alte Regel (A2+B nachgereicht 0+C0,5+D1,5+E0,335+I2 = 6,34 UE)", solo.done, 6.34);
     await soll("B8", "ohne Fahrschule: nichts wartet", solo.wartet, 0);
+    // W45b: 150 Stunden à 80 Min (1,78 UE) = 267 UE genau (ungerundet 266,99999…) → Bonus ab 267 bleibt; Nachtfahrt 23:00–00:00 = 1,33 UE
+    const w45 = await page.evaluate(() => {
+      const altL = DB.lessons, altV = DB.verdienst, zeiten = [["08:00", "09:20"], ["09:30", "10:50"], ["11:00", "12:20"], ["13:00", "14:20"], ["14:30", "15:50"]];
+      DB.lessons = [];
+      for (let t = 1; t <= 30; t++) for (const [von, bis] of zeiten) DB.lessons.push({ id: "w45-" + t + von, sid: "m1", date: "2026-11-" + String(t).padStart(2, "0"), von, bis, art: "fahrstunde", status: "gefahren" });
+      DB.lessons.push({ id: "w45-nacht", sid: "m1", date: "2026-10-15", von: "23:00", bis: "00:00", art: "nacht", status: "gefahren" });
+      DB.verdienst = { proUE: 10, fixum: 1000, fixUE: 140, bonusUE: 267, bonus: 300, startUE: 0, startMonth: "2026-06" };
+      const u = ueRange("2026-11-01", "2026-11-30"), n = ueRange("2026-10-15", "2026-10-15");
+      const r = { done: u.fcDone, total: u.total, gehalt: gehaltAusUE(u.fcDone), nacht: n.total };
+      DB.lessons = altL; DB.verdienst = altV; return r;
+    });
+    await soll("B12", "150 × 1,78 UE = genau 267 (fcDone)", w45.done, 267);
+    await soll("B12", "150 × 1,78 UE = genau 267 (total)", w45.total, 267);
+    await soll("B12", "Gehalt mit Bonus: 1000 + 127 × 10 + 300 = 2570 €", w45.gehalt, 2570);
+    await soll("B13", "Nachtfahrt 23:00–00:00 = 1,33 UE (nicht 2)", w45.nacht, 1.33);
     await pruefe("B9", "keine JS-Fehler", () => jsFehler.length ? jsFehler.slice(0, 3).join(" | ") : null);
     await ctx.close();
     // ---------- Teil C: Büro (Attrappe) – 45 Min mit „vergessen“ lässt sich auflösen (HS7 26.11.: jedes „FC fehlt“ muss lösbar sein) ----------
