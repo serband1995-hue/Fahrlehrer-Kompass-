@@ -56,7 +56,8 @@ pruefe("A18 Speichern: Länge stimmt (W45c: 2 × 150 m gekürzt, ±15 m)", Math.
   pruefe("A18d W45c: kuerzWert", SK.kuerzWert(0) === 150 && SK.kuerzWert(undefined) === 150 && SK.kuerzWert("abc") === 150 && SK.kuerzWert(260) === 260 && SK.KUERZEN_MIN === 150);
   const kurz = gerade.slice(0, 30); // ~320 m
   pruefe("A18e W45c: zu kurz für das Mindest-Kürzen erkannt", !SK.langGenug(kurz, 0, 0) && SK.langGenug(gerade, 0, 0), Math.round(SK.laenge(kurz)));
-  pruefe("A18f W45c: Bearbeiten (ohneKuerzen) lässt die gespeicherte Linie, wie sie ist", SK.zumSpeichern(gerade, [], { ohneKuerzen: true, toleranz: 0 }).punkte.length === 200);
+  { const zo = SK.zumSpeichern(gerade, [], { ohneKuerzen: true, toleranz: 0 }).punkte;
+  pruefe("A18f W45c: Bearbeiten (ohneKuerzen) lässt Anfang und Ende der gespeicherten Linie", zo[0].join() === gerade[0].join() && zo[zo.length - 1].join() === gerade[199].join(), [zo[0], zo[zo.length - 1]]); }
 }
 // Google Maps
 const demo = DEMO.strecken(SK, "fs");
@@ -172,8 +173,9 @@ pruefe("B9 nach Absturz: „Unfertige Aufnahme gefunden“", await page.evaluate
 await page.click("#strWeiterAuf"); await page.waitForTimeout(500);
 const n2 = await page.evaluate(() => STR._a.punkte.length);
 pruefe("B10 weiter aufnehmen: alte Punkte und Merk-Stelle sind da", n2 === n1 && (await page.evaluate(() => STR._a.merk.length)) === 1, [n1, n2]);
-await fahre(140, roh.length, 7);
+await fahre(140, roh.length - 30, 7);
 await page.click("#saMerken"); await page.waitForTimeout(100);
+await fahre(roh.length - 30, roh.length, 7); // W45c: die letzten 150 m werden gekürzt, die Stelle liegt davor (~360 m vor dem Ende)
 await page.click("#saFertig"); await page.waitForTimeout(500);
 pruefe("B11 nach Fertig: Speichern-Seite", await page.evaluate(() => !!document.getElementById("ssName") && !STR._a.laeuft));
 pruefe("B12 GPS gestoppt (kein Zuwachs nach Fertig)", await (async () => { const a = await page.evaluate(() => STR._a.punkte.length); await fahre(0, 5, 5); return a === (await page.evaluate(() => STR._a.punkte.length)); })());
@@ -254,6 +256,7 @@ await fahre(0, 40, 6);
 await page.evaluate(() => { document.getElementById("saMerken").click(); document.getElementById("saMerken").click(); });
 pruefe("B32 Doppeltipp auf „Hier merken“ zählt einmal", await page.evaluate(() => STR._a.merk.length === 1));
 await page.evaluate(() => { STR._a._merkZeit = 0; document.getElementById("saMerken").click(); });
+await fahre(40, 70, 6); // W45c: Ende wird 150 m gekürzt, die Stellen liegen davor
 await page.click("#saFertig"); await page.waitForTimeout(500);
 pruefe("B33 nach Fertig keine GPS-Messung mehr", await page.evaluate(() => window.__watch.an === window.__watch.aus), await page.evaluate(() => window.__watch));
 pruefe("B34 zwei Stellen am selben Ort: zwei eigene Zeilen", await page.evaluate(() => [...document.querySelectorAll("[data-ssmk]")].map((b) => b.dataset.ssmk).sort().join() === "0,1"));
