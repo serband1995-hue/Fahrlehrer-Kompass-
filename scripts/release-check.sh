@@ -13,7 +13,7 @@ if [ "$BASIS" = "origin/main" ]; then git fetch -q origin main 2>/dev/null || tr
 git rev-parse --verify -q "$BASIS" >/dev/null || git fetch -q origin main 2>/dev/null
 
 # Richter-Wächter (07.12.2026, Fallstrick HS7 27.11.: Richter lief auf Opus statt Fable): R558 verlangt Fable.
-if ! grep -qE '^model:[[:space:]]*fable[[:space:]]*$' .claude/agents/richter.md 2>/dev/null; then
+if ! sed -n '2,/^---/p' .claude/agents/richter.md 2>/dev/null | tr -d '\r' | grep -qE '^model:[[:space:]]*fable[[:space:]]*$'; then
   echo "FEHLER: .claude/agents/richter.md hat nicht 'model: fable' (Regel R558)."; fehler=1
 fi
 
