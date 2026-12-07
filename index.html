@@ -4012,6 +4012,8 @@ function _akademieTippText(vn,res){
   if(d.error==="nicht_eingeloggt")return ["Nicht geschickt · bitte neu anmelden","fehler"];
   if(d.error==="telefon_fehlt")return ["Nicht geschickt · Handynummer von "+vn+" ungültig","fehler"];
   if(d.error==="konto_gesperrt"||d.error==="keine_fahrschule")return ["Nicht geschickt · dein Konto ist für die Akademie nicht frei","fehler"];
+  // W45 (Richter): seit W45 prüft der Server auch beim alten Weg, ob die Nummer zu einem eigenen Schüler in der Cloud gehört
+  if(d.error==="nicht_zustaendig"||d.error==="schueler_unbekannt")return ["Nicht geschickt · "+vn+" ist noch nicht abgeglichen oder nicht dein Schüler – später nochmal","fehler"];
   return ["Nicht geschickt · Akademie nicht erreichbar","fehler"];
 }
 // Meldung erst zeigen, wenn die App wieder im Vordergrund ist (das Video öffnet sich in einem neuen Tab)
@@ -4801,7 +4803,10 @@ function _profilNachladen(uid){
     } catch (e) { _profilNachladen(uid); }
   }, 20000);
 }
+// W45 (Richter): wartende Absage-Mails auch ohne Fahrschule nachholen (die Abgleich-Brücke läuft dort nicht) – nach dem Login und wenn das Netz zurückkommt
+window.addEventListener("online",()=>{ try{ if(_authUser&&_absagenLesen().length)_absagenNachholen(); }catch(e){} });
 async function afterLogin(user) {
+  setTimeout(()=>{ try{ if(_authUser&&_absagenLesen().length)_absagenNachholen(); }catch(e){} },15000); // W45: Absagen nachholen (auch ohne Fahrschule)
   const pwReset = _pwResetAusstehend; _pwResetAusstehend = false;
   // Lokale Daten eines anderen (oder unbekannten) Kontos werden vor jedem Abgleich vom Gerät entfernt,
   // danach startet die App sauber neu - nichts davon darf in dieses Konto hochgeladen werden.
