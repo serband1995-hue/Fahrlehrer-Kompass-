@@ -983,6 +983,12 @@ function w21Zurueck(q) {
   ersetze('_tafel(true).forEach(t=>{ if(t.date&&t.date>iso', '(DB.termine||[]).forEach(t=>{ if(t.date&&t.date>iso');
   return q;
 }
+// W45b (Geld, Punkt 14): ueRange rundet seine Summen auf 2 Stellen (150 × 1,78 = 267, Bonus bleibt). Nur diese Rückgabe ist
+// absichtlich anders; sie wird hier auf den alten Wortlaut zurückgesetzt, der Rest von ueRange bleibt streng verglichen.
+const W45B_NEU = `  done=ueRund(done); plan=ueRund(plan); // W45b: Kommazahlen-Reste weg, sonst fällt der Bonus bei 266,99999… statt 267 weg
+  return {done,plan,total:ueRund(done+plan),fcCounted:ueRund(fcCounted),fcDone:ueRund(fcDone),fcOffen:ueRund(fcOffen),fcWartet:ueRund(fcWartet),fcFehlt:ueRund(fcFehlt)};`;
+const W45B_ALT = "  return {done,plan,total:done+plan,fcCounted,fcDone,fcOffen,fcWartet,fcFehlt};";
+function w45bZurueck(q) { if (!q.includes(W45B_NEU)) throw new Error("W45b-Stelle fehlt in ueRange"); return q.replace(W45B_NEU, W45B_ALT); }
 // Vergleichsstand: FAHR_BASIS, sonst Abzweigpunkt dieses Zweigs von origin/main (Stand vor dem Bau).
 const BASIS = process.env.FAHR_BASIS || (() => { const m = spawnSync("git", ["-C", REPO, "merge-base", "HEAD", "origin/main"], { encoding: "utf8" }); return m.status === 0 ? m.stdout.trim() : "main"; })();
 await pruefe("F4c", "Rechnen/Abgleich unverändert gegenüber " + BASIS.slice(0, 10) + " (ueRange, dayEvents, dayFreeSlots, nextLessonEvents, themenDesTages, stundenProtokollText, save, pushToCloud, _fsSyncAggChanges)", async () => {
@@ -996,6 +1002,7 @@ await pruefe("F4c", "Rechnen/Abgleich unverändert gegenüber " + BASIS.slice(0,
     // W21: Prüfungen kommen aus der neuen Quelle; nur diese drei Stellen sind absichtlich anders.
     // Auf beiden Seiten zurückdrehen: liegt die Basis schon nach W21 (z. B. auf main), stünde der W21-Text sonst nur links.
     if (n === "dayEvents") { if (a && a.includes("_ptIstSpiegel(")) a = w21Zurueck(a); if (b) b = w21Zurueck(b); }
+    if (n === "ueRange") { if (a && a.includes("ueRund(")) a = w45bZurueck(a); if (b) b = w45bZurueck(b); }
     if (a === null) continue;
     if (b === null) fl.push(`${n} fehlt`); else if (a !== b) fl.push(`${n} geändert`);
   }
