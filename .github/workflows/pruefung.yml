@@ -42,6 +42,8 @@ jobs:
         run: node --experimental-strip-types scripts/lernschleife-bruecke-test.mjs && node scripts/lernschleife-test.mjs
       - name: "W33 Fehlermeldungen: englische Server-Texte werden zu einfachen deutschen Sätzen"
         run: node scripts/meldung-test.mjs
+      - name: "W45c: App speichert Akademie-Einstellung nur als einen Schlüssel (mit Rückfall ohne Funktion)"
+        run: node scripts/w45c-konfig-app-test.mjs
       - name: Cache-Test (nur eigene Caches löschen)
         run: node scripts/cache-test.mjs
       - name: "W45: Absage-Mail geht nicht still verloren (App und Büro, Merker erst nach Erfolg weg)"

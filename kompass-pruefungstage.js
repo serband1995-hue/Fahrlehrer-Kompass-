@@ -96,6 +96,7 @@
     if (/W21:tausch_passt_nicht/.test(m)) return "Tauschen geht nicht: Eine Lkw-Prüfung braucht zwei freie Fenster hintereinander.";
     if (/W21:fenster_zahl_belegt/.test(m)) return "Weniger Fenster geht nicht: In den wegfallenden Fenstern stehen noch Prüfungen. Erst verschieben oder absagen."; // W45c
     if (/W45c:schueler_fest/.test(m)) return "Den Schüler einer Prüfung kann nur das Büro ändern."; // W45c
+    if (/W45c:fahrlehrer_fest/.test(m)) return "Den Fahrlehrer einer Prüfung kann nur das Büro ändern."; // W45c
     if (/W21:start_zu_spaet/.test(m)) return "So spät geht nicht: Das letzte Fenster muss vor Mitternacht enden (Start spätestens " + startMax() + ").";
     if (/W21:(nicht_gefunden|keine_berechtigung)/.test(m) || /row-level security|permission denied/i.test(m)) return "Dafür fehlt die Berechtigung.";
     if (/Zahlung ausstehend/.test(m)) return m.replace(/^.*?(Zahlung ausstehend)/, "$1") + " – bitte zuerst im Büro klären.";

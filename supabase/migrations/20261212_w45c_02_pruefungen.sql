@@ -3,12 +3,15 @@
 -- Teil A – pruefungstermine ÄNDERN durch Fahrlehrer (Fund 23, ergänzt W45_03 Teil A „Anlegen“):
 --   Vorher („Pruefungstermine Fahrlehrer eigene aendern“, W21): WITH CHECK prüfte nur, ob der Schüler zur Fahrschule gehört.
 --   Ein Fahrlehrer konnte an seiner eigenen Prüfung schueler_id auf einen Kollegen-Schüler umschreiben.
---   Jetzt: (1) WITH CHECK verlangt einen EIGENEN Schüler (schueler.fahrlehrer_id = ich), wie beim Anlegen;
---          (2) Auslöser pt_schueler_fest: schueler_id ändern nur Büro, Leitung (auch fährt selbst) und Super-Admin. Server-
---              Funktionen ohne Anmeldung (auth.uid() leer) bleiben frei. Die App ändert schueler_id nie (kompass-pruefungstage.js).
+--   Jetzt: (1) Ändern darf ein Fahrlehrer eine Prüfung, wenn er ihr Prüfungs-Fahrlehrer ist (fahrlehrer_id = ich), auch beim
+--              Schüler eines Kollegen: das Büro kann je Prüfung einen anderen Fahrlehrer wählen (buero-pruefungstage.js), der
+--              dann Ergebnis, Absage und Verschieben einträgt (Prüfer App/Büro, W45c). Die Regel ist damit wieder wie W21
+--              (Schüler aus der eigenen Fahrschule); geschützt wird über (2). Anlegen bleibt eigene Regel (W45_03: nur eigene Schüler).
+--          (2) Auslöser pt_schueler_fest: schueler_id und fahrlehrer_id ändern nur Büro, Leitung (auch fährt selbst) und
+--              Super-Admin. fahrlehrer_id außerdem innerhalb der Weitergabe (kompass.weitergabe = '1': schueler_weitergeben,
+--              Auslöser schueler_pruefungen_mitnehmen). Server-Funktionen ohne Anmeldung (auth.uid() leer) bleiben frei.
+--              Die App ändert beides als Fahrlehrer nie (kompass-pruefungstage.js).
 --   Büro/Leitung: unverändert alles in der eigenen Fahrschule („Pruefungstermine Buero Admin“).
---   Folge: eine Prüfung eines Schülers, der inzwischen bei einem Kollegen ist, kann der alte Fahrlehrer nicht mehr ändern
---   (vorher ging das). schueler_weitergeben (Teil B) stellt geplante Prüfungen mit um, damit das im Alltag nicht vorkommt.
 --
 -- Teil B – schueler_weitergeben (Fund 25): stellte nur Kalender-Termine um; geplante Prüfungen ohne Kalender-Spiegel
 --   (Zahlungssperre, Theorie, Kalender-Fehler) blieben beim alten Fahrlehrer. Jetzt gehen alle geplanten Prüfungen ab heute
@@ -30,23 +33,27 @@ create policy "Pruefungstermine Fahrlehrer eigene aendern" on public.pruefungste
   using (fahrlehrer_id = auth.uid())
   with check (fahrlehrer_id = auth.uid() and fahrschule_id = my_fahrschule_id()
     and exists (select 1 from public.profiles p where p.id = auth.uid() and p.rolle = 'fahrlehrer' and p.aktiv)
-    and exists (select 1 from public.schueler s where s.id::text = schueler_id::text and s.fahrschule_id = my_fahrschule_id()
-                  and s.fahrlehrer_id = auth.uid()));
+    and exists (select 1 from public.schueler s where s.id::text = schueler_id::text and s.fahrschule_id = my_fahrschule_id()));
 
 create or replace function public.pt_schueler_fest()
  returns trigger language plpgsql security definer set search_path to 'public'
 as $function$
 begin
-  if new.schueler_id is distinct from old.schueler_id and auth.uid() is not null
-     and not (is_buero(auth.uid()) or is_fahrschule_admin(auth.uid()) or is_super_admin(auth.uid())) then
+  if auth.uid() is null or is_buero(auth.uid()) or is_fahrschule_admin(auth.uid()) or is_super_admin(auth.uid()) then
+    return new;
+  end if;
+  if new.schueler_id is distinct from old.schueler_id then
     raise exception 'W45c:schueler_fest' using errcode = 'P0001', hint = 'Den Schüler einer Prüfung kann nur das Büro ändern.';
+  end if;
+  if new.fahrlehrer_id is distinct from old.fahrlehrer_id and coalesce(current_setting('kompass.weitergabe', true), '') <> '1' then
+    raise exception 'W45c:fahrlehrer_fest' using errcode = 'P0001', hint = 'Den Fahrlehrer einer Prüfung kann nur das Büro ändern.';
   end if;
   return new;
 end $function$;
 revoke all on function public.pt_schueler_fest() from public, anon;
 -- Name mit „a“: läuft vor trg_pt_schutz (Auslöser gleicher Art laufen nach Namen)
 drop trigger if exists trg_pt_a_schueler_fest on public.pruefungstermine;
-create trigger trg_pt_a_schueler_fest before update of schueler_id on public.pruefungstermine
+create trigger trg_pt_a_schueler_fest before update of schueler_id, fahrlehrer_id on public.pruefungstermine
   for each row execute function public.pt_schueler_fest();
 
 -- ---------- Teil B ----------
@@ -182,10 +189,11 @@ revoke all on function public.pruefungstag_nachziehen() from public, anon;
 
 commit;
 
--- Prüf-Abfrage: Regel mit eigenem Schüler, Auslöser da, Weitergeben mit Prüfungen, Tag-Schutz mit Fensterzahl
+-- Prüf-Abfrage: Regel (Prüfungs-Fahrlehrer), Auslöser da, Weitergeben mit Prüfungen, Tag-Schutz mit Fensterzahl
 select
-  (select position('s.fahrlehrer_id = auth.uid()' in with_check) > 0 from pg_policies
-    where tablename = 'pruefungstermine' and policyname = 'Pruefungstermine Fahrlehrer eigene aendern') as aendern_nur_eigene,
+  (select position('fahrlehrer_id = auth.uid()' in qual) > 0 and position('fahrlehrer_id = auth.uid()' in with_check) > 0 from pg_policies
+    where tablename = 'pruefungstermine' and policyname = 'Pruefungstermine Fahrlehrer eigene aendern') as aendern_regel,
+  (select position('fahrlehrer_fest' in pg_get_functiondef('public.pt_schueler_fest'::regproc)) > 0) as fahrlehrer_fest,
   (select count(*)::int from pg_trigger where tgname = 'trg_pt_a_schueler_fest') as schueler_fest,
   position('pruefungen' in pg_get_functiondef('public.schueler_weitergeben(text, uuid)'::regprocedure)) > 0 as weitergeben_pruefungen,
   (select count(*)::int from pg_trigger where tgname = 'trg_schueler_pruefungen_mit') as schueler_mitnehmen,

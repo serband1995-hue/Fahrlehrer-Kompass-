@@ -180,7 +180,7 @@ for (const [n, m] of [["02", M2], ["03", M3], ["04", M4]]) {
   let f = ""; try { await db.exec(m); await db.exec(m); } catch (e) { f = String(e.message); }
   ok(`W45c_${n} zweimal einspielbar`, f === "", f);
 }
-ok("W45c_02 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M2)) === JSON.stringify({ aendern_nur_eigene: true, schueler_fest: 1, weitergeben_pruefungen: true, schueler_mitnehmen: 1, fensterzahl: true }), await pruefAbfrage(db, M2));
+ok("W45c_02 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M2)) === JSON.stringify({ aendern_regel: true, fahrlehrer_fest: true, schueler_fest: 1, weitergeben_pruefungen: true, schueler_mitnehmen: 1, fensterzahl: true }), await pruefAbfrage(db, M2));
 ok("W45c_03 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M3)) === JSON.stringify({ erinnerung_ohne_echo: true, ueberblick_ohne_echo: true, anlegen_geschuetzt: true, ungeschuetzt_not_null: "" }), await pruefAbfrage(db, M3));
 ok("W45c_04 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M4)) === JSON.stringify({ funktion: 1, invoker: true, fuer_anon: false }), await pruefAbfrage(db, M4));
 
@@ -191,8 +191,18 @@ r = await als(db, U.fl1, `update public.pruefungstermine set schueler_id = 's2' 
 ok("23: Fahrlehrer kann den Schüler auch nicht auf einen eigenen anderen Schüler umschreiben (W45c:schueler_fest)", /W45c:schueler_fest/.test(r.fehler || ""), r);
 r = await als(db, U.fl1, `update public.pruefungstermine set von = '11:00' where id = $1 returning von`, [p1.id]);
 ok("23: Fahrlehrer ändert die Uhrzeit seiner Prüfung (eigener Schüler)", !r.fehler && r.rows.length === 1 && String(r.rows[0].von).startsWith("11:00"), r);
-r = await als(db, U.fl1, `update public.pruefungstermine set status = 'abgesagt' where id = $1 returning id`, [pFremd.id]);
-ok("23: Fahrlehrer ändert keine Prüfung eines Schülers, der nicht seiner ist", !!r.fehler || r.rows.length === 0, r);
+r = await als(db, U.fl1, `update public.pruefungstermine set status = 'nicht_bestanden' where id = $1 returning status`, [pFremd.id]);
+ok("23 (Prüfer App/Büro): Prüfungs-Fahrlehrer (vom Büro gewählt) trägt Ergebnis beim Schüler eines Kollegen ein", !r.fehler && r.rows.length === 1, r);
+await db.query(`update public.pruefungstermine set status = 'geplant' where id = $1`, [pFremd.id]);
+const pKollege = await pt({ fahrschule_id: FS, schueler_id: "s8", art: "praxis", klasse: "B", datum: plus(13), von: "10:00", fahrlehrer_id: U.fl2 });
+r = await als(db, U.fl1, `update public.pruefungstermine set status = 'abgesagt' where id = $1 returning id`, [pKollege.id]);
+ok("23: fremder Fahrlehrer (weder Prüfung noch Schüler) ändert nichts", !!r.fehler || r.rows.length === 0, r);
+r = await als(db, U.fl1, `update public.pruefungstermine set fahrlehrer_id = $2 where id = $1 returning id`, [p1.id, U.fl2]);
+ok("23: Fahrlehrer setzt den Fahrlehrer einer Prüfung nicht um (W45c:fahrlehrer_fest)", /W45c:fahrlehrer_fest/.test(r.fehler || ""), r);
+r = await als(db, U.fl2, `update public.pruefungstermine set fahrlehrer_id = $2 where id = $1 returning id`, [pFremd.id, U.fl2]);
+ok("23: auch der Fahrlehrer des Schülers zieht die Prüfung nicht an sich", !!r.fehler || r.rows.length === 0, r);
+r = await als(db, U.fl1, `insert into public.pruefungstermine (fahrschule_id, schueler_id, art, klasse, datum, von, fahrlehrer_id) values ($1, 's9', 'praxis', 'B', $2, '09:00', $3) returning id`, [FS, plus(14), U.fl1]);
+ok("23: Anlegen für einen fremden Schüler weiter verboten (W45_03)", !!r.fehler, r);
 r = await als(db, U.buero, `update public.pruefungstermine set schueler_id = 's2' where id = $1 returning schueler_id`, [p1.id]);
 ok("23: Büro darf den Schüler ändern", !r.fehler && r.rows[0].schueler_id === "s2", r);
 r = await als(db, U.leitung, `update public.pruefungstermine set schueler_id = 's1' where id = $1 returning schueler_id`, [p1.id]);
