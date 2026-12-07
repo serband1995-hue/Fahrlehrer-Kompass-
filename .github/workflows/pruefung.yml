@@ -65,6 +65,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/strecken-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w44-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/fuhrpark-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/w46-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
           bash scripts/kunden-parallel-test.sh
 
@@ -137,6 +138,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/buero-gruppen-test.mjs
       - name: "W28 Büro-Terminarten: nur im Büro, Filter, Link je Termin"
         run: NODE_PATH=$(npm root -g) node scripts/w28-test.mjs && NODE_PATH=$(npm root -g) node scripts/w28-abgleich-test.mjs
+      - name: "W46 Abgleich ohne Datenverlust (Büro-Konflikt, Speicher voll, zwei Fenster)"
+        run: NODE_PATH=$(npm root -g) node scripts/w46-abgleich-test.mjs && NODE_PATH=$(npm root -g) node scripts/w46-buero-konflikt-test.mjs
       - name: "Löschen, Stornieren, Papierkorb (K7)"
         run: NODE_PATH=$(npm root -g) node scripts/loeschen-test.mjs
       - name: "Mehrere Termine absagen (W43, App und Büro: Einstiege, Schnellwahl, Bestätigung, feldgleich, Teilfehler, Doppel-Tipp)"
