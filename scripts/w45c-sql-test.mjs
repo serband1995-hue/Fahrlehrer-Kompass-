@@ -180,8 +180,8 @@ for (const [n, m] of [["02", M2], ["03", M3], ["04", M4]]) {
   let f = ""; try { await db.exec(m); await db.exec(m); } catch (e) { f = String(e.message); }
   ok(`W45c_${n} zweimal einspielbar`, f === "", f);
 }
-ok("W45c_02 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M2)) === JSON.stringify({ aendern_nur_eigene: true, schueler_fest: 1, weitergeben_pruefungen: true, fensterzahl: true }), await pruefAbfrage(db, M2));
-ok("W45c_03 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M3)) === JSON.stringify({ erinnerung_ohne_echo: true, ueberblick_ohne_echo: true, anlegen_geschuetzt: true }), await pruefAbfrage(db, M3));
+ok("W45c_02 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M2)) === JSON.stringify({ aendern_nur_eigene: true, schueler_fest: 1, weitergeben_pruefungen: true, schueler_mitnehmen: 1, fensterzahl: true }), await pruefAbfrage(db, M2));
+ok("W45c_03 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M3)) === JSON.stringify({ erinnerung_ohne_echo: true, ueberblick_ohne_echo: true, anlegen_geschuetzt: true, ungeschuetzt_not_null: "" }), await pruefAbfrage(db, M3));
 ok("W45c_04 Prüf-Abfrage", JSON.stringify(await pruefAbfrage(db, M4)) === JSON.stringify({ funktion: 1, invoker: true, fuer_anon: false }), await pruefAbfrage(db, M4));
 
 // ---------- Punkt 23: Ändern ----------
@@ -207,6 +207,7 @@ const ohneSpiegel = await pt({ fahrschule_id: FS, schueler_id: "s4", art: "theor
 const mitSpiegel = await pt({ fahrschule_id: FS, schueler_id: "s4", art: "praxis", klasse: "B", datum: plus(8), von: "09:00", fahrlehrer_id: U.fl1 });
 const vorbei = await pt({ fahrschule_id: FS, schueler_id: "s4", art: "theorie", datum: plus(-3), fahrlehrer_id: U.fl1 });
 const fertig = await pt({ fahrschule_id: FS, schueler_id: "s4", art: "theorie", datum: plus(6), fahrlehrer_id: U.fl1, status: "bestanden" });
+const heuteFrueh = await pt({ fahrschule_id: FS, schueler_id: "s4", art: "theorie", datum: plus(0), von: "00:00", fahrlehrer_id: U.fl1 }); // heute schon begonnen
 ok("25: Vorbereitung: Theorie-Prüfung ohne Kalender-Spiegel, Praxis mit", ohneSpiegel.kalender_termin_id === null && !!mitSpiegel.kalender_termin_id, [ohneSpiegel.kalender_termin_id, mitSpiegel.kalender_termin_id]);
 r = await als(db, U.fl1, `select public.schueler_weitergeben('s4', $1) r`, [U.fl2]);
 const w = r.rows && r.rows[0].r;
@@ -214,10 +215,23 @@ ok("25: Weitergeben ok, 1 Termin (Kalender) und 1 Prüfung ohne Spiegel", !r.feh
 const nach = Object.fromEntries((await alle(db, `select id, fahrlehrer_id from public.pruefungstermine where schueler_id = 's4'`)).map((x) => [x.id, x.fahrlehrer_id]));
 ok("25: geplante Prüfungen (mit und ohne Spiegel) beim neuen Fahrlehrer", nach[ohneSpiegel.id] === U.fl2 && nach[mitSpiegel.id] === U.fl2, nach);
 ok("25: vergangene und erledigte Prüfungen bleiben beim alten Fahrlehrer", nach[vorbei.id] === U.fl1 && nach[fertig.id] === U.fl1, nach);
+ok("25 (Prüf-Team): heute schon begonnene, noch „geplant“ markierte Prüfung bleibt beim alten Fahrlehrer (Zeitregel wie Termine)", nach[heuteFrueh.id] === U.fl1, nach);
 r = await als(db, U.fl2, `update public.pruefungstermine set von = null, datum = $2 where id = $1 returning id`, [ohneSpiegel.id, plus(7)]);
 ok("25: neuer Fahrlehrer kann die übernommene Prüfung ändern", !r.fehler && r.rows.length === 1, r);
 r = await als(db, U.fl2, `select public.schueler_weitergeben('s1', $1) r`, [U.fl2]);
 ok("25: fremden Schüler weitergeben weiter verboten", r.rows && r.rows[0].r.fehler === "nicht_deiner", r);
+// Prüf-Team: Büro und Leitung geben direkt über schueler.fahrlehrer_id weiter (Büro verschiebeSchueler, App schuelerVerschieben)
+for (const [wer, sid] of [["Büro", "s5"], ["Leitung", "s6"]]) {
+  const ohne = await pt({ fahrschule_id: FS, schueler_id: sid, art: "theorie", datum: plus(9), fahrlehrer_id: U.fl1 });
+  const frueh = await pt({ fahrschule_id: FS, schueler_id: sid, art: "theorie", datum: plus(0), von: "00:00", fahrlehrer_id: U.fl1 });
+  const alt2 = await pt({ fahrschule_id: FS, schueler_id: sid, art: "theorie", datum: plus(-2), fahrlehrer_id: U.fl1 });
+  r = await als(db, wer === "Büro" ? U.buero : U.leitung, `update public.schueler set fahrlehrer_id = $2 where id = $1 returning fahrlehrer_id`, [sid, U.fl2]);
+  const z = Object.fromEntries((await alle(db, `select id, fahrlehrer_id from public.pruefungstermine where id in ($1, $2, $3)`, [ohne.id, frueh.id, alt2.id])).map((x) => [x.id, x.fahrlehrer_id]));
+  ok(`25 (Prüf-Team): ${wer} stellt Schüler um → künftige Prüfung ohne Spiegel geht mit, heute begonnene und vergangene bleiben`,
+    !r.fehler && r.rows.length === 1 && z[ohne.id] === U.fl2 && z[frueh.id] === U.fl1 && z[alt2.id] === U.fl1, r.fehler || z);
+  r = await als(db, U.fl2, `update public.pruefungstermine set datum = $2 where id = $1 returning id`, [ohne.id, plus(10)]);
+  ok(`25 (Prüf-Team): neuer Fahrlehrer kann die Prüfung danach ändern (${wer})`, !r.fehler && r.rows.length === 1, r);
+}
 
 // ---------- Punkt 26: Fensterzahl ----------
 const tag = (await als(db, U.buero, `insert into public.pruefungstage (fahrschule_id, datum, pruefer) values ($1, $2, 'XY') returning *`, [FS, plus(20)])).rows[0];
@@ -251,6 +265,12 @@ r = await als(db, U.fl1, `update public.schueler set wohnsitz_de_seit = $1 where
 ok("24: Ändern von „Wohnsitz seit“ durch den eigenen Fahrlehrer bleibt erlaubt (wie bisher)", !r.fehler && r.rows.length === 1, r);
 r = await als(db, U.fl1, `update public.schueler set ausbildungsart = 'umschreibung' where id = 'n1' returning id`);
 ok("24: Ausbildungsart ändern bleibt Büro-Sache (wie bisher)", /nur das Büro/.test(r.fehler || ""), r);
+// Prüf-Team: Spalte NOT NULL ohne Standard → Wert bleibt stehen (sonst könnte kein Fahrlehrer mehr anlegen)
+await db.exec(`update public.schueler set klasse = 'B' where klasse is null; alter table public.schueler alter column klasse set not null;`);
+ok("24 (Prüf-Team): Prüf-Abfrage nennt die ungeschützte Spalte", (await pruefAbfrage(db, M3)).ungeschuetzt_not_null === "klasse", await pruefAbfrage(db, M3));
+r = await als(db, U.fl1, `insert into public.schueler (id, fahrschule_id, fahrlehrer_id, name, klasse, ausbildungsart) values ('n5', $1, $2, 'Pflicht Muster', 'CE', 'umschreibung') returning klasse, ausbildungsart`, [FS, U.fl1]);
+ok("24 (Prüf-Team): NOT NULL ohne Standard: Anlegen klappt, Wert bleibt; andere Felder trotzdem auf Standard", !r.fehler && r.rows[0].klasse === "CE" && r.rows[0].ausbildungsart === "neu", r.fehler || r.rows[0]);
+await db.exec(`alter table public.schueler alter column klasse drop not null;`);
 
 // ---------- Punkt 26: Einstellungen jsonb-Merge ----------
 await db.query(`update public.fahrschulen set konfiguration = '{"ueProWoche": 40, "akademieVermittlung": {"an": true}}' where id = $1`, [FS]);
@@ -283,6 +303,7 @@ ok("Rückweg 02: alter Stand wieder da (Fehler wieder möglich)", !r.fehler && r
 await db.query(`update public.pruefungstermine set schueler_id = 's1' where id = $1`, [p1.id]);
 r = await als(db, U.fl1, `select id, umschreiber from public.fs_schueler_ueberblick() where id = 's5'`);
 ok("Rückweg 03: Überblick zählt das App-Echo wieder", !r.fehler && r.rows[0].umschreiber === true, r);
+ok("Rückweg 02: Auslöser schueler_pruefungen_mit weg", (await eins(db, `select count(*)::int n from pg_trigger where tgname = 'trg_schueler_pruefungen_mit'`)).n === 0);
 ok("Rückweg 04: Funktion weg", (await eins(db, `select to_regprocedure('public.fahrschule_konfig_setzen(uuid, jsonb)') is null x`)).x === true);
 for (const [n, m] of [["02", M2], ["03", M3], ["04", M4]]) {
   let f = ""; try { await db.exec(m); } catch (e) { f = String(e.message); }

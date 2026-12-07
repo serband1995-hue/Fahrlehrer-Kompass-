@@ -12,7 +12,9 @@
 --
 -- Teil B – schueler_weitergeben (Fund 25): stellte nur Kalender-Termine um; geplante Prüfungen ohne Kalender-Spiegel
 --   (Zahlungssperre, Theorie, Kalender-Fehler) blieben beim alten Fahrlehrer. Jetzt gehen alle geplanten Prüfungen ab heute
---   mit (gleiche Regel wie die Termine). Antwort zusätzlich 'pruefungen' (Anzahl). Text sonst wie K6 (20261122_k6_01).
+--   mit (gleiche Zeitregel wie die Termine). Antwort zusätzlich 'pruefungen' (Anzahl). Text sonst wie K6 (20261122_k6_01).
+--   Dazu Auslöser trg_schueler_pruefungen_mit: ändern Büro/Leitung schueler.fahrlehrer_id direkt, gehen die künftigen
+--   geplanten Prüfungen des bisherigen Fahrlehrers ebenso mit.
 --
 -- Teil C – Prüfungstag: fenster_zahl nicht unter ein belegtes Fenster (Fund 26). Neuer Fehler 'W21:fenster_zahl_belegt'
 --   (App/Büro: kompass-pruefungstage.js fehlerText). Nachziehen überspringt abgesagte Prüfungen in weggefallenen Fenstern.
@@ -81,7 +83,9 @@ begin
     -- Prüfungen mit Spiegel hat der Kalender-Auslöser oben schon umgestellt (fahrlehrer_id ist dann nicht mehr alt).
     update public.pruefungstermine set fahrlehrer_id = p_an, aktualisiert_am = now()
      where schueler_id::text = s.id::text and fahrschule_id = fs and fahrlehrer_id = alt and status = 'geplant'
-       and (datum is null or datum::text >= h_tag);
+       -- gleiche Zeitregel wie die Termine: heute schon begonnene Prüfung (Uhrzeit vorbei) bleibt beim bisherigen Fahrlehrer
+       and (datum is null or datum::text > h_tag
+            or (datum::text = h_tag and coalesce(nullif(von::text, ''), '00:00') > h_zeit));
     get diagnostics np = row_count;
   end if;
   update public.schueler set fahrlehrer_id = p_an, aktualisiert_am = now() where id = s.id;
@@ -92,6 +96,35 @@ end;
 $function$;
 revoke all on function public.schueler_weitergeben(text, uuid) from public, anon;
 grant execute on function public.schueler_weitergeben(text, uuid) to authenticated;
+
+-- Teil B2 (Prüf-Team W45c): Büro und Leitung geben Schüler direkt über schueler.fahrlehrer_id weiter (buero.js
+-- verschiebeSchueler, index.html schuelerVerschieben/fsSchuelerVerschiebenAusAkte) und stellen dabei nur Kalender-Termine um.
+-- Dieser Auslöser stellt danach die künftigen geplanten Prüfungen des bisherigen Fahrlehrers mit um (gleiche Zeitregel wie
+-- oben). Mit Kalender-Spiegel sind sie meist schon über den Kalender umgestellt (fahrlehrer_id dann nicht mehr alt).
+-- Den Fahrlehrer eines Schülers ändern dürfen ohnehin nur Büro, Leitung, Super-Admin und schueler_weitergeben
+-- (schueler_verschiebung_schutz); die Ausnahme kompass.weitergabe gilt für den Kalender-Spiegel mit.
+create or replace function public.schueler_pruefungen_mitnehmen()
+ returns trigger language plpgsql security definer set search_path to 'public'
+as $function$
+declare h_tag text := to_char(now() at time zone 'Europe/Berlin', 'YYYY-MM-DD');
+  h_zeit text := to_char(now() at time zone 'Europe/Berlin', 'HH24:MI');
+begin
+  if old.fahrlehrer_id is null or new.fahrlehrer_id is null or new.fahrlehrer_id is not distinct from old.fahrlehrer_id
+     or new.fahrschule_id is distinct from old.fahrschule_id then
+    return null;
+  end if;
+  perform set_config('kompass.weitergabe', '1', true);
+  update public.pruefungstermine set fahrlehrer_id = new.fahrlehrer_id, aktualisiert_am = now()
+   where schueler_id::text = new.id::text and fahrschule_id = new.fahrschule_id and fahrlehrer_id = old.fahrlehrer_id
+     and status = 'geplant'
+     and (datum is null or datum::text > h_tag
+          or (datum::text = h_tag and coalesce(nullif(von::text, ''), '00:00') > h_zeit));
+  return null;
+end $function$;
+revoke all on function public.schueler_pruefungen_mitnehmen() from public, anon;
+drop trigger if exists trg_schueler_pruefungen_mit on public.schueler;
+create trigger trg_schueler_pruefungen_mit after update of fahrlehrer_id on public.schueler
+  for each row execute function public.schueler_pruefungen_mitnehmen();
 
 -- ---------- Teil C ----------
 create or replace function public.pruefungstag_schutz()
@@ -155,4 +188,5 @@ select
     where tablename = 'pruefungstermine' and policyname = 'Pruefungstermine Fahrlehrer eigene aendern') as aendern_nur_eigene,
   (select count(*)::int from pg_trigger where tgname = 'trg_pt_a_schueler_fest') as schueler_fest,
   position('pruefungen' in pg_get_functiondef('public.schueler_weitergeben(text, uuid)'::regprocedure)) > 0 as weitergeben_pruefungen,
+  (select count(*)::int from pg_trigger where tgname = 'trg_schueler_pruefungen_mit') as schueler_mitnehmen,
   position('fenster_zahl_belegt' in pg_get_functiondef('public.pruefungstag_schutz'::regproc)) > 0 as fensterzahl;

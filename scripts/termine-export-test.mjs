@@ -35,11 +35,16 @@ pruefe("T1", "je Schueler UND Klasse die juengste (B und BE = zwei Eintraege, ae
 pruefe("T2", "W45c: Schueler mit Geschwister-Nummer kommt jetzt (mit Kennung und Name)", j(nach["01712222222"]) === j({ telefon: "0171-2222222", datum: "2026-11-10", klasse: "B", kompass_schueler_id: "b", name: "Tom Muster" }) || j(nach["01712222222"]));
 pruefe("T3", "Klasse fehlt an der Pruefung -> Klasse des Schuelers", nach["01723333333"]?.klasse === "CE" || j(nach["01723333333"]));
 pruefe("T4", "ohne Telefon, ausserhalb 120 Tage, Zukunft, nicht im Export, kaputtes Datum: nichts", r.length === 4 || j(r));
-pruefe("T5", "W45c: Felder telefon/datum/klasse (alt) + kompass_schueler_id/name (neu), sonst nichts", r.every((x) => j(Object.keys(x).sort()) === j(["datum", "klasse", "kompass_schueler_id", "name", "telefon"])) || j(r));
+pruefe("T5", "W45c: Felder telefon/datum/klasse (alt) + kompass_schueler_id/name (neu), sonst nichts", r.every((x) => [j(["datum", "klasse", "kompass_schueler_id", "name", "telefon"]), j(["datum", "klasse", "kompass_schueler_id", "telefon"])].includes(j(Object.keys(x).sort()))) || j(r));
+{
+  const leer = bestandenBauen([{ schueler_id: "m", datum: "2026-11-01", klasse: "B" }], [{ id: "m", telefon: "0177 1", name: "(Mutter)" }], AB, HEUTE);
+  const leerT = termineBauen([{ schueler_id: "m", datum: "2026-12-01" }], [{ id: "m", telefon: "0177 1", status: "aktiv", name: "  (Mutter) " }], HEUTE);
+  pruefe("T35", "Prüf-Team: Name nur aus Klammer-Zusatz → Feld name fehlt (kein leerer Text), in bestanden und termine", leer.length === 1 && !("name" in leer[0]) && leerT.length === 1 && !("name" in leerT[0]) || j([leer, leerT]));
+}
 pruefe("T5b", "W45c: Name ohne Zusatz in Klammern", vonA.every((x) => x.name === "Lena Beispiel" && x.kompass_schueler_id === "a") || j(vonA));
 pruefe("T6", "Reihenfolge egal (aufsteigend sortiert gleiches Ergebnis)", j(bestandenBauen([...pb].reverse(), alle, AB, HEUTE).sort((x, y) => x.telefon < y.telefon ? -1 : 1)) === j([...r].sort((x, y) => x.telefon < y.telefon ? -1 : 1)) || "anders");
 pruefe("T7", "leere Eingaben -> leere Liste", j(bestandenBauen([], [], AB, HEUTE)) === "[]" || "nicht leer");
-pruefe("T8", "Klasse leer ueberall -> null", j(bestandenBauen([{ schueler_id: "f", datum: "2026-11-01", klasse: "" }], alle, AB, HEUTE)) === j([{ telefon: "0173 4444444", datum: "2026-11-01", klasse: null, kompass_schueler_id: "f", name: "" }]) || "falsch");
+pruefe("T8", "Klasse leer ueberall -> null", j(bestandenBauen([{ schueler_id: "f", datum: "2026-11-01", klasse: "" }], alle, AB, HEUTE)) === j([{ telefon: "0173 4444444", datum: "2026-11-01", klasse: null, kompass_schueler_id: "f" }]) || "falsch");
 pruefe("T17", "Lkw und Pkw derselben Nummer: beide, jeweils juengste", j(bestandenBauen([{ schueler_id: "f", datum: "2026-10-01", klasse: "CE" }, { schueler_id: "f", datum: "2026-11-01", klasse: "CE" }, { schueler_id: "f", datum: "2026-09-01", klasse: "B" }], alle, AB, HEUTE).map((x) => x.klasse + x.datum).sort()) === j(["B2026-09-01", "CE2026-11-01"]) || "falsch");
 {
   const g = bestandenBauen([{ schueler_id: "g", datum: "2026-11-01", klasse: "B" }, { schueler_id: "h", datum: "2026-11-02", klasse: "B" }], [{ id: "g", telefon: "+49 175 5555555", name: "Anna Beispiel" }, { id: "h", telefon: "0175 5555555", name: "Ben Beispiel (Bruder)" }, { id: "i", telefon: "0049 175 6666666" }], AB, HEUTE);
@@ -79,7 +84,7 @@ pruefe("T14", "Sicht ohne Filter in_ausbildung im Bestanden-Teil", !/in_ausbildu
 // v4 Nachtrag: Seiten lückenlos, Abbruch erst bei leerer Seite, +490 gleich 0
 {
   const idx2 = await readFile(new URL("../supabase/functions/kompass-termine-export/index.ts", import.meta.url), "utf8");
-  pruefe("T20", "derselbe Schueler doppelt geladen = ein Eintrag", j(bestandenBauen([{ schueler_id: "z", datum: "2026-11-01", klasse: "B" }], [{ id: "z", telefon: "0176 7" }, { id: "z", telefon: "0176 7" }], AB, HEUTE)) === j([{ telefon: "0176 7", datum: "2026-11-01", klasse: "B", kompass_schueler_id: "z", name: "" }]) || "weggelassen");
+  pruefe("T20", "derselbe Schueler doppelt geladen = ein Eintrag", j(bestandenBauen([{ schueler_id: "z", datum: "2026-11-01", klasse: "B" }], [{ id: "z", telefon: "0176 7" }, { id: "z", telefon: "0176 7" }], AB, HEUTE)) === j([{ telefon: "0176 7", datum: "2026-11-01", klasse: "B", kompass_schueler_id: "z" }]) || "weggelassen");
   pruefe("T18", "Schueler-Seiten lueckenlos (Versatz = geladene Zeilen, Ende bei leerer Seite)", (/\.range\(alle\.length, alle\.length \+ 999\)/.test(idx2) && /length === 0\) break/.test(idx2)) || "fehlt");
   pruefe("T19", "+49 0171 gilt wie 0171", telefonNorm("+49 (0)171 1") === telefonNorm("0171 1") && telefonNorm("+490171 1") === "01711" || "anders");
 }

@@ -15,12 +15,14 @@ export function mehrdeutigeNummern(schueler: Schueler[]): Set<string> {
   for (const s of schueler) { if (s && s.status === "aktiv" && s.telefon) { const t = String(s.telefon).replace(/\(0\)/g, "").replace(/[\s\-\/().]/g, ""); z.set(t, (z.get(t) || 0) + 1); } }
   return new Set(Array.from(z.entries()).filter(([, n]) => n > 1).map(([t]) => t));
 }
-// W45c: Name fuer die Akademie. Zusaetze in Klammern fallen weg ("Lena Beispiel (Mutter)" -> "Lena Beispiel"), auch eine
+// W45c: Name fuer die Akademie (leer -> Feld name faellt im Eintrag weg). Zusaetze in Klammern fallen weg ("Lena Beispiel (Mutter)" -> "Lena Beispiel"), auch eine
 // nicht geschlossene Klammer bis zum Ende; danach Rand-Leerzeichen weg und mehrere Leerzeichen zu einem.
 export function nameKurz(n: string | null | undefined): string {
   return String(n ?? "").replace(/\([^()]*\)/g, " ").replace(/\(.*$/, " ").replace(/\)/g, " ").replace(/\s+/g, " ").trim();
 }
-export type TerminEintrag = { telefon: string; datum: string; kompass_schueler_id: string; name: string };
+export type TerminEintrag = { telefon: string; datum: string; kompass_schueler_id: string; name?: string };
+// Name nur mitschicken, wenn nach dem Abschneiden etwas bleibt ("(Mutter)" allein -> kein Feld name statt "")
+function mitName<T extends object>(e: T, roh: string | null | undefined): T & { name?: string } { const n = nameKurz(roh); return n ? Object.assign(e, { name: n }) : e; }
 // W45c (07.12.2026): je SCHUELER (nicht mehr je Telefonnummer) der frueheste geplante Termin ab heute. Geschwister mit
 // derselben Nummer kommen beide (eigene kompass_schueler_id). Alte Felder telefon und datum bleiben (rueckwaertsvertraeglich);
 // ohne Telefon kein Eintrag (wie bisher). Der vierte Parameter wird nicht mehr genutzt (alte Aufrufer bleiben gueltig).
@@ -37,7 +39,7 @@ export function termineBauen(pruefungen: Pruefung[], schueler: Schueler[], heute
     const tel = String(s.telefon || "").trim();
     if (!tel) continue;
     const alt = frueh.get(id);
-    if (!alt || String(p.datum) < alt.datum) frueh.set(id, { telefon: tel, datum: String(p.datum), kompass_schueler_id: id, name: nameKurz(s.name) });
+    if (!alt || String(p.datum) < alt.datum) frueh.set(id, mitName({ telefon: tel, datum: String(p.datum), kompass_schueler_id: id }, s.name));
   }
   return Array.from(frueh.values());
 }
@@ -48,7 +50,7 @@ export function termineBauen(pruefungen: Pruefung[], schueler: Schueler[], heute
 // v_akademie_export_schueler, ohne Filter in_ausbildung). klasse: aus der Pruefung, sonst die Klasse des Schuelers, sonst null.
 export type BestandenPruefung = { schueler_id: string | null; datum: string; klasse?: string | null };
 export type ExportSchueler = { id: string; telefon: string | null; klasse?: string | null; name?: string | null };
-export type BestandenEintrag = { telefon: string; datum: string; klasse: string | null; kompass_schueler_id: string; name: string };
+export type BestandenEintrag = { telefon: string; datum: string; klasse: string | null; kompass_schueler_id: string; name?: string };
 // +49 / 0049 am Anfang gilt wie 0 (gleiche Nummer in zwei Schreibweisen). Seit W45c nur noch Hilfsfunktion (Tests).
 export function telefonNorm(t: string): string { return String(t || "").replace(/\(0\)/g, "").replace(/[\s\-\/().]/g, "").replace(/^(\+|00)490?/, "0"); }
 // Klasse fuer die Akademie vereinheitlichen (26.11.2026). Die Akademie kennt B, BE, B96, B197, Automatik (Pkw) und
@@ -95,7 +97,7 @@ export function bestandenBauen(pruefungen: BestandenPruefung[], alle: ExportSchu
     const schluessel = id + "|" + k.toUpperCase();     // je Schueler UND Klasse (B und CE = zwei Eintraege)
     const alt = best.get(schluessel);
     if (alt && alt.datum >= String(p.datum)) continue;  // juengste je Kombination gewinnt
-    best.set(schluessel, { telefon: tel, datum: String(p.datum), klasse: k || null, kompass_schueler_id: id, name: nameKurz(s.name) });
+    best.set(schluessel, mitName({ telefon: tel, datum: String(p.datum), klasse: k || null, kompass_schueler_id: id }, s.name));
   }
   return Array.from(best.values());
 }

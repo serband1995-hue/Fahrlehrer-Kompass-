@@ -69,6 +69,9 @@ ok("zu kurz (≈ 320 m): Fehler mit Hinweis", true, /zu kurz/.test(await fehler(
 { const sn = (await neu({ punkte: gerade, ga: -5, ge: 150 }))[0];
   ok("negative Angabe zählt wie 0: vorn voll 150 m gekürzt", true, Math.abs(SK.abstand(sn.punkte[0], gerade[0]) - 150) < 12 && sn.gekuerzt_anfang_m === 150); }
 ok("unsinnig große Angabe abgewiesen (Prüfregel)", true, /check|violates/i.test(await fehler(() => neu({ punkte: gerade, ga: 30000, ge: 150 }))));
+{ const sg = (await neu({ punkte: gerade, ga: 20000, ge: 150 }).catch((e) => [{ fehler: String(e.message) }]))[0];
+  ok("Prüf-Team: 20000 m (Grenze der App) wird angenommen", true, !sg.fehler && sg.gekuerzt_anfang_m === 20000 || /zu kurz/.test(sg.fehler || "")); }
+ok("Prüf-Team: App begrenzt gekuerzt_*_m beim Senden auf 20000 (Prüfregel)", true, /gekuerzt_anfang_m: Math\.min\(20000, fertigS\.vonM\), gekuerzt_ende_m: Math\.min\(20000, fertigS\.bisM\)/.test(lies("strecken.js")));
 // 5) Ändern: Linie bleibt
 const vorher = (await q(`select punkte, laenge_m from public.fs_strecken where id=$1`, [s1.id]))[0];
 const u = (await als(FL, () => q(`update public.fs_strecken set name='Neu', punkte=$2::jsonb, laenge_m=1, gekuerzt_anfang_m=0 where id=$1 returning *`, [s1.id, JSON.stringify(gerade)])))[0];

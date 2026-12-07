@@ -11,6 +11,12 @@
 --    Fahrlehrer konnte einen neuen Schüler direkt als Umschreiber mit Vertragsdatum anlegen). Die App sendet diese Felder beim
 --    Anlegen nicht (index.html sZeile / Fahrschul-Verwaltung), für sie ändert sich nichts. Ändern bleibt wie bisher
 --    (auslands_fs/wohnsitz_de_seit darf der Fahrlehrer weiter unter „Behörde & Führerschein“ ändern).
+--    Vorab-Abfrage (live, nur lesen): welche der fünf Spalten sind NOT NULL und welchen Standard haben sie?
+--      select column_name, is_nullable, column_default from information_schema.columns
+--       where table_schema = 'public' and table_name = 'schueler'
+--         and column_name in ('ausbildungsart', 'klasse', 'vertrag_am', 'auslands_fs', 'wohnsitz_de_seit');
+--    NOT NULL ohne Standard → der Auslöser lässt den gesendeten Wert stehen (kein Fehler beim Anlegen). Die Prüf-Abfrage unten
+--    zeigt dieselbe Liste als ungeschuetzt_not_null (leer = alle fünf geschützt).
 -- Funktionstexte sonst unverändert (W15_04, K6, Rechte_02). Wiederholbar (create or replace).
 -- App ohne diese Migration: läuft unverändert (keine neuen Spalten oder Funktionen).
 -- Rückweg: supabase/rueckweg/20261212_w45c_03_rueckweg.sql
@@ -209,7 +215,7 @@ declare
   heute date := (now() at time zone 'Europe/Berlin')::date;
   theorie_ok boolean := false;
   letzte record;
-  f text; ausdr text; v jsonb; std jsonb := '{}'::jsonb;
+  f text; ausdr text; v jsonb; std jsonb := '{}'::jsonb; nn boolean;
 begin
   if darf then return new; end if;
   if tg_op = 'INSERT' then
@@ -219,13 +225,18 @@ begin
     if new.theorie_bestanden_am > heute then new.theorie_bestanden_am := null; end if;
     -- W45c: auch Ausbildungsart, Klasse, Vertragsdatum und Umschreiber-Angaben setzt beim Anlegen nur das Büro. Ein Fahrlehrer
     -- bekommt den Standardwert der Spalte (wie ohne Angabe). Spalten, die es nicht gibt, werden übersprungen.
+    -- Ist eine Spalte NOT NULL und ihr Standard leer (oder fehlt), bleibt der gesendete Wert: sonst könnte kein Fahrlehrer
+    -- mehr Schüler anlegen (die Zeile wäre ungültig). Dann schützt nur noch die Ändern-Sperre (siehe Vorab-Abfrage oben).
     foreach f in array array['ausbildungsart', 'klasse', 'vertrag_am', 'auslands_fs', 'wohnsitz_de_seit'] loop
       if to_jsonb(new) ? f then
-        select pg_get_expr(ad.adbin, ad.adrelid) into ausdr
+        ausdr := null; nn := false;
+        select pg_get_expr(ad.adbin, ad.adrelid), at.attnotnull into ausdr, nn
           from pg_attribute at left join pg_attrdef ad on ad.adrelid = at.attrelid and ad.adnum = at.attnum
          where at.attrelid = tg_relid and at.attname = f and not at.attisdropped;
         if ausdr is null then v := 'null'::jsonb; else execute 'select to_jsonb(' || ausdr || ')' into v; end if;
-        std := std || jsonb_build_object(f, v);
+        if not (coalesce(nn, false) and (v is null or v = 'null'::jsonb)) then
+          std := std || jsonb_build_object(f, v);
+        end if;
       end if;
     end loop;
     new := jsonb_populate_record(new, std);
@@ -279,4 +290,7 @@ commit;
 select
   position($$'ausbildung'->'umschreiber'$$ in pg_get_functiondef('public.erinnerungs_mail_vorbereiten(text, text)'::regprocedure)) = 0 as erinnerung_ohne_echo,
   position($$ausbildung->>'umschreiber'$$ in pg_get_functiondef('public.fs_schueler_ueberblick()'::regprocedure)) = 0 as ueberblick_ohne_echo,
-  position('wohnsitz_de_seit' in pg_get_functiondef('public.schueler_buero_felder_schutz'::regproc)) > 0 as anlegen_geschuetzt;
+  position('wohnsitz_de_seit' in pg_get_functiondef('public.schueler_buero_felder_schutz'::regproc)) > 0 as anlegen_geschuetzt,
+  (select coalesce(string_agg(column_name::text, ', ' order by column_name), '') from information_schema.columns
+    where table_schema = 'public' and table_name = 'schueler' and is_nullable = 'NO' and column_default is null
+      and column_name in ('ausbildungsart', 'klasse', 'vertrag_am', 'auslands_fs', 'wohnsitz_de_seit')) as ungeschuetzt_not_null;

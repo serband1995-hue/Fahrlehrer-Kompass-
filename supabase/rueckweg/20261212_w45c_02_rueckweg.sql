@@ -1,11 +1,13 @@
 -- Rückweg zu supabase/migrations/20261212_w45c_02_pruefungen.sql
 -- Teil A: Ändern-Regel wie W21 (jeder Schüler der Fahrschule), Auslöser pt_schueler_fest weg.
--- Teil B: schueler_weitergeben wie K6 (nur Kalender-Termine gehen mit).
+-- Teil B: schueler_weitergeben wie K6 (nur Kalender-Termine gehen mit), Auslöser trg_schueler_pruefungen_mit weg.
 -- Teil C: pruefungstag_schutz und pruefungstag_nachziehen wie W21.
 -- Daten bleiben, wie sie sind (umgestellte Prüfungen bleiben beim neuen Fahrlehrer).
 begin;
 
 drop trigger if exists trg_pt_a_schueler_fest on public.pruefungstermine;
+drop trigger if exists trg_schueler_pruefungen_mit on public.schueler;
+drop function if exists public.schueler_pruefungen_mitnehmen();
 drop function if exists public.pt_schueler_fest();
 drop policy if exists "Pruefungstermine Fahrlehrer eigene aendern" on public.pruefungstermine;
 create policy "Pruefungstermine Fahrlehrer eigene aendern" on public.pruefungstermine as permissive for update to authenticated

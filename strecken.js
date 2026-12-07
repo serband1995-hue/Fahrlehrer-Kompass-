@@ -613,7 +613,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       : SK.zumSpeichern(E.punkte, E.merk, { vonM: E.vonM, bisM: E.bisM });
     const zeile = { name: String(E.name || "").trim(), zwecke: E.zwecke.slice(), punkte: fertigS.punkte, markierungen: fertigS.markierungen, laenge_m: fertigS.laenge_m };
     // W45c: der Server kürzt nach, was hier fehlt (mindestens 150 m). Er muss wissen, wie viel schon gekürzt ist.
-    const gekuerzt = E.fest ? null : { gekuerzt_anfang_m: fertigS.vonM, gekuerzt_ende_m: fertigS.bisM };
+    const gekuerzt = E.fest ? null : { gekuerzt_anfang_m: Math.min(20000, fertigS.vonM), gekuerzt_ende_m: Math.min(20000, fertigS.bisM) }; // Prüfregel der Datenbank: 0–20000
     const f = SK.pruefen(zeile); if (f) { meldung(f); return; }
     const p = prof(), sb = supa();
     if (!p || !p.fahrschule_id || !sb) { meldung("Ohne Anmeldung oder Netz geht Speichern nicht. Die Aufnahme bleibt im Handy."); return; }
