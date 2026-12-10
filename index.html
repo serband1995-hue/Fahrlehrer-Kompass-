@@ -2902,20 +2902,17 @@ body.light #view[data-seite2] span[style*="color:var(--rot)"]{color:#9E2F22 !imp
 #view[data-seite2] .slot{background:transparent !important;border:0 !important;border-top:1px solid var(--s2-trenn) !important;border-radius:0 !important;padding:6px 0 0 !important;}
 #view[data-seite2] .slot-result{background:var(--k-akzent) !important;color:#fff !important;box-shadow:none !important;min-height:44px;border-radius:12px !important;}
 #view[data-seite2] .pruef-tabs{background:transparent !important;border:0 !important;padding:0 !important;}
-/* Prüfungen-Kopf (10.12.): Titel wie Kalender, kleine Zusatzknöpfe rechts, Ansichten als EINE ruhige Zeile (scrollt bei Bedarf waagerecht wie die Kalender-Filter) */
-#view[data-seite2] .pk-kopf{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px;margin-bottom:12px;}
-#view[data-seite2] .pk-kopf .sec-h{font-size:26px !important;margin:0;}
-#view[data-seite2] .pk-akt{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;}
-#view[data-seite2] .pk-akt .mini-btn,#view[data-seite2] .pk-hinweis .mini-btn{padding:0 12px;font-size:13px;}
+/* Prüfungen (10.12., 🗣 Serband „nicht so kompliziert“): über der Liste nur EINE Filterzeile (scrollt bei Bedarf waagerecht wie die Kalender-Filter) */
 #view[data-seite2] .pruef-tabs{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--pad,16px)) 18px;padding:0 var(--pad,16px) !important;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);}
 #view[data-seite2] .pruef-tabs::-webkit-scrollbar{display:none;}
 #view[data-seite2] .pruef-tabs::after{content:"";flex:0 0 calc(var(--pad,16px) - 6px);} /* Platz am Ende, damit der letzte Reiter nicht im Rand-Verlauf liegt */
 #view[data-seite2] .pruef-tabs .pt-tab{flex:0 0 auto;padding:0 12px;font-size:13px;gap:6px;}
+#view[data-seite2] .pt-trenn{flex:0 0 1px;align-self:center;height:22px;background:var(--s2-rand);margin:0 2px;}
 #view[data-seite2] .pt-cnt{font-size:11px;font-weight:800;min-width:20px;padding:2px 6px;border-radius:999px;background:var(--s2-trenn) !important;color:var(--s2-text2) !important;font-variant-numeric:tabular-nums;text-align:center;}
 #view[data-seite2] .pt-tab.on .pt-cnt{background:rgba(255,255,255,.18) !important;color:inherit !important;}
 #view[data-seite2] .pk-hinweis{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
 #view[data-seite2] .pk-hinweis .muted-p{flex:1 1 auto;min-width:0;margin:0;font-size:13px;}
-#view[data-seite2] .pk-hinweis .mini-btn{flex:0 0 auto;}
+#view[data-seite2] .pk-hinweis .mini-btn{flex:0 0 auto;padding:0 12px;font-size:13px;}
 #view[data-seite2] .pf-card{box-shadow:none !important;}
 /* Kalender: Titel wie die anderen Seiten, Filter in einer Reihe, Plus-Knopf rund (verdeckt weniger) */
 #view[data-seite2] .view-inner .cal-viewbtn,#view[data-seite2] .view-inner .cal-viewbtn *:not(svg):not(svg *){font-family:var(--k-font-titel) !important;}
@@ -3161,6 +3158,25 @@ body:not(.light) .fc-ok .fcheck-mark{color:#8fd6a9;}
 body:not(.light){--clay-text:#e8a283;}
 /* Fahrmodus (immer dunkel): heller Fokus-Ring */
 .fahrmodus :focus-visible,.fahrmodus button:focus-visible,.h2-jetzt :focus-visible,body:has(#view .fahrmodus) .topbar :focus-visible{outline-color:#8fcaa4;} /* Fokus auf dunklen Flächen ≥3:1 (Fable R2) */
+
+/* 10.12. (🗣 Serband): Seitenname nur noch als kleines, dezent grünes Etikett oben links – auf allen Seiten gleich, kein großer Titel. */
+:root{--seiten-etikett:#2F6B47;}
+body:not(.light){--seiten-etikett:#8cc9a2;}
+#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]),#view .heute2 .h2-titel:not(.sf-titel),#view .schueler2 .sl-titel,#view[data-seite2] .view-inner.str2 .sl-titel,#view .view-inner.str2 .sl-titel,#view .fp-app .fp-titel{
+  font-family:var(--k-font-text) !important;font-size:13px !important;font-weight:700 !important;letter-spacing:.01em !important;line-height:1.3 !important;
+  color:var(--seiten-etikett) !important;font-style:normal !important;white-space:normal;}
+#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]) *{font-family:inherit !important;color:inherit !important;font-style:normal !important;}
+#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]){margin:0 0 10px !important;}
+#view[data-seite2] .view-inner .row-between>.sec-h:not([style*="font-size"]),#view[data-seite2] .view-inner .pk-kopf>.sec-h{margin:0 !important;}
+#view .fp-app .fp-titel{margin:0 0 4px !important;}
+/* Heute: „Heute“ klein grün, das Datum klein grau daneben */
+#view .heute2 .h2-kopf>div:first-child{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;flex-wrap:wrap;gap:2px 8px;}
+#view .heute2 .h2-kopf .h2-datum{font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;}
+#view .heute2 .h2-titel:not(.sf-titel){margin:0 !important;}
+/* Schüler: Sortierung als EINE Zeile (wie die Prüfungen-Filter), wischbar */
+.schueler2 .sl-sorten{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;margin:0 calc(-1 * var(--pad,16px)) 12px;padding:0 var(--pad,16px) 2px;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);}
+.schueler2 .sl-sorten::after{content:"";flex:0 0 calc(var(--pad,16px) - 6px);}
+.schueler2 .sl-sorten .sl-sort{flex:0 0 auto;width:auto;padding:0 12px;font-size:13px;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -10057,7 +10073,8 @@ function routeHome(){
     <div style="position:fixed;right:6px;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;align-items:center;background:var(--surface);border-radius:12px;padding:4px 3px;box-shadow:var(--elev-2);${(sortiertAlpha&&!gruppiertNachFahrlehrer&&list.length)?'':'display:none;'}" id="alphaNav">${letterNav}</div>`;
   animateRings();
   document.querySelectorAll(".s-card").forEach(c=>c.addEventListener("click",()=>routeDetail(c.dataset.id)));
-  document.querySelectorAll("[data-sort]").forEach(b=>b.addEventListener("click",()=>{ _homeSortMode[_fsAgg?"gesamt":"eigen"]=b.dataset.sort; _slSortMerken(b.dataset.sort); routeHome(); }));
+  document.querySelectorAll("[data-sort]").forEach(b=>b.addEventListener("click",()=>{ const x=b.parentNode.scrollLeft; _homeSortMode[_fsAgg?"gesamt":"eigen"]=b.dataset.sort; _slSortMerken(b.dataset.sort); routeHome(); const l=document.querySelector("#view .sl-sorten"); if(l)l.scrollLeft=x; _ptReiterZeigen("#view .sl-sorten"); }));
+  _ptReiterZeigen("#view .sl-sorten");
   const _hfb=$("#homeFilterBtn"); if(_hfb)_hfb.addEventListener("click",openHomeFilterSheet);
   document.querySelectorAll(".alpha-nav-btn").forEach(b=>b.addEventListener("click",()=>{
     const el=document.getElementById("alpha-"+b.dataset.letter);
@@ -17009,9 +17026,25 @@ function renderExam(s){
 
 /* ---------- Prüfungen-Hub ---------- */
 /* Reiterleiste scrollt bei schmalem Bildschirm waagerecht: der aktive Reiter bleibt ganz sichtbar (nur die Leiste bewegt sich, nicht die Seite). */
-function _ptReiterZeigen(){ try{ const l=document.querySelector("#view .pruef-tabs"), a=l&&l.querySelector(".pt-tab.on"); if(!a||l.scrollWidth<=l.clientWidth+1)return;
+function _ptReiterZeigen(sel){ try{ const l=document.querySelector(sel||"#view .pruef-tabs"), a=l&&l.querySelector(".pt-tab.on"); if(!a||l.scrollWidth<=l.clientWidth+1)return;
   const lr=l.getBoundingClientRect(), ar=a.getBoundingClientRect();
   const r=24; if(ar.left<lr.left+r)l.scrollLeft-=lr.left+r-ar.left; else if(ar.right>lr.right-r)l.scrollLeft+=ar.right-(lr.right-r); }catch(e){} }
+/* 10.12. (🗣 Serband): EINE Filterzeile für alles. „Diese Woche“ und „Prüfer“ stehen mit in der Zeile (öffnen ihre Ansicht wie vorher,
+   gleiche IDs). Der Seitenname steht nur klein darüber. */
+function _pruefKopfHTML(akt,nW,nT,nP){
+  const t=(k,l,n,id)=>`<button class="pt-tab${akt===k?' on':''}"${id?` id="${id}"`:` data-pt="${k}"`} role="tab" aria-selected="${akt===k}">${l}${n!=null?` <span class="pt-cnt">${n}</span>`:''}</button>`;
+  return `<div class="sec-h">Prüfungen</div>
+    <div class="pruef-tabs" role="tablist" aria-label="Ansicht">${t('termine','Termine')}${t('wait','Wartet auf Theorie',nW)}${t('theorie','Theorie ✓',nT)}${t('praxis','Bereit',nP)}<span class="pt-trenn" aria-hidden="true"></span>${t('woche','Diese Woche',null,'openPruefWoche')}${t('pruefer','Prüfer',null,'openPruefer')}</div>`;
+}
+function _pruefKopfZahlen(){ return [theorieAusstehend().length,theorieBestanden().length,bereitFuerPraxis().length]; }
+function _pruefKopfBinden(){
+  const l=document.querySelector("#view .pruef-tabs"); if(!l)return;
+  const nach=(f)=>{ const x=l.scrollLeft; f(); const l2=document.querySelector("#view .pruef-tabs"); if(l2)l2.scrollLeft=x; _ptReiterZeigen(); };
+  l.querySelectorAll(".pt-tab[data-pt]").forEach(b=>b.addEventListener("click",()=>nach(()=>{ _pruefTab=b.dataset.pt; routePruefungen(); })));
+  const w=l.querySelector("#openPruefWoche"); if(w)w.addEventListener("click",()=>nach(()=>routePruefungenWoche()));
+  const pr=l.querySelector("#openPruefer"); if(pr)pr.addEventListener("click",()=>nach(()=>routePrueferListe()));
+  _ptReiterZeigen(); setTimeout(()=>_ptReiterZeigen(),0); // die Zeilen-Regeln greifen erst, wenn die Seite als „seite2“ markiert ist
+}
 function routePruefungen(){
   ensureDB();
   $("#tbTitle").textContent="Prüfungen"; setFab((window._pruefTab||"termine")!=="wait"&&_pruefNeuArt()?"pruefung":false); view.scrollTop=0; // W34: grüner Plus-Knopf wie auf Schüler/Kalender; nicht bei „Wartet auf Theorie“ (dort „+ Schüler“)
@@ -17021,14 +17054,7 @@ function routePruefungen(){
   if(!window._pruefTab)_pruefTab="termine";
   const theorieList=theorieBestanden(); const praxisList=bereitFuerPraxis(); const waitList=theorieAusstehend();
   let html=`<div class="view-inner view-read fade-up">
-    <div class="pk-kopf"><div class="sec-h">Prüf<span class="o">ungen</span></div>
-      <div class="pk-akt"><button class="mini-btn ghost" id="openPruefWoche">Diese Woche</button><button class="mini-btn ghost" id="openPruefer">Prüfer</button></div></div>
-    <div class="pruef-tabs" role="tablist" aria-label="Ansicht">
-      <button class="pt-tab${_pruefTab==='termine'?' on':''}" data-pt="termine" role="tab" aria-selected="${_pruefTab==='termine'}">Termine</button>
-      <button class="pt-tab${_pruefTab==='wait'?' on':''}" data-pt="wait" role="tab" aria-selected="${_pruefTab==='wait'}">Wartet auf Theorie <span class="pt-cnt">${waitList.length}</span></button>
-      <button class="pt-tab${_pruefTab==='theorie'?' on':''}" data-pt="theorie" role="tab" aria-selected="${_pruefTab==='theorie'}">Theorie ✓ <span class="pt-cnt">${theorieList.length}</span></button>
-      <button class="pt-tab${_pruefTab==='praxis'?' on':''}" data-pt="praxis" role="tab" aria-selected="${_pruefTab==='praxis'}">Bereit <span class="pt-cnt">${praxisList.length}</span></button>
-    </div>`;
+    ${_pruefKopfHTML(_pruefTab,waitList.length,theorieList.length,praxisList.length)}`;
   if(_pruefTab==="termine"){
     if(ptNeu)html+=_ptTageHTML();
     if(nurNeu)html+=`<p class="muted-p" id="ptNurNeu" style="font-size:13px;margin:0 0 12px;">Prüfungen brauchen Internet. Sobald die Verbindung wieder da ist, erscheinen die Prüfungstage.</p>`;
@@ -17086,12 +17112,10 @@ function routePruefungen(){
     });
   }
   html+=`</div>`; view.innerHTML=html;
-  document.querySelectorAll(".pt-tab").forEach(t=>t.addEventListener("click",()=>{ const x=t.parentNode.scrollLeft; _pruefTab=t.dataset.pt; routePruefungen(); const l=document.querySelector("#view .pruef-tabs"); if(l)l.scrollLeft=x; _ptReiterZeigen(); }));
-  _ptReiterZeigen();
+  _pruefKopfBinden();
   if(ptNeu)_ptBinden();
   const _atw=$("#addTheorieWait"); if(_atw)_atw.addEventListener("click",openTheorieWaitHinzufuegen);
-  $("#openPruefWoche").addEventListener("click",routePruefungenWoche);
-  $("#openPruefer").addEventListener("click",routePrueferListe);
+
   document.querySelectorAll("[data-theo-ok]").forEach(b=>b.addEventListener("click",()=>{
     // Doppeltipp: Die Liste rückt nach, der zweite Tipp träfe sonst den nächsten Schüler
     if(Date.now()<(window._theoOkSperre||0))return; window._theoOkSperre=Date.now()+800;
@@ -17125,7 +17149,7 @@ function routePruefungenWoche(){
   const gesamt=Object.values(byTag).reduce((n,l)=>n+l.length,0);
   let html=`<div class="view-inner view-read fade-up">
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Prüfungen</button></div>
-    <div class="row-between" style="margin-bottom:14px;"><div class="sec-h">Diese <span class="o">Woche</span></div><div class="count-pill">${gesamt}</div></div>`;
+    ${_pruefKopfHTML("woche",..._pruefKopfZahlen())}`;
   if(!gesamt){
     html+=`<p class="muted-p" style="text-align:center;padding:20px;">Diese Woche sind keine Prüfungen eingetragen.</p>`;
   } else {
@@ -17140,6 +17164,7 @@ function routePruefungenWoche(){
   }
   html+=`</div>`; view.innerHTML=html;
   $("#backBtn").addEventListener("click",routePruefungen);
+  _pruefKopfBinden();
   document.querySelectorAll(".slot[data-id]").forEach(el=>el.addEventListener("click",()=>routeDetail(el.dataset.id)));
 }
 
@@ -18905,9 +18930,8 @@ function routePrueferListe(){
   const arr=[...names].filter(Boolean).sort((a,b)=>a.localeCompare(b,'de'));
   let html=`<div class="view-inner view-read fade-up">
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Prüfungen</button></div>
-    <div class="row-between" style="margin-bottom:6px;"><div class="sec-h">Prü<span class="o">fer</span></div>
-      <button class="mini-btn" id="addPruefer">+ Prüfer</button></div>
-    <p class="muted-p" style="font-size:12.5px;margin-bottom:16px;">Tippe auf <b style="color:var(--txt)">!</b> für die Kurz-Info, oder auf den Namen für die ganze Akte.</p>`;
+    ${_pruefKopfHTML("pruefer",..._pruefKopfZahlen())}
+    <div class="pk-hinweis"><p class="muted-p">Tippe auf <b style="color:var(--txt)">!</b> für die Kurz-Info, oder auf den Namen für die ganze Akte.</p><button class="mini-btn" id="addPruefer">+ Prüfer</button></div>`;
   if(!arr.length){ html+=`<p class="muted-p">Noch kein Prüfer angelegt.</p>`; }
   else arr.forEach(nm=>{
     const pd=DB.prueferData[nm]||{tags:[],routen:[],notiz:""};
@@ -18931,6 +18955,7 @@ function routePrueferListe(){
   });
   html+=`</div>`; view.innerHTML=html;
   $("#backBtn").addEventListener("click",routePruefungen);
+  _pruefKopfBinden();
   $("#addPruefer").addEventListener("click",()=>{ const name=(prompt("Name des Prüfers")||"").trim(); if(!name)return; if(!DB.pruefer.includes(name)){DB.pruefer.push(name);DB.pruefer.sort((a,b)=>a.localeCompare(b,'de'));} ensurePruefer(name); save(); _pfTab="schueler"; routePrueferAkte(name); });
   document.querySelectorAll(".pf-bang").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation(); const nm=b.dataset.bang; const q=document.querySelector(`.pf-quick[data-quick="${CSS.escape(nm)}"]`); const open=!q.hidden; document.querySelectorAll(".pf-quick").forEach(x=>x.hidden=true); document.querySelectorAll(".pf-bang").forEach(x=>x.classList.remove("on")); if(!open){ q.hidden=false; b.classList.add("on"); } }));
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation(); _pfTab="schueler"; routePrueferAkte(b.dataset.open); }));
