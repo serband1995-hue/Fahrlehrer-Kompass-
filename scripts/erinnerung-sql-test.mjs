@@ -126,7 +126,8 @@ await schueler([{ id: "e1", theorie_abgeschlossen_am: KR.addMonthsISO(tag(20), -
 await einstellung("fristen.theorie", { monate: 6 });
 await einstellung("fristen.antrag", { monate: 18, bald_tage: 90 });
 await einstellung("fristen.behoerde", { bald_tage: 50, vorwarn_tage: 5 });
-gleich("Einstellung Theorie 6 Monate", { vorlage_art: "erinnerung_theorie", frist_am: tag(20), tage: 20 }, kurz(await vorbereiten("e1", "theorie")));
+// Monatsende (z. B. heute+20 = 31.12.): „−6 Monate, dann +6 Monate“ ergibt nicht wieder denselben Tag → Frist aus der Eingabe rechnen (wie W45 oben)
+gleich("Einstellung Theorie 6 Monate", (() => { const f = KR.addMonthsISO(KR.addMonthsISO(tag(20), -6), 6); let n = 0; while (tag(n) < f) n++; return { vorlage_art: "erinnerung_theorie", frist_am: f, tage: n }; })(), kurz(await vorbereiten("e1", "theorie")));
 gleich("Einstellung Antrag 18 Monate, Warnung 90", { vorlage_art: "erinnerung_antrag", frist_am: tag(80), tage: 80 }, kurz(await vorbereiten("e2", "antrag")));
 gleich("Behörde: Vorwarnung kürzer als Warnung → Warnung 50", { vorlage_art: "erinnerung_behoerde", frist_am: tag(50), tage: 50 }, kurz(await vorbereiten("e3", "behoerde")));
 for (const k of ["fristen.theorie", "fristen.antrag", "fristen.behoerde"]) await einstellung(k, undefined);
