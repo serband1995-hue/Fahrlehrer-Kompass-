@@ -690,14 +690,14 @@
     let basis = null, name = "", dazu = 0;
     for (const x of k) {
       if (x.art === "paket") { basis = Math.max(0, fcGanz(x.anzahl)); name = String(x.name || ""); }
-      else if (x.art === "ohne") { basis = null; name = ""; dazu = 0; } // „kein Paket“: Topf endet, Verlauf bleibt
+      else if (x.art === "ohne") { basis = null; name = ""; } // „kein Paket“: Zeile verschwindet; Nachkäufe/Korrekturen bleiben wie bei einem Paketwechsel
       else if (x.art === "nachkauf" || x.art === "korrektur") dazu += fcGanz(x.anzahl);
     }
     // Büro-Paket ohne Übungsstunden/Sonderfahrten (z. B. nur Theorie) ist kein Fahrcheck-Paket: keine rote „0“ (Prüfer Büro 10.12.)
     const hatPaket = basis != null || (basisOhnePaket != null && isFinite(basisOhnePaket) && basisOhnePaket > 0);
     if (basis == null) basis = hatPaket ? Math.max(0, fcGanz(basisOhnePaket)) : 0;
     const v = fcVerbrauchAusPlan(plan), gesamt = basis + dazu, uebrig = gesamt - v.verbraucht;
-    return { hatPaket: hatPaket || dazu !== 0, name, basis, dazu, gesamt, verbraucht: v.verbraucht, fahrstunden: v.fahrstunden, sonder: v.sonder,
+    return { hatPaket, name, basis, dazu, gesamt, verbraucht: v.verbraucht, fahrstunden: v.fahrstunden, sonder: v.sonder,
       uebrig, wenig: uebrig > 0 && gesamt > 0 && uebrig <= Math.ceil(gesamt * 0.2), leer: uebrig <= 0 };
   }
 

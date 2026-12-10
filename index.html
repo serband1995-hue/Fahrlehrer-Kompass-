@@ -12006,7 +12006,10 @@ function refreshPlanRing(s){
    Kalender = anderes Datum, FC = Fahrchecks abgegeben, Antippen = entfernen (mit Rückgängig). Daraus rechnet KR.fcTopf die
    „Übrigen Fahrchecks“ in der Akte. Schlüssel bleiben Zahlen (alte Geräte zeigen 1–30 weiter an). */
 function _stdSchluessel(pl){ return Object.keys((pl&&pl.stunden)||{}).filter(k=>/^\d+$/.test(k)&&pl.stunden[k]&&pl.stunden[k].iso).map(Number).sort((a,b)=>a-b); }
-function _stdNeuerSchluessel(pl){ let m=0; [pl.stunden||{},pl.fahrcheck||{}].forEach(o=>Object.keys(o).forEach(k=>{ if(/^\d+$/.test(k)&&o[k])m=Math.max(m,Number(k)); })); return m+1; }
+// Neuer Schlüssel: eine Zahl aus der Uhrzeit (ms). Zwei Geräte, die vor dem Abgleich je ein Plus tippen, bekommen so verschiedene
+// Schlüssel und der Abgleich behält beide (mit max+1 hätten beide dieselbe Zahl, eine Stunde ginge verloren; Fehlersucher Daten 10.12.).
+// Angezeigt und gedruckt wird nach Reihenfolge, nicht nach Schlüssel. Alte Geräte zeigen nur 1–30, löschen aber nichts.
+function _stdNeuerSchluessel(pl){ let m=0; [pl.stunden||{},pl.fahrcheck||{}].forEach(o=>Object.keys(o).forEach(k=>{ if(/^\d+$/.test(k)&&o[k])m=Math.max(m,Number(k)); })); return Math.max(m+1,Date.now()); }
 function stdCellHTML(n,o,fc,nr){
   const m45=!!o&&Number(o.min)===45;
   return `<div class="std${o?' filled':''}${m45?' m45':''}" data-std="${n}">

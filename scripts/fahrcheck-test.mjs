@@ -78,9 +78,9 @@ gleich("Akte-Paket geht vor", KR.fcTopf(paket(30), leer(), 22).gesamt, 30);
 { const p = leer(); for (let i = 1; i <= 10; i++) p.stunden[i] = tag("2026-12-01"); gleich("wenig bei 2 von 22", KR.fcTopf(paket(22), p).wenig, true);
   delete p.stunden[10]; gleich("wenig bei 4 von 22 (20 %)", KR.fcTopf(paket(22), p).wenig, true);
   delete p.stunden[9]; gleich("nicht wenig bei 6 von 22", KR.fcTopf(paket(22), p).wenig, false); }
-// „Kein Paket“ beendet den Topf, ein neues Paket startet ohne alte Nachkäufe
+// „Kein Paket“ blendet aus; ein neues Paket behält Nachkäufe/Korrekturen (wie ein Paketwechsel)
 { const k = paket(22); k.push({ art: "nachkauf", anzahl: 5, am: "2026-12-11" }); k.push({ art: "ohne", am: "2026-12-12" }); gleich("ohne Paket danach", KR.fcTopf(k, leer()).hatPaket, false);
-  k.push({ art: "paket", anzahl: 10, name: "Neu", am: "2026-12-13" }); gleich("neues Paket nach ohne", KR.fcTopf(k, leer()).gesamt, 10); }
+  k.push({ art: "paket", anzahl: 10, name: "Neu", am: "2026-12-13" }); gleich("neues Paket nach ohne behält Nachkauf", KR.fcTopf(k, leer()).gesamt, 15); }
 // Kaputte Daten werfen nicht
 gleich("kaputt", KR.fcTopf([null, 5, { art: "korrektur", anzahl: "x" }], { stunden: { 1: null, 2: {} }, sonder: { x: "y" } }).uebrig, 0);
 
