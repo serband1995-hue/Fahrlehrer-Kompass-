@@ -10,7 +10,7 @@ const pruefe = (id, text, bed, info = "") => { if (bed) { ok++; console.log(`ok 
 
 const FL = "fl-1", KAL = "KalA";
 const HEUTE = "2026-12-10";
-const JETZT = new Date("2026-12-10T13:00:00Z"); // nach HEILEN_AB
+const JETZT = new Date("2026-12-11T13:00:00Z"); // nach HEILEN_AB
 
 // ---------- ICS bauen
 const buchung = (uid, start, ende, extra = {}) => ({ uid, start, ende, summary: extra.summary || "Testschueler Eins",
@@ -186,7 +186,7 @@ function neueWelt() {
 }
 { // T17 Kontrolle: frisch angelegt und noch nicht uebernommen zaehlt nicht als Fehler, nach 60 Min schon
   const soll = [{ key: "a@google.com", satz: { datum: "2026-12-15", von: "10:00", bis: "11:30" } }];
-  const pb = [{ id: "1", lc_termin_id: "a@google.com", status: "bestaetigt", merged: false, datum: "2026-12-15", von: "10:00", created_at: "2026-12-10T12:50:00Z" }];
+  const pb = [{ id: "1", lc_termin_id: "a@google.com", status: "bestaetigt", merged: false, datum: "2026-12-15", von: "10:00", created_at: new Date(JETZT.getTime() - 10 * 60000).toISOString() }];
   const k1 = kontrolle(soll, pb, new Map(), HEUTE, JETZT.getTime());
   const k2 = kontrolle(soll, pb, new Map(), HEUTE, JETZT.getTime() + 2 * 3600000);
   pruefe("T17", "Wartezeit fuer die App: 10 Min ok, 2 Std = Abweichung", k1.abweichungen === 0 && k1.zahlen.wartet === 1 && k2.abweichungen === 1);

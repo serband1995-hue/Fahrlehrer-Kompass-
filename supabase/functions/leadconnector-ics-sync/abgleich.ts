@@ -22,7 +22,7 @@ export const MAX_STORNOS_PRO_LAUF = 10;   // ab hier zusaetzlich die Haelfte-Reg
 export const MAX_HEILEN_PRO_LAUF = 10;    // wieder aufgetauchte Termine je Lauf
 // Geheilt werden nur Absagen ab diesem Zeitpunkt. Aeltere Faelle (Altbestand) werden nur gemeldet - die
 // entscheidet Serband (Richter W47). Beim Einspielen auf den Einspiel-Zeitpunkt setzen.
-export const HEILEN_AB = "2026-12-10T12:00:00Z";
+export const HEILEN_AB = "2026-12-10T18:05:00Z";
 export const GEDAECHTNIS_TAGE = 160;      // so lange merkt sich der Abgleich jede Heilung (Fenster 150 Tage + Puffer)
 export const NICHT_UEBERNOMMEN_NACH_MIN = 60; // so lange darf eine Buchung auf die App warten, bevor sie zaehlt
 export const BUCHUNGSLINK = /\/widget\/(?:booking|cancel-booking)\/([A-Za-z0-9]+)/;
