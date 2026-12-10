@@ -489,7 +489,8 @@ const BEDIEN = {
   "warteliste": { knoepfe: 6, daten: ["data-examplan-id", "data-id", "data-remove-id"], ids: [] },
   "arbeitszeit": { knoepfe: 6, daten: ["data-pdel"], ids: ["azAddPause", "azAxisBis", "azAxisVon", "azNachBis", "azNachVon", "azNachtAn", "azNachtBis", "azNachtTimes", "azNachtVon", "azPausen", "azSaAn", "azSaBis", "azSaTimes", "azSaVon", "azSave", "azThSaBis", "azThSaVon", "azThWBis", "azThWVon", "azVorBis", "azVorVon", "backBtn"] },
   "detail": { knoepfe: 23, daten: ["data-akte", "data-form", "data-go"], ids: ["akadOn", "akademieFortschrittSlot", "backBtn", "dashEmpfehlungen", "dashFormPills", "dashTheoToggle", "dashUmschreiberToggle", "delBtn", "editBtn", "pruefReifBtn", "sehhilfeBtn", "shareStandBtn", "simOn", "theoEdit", "theoFill", "theoPct", "waKontaktBtn"] },
-  "plan": { knoepfe: 323, daten: ["data-akte", "data-done", "data-faid", "data-info", "data-lz", "data-lzalle", "data-note", "data-sn", "data-std", "data-v"], ids: ["backBtn", "c_autobahn", "c_nacht", "c_ueberland", "pdfPlanBtn", "planActions", "planPrognose", "planRing", "readyForce", "readyLk", "stdGrid", "stufenWrap"] },
+  // Werkstatt 10.12.2026 (🗣 Serband): Fahrstunden-Fläche hat statt 30 leerer Kästchen (je Kalender + FC, data-std) nur ein Plus; gewollt weniger Knöpfe.
+  "plan": { knoepfe: 273, daten: ["data-akte", "data-done", "data-faid", "data-info", "data-lz", "data-lzalle", "data-note", "data-sn", "data-v"], ids: ["backBtn", "c_autobahn", "c_nacht", "c_ueberland", "pdfPlanBtn", "planActions", "planPrognose", "planRing", "readyForce", "readyLk", "stdGrid", "stufenWrap"] },
   "notes": { knoepfe: 8, daten: ["data-akte"], ids: ["backBtn", "noteArea", "saveNote"] },
   "historie": { knoepfe: 3, daten: [], ids: ["backBtn", "histAddBtn", "histInput"] },
   "exam": { knoepfe: 4, daten: [], ids: ["backBtn", "pickFail", "pickPass", "pickPlan"] },

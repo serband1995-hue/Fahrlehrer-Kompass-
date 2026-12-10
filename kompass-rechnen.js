@@ -653,6 +653,54 @@
     const zaehle = (a) => (Array.isArray(a) ? a.filter((o) => !!(o && o.iso) && (!heute || String(o.iso).slice(0, 10) <= heute)).length : 0);
     return { ueberland: zaehle(sd.ueberland), autobahn: zaehle(sd.autobahn), nacht: zaehle(sd.nacht) };
   }
+  /* ----- Fahrcheck-Topf (Werkstatt 10.12.2026, 🗣 Serband) -----
+     „Übrige Fahrchecks“ in der Schülerakte. Quelle sind die Kästchen im Ausbildungsplan der App (nicht der Kalender, kein Büro-Haken):
+     🗣 10.12.: „Ich drücke auf das Plus, dann wird der Slot mit Datum erstellt … neben dem Kalender ein 45-min-Symbol. Dort gedrückt
+     wird anstatt 2 Fahrchecks 1 Fahrcheck abgezogen.“ Darum: Fahrstunden-Kästchen = 2 (90 Min.), mit 45-Zeichen (min 45) = 1,
+     jedes ausgefüllte Sonderfahrt-Kästchen = 1 (🗣 24.11.: „1 Sonderfahrt ist 1 Fahrcheck und das ist 45 min“). Ein Topf.
+     Weil gerechnet und nicht gebucht wird, kann nichts doppelt abgezogen werden: Ändern und Löschen eines Kästchens gleichen von selbst aus.
+     konto (Schülerakte, Feld fcKonto) = [{art:"paket"|"nachkauf"|"korrektur"|"ohne", anzahl, name?, grund?, am, von?}] in zeitlicher Reihenfolge.
+     Gesamt = letztes „paket“ (Wechsel ersetzt, Verlauf bleibt) + alle „nachkauf“ + alle „korrektur“ (±).
+     wenig = höchstens 20 % übrig (🗣 Serband macht ab 80–90 % verbraucht Pause und kauft nach).
+     basisOhnePaket: Fahrchecks eines im Büro verkauften Pakets, falls in der Akte keins gewählt ist. */
+  function fcStundeZahl(o) { return o && o.iso ? (Number(o.min) === 45 ? 1 : 2) : 0; }
+  function fcVerbrauchAusPlan(plan) {
+    const p = plan || {}, r = { fahrstunden: 0, sonder: 0, verbraucht: 0 };
+    for (const o of Object.values(p.stunden || {})) r.fahrstunden += fcStundeZahl(o);
+    for (const arr of Object.values(p.sonder || {})) for (const o of (Array.isArray(arr) ? arr : [])) if (o && o.iso) r.sonder += 1;
+    r.verbraucht = r.fahrstunden + r.sonder;
+    return r;
+  }
+  // Fahrchecks in einem Paket aus dem Baukasten: Übungsstunden + Sonderfahrten (Testfahrt, Prüfungen, Grundbetrag zählen nicht)
+  function fcPaketGroesse(posten) {
+    let n = 0;
+    for (const x of posten || []) if (x && (x.art === "fahrstunde" || x.art === "sonderfahrt")) n += Math.max(0, Math.floor(Number(x.anzahl) || 0));
+    return n;
+  }
+  // fcKonto ist ein Objekt {id: Eintrag} (zwei Geräte ergänzen dann beide, der Abgleich führt Feld für Feld zusammen);
+  // alte Form als Liste geht auch. Reihenfolge nach „am“, bei Gleichstand nach id.
+  function fcKontoListe(konto) {
+    const roh = Array.isArray(konto) ? konto.map((x, i) => [String(i).padStart(6, "0"), x]) : (konto && typeof konto === "object" ? Object.entries(konto) : []);
+    return roh.filter(([, x]) => x && typeof x === "object" && !Array.isArray(x))
+      .sort((a, b) => String(a[1].am || "").localeCompare(String(b[1].am || "")) || a[0].localeCompare(b[0])).map(([, x]) => x);
+  }
+  function fcGanz(n) { const z = Math.round(Number(n)); return isFinite(z) ? z : 0; }
+  function fcTopf(konto, plan, basisOhnePaket) {
+    const k = fcKontoListe(konto);
+    let basis = null, name = "", dazu = 0;
+    for (const x of k) {
+      if (x.art === "paket") { basis = Math.max(0, fcGanz(x.anzahl)); name = String(x.name || ""); }
+      else if (x.art === "ohne") { basis = null; name = ""; } // „kein Paket“: Zeile verschwindet; Nachkäufe/Korrekturen bleiben wie bei einem Paketwechsel
+      else if (x.art === "nachkauf" || x.art === "korrektur") dazu += fcGanz(x.anzahl);
+    }
+    // Büro-Paket ohne Übungsstunden/Sonderfahrten (z. B. nur Theorie) ist kein Fahrcheck-Paket: keine rote „0“ (Prüfer Büro 10.12.)
+    const hatPaket = basis != null || (basisOhnePaket != null && isFinite(basisOhnePaket) && basisOhnePaket > 0);
+    if (basis == null) basis = hatPaket ? Math.max(0, fcGanz(basisOhnePaket)) : 0;
+    const v = fcVerbrauchAusPlan(plan), gesamt = basis + dazu, uebrig = gesamt - v.verbraucht;
+    return { hatPaket, name, basis, dazu, gesamt, verbraucht: v.verbraucht, fahrstunden: v.fahrstunden, sonder: v.sonder,
+      uebrig, wenig: uebrig > 0 && gesamt > 0 && uebrig <= Math.ceil(gesamt * 0.2), leer: uebrig <= 0 };
+  }
+
   /* W26 (27.11.2026): Kundennummer und Anschrift – gleiche Anzeige in App, Büro und Quittung.
      Die Nummer vergibt NUR der Server (Spalte schueler.kundennummer, je Fahrschule fortlaufend). Hier nur die Schreibweise. */
   function kundennummerText(n) {
@@ -755,7 +803,7 @@
     abschliessen();
     return res;
   }
-  const api = { NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
+  const api = { fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
     kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };

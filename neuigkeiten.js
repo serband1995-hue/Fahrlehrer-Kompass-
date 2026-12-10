@@ -4,6 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.10.1", datum: "2026-12-10", kurz: "Neu: übrige Fahrchecks direkt in der Schülerakte.",
+    punkte: ["Unter dem Namen steht klein das Paket und wie viele Fahrchecks noch übrig sind. Antippen zeigt Verlauf, weiteres Paket und Korrektur.",
+             "Im Ausbildungsplan unter „Fahrstunden“ gibt es jetzt ein Plus. Plus trägt eine Fahrstunde mit heutigem Datum ein (2 Fahrchecks).",
+             "Neben dem Kalender steht „45“: damit zählt die Stunde nur 45 Minuten (1 Fahrcheck). Jede Sonderfahrt zählt 1.",
+             "Das Paket wählst du beim Anlegen oder unter „Schüler bearbeiten“.",
+             "Die Klasse steht in der Akte jetzt als „Klasse B“ mit einem kleinen Ändern-Knopf.",
+             "Das Büro sieht dieselbe Zahl in der Schülerakte."] },
   { version: "2026.12.07.3", datum: "2026-12-07", kurz: "Strecken schützen jetzt die Abholadresse.",
     punkte: ["Gespeicherte Strecken beginnen und enden immer mindestens 150 m vom Abholort entfernt.",
              "Bei Notizen an Strecken steht ein Hinweis: bitte keine Namen oder Adressen.",

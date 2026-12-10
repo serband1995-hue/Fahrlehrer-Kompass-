@@ -733,6 +733,45 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--txt);}
 .std.pop{animation:stdPop .3s var(--pop);}
 @keyframes stdPop{0%{transform:scale(.9);}100%{transform:scale(1);}}
 .legende{margin-top:9px;font-size:11.5px;color:var(--muted);font-weight:600;}
+/* Fahrstunden: Plus und „45“ (Werkstatt 10.12.2026) */
+.std .std-kn{display:flex;align-items:center;gap:2px;}
+.std .std-kn{gap:6px;}
+.std .kurz{min-width:28px;position:relative;border:1px solid var(--line);background:none;color:var(--muted);font-size:11px;font-weight:800;line-height:1;border-radius:5px;padding:3px 5px;cursor:pointer;min-height:22px;}
+.std .kurz::after{content:"";position:absolute;inset:-8px -3px -8px -8px;}
+.std .kurz.on{background:var(--gold-soft);border-color:var(--gold-line);color:var(--txt);}
+.std-plus{align-items:center;justify-content:center;border-style:dashed;color:var(--muted);font:inherit;}
+.std-plus .plus{font-size:24px;line-height:1;font-weight:300;}
+.std-plus .plus-t{font-size:11px;font-weight:700;}
+.std-plus:hover{color:var(--txt);border-color:var(--feld);}
+/* Übrige Fahrchecks: eine ruhige Zeile, keine Karte */
+.fc-zeile{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;width:100%;margin-top:8px;padding:8px 18px 8px 0;border:none;border-top:1px solid var(--line-soft);background:none;color:var(--muted);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;min-height:44px;}
+.fc-zeile::after{content:"›";position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--muted);}
+.fc-zeile.leer .fcz-z b::before,.fc-zeile.drueber .fcz-z b::before,.fc-zeile.wenig .fcz-z b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:middle;}
+.fc-zeile .fcz-z{color:var(--txt);}
+.fc-zeile .fcz-z b{display:inline-block;font-variant-numeric:tabular-nums;font-size:13.5px;}
+.fc-zeile .fcz-s{flex-basis:100%;font-size:12px;}
+.fc-zeile.wenig .fcz-z b,.fc-zeile.wenig .fcz-s{color:var(--kf-farbe,#e0a030);}
+body.light .fc-zeile.wenig .fcz-z b,body.light .fc-zeile.wenig .fcz-s,body.light .fcb-uebrig.wenig{color:#9a5b00;}
+.fc-zeile.leer .fcz-z b,.fc-zeile.leer .fcz-s,.fc-zeile.drueber .fcz-z b,.fc-zeile.drueber .fcz-s{color:var(--zahl-rot);}
+body.light .fc-zeile.leer .fcz-z b,body.light .fc-zeile.leer .fcz-s,body.light .fc-zeile.drueber .fcz-z b,body.light .fc-zeile.drueber .fcz-s{color:var(--rot);}
+.fc-zeile .fcz-z b.puls{animation:fcPuls .22s ease-out;}
+@keyframes fcPuls{0%{transform:scale(1.18);}100%{transform:scale(1);}}
+#planPrognose+.fc-zeile{margin:10px 0;}
+.fcb-knoepfe{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;}
+.fcb-form{margin-top:10px;}
+.fcb-form label{font-size:12.5px;color:var(--muted);}
+.fcb-form input,.fcb-form select{font-size:16px;width:100%;max-width:100%;min-height:44px;padding:10px 12px;box-sizing:border-box;}
+.fcb-form label{display:block;}
+.fcb-form #fcbNachN{width:90px;}
+.fcb-uebrig.wenig{color:var(--kf-farbe,#e0a030);} .fcb-uebrig.leer{color:var(--zahl-rot);}
+.fcb-verlauf{margin-top:12px;font-size:12.5px;color:var(--muted);}
+.fcb-verlauf summary{cursor:pointer;min-height:36px;display:flex;align-items:center;}
+.klasse-zeile{display:flex;align-items:center;gap:10px;font-size:13.5px;}
+.klasse-aendern{border:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:12px;border-radius:8px;padding:3px 12px;min-height:36px;cursor:pointer;position:relative;}
+.klasse-aendern::after{content:"";position:absolute;inset:-4px;}
+.klasse-aendern:hover{color:var(--txt);}
+#dashFormPills{margin-top:8px;}
+@media (prefers-reduced-motion:reduce){.fc-zeile .fcz-z b.puls{animation:none;}}
 .sonder-row{margin:13px 0;}
 .sonder-row .top{display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;margin-bottom:7px;}
 .sonder-row .top span:first-child{color:var(--clay);}
@@ -8758,7 +8797,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.07.3";
+const APP_VERSION="2026.12.10.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -10429,6 +10468,7 @@ function routeDetail(id){
           ${!pl.theorie&&s.theorieWait?`<span class="chip" data-akte-zustand="pausiert" style="color:var(--orange);border-color:var(--orange-line);">Pausiert</span>`:""}
           ${s.telefon?`<a class="chip" href="tel:${esc(s.telefon.replace(/\s+/g,''))}" style="color:var(--gruen);text-decoration:none;"><span class="ic" style="font-size:12px;">${ICN.phone}</span> ${esc(s.telefon)}</a>`:`<button class="chip" id="telFehltBtn" style="border-color:var(--orange-line);color:var(--orange);">📵 Nummer fehlt – eintragen</button>`}
         </div>
+        ${fcZeileHTML(s)}
       </div>
     </div>
     ${fristenHinweisHTML(s.id)}
@@ -10455,7 +10495,7 @@ function routeDetail(id){
       ${sichtbar("vortest")?`<a class="akte-btn" href="https://fahrschule-boost.de/kalender-vortest/" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;"><div class="ab-ic">${_li("kalender")}</div><div class="ab-lab">Vortest buchen</div></a>`:""}
     </div>
     ${_akteKlapp("ausbildung","Ausbildung",ausbSu,`
-      <div class="form-pick"><div class="fpc-label">Fährt</div><div class="pills" id="dashFormPills">${formsFuer(s).map(f=>`<button class="pill ${s.form===f?'sel':''}" data-form="${f}">${formLabel(f)}</button>`).join("")}</div></div>${lkwWegHTML(s)}
+      <div class="form-pick"><div class="klasse-zeile"><span>Klasse ${esc(formLabel(s.form||"B"))}</span><button type="button" class="klasse-aendern" id="klasseAendernBtn" aria-expanded="false">Ändern</button></div><div class="pills" id="dashFormPills" hidden>${formsFuer(s).map(f=>`<button class="pill ${s.form===f?'sel':''}" data-form="${f}">${formLabel(f)}</button>`).join("")}</div></div>${lkwWegHTML(s)}
       <div class="theorie-card" style="margin-top:9px;">
         <div class="tc-body"><div class="tc-name">Theorieprüfung</div><div class="tc-sub">bestanden – einfach umschalten</div></div>
         <button class="check-toggle ${pl.theorie?'on':''}" id="dashTheoToggle" aria-label="Theorie bestanden"></button>
@@ -10519,6 +10559,7 @@ function routeDetail(id){
   const wl=$("#wlLeiste"); if(wl)wl.addEventListener("click",routeWaitlist);
   const bhB=$("#behoerdeBearb"); if(bhB)bhB.addEventListener("click",()=>openBehoerdeSheet(s));
   // Fährt/Klasse
+  { const kb=$("#klasseAendernBtn"), kp=$("#dashFormPills"); if(kb&&kp)kb.addEventListener("click",()=>{ kp.hidden=!kp.hidden; kb.setAttribute("aria-expanded",String(!kp.hidden)); }); }
   document.querySelectorAll("#dashFormPills .pill").forEach(b=>b.addEventListener("click",()=>{ s.form=b.dataset.form; save(); toast("Klasse: "+formLabel(s.form)); _akteNeuZeichnen(id); }));
   document.querySelectorAll("#dashLkwWeg .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwWeg=b.dataset.weg; save(); toast("Sonderfahrten: "+sonderWerte(s).join(" / ")+" (Überland / Autobahn / Nacht)"); _akteNeuZeichnen(id); }));
   document.querySelectorAll("#dashLkwZug .pill").forEach(b=>b.addEventListener("click",()=>{ s.lkwZug=s.lkwZug===b.dataset.zug?"":b.dataset.zug; save(); toast(s.lkwZug?"Grundfahraufgaben für "+LKW_ZUEGE.find(z=>z[0]===s.lkwZug)[1]:"Alle 4 Grundfahraufgaben"); _akteNeuZeichnen(id); }));
@@ -11327,6 +11368,181 @@ function paketCard(s){
     ${klein("Vom Büro verkauft. Gezählt wird je Fahrcheck (45 Min.), sobald das Büro ihn abgehakt hat."+(nurEigene?" Du siehst nur deine eigenen Fahrten, den ganzen Stand hat das Büro.":"")+" Ändern nur im Büro.")}
   </div>`;
 }
+/* ===== Übrige Fahrchecks (Werkstatt 10.12.2026, 🗣 Serband) =====
+   „Ich sehe sofort, wie viele Fahrchecks ein Schüler noch hat und wann er nachkaufen muss.“ Gerechnet mit KR.fcTopf aus den Kästchen im
+   Ausbildungsplan (Fahrstunde 2, mit „45“ 1, Sonderfahrt 1) und dem Feld fcKonto der Akte (Paket, weiteres Paket, Korrektur mit Grund).
+   Nichts wird je Fahrt gebucht: Ändern und Löschen eines Kästchens gleichen von selbst aus, doppelt abziehen geht nicht.
+   fcKonto liegt in der Akte (ausbildung) und wird wie der Plan zur Fahrschule gespiegelt; das Büro sieht dieselbe Zahl.
+   Ein im Büro verkauftes Paket (schueler_pakete) gilt, solange in der Akte kein Paket gewählt ist. Ohne Paket: keine Zeile. */
+function _fcTopfFuer(s){
+  if(!s||!window.KR||!KR.fcTopf)return null; // kein ensure(s): es legt die Sonderfahrt-Listen neu an, ein offenes Kästchen-Klicken schriebe ins Leere
+  const vk=_paketVerkauft&&_paketVerkauft[s.id];
+  const eigen=KR.fcKontoListe(s.fcKonto).some(x=>x.art==="paket"||x.art==="ohne");
+  const t=KR.fcTopf(s.fcKonto,s.plan,vk&&!eigen?KR.fcPaketGroesse(vk.posten):null);
+  if(vk&&!eigen)t.name=vk.name;
+  return t;
+}
+function _fcTopfZahl(n){ return (n<0?"−":"")+Math.abs(n).toLocaleString("de-DE"); }
+function fcZeileHTML(s){
+  const t=_fcTopfFuer(s); if(!t||!t.hatPaket)return "";
+  const st=t.uebrig<0?"drueber":t.leer?"leer":t.wenig?"wenig":"";
+  const sub=t.uebrig<0?`${_fcTopfZahl(-t.uebrig)} mehr gefahren als gekauft`:t.leer?"Alle verbraucht · nachkaufen":t.wenig?"Bald nachkaufen":"";
+  return `<button type="button" class="fc-zeile${st?" "+st:""}" data-sid="${esc(String(s.id))}" onclick="_fcBlatt(this.dataset.sid)" aria-label="Fahrchecks: ${esc(t.name||"Paket")}, ${t.uebrig} übrig">
+    <span class="fcz-p">${esc(t.name||"Paket")}</span><span class="fcz-z">Übrige Fahrchecks: <b>${_fcTopfZahl(t.uebrig)}</b></span>${sub?`<span class="fcz-s">${sub}</span>`:""}</button>`;
+}
+function _fcZeilenNeu(s){
+  document.querySelectorAll(`.fc-zeile[data-sid="${CSS.escape(String(s.id))}"]`).forEach(el=>{
+    const html=fcZeileHTML(s);
+    if(!html){ el.remove(); return; }
+    el.outerHTML=html;
+  });
+  const neu=document.querySelectorAll(`.fc-zeile[data-sid="${CSS.escape(String(s.id))}"] .fcz-z b`);
+  neu.forEach(b=>{ b.classList.remove("puls"); void b.offsetWidth; b.classList.add("puls"); });
+  const bl=document.getElementById("fcBlattStand"); if(bl&&bl.dataset.sid===String(s.id))bl.innerHTML=_fcStandHTML(s);
+}
+// Vor dem Eintragen: würde der Bestand unter 0 fallen, bewusst bestätigen lassen (🗣 „kein negativer Bestand ohne bewussten Sondervorgang“)
+function _fcGenugOk(s,mehr){
+  const t=_fcTopfFuer(s); if(!t||!t.hatPaket||t.uebrig-mehr>=0)return true;
+  return confirm(`${s.name}: ${t.uebrig>0?`nur noch ${t.uebrig} Fahrcheck${t.uebrig===1?"":"s"} übrig`:"keine Fahrchecks mehr übrig"}.\n\nTrotzdem eintragen? In der Akte steht dann „mehr gefahren als gekauft“.`);
+}
+// Paket-Vorlagen der Fahrschule (Baukasten im Büro). Fahrlehrer dürfen sie lesen. Fahrchecks = Übungsstunden + Sonderfahrten.
+let _fcVorlagenListe=null, _fcVorlagenZeit=0;
+function _fcVorlagen(){
+  const roh=(_fsAgg&&_fsAgg.pakete)||(window._fsCache&&window._fsCache.pakete)||_fcVorlagenListe||[];
+  return roh.filter(p=>p&&p.aktiv!==false&&!/ohne Paket/i.test(String(p.name||""))) // „Einzelabrechnung (ohne Paket)“ ist kein Paket
+    .map(p=>({id:p.id,name:String(p.name||"").trim(),fc:window.KR&&KR.fcPaketGroesse?KR.fcPaketGroesse(p.posten):0})).filter(p=>p.name);
+}
+async function _fcVorlagenLaden(){
+  try{
+    if(_fcVorlagenListe&&Date.now()-_fcVorlagenZeit<300000)return;
+    const supa=getSupa(), fs=_authProfile&&_authProfile.fahrschule_id; if(!supa||!fs||!navigator.onLine)return;
+    const {data,error}=await supa.from("fahrschule_pakete").select("*").eq("fahrschule_id",fs).order("reihenfolge");
+    if(!error&&Array.isArray(data)){ _fcVorlagenListe=data; _fcVorlagenZeit=Date.now(); }
+  }catch(e){ /* offline: ohne Vorlagen, eigenes Paket geht trotzdem */ }
+}
+function _fcAktuellesPaket(s){ const k=s&&window.KR&&KR.fcKontoListe?KR.fcKontoListe(s.fcKonto):[]; for(let i=k.length-1;i>=0;i--){ const x=k[i]; if(x&&x.art==="ohne")return null; if(x&&x.art==="paket")return x; } return null; }
+function _fcPaketOptionen(sel){
+  const liste=_fcVorlagen();
+  // Gewählte Vorlage gerade nicht in der Liste (offline, archiviert): trotzdem anzeigen, sonst löschte „Speichern“ das Paket still (Prüf-Team 10.12.)
+  const fehlt=sel&&sel.vorlage_id&&!liste.some(p=>p.id===sel.vorlage_id)?`<option value="v:${esc(sel.vorlage_id)}" data-fc="${esc(String(sel.anzahl||""))}" selected>${esc(sel.name||"Paket")}</option>`:"";
+  return `<option value="">– kein Paket –</option>`+fehlt+liste.map(p=>`<option value="v:${esc(p.id)}" data-fc="${p.fc}"${sel&&sel.vorlage_id===p.id?" selected":""}>${esc(p.name)}${p.fc?` · ${p.fc} Fahrchecks`:""}</option>`).join("")
+    +`<option value="eigen"${sel&&!sel.vorlage_id?" selected":""}>Anderes Paket …</option>`;
+}
+// Feld im Formular „Neuer Schüler / Schüler bearbeiten“: dezent, eine Auswahl und die Zahl der Fahrchecks
+function _fcPaketFeldHTML(s){
+  const akt=_fcAktuellesPaket(s);
+  return `<div class="field fc-feld"><label for="f_fcPaket">Paket <span style="font-size:11.5px;font-weight:600;color:var(--faint);background:var(--surface-2);padding:2px 8px;border-radius:6px;">optional</span></label>
+    <select id="f_fcPaket" style="width:100%;">${_fcPaketOptionen(akt)}</select>
+    <div id="f_fcMehr" ${akt?"":"hidden"} style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+      <input id="f_fcName" type="text" maxlength="60" placeholder="Name des Pakets" value="${esc(akt&&!akt.vorlage_id?akt.name||"":"")}" ${akt&&!akt.vorlage_id?"":"hidden"} style="flex:2 1 160px;">
+      <label style="display:flex;align-items:center;gap:8px;flex:1 1 150px;font-size:13px;color:var(--muted);">Fahrchecks <input id="f_fcAnzahl" type="number" inputmode="numeric" min="0" max="999" value="${akt?esc(String(akt.anzahl)):""}" style="width:84px;"></label>
+    </div></div>`;
+}
+function _fcPaketFeldFuellen(s){
+  const sel=$("#f_fcPaket"); if(!sel)return;
+  const wert=sel.value; sel.innerHTML=_fcPaketOptionen(_fcAktuellesPaket(s));
+  if(wert&&[...sel.options].some(o=>o.value===wert))sel.value=wert;
+  if(!sel.dataset.an){ sel.dataset.an="1"; sel.addEventListener("change",()=>{
+    const v=sel.value, opt=sel.selectedOptions[0];
+    $("#f_fcMehr").hidden=!v; $("#f_fcName").hidden=v!=="eigen";
+    if(v.startsWith("v:")){ const n=Number(opt&&opt.dataset.fc)||0; $("#f_fcAnzahl").value=n?String(n):""; }
+    if(v==="eigen")$("#f_fcName").focus(); else if(v&&!$("#f_fcAnzahl").value)$("#f_fcAnzahl").focus();
+  }); }
+}
+// Liefert null (nichts geändert), false (Eingabe fehlt) oder {art,anzahl,name,vorlage_id}
+function _fcPaketFeldLesen(s){
+  const sel=$("#f_fcPaket"); if(!sel)return null;
+  const akt=_fcAktuellesPaket(s), v=sel.value;
+  if(!v) return akt?{art:"ohne"}:null;
+  const n=parseInt($("#f_fcAnzahl").value,10);
+  if(!Number.isFinite(n)||n<0||n>999){ toast("Bitte die Zahl der Fahrchecks im Paket eintragen"); $("#f_fcAnzahl").focus(); return false; }
+  let vor=v.startsWith("v:")?_fcVorlagen().find(p=>p.id===v.slice(2)):null;
+  if(!vor&&v.startsWith("v:")&&akt&&akt.vorlage_id===v.slice(2))vor={id:akt.vorlage_id,name:akt.name||"Paket"}; // Vorlage nicht geladen: bleibt
+  const name=vor?vor.name:String($("#f_fcName").value||"").trim().slice(0,60)||"Paket";
+  const vid=vor?vor.id:null;
+  if(akt&&akt.name===name&&Number(akt.anzahl)===n&&(akt.vorlage_id||null)===vid)return null;
+  return {art:"paket",anzahl:n,name,vorlage_id:vid};
+}
+function _fcBuchen(s,e,ohneSpeichern){
+  const x=Object.assign({},e,{am:new Date().toISOString()});
+  const wer=_authProfile&&_authProfile.name; if(wer)x.von=String(wer).slice(0,60);
+  Object.keys(x).forEach(k=>{ if(x[k]==null||x[k]==="")delete x[k]; });
+  // Objekt mit eigener Kennung je Eintrag: zwei Geräte gleichzeitig verlieren nichts (Abgleich führt Feld für Feld zusammen)
+  const alt=s.fcKonto, k={};
+  if(Array.isArray(alt))alt.forEach((e,i)=>{ if(e&&typeof e==="object")k["a"+String(i).padStart(4,"0")]=e; }); else if(alt&&typeof alt==="object")Object.assign(k,alt);
+  k[Date.now().toString(36)+Math.random().toString(36).slice(2,7)]=x;
+  s.fcKonto=k;
+  if(!ohneSpeichern){ save(); _fcZeilenNeu(s); }
+}
+function _fcStandHTML(s){
+  const t=_fcTopfFuer(s); if(!t)return "";
+  return `<div class="mini-dash-row"><span>Im Paket${t.dazu?" (mit Nachkauf/Korrektur)":""}</span><b>${_fcTopfZahl(t.gesamt)}</b></div>
+    <div class="mini-dash-row"><span>Fahrstunden</span><b>${_fcTopfZahl(t.fahrstunden)}</b></div>
+    <div class="mini-dash-row"><span>Sonderfahrten</span><b>${_fcTopfZahl(t.sonder)}</b></div>
+    <div class="mini-dash-row"><span>Übrig</span><b class="fcb-uebrig${t.uebrig<0||t.leer?" leer":t.wenig?" wenig":""}">${_fcTopfZahl(t.uebrig)}</b></div>`;
+}
+function _fcVerlaufHTML(s){
+  const k=KR.fcKontoListe(s.fcKonto).slice().reverse();
+  if(!k.length)return `<p class="muted-p" style="font-size:12px;margin:6px 0 0;">Paket vom Büro. Noch keine Änderungen in der Akte.</p>`;
+  const txt=x=>x.art==="paket"?`Paket: ${x.name||"Paket"}`:x.art==="nachkauf"?`Weiteres Paket${x.name?": "+x.name:""}`:x.art==="ohne"?"Kein Paket mehr":`Korrektur${x.grund?": "+x.grund:""}`;
+  const zahl=x=>x.art==="paket"?String(x.anzahl):x.art==="ohne"?"–":(Number(x.anzahl)>0?"+":"")+_fcTopfZahl(Number(x.anzahl)||0);
+  const wann=x=>{ const d=new Date(x.am); return isNaN(d)?"":d.toLocaleDateString("de-DE"); };
+  return k.map(x=>`<div class="mini-dash-row"><span style="min-width:0;overflow-wrap:anywhere;">${esc(txt(x))}<small class="muted-p" style="display:block;font-size:12px;">${esc(wann(x))}${x.von?" · "+esc(x.von):""}</small></span><b>${esc(zahl(x))}</b></div>`).join("");
+}
+// Blatt beim Antippen der Zeile: Stand, Paket wählen, weiteres Paket, Zahl korrigieren (mit Grund), Verlauf
+function _fcBlatt(sid){
+  const s=(DB.students||[]).find(x=>x.id===sid); if(!s)return;
+  _fcVorlagenLaden().then(()=>{ const sel=document.getElementById("fcbVorlage"); if(sel){ const v=sel.value; sel.innerHTML=_fcNachkaufOptionen(); sel.value=v; } });
+  openSheet(`<div class="sheet-h">Fahrchecks</div>
+    <p class="muted-p" style="font-size:12.5px;margin:-4px 0 10px;">${esc(s.name)} · 1 Fahrcheck = 45 Min.</p>
+    <div id="fcBlattStand" data-sid="${esc(String(s.id))}">${_fcStandHTML(s)}</div>
+    <div class="fcb-knoepfe">
+      <button type="button" class="mini-btn ghost" data-fcb="nachkauf">+ Weiteres Paket</button>
+      <button type="button" class="mini-btn ghost" data-fcb="korrektur">Zahl korrigieren</button>
+      <button type="button" class="mini-btn ghost" data-fcb="paket">Paket ändern</button>
+    </div>
+    <div class="fcb-form" data-fcf="nachkauf" hidden>
+      <label for="fcbVorlage">Was wurde nachgekauft?</label>
+      <select id="fcbVorlage" style="width:100%;">${_fcNachkaufOptionen()}</select>
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:center;"><label for="fcbNachN" style="font-size:13px;color:var(--muted);">Fahrchecks</label><input id="fcbNachN" type="number" inputmode="numeric" min="1" max="999" style="width:90px;"></div>
+      <button type="button" class="btn btn-primary btn-full" id="fcbNachOk" style="margin-top:10px;">Dazubuchen</button>
+    </div>
+    <div class="fcb-form" data-fcf="korrektur" hidden>
+      <label for="fcbKorrN">Richtige Zahl übrig</label><input id="fcbKorrN" type="number" inputmode="numeric" min="-999" max="999">
+      <label for="fcbKorrG" style="margin-top:8px;display:block;">Grund</label><input id="fcbKorrG" type="text" maxlength="80" placeholder="z. B. Fahrstunde vor dem Paket">
+      <button type="button" class="btn btn-primary btn-full" id="fcbKorrOk" style="margin-top:10px;">Speichern</button>
+    </div>
+    <div class="fcb-form" data-fcf="paket" hidden><p class="muted-p" style="font-size:12.5px;margin:0;">Paket wählen oder wechseln: in „Schüler bearbeiten“. Der Verlauf bleibt.</p>
+      <button type="button" class="btn btn-ghost btn-full" id="fcbZumForm" style="margin-top:8px;">Schüler bearbeiten</button></div>
+    <details class="fcb-verlauf"><summary>Verlauf</summary><div id="fcbVerlauf">${_fcVerlaufHTML(s)}</div></details>`);
+  const sh=$("#sheet");
+  sh.querySelectorAll("[data-fcb]").forEach(b=>b.addEventListener("click",()=>{
+    const w=b.dataset.fcb;
+    sh.querySelectorAll(".fcb-form").forEach(f=>{ f.hidden=f.dataset.fcf!==w||!f.hidden; });
+    if(w==="korrektur"){ const t=_fcTopfFuer(s); $("#fcbKorrN").value=t?String(t.uebrig):""; $("#fcbKorrG").focus(); }
+    if(w==="nachkauf"){ const o=$("#fcbVorlage").selectedOptions[0]; if(o&&o.dataset.fc&&!$("#fcbNachN").value)$("#fcbNachN").value=o.dataset.fc; }
+  }));
+  $("#fcbVorlage").addEventListener("change",e=>{ const o=e.target.selectedOptions[0]; $("#fcbNachN").value=o&&Number(o.dataset.fc)?o.dataset.fc:""; });
+  const fertig=()=>{ save(); _fcZeilenNeu(s); const v=$("#fcbVerlauf"); if(v)v.innerHTML=_fcVerlaufHTML(s); sh.querySelectorAll(".fcb-form").forEach(f=>{ f.hidden=true; }); };
+  const busy={}; // Doppeltipp bucht nicht doppelt (je Knopf)
+  $("#fcbNachOk").addEventListener("click",()=>{ if(busy.n)return;
+    const n=parseInt($("#fcbNachN").value,10); if(!Number.isFinite(n)||n<1||n>999){ toast("Bitte eine Zahl ab 1 eintragen"); $("#fcbNachN").focus(); return; }
+    const o=$("#fcbVorlage").selectedOptions[0]; busy.n=true;
+    _fcBuchen(s,{art:"nachkauf",anzahl:n,name:o&&o.value?o.textContent.split(" · ")[0]:"",vorlage_id:o&&o.value?o.value:null},true);
+    fertig(); toast(`+${n} Fahrchecks ✓`); setTimeout(()=>{busy.n=false;},600); });
+  $("#fcbKorrOk").addEventListener("click",()=>{ if(busy.k)return;
+    const n=parseInt($("#fcbKorrN").value,10), g=String($("#fcbKorrG").value||"").trim();
+    if(!Number.isFinite(n)||Math.abs(n)>999){ toast("Bitte eine Zahl eintragen"); $("#fcbKorrN").focus(); return; }
+    if(!g){ toast("Bitte einen Grund eintragen"); $("#fcbKorrG").focus(); return; }
+    const t=_fcTopfFuer(s), d=n-(t?t.uebrig:0);
+    if(!d){ fertig(); return; }
+    if(n<0&&!confirm(`Wirklich ${_fcTopfZahl(n)} eintragen (mehr gefahren als gekauft)?`))return;
+    busy.k=true; _fcBuchen(s,{art:"korrektur",anzahl:d,grund:g.slice(0,80)},true); fertig(); toast("Korrigiert ✓"); setTimeout(()=>{busy.k=false;},600); });
+  $("#fcbZumForm").addEventListener("click",()=>{ closeSheet(); routeSchuelerForm(s.id); });
+}
+function _fcNachkaufOptionen(){
+  return _fcVorlagen().map(p=>`<option value="${esc(p.id)}" data-fc="${p.fc}">${esc(p.name)}${p.fc?` · ${p.fc} Fahrchecks`:""}</option>`).join("")+`<option value="" data-fc="">Einzelne Fahrchecks</option>`;
+}
 /* W19 Teil 3 (26.11.2026): Punktesystem in der Schülerakte. 🗣 Serband: „beim Punktesystem Platzhalter lassen“. Die Fahrschule legt in den
    Büro-Einstellungen selbst fest, wofür es Punkte gibt und was man einlösen kann (punkte.regeln / punkte.praemien, hier nur lesen).
    Sichtbar nur, wenn das System an ist und die Fahrschule bekannt ist. Der eigene Fahrlehrer sieht Kontostand und Verlauf seines Schülers
@@ -11739,14 +11955,15 @@ function routePlan(id){
       </div>
     </div>
     <div id="planPrognose">${examPrognose(s)}</div>
+    ${fcZeileHTML(s)}
     <button class="btn btn-ghost" style="width:100%;margin:8px 0 2px;" onclick="routeDraw(${_jsArg(s.id)})">${_li("stift")} Zur Verkehrstafel</button>
     <div class="plan-actions" id="planActions"></div>
     <div class="plan-sec">
       <div class="acc${_pa.fahrstunden?' open':''}" data-acc="fahrstunden">
-        <button class="acc-h"><span class="nr">·</span><span class="ti">Fahrstunden</span><span class="su">Fläche = heute · <span class="ic ic-gold" style="font-size:11px;">${ICN.cal}</span> = anderes Datum · FC = Fahrchecks</span><span class="chev">${ICN.chev}</span></button>
+        <button class="acc-h"><span class="nr">·</span><span class="ti">Fahrstunden</span><span class="su">+ = heute · <span class="ic ic-gold" style="font-size:11px;">${ICN.cal}</span> = anderes Datum · 45 = 45 Min. · FC = Fahrchecks</span><span class="chev">${ICN.chev}</span></button>
         <div class="acc-body"><div class="acc-inner">
           <div class="std-grid" id="stdGrid"></div>
-          <div class="legende">Antippen trägt das heutige Datum ein, nochmal antippen löscht es.</div>
+          <div class="legende">+ trägt eine Fahrstunde mit heutigem Datum ein (90 Min. = 2 Fahrchecks). 45 = nur 45 Min. (1 Fahrcheck). Kästchen antippen entfernt es.</div>
         </div></div>
       </div>
       <div class="acc${_pa.sonderfahrten?' open':''}" data-acc="sonderfahrten" style="margin-top:10px;">
@@ -11783,29 +12000,60 @@ function refreshPlanRing(s){
   // hier mitlaufen - sonst zeigt der Ring 100% und die Einschätzung noch den alten Wert.
   const prog=$("#planPrognose"); if(prog)prog.innerHTML=examPrognose(s);
   renderPlanActions(s);
+  _fcZeilenNeu(s); // Übrige Fahrchecks auf allen Wegen frisch (Kalender-Symbol, Entfernen, Rückgängig; Richter 10.12.)
 }
-function stdCellHTML(n,o,fc){
-  return `<div class="std${o?' filled':''}" data-std="${n}">
-    <div class="std-top"><span class="n">${pad2(n)}</span><button class="cal ic-gold" title="Anderes Datum" aria-label="Datum wählen">${ICN.cal}</button></div>
+/* Fahrstunden-Fläche (Werkstatt 10.12.2026, 🗣 Serband): statt 30 leerer Kästchen nur die eingetragenen und ein Plus.
+   Plus = Fahrstunde mit heutigem Datum (90 Min. = 2 Fahrchecks). „45“ neben dem Kalender = nur 45 Min. (1 Fahrcheck, o.min = 45).
+   Kalender = anderes Datum, FC = Fahrchecks abgegeben, Antippen = entfernen (mit Rückgängig). Daraus rechnet KR.fcTopf die
+   „Übrigen Fahrchecks“ in der Akte. Schlüssel bleiben Zahlen (alte Geräte zeigen 1–30 weiter an). */
+function _stdSchluessel(pl){ return Object.keys((pl&&pl.stunden)||{}).filter(k=>/^\d+$/.test(k)&&pl.stunden[k]&&pl.stunden[k].iso).map(Number).sort((a,b)=>a-b); }
+// Neuer Schlüssel: eine Zahl aus der Uhrzeit (ms). Zwei Geräte, die vor dem Abgleich je ein Plus tippen, bekommen so verschiedene
+// Schlüssel und der Abgleich behält beide (mit max+1 hätten beide dieselbe Zahl, eine Stunde ginge verloren; Fehlersucher Daten 10.12.).
+// Angezeigt und gedruckt wird nach Reihenfolge, nicht nach Schlüssel. Alte Geräte zeigen nur 1–30, löschen aber nichts.
+function _stdNeuerSchluessel(pl){ let m=0; [pl.stunden||{},pl.fahrcheck||{}].forEach(o=>Object.keys(o).forEach(k=>{ if(/^\d+$/.test(k)&&o[k])m=Math.max(m,Number(k)); })); return Math.max(m+1,Date.now()); }
+function stdCellHTML(n,o,fc,nr){
+  const m45=!!o&&Number(o.min)===45;
+  return `<div class="std${o?' filled':''}${m45?' m45':''}" data-std="${n}">
+    <div class="std-top"><span class="n">${pad2(nr||n)}</span><span class="std-kn"><button type="button" class="kurz${m45?' on':''}" title="Nur 45 Minuten (1 Fahrcheck)" aria-label="Nur 45 Minuten" aria-pressed="${m45}">45</button><button type="button" class="cal ic-gold" title="Anderes Datum" aria-label="Datum wählen">${ICN.cal}</button></span></div>
     <span class="d">${o?esc(o.d):""}</span>
-    <button class="fc${fc?' on':''}" title="Fahrchecks abgegeben">FC</button>
+    <button type="button" class="fc${fc?' on':''}" title="Fahrchecks abgegeben">FC</button>
   </div>`;
 }
+let _stdPlusSperre=false;
 function buildStunden(s){
-  const pl=s.plan,g=$("#stdGrid");
-  let html="";for(let i=1;i<=30;i++)html+=stdCellHTML(i,pl.stunden[i],pl.fahrcheck[i]);
-  g.innerHTML=html;
-  g.querySelectorAll(".std").forEach(cell=>{
+  const pl=s.plan,g=$("#stdGrid"); if(!g)return;
+  const keys=_stdSchluessel(pl);
+  g.innerHTML=keys.map((n,i)=>stdCellHTML(n,pl.stunden[n],pl.fahrcheck[n],i+1)).join("")
+    +`<button type="button" class="std std-plus" id="stdPlus" aria-label="Fahrstunde mit heutigem Datum eintragen"><span class="plus">+</span><span class="plus-t">Fahrstunde</span></button>`;
+  const neu=()=>{ save();refreshPlanRing(s);buildStunden(s);_fcZeilenNeu(s); };
+  g.querySelectorAll(".std[data-std]").forEach(cell=>{
     const n=cell.dataset.std;
     cell.addEventListener("click",e=>{
-      if(e.target.closest(".cal")||e.target.closest(".fc"))return;
-      if(pl.stunden[n])delete pl.stunden[n];else pl.stunden[n]=heute();
-      paintStd(cell,pl.stunden[n],pl.fahrcheck[n]);save();refreshPlanRing(s);});
+      if(e.target.closest(".cal,.fc,.kurz"))return;
+      const alt=pl.stunden[n], altFc=pl.fahrcheck[n];
+      delete pl.stunden[n]; delete pl.fahrcheck[n]; neu();
+      toastUndo("Fahrstunde entfernt",()=>{ const k=pl.stunden[n]?_stdNeuerSchluessel(pl):n; pl.stunden[k]=alt; if(altFc)pl.fahrcheck[k]=altFc; neu(); }); // Platz inzwischen neu belegt: nächster freier
+    });
     cell.querySelector(".cal").addEventListener("click",e=>{e.stopPropagation();
       _cal={sid:s.id,kind:"std",n,grp:null,idx:null};openPicker(pl.stunden[n]);});
     cell.querySelector(".fc").addEventListener("click",e=>{e.stopPropagation();
       pl.fahrcheck[n]=!pl.fahrcheck[n];
       cell.querySelector(".fc").classList.toggle("on",!!pl.fahrcheck[n]);save();});
+    cell.querySelector(".kurz").addEventListener("click",e=>{e.stopPropagation();
+      const o=pl.stunden[n]; if(!o)return;
+      if(Number(o.min)===45){ if(!_fcGenugOk(s,1))return; delete o.min; } else o.min=45;
+      neu();
+      const c=document.querySelector(`#stdGrid .std[data-std="${n}"]`); if(c){c.classList.add("pop");}
+    });
+  });
+  $("#stdPlus").addEventListener("click",()=>{
+    if(_stdPlusSperre)return; // Doppeltipp legt nicht zwei Stunden an
+    _stdPlusSperre=true; setTimeout(()=>{ _stdPlusSperre=false; },600);
+    if(!_fcGenugOk(s,2))return;
+    const n=_stdNeuerSchluessel(pl);
+    pl.stunden[n]=heute(); delete pl.fahrcheck[n];
+    neu();
+    const c=document.querySelector(`#stdGrid .std[data-std="${n}"]`); if(c)c.classList.add("pop");
   });
 }
 function paintStd(cell,o,fc){
@@ -11949,13 +12197,13 @@ function buildSonder(s){
         // statt still nur dieses eine Kästchen zu leeren. Feld frisch holen (ensure baut es neu).
         const a=pl.sonder[sd.key]||(pl.sonder[sd.key]=[]);
         if(sfDone(a[i])&&_sfTerminZu(s.id,sd.key,i)){ openSonderKalenderSheet(s.id,sd.key,i); return; }
-        if(sfDone(a[i])){ a[i]=null; } else { a[i]=heute(); }
+        if(sfDone(a[i])){ a[i]=null; } else { if(!_fcGenugOk(s,1))return; a[i]=heute(); }
         const done=sfDone(a[i]);
         cell.classList.toggle("filled",done);
         cell.querySelector(".d").textContent=done?a[i].d:"";
         cell.classList.remove("pop");void cell.offsetWidth;cell.classList.add("pop");
         const c=$("#c_"+sd.key);if(c)c.textContent=sfCount(a);
-        save();refreshPlanRing(s);});
+        save();refreshPlanRing(s);_fcZeilenNeu(s);});
       cell.querySelector(".cal").addEventListener("click",e=>{e.stopPropagation();
         openSonderKalenderSheet(s.id,sd.key,i);});
     });
@@ -11987,6 +12235,7 @@ function openSonderKalenderSheet(sid,grp,idx){
   $("#sfkSave").addEventListener("click",()=>{
     const date=$("#sfkDate").value,von=$("#sfkTime").value;
     if(!date||!von){toast("Bitte Datum und Uhrzeit angeben");return;}
+    if(!sfDone((s.plan.sonder[grp]||[])[idx])&&!_fcGenugOk(s,1))return; // neues Kästchen bei 0 übrig: bewusst bestätigen (Richter 10.12.)
     closeSheet();
     commitSonderZeit(s,grp,idx,date,von);
   });
@@ -12230,6 +12479,7 @@ $("#calPick").addEventListener("change",e=>{
   const s=DB.students.find(x=>x.id===_cal.sid);if(!s)return;
   const o={d:isoToShort(val),iso:val};
   if(_cal.kind==="std"){
+    const altStd=s.plan.stunden[_cal.n]; if(altStd&&Number(altStd.min)===45)o.min=45; // „45“ bleibt beim Datum-Ändern
     s.plan.stunden[_cal.n]=o;
     const cell=document.querySelector(`.std[data-std="${_cal.n}"]`);
     if(cell)paintStd(cell,o,s.plan.fahrcheck[_cal.n]);
@@ -12240,7 +12490,7 @@ $("#calPick").addEventListener("change",e=>{
       if(cell){cell.classList.add("filled");cell.querySelector(".d").textContent=o.d;}}
     const c=$("#c_"+_cal.grp);if(c)c.textContent=sfCount(arr);
   }
-  save();refreshPlanRing(s);
+  save();refreshPlanRing(s);_fcZeilenNeu(s);
   _cal={sid:null,kind:null,n:null,grp:null,idx:null};
 });
 /* ============================================================
@@ -12682,6 +12932,7 @@ function formView(existing){
       <div class="field"><label>E-Mail <span style="font-size:11.5px;font-weight:600;color:var(--faint);background:var(--surface-2);padding:2px 8px;border-radius:6px;">optional</span></label>
         <input id="f_email" type="email" placeholder="z.B. sara@beispiel.de" value="${esc(s.email||"")}" autocomplete="off"></div>
       ${_umschreiberImBuero()&&window.KR?_adrFelderHTML(isEdit?_adrAktuell(s):{},"f_adr"):""}
+      ${_fcPaketFeldHTML(isEdit?existing:null)}
       ${showPlanPicker?`<div class="field"><label>Prüfungsgebiet</label>
         <div class="pills" id="planPills">${DB.ausbildungsplaene.map(p=>`<button class="pill ${p.standard?'sel':''}" data-plan="${p.id}">${esc(p.name)}</button>`).join("")}</div></div>`:""}
       ${hasBogen?profCard:""}
@@ -12689,6 +12940,7 @@ function formView(existing){
         <button class="btn btn-primary" id="saveBtn">${isEdit?"Änderungen speichern":"Schüler anlegen →"}</button>
         ${isEdit?"":`<button class="btn btn-ghost" id="cancelBtn">Abbrechen</button>`}</div>
     </div></div>`;
+  _fcVorlagenLaden().then(()=>_fcPaketFeldFuellen(isEdit?existing:null));
   let pick={form:s.form,profil:s.profil,planId:(DB.ausbildungsplaene.find(p=>p.standard)||DB.ausbildungsplaene[0]).id};
   $("#backBtn").addEventListener("click",()=>{ if(_navStack.length>1)navZurueck(); else if(isEdit)routeDetail(s.id); else routeHome(); });
   const cb=$("#cancelBtn");if(cb)cb.addEventListener("click",()=>{ if(_navStack.length>1)navZurueck(); else if(_seiteVerlassenOk())routeHome(); });
@@ -12710,9 +12962,10 @@ function formView(existing){
     if(adr===null)return;
     const data={name,form:pick.form||"B",beginn:$("#f_beginn").value.trim(),telefon:$("#f_telefon").value.trim(),geburtsdatum:$("#f_geburtsdatum").value||"",email:$("#f_email").value.trim()};
     if(!hasBogen)data.profil=pick.profil||null;
+    const fcWahl=_fcPaketFeldLesen(isEdit?existing:null); if(fcWahl===false)return; // Zahl fehlt: Hinweis ist gezeigt
     // Gespeichert: das Formular aus dem Verlauf nehmen – Zurück führt nicht wieder hinein (sonst Doppelanlage möglich)
     const formRaus=()=>{ const o=_navStack[_navStack.length-1]; if(o&&o.name==="routeSchuelerForm")_navStack.pop(); };
-    if(isEdit){Object.assign(existing,data);save();toast("Gespeichert");formRaus();
+    if(isEdit){Object.assign(existing,data);if(fcWahl)_fcBuchen(existing,fcWahl,true);save();toast("Gespeichert");formRaus();
       const adrP=adr?_adresseSpeichern(existing,adr,false,adrBeimOeffnen):null; // Merker ist sofort gesetzt, das Schreiben läuft im Hintergrund
       routeDetail(existing.id);
       if(adrP)adrP.then(erg=>_adrNachSpeichern(existing,erg,adr,false));}
@@ -12721,6 +12974,7 @@ function formView(existing){
       const chosenPlan=DB.ausbildungsplaene.find(p=>p.id===pick.planId)||DB.ausbildungsplaene.find(p=>p.standard)||DB.ausbildungsplaene[0];
       const nst={id:uid(),created:Date.now(),notiz:"",bogen:null,plan:newPlan(),profil:data.profil||null,
         planId:chosenPlan.id,planSnapshot:JSON.parse(JSON.stringify(chosenPlan.stufen)),...data};
+      if(fcWahl)_fcBuchen(nst,fcWahl,true);
       // A1: gleich zur Akte – das ausgefüllte Formular bleibt nicht stehen, ein zweites „Anlegen“ ist nicht möglich
       DB.students.push(nst);save();formRaus();
       if(adr)_adresseSpeichern(nst,adr,true); // W26: Merker; gesendet, sobald der Schüler auf dem Server ist
@@ -19052,7 +19306,7 @@ function printDoc(title,bodyHtml,opt){
 function printPlan(s){
   ensure(s);
   const pl=s.plan; const pct=planProgress(pl,s.umschreiber,evalSkillsFor(s));
-  const std=[]; for(let i=1;i<=30;i++){ if(pl.stunden[i])std.push(`${pad2(i)}. ${esc(pl.stunden[i].d)}${pl.fahrcheck[i]?" (FC)":""}`); }
+  const std=_stdSchluessel(pl).map((k,j)=>`${pad2(j+1)}. ${esc(pl.stunden[k].d)}${Number(pl.stunden[k].min)===45?" (45 Min.)":""}${pl.fahrcheck[k]?" (FC)":""}`);
   const sonder=sonderDefFuer(s).map(sd=>{ const arr=pl.sonder[sd.key]||[]; return `${sd.label}: ${sfCount(arr)}/${sd.soll}`; }).join(" · ");
   const VL={rot:"Rot",gelb:"Gelb",gruen:"Grün"};
   const stufenHtml=stufenFor(s).map(st=>{
@@ -19064,7 +19318,7 @@ function printPlan(s){
   const body=`
     <div class="pr-meta">Klasse ${esc(s.form||"B")}${s.beginn?` · Beginn ${esc(s.beginn)}`:""}</div>
     <div class="pr-prog">Ausbildungsstand: <b>${pct} %</b> · Theorie: <b>${pl.theorie?"bestanden":"offen"}</b>${s.simEmpf?` · Simulator empfohlen am ${isoDE(s.simEmpf)}`:""}</div>
-    <div class="pr-sec"><h3><span>Fahrstunden</span><span class="pr-cnt">${std.length}/30</span></h3><div class="pr-list">${std.length?std.join(" · "):"—"}</div><div class="pr-sub">${sonder}</div></div>
+    <div class="pr-sec"><h3><span>Fahrstunden</span><span class="pr-cnt">${std.length}</span></h3><div class="pr-list">${std.length?std.join(" · "):"—"}</div><div class="pr-sub">${sonder}</div></div>
     ${stufenHtml}`;
   printDoc("Ausbildungsplan",body,{bezug:_druckBezug(s)});
 }
@@ -19100,13 +19354,13 @@ function printGesamtakte(s){
     profilSec=`<div class="pr-sec"><h3><span>Persönlichkeitsprofil</span></h3><div class="pr-sub">Noch kein Bogen ausgefüllt.</div></div>`;
   }
   // 3. Fahrstunden + Sonderfahrten
-  const std=[]; for(let i=1;i<=30;i++){ if(pl.stunden[i])std.push(`${pad2(i)}. ${esc(pl.stunden[i].d)}${pl.fahrcheck[i]?" (FC)":""}`); }
+  const std=_stdSchluessel(pl).map((k,j)=>`${pad2(j+1)}. ${esc(pl.stunden[k].d)}${Number(pl.stunden[k].min)===45?" (45 Min.)":""}${pl.fahrcheck[k]?" (FC)":""}`);
   const sonderRows=sonderDefFuer(s).map(sd=>{
     const arr=pl.sonder[sd.key]||[];
     const dates=arr.filter(sfDone).map(o=>esc(o.d)).join(", ")||"—";
     return `<tr><td>${esc(sd.label)}</td><td>${sfCount(arr)}/${sd.soll}</td><td>${dates}</td></tr>`;
   }).join("");
-  const fahrSec=`<div class="pr-sec"><h3><span>Fahrstunden</span><span class="pr-cnt">${std.length}/30</span></h3><div class="pr-list">${std.length?std.join(" · "):"—"}</div></div>
+  const fahrSec=`<div class="pr-sec"><h3><span>Fahrstunden</span><span class="pr-cnt">${std.length}</span></h3><div class="pr-list">${std.length?std.join(" · "):"—"}</div></div>
     <div class="pr-sec"><h3><span>Sonderfahrten</span></h3><table class="pr-tbl"><tbody>${sonderRows}</tbody></table></div>`;
   // 4. Ausbildungsplan-Stufen (alle Ampeln)
   const stufenHtml=stufenFor(s).map(st=>{

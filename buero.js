@@ -2520,6 +2520,23 @@ function lkwKlassenWahl(x) {
   if (k === "C1E") return w === "C1+C1E" ? ["C1", "C1E"] : ["C1E"];
   return ["C", "C1"].includes(k) ? [k] : null;
 }
+/* Übrige Fahrchecks (Werkstatt 10.12.2026): gleiche Rechnung wie in der App (KR.fcTopf). Quelle: Kästchen im Ausbildungsplan der App
+   (ausbildung.plan) und Paket/Nachkauf/Korrektur aus ausbildung.fcKonto; ein hier verkauftes Paket gilt, solange in der App keins gewählt ist.
+   Im Büro nur lesen: Paket, Nachkauf und Korrektur trägt der Fahrlehrer in der App ein. Ohne Paket: nichts. */
+function fcBueroHTML(x) {
+  if (!x || !KR.fcTopf) return "";
+  const a = x.ausbildung || {}, liste = KR.fcKontoListe(a.fcKonto);
+  const vk = typeof bkAktivesPaket === "function" ? bkAktivesPaket(x.id) : null;
+  const eigen = liste.some((e) => e.art === "paket" || e.art === "ohne");
+  const t = KR.fcTopf(a.fcKonto, a.plan, vk && !eigen ? KR.fcPaketGroesse(vk.posten) : null);
+  if (!t.hatPaket) return "";
+  const name = t.name || (vk && !eigen ? vk.name : "") || "Paket";
+  const z = (n) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("de-DE");
+  const st = t.uebrig < 0 ? `${z(-t.uebrig)} mehr gefahren als gekauft` : t.leer ? "Alle verbraucht · nachkaufen" : t.wenig ? "Bald nachkaufen" : "";
+  const farbe = t.leer ? " fc-leer" : t.wenig ? " fc-wenig" : "";
+  return `<p class="fc-buero${farbe}" data-fc-buero><span>${esc(name)}</span> · Übrige Fahrchecks: <b>${z(t.uebrig)}</b>${st ? ` · ${esc(st)}` : ""}
+    <span class="leise klein" style="display:block;">${z(t.verbraucht)} von ${z(t.gesamt)} verbraucht (Fahrstunden ${z(t.fahrstunden)}, Sonderfahrten ${z(t.sonder)}). Eingetragen im Ausbildungsplan der App.</span></p>`;
+}
 function sonderZaehlerHTML(x) {
   const fl = S.lehrer.find((l) => l.id === x.fahrlehrer_id);
   if (!fl || !fl.ohne_app || istUmschreiber(x)) return "";
@@ -2703,6 +2720,7 @@ function schuelerDialog(id) {
       ${id && typeof zmBlockHTML === "function" ? zmBlockHTML(id) : ""}
       ${id && typeof emBlockHTML === "function" ? emBlockHTML(id) : ""}
       ${id ? `<div class="voll">${theorieAkteHTML(id)}</div>` : ""}
+      ${id && fcBueroHTML(x) ? `<div class="voll">${fcBueroHTML(x)}</div>` : ""}
       ${id && sonderZaehlerHTML(x) ? `<div class="voll">${sonderZaehlerHTML(x)}</div>` : ""}
       ${id ? `<div class="voll" id="notizBlock" data-entwurf>${notizBlockHTML(id, x.fahrlehrer_id)}</div>` : ""}
       <label class="voll">Interne Notiz (nur Büro, der Fahrlehrer sieht sie nicht)<input type="text" name="buero_notiz" maxlength="500" value="${esc(x.buero_notiz || "")}"></label>
