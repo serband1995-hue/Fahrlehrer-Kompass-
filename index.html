@@ -3162,12 +3162,12 @@ body:not(.light){--clay-text:#e8a283;}
 /* 10.12. (🗣 Serband): Seitenname nur noch als kleines, dezent grünes Etikett oben links – auf allen Seiten gleich, kein großer Titel. */
 :root{--seiten-etikett:#2F6B47;}
 body:not(.light){--seiten-etikett:#8cc9a2;}
-#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]),#view .heute2 .h2-titel:not(.sf-titel),#view .schueler2 .sl-titel,#view[data-seite2] .view-inner.str2 .sl-titel,#view .view-inner.str2 .sl-titel,#view .fp-app .fp-titel{
+#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]):not(.kein-etikett),#view .heute2 .h2-titel:not(.sf-titel),#view .schueler2 .sl-titel,#view[data-seite2] .view-inner.str2 .sl-titel,#view .view-inner.str2 .sl-titel,#view .fp-app .fp-titel{
   font-family:var(--k-font-text) !important;font-size:13px !important;font-weight:700 !important;letter-spacing:.01em !important;line-height:1.3 !important;
   color:var(--seiten-etikett) !important;font-style:normal !important;white-space:normal;}
-#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]) *{font-family:inherit !important;color:inherit !important;font-style:normal !important;}
-#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]){margin:0 0 10px !important;}
-#view[data-seite2] .view-inner .row-between>.sec-h:not([style*="font-size"]),#view[data-seite2] .view-inner .pk-kopf>.sec-h{margin:0 !important;}
+#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]):not(.kein-etikett) *{font-family:inherit !important;color:inherit !important;font-style:normal !important;}
+#view[data-seite2] .view-inner .sec-h:not([style*="font-size"]):not(.kein-etikett){margin:0 0 10px !important;}
+#view[data-seite2] .view-inner .row-between>.sec-h:not([style*="font-size"]):not(.kein-etikett),#view[data-seite2] .view-inner .pk-kopf>.sec-h{margin:0 !important;}
 #view .fp-app .fp-titel{margin:0 0 4px !important;}
 /* Heute: „Heute“ klein grün, das Datum klein grau daneben */
 #view .heute2 .h2-kopf>div:first-child{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;flex-wrap:wrap;gap:2px 8px;}
@@ -16856,7 +16856,7 @@ function renderResultStep(s){
   const pass=_examChoice==='pass';
   view.innerHTML=`<div class="view-inner view-read fade-up" data-entwurf>
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Zurück</button></div>
-    <div class="sec-h" style="margin:4px 0 6px;">${pass?'<span class="o">Bestanden</span>':'Nicht <span class="o">bestanden</span>'}</div>
+    <div class="sec-h kein-etikett" style="margin:4px 0 6px;">${pass?'<span class="o">Bestanden</span>':'Nicht <span class="o">bestanden</span>'}</div>
     <p style="color:var(--muted);font-size:13.5px;margin-bottom:16px;">${esc(s.name)} · Prüfer: <b style="color:var(--txt)">${esc(_examPr)}</b></p>
     <div class="field"><label>Datum</label><input type="date" id="exDate" value="${esc(defDate)}"></div>
     ${t?`<p class="muted-p" style="font-size:12px;margin:-6px 0 12px;">Übernommen vom Prüfungstermin am ${isoDE(t.date)}${t.date<todayISO()?" (vergangen)":""} — bei Bedarf ändern.</p>`:`<p class="muted-p" style="font-size:12px;margin:-6px 0 12px;">Kein Prüfungstermin gefunden — heutiges Datum eingesetzt. <b>Bitte prüfen.</b></p>`}
@@ -16978,7 +16978,7 @@ function renderExam(s){
   const prChips=DB.pruefer.map(p=>`<button class="pr-chip${p===_examPr?' on':''}" data-pr="${esc(p)}">${esc(p)}</button>`).join("");
   view.innerHTML=`<div class="view-inner view-read fade-up" data-entwurf>
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Zurück</button></div>
-    <div class="sec-h" style="margin:4px 0 16px;">${pass?'<span class="o">Bestanden</span>':'Nicht <span class="o">bestanden</span>'}</div>
+    <div class="sec-h kein-etikett" style="margin:4px 0 16px;">${pass?'<span class="o">Bestanden</span>':'Nicht <span class="o">bestanden</span>'}</div>
     <div class="field"><label>Datum</label><input type="date" id="exDate" value="${esc(defDate)}"></div>
     ${datumHinweis}
     <div class="field"><label>Prüfer</label>
@@ -17121,7 +17121,7 @@ function routePruefungen(){
     toastUndo(`${nm}: Theorie bestanden${s.ready?" · prüfungsbereit":""}`,()=>{
       // Schüler frisch holen (die Liste kann inzwischen neu geladen sein); nur neu zeichnen, wenn die Prüfungen noch offen sind
       const s2=DB.students.find(x=>x.id===sid); if(!s2)return;
-      theorieStandZurueck(s2,alt); save(); if(document.querySelector(".pt-tab"))routePruefungen();
+      theorieStandZurueck(s2,alt); save(); const _top=_navStack[_navStack.length-1]; if(document.querySelector(".pt-tab")&&_top&&["routePruefungen","routePruefungenWoche","routePrueferListe"].includes(_top.name)&&typeof window[_top.name]==="function")window[_top.name](); /* die gerade offene Ansicht neu zeichnen (seit 10.12. hat auch Woche/Prüfer die Filterzeile) */
     },_undoMs());
   }));
   document.querySelectorAll(".wait-card").forEach(c=>c.addEventListener("click",()=>routeDetail(c.dataset.id)));
