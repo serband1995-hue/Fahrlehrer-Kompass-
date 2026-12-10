@@ -3173,10 +3173,6 @@ body:not(.light){--seiten-etikett:#8cc9a2;}
 #view .heute2 .h2-kopf>div:first-child{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;flex-wrap:wrap;gap:2px 8px;}
 #view .heute2 .h2-kopf .h2-datum{font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;}
 #view .heute2 .h2-titel:not(.sf-titel){margin:0 !important;}
-/* Schüler: Sortierung als EINE Zeile (wie die Prüfungen-Filter), wischbar */
-.schueler2 .sl-sorten{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;margin:0 calc(-1 * var(--pad,16px)) 12px;padding:0 var(--pad,16px) 2px;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);}
-.schueler2 .sl-sorten::after{content:"";flex:0 0 calc(var(--pad,16px) - 6px);}
-.schueler2 .sl-sorten .sl-sort{flex:0 0 auto;width:auto;padding:0 12px;font-size:13px;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -10073,8 +10069,7 @@ function routeHome(){
     <div style="position:fixed;right:6px;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;align-items:center;background:var(--surface);border-radius:12px;padding:4px 3px;box-shadow:var(--elev-2);${(sortiertAlpha&&!gruppiertNachFahrlehrer&&list.length)?'':'display:none;'}" id="alphaNav">${letterNav}</div>`;
   animateRings();
   document.querySelectorAll(".s-card").forEach(c=>c.addEventListener("click",()=>routeDetail(c.dataset.id)));
-  document.querySelectorAll("[data-sort]").forEach(b=>b.addEventListener("click",()=>{ const x=b.parentNode.scrollLeft; _homeSortMode[_fsAgg?"gesamt":"eigen"]=b.dataset.sort; _slSortMerken(b.dataset.sort); routeHome(); const l=document.querySelector("#view .sl-sorten"); if(l)l.scrollLeft=x; _ptReiterZeigen("#view .sl-sorten"); }));
-  _ptReiterZeigen("#view .sl-sorten");
+  document.querySelectorAll("[data-sort]").forEach(b=>b.addEventListener("click",()=>{ _homeSortMode[_fsAgg?"gesamt":"eigen"]=b.dataset.sort; _slSortMerken(b.dataset.sort); routeHome(); }));
   const _hfb=$("#homeFilterBtn"); if(_hfb)_hfb.addEventListener("click",openHomeFilterSheet);
   document.querySelectorAll(".alpha-nav-btn").forEach(b=>b.addEventListener("click",()=>{
     const el=document.getElementById("alpha-"+b.dataset.letter);
@@ -18931,7 +18926,7 @@ function routePrueferListe(){
   let html=`<div class="view-inner view-read fade-up">
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Prüfungen</button></div>
     ${_pruefKopfHTML("pruefer",..._pruefKopfZahlen())}
-    <div class="pk-hinweis"><p class="muted-p">Tippe auf <b style="color:var(--txt)">!</b> für die Kurz-Info, oder auf den Namen für die ganze Akte.</p><button class="mini-btn" id="addPruefer">+ Prüfer</button></div>`;
+    <div class="pk-hinweis"><p class="muted-p"><b style="color:var(--txt)">!</b> = Kurz-Info, Name = ganze Akte.</p><button class="mini-btn" id="addPruefer">+ Prüfer</button></div>`;
   if(!arr.length){ html+=`<p class="muted-p">Noch kein Prüfer angelegt.</p>`; }
   else arr.forEach(nm=>{
     const pd=DB.prueferData[nm]||{tags:[],routen:[],notiz:""};
@@ -20088,7 +20083,13 @@ function _seite2Markieren(name){
           // Dieselbe Ansicht erneut aufrufen (z.B. nach dem Speichern) erzeugt keinen
           // neuen Eintrag - sonst muesste man mehrfach zurueck fuer einen Schritt.
           gleichSeite=gleich;
-          if(gleich||kalBlaettern)_navStack[_navStack.length-1]={name,fn:orig,args,y:gleich?letzte.y:0,titel:letzte.titel,agg:letzte.agg};
+          // 10.12.: Prüfungen-Filterzeile – zwischen „Diese Woche“, „Prüfer“ und den Prüfungen-Reitern seitwärts wechseln ist kein Schritt tiefer.
+          // Der Verlauf bleibt höchstens „Prüfungen › Woche/Prüfer“; zurück zu einem Prüfungen-Reiter führt auf den vorhandenen Eintrag.
+          const _pSeit=new Set(["routePruefungenWoche","routePrueferListe"]);
+          const pruefSeit=!gleich&&!!letzte&&_pSeit.has(letzte.name)&&(_pSeit.has(name)||name==="routePruefungen");
+          if(pruefSeit&&name==="routePruefungen"&&_navStack.length>1&&_navStack[_navStack.length-2].name==="routePruefungen"){ _navStack.pop(); const d=_navStack[_navStack.length-1]; _navStack[_navStack.length-1]={name,fn:orig,args,y:0,titel:d.titel,agg:d.agg}; }
+          else if(pruefSeit)_navStack[_navStack.length-1]={name,fn:orig,args,y:0,titel:letzte.titel,agg:letzte.agg};
+          else if(gleich||kalBlaettern)_navStack[_navStack.length-1]={name,fn:orig,args,y:gleich?letzte.y:0,titel:letzte.titel,agg:letzte.agg};
           else{
             // K10: Stelle der Seite merken, die man gerade verlässt – Zurück führt genau dorthin
             if(letzte){ try{ const vw=document.getElementById("view"); if(vw)letzte.y=vw.scrollTop; letzte.titel=(($("#tbTitle")&&$("#tbTitle").textContent)||"").trim(); }catch(e){} }
