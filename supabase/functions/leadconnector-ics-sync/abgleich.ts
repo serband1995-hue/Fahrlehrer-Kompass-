@@ -20,6 +20,10 @@ import { berlinTeile, parseDT, plusTage, sperrzeiten, type RohEvent } from "./ic
 export const VORLAUF_TAGE = 150;          // wie weit in die Zukunft Eintraege uebernommen werden
 export const MAX_STORNOS_PRO_LAUF = 10;   // ab hier zusaetzlich die Haelfte-Regel (Feed-Einbruch)
 export const MAX_HEILEN_PRO_LAUF = 10;    // wieder aufgetauchte Termine je Lauf
+// Geheilt werden nur Absagen ab diesem Zeitpunkt. Aeltere Faelle (Altbestand) werden nur gemeldet - die
+// entscheidet Serband (Richter W47). Beim Einspielen auf den Einspiel-Zeitpunkt setzen.
+export const HEILEN_AB = "2026-12-10T12:00:00Z";
+export const GEDAECHTNIS_TAGE = 160;      // so lange merkt sich der Abgleich jede Heilung (Fenster 150 Tage + Puffer)
 export const NICHT_UEBERNOMMEN_NACH_MIN = 60; // so lange darf eine Buchung auf die App warten, bevor sie zaehlt
 export const BUCHUNGSLINK = /\/widget\/(?:booking|cancel-booking)\/([A-Za-z0-9]+)/;
 const FELDER = ["datum", "von", "bis", "schueler_name", "schueler_telefon", "schueler_email", "subtyp", "fahrzeug_typ", "fahrzeug", "art", "block_typ"];
@@ -184,7 +188,7 @@ export function kontrolle(soll: Soll[], pb: any[], kt: Map<string, any>, heute: 
       if (alterMin <= NICHT_UEBERNOMMEN_NACH_MIN) { z.wartet++; continue; }
     }
     z.zu_viel++; notiz("zu_viel", r.lc_termin_id, r.datum, r.von);
-    if (r.cancel_synced && heilenErlaubt(r, t, heute, jetztZeit) && !schonGeheilt.has(r.id) && heilen.length < MAX_HEILEN_PRO_LAUF) heilen.push(r.id);
+    if (r.cancel_synced && r.storniert_at && String(r.storniert_at) >= HEILEN_AB && heilenErlaubt(r, t, heute, jetztZeit) && !schonGeheilt.has(r.id) && heilen.length < MAX_HEILEN_PRO_LAUF) heilen.push(r.id);
   }
   const abweichungen = z.fehlt_buchung + z.nicht_uebernommen + z.fehlt_im_kompass + z.zeit_abweichend + z.dauer_abweichend + z.zu_viel;
   return { zahlen: z, abweichungen, details, heilen };
@@ -205,7 +209,9 @@ export interface DbPort {
   schonGeheilt(): Promise<string[] | null>;                          // Buchungs-IDs aus details.geheilt der letzten 7 Tage; null = unbekannt
 }
 
-export async function abgleichLauf(db: DbPort, alle: RohEvent[], jetzt: Date, heute: string) {
+// trocken = true: nur lesen (fuer ?preview=1). Alle Zaehler zeigen dann, was ein echter Lauf tun WUERDE.
+export async function abgleichLauf(db: DbPort, alle: RohEvent[], jetzt: Date, heute: string, trocken = false) {
+  if (trocken) db = { ...db, pbStornieren: async () => null, pbAendern: async () => null, pbAnlegen: async () => null, pbHeilen: async () => null, logSchreiben: async () => {} };
   const bisDatum = fensterEnde(heute);
   const jetztIso = jetzt.toISOString();
   const fehler: string[] = [];
@@ -274,7 +280,7 @@ export async function abgleichLauf(db: DbPort, alle: RohEvent[], jetzt: Date, he
   if (k && k.heilen.length) { const e = await db.pbHeilen(k.heilen); if (e) fehler.push(e); else { geheilt = k.heilen.length; geheiltIds.push(...k.heilen); } }
 
   const abweichungen = k ? k.abweichungen : null;
-  const ergebnis = { angelegt, aktualisiert, verschoben, storniert, uebersprungen, geheilt, abweichungen, fehler };
+  const ergebnis = { angelegt, aktualisiert, verschoben, storniert, uebersprungen, geheilt, abweichungen, kontrolle: k ? k.zahlen : null, fehler };
   await db.logSchreiben({
     fahrlehrer_ids: fahrlehrerIds, abweichungen: abweichungen ?? 0,
     zahlen: { ...(k ? k.zahlen : { kontrolle_ausgelassen: 1 }), angelegt, aktualisiert, verschoben, storniert, uebersprungen, geheilt, fehler: fehler.length, blockiert: blockiert ? 1 : 0 },

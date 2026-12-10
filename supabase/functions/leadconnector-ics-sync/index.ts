@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
 import { berlinTeile, parseICS } from "./ics.ts";
-import { abgleichLauf, fensterEnde, sollBauen, type DbPort } from "./abgleich.ts";
+import { abgleichLauf, GEDAECHTNIS_TAGE, type DbPort } from "./abgleich.ts";
 
 /*
   leadconnector-ics-sync
@@ -20,7 +20,7 @@ import { abgleichLauf, fensterEnde, sollBauen, type DbPort } from "./abgleich.ts
   dann Kontrolle gegen kalender_termine). Jeder Lauf schreibt eine Zeile in lc_abgleich_log.
 
   Aufgerufen per Cron (cron.job 'leadconnector-ics-sync'), abgesichert durch x-cron-secret.
-  Mit ?preview=1 wird NICHTS geschrieben, nur zurueckgegeben, was gelesen und wie es interpretiert wuerde.
+  Mit ?preview=1 wird NICHTS geschrieben (Trockenlauf), nur Zahlen: was ein echter Lauf jetzt tun wuerde.
 
   Erinnerungs-Mails verschickt LeadConnector selbst - daher reminder_sent = true. Dieser Lauf verschickt
   keine Mails; er schickt nur eine Sammel-Push an den Fahrlehrer.
@@ -78,8 +78,9 @@ Deno.serve(async (req: Request) => {
   } catch (e) {
     return new Response(JSON.stringify({ fehler: e instanceof Error ? e.message : String(e) }), { status: 502, headers: JSON_HEADERS });
   }
-  if (!icsText.includes("BEGIN:VCALENDAR")) {
-    return new Response(JSON.stringify({ fehler: "Antwort ist kein Kalender" }), { status: 502, headers: JSON_HEADERS });
+  // Auch das Ende muss da sein: ein abgeschnittener Feed wuerde sonst echte Termine stornieren.
+  if (!icsText.includes("BEGIN:VCALENDAR") || !/END:VCALENDAR\s*$/.test(icsText)) {
+    return new Response(JSON.stringify({ fehler: "Antwort ist kein vollstaendiger Kalender" }), { status: 502, headers: JSON_HEADERS });
   }
 
   const alle = parseICS(icsText);
@@ -87,15 +88,6 @@ Deno.serve(async (req: Request) => {
   const heute = berlinTeile(jetzt).datum;
 
   const { data: zuordnungen } = await supa.from("lc_zuordnung").select("*").eq("aktiv", true);
-
-  if (preview) {
-    const fehler: string[] = [];
-    const { soll, uebersprungen } = sollBauen(alle, zuordnungen || [], heute, fensterEnde(heute), fehler);
-    return new Response(JSON.stringify({
-      buchungen: soll.filter((s) => !s.sperre).length, sperrzeiten: soll.filter((s) => s.sperre).length, uebersprungen, fehler,
-      eintraege: soll.map((s) => ({ sperre: s.sperre, ...s.satz })),
-    }, null, 2), { status: 200, headers: JSON_HEADERS });
-  }
 
   const msg = (e: any) => (e ? String(e.message || e) : null);
   // Lesen fuer die Kontrolle: Fehler werfen (abgleichLauf laesst die Kontrolle dann aus, statt falsch zu melden).
@@ -118,20 +110,36 @@ Deno.serve(async (req: Request) => {
     ktNachIds: async (ids) => lies(await supa.from("kalender_termine")
       .select("id, datum, von, bis, art, status, geloescht, admin_entfernt_am, payload").in("id", ids)),
     // null = nicht pruefbar (z. B. Log-Tabelle fehlt) -> dann wird nicht geheilt, nur gemeldet.
+    // Nur Zeilen MIT Heilung, seitenweise (Supabase liefert sonst hoechstens 1000 Zeilen).
     schonGeheilt: async () => {
-      const r = await supa.from("lc_abgleich_log").select("geheilt:details->geheilt")
-        .gte("lauf_am", new Date(jetzt.getTime() - 7 * 86400000).toISOString());
-      if (r.error) return null;
-      return (r.data || []).flatMap((z: any) => Array.isArray(z.geheilt) ? z.geheilt : []);
+      const ab = new Date(jetzt.getTime() - GEDAECHTNIS_TAGE * 86400000).toISOString();
+      const ids: string[] = [];
+      for (let von = 0; von < 50000; von += 1000) {
+        const r = await supa.from("lc_abgleich_log").select("id, geheilt:details->geheilt")
+          .gte("lauf_am", ab).neq("details->>geheilt", "[]").order("id").range(von, von + 999);
+        if (r.error) return null;
+        for (const z of r.data || []) if (Array.isArray((z as any).geheilt)) ids.push(...(z as any).geheilt);
+        if ((r.data || []).length < 1000) break;
+      }
+      return ids;
     },
     pbHeilen: async (ids) => msg((await supa.from("public_bookings").update({ cancel_synced: false })
       .in("id", ids).eq("status", "storniert")).error),
     logSchreiben: async (zeile) => {
       await supa.from("lc_abgleich_log").insert(zeile);
       // Nur eine Woche aufheben (288 Laeufe am Tag).
-      await supa.from("lc_abgleich_log").delete().lt("lauf_am", new Date(jetzt.getTime() - 7 * 86400000).toISOString());
+      // Zeilen ohne Heilung nach 7 Tagen weg; Zeilen mit Heilung bleiben als Gedaechtnis (GEDAECHTNIS_TAGE).
+      await supa.from("lc_abgleich_log").delete().lt("lauf_am", new Date(jetzt.getTime() - 7 * 86400000).toISOString()).eq("details->>geheilt", "[]");
+      await supa.from("lc_abgleich_log").delete().lt("lauf_am", new Date(jetzt.getTime() - GEDAECHTNIS_TAGE * 86400000).toISOString());
     },
   };
+
+  // ?preview=1: Trockenlauf - liest alles, schreibt nichts, zeigt nur Zahlen (keine Namen):
+  // wie viele Absagen, Neuanlagen, Verschiebungen und Heilungen ein echter Lauf jetzt machen wuerde.
+  if (preview) {
+    const { ergebnis } = await abgleichLauf(db, alle, jetzt, heute, true);
+    return new Response(JSON.stringify({ vorschau: true, ...ergebnis }, null, 2), { status: 200, headers: JSON_HEADERS });
+  }
 
   const { ergebnis, meldungen } = await abgleichLauf(db, alle, jetzt, heute);
   const fehler = ergebnis.fehler;

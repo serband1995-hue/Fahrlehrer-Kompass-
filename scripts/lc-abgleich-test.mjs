@@ -10,7 +10,7 @@ const pruefe = (id, text, bed, info = "") => { if (bed) { ok++; console.log(`ok 
 
 const FL = "fl-1", KAL = "KalA";
 const HEUTE = "2026-12-10";
-const JETZT = new Date("2026-12-10T09:00:00Z");
+const JETZT = new Date("2026-12-10T13:00:00Z"); // nach HEILEN_AB
 
 // ---------- ICS bauen
 const buchung = (uid, start, ende, extra = {}) => ({ uid, start, ende, summary: extra.summary || "Testschueler Eins",
@@ -46,7 +46,7 @@ function neueWelt() {
     zuordnungen: async () => [{ kalender_id: KAL, fahrlehrer_id: FL, fahrzeug_typ: "schalt", subtyp: "uebung", aktiv: true }],
     pbNachKeys: async (keys) => pb.filter((r) => keys.includes(r.lc_termin_id)).map((r) => ({ ...r })),
     pbLaufende: async (ab, bis) => pb.filter((r) => r.status === "bestaetigt" && String(r.lc_termin_id).includes("@google.com") && r.datum >= ab && r.datum <= bis).map((r) => ({ ...r })),
-    pbStornieren: async (ids, t) => { for (const r of pb) if (ids.includes(r.id)) Object.assign(r, { status: "storniert", storniert_at: t }); return null; },
+    pbStornieren: async (ids, t) => { for (const r of pb) if (ids.includes(r.id)) Object.assign(r, { status: "storniert", storniert_at: t, cancel_synced: false }); return null; },
     pbAendern: async (id, patch) => { const r = pb.find((x) => x.id === id); const e = pbFehler({ ...r, ...patch }, id); if (e) return e; Object.assign(r, patch); return null; },
     pbAnlegen: async (saetze) => {
       const neu = [];
@@ -186,7 +186,7 @@ function neueWelt() {
 }
 { // T17 Kontrolle: frisch angelegt und noch nicht uebernommen zaehlt nicht als Fehler, nach 60 Min schon
   const soll = [{ key: "a@google.com", satz: { datum: "2026-12-15", von: "10:00", bis: "11:30" } }];
-  const pb = [{ id: "1", lc_termin_id: "a@google.com", status: "bestaetigt", merged: false, datum: "2026-12-15", von: "10:00", created_at: "2026-12-10T08:50:00Z" }];
+  const pb = [{ id: "1", lc_termin_id: "a@google.com", status: "bestaetigt", merged: false, datum: "2026-12-15", von: "10:00", created_at: "2026-12-10T12:50:00Z" }];
   const k1 = kontrolle(soll, pb, new Map(), HEUTE, JETZT.getTime());
   const k2 = kontrolle(soll, pb, new Map(), HEUTE, JETZT.getTime() + 2 * 3600000);
   pruefe("T17", "Wartezeit fuer die App: 10 Min ok, 2 Std = Abweichung", k1.abweichungen === 0 && k1.zahlen.wartet === 1 && k2.abweichungen === 1);
@@ -221,6 +221,26 @@ function neueWelt() {
   w.db.ktNachIds = async () => { throw new Error("Netz weg"); };
   const r2 = await w.lauf(b);
   pruefe("T20b", "Lesefehler: Kontrolle ausgelassen statt falschem Alarm", r2.abweichungen === null && r2.geheilt === 0 && r2.fehler.some((f) => /Kontrolle ausgelassen/.test(f)), JSON.stringify(r2));
+}
+{ // T21 Altbestand (Absage vor HEILEN_AB) wird nur gemeldet; Gedaechtnis haelt auch nach 8 Tagen; Trockenlauf schreibt nichts
+  const w = neueWelt();
+  const a = buchung("a1@google.com", "20261222T090000Z", null), b = buchung("b1@google.com", "20261223T090000Z", null);
+  await w.lauf([a, b], new Date("2026-12-09T09:00:00Z"), "2026-12-09"); w.app();
+  await w.lauf([b], new Date("2026-12-09T10:00:00Z"), "2026-12-09"); w.app(); // Absage am 09.12. = Altbestand
+  const tot = [...w.kt.values()].find((t) => t.geloescht); tot.geloescht = false;
+  const r = await w.lauf([b]);
+  pruefe("T21", "Altbestand: wieder aufgetauchter Termin gemeldet, nicht entfernt", r.abweichungen === 1 && r.geheilt === 0 && tot.geloescht === false, JSON.stringify(r));
+  const w2 = neueWelt();
+  await w2.lauf([a, b]); w2.app(); await w2.lauf([b]); w2.app();
+  const t2 = [...w2.kt.values()].find((t) => t.geloescht); t2.geloescht = false;
+  const g1 = await w2.lauf([b]); w2.app(); t2.geloescht = false;
+  const g2 = await w2.lauf([b], new Date("2026-12-18T13:00:00Z"), "2026-12-18");
+  pruefe("T21b", "Gedaechtnis: 8 Tage spaeter wird nicht erneut entfernt", g1.geheilt === 1 && g2.geheilt === 0 && t2.geloescht === false, JSON.stringify([g1, g2]));
+  const w3 = neueWelt();
+  await w3.lauf([a, b]); w3.app();
+  const vorher = JSON.stringify(w3.pb), logVorher = w3.log.length;
+  const v = (await abgleichLauf(w3.db, parseICS(ics([b, buchung("c1@google.com", "20261224T090000Z", null)])), JETZT, HEUTE, true)).ergebnis;
+  pruefe("T21c", "Trockenlauf (preview): zaehlt 1 Absage + 1 neu, schreibt nichts", v.storniert === 1 && v.angelegt === 1 && JSON.stringify(w3.pb) === vorher && w3.log.length === logVorher, JSON.stringify(v));
 }
 { // T18 Buero: Zeile auf der Startseite
   const { readFile } = await import("node:fs/promises");
