@@ -156,6 +156,11 @@ for (const [w, h] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
     await page.evaluate(() => { try { closeSheet(); } catch (e) {} });
     return gleich(await zahl(page), "22");
   });
+  await pruefe(P + " E1b", "Bearbeiten ohne Änderung behält ein Paket, dessen Vorlage nicht geladen ist", async () => {
+    await page.evaluate(() => { const s = DB.students[0]; s.fcKonto = { p: { art: "paket", anzahl: 22, name: "Vorlage weg", vorlage_id: "unbekannt", am: "2026-12-10T09:00:00Z" } }; routeSchuelerForm(s.id); });
+    await page.waitForTimeout(300); await page.click("#saveBtn"); await page.waitForTimeout(300);
+    return gleich(await page.evaluate(() => Object.keys(DB.students[0].fcKonto).length + "|" + (document.querySelector(".fc-zeile .fcz-z b") || {}).textContent), "1|22");
+  });
   await pruefe(P + " E2", "Ohne Paket: keine Zeile, kein Platzhalter", async () => {
     await page.evaluate(() => { const s = DB.students[0]; delete s.fcKonto; routeDetail(s.id); }); await page.waitForTimeout(200);
     return gleich(await page.evaluate(() => document.querySelectorAll(".fc-zeile").length), 0);

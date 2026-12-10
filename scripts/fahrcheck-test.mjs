@@ -72,6 +72,7 @@ gleich("B197", KR.fcPaketGroesse([{ art: "fahrstunde", anzahl: 10 }, { art: "son
 // Ohne Paket: nichts anzeigen; im Büro verkauftes Paket als Basis
 gleich("ohne Paket", KR.fcTopf([], leer()).hatPaket, false);
 gleich("Büro-Paket", KR.fcTopf([], leer(), 22).uebrig, 22);
+gleich("Büro-Paket ohne Fahrchecks zählt nicht", KR.fcTopf([], leer(), 0).hatPaket, false);
 gleich("Akte-Paket geht vor", KR.fcTopf(paket(30), leer(), 22).gesamt, 30);
 // Wenig: ab 10 % Rest
 { const p = leer(); for (let i = 1; i <= 10; i++) p.stunden[i] = tag("2026-12-01"); gleich("wenig bei 2 von 22", KR.fcTopf(paket(22), p).wenig, true);

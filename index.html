@@ -736,7 +736,7 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--txt);}
 /* Fahrstunden: Plus und „45“ (Werkstatt 10.12.2026) */
 .std .std-kn{display:flex;align-items:center;gap:2px;}
 .std .std-kn{gap:6px;}
-.std .kurz{position:relative;border:1px solid var(--line);background:none;color:var(--muted);font-size:11px;font-weight:800;line-height:1;border-radius:5px;padding:3px 5px;cursor:pointer;min-height:22px;}
+.std .kurz{min-width:28px;position:relative;border:1px solid var(--line);background:none;color:var(--muted);font-size:11px;font-weight:800;line-height:1;border-radius:5px;padding:3px 5px;cursor:pointer;min-height:22px;}
 .std .kurz::after{content:"";position:absolute;inset:-8px -3px -8px -8px;}
 .std .kurz.on{background:var(--gold-soft);border-color:var(--gold-line);color:var(--txt);}
 .std-plus{align-items:center;justify-content:center;border-style:dashed;color:var(--muted);font:inherit;}
@@ -760,7 +760,9 @@ body.light .fc-zeile.leer .fcz-z b,body.light .fc-zeile.leer .fcz-s,body.light .
 .fcb-knoepfe{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;}
 .fcb-form{margin-top:10px;}
 .fcb-form label{font-size:12.5px;color:var(--muted);}
-.fcb-form input,.fcb-form select{font-size:16px;}
+.fcb-form input,.fcb-form select{font-size:16px;width:100%;max-width:100%;}
+.fcb-form label{display:block;}
+.fcb-form #fcbNachN{width:90px;}
 .fcb-uebrig.wenig{color:var(--kf-farbe,#e0a030);} .fcb-uebrig.leer{color:var(--zahl-rot);}
 .fcb-verlauf{margin-top:12px;font-size:12.5px;color:var(--muted);}
 .fcb-verlauf summary{cursor:pointer;min-height:36px;display:flex;align-items:center;}
@@ -11420,7 +11422,10 @@ async function _fcVorlagenLaden(){
 }
 function _fcAktuellesPaket(s){ const k=s&&window.KR&&KR.fcKontoListe?KR.fcKontoListe(s.fcKonto):[]; for(let i=k.length-1;i>=0;i--){ const x=k[i]; if(x&&x.art==="ohne")return null; if(x&&x.art==="paket")return x; } return null; }
 function _fcPaketOptionen(sel){
-  return `<option value="">– kein Paket –</option>`+_fcVorlagen().map(p=>`<option value="v:${esc(p.id)}" data-fc="${p.fc}"${sel&&sel.vorlage_id===p.id?" selected":""}>${esc(p.name)}${p.fc?` · ${p.fc} Fahrchecks`:""}</option>`).join("")
+  const liste=_fcVorlagen();
+  // Gewählte Vorlage gerade nicht in der Liste (offline, archiviert): trotzdem anzeigen, sonst löschte „Speichern“ das Paket still (Prüf-Team 10.12.)
+  const fehlt=sel&&sel.vorlage_id&&!liste.some(p=>p.id===sel.vorlage_id)?`<option value="v:${esc(sel.vorlage_id)}" data-fc="${esc(String(sel.anzahl||""))}" selected>${esc(sel.name||"Paket")}</option>`:"";
+  return `<option value="">– kein Paket –</option>`+fehlt+liste.map(p=>`<option value="v:${esc(p.id)}" data-fc="${p.fc}"${sel&&sel.vorlage_id===p.id?" selected":""}>${esc(p.name)}${p.fc?` · ${p.fc} Fahrchecks`:""}</option>`).join("")
     +`<option value="eigen"${sel&&!sel.vorlage_id?" selected":""}>Anderes Paket …</option>`;
 }
 // Feld im Formular „Neuer Schüler / Schüler bearbeiten“: dezent, eine Auswahl und die Zahl der Fahrchecks
@@ -11451,7 +11456,8 @@ function _fcPaketFeldLesen(s){
   if(!v) return akt?{art:"ohne"}:null;
   const n=parseInt($("#f_fcAnzahl").value,10);
   if(!Number.isFinite(n)||n<0||n>999){ toast("Bitte die Zahl der Fahrchecks im Paket eintragen"); $("#f_fcAnzahl").focus(); return false; }
-  const vor=v.startsWith("v:")?_fcVorlagen().find(p=>p.id===v.slice(2)):null;
+  let vor=v.startsWith("v:")?_fcVorlagen().find(p=>p.id===v.slice(2)):null;
+  if(!vor&&v.startsWith("v:")&&akt&&akt.vorlage_id===v.slice(2))vor={id:akt.vorlage_id,name:akt.name||"Paket"}; // Vorlage nicht geladen: bleibt
   const name=vor?vor.name:String($("#f_fcName").value||"").trim().slice(0,60)||"Paket";
   const vid=vor?vor.id:null;
   if(akt&&akt.name===name&&Number(akt.anzahl)===n&&(akt.vorlage_id||null)===vid)return null;
@@ -12022,7 +12028,7 @@ function buildStunden(s){
       if(e.target.closest(".cal,.fc,.kurz"))return;
       const alt=pl.stunden[n], altFc=pl.fahrcheck[n];
       delete pl.stunden[n]; delete pl.fahrcheck[n]; neu();
-      toastUndo("Fahrstunde entfernt",()=>{ if(pl.stunden[n])return; pl.stunden[n]=alt; if(altFc)pl.fahrcheck[n]=altFc; neu(); });
+      toastUndo("Fahrstunde entfernt",()=>{ const k=pl.stunden[n]?_stdNeuerSchluessel(pl):n; pl.stunden[k]=alt; if(altFc)pl.fahrcheck[k]=altFc; neu(); }); // Platz inzwischen neu belegt: nächster freier
     });
     cell.querySelector(".cal").addEventListener("click",e=>{e.stopPropagation();
       _cal={sid:s.id,kind:"std",n,grp:null,idx:null};openPicker(pl.stunden[n]);});
@@ -19307,7 +19313,7 @@ function printPlan(s){
   const body=`
     <div class="pr-meta">Klasse ${esc(s.form||"B")}${s.beginn?` · Beginn ${esc(s.beginn)}`:""}</div>
     <div class="pr-prog">Ausbildungsstand: <b>${pct} %</b> · Theorie: <b>${pl.theorie?"bestanden":"offen"}</b>${s.simEmpf?` · Simulator empfohlen am ${isoDE(s.simEmpf)}`:""}</div>
-    <div class="pr-sec"><h3><span>Fahrstunden</span><span class="pr-cnt">${std.length}/30</span></h3><div class="pr-list">${std.length?std.join(" · "):"—"}</div><div class="pr-sub">${sonder}</div></div>
+    <div class="pr-sec"><h3><span>Fahrstunden</span><span class="pr-cnt">${std.length}</span></h3><div class="pr-list">${std.length?std.join(" · "):"—"}</div><div class="pr-sub">${sonder}</div></div>
     ${stufenHtml}`;
   printDoc("Ausbildungsplan",body,{bezug:_druckBezug(s)});
 }
@@ -19349,7 +19355,7 @@ function printGesamtakte(s){
     const dates=arr.filter(sfDone).map(o=>esc(o.d)).join(", ")||"—";
     return `<tr><td>${esc(sd.label)}</td><td>${sfCount(arr)}/${sd.soll}</td><td>${dates}</td></tr>`;
   }).join("");
-  const fahrSec=`<div class="pr-sec"><h3><span>Fahrstunden</span><span class="pr-cnt">${std.length}/30</span></h3><div class="pr-list">${std.length?std.join(" · "):"—"}</div></div>
+  const fahrSec=`<div class="pr-sec"><h3><span>Fahrstunden</span><span class="pr-cnt">${std.length}</span></h3><div class="pr-list">${std.length?std.join(" · "):"—"}</div></div>
     <div class="pr-sec"><h3><span>Sonderfahrten</span></h3><table class="pr-tbl"><tbody>${sonderRows}</tbody></table></div>`;
   // 4. Ausbildungsplan-Stufen (alle Ampeln)
   const stufenHtml=stufenFor(s).map(st=>{

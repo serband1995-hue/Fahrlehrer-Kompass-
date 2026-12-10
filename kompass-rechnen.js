@@ -693,7 +693,8 @@
       else if (x.art === "ohne") { basis = null; name = ""; dazu = 0; } // „kein Paket“: Topf endet, Verlauf bleibt
       else if (x.art === "nachkauf" || x.art === "korrektur") dazu += fcGanz(x.anzahl);
     }
-    const hatPaket = basis != null || (basisOhnePaket != null && isFinite(basisOhnePaket));
+    // Büro-Paket ohne Übungsstunden/Sonderfahrten (z. B. nur Theorie) ist kein Fahrcheck-Paket: keine rote „0“ (Prüfer Büro 10.12.)
+    const hatPaket = basis != null || (basisOhnePaket != null && isFinite(basisOhnePaket) && basisOhnePaket > 0);
     if (basis == null) basis = hatPaket ? Math.max(0, fcGanz(basisOhnePaket)) : 0;
     const v = fcVerbrauchAusPlan(plan), gesamt = basis + dazu, uebrig = gesamt - v.verbraucht;
     return { hatPaket: hatPaket || dazu !== 0, name, basis, dazu, gesamt, verbraucht: v.verbraucht, fahrstunden: v.fahrstunden, sonder: v.sonder,
