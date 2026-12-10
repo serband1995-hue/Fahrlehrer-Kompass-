@@ -148,7 +148,8 @@ const BEDIEN = {
   "kalender-tag": {"ids": ["calBody", "calFilterBtn", "calFilters", "calGear", "calKW", "calNext", "calPrev", "calSearch", "calTitle", "calToday", "calViewBtn"], "daten": ["data-evedit", "data-f", "data-freeslot"], "knoepfe": 15},
   "kalender-monat": {"ids": ["calBody", "calFilterBtn", "calFilters", "calGear", "calKW", "calNext", "calPrev", "calSearch", "calTitle", "calToday", "calViewBtn"], "daten": ["data-f"], "knoepfe": 11},
   "detail": {"ids": ["akadOn", "akademieFortschrittSlot", "backBtn", "dashEmpfehlungen", "dashFormPills", "dashTheoToggle", "dashUmschreiberToggle", "delBtn", "editBtn", "pruefReifBtn", "sehhilfeBtn", "shareStandBtn", "simOn", "theoEdit", "theoFill", "theoPct", "waKontaktBtn"], "daten": ["data-akte", "data-form", "data-go"], "knoepfe": 23},
-  "plan": {"ids": ["backBtn", "c_autobahn", "c_nacht", "c_ueberland", "pdfPlanBtn", "planActions", "planPrognose", "planRing", "readyForce", "readyLk", "stdGrid", "stufenWrap"], "daten": ["data-akte", "data-done", "data-faid", "data-info", "data-lz", "data-lzalle", "data-note", "data-sn", "data-std", "data-v"], "knoepfe": 323},
+  // Werkstatt 10.12.2026 (🗣 Serband): Fahrstunden-Fläche hat statt 30 leerer Kästchen (je Kalender + FC, data-std) nur ein Plus; gewollt weniger Knöpfe.
+  "plan": {"ids": ["backBtn", "c_autobahn", "c_nacht", "c_ueberland", "pdfPlanBtn", "planActions", "planPrognose", "planRing", "readyForce", "readyLk", "stdGrid", "stufenWrap"], "daten": ["data-akte", "data-done", "data-faid", "data-info", "data-lz", "data-lzalle", "data-note", "data-sn", "data-v"], "knoepfe": 273},
   "notes": {"ids": ["backBtn", "noteArea", "saveNote"], "daten": ["data-akte"], "knoepfe": 8},
   "settings": {"ids": ["allDevicesLogoutBtn", "expBtn", "impBtn", "impFile", "qrAusgabe", "qrEingabe", "qrErzeugen", "weatherCityInput", "weatherOnToggle", "weatherSaveBtn"], "daten": ["data-vis"], "knoepfe": 23},
 };
