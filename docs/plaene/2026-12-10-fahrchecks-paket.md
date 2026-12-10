@@ -1,6 +1,19 @@
 # Plan: Pakete und übrige Fahrchecks in der Schülerakte (Werkstatt 10.12.2026)
 
-Stand: Plan, wartet auf Serbands Antwort in OMNIA (`entscheidungen/e-2026-12-10-fahrchecks`).
+Stand: **gebaut (v181)**. Serband hat im Chat (10.12.) entschieden: Quelle sind die vorhandenen Kästchen im Ausbildungsplan, kein Kalender, kein Büro-Haken, keine neue Tabelle (OMNIA `e-2026-12-10-fahrchecks` beantwortet).
+
+## Umsetzung (10.12.)
+- Ausbildungsplan › Fahrstunden: statt 30 leerer Kästchen nur die eingetragenen und ein **Plus** (heutiges Datum, 2 Fahrchecks). Neben dem Kalender **„45“** (`min: 45`, 1 Fahrcheck). Kalender, FC bleiben. Antippen entfernt mit Rückgängig. Doppeltipp-Schutz.
+- Sonderfahrt-Kästchen zählen je 1.
+- `KR.fcTopf(konto, plan, basisBuero)`: Paket (letztes gewähltes) + weitere Pakete + Korrekturen − Kästchen. Ab 20 % Rest bernstein, bei 0 rot, darunter nur mit Bestätigung.
+- `fcKonto` in der Akte (jsonb `ausbildung`) als Objekt mit eigener Kennung je Eintrag: zwei Geräte gleichzeitig verlieren nichts (Drei-Wege-Abgleich Feld für Feld).
+- Akte: Zeile „Paket · Übrige Fahrchecks: N“ unter dem Namen und im Plan; Antippen = Stand, weiteres Paket, Korrektur mit Grund, Verlauf. Klasse als „Klasse B · Ändern“.
+- Formular Anlegen/Bearbeiten: Paket (Vorlagen der Fahrschule oder eigenes) + Zahl der Fahrchecks.
+- Büro-Akte: dieselbe Zahl, nur lesen.
+- Tests: `scripts/fahrcheck-test.mjs` (Rechnung), `scripts/fahrcheck-ui-test.mjs` (Bedienung 360/412/768/1280 px), beide in der GitHub-Prüfung.
+
+---
+Ursprünglicher Plan (überholt, zur Nachvollziehbarkeit):
 Vorschau (Musterdaten): https://claude.ai/artifact/1G9k3SStMvGYH6b5DJvLcK
 
 ## Was es schon gibt (✅ im Code und in der Datenbank geprüft)
