@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.10.2", datum: "2026-12-10", kurz: "Ruhigere Seiten: kleiner Seitenname, eine Filterzeile.",
+    punkte: ["Oben links steht der Name der Seite nur noch klein in Grün. Keine große Überschrift mehr.",
+             "Prüfungen: Termine, Wartet auf Theorie, Theorie ✓, Bereit, Diese Woche und Prüfer liegen in einer Zeile. Auf dem Handy kannst du sie seitlich wischen.",
+             "„+ Schüler“ steht direkt bei „Wartet auf Theorie“, „+ Prüfer“ direkt bei „Prüfer“."] },
   { version: "2026.12.10.1", datum: "2026-12-10", kurz: "Neu: übrige Fahrchecks direkt in der Schülerakte.",
     punkte: ["Unter dem Namen steht klein das Paket und wie viele Fahrchecks noch übrig sind. Antippen zeigt Verlauf, weiteres Paket und Korrektur.",
              "Im Ausbildungsplan unter „Fahrstunden“ gibt es jetzt ein Plus. Plus trägt eine Fahrstunde mit heutigem Datum ein (2 Fahrchecks).",

@@ -105,7 +105,7 @@ if (process.argv.length <= 2) {
         await new Promise((k) => setTimeout(k, 250));
         const W = document.documentElement.clientWidth;
         const t = document.getElementById("tbTitle");
-        const ueber = [...document.querySelectorAll("#view button, #view a")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > W + 1 && !e.closest("[style*='overflow'],.cal-chips,.fc-scroll"); }).map((e) => e.textContent.trim().slice(0, 20));
+        const ueber = [...document.querySelectorAll("#view button, #view a")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > W + 1 && !e.closest("[style*='overflow'],.cal-chips,.fc-scroll,.pruef-tabs"); }).map((e) => e.textContent.trim().slice(0, 20));
         return { wisch: document.documentElement.scrollWidth > W + 1, titelAb: t && (t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1) ? t.textContent : "", ueber: ueber.slice(0, 3) };
       }, a);
       if (m.fehlt) continue;
