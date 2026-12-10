@@ -148,7 +148,7 @@ export function heilenErlaubt(r: any, t: any, heute: string, jetztZeit: string):
 }
 
 // pb: public_bookings der Google-Eintraege ab heute (alle Status), kt: Map Termin-ID -> kalender_termine-Zeile.
-// schonGeheilt: Buchungs-IDs, die in den letzten 7 Tagen schon einmal geheilt wurden - nie ein zweites Mal
+// schonGeheilt: Buchungs-IDs, die in den letzten GEDAECHTNIS_TAGE schon einmal geheilt wurden - nie ein zweites Mal
 // (holt jemand den Termin bewusst zurueck, arbeitet der Abgleich nicht dagegen; es bleibt bei der Meldung).
 // jetztZeit: Berlin-Uhrzeit "HH:MM" - geheilt werden nur Termine, die noch nicht begonnen haben.
 export function kontrolle(soll: Soll[], pb: any[], kt: Map<string, any>, heute: string, jetztMs: number, schonGeheilt: Set<string> = new Set(), jetztZeit = "23:59") {
@@ -188,7 +188,7 @@ export function kontrolle(soll: Soll[], pb: any[], kt: Map<string, any>, heute: 
       if (alterMin <= NICHT_UEBERNOMMEN_NACH_MIN) { z.wartet++; continue; }
     }
     z.zu_viel++; notiz("zu_viel", r.lc_termin_id, r.datum, r.von);
-    if (r.cancel_synced && r.storniert_at && String(r.storniert_at) >= HEILEN_AB && heilenErlaubt(r, t, heute, jetztZeit) && !schonGeheilt.has(r.id) && heilen.length < MAX_HEILEN_PRO_LAUF) heilen.push(r.id);
+    if (r.cancel_synced && r.storniert_at && Date.parse(r.storniert_at) >= Date.parse(HEILEN_AB) && heilenErlaubt(r, t, heute, jetztZeit) && !schonGeheilt.has(r.id) && heilen.length < MAX_HEILEN_PRO_LAUF) heilen.push(r.id);
   }
   const abweichungen = z.fehlt_buchung + z.nicht_uebernommen + z.fehlt_im_kompass + z.zeit_abweichend + z.dauer_abweichend + z.zu_viel;
   return { zahlen: z, abweichungen, details, heilen };
@@ -206,7 +206,7 @@ export interface DbPort {
   ktNachIds(ids: string[]): Promise<any[]>;
   pbHeilen(ids: string[]): Promise<string | null>;                  // cancel_synced = false
   logSchreiben(zeile: Record<string, unknown>): Promise<void>;
-  schonGeheilt(): Promise<string[] | null>;                          // Buchungs-IDs aus details.geheilt der letzten 7 Tage; null = unbekannt
+  schonGeheilt(): Promise<string[] | null>;                          // Buchungs-IDs aus details.geheilt (GEDAECHTNIS_TAGE); null = unbekannt
 }
 
 // trocken = true: nur lesen (fuer ?preview=1). Alle Zaehler zeigen dann, was ein echter Lauf tun WUERDE.
