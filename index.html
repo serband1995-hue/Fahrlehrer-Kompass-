@@ -2902,6 +2902,20 @@ body.light #view[data-seite2] span[style*="color:var(--rot)"]{color:#9E2F22 !imp
 #view[data-seite2] .slot{background:transparent !important;border:0 !important;border-top:1px solid var(--s2-trenn) !important;border-radius:0 !important;padding:6px 0 0 !important;}
 #view[data-seite2] .slot-result{background:var(--k-akzent) !important;color:#fff !important;box-shadow:none !important;min-height:44px;border-radius:12px !important;}
 #view[data-seite2] .pruef-tabs{background:transparent !important;border:0 !important;padding:0 !important;}
+/* Prüfungen-Kopf (10.12.): Titel wie Kalender, kleine Zusatzknöpfe rechts, Ansichten als EINE ruhige Zeile (scrollt bei Bedarf waagerecht wie die Kalender-Filter) */
+#view[data-seite2] .pk-kopf{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px;margin-bottom:12px;}
+#view[data-seite2] .pk-kopf .sec-h{font-size:26px !important;margin:0;}
+#view[data-seite2] .pk-akt{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;}
+#view[data-seite2] .pk-akt .mini-btn,#view[data-seite2] .pk-hinweis .mini-btn{padding:0 12px;font-size:13px;}
+#view[data-seite2] .pruef-tabs{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--pad,16px)) 18px;padding:0 var(--pad,16px) !important;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);}
+#view[data-seite2] .pruef-tabs::-webkit-scrollbar{display:none;}
+#view[data-seite2] .pruef-tabs::after{content:"";flex:0 0 calc(var(--pad,16px) - 6px);} /* Platz am Ende, damit der letzte Reiter nicht im Rand-Verlauf liegt */
+#view[data-seite2] .pruef-tabs .pt-tab{flex:0 0 auto;padding:0 12px;font-size:13px;gap:6px;}
+#view[data-seite2] .pt-cnt{font-size:11px;font-weight:800;min-width:20px;padding:2px 6px;border-radius:999px;background:var(--s2-trenn) !important;color:var(--s2-text2) !important;font-variant-numeric:tabular-nums;text-align:center;}
+#view[data-seite2] .pt-tab.on .pt-cnt{background:rgba(255,255,255,.18) !important;color:inherit !important;}
+#view[data-seite2] .pk-hinweis{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+#view[data-seite2] .pk-hinweis .muted-p{flex:1 1 auto;min-width:0;margin:0;font-size:13px;}
+#view[data-seite2] .pk-hinweis .mini-btn{flex:0 0 auto;}
 #view[data-seite2] .pf-card{box-shadow:none !important;}
 /* Kalender: Titel wie die anderen Seiten, Filter in einer Reihe, Plus-Knopf rund (verdeckt weniger) */
 #view[data-seite2] .view-inner .cal-viewbtn,#view[data-seite2] .view-inner .cal-viewbtn *:not(svg):not(svg *){font-family:var(--k-font-titel) !important;}
@@ -8797,7 +8811,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.10.1";
+const APP_VERSION="2026.12.10.2";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -16994,6 +17008,10 @@ function renderExam(s){
 }
 
 /* ---------- Prüfungen-Hub ---------- */
+/* Reiterleiste scrollt bei schmalem Bildschirm waagerecht: der aktive Reiter bleibt ganz sichtbar (nur die Leiste bewegt sich, nicht die Seite). */
+function _ptReiterZeigen(){ try{ const l=document.querySelector("#view .pruef-tabs"), a=l&&l.querySelector(".pt-tab.on"); if(!a||l.scrollWidth<=l.clientWidth+1)return;
+  const lr=l.getBoundingClientRect(), ar=a.getBoundingClientRect();
+  const r=24; if(ar.left<lr.left+r)l.scrollLeft-=lr.left+r-ar.left; else if(ar.right>lr.right-r)l.scrollLeft+=ar.right-(lr.right-r); }catch(e){} }
 function routePruefungen(){
   ensureDB();
   $("#tbTitle").textContent="Prüfungen"; setFab((window._pruefTab||"termine")!=="wait"&&_pruefNeuArt()?"pruefung":false); view.scrollTop=0; // W34: grüner Plus-Knopf wie auf Schüler/Kalender; nicht bei „Wartet auf Theorie“ (dort „+ Schüler“)
@@ -17003,13 +17021,13 @@ function routePruefungen(){
   if(!window._pruefTab)_pruefTab="termine";
   const theorieList=theorieBestanden(); const praxisList=bereitFuerPraxis(); const waitList=theorieAusstehend();
   let html=`<div class="view-inner view-read fade-up">
-    <div class="row-between" style="margin-bottom:14px;"><div class="sec-h">Prüf<span class="o">ungen</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;"><button class="mini-btn ghost" id="openPruefWoche">Diese Woche</button><button class="mini-btn ghost" id="openPruefer">Prüfer</button>${_pruefTab==='wait'?'<button class="mini-btn" id="addTheorieWait">+ Schüler</button>':''}</div></div>
-    <div class="pruef-tabs">
-      <button class="pt-tab${_pruefTab==='termine'?' on':''}" data-pt="termine">Termine</button>
-      <button class="pt-tab${_pruefTab==='wait'?' on':''}" data-pt="wait">Wartet auf Theorie <span class="pt-cnt">${waitList.length}</span></button>
-      <button class="pt-tab${_pruefTab==='theorie'?' on':''}" data-pt="theorie">Theorie ✓ <span class="pt-cnt">${theorieList.length}</span></button>
-      <button class="pt-tab${_pruefTab==='praxis'?' on':''}" data-pt="praxis">Bereit <span class="pt-cnt">${praxisList.length}</span></button>
+    <div class="pk-kopf"><div class="sec-h">Prüf<span class="o">ungen</span></div>
+      <div class="pk-akt"><button class="mini-btn ghost" id="openPruefWoche">Diese Woche</button><button class="mini-btn ghost" id="openPruefer">Prüfer</button></div></div>
+    <div class="pruef-tabs" role="tablist" aria-label="Ansicht">
+      <button class="pt-tab${_pruefTab==='termine'?' on':''}" data-pt="termine" role="tab" aria-selected="${_pruefTab==='termine'}">Termine</button>
+      <button class="pt-tab${_pruefTab==='wait'?' on':''}" data-pt="wait" role="tab" aria-selected="${_pruefTab==='wait'}">Wartet auf Theorie <span class="pt-cnt">${waitList.length}</span></button>
+      <button class="pt-tab${_pruefTab==='theorie'?' on':''}" data-pt="theorie" role="tab" aria-selected="${_pruefTab==='theorie'}">Theorie ✓ <span class="pt-cnt">${theorieList.length}</span></button>
+      <button class="pt-tab${_pruefTab==='praxis'?' on':''}" data-pt="praxis" role="tab" aria-selected="${_pruefTab==='praxis'}">Bereit <span class="pt-cnt">${praxisList.length}</span></button>
     </div>`;
   if(_pruefTab==="termine"){
     if(ptNeu)html+=_ptTageHTML();
@@ -17039,7 +17057,7 @@ function routePruefungen(){
       });
     }
   } else if(_pruefTab==="wait"){
-    html+=`<p class="muted-p" style="font-size:13px;margin-bottom:14px;">Fahrstunden pausiert, bis die Theorie bestanden ist. Im Ausbildungsplan markiert.</p>`;
+    html+=`<div class="pk-hinweis"><p class="muted-p">Fahrstunden pausiert, bis die Theorie bestanden ist. Im Ausbildungsplan markiert.</p><button class="mini-btn" id="addTheorieWait">+ Schüler</button></div>`;
     if(!waitList.length)html+=`<p class="muted-p" style="text-align:center;padding:20px;">Niemand wartet aktuell.</p>`;
     else waitList.forEach(s=>{
       html+=`<div class="wait-card-wrap" data-wid="${s.id}" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><button class="wait-card" data-id="${s.id}" style="flex:1;margin-bottom:0;min-width:0;">
@@ -17068,7 +17086,8 @@ function routePruefungen(){
     });
   }
   html+=`</div>`; view.innerHTML=html;
-  document.querySelectorAll(".pt-tab").forEach(t=>t.addEventListener("click",()=>{ _pruefTab=t.dataset.pt; routePruefungen(); }));
+  document.querySelectorAll(".pt-tab").forEach(t=>t.addEventListener("click",()=>{ const x=t.parentNode.scrollLeft; _pruefTab=t.dataset.pt; routePruefungen(); const l=document.querySelector("#view .pruef-tabs"); if(l)l.scrollLeft=x; _ptReiterZeigen(); }));
+  _ptReiterZeigen();
   if(ptNeu)_ptBinden();
   const _atw=$("#addTheorieWait"); if(_atw)_atw.addEventListener("click",openTheorieWaitHinzufuegen);
   $("#openPruefWoche").addEventListener("click",routePruefungenWoche);
