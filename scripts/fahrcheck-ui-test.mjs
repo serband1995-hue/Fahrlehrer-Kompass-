@@ -112,6 +112,17 @@ for (const [w, h] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
     await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => /Rückgängig/i.test(x.textContent) && x.offsetParent); b && b.click(); });
     await page.waitForTimeout(200); return gleich(nach + "|" + (await zahl(page)), "38|36");
   });
+  await pruefe(P + " B6b", "Sonderfahrt über das Kalender-Symbol: Zahl sofort richtig (90 Min. = 2 Kästchen)", async () => {
+    const vor = Number(await zahl(page));
+    await page.evaluate(() => { openSonderKalenderSheet("t1", "autobahn", 0); });
+    await page.waitForTimeout(250);
+    await page.evaluate(() => { document.getElementById("sfkDate").value = "2026-12-12"; document.getElementById("sfkTime").value = "10:00"; document.getElementById("sfkSave").click(); });
+    await page.waitForTimeout(300);
+    const belegt = await page.evaluate(() => DB.students[0].plan.sonder.autobahn.filter((o) => o && o.iso).length);
+    return gleich(Number(await zahl(page)), vor - belegt);
+  });
+  await pruefe(P + " B6c", "danach Plan-Zahl = Rechnung", async () => gleich(await zahl(page), String(await page.evaluate(() => _fcTopfFuer(DB.students[0]).uebrig))));
+  await page.evaluate(() => { const s = DB.students[0]; s.plan.sonder.autobahn = []; DB.lessons = DB.lessons.filter((l) => l.art !== "sonder" || l.date !== "2026-12-12"); buildSonder(s); refreshPlanRing(s); });
   await pruefe(P + " B8", "Plus passt in die Breite (keine waagrechte Scrollleiste)", async () => gleich(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true));
   // Bestand 0 und darunter
   await schueler(page, { p: { art: "paket", anzahl: 2, name: "Klein", am: "2026-12-10T09:00:00Z" } });
@@ -123,6 +134,23 @@ for (const [w, h] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
   await pruefe(P + " C2", "Bei 0: ohne Bestätigung keine neue Stunde", async () => {
     ja.wert = false; await page.waitForTimeout(800); await page.click("#stdPlus"); await page.waitForTimeout(150);
     return gleich((await kaestchen(page)) + "|" + (await zahl(page)), "1|0");
+  });
+  await pruefe(P + " C2b", "Bei 0: Sonderfahrt übers Kalender-Symbol nur mit Bestätigung", async () => {
+    ja.wert = false;
+    await page.evaluate(() => { openSonderKalenderSheet("t1", "nacht", 0); });
+    await page.waitForTimeout(250);
+    await page.evaluate(() => { document.getElementById("sfkDate").value = "2026-12-12"; document.getElementById("sfkTime").value = "18:00"; document.getElementById("sfkSave").click(); });
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => DB.students[0].plan.sonder.nacht.filter((o) => o && o.iso).length);
+    await page.evaluate(() => { try { closeSheet(); } catch (e) {} });
+    return gleich(r, 0);
+  });
+  await pruefe(P + " D0", "Eingabefelder im Blatt mindestens 44 px", async () => {
+    await page.evaluate(() => { _fcBlatt("t1"); }); await page.waitForTimeout(250);
+    await page.click('[data-fcb="korrektur"]');
+    const h = await page.evaluate(() => Math.round(document.getElementById("fcbKorrG").getBoundingClientRect().height));
+    await page.evaluate(() => { try { closeSheet(); } catch (e) {} }); await page.waitForTimeout(200);
+    return h >= 44 ? true : "Höhe " + h;
   });
   await pruefe(P + " C3", "Mit Bestätigung: −2 und Hinweis „mehr gefahren als gekauft“", async () => {
     ja.wert = true; await page.waitForTimeout(800); await page.click("#stdPlus"); await page.waitForTimeout(150); ja.wert = false;

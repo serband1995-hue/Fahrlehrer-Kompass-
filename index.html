@@ -760,7 +760,7 @@ body.light .fc-zeile.leer .fcz-z b,body.light .fc-zeile.leer .fcz-s,body.light .
 .fcb-knoepfe{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;}
 .fcb-form{margin-top:10px;}
 .fcb-form label{font-size:12.5px;color:var(--muted);}
-.fcb-form input,.fcb-form select{font-size:16px;width:100%;max-width:100%;}
+.fcb-form input,.fcb-form select{font-size:16px;width:100%;max-width:100%;min-height:44px;padding:10px 12px;box-sizing:border-box;}
 .fcb-form label{display:block;}
 .fcb-form #fcbNachN{width:90px;}
 .fcb-uebrig.wenig{color:var(--kf-farbe,#e0a030);} .fcb-uebrig.leer{color:var(--zahl-rot);}
@@ -12000,6 +12000,7 @@ function refreshPlanRing(s){
   // hier mitlaufen - sonst zeigt der Ring 100% und die Einschätzung noch den alten Wert.
   const prog=$("#planPrognose"); if(prog)prog.innerHTML=examPrognose(s);
   renderPlanActions(s);
+  _fcZeilenNeu(s); // Übrige Fahrchecks auf allen Wegen frisch (Kalender-Symbol, Entfernen, Rückgängig; Richter 10.12.)
 }
 /* Fahrstunden-Fläche (Werkstatt 10.12.2026, 🗣 Serband): statt 30 leerer Kästchen nur die eingetragenen und ein Plus.
    Plus = Fahrstunde mit heutigem Datum (90 Min. = 2 Fahrchecks). „45“ neben dem Kalender = nur 45 Min. (1 Fahrcheck, o.min = 45).
@@ -12234,6 +12235,7 @@ function openSonderKalenderSheet(sid,grp,idx){
   $("#sfkSave").addEventListener("click",()=>{
     const date=$("#sfkDate").value,von=$("#sfkTime").value;
     if(!date||!von){toast("Bitte Datum und Uhrzeit angeben");return;}
+    if(!sfDone((s.plan.sonder[grp]||[])[idx])&&!_fcGenugOk(s,1))return; // neues Kästchen bei 0 übrig: bewusst bestätigen (Richter 10.12.)
     closeSheet();
     commitSonderZeit(s,grp,idx,date,von);
   });
