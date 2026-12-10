@@ -735,23 +735,28 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--txt);}
 .legende{margin-top:9px;font-size:11.5px;color:var(--muted);font-weight:600;}
 /* Fahrstunden: Plus und „45“ (Werkstatt 10.12.2026) */
 .std .std-kn{display:flex;align-items:center;gap:2px;}
-.std .kurz{border:1px solid var(--line);background:none;color:var(--muted);font-size:9px;font-weight:800;line-height:1;border-radius:5px;padding:2px 4px;cursor:pointer;min-height:20px;}
+.std .std-kn{gap:6px;}
+.std .kurz{position:relative;border:1px solid var(--line);background:none;color:var(--muted);font-size:11px;font-weight:800;line-height:1;border-radius:5px;padding:3px 5px;cursor:pointer;min-height:22px;}
+.std .kurz::after{content:"";position:absolute;inset:-8px -3px -8px -8px;}
 .std .kurz.on{background:var(--gold-soft);border-color:var(--gold-line);color:var(--txt);}
 .std-plus{align-items:center;justify-content:center;border-style:dashed;color:var(--muted);font:inherit;}
 .std-plus .plus{font-size:24px;line-height:1;font-weight:300;}
 .std-plus .plus-t{font-size:11px;font-weight:700;}
 .std-plus:hover{color:var(--txt);border-color:var(--feld);}
 /* Übrige Fahrchecks: eine ruhige Zeile, keine Karte */
-.fc-zeile{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;width:100%;margin-top:8px;padding:6px 0 0;border:none;border-top:1px solid var(--line-soft);background:none;color:var(--muted);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;min-height:32px;}
+.fc-zeile{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;width:100%;margin-top:8px;padding:8px 18px 8px 0;border:none;border-top:1px solid var(--line-soft);background:none;color:var(--muted);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;min-height:44px;}
+.fc-zeile::after{content:"›";position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--muted);}
+.fc-zeile.leer .fcz-z b::before,.fc-zeile.drueber .fcz-z b::before,.fc-zeile.wenig .fcz-z b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:middle;}
 .fc-zeile .fcz-z{color:var(--txt);}
 .fc-zeile .fcz-z b{display:inline-block;font-variant-numeric:tabular-nums;font-size:13.5px;}
 .fc-zeile .fcz-s{flex-basis:100%;font-size:12px;}
 .fc-zeile.wenig .fcz-z b,.fc-zeile.wenig .fcz-s{color:var(--kf-farbe,#e0a030);}
+body.light .fc-zeile.wenig .fcz-z b,body.light .fc-zeile.wenig .fcz-s,body.light .fcb-uebrig.wenig{color:#9a5b00;}
 .fc-zeile.leer .fcz-z b,.fc-zeile.leer .fcz-s,.fc-zeile.drueber .fcz-z b,.fc-zeile.drueber .fcz-s{color:var(--zahl-rot);}
 body.light .fc-zeile.leer .fcz-z b,body.light .fc-zeile.leer .fcz-s,body.light .fc-zeile.drueber .fcz-z b,body.light .fc-zeile.drueber .fcz-s{color:var(--rot);}
 .fc-zeile .fcz-z b.puls{animation:fcPuls .22s ease-out;}
 @keyframes fcPuls{0%{transform:scale(1.18);}100%{transform:scale(1);}}
-.plan-sec .fc-zeile,#planPrognose+.fc-zeile{margin:6px 0 2px;}
+#planPrognose+.fc-zeile{margin:10px 0;}
 .fcb-knoepfe{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;}
 .fcb-form{margin-top:10px;}
 .fcb-form label{font-size:12.5px;color:var(--muted);}
@@ -760,7 +765,8 @@ body.light .fc-zeile.leer .fcz-z b,body.light .fc-zeile.leer .fcz-s,body.light .
 .fcb-verlauf{margin-top:12px;font-size:12.5px;color:var(--muted);}
 .fcb-verlauf summary{cursor:pointer;min-height:36px;display:flex;align-items:center;}
 .klasse-zeile{display:flex;align-items:center;gap:10px;font-size:13.5px;}
-.klasse-aendern{border:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:12px;border-radius:8px;padding:3px 10px;min-height:30px;cursor:pointer;}
+.klasse-aendern{border:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:12px;border-radius:8px;padding:3px 12px;min-height:36px;cursor:pointer;position:relative;}
+.klasse-aendern::after{content:"";position:absolute;inset:-4px;}
 .klasse-aendern:hover{color:var(--txt);}
 #dashFormPills{margin-top:8px;}
 @media (prefers-reduced-motion:reduce){.fc-zeile .fcz-z b.puls{animation:none;}}
