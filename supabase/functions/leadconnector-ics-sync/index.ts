@@ -98,6 +98,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const msg = (e: any) => (e ? String(e.message || e) : null);
+  // Lesen fuer die Kontrolle: Fehler werfen (abgleichLauf laesst die Kontrolle dann aus, statt falsch zu melden).
+  const lies = (r: { data: any[] | null; error: any }) => { if (r.error) throw new Error(msg(r.error) || "Lesefehler"); return r.data || []; };
   const db: DbPort = {
     zuordnungen: async () => zuordnungen || [],
     pbNachKeys: async (keys) => (await supa.from("public_bookings")
@@ -107,14 +109,21 @@ Deno.serve(async (req: Request) => {
       .select("id, lc_termin_id, fahrlehrer_id, schueler_name, datum, von, art")
       .eq("status", "bestaetigt").like("lc_termin_id", GOOGLE).gte("datum", ab).lte("datum", bis)).data || [],
     pbStornieren: async (ids, jetztIso) => msg((await supa.from("public_bookings")
-      .update({ status: "storniert", storniert_at: jetztIso }).in("id", ids)).error),
+      .update({ status: "storniert", storniert_at: jetztIso, cancel_synced: false }).in("id", ids)).error),
     pbAendern: async (id, patch) => msg((await supa.from("public_bookings").update(patch).eq("id", id)).error),
     pbAnlegen: async (saetze) => msg((await supa.from("public_bookings").insert(saetze)).error),
-    pbKontrolle: async (ab, bis) => (await supa.from("public_bookings")
+    pbKontrolle: async (ab, bis) => lies(await supa.from("public_bookings")
       .select("id, lc_termin_id, status, merged, merged_lesson_id, cancel_synced, storniert_at, datum, von, bis, art, created_at")
-      .like("lc_termin_id", GOOGLE).not("lc_termin_id", "like", "%#ersetzt-%").gte("datum", ab).lte("datum", bis)).data || [],
-    ktNachIds: async (ids) => (await supa.from("kalender_termine")
-      .select("id, datum, von, bis, status, geloescht, admin_entfernt_am, payload").in("id", ids)).data || [],
+      .like("lc_termin_id", GOOGLE).not("lc_termin_id", "like", "%#ersetzt-%").gte("datum", ab).lte("datum", bis)),
+    ktNachIds: async (ids) => lies(await supa.from("kalender_termine")
+      .select("id, datum, von, bis, art, status, geloescht, admin_entfernt_am, payload").in("id", ids)),
+    // null = nicht pruefbar (z. B. Log-Tabelle fehlt) -> dann wird nicht geheilt, nur gemeldet.
+    schonGeheilt: async () => {
+      const r = await supa.from("lc_abgleich_log").select("geheilt:details->geheilt")
+        .gte("lauf_am", new Date(jetzt.getTime() - 7 * 86400000).toISOString());
+      if (r.error) return null;
+      return (r.data || []).flatMap((z: any) => Array.isArray(z.geheilt) ? z.geheilt : []);
+    },
     pbHeilen: async (ids) => msg((await supa.from("public_bookings").update({ cancel_synced: false })
       .in("id", ids).eq("status", "storniert")).error),
     logSchreiben: async (zeile) => {

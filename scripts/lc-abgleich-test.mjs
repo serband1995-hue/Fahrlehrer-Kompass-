@@ -57,6 +57,7 @@ function neueWelt() {
     ktNachIds: async (ids) => ids.map((i) => kt.get(i)).filter(Boolean).map((t) => ({ ...t })),
     pbHeilen: async (ids) => { for (const r of pb) if (ids.includes(r.id) && r.status === "storniert") r.cancel_synced = false; return null; },
     logSchreiben: async (z) => { log.push(z); },
+    schonGeheilt: async () => log.flatMap((z) => (z.details && z.details.geheilt) || []),
   };
   // App: pullPublicBookings (vereinfacht wie index.html)
   const app = () => {
@@ -148,8 +149,12 @@ function neueWelt() {
   w.app();
   const r2 = await w.lauf([buchung("b1@google.com", "20261216T090000Z", null)]);
   pruefe("T12c", "nach der App-Uebernahme: 0 Abweichungen, Termin im Papierkorb (Rueckweg)", r2.abweichungen === 0 && w.aktiveKt().length === 1 && tot.geloescht === true, JSON.stringify(r2));
+  // bewusst zurueckgeholt: zweites Mal nur melden, nicht wieder entfernen (kein Gegenarbeiten)
+  tot.geloescht = false;
+  const r2b = await w.lauf([buchung("b1@google.com", "20261216T090000Z", null)]); w.app();
+  pruefe("T12e", "derselbe Termin wird hoechstens einmal entfernt, danach nur gemeldet", r2b.abweichungen === 1 && r2b.geheilt === 0 && tot.geloescht === false, JSON.stringify(r2b));
   // verknuepfter, von Hand eingetragener Termin: nur melden, nie automatisch entfernen
-  tot.geloescht = false; tot.payload.onlineVerknuepft = true;
+  tot.payload.onlineVerknuepft = true;
   const r3 = await w.lauf([buchung("b1@google.com", "20261216T090000Z", null)]); w.app();
   pruefe("T12d", "verknuepfter Hand-Termin: gemeldet, aber nicht entfernt", r3.abweichungen === 1 && r3.geheilt === 0 && tot.geloescht === false, JSON.stringify(r3));
 }
@@ -187,6 +192,36 @@ function neueWelt() {
   pruefe("T17", "Wartezeit fuer die App: 10 Min ok, 2 Std = Abweichung", k1.abweichungen === 0 && k1.zahlen.wartet === 1 && k2.abweichungen === 1);
 }
 
+{ // T19 Heilen nie bei unterschrieben, Pruefung, begonnen, anderer Zeit; ohne Gedaechtnis gar nicht
+  const { heilenErlaubt } = await import("../supabase/functions/leadconnector-ics-sync/abgleich.ts");
+  const r = { datum: "2026-12-15", von: "10:00" };
+  const t = (x = {}) => ({ datum: "2026-12-15", von: "10:00", art: "fahrstunde", status: "geplant", payload: {}, ...x });
+  pruefe("T19", "Heilen nur fuer unberuehrte kuenftige Fahrstunde zur Buchungszeit",
+    heilenErlaubt(r, t(), HEUTE, "10:00") === true
+    && heilenErlaubt(r, t({ payload: { signed: true } }), HEUTE, "10:00") === false
+    && heilenErlaubt(r, t({ art: "pruefung" }), HEUTE, "10:00") === false
+    && heilenErlaubt(r, t({ status: "erledigt" }), HEUTE, "10:00") === false
+    && heilenErlaubt(r, t({ von: "12:00" }), HEUTE, "10:00") === false
+    && heilenErlaubt(r, t({ payload: { noshow: true } }), HEUTE, "10:00") === false
+    && heilenErlaubt({ datum: HEUTE, von: "08:00" }, t({ datum: HEUTE, von: "08:00" }), HEUTE, "10:00") === false);
+  const w = neueWelt();
+  w.db.schonGeheilt = async () => null;
+  await w.lauf([buchung("a1@google.com", "20261215T090000Z", null), buchung("b1@google.com", "20261216T090000Z", null)]); w.app();
+  await w.lauf([buchung("b1@google.com", "20261216T090000Z", null)]); w.app();
+  [...w.kt.values()].find((x) => x.geloescht).geloescht = false;
+  const rr = await w.lauf([buchung("b1@google.com", "20261216T090000Z", null)]);
+  pruefe("T19b", "Log-Tabelle fehlt: nur melden, nicht heilen", rr.abweichungen === 1 && rr.geheilt === 0, JSON.stringify(rr));
+}
+{ // T20 Feed ohne eine einzige Buchung (nur Sperrzeiten) -> Buchungen nicht stornieren; Lesefehler -> Kontrolle aus
+  const w = neueWelt();
+  const b = [1, 2, 3].map((i) => buchung(`b${i}@google.com`, `2026121${i + 4}T090000Z`, null));
+  await w.lauf(b); w.app();
+  const r = await w.lauf([sperre("u@google.com", "20261220", "20261221")]); w.app();
+  pruefe("T20", "Feed nur mit Sperrzeit: 3 Buchungen bleiben", r.storniert === 0 && w.aktiveKt().filter((x) => !x.datum.startsWith("2026-12-20")).length === 3 && r.fehler.some((f) => /ohne eine einzige Buchung/.test(f)), JSON.stringify(r));
+  w.db.ktNachIds = async () => { throw new Error("Netz weg"); };
+  const r2 = await w.lauf(b);
+  pruefe("T20b", "Lesefehler: Kontrolle ausgelassen statt falschem Alarm", r2.abweichungen === null && r2.geheilt === 0 && r2.fehler.some((f) => /Kontrolle ausgelassen/.test(f)), JSON.stringify(r2));
+}
 { // T18 Buero: Zeile auf der Startseite
   const { readFile } = await import("node:fs/promises");
   const src = await readFile(new URL("../buero.js", import.meta.url), "utf8");

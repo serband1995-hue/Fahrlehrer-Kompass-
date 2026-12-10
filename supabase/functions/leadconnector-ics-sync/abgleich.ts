@@ -15,7 +15,7 @@
 //     (keine Mail: die App schickt fuer LeadConnector-Termine nie eine Absage), hoechstens 10 je Lauf.
 //  4. Jeder Lauf schreibt eine Zeile in lc_abgleich_log (nur Zahlen und gekuerzte Kennungen).
 
-import { parseDT, plusTage, sperrzeiten, type RohEvent } from "./ics.ts";
+import { berlinTeile, parseDT, plusTage, sperrzeiten, type RohEvent } from "./ics.ts";
 
 export const VORLAUF_TAGE = 150;          // wie weit in die Zukunft Eintraege uebernommen werden
 export const MAX_STORNOS_PRO_LAUF = 10;   // ab hier zusaetzlich die Haelfte-Regel (Feed-Einbruch)
@@ -36,12 +36,12 @@ export function sollBauen(alle: RohEvent[], zuordnungen: any[], heute: string, b
   const sperrFahrlehrer = fahrlehrerIds.length === 1 ? fahrlehrerIds[0] : null;
   const soll: Soll[] = [];
   const imFeed = new Set<string>(); // Schluessel aller gueltigen Eintraege im Feed
-  let uebersprungen = 0;
+  let uebersprungen = 0, buchungenImFeed = 0;
 
   for (const ev of alle) {
     const kalM = ev.description.match(BUCHUNGSLINK);
     if (!kalM || !ev.uid) continue;
-    if (ev.status !== "CANCELLED") imFeed.add(ev.uid);
+    if (ev.status !== "CANCELLED") { imFeed.add(ev.uid); buchungenImFeed++; }
     const start = parseDT(ev.dtstart);
     if (!start || start.zeit === null || start.datum < heute || start.datum > bisDatum || ev.status === "CANCELLED") continue;
     const zu: any = zuMap.get(kalM[1]);
@@ -85,19 +85,22 @@ export function sollBauen(alle: RohEvent[], zuordnungen: any[], heute: string, b
       });
     }
   }
-  return { soll, imFeed, uebersprungen, fahrlehrerIds };
+  return { soll, imFeed, uebersprungen, fahrlehrerIds, buchungenImFeed };
 }
 
 // ---------------------------------------------------------------- Absagen
 // laufende: bestaetigte Google-Eintraege ab heute im Fenster. Gibt zurueck, was storniert wird, oder warum nichts.
 // feedEintraege: Anzahl aller Eintraege im Feed (auch abgesagte). 0 = Feed kaputt oder leer.
-export function stornosPlanen(laufende: any[], imFeed: Set<string>, feedEintraege: number = imFeed.size) {
+// buchungenImFeed: erkannte Buchungen (mit Buchungslink) im Feed. 0 bei >= 3 laufenden Buchungen = Feed ohne Buchungen -> verdaechtig.
+export function stornosPlanen(laufende: any[], imFeed: Set<string>, feedEintraege: number = imFeed.size, buchungenImFeed: number = -1) {
   const zuStornieren = laufende.filter((b) => !imFeed.has(b.lc_termin_id));
   const basis = (b: any) => String(b.lc_termin_id).split("|")[0];
   const betroffen = new Set(zuStornieren.map(basis));
   const alleBasis = new Set(laufende.map(basis));
   if (!zuStornieren.length) return { stornos: [] as any[], blockiert: null as string | null };
   if (feedEintraege === 0) return { stornos: [], blockiert: `Feed leer - ${betroffen.size} Eintraege nicht storniert` };
+  const laufendeBuchungen = laufende.filter((b) => !b.art).length;
+  if (buchungenImFeed === 0 && laufendeBuchungen >= 3) return { stornos: [], blockiert: `Feed ohne eine einzige Buchung - ${laufendeBuchungen} Buchungen nicht storniert` };
   if (betroffen.size > MAX_STORNOS_PRO_LAUF && betroffen.size * 2 > alleBasis.size) {
     return { stornos: [], blockiert: `${betroffen.size} von ${alleBasis.size} Eintraegen auf einmal verschwunden - Feed wirkt unvollstaendig, nichts storniert` };
   }
@@ -128,8 +131,23 @@ export function aenderungenPlanen(soll: Soll[], vorhandenMap: Map<string, any>) 
 }
 
 // ---------------------------------------------------------------- Kontrolle Quelle <-> Kompass
+// Nur ein unberuehrter, kuenftiger Fahrstunden-Termin genau zur Zeit der Buchung darf wieder entfernt werden.
+// Nie: von Hand verknuepft, unterschrieben, Nichterscheinen/Dauer eingetragen, Pruefung/Fahrcheck/Sperre, begonnen.
+export function heilenErlaubt(r: any, t: any, heute: string, jetztZeit: string): boolean {
+  const p = (t && t.payload) || {};
+  if (p.onlineVerknuepft || p.signed || p.signaturUngueltig || p.noshow || p.tatsaechlicheDauer != null) return false;
+  if (t.art && t.art !== "fahrstunde" && t.art !== "sonder") return false;
+  if (t.status && t.status !== "geplant") return false;
+  if (String(t.datum) !== String(r.datum) || t.von !== r.von) return false;
+  if (String(t.datum) < heute || (String(t.datum) === heute && String(t.von || "") <= jetztZeit)) return false;
+  return true;
+}
+
 // pb: public_bookings der Google-Eintraege ab heute (alle Status), kt: Map Termin-ID -> kalender_termine-Zeile.
-export function kontrolle(soll: Soll[], pb: any[], kt: Map<string, any>, heute: string, jetztMs: number) {
+// schonGeheilt: Buchungs-IDs, die in den letzten 7 Tagen schon einmal geheilt wurden - nie ein zweites Mal
+// (holt jemand den Termin bewusst zurueck, arbeitet der Abgleich nicht dagegen; es bleibt bei der Meldung).
+// jetztZeit: Berlin-Uhrzeit "HH:MM" - geheilt werden nur Termine, die noch nicht begonnen haben.
+export function kontrolle(soll: Soll[], pb: any[], kt: Map<string, any>, heute: string, jetztMs: number, schonGeheilt: Set<string> = new Set(), jetztZeit = "23:59") {
   const z = { quelle: soll.length, passt: 0, wartet: 0, fehlt_buchung: 0, nicht_uebernommen: 0, fehlt_im_kompass: 0,
     zeit_abweichend: 0, dauer_abweichend: 0, zu_viel: 0 };
   const details: { art: string; id: string; datum: string; von: string }[] = [];
@@ -166,8 +184,7 @@ export function kontrolle(soll: Soll[], pb: any[], kt: Map<string, any>, heute: 
       if (alterMin <= NICHT_UEBERNOMMEN_NACH_MIN) { z.wartet++; continue; }
     }
     z.zu_viel++; notiz("zu_viel", r.lc_termin_id, r.datum, r.von);
-    // Von Hand eingetragene, nur verknuepfte Termine nie automatisch entfernen.
-    if (r.cancel_synced && !(t.payload && t.payload.onlineVerknuepft) && heilen.length < MAX_HEILEN_PRO_LAUF) heilen.push(r.id);
+    if (r.cancel_synced && heilenErlaubt(r, t, heute, jetztZeit) && !schonGeheilt.has(r.id) && heilen.length < MAX_HEILEN_PRO_LAUF) heilen.push(r.id);
   }
   const abweichungen = z.fehlt_buchung + z.nicht_uebernommen + z.fehlt_im_kompass + z.zeit_abweichend + z.dauer_abweichend + z.zu_viel;
   return { zahlen: z, abweichungen, details, heilen };
@@ -185,6 +202,7 @@ export interface DbPort {
   ktNachIds(ids: string[]): Promise<any[]>;
   pbHeilen(ids: string[]): Promise<string | null>;                  // cancel_synced = false
   logSchreiben(zeile: Record<string, unknown>): Promise<void>;
+  schonGeheilt(): Promise<string[] | null>;                          // Buchungs-IDs aus details.geheilt der letzten 7 Tage; null = unbekannt
 }
 
 export async function abgleichLauf(db: DbPort, alle: RohEvent[], jetzt: Date, heute: string) {
@@ -192,13 +210,13 @@ export async function abgleichLauf(db: DbPort, alle: RohEvent[], jetzt: Date, he
   const jetztIso = jetzt.toISOString();
   const fehler: string[] = [];
   const zuordnungen = await db.zuordnungen();
-  const { soll, imFeed, uebersprungen, fahrlehrerIds } = sollBauen(alle, zuordnungen, heute, bisDatum, fehler);
+  const { soll, imFeed, uebersprungen, fahrlehrerIds, buchungenImFeed } = sollBauen(alle, zuordnungen, heute, bisDatum, fehler);
   const meldungen = { neu: [] as any[], verschoben: [] as any[], storniert: [] as any[] };
   let angelegt = 0, aktualisiert = 0, verschoben = 0, storniert = 0;
 
   // 1) Absagen zuerst - macht Plaetze frei, bevor neue Buchungen kommen.
   const laufende = await db.pbLaufende(heute, bisDatum);
-  const { stornos, blockiert } = stornosPlanen(laufende, imFeed, alle.length);
+  const { stornos, blockiert } = stornosPlanen(laufende, imFeed, alle.length, buchungenImFeed);
   if (blockiert) fehler.push(blockiert);
   if (stornos.length) {
     const e = await db.pbStornieren(stornos.map((b) => b.id), jetztIso);
@@ -238,19 +256,29 @@ export async function abgleichLauf(db: DbPort, alle: RohEvent[], jetzt: Date, he
   }
 
   // 3) Kontrolle gegen den Kompass-Kalender und Heilen wieder aufgetauchter Termine
-  const pbK = await db.pbKontrolle(heute, bisDatum);
-  const ids = [...new Set(pbK.map((r) => r.merged_lesson_id).filter(Boolean))] as string[];
-  const kt = new Map<string, any>();
-  for (let i = 0; i < ids.length; i += 200) for (const t of await db.ktNachIds(ids.slice(i, i + 200))) kt.set(t.id, t);
-  const k = kontrolle(soll, pbK, kt, heute, jetzt.getTime());
+  // Lesefehler (DbPort wirft) -> keine Kontrolle in diesem Lauf, statt falschem Alarm oder falschem Heilen.
+  let k: ReturnType<typeof kontrolle> | null = null;
   let geheilt = 0;
-  if (k.heilen.length) { const e = await db.pbHeilen(k.heilen); if (e) fehler.push(e); else geheilt = k.heilen.length; }
+  const geheiltIds: string[] = [];
+  try {
+    const pbK = await db.pbKontrolle(heute, bisDatum);
+    const ids = [...new Set(pbK.map((r) => r.merged_lesson_id).filter(Boolean))] as string[];
+    const kt = new Map<string, any>();
+    for (let i = 0; i < ids.length; i += 200) for (const t of await db.ktNachIds(ids.slice(i, i + 200))) kt.set(t.id, t);
+    const schonListe = await db.schonGeheilt();
+    k = kontrolle(soll, pbK, kt, heute, jetzt.getTime(), new Set(schonListe || []), berlinTeile(jetzt).zeit);
+    if (schonListe === null) k.heilen = []; // ohne Gedaechtnis kein Heilen (sonst Gegenarbeiten moeglich)
+  } catch (e) {
+    fehler.push(`Kontrolle ausgelassen: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200));
+  }
+  if (k && k.heilen.length) { const e = await db.pbHeilen(k.heilen); if (e) fehler.push(e); else { geheilt = k.heilen.length; geheiltIds.push(...k.heilen); } }
 
-  const ergebnis = { angelegt, aktualisiert, verschoben, storniert, uebersprungen, geheilt, abweichungen: k.abweichungen, fehler };
+  const abweichungen = k ? k.abweichungen : null;
+  const ergebnis = { angelegt, aktualisiert, verschoben, storniert, uebersprungen, geheilt, abweichungen, fehler };
   await db.logSchreiben({
-    fahrlehrer_ids: fahrlehrerIds, abweichungen: k.abweichungen,
-    zahlen: { ...k.zahlen, angelegt, aktualisiert, verschoben, storniert, uebersprungen, geheilt, fehler: fehler.length, blockiert: blockiert ? 1 : 0 },
-    details: { abweichungen: k.details, fehler: fehler.slice(0, 10).map((f) => f.slice(0, 200)) },
+    fahrlehrer_ids: fahrlehrerIds, abweichungen: abweichungen ?? 0,
+    zahlen: { ...(k ? k.zahlen : { kontrolle_ausgelassen: 1 }), angelegt, aktualisiert, verschoben, storniert, uebersprungen, geheilt, fehler: fehler.length, blockiert: blockiert ? 1 : 0 },
+    details: { abweichungen: k ? k.details : [], geheilt: geheiltIds, fehler: fehler.slice(0, 10).map((f) => f.slice(0, 200)) },
   });
   return { ergebnis, meldungen };
 }

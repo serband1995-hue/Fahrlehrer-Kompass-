@@ -495,12 +495,15 @@ function renderBald(b) {
 async function lcAbgleichLaden() {
   try {
     const { data, error } = await supa.from("lc_abgleich_log").select("lauf_am, abweichungen, zahlen").order("lauf_am", { ascending: false }).limit(1);
-    S.lcAbgleich = !error && data && data[0] ? data[0] : null;
-  } catch (e) { S.lcAbgleich = null; }
+    if (!error) S.lcAbgleich = data && data[0] ? data[0] : null;
+    else if (/does not exist|schema cache|42P01|PGRST205/i.test(String(error.code || "") + " " + String(error.message || ""))) S.lcAbgleich = null; // Tabelle fehlt
+    // sonst (kurzer Netzfehler): letzten Stand behalten
+  } catch (e) { /* letzten Stand behalten */ }
 }
 function lcAbgleichZeile(jetztMs = Date.now()) {
   const a = S.lcAbgleich; if (!a) return "";
   const lauf = new Date(a.lauf_am), alterMin = (jetztMs - lauf.getTime()) / 60000;
+  if (isNaN(alterMin)) return "";
   const uhr = lauf.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   if (alterMin > 30) return `<a class="aufgabe rot" href="#kalender">Abgleich mit dem Buchungskalender läuft nicht (letzter Lauf ${esc(uhr)} Uhr): Termine aus LeadConnector kommen gerade nicht an</a>`;
   const n = Number(a.abweichungen) || 0; if (!n) return "";
