@@ -166,7 +166,7 @@ for (const [w, h] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
     return gleich(await page.evaluate(() => document.querySelectorAll(".fc-zeile").length), 0);
   });
   await pruefe(P + " Z", "keine JS-Fehler", async () => (jsFehler.length ? jsFehler.slice(0, 3).join(" | ") : true));
-  if (w === 412) await page.evaluate(() => { const s = DB.students[0]; s.fcKonto = { p: { art: "paket", anzahl: 22, name: "Boost-Paket B", am: "2026-12-10T09:00:00Z" } }; for (let i = 1; i <= 9; i++) s.plan.stunden[i] = { d: "01.12.26", iso: "2026-12-01" }; s.plan.stunden[3].min = 45; routeDetail(s.id); }).then(() => page.waitForTimeout(300)).then(() => page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + "/fc-akte-412.png" : "/dev/null" }))
+  if (w === 412 && process.env.SHOT_DIR) await page.evaluate(() => { const s = DB.students[0]; s.fcKonto = { p: { art: "paket", anzahl: 22, name: "Boost-Paket B", am: "2026-12-10T09:00:00Z" } }; for (let i = 1; i <= 9; i++) s.plan.stunden[i] = { d: "01.12.26", iso: "2026-12-01" }; s.plan.stunden[3].min = 45; routeDetail(s.id); }).then(() => page.waitForTimeout(300)).then(() => page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + "/fc-akte-412.png" : "/dev/null" }))
     .then(() => page.evaluate(() => { routePlan(DB.students[0].id); const a = document.querySelector('[data-acc="fahrstunden"]'); if (!a.classList.contains("open")) a.querySelector(".acc-h").click(); }))
     .then(() => page.waitForTimeout(300)).then(() => page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + "/fc-plan-412.png" : "/dev/null", fullPage: false }));
   await ctx.close();
