@@ -187,5 +187,23 @@ function neueWelt() {
   pruefe("T17", "Wartezeit fuer die App: 10 Min ok, 2 Std = Abweichung", k1.abweichungen === 0 && k1.zahlen.wartet === 1 && k2.abweichungen === 1);
 }
 
+{ // T18 Buero: Zeile auf der Startseite
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../buero.js", import.meta.url), "utf8");
+  const f = src.slice(src.indexOf("function lcAbgleichZeile("), src.indexOf("/* ---------- Heute ---------- */"));
+  const S = {}; const esc = (x) => String(x).replace(/</g, "&lt;");
+  const zeile = new Function("S", "esc", f + "; return lcAbgleichZeile;")(S, esc);
+  const t0 = Date.parse("2026-12-10T09:00:00Z");
+  S.lcAbgleich = { lauf_am: "2026-12-10T08:58:00Z", abweichungen: 0, zahlen: {} };
+  const leer = zeile(t0);
+  S.lcAbgleich = { lauf_am: "2026-12-10T08:58:00Z", abweichungen: 3, zahlen: { zu_viel: 2, fehlt_im_kompass: 1 } };
+  const gelb = zeile(t0);
+  S.lcAbgleich = { lauf_am: "2026-12-10T08:00:00Z", abweichungen: 0, zahlen: {} };
+  const rot = zeile(t0);
+  S.lcAbgleich = null;
+  pruefe("T18", "Buero: 0 = keine Zeile, 3 = gelbe Zeile mit Aufteilung, alter Lauf = rote Zeile, keine Tabelle = nichts",
+    leer === "" && /aufgabe gelb/.test(gelb) && /<b>3<\/b>/.test(gelb) && /2 im Kompass zu viel/.test(gelb) && /1 im Kompass gelöscht/.test(gelb) && /aufgabe rot/.test(rot) && zeile(t0) === "", gelb + " | " + rot);
+}
+
 console.log(`\n${ok} ok, ${fehler} Fehler`);
 if (fehler) process.exit(1);

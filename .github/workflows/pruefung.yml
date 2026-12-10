@@ -35,7 +35,7 @@ jobs:
       - name: "Übrige Fahrchecks: Rechnung (Werkstatt 10.12.)"
         run: node scripts/fahrcheck-test.mjs
       - name: "Termin-Export (W45c: je Schüler mit Kennung und Name, Geschwister kommen beide)"
-        run: node --experimental-strip-types scripts/termine-export-test.mjs
+        run: node --experimental-strip-types scripts/termine-export-test.mjs && node --experimental-strip-types scripts/lc-abgleich-test.mjs
       - name: "W15 S3: einstellbare Fristen (ohne Einstellung wie vorher, gesetzliche Fristen fest)"
         run: node scripts/fristen-test.mjs
       - name: "W15 S4: Nachrichten-Vorlagen (eine Datei für Büro und Server, Mail maskiert, Betreff fest)"

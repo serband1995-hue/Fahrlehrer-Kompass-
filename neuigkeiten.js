@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.10.2", datum: "2026-12-10", kurz: "Termine aus dem Buchungskalender kommen sicherer an.",
+    punkte: ["Wenn ein Schüler in LeadConnector absagt und gleich jemand anderes den freien Platz bucht, kommen jetzt beide Änderungen auf einmal an.",
+             "Viele Absagen auf einmal (zum Beispiel vor dem Urlaub) bleiben nicht mehr hängen.",
+             "Taucht ein schon abgesagter Termin im Kompass wieder auf, wird er von selbst wieder entfernt. Er liegt dann im Papierkorb.",
+             "Im Büro steht auf der Startseite eine Zeile, wenn Termine aus dem Buchungskalender nicht zum Kompass passen."] },
   { version: "2026.12.10.1", datum: "2026-12-10", kurz: "Neu: übrige Fahrchecks direkt in der Schülerakte.",
     punkte: ["Unter dem Namen steht klein das Paket und wie viele Fahrchecks noch übrig sind. Antippen zeigt Verlauf, weiteres Paket und Korrektur.",
              "Im Ausbildungsplan unter „Fahrstunden“ gibt es jetzt ein Plus. Plus trägt eine Fahrstunde mit heutigem Datum ein (2 Fahrchecks).",

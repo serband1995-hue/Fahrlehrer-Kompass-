@@ -488,6 +488,29 @@ function renderBald(b) {
     <p class="leise">Dieser Bereich wird gerade gebaut. Bis dahin bitte die Fahrschul-Leitung fragen.</p></div>`;
 }
 
+/* ---------- W47: Termin-Abgleich Buchungskalender (LeadConnector/Google) ↔ Kompass ----------
+   Die Edge-Funktion leadconnector-ics-sync schreibt alle 5 Minuten eine Zeile in lc_abgleich_log (nur Zahlen).
+   Hier nur die neueste Zeile: Abweichungen > 0 → gelbe Aufgabe; kein Lauf seit 30 Minuten → rote Aufgabe.
+   Tabelle fehlt oder keine Leserechte → null, keine Zeile. */
+async function lcAbgleichLaden() {
+  try {
+    const { data, error } = await supa.from("lc_abgleich_log").select("lauf_am, abweichungen, zahlen").order("lauf_am", { ascending: false }).limit(1);
+    S.lcAbgleich = !error && data && data[0] ? data[0] : null;
+  } catch (e) { S.lcAbgleich = null; }
+}
+function lcAbgleichZeile(jetztMs = Date.now()) {
+  const a = S.lcAbgleich; if (!a) return "";
+  const lauf = new Date(a.lauf_am), alterMin = (jetztMs - lauf.getTime()) / 60000;
+  const uhr = lauf.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  if (alterMin > 30) return `<a class="aufgabe rot" href="#kalender">Abgleich mit dem Buchungskalender läuft nicht (letzter Lauf ${esc(uhr)} Uhr): Termine aus LeadConnector kommen gerade nicht an</a>`;
+  const n = Number(a.abweichungen) || 0; if (!n) return "";
+  const z = a.zahlen || {};
+  const teile = [[z.fehlt_buchung, "nicht übernommen"], [z.nicht_uebernommen, "warten auf die App"], [z.fehlt_im_kompass, "im Kompass gelöscht"],
+    [z.zeit_abweichend, "andere Uhrzeit"], [z.dauer_abweichend, "andere Dauer"], [z.zu_viel, "im Kompass zu viel"]]
+    .filter(([x]) => Number(x) > 0).map(([x, t]) => `${Number(x)} ${t}`);
+  return `<a class="aufgabe gelb" href="#kalender"><b>${n}</b> Termin${n === 1 ? "" : "e"} aus dem Buchungskalender ${n === 1 ? "passt" : "passen"} nicht zum Kompass${teile.length ? ": " + esc(teile.join(", ")) : ""} (Stand ${esc(uhr)} Uhr)</a>`;
+}
+
 /* ---------- Heute ---------- */
 function renderHeute() {
   const heute = KR.todayISO();
@@ -542,6 +565,7 @@ function renderHeute() {
     const fr = KR.fahrlehrerFristen(l, heute).filter((x) => x.stufe !== "ok"); if (!fr.length) continue;
     aufgaben.push(`<a class="aufgabe ${fr.some((x) => x.stufe === "abgelaufen") ? "rot" : "gelb"}" href="#team"><span class="fl-name">${esc(l.name || l.email)}</span>: ${fr.map((x) => `${esc(x.titel)} ${x.stufe === "abgelaufen" ? "abgelaufen seit" : "läuft ab am"} ${esc(datumDE(x.bis))}`).join(" · ")}</a>`);
   }
+  const lcZeile = lcAbgleichZeile(); if (lcZeile) aufgaben.push(lcZeile);
   if (f.ohneDatum) aufgaben.push(`<a class="aufgabe" href="#fristen?ansicht=ohne"><b>${f.ohneDatum}</b> Schüler ohne Vertragsdatum</a>`);
   // 1) Für dich: Aufgaben an mich (oder an alle), Überfälliges und Dringendes zuerst
   const alleZeigen = fristenParam("alle") === "1";
@@ -5553,6 +5577,7 @@ async function ladeDaten() {
     if (gekappt) setStatus("warn", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · nicht alles geladen"), $("status").classList.add("gekappt"); // W36 (E3): sichtbar, nicht nur im Tooltip
     $("status").title = "Daten von " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Wird alle 2 Minuten neu geladen." + (gekappt ? " " + gekappt : "");
     if (typeof fpLaden === "function") await fpLaden(); // W44: Fristen, Verlauf, Mängel der Autos (Zusatz, Fehler bleiben still)
+    await lcAbgleichLaden(); // W47: Stand des Termin-Abgleichs mit dem Buchungskalender (Zusatz, Fehler bleiben still)
     zeichne();
     if (typeof bkPruefeSpalten === "function") bkPruefeSpalten(); // Werkstatt 13: alte Datenbank ohne Vorlagen erkennen
     pruefeSitzungNoch(); // alle 2 Minuten mit: PIN zurückgesetzt oder Person ausgetreten → neu anmelden
