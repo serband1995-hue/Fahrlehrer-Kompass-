@@ -124,12 +124,13 @@ const MIT_UEBERSCHRIFT = [
   { k: "arbeitszeit", n: "Arbeitszeiten", vor: "", auf: "routeArbeitszeit()" },
   { k: "historie", n: "Historie", vor: "", auf: "routeHistorie('s1')" },
   { k: "nichtbesteher", n: "Nicht-Besteher", vor: "", auf: "routeNichtBesteher()", ms: 700 },
-  { k: "pruefwoche", n: "Diese Woche", vor: "", auf: "routePruefungenWoche()" },
   SETTINGS,
   { k: "home", n: "Schüler-Liste", vor: "", auf: "routeHome()" },
 ];
 // O4: Seiten OHNE gleichlautende Überschrift (Kopfleisten-Titel bleibt sichtbar)
 const OHNE_UEBERSCHRIFT = [
+  // v182 (🗣 Serband 10.12.): Woche hat statt eigener Überschrift die Prüfungen-Filterzeile, oben bleibt „Diese Woche“
+  { k: "pruefwoche", n: "Diese Woche", vor: "", auf: "routePruefungenWoche()" },
   ...KAL,
   ...AKTE,
   { k: "akte-termine", n: "Akte Termine", vor: "", auf: "routeAkteTermine('s1')" },
