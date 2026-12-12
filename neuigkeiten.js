@@ -4,6 +4,8 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.12.1", datum: "2026-12-12", kurz: "Kalender: die Ansicht oben ist jetzt klein und ruhig.",
+    punkte: ["„Wochenansicht“ (oder Tag/Monat) steht oben links klein in Grün, wie der Name auf den anderen Seiten. Antippen wechselt die Ansicht wie vorher."] },
   { version: "2026.12.10.3", datum: "2026-12-10", kurz: "Termine aus dem Buchungskalender kommen sicherer an.",
     punkte: ["Wenn ein Schüler in LeadConnector absagt und gleich jemand anderes den freien Platz bucht, kommen jetzt beide Änderungen auf einmal an.",
              "Viele Absagen auf einmal (zum Beispiel vor dem Urlaub) bleiben nicht mehr hängen.",
