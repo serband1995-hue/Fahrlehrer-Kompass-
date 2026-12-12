@@ -3169,6 +3169,10 @@ body:not(.light){--seiten-etikett:#8cc9a2;}
 #view[data-seite2] .view-inner .sec-h:not([style*="font-size"]):not(.kein-etikett){margin:0 0 10px !important;}
 #view[data-seite2] .view-inner .row-between>.sec-h:not([style*="font-size"]):not(.kein-etikett),#view[data-seite2] .view-inner .pk-kopf>.sec-h{margin:0 !important;}
 #view .fp-app .fp-titel{margin:0 0 4px !important;}
+/* 12.12. (🗣 Serband): Kalender-Umschalter „Wochenansicht ▾“ so klein und dezent wie der Seitenname; Funktion und Tippfläche (44 px) bleiben */
+#view[data-seite2] .view-inner .cal-head .cal-viewbtn,#view[data-seite2] .view-inner .cal-head .cal-viewbtn *:not(svg):not(svg *){font-family:var(--k-font-text) !important;}
+#view[data-seite2] .view-inner .cal-head .cal-viewbtn{font-size:13px !important;font-weight:700 !important;letter-spacing:.01em;line-height:1.3;color:var(--seiten-etikett) !important;gap:4px;padding:0;min-height:44px;}
+#view[data-seite2] .view-inner .cal-head .cal-viewbtn svg{width:12px !important;height:12px !important;}
 /* Heute: „Heute“ klein grün, das Datum klein grau daneben */
 #view .heute2 .h2-kopf>div:first-child{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;flex-wrap:wrap;gap:2px 8px;}
 #view .heute2 .h2-kopf .h2-datum{font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;}
@@ -8823,7 +8827,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.10.3";
+const APP_VERSION="2026.12.12.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
