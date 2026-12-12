@@ -282,12 +282,13 @@ await pruefe("L3b", "Standard-Sortierung ist „Als Nächstes dran“ (.sl-sort[
   const ids = await listenIds(page);
   if (ids.join(",") !== SOLL.naechste.join(",")) return `Reihenfolge ${ids.join(",")} statt ${SOLL.naechste.join(",")}`;
 });
-await pruefe("L1a", "Kopf: h1.sl-titel „Schüler“ in Playfair", async () => {
-  const r = await page.evaluate(() => { const e = document.querySelector("#view h1.sl-titel"); return e ? { t: e.textContent.trim(), f: getComputedStyle(e).fontFamily } : null; });
+await pruefe("L1a", "Kopf: h1.sl-titel „Schüler“ als kleines Etikett (Manrope, ≤ 14 px, v182)", async () => {
+  const r = await page.evaluate(() => { const e = document.querySelector("#view h1.sl-titel"); return e ? { t: e.textContent.trim(), f: getComputedStyle(e).fontFamily, fs: parseFloat(getComputedStyle(e).fontSize) } : null; });
   if (!r) return "h1.sl-titel fehlt";
   const f = [];
   if (r.t !== "Schüler") f.push(`Text „${r.t}“`);
-  if (!/Playfair/i.test(r.f)) f.push(`Schrift ${r.f}`);
+  if (!/Manrope/i.test(r.f)) f.push(`Schrift ${r.f}`);
+  if (!(r.fs <= 14)) f.push(`Größe ${r.fs}px`);
   return f;
 });
 await pruefe("L1b", "Kopf: .sl-zahl „7 aktiv · 1 warten“", async () => {
