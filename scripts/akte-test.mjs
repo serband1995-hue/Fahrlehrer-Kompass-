@@ -291,10 +291,10 @@ await pruefe("L1a", "Kopf: h1.sl-titel „Schüler“ als kleines Etikett (Manro
   if (!(r.fs <= 14)) f.push(`Größe ${r.fs}px`);
   return f;
 });
-await pruefe("L1b", "Kopf: .sl-zahl „7 aktiv · 1 warten“", async () => {
+await pruefe("L1b", "Kopf: .sl-zahl „7 aktiv, 1 warten“", async () => {
   const t = await text(page, "#view .sl-zahl");
   if (t === null) return ".sl-zahl fehlt";
-  if (norm(t) !== "7 aktiv · 1 warten") return `„${t}“`;
+  if (norm(t) !== "7 aktiv, 1 warten") return `„${t}“`;
 });
 await pruefe("L1c", "Kopf ohne Wartende: .sl-zahl „8 aktiv“ (ohne „warten“)", async () => {
   const sz = basisSzenario(); const s8 = sz.students.find((s) => s.id === "s8"); delete s8.ready;
@@ -373,10 +373,10 @@ await pruefe("L4a", "Zeilen .s-card.s-row: .sr-ring „N%“ = stand(s), .sr-nam
   }
   return f;
 });
-await pruefe("L4b", "sr-sub mit Termin: „Heute 16:00 · Fokus“, „Morgen 09:00 · Fokus“, „Mo 19.10. 14:00 · Fokus“", async () => {
+await pruefe("L4b", "sr-sub mit Termin: „Heute 16:00, Fokus“, „Morgen 09:00, Fokus“, „Mo 19.10. 14:00, Fokus“", async () => {
   const fokus = await page.evaluate(() => Object.fromEntries(DB.students.map((s) => [s.id, autoNext(s).text])));
   const f = [];
-  for (const [sid, re, beschr] of [["s1", /^Heute,? 16:00 · /, "Heute 16:00 · "], ["s2", /^Morgen,? 09:00 · /, "Morgen 09:00 · "], ["s3", /^Mo,? 19\.10\.? 14:00 · /, "Mo 19.10. 14:00 · "]]) {
+  for (const [sid, re, beschr] of [["s1", /^Heute,? 16:00, /, "Heute 16:00, "], ["s2", /^Morgen,? 09:00, /, "Morgen 09:00, "], ["s3", /^Mo,? 19\.10\.? 14:00, /, "Mo 19.10. 14:00, "]]) {
     const z = await zeile(page, sid);
     if (!z || z.sub === null) { f.push(`${sid}: .sr-sub fehlt`); continue; }
     const t = norm(z.sub);

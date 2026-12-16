@@ -51,7 +51,7 @@
   };
   SU.knopfHTML = function () {
     if (!SU.verfuegbar()) return "";
-    return `<button class="su-oeffnen" id="suOeffnen" type="button" onclick="SU.route()"><span>Alle Schüler der Fahrschule</span><small>Nur Überblick · eigene weitergeben</small><span class="su-pfeil" aria-hidden="true">›</span></button>`;
+    return `<button class="su-oeffnen" id="suOeffnen" type="button" onclick="SU.route()"><span>Alle Schüler der Fahrschule</span><small>Nur Überblick, eigene weitergeben</small><span class="su-pfeil" aria-hidden="true">›</span></button>`;
   };
 
   function theorieText(r) {
@@ -73,7 +73,7 @@
     return `<div class="su-karte${r.eigen ? " su-eigen" : ""}" data-sid="${e_(r.id)}">
       <${lok ? `button type="button" class="su-kopf" data-akte="${e_(r.id)}"` : `div class="su-kopf"`}>
         <span class="su-name">${e_(r.name || "—")}</span>
-        ${r.eigen ? (lok ? "" : `<span class="su-fl">Kommt gleich auf dein Gerät</span>`) : `<span class="su-fl">${r.fahrlehrer_name ? "bei " + e_(r.fahrlehrer_name) : "ohne Fahrlehrer"} · <span aria-hidden="true">🔒</span> Nur Überblick</span>`}
+        ${r.eigen ? (lok ? "" : `<span class="su-fl">Kommt gleich auf dein Gerät</span>`) : `<span class="su-fl">${r.fahrlehrer_name ? "bei " + e_(r.fahrlehrer_name) : "ohne Fahrlehrer"}, <span aria-hidden="true">🔒</span> Nur Überblick</span>`}
       </${lok ? "button" : "div"}>
       <div class="su-stand">${pct == null ? `<span class="su-leer">Noch kein Stand</span>` : `<b>${pct} %</b><div class="su-balken" aria-hidden="true"><i style="width:${pct}%"></i></div>`}</div>
       ${th.t ? `<div class="su-theorie${th.ok ? " ok" : ""}">${e_(th.t)}</div>` : ""}

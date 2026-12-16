@@ -422,7 +422,7 @@ await pruefe("H3a", "Überschrift „Achtung · N“, N = Anzahl Chips = 10", as
   await setze(page, basisSzenario());
   const r = await page.evaluate(() => { const a = document.querySelector(".heute2 .h2-achtung"); return a ? (a.textContent || "").replace(/\s+/g, " ") : null; });
   if (r === null) return ".h2-achtung fehlt" + ((await da(page, ".heute2")) ? "" : " (" + KEIN_H2 + ")");
-  const m = r.match(/Achtung\s*[·•∙|-]\s*(\d+)/);
+  const m = r.match(/Achtung\s*[·•∙|,-]\s*(\d+)/);
   const cs = await chips(page);
   const f = [];
   if (!m) f.push(`Überschrift ohne „Achtung · N“: „${r.slice(0, 40)}“`);
