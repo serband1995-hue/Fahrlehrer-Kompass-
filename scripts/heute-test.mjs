@@ -246,7 +246,7 @@ await pruefe("H1b", "Kopf: .h2-datum mit „Mittwoch“ und „14. Oktober“, h
   else if (t !== "Heute") f.push(`Überschrift „${t}“`);
   return f;
 });
-await pruefe("H1c", "Schrift: h1.h2-titel Playfair, .heute2 Manrope", async () => {
+await pruefe("H1c", "Schrift: h1.h2-titel und .heute2 in Manrope (Ohne KI-Look, 16.12.2026: eine Schrift)", async () => {
   const e = await brauchtHeute2(page); if (e) return e;
   const r = await page.evaluate(() => ({
     titel: (() => { const e = document.querySelector(".heute2 h1.h2-titel"); return e ? getComputedStyle(e).fontFamily : null; })(),
@@ -254,7 +254,7 @@ await pruefe("H1c", "Schrift: h1.h2-titel Playfair, .heute2 Manrope", async () =
   }));
   const f = [];
   if (r.titel === null) f.push("h1.h2-titel fehlt");
-  else if (!/Playfair/i.test(r.titel)) f.push(`Titel-Schrift „${r.titel}“`);
+  else if (!/Manrope/i.test(r.titel)) f.push(`Titel-Schrift „${r.titel}“`);
   if (!/Manrope/i.test(r.text)) f.push(`Text-Schrift „${r.text}“`);
   return f;
 });
@@ -307,7 +307,7 @@ await pruefe("H2c", "nächste erst morgen: „Nächste Fahrstunde“ + Donnersta
 await pruefe("H2d", "Name, Prozent stand(s)+%, Fokus autoNext(s).text", async () => {
   await setze(page, basisSzenario());
   const j = await jetzt(); if (!j) return "keine .h2-jetzt-Karte" + ((await da(page, ".heute2")) ? "" : " (" + KEIN_H2 + ")");
-  const soll = await page.evaluate(() => { const s = DB.students.find((x) => x.id === "t1"); return { pct: stand(s), fokus: autoNext(s).text }; });
+  const soll = await page.evaluate(() => { const s = DB.students.find((x) => x.id === "t1"); return { pct: stand(s), fokus: _fokusAnzeige(autoNext(s).text) }; });
   const f = [];
   if (!(j.name || "").includes("Erfundene Testperson")) f.push(`Name „${j.name}“`);
   if (!ohneLeer(j.pct).includes(`${soll.pct}%`)) f.push(`Prozent „${j.pct}“ statt ${soll.pct}%`);
@@ -422,7 +422,7 @@ await pruefe("H3a", "Überschrift „Achtung · N“, N = Anzahl Chips = 10", as
   await setze(page, basisSzenario());
   const r = await page.evaluate(() => { const a = document.querySelector(".heute2 .h2-achtung"); return a ? (a.textContent || "").replace(/\s+/g, " ") : null; });
   if (r === null) return ".h2-achtung fehlt" + ((await da(page, ".heute2")) ? "" : " (" + KEIN_H2 + ")");
-  const m = r.match(/Achtung\s*[·•∙|-]\s*(\d+)/);
+  const m = r.match(/Achtung\s*[·•∙|,-]\s*(\d+)/);
   const cs = await chips(page);
   const f = [];
   if (!m) f.push(`Überschrift ohne „Achtung · N“: „${r.slice(0, 40)}“`);

@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.16.1", datum: "2026-12-16", kurz: "Die App sieht ruhiger aus: eine klare Schrift.",
+    punkte: ["Überall dieselbe klare Schrift, auch in den Überschriften.",
+             "Kleine Überschriften stehen in normaler Schreibweise statt in Großbuchstaben.",
+             "Weniger Punkte und Pfeile in Texten und auf Knöpfen. Der grüne Punkt bei „Jetzt dran“ blinkt nicht mehr.",
+             "Karten erscheinen sofort, ohne Einblenden. Farbige Streifen am Rand sind jetzt kleine Farbpunkte."] },
   { version: "2026.12.12.1", datum: "2026-12-12", kurz: "Kalender: die Ansicht oben ist jetzt klein und ruhig.",
     punkte: ["„Wochenansicht“ (oder Tag/Monat) steht oben links klein in Grün, wie der Name auf den anderen Seiten. Antippen wechselt die Ansicht wie vorher."] },
   { version: "2026.12.10.3", datum: "2026-12-10", kurz: "Termine aus dem Buchungskalender kommen sicherer an.",

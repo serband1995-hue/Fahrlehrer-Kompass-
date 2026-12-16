@@ -147,7 +147,7 @@ if (!process.env.LOHN_NUR_A) {
     const vergessen = await page.evaluate(() => { routeFCMissing(); return { eur: fcForgottenEuro(), text: document.getElementById("view").textContent.replace(/\s+/g, " "), n: fcForgottenLessons().map((l) => l.id).sort().join(",") }; });
     await soll("B6", "FC vergessen: C, D, F, J (E ab Stichtag unter 45 Min nicht)", vergessen.n, "C,D,F,J");
     await soll("B6", "FC vergessen: 53 € entgehen (ab Stichtag ganzer Lohn, vorher halb)", vergessen.eur, 53);
-    await pruefe("B6", "FC vergessen: Hinweis „keinen Lohn, bis …“ und „unter 45 Min · alter Vermerk“", () => [!/keinen Lohn, bis der Fahrcheck nachgereicht ist/.test(vergessen.text) && "kein Lohn-Hinweis", !/unter 45 Min · alter Vermerk/.test(vergessen.text) && "J ohne Hinweis"].filter(Boolean));
+    await pruefe("B6", "FC vergessen: Hinweis „keinen Lohn, bis …“ und „unter 45 Min, alter Vermerk“", () => [!/keinen Lohn, bis der Fahrcheck nachgereicht ist/.test(vergessen.text) && "kein Lohn-Hinweis", !/unter 45 Min, alter Vermerk/.test(vergessen.text) && "J ohne Hinweis"].filter(Boolean));
     // Fahrcheck-Menü
     const menue = (id) => page.evaluate((id) => { try { closeSheet(); } catch (e) {} openFCMenu(id); return document.getElementById("sheet").textContent.replace(/\s+/g, " "); }, id);
     const mC = await menue("C"), mA = await menue("A"), mF = await menue("F"), mB = await menue("B");

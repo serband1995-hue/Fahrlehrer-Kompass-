@@ -266,12 +266,12 @@ const schriften = () => page.evaluate(() => {
   const erst = (s) => { const e = document.querySelector(s); if (!e) return null; return getComputedStyle(e).fontFamily.split(",")[0].replace(/["']/g, "").trim(); };
   return { temp: erst("#view .wx-temp"), desc: erst("#view .wx-desc"), city: erst("#view .wx-city") };
 });
-await pruefe("V1b", "Schriften: .wx-temp in Playfair Display, .wx-desc und .wx-city in Manrope", async () => {
+await pruefe("V1b", "Schriften: .wx-temp, .wx-desc und .wx-city in Manrope (Ohne KI-Look 16.12.2026)", async () => {
   await setze(page, basisSzenario(), wetterSeite(wetterVon("10d")));
   const s = await schriften();
   info(`V1b heute: Temperatur „${s.temp}“, Beschreibung „${s.desc}“, Stadt „${s.city}“`);
   const f = [];
-  if (s.temp !== "Playfair Display") f.push(`.wx-temp „${s.temp}“`);
+  if (s.temp !== "Manrope") f.push(`.wx-temp „${s.temp}“`);
   if (s.desc !== "Manrope") f.push(`.wx-desc „${s.desc}“`);
   if (s.city !== "Manrope") f.push(`.wx-city „${s.city}“`);
   return f;

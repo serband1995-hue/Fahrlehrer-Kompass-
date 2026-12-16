@@ -177,8 +177,8 @@ const tabelle = (page, n) => page.evaluate((n) => JSON.parse(JSON.stringify(wind
     return { lokal, ex: DB.exams.filter((e) => e.sid === s.id).length, passed: s.passed, serverRow: window.__FAKE.tabellen.pruefungstermine.find((r) => r.id === row.id).status, id: row.id };
   }, [info]);
   pruefe("W26 Ergebnis „bestanden“: sofort grün, Server-Zeile bestanden, DB.exams-Eintrag, Schüler archiviert", erg.lokal === "bestanden" && erg.serverRow === "bestanden" && erg.ex === 1 && !!erg.passed, JSON.stringify(erg));
-  const farbe = await page.evaluate(() => { _pruefTab = "termine"; routePruefungen(); const z = document.querySelector(".pt-z.s-bestanden"); return z ? getComputedStyle(z).borderLeftColor : ""; });
-  pruefe("W27 bestanden grün gefärbt", /rgb\(76, 175, 114\)/.test(farbe), farbe);
+  const farbe = await page.evaluate(() => { _pruefTab = "termine"; routePruefungen(); const z = document.querySelector(".pt-z.s-bestanden .pt-inh"); return z ? getComputedStyle(z, "::before").backgroundColor : ""; });
+  pruefe("W27 bestanden grün gefärbt (Farbpunkt vor dem Namen, Ohne KI-Look)", /rgb\(76, 175, 114\)/.test(farbe), farbe);
   await page.evaluate(() => { document.querySelector(".toast-undo,#toast .undo-btn,#toast button")?.click(); });
   // nicht bestanden für s3 über Büro (Server-Änderung), App übernimmt das Ergebnis
   const bu = await page.evaluate(async ([info]) => {

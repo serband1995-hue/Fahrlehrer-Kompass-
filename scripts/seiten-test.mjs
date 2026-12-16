@@ -538,7 +538,7 @@ for (const g of GROESSEN) {
         const f = [];
         // v182 (🗣 Serband 10.12.): der Seitenname ist ein kleines Etikett in der Textschrift (Manrope, ≤ 14 px); größere Titel bleiben Playfair
         if (t.fs <= 14) { if (!/^["']?Manrope/i.test(t.font)) f.push(`Etikett-Schrift ${t.font.split(",")[0]}`); }
-        else if (!/^["']?Playfair Display/i.test(t.font)) f.push(`Schrift ${t.font.split(",")[0]}`);
+        else if (!/^["']?Manrope/i.test(t.font)) f.push(`Schrift ${t.font.split(",")[0]}`); // Ohne KI-Look (16.12.2026): Titel auch in Manrope
         if (t.farben.length > 1) f.push(`zweifarbig ${t.farben.join(" / ")}`);
         if (f.length) merk("S3", `${wo}: ${t.sel} „${t.text}“ ${f.join(", ")}`);
       }
@@ -657,7 +657,7 @@ await pruefe("S16", "Akte mit unbekannter ID leitet zur Liste: dort kein data-se
   return (await seite2(p)) ? "Liste hat data-seite2" : [];
 });
 await pruefe("S2", "hell: Grund von body rgb(241, 241, 244) auf allen Seiten (Farbe B, 23.11.2026)", () => kurz(sammel.S2 || []));
-await pruefe("S3", "Seitentitel (h1/h2/.sec-h/.display/.detail-name/.plan-title) in Playfair Display bzw. als kleines Etikett (≤ 14 px) in Manrope, einfarbig (.o wie der Rest)", () => kurz(sammel.S3 || []));
+await pruefe("S3", "Seitentitel (h1/h2/.sec-h/.display/.detail-name/.plan-title) in Manrope (seit „Ohne KI-Look“ auch die großen Titel), einfarbig (.o wie der Rest)", () => kurz(sammel.S3 || []));
 await pruefe("S4", "Text in #view .view-inner in Manrope (Playfair nur Titel/große Zahlen ≥ 22 px)", () => kurz(sammel.S4 || []));
 await pruefe("S5a", "hell: Karten weiß, Rahmen 1px, Ecken 14–24 px", () => kurz(sammel.S5a || [], 12));
 await pruefe("S5b", "dunkel: Karten nicht weiß", () => kurz(sammel.S5b || []));

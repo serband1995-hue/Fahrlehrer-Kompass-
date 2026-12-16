@@ -438,7 +438,7 @@ await pruefe("E1", "Farb- und Schrift-Variablen --k-* auf :root", async () => {
     [...Object.keys(soll), "--k-font-titel", "--k-font-text"]);
   const norm = (v) => String(v || "").replace(/\s+/g, "").toLowerCase();
   const f = Object.entries(soll).filter(([k, v]) => norm(ist[k]) !== norm(v)).map(([k, v]) => `${k}=„${(ist[k] || "").trim() || "fehlt"}“ statt ${v}`);
-  if (!/playfairdisplay/.test(norm(ist["--k-font-titel"]))) f.push(`--k-font-titel ohne Playfair Display („${(ist["--k-font-titel"] || "").trim() || "fehlt"}“)`);
+  if (!/manrope/.test(norm(ist["--k-font-titel"]))) f.push(`--k-font-titel ohne Manrope (Ohne KI-Look 16.12.2026) („${(ist["--k-font-titel"] || "").trim() || "fehlt"}“)`);
   if (!/manrope/.test(norm(ist["--k-font-text"]))) f.push(`--k-font-text ohne Manrope („${(ist["--k-font-text"] || "").trim() || "fehlt"}“)`);
   if (f.length > 4) return `${f.length} Variablen falsch/fehlen, z. B. ${f.slice(0, 3).join(" · ")}`;
   return f;

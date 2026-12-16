@@ -235,7 +235,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       <span class="str-bild">${SK.svg(s.punkte, { w: 76, h: 76, klein: true, label: "Form der Strecke " + s.name })}</span>
       <span class="str-txt"><span class="str-name">${e(s.name)}</span>
         ${z.length ? `<span class="str-chips">${z.map((k) => `<span class="str-chip">${e(SK.zweckText(k))}</span>`).join("")}${mehr > 0 ? `<span class="str-chip">+${mehr}</span>` : ""}</span>` : ""}
-        <span class="str-meta">${SK.kmText(s.laenge_m)} · ${n} ${n === 1 ? "Schild" : "Schilder"}${s.verfasser_vorname ? " · " + e(s.verfasser_vorname) : ""}</span></span>
+        <span class="str-meta">${SK.kmText(s.laenge_m)}, ${n} ${n === 1 ? "Schild" : "Schilder"}${s.verfasser_vorname ? ", " + e(s.verfasser_vorname) : ""}</span></span>
       <span class="str-pfeil" aria-hidden="true">›</span></button>`;
   }
   function unfertigHTML() {
@@ -295,7 +295,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     const mk = s.markierungen || [], darf = SK.darfAendern(s, prof(), ich() && ich().id) && !(typeof _fsAgg !== "undefined" && _fsAgg), pf = plattform();
     vw.innerHTML = `<div class="view-inner view-read fade-up str2">
       <h1 class="str-d-titel">${e(s.name)}</h1>
-      <div class="str-d-meta">${SK.kmText(s.laenge_m)} · ${mk.length} ${mk.length === 1 ? "Markierung" : "Markierungen"}${s.verfasser_vorname ? " · von " + e(s.verfasser_vorname) : ""}${s.erstellt_am ? " · " + SK.datumText(s.erstellt_am) : ""}</div>
+      <div class="str-d-meta">${SK.kmText(s.laenge_m)}, ${mk.length} ${mk.length === 1 ? "Markierung" : "Markierungen"}${s.verfasser_vorname ? ", von " + e(s.verfasser_vorname) : ""}${s.erstellt_am ? ", " + SK.datumText(s.erstellt_am) : ""}</div>
       ${(s.zwecke || []).length ? `<div class="str-chips">${s.zwecke.map((k) => `<span class="str-chip" style="font-size:13px;padding:5px 11px;">${e(SK.zweckText(k))}</span>`).join("")}</div>` : ""}
       <div class="str-feld">${SK.svg(s.punkte, { w: 340, hAuto: [200, 360], markierungen: mk, label: "Form der Strecke mit " + mk.length + " Markierungen" })}
         <div class="str-legende"><span><i style="background:var(--sk-start,#4caf72)"></i>Start</span><span><i style="background:var(--sk-ziel);border-radius:2px"></i>Ziel</span>${mk.length ? `<span><i style="background:var(--sk-mk)"></i>Markierung</span>` : ""}</div></div>
@@ -528,7 +528,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
           <label>Ende <b id="ssBisT">${SK.meterText(E.bisM)}</b><input type="range" id="ssBis" min="${kurzMin}" max="${maxK}" step="10" value="${Math.min(E.bisM, maxK)}" aria-label="Ende kürzen in Metern"></label></div>` : ""}
         <p class="ss-dsgvo${zuKurz ? " ss-zukurz" : ""}" style="margin-top:6px;${zuKurz ? "background:#FFF3C4;color:#5C4400;border-radius:10px;padding:10px 12px;font-weight:700;" : ""}" id="ssKurzHinweis" role="${zuKurz ? "alert" : "note"}">${zuKurz ? `Zu kurz zum Speichern: mindestens ${SK.meterText(minGes)} nötig, diese Strecke hat ${SK.meterText(ges)}. Anfang und Ende werden je ${kurzMin} m gekürzt (Schutz der Abholadresse).` : SK.langGenug(E.punkte, E.vonM, E.bisM) ? `Anfang und Ende werden immer mindestens ${kurzMin} m gekürzt. So sieht niemand, wo der Schüler abgeholt wurde.` : `Die Strecke ist zu kurz zum Speichern: Anfang und Ende werden je ${kurzMin} m gekürzt (Schutz der Abholadresse).`}</p>
         ${vs.weg ? `<p class="ss-dsgvo" style="margin-top:8px;">${vs.weg} ${vs.weg === 1 ? "Markierung fällt" : "Markierungen fallen"} durch das Kürzen weg.</p>` : ""}` : ""}
-        <span class="ss-lab">Gemerkte Stellen · Schild wählen</span>
+        <span class="ss-lab">Gemerkte Stellen, Schild wählen</span>
         ${E.merk.length ? vs.markierungen.map((m) => { const i = m._i; const sc = SK.schild(m.typ); const zus = [SK.meterText(m.m || 0) + " nach dem Start", m.bis ? "bis " + SK.datumText(m.bis) : "", m.notiz || ""].filter(Boolean);
           return `<div class="ss-mk"><span class="str-mk-nr" style="--sk-mk:var(--s2-on)">${vs.markierungen.indexOf(m) + 1}</span><button class="ss-mk-wahl" data-ssmk="${i}">${SK.schildHTML(m.typ, 40)}<span>${sc ? `<b>${e(sc.t)}</b>` : `<b class="leer">Schild wählen ›</b>`}${zus.map((t) => `<span>${e(t)}</span>`).join("")}</span></button><button class="ss-mk-weg" data-ssweg="${i}" aria-label="Stelle ${vs.markierungen.indexOf(m) + 1} entfernen">✕</button></div>`; }).join("")
           : `<p class="ss-dsgvo" style="margin-top:0;">Keine Stelle gemerkt. Du kannst die Strecke trotzdem speichern.</p>`}
