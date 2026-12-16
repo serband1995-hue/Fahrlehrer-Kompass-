@@ -374,7 +374,7 @@ await pruefe("L4a", "Zeilen .s-card.s-row: .sr-ring „N%“ = stand(s), .sr-nam
   return f;
 });
 await pruefe("L4b", "sr-sub mit Termin: „Heute 16:00, Fokus“, „Morgen 09:00, Fokus“, „Mo 19.10. 14:00, Fokus“", async () => {
-  const fokus = await page.evaluate(() => Object.fromEntries(DB.students.map((s) => [s.id, autoNext(s).text])));
+  const fokus = await page.evaluate(() => Object.fromEntries(DB.students.map((s) => [s.id, _fokusAnzeige(autoNext(s).text)])));
   const f = [];
   for (const [sid, re, beschr] of [["s1", /^Heute,? 16:00, /, "Heute 16:00, "], ["s2", /^Morgen,? 09:00, /, "Morgen 09:00, "], ["s3", /^Mo,? 19\.10\.? 14:00, /, "Mo 19.10. 14:00, "]]) {
     const z = await zeile(page, sid);

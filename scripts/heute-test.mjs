@@ -307,7 +307,7 @@ await pruefe("H2c", "nächste erst morgen: „Nächste Fahrstunde“ + Donnersta
 await pruefe("H2d", "Name, Prozent stand(s)+%, Fokus autoNext(s).text", async () => {
   await setze(page, basisSzenario());
   const j = await jetzt(); if (!j) return "keine .h2-jetzt-Karte" + ((await da(page, ".heute2")) ? "" : " (" + KEIN_H2 + ")");
-  const soll = await page.evaluate(() => { const s = DB.students.find((x) => x.id === "t1"); return { pct: stand(s), fokus: autoNext(s).text }; });
+  const soll = await page.evaluate(() => { const s = DB.students.find((x) => x.id === "t1"); return { pct: stand(s), fokus: _fokusAnzeige(autoNext(s).text) }; });
   const f = [];
   if (!(j.name || "").includes("Erfundene Testperson")) f.push(`Name „${j.name}“`);
   if (!ohneLeer(j.pct).includes(`${soll.pct}%`)) f.push(`Prozent „${j.pct}“ statt ${soll.pct}%`);
