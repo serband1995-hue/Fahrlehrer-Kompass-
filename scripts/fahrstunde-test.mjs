@@ -607,7 +607,7 @@ await pruefe("F3a", "routeStundeFertig: Titel „Nach der Stunde“, #view .fert
   if (r.tab !== "heute") fl.push(`markierter Reiter „${r.tab}“`);
   return fl;
 });
-await pruefe("F3b", "Kopf „Stunde mit Erfundene fertig“; .sf-info „10:00–11:30 · 2 UE · Stand jetzt N %“ und „(+d)“", async () => {
+await pruefe("F3b", "Kopf „Stunde mit Erfundene fertig“; .sf-info „10:00–11:30, 2 UE, Stand jetzt N %“ und „(+d)“", async () => {
   const e = await brauchtFertig(page); if (e) return e;
   const fl = [];
   const ganz = await text(page, "#view .fertig2");
