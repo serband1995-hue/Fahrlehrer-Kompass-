@@ -15070,7 +15070,7 @@ function calDayHTML(){
     const sp=lay.get("i"+i), spStil=sp&&sp.spalten>1?`left:calc(${(sp.spalte*100/sp.spalten).toFixed(3)}% + 2px);right:auto;width:calc(${(100/sp.spalten).toFixed(3)}% - 4px);`:"";
     if(it.type==="ev"){ const e=it.e; const c=CAL_ARTEN[e.art]||CAL_ARTEN.fahrstunde;
       const kf=e.kind==="lesson"&&kfIds.has(e.id), kfKl=kf?" kf-ueber":"", kfZ=kf?`<span class="kf-zeichen" title="Überschneidung" aria-label="Überschneidung">⚠</span>`:"";
-      const flName=_fsFlVorname(e), tKl=flName?"ct-ev-t mit-fl":"ct-ev-t", flTxt=flName?`<span class="ct-fl">, ${esc(flName)}</span>`:'';
+      const flName=_fsFlVorname(e), tKl=flName?"ct-ev-t mit-fl":"ct-ev-t", flTxt=flName?`<span class="ct-fl"> ${esc(flName)}</span>`:'';
       if(e.kind==="examDone"){
         const pass=e.result==="pass"; const col=pass?"#4caf72":"#d94f4f"; const icon=pass?"✓":"✕"; const lbl=pass?"bestanden":"nicht bestanden";
         blocks+=`<div class="ct-ev exam-done ${pass?'exam-pass':'exam-fail'}" style="top:${top}px;height:${h}px;${spStil}border-left-color:${col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"><div class="${tKl}">${esc(e.pruefTime||min2hm(it.von))}${flTxt}</div><div class="ct-ev-n"><span class="exd-strike">${esc(e.name)}</span></div><div class="ct-ev-a" style="color:${col};font-weight:800">${icon} Prüfung ${lbl}</div></div>`;

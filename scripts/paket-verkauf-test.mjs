@@ -640,7 +640,7 @@ try {
   pruefe("A5k App: 10 Minuten nach dem Fehlschlag wird die Spalte wieder abgefragt", /buero_fc_anzahl/.test(erg.selSpaeter), erg.selSpaeter);
   pruefe("A5l Gesamtansicht: die Zahl vom Büro landet beim Zurückschreiben nie in der Nutzlast", erg.nutzlastOhneZahl === true);
   pruefe("A5h App: alte kompass-rechnen.js im Zwischenspeicher → „nicht abrufbar“, kein Absturz", /Stand gerade nicht abrufbar/.test(erg.kAlt) && !/AUSNAHME/.test(erg.kAlt), erg.kAlt);
-  pruefe("A6 App: 22 von 20 Einheiten → „20 von 20 ✓ · +2“", /Übungsstunden\s*20 von 20 ✓ · \+2/.test(erg.k5), erg.k5);
+  pruefe("A6 App: 22 von 20 Einheiten → „20 von 20 ✓, +2“", /Übungsstunden\s*20 von 20 ✓, \+2/.test(erg.k5), erg.k5);
   pruefe("A7 App: verkauftes Paket lässt sich in der App nicht überschreiben", erg.geschrieben === false);
   pruefe("A8 App: Grundbetrag „enthalten“", /Grundbetrag\s*enthalten/.test(erg.k5), erg.k5);
   pruefe("A9 App: Prüfung mit Ergebnis zählt („1 von 1 ✓“)", /Vorstellung zur praktischen Prüfung\s*1 von 1 ✓/.test(erg.k5), erg.k5);

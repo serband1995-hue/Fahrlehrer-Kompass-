@@ -2,7 +2,7 @@
 // Erfundener Schüler „Muster“, keine Datenbank, Handy 360 px:
 //   M1 45 Min: „1 FC erhalten“, kein „2 FC“ im Menü und im Termin-Fenster
 //   M2 90 Min: „2 FC erhalten“, „2 FC vergessen“
-//   M3 135 Min: „3 FC erhalten“, „Alle 3 FC vergessen“, „Nur 2 FC · bewusst“
+//   M3 135 Min: „3 FC erhalten“, „Alle 3 FC vergessen“, „Nur 2 FC, bewusst“
 //   M4 40 Min: keine Fahrcheck-Wahl, Hinweis „kürzer als 45 Minuten“
 //   M5 Vermerk „vergessen“ bei 135 Min: Termin-Fenster „Alle 3 FC vergessen“, Liste „3 FC fehlen“
 //   M7 alte Vermerke: unter 45 Min zurücksetzbar, nie „0 FC“; 45 Min mit altem „2 vergessen“ markiert
@@ -65,7 +65,7 @@ await pruefe("M1", "45 Min: Termin-Fenster „1 FC erhalten“", () => (/1 FC er
 m = await menue("L90");
 await pruefe("M2", "90 Min: „2 FC erhalten“ und „2 FC vergessen“", () => [!/Normal, 2 FC erhalten/.test(m.text) && "kein „2 FC erhalten“", !/2 FC vergessen/.test(m.text) && "kein „2 FC vergessen“"].filter(Boolean));
 m = await menue("L135");
-await pruefe("M3", "135 Min: „3 FC erhalten“, „Alle 3 FC vergessen“, „Nur 2 FC · bewusst“", () => ["Normal, 3 FC erhalten", "Alle 3 FC vergessen", "Nur 2 FC · bewusst"].filter((x) => !m.text.includes(x)).map((x) => "fehlt: " + x));
+await pruefe("M3", "135 Min: „3 FC erhalten“, „Alle 3 FC vergessen“, „Nur 2 FC, bewusst“", () => ["Normal, 3 FC erhalten", "Alle 3 FC vergessen", "Nur 2 FC, bewusst"].filter((x) => !m.text.includes(x)).map((x) => "fehlt: " + x));
 await pruefe("M6", "Knöpfe im Menü ≥ 44 px", () => (m.minH >= 43.5 ? null : "nur " + m.minH));
 m = await menue("L40");
 await pruefe("M4", "40 Min: keine Fahrcheck-Wahl, Hinweis „kürzer als 45 Minuten“", () => [m.knoepfe.length && "Knöpfe: " + m.knoepfe.join(","), !/kürzer als 45 Minuten/.test(m.text) && "kein Hinweis"].filter(Boolean));
