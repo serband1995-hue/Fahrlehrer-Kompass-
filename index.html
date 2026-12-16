@@ -8865,7 +8865,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.12.1";
+const APP_VERSION="2026.12.16.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -9597,7 +9597,7 @@ function ring(pct,size,stroke,color){
       data-target="${off.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"
       style="transition:stroke-dashoffset .9s var(--ease)"/>
     <text x="50%" y="50%" dy="${size>80?'.12em':'.35em'}" text-anchor="middle" fill="var(--txt)" font-size="${fs}" font-family="Anton">${pct}</text>
-    ${size>80?`<text x="50%" y="50%" dy="2.3em" text-anchor="middle" fill="var(--muted)" font-size="10" letter-spacing="2" font-family="Barlow" font-weight="700">PROZENT</text>`:""}
+    ${size>80?`<text x="50%" y="50%" dy="2.3em" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="600">Prozent</text>`:""}
   </svg>`;
 }
 function animateRings(){requestAnimationFrame(()=>requestAnimationFrame(()=>{
