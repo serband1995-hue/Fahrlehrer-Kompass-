@@ -3362,7 +3362,7 @@ if(_tok&&!_bio){ document.getElementById("loginOverlay").classList.add("hidden")
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
       Abmelden</button>
   </div>
-  <div class="drawer-foot" id="drawerFoot">Fahrlehrer-Kompass · läuft offline auf deinem Gerät</div>
+  <div class="drawer-foot" id="drawerFoot">Fahrlehrer-Kompass, läuft offline auf deinem Gerät</div>
 </aside>
 
 <div id="printRoot"></div>
@@ -3749,13 +3749,13 @@ function sonderDefFuer(s){ const w=sonderWerte(s); return SONDER_DEF.map((d,i)=>
 // Gemeinsame Ausbildung (C und CE / C1 und C1E): je Fahrstunde festhalten, welche Klasse gefahren wurde
 function lkwZweiKlassen(s){ const w=lkwWegVon(s); return w==="C+CE"?["C","CE"]:w==="C1+C1E"?["C1","C1E"]:null; }
 function lkwStundenKlasse(s,l){ const k=lkwZweiKlassen(s); return k&&k.includes(l.lkwKlasse)?l.lkwKlasse:(k?k[0]:s.form); } // ohne Angabe: zuerst die Grundklasse (C bzw. C1)
-function lkwKlKnopf(s,l){ const k=lkwZweiKlassen(s)||[], akt=lkwStundenKlasse(s,l), anders=akt===k[0]?k[1]:k[0]; return `Klasse dieser Stunde · <b>${esc(akt)}</b>${anders?` · tippen für ${esc(anders)}`:""}`; }
+function lkwKlKnopf(s,l){ const k=lkwZweiKlassen(s)||[], akt=lkwStundenKlasse(s,l), anders=akt===k[0]?k[1]:k[0]; return `Klasse dieser Stunde, <b>${esc(akt)}</b>${anders?`, tippen für ${esc(anders)}`:""}`; }
 function lkwStundenZaehler(s){
   const k=lkwZweiKlassen(s); if(!k)return "";
   const z={}; k.forEach(x=>z[x]=0);
   (DB.lessons||[]).filter(l=>l.sid===s.id&&["fahrstunde","sonder","nacht"].includes(l.art)&&!["abgebrochen","nicht erschienen"].includes(l.status)&&isAbsolved(l.date,l.bis))
     .forEach(l=>{ z[lkwStundenKlasse(s,l)]+=ueOf(l.art,l.von,l.bis,l.tatsaechlicheDauer); });
-  return `<div class="lkw-zaehler">Gefahren: ${k.map(x=>`Klasse ${x} <b>${zahlKurz(z[x])} UE</b>`).join(" · ")} <small>(im Termin umstellbar)</small></div>`;
+  return `<div class="lkw-zaehler">Gefahren: ${k.map(x=>`Klasse ${x} <b>${zahlKurz(z[x])} UE</b>`).join(", ")} <small>(im Termin umstellbar)</small></div>`;
 }
 function zahlKurz(n){ return (Math.round(n*10)/10).toLocaleString("de-DE"); }
 function lkwWegHTML(s){
@@ -4108,20 +4108,20 @@ function _akademieTippText(vn,res){
   if(d.ok){
     if(Number(d.push_gesendet_an)>0)return ["📲 Video-Tipp an "+vn+" geschickt ✓","ok"];
     if(d.empfehlung_geparkt){
-      if(d.grund==="zugang_gesperrt")return ["Tipp gespeichert · Zugang von "+vn+" ist gesperrt","info"];
-      if(d.grund==="zugang_abgelaufen")return ["Tipp gespeichert · Zugang von "+vn+" ist abgelaufen","info"];
-      return ["Tipp gespeichert · "+vn+" hat noch keinen Akademie-Zugang","info"];
+      if(d.grund==="zugang_gesperrt")return ["Tipp gespeichert, Zugang von "+vn+" ist gesperrt","info"];
+      if(d.grund==="zugang_abgelaufen")return ["Tipp gespeichert, Zugang von "+vn+" ist abgelaufen","info"];
+      return ["Tipp gespeichert, "+vn+" hat noch keinen Akademie-Zugang","info"];
     }
-    return ["Tipp gespeichert · "+vn+" hat Handy-Nachrichten aus","info"];
+    return ["Tipp gespeichert, "+vn+" hat Handy-Nachrichten aus","info"];
   }
-  if(d.error==="cooldown_aktiv")return ["Nicht geschickt · "+vn+" bekam vor 2 Min. schon einen","fehler"];
-  if(d.error==="fahrlehrer_stimmt_nicht")return ["Nicht geschickt · "+vn+" hat dort einen anderen Fahrlehrer","fehler"];
-  if(d.error==="nicht_eingeloggt")return ["Nicht geschickt · bitte neu anmelden","fehler"];
-  if(d.error==="telefon_fehlt")return ["Nicht geschickt · Handynummer von "+vn+" ungültig","fehler"];
-  if(d.error==="konto_gesperrt"||d.error==="keine_fahrschule")return ["Nicht geschickt · dein Konto ist für die Akademie nicht frei","fehler"];
+  if(d.error==="cooldown_aktiv")return ["Nicht geschickt, "+vn+" bekam vor 2 Min. schon einen","fehler"];
+  if(d.error==="fahrlehrer_stimmt_nicht")return ["Nicht geschickt, "+vn+" hat dort einen anderen Fahrlehrer","fehler"];
+  if(d.error==="nicht_eingeloggt")return ["Nicht geschickt, bitte neu anmelden","fehler"];
+  if(d.error==="telefon_fehlt")return ["Nicht geschickt, Handynummer von "+vn+" ungültig","fehler"];
+  if(d.error==="konto_gesperrt"||d.error==="keine_fahrschule")return ["Nicht geschickt, dein Konto ist für die Akademie nicht frei","fehler"];
   // W45 (Richter): seit W45 prüft der Server auch beim alten Weg, ob die Nummer zu einem eigenen Schüler in der Cloud gehört
-  if(d.error==="nicht_zustaendig"||d.error==="schueler_unbekannt")return ["Nicht geschickt · "+vn+" ist noch nicht abgeglichen oder nicht dein Schüler – später nochmal","fehler"];
-  return ["Nicht geschickt · Akademie nicht erreichbar","fehler"];
+  if(d.error==="nicht_zustaendig"||d.error==="schueler_unbekannt")return ["Nicht geschickt, "+vn+" ist noch nicht abgeglichen oder nicht dein Schüler – später nochmal","fehler"];
+  return ["Nicht geschickt, Akademie nicht erreichbar","fehler"];
 }
 // Meldung erst zeigen, wenn die App wieder im Vordergrund ist (das Video öffnet sich in einem neuen Tab)
 function _toastSichtbar(m,art){
@@ -4134,7 +4134,7 @@ const _akTippLaeuft=new Set(), _akTippOk={}; // je Schüler: Anfrage unterwegs /
 async function _pushAkademieVideo(s,entry){
   if(!entry||!s)return;
   const vn=String(s.name||"Schüler").trim().split(/\s+/)[0]||"Schüler";
-  if(!s.telefon){ _toastSichtbar("Nicht geschickt · bei "+vn+" fehlt die Handynummer","fehler"); return; }
+  if(!s.telefon){ _toastSichtbar("Nicht geschickt, bei "+vn+" fehlt die Handynummer","fehler"); return; }
   const key=String(s.id||s.telefon);
   if(_akTippLaeuft.has(key))return; // Doppeltipp: die erste Anfrage meldet sich selbst
   _akTippLaeuft.add(key);
@@ -4155,8 +4155,8 @@ async function _pushAkademieVideo(s,entry){
   // Gleiches Video: der erste Tipp ist angekommen. Anderes Video: das ist NICHT angekommen (Akademie speichert dann nichts).
   const zuletzt=_akTippOk[key];
   if(res&&res.error==="cooldown_aktiv"&&zuletzt&&Date.now()-zuletzt.zeit<130000){
-    if(zuletzt.thema===thema){ _toastSichtbar("Schon geschickt · nächster Tipp an "+vn+" in 2 Min.","ok"); return; }
-    _toastSichtbar("Nicht geschickt · nächster Tipp an "+vn+" erst in 2 Min.","fehler"); return;
+    if(zuletzt.thema===thema){ _toastSichtbar("Schon geschickt, nächster Tipp an "+vn+" in 2 Min.","ok"); return; }
+    _toastSichtbar("Nicht geschickt, nächster Tipp an "+vn+" erst in 2 Min.","fehler"); return;
   }
   const [text,art]=_akademieTippText(vn,res);
   _toastSichtbar(text,art);
@@ -6074,21 +6074,21 @@ async function pullPublicBookings() {
       save();
       const r0 = neu[0];
       toast(neu.length === 1
-        ? `🔔 Neuer Termin: ${r0.schueler_name} · ${isoDE(r0.datum)} ${r0.von}`
+        ? `🔔 Neuer Termin: ${r0.schueler_name}, ${isoDE(r0.datum)} ${r0.von}`
         : `🔔 ${neu.length} neue Online-Buchungen`);
       if ($("#calBody")) routeKalender();
     }
     if (sperrenNeu || sperrenWeg) {
       save();
       toast([sperrenNeu ? `${sperrenNeu} Sperrzeit${sperrenNeu === 1 ? "" : "en"} übernommen` : "",
-        sperrenWeg ? `${sperrenWeg} Sperrzeit${sperrenWeg === 1 ? "" : "en"} entfernt` : ""].filter(Boolean).join(" · ") + " (Google-Kalender)");
+        sperrenWeg ? `${sperrenWeg} Sperrzeit${sperrenWeg === 1 ? "" : "en"} entfernt` : ""].filter(Boolean).join(", ") + " (Google-Kalender)");
       if ($("#calBody")) routeKalender();
     }
     if (stornos.length) {
       save();
       const s0 = stornos[0];
       toast(stornos.length === 1
-        ? `Storniert: ${s0.schueler_name} · ${isoDE(s0.datum)} ${s0.von}`
+        ? `Storniert: ${s0.schueler_name}, ${isoDE(s0.datum)} ${s0.von}`
         : `${stornos.length} Online-Termine storniert`);
       if ($("#calBody")) routeKalender();
     }
@@ -6167,7 +6167,7 @@ function _meldeBueroErgebnisse(rows){
   });
   gesehen.__basis=1;
   try{ localStorage.setItem(schl,JSON.stringify(gesehen)); }catch(e){}
-  if(neu.length) toast("🎉 Vom Büro eingetragen: "+neu.slice(0,3).join(" · ")+(neu.length>3?` (+${neu.length-3})`:""));
+  if(neu.length) toast("🎉 Vom Büro eingetragen: "+neu.slice(0,3).join(", ")+(neu.length>3?` (+${neu.length-3})`:""));
 }
 /* Notizen vom Büro zu einem Schüler (Info oder Stopp). Sie poppen beim nächsten Abgleich auf, bis der Fahrlehrer
    „Gelesen“ tippt, und bleiben danach als Hinweis in der Akte und im Terminblatt stehen, bis das Büro sie erledigt. */
@@ -6197,9 +6197,9 @@ function zeigeBueroNotizPopup(){
   box.innerHTML=`<div style="width:100%;max-width:420px;max-height:90vh;overflow-y:auto;background:var(--surface);color:var(--txt);border:1px solid var(--line-soft);border-radius:22px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.45);">
     <div style="font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">📣 Nachricht vom Büro</div>
     ${offen.map(n=>`<div style="margin:12px 0;padding:12px 14px;border-radius:14px;background:${n.art==="stopp"?"rgba(207,90,72,.14)":"rgba(207,154,62,.16)"};border:1px solid ${n.art==="stopp"?"rgba(207,90,72,.5)":"rgba(207,154,62,.5)"};">
-      <div style="font-weight:700;font-size:16px;">${esc(name(n.schueler_id))}${n.art==="stopp"?' · <span style="color:#cf5a48;">STOPP</span>':''}</div>
+      <div style="font-weight:700;font-size:16px;">${esc(name(n.schueler_id))}${n.art==="stopp"?', <span style="color:#cf5a48;">STOPP</span>':''}</div>
       <div style="margin-top:6px;font-size:15px;line-height:1.45;overflow-wrap:anywhere;">${esc(n.text)}</div>
-      <div style="margin-top:6px;font-size:12.5px;color:var(--muted);">${esc(n.bearbeiter||"Büro")} · ${esc(wann(n.erstellt_am))}</div></div>`).join("")}
+      <div style="margin-top:6px;font-size:12.5px;color:var(--muted);">${esc(n.bearbeiter||"Büro")}, ${esc(wann(n.erstellt_am))}</div></div>`).join("")}
     <button type="button" id="bnGelesen" class="btn btn-primary" style="width:100%;margin-top:6px;">Gelesen ✓</button>
     <button type="button" id="bnSpaeter" class="btn btn-ghost" style="width:100%;margin-top:8px;">Später erinnern</button></div>`;
   document.body.appendChild(box);
@@ -6764,7 +6764,7 @@ async function _tryOfflineSession() {
   document.getElementById("loginOverlay").classList.add("hidden");
   _zeigeAbmelden(); // K13: Abmelden unter „Mehr“ auch beim Start ohne Netz
   updateBell();
-  toast("Offline-Modus · Daten werden beim nächsten Start synchronisiert");
+  toast("Offline-Modus, Daten werden beim nächsten Start synchronisiert");
   // W17: Büro (aus dem Zwischenspeicher bekannt) bekommt auch ohne Netz keine Fahrlehrer-Ansicht, nur den Hinweis.
   // Die Rolle wird dabei NICHT gesetzt (Offline-Start: nie weiterleiten), der Hinweis hat nur einen Link.
   const _pc = _profilAusSpeicher(u.id); if (_pc && _pc.rolle === "buero") _zeigeBueroHinweis();
@@ -8866,7 +8866,7 @@ const STORE_KEY="serband-app-v1";
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
 const APP_VERSION="2026.12.12.1";
-try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass · Version "+APP_VERSION;}catch(e){}
+try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
 const AGB_VERSION="1.0";
@@ -9997,7 +9997,7 @@ function openNeuerTerminSheet(){
   }
   const liste=luecken.length
     ? luecken.map(l=>`<button class="es-act nt-gap" data-freeslot="${esc(l.date)}|${esc(l.von)}|${esc(l.bis)}|${esc(l.art)}" style="display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:48px;">
-        <span>${deWeekday(l.date)} · ${isoDE(l.date)} · ${esc(l.von)}–${esc(l.bis)}</span><span style="color:var(--akzent);font-weight:700;">Vergeben ›</span></button>`).join("")
+        <span>${deWeekday(l.date)}, ${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}</span><span style="color:var(--akzent);font-weight:700;">Vergeben</span></button>`).join("")
     : `<p class="muted-p" style="font-size:13px;">Keine freie Lücke in den nächsten 7 Tagen. Im Kalender auf eine Uhrzeit tippen, um trotzdem einen Termin einzutragen.</p>`;
   openSheet(`<div class="sheet-h">Neuer Termin</div>
     <p class="muted-p" style="font-size:13px;margin:-4px 0 10px;">Nächste freie Lücken</p>
@@ -10098,7 +10098,7 @@ function routeHome(){
   if(wartende.length)gridHTML+=`<details id="wartendBox" style="margin-top:18px;"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;padding:8px 0;">⏳ Wartet (${wartende.length}) – auf Theorie oder Praxisprüfung</summary><p class="muted-p" style="font-size:12px;margin:0 0 8px;">Diese Schüler zählen nicht in deiner Auslastung. Sobald neue Fahrstunden gebucht oder ein Prüfungstermin eingetragen ist, erscheinen sie wieder oben.</p>${wartende.map((s,i)=>cardHTML2(s,i,hinweise)).join("")}</details>`;
   const sortBar=`<div class="sl-sorten" role="group" aria-label="Sortierung">${[["naechste","Als Nächstes dran"],["lange","Lange nicht gefahren"],["stand","Nach Fortschritt"],["az","A–Z"]].map(([k,l])=>`<button class="sl-sort${modus===k?' on':''}" data-sort="${k}">${l}</button>`).join("")}</div>`;
   view.innerHTML=`<div class="view-inner view-wide fade-up schueler2" style="position:relative;">
-    <div class="sl-kopf"><h1 class="sl-titel">Schüler</h1><span class="sl-zahl">${alle.length-wartende.length} aktiv${wartende.length?` · ${wartende.length} warten`:''}</span></div>
+    <div class="sl-kopf"><h1 class="sl-titel">Schüler</h1><span class="sl-zahl">${alle.length-wartende.length} aktiv${wartende.length?`, ${wartende.length} warten`:''}</span></div>
     <div id="homeSearchRow" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
       <div class="search-wrap" style="flex:1;margin:0;"><span class="search-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><input id="studentSearch" type="search" placeholder="Schüler suchen …" autocomplete="off"><button class="search-clear" id="searchClear" aria-label="Leeren" style="display:none;">✕</button></div>
       <button class="cal-search-btn" id="homeFilterBtn" aria-label="Filter" style="position:relative;flex:0 0 auto;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>${filterAktiv?'<span class="cal-filter-badge"></span>':''}</button>
@@ -10160,7 +10160,7 @@ function openHomeFilterSheet(){
     </div>
     ${ohneTelAnzahl?`<div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;margin:0 0 6px;">Zu klären</div>
     <div class="es-actions">
-      <button class="es-act${_homeOhneTelefon?' primary':''}" data-hnotel="1">${_homeOhneTelefon?'✓ ':''}📵 Telefonnummer fehlt · <b>${ohneTelAnzahl}</b></button>
+      <button class="es-act${_homeOhneTelefon?' primary':''}" data-hnotel="1">${_homeOhneTelefon?'✓ ':''}📵 Telefonnummer fehlt, <b>${ohneTelAnzahl}</b></button>
     </div>`:''}
     <div class="btn-row" style="margin-top:14px;">
       <button class="btn btn-ghost" id="hfReset" style="flex:0;padding:13px 16px;">Zurücksetzen</button>
@@ -10224,14 +10224,14 @@ function _slLetzteFahrt(s){
 function _slTerminText(t){
   const heute=todayISO();
   const tag=t.date===heute?"Heute":t.date===addDays(heute,1)?"Morgen":`${deWeekday(t.date)} ${isoDERoh(t.date).slice(0,6)}`;
-  return `${tag} ${t.von}${t.art==="pruefung"?" · Prüfung":""}`;
+  return `${tag} ${t.von}${t.art==="pruefung"?", Prüfung":""}`;
 }
 function _slZusatz(s,hinweise){
   const h=hinweise[s.id];
   if(h&&h.farbe==="rot")return {text:h.text,k:"rot"};
   if(h&&h.farbe==="gelb"&&!/Sonderfahrt|fahrt(en)? offen|keine Stunde/.test(h.text))return {text:h.text,k:"gelb"};
   const t=_slNaechster(s);
-  if(t)return {text:_slTerminText(t)+(t.art!=="pruefung"?" · "+autoNext(s).text:""),k:t.date===todayISO()?"heute":""};
+  if(t)return {text:_slTerminText(t)+(t.art!=="pruefung"?", "+autoNext(s).text:""),k:t.date===todayISO()?"heute":""};
   const lf=_slLetzteFahrt(s);
   if(lf){ const tage=Math.round((parseISO(todayISO())-parseISO(lf))/864e5); if(tage>14)return {text:`Seit ${tage} Tagen nicht gefahren`,k:"gelb"}; }
   if(h)return {text:h.text,k:h.farbe};
@@ -10286,13 +10286,13 @@ function routeAkteTermine(id){
   const kommt=x=>x.date>heute||(x.date===heute&&(x.kind==="pruefung"||hm2min(x.bis||x.von)>j));
   const kommend=alle.filter(x=>kommt(x)&&x.status!=="abgebrochen").sort((a,b)=>(a.date+a.von).localeCompare(b.date+b.von));
   const bisher=alle.filter(x=>!kommt(x)).sort((a,b)=>(b.date+b.von).localeCompare(a.date+a.von)).slice(0,10);
-  const zeile=x=>`<button class="at-zeile${x.status==="abgebrochen"||x.status==="nicht erschienen"?" weg":""}" data-atev="${x.kind}|${esc(x.id)}|${esc(id)}"><span class="at-datum">${deWeekday(x.date)} ${isoDE(x.date).slice(0,6)}</span><span class="at-zeit">${esc(x.von)}</span><span class="at-art">${esc(_akteArtLab(x.art))}${x.status==="abgebrochen"?" · abgebrochen":x.status==="nicht erschienen"?" · nicht erschienen":""}</span><svg class="sr-pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  const zeile=x=>`<button class="at-zeile${x.status==="abgebrochen"||x.status==="nicht erschienen"?" weg":""}" data-atev="${x.kind}|${esc(x.id)}|${esc(id)}"><span class="at-datum">${deWeekday(x.date)} ${isoDE(x.date).slice(0,6)}</span><span class="at-zeit">${esc(x.von)}</span><span class="at-art">${esc(_akteArtLab(x.art))}${x.status==="abgebrochen"?", abgebrochen":x.status==="nicht erschienen"?", nicht erschienen":""}</span><svg class="sr-pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
   view.innerHTML=`<div class="view-inner view-read fade-up">
-    <div class="h2-ueber at-ueber">Kommende Termine · ${kommend.length}</div>
+    <div class="h2-ueber at-ueber">Kommende Termine, ${kommend.length}</div>
     <div class="at-liste">${kommend.length?kommend.map(zeile).join(""):`<p class="h2-nichts">Kein Termin geplant.</p>`}</div>
     <div class="h2-ueber at-ueber">Bisher</div>
     <div class="at-liste">${bisher.length?bisher.map(zeile).join(""):`<p class="h2-nichts">Noch keine Termine.</p>`}</div>
-    <button class="at-hist" id="atHist">Ganze Historie ansehen ›</button>
+    <button class="at-hist" id="atHist">Ganze Historie ansehen</button>
     ${_fsAgg?"":`<button class="at-neu" id="atNeu">+ Termin vergeben</button>`}
   </div>`;
   _akteKopf(id,"termine");
@@ -10304,7 +10304,7 @@ function routeAkteTermine(id){
     for(let i=0;i<14&&luecken.length<6;i++){ dayFreeSlots(d).forEach(x=>{ if(luecken.length<6&&(d>heute||hm2min(x.von)>j))luecken.push({date:d,von:x.von,bis:x.bis,art:x.art}); }); d=addDays(d,1); }
     openSheet(`<div class="sheet-h">Termin für ${esc(_fmVorname(s))}</div>
       <p class="muted-p" style="font-size:13px;margin:-4px 0 10px;">Nächste freie Lücken</p>
-      <div class="es-actions">${luecken.length?luecken.map(l=>`<button class="es-act at-gap" data-freeslot="${esc(l.date)}|${esc(l.von)}|${esc(l.bis)}|${esc(l.art||"fahrstunde")}" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;"><span>${deWeekday(l.date)} · ${isoDE(l.date)} · ${esc(l.von)}–${esc(l.bis)}</span><span style="color:var(--akzent);font-weight:700;">Vergeben ›</span></button>`).join(""):`<p class="muted-p">Keine freie Lücke in den nächsten 14 Tagen. Im Kalender auf eine Uhrzeit tippen.</p>`}</div>
+      <div class="es-actions">${luecken.length?luecken.map(l=>`<button class="es-act at-gap" data-freeslot="${esc(l.date)}|${esc(l.von)}|${esc(l.bis)}|${esc(l.art||"fahrstunde")}" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;"><span>${deWeekday(l.date)}, ${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}</span><span style="color:var(--akzent);font-weight:700;">Vergeben</span></button>`).join(""):`<p class="muted-p">Keine freie Lücke in den nächsten 14 Tagen. Im Kalender auf eine Uhrzeit tippen.</p>`}</div>
       <div class="btn-row"><button class="btn btn-ghost" id="atZu" style="width:100%;">Schließen</button></div>`);
     $("#atZu").addEventListener("click",closeSheet);
     document.querySelectorAll(".at-gap").forEach(g=>g.addEventListener("click",()=>{ const [date,von,bis,art]=g.dataset.freeslot.split("|"); closeSheet(); setTimeout(()=>openAssignSlotSheet(date,von,bis,art,{sid:id,nachher:()=>routeAkteTermine(id)}),200); }));
@@ -10321,16 +10321,16 @@ function routeAktePruefung(id){
   const theorie=s.plan&&s.plan.theorie;
   view.innerHTML=`<div class="view-inner view-read fade-up">
     <section class="ap-karte"><div class="h2-ueber">Stand</div>
-      <div class="ap-zeile"><span>Theorieprüfung</span> <b>${theorie?"bestanden ✓":`offen${Number(s.theoriePct)?` · ${Number(s.theoriePct)} % gelernt`:""}`}</b></div>
+      <div class="ap-zeile"><span>Theorieprüfung</span> <b>${theorie?"bestanden ✓":`offen${Number(s.theoriePct)?`, ${Number(s.theoriePct)} % gelernt`:""}`}</b></div>
       ${wl>=0?`<div class="ap-zeile"><span>Warteliste</span> <b>Platz ${wl+1}</b></div>`:""}
     </section>
     <section class="ap-karte"><div class="h2-ueber">Kommende Prüfung</div>
       ${termine.length?termine.map(t=>`<div class="ap-zeile"><span>${deWeekday(t.date)} ${isoDE(t.date)}</span> <b>${esc(t.von||"")}</b></div>`).join(""):`<p class="h2-nichts">Kein Prüfungstermin eingetragen.</p>`}
     </section>
     <section class="ap-karte"><div class="h2-ueber">Ergebnisse</div>
-      ${ergebnisse.length?ergebnisse.map(e=>`<div class="ap-zeile ap-erg" role="button" tabindex="0" data-exid="${esc(e.id)}" aria-label="Ergebnis ändern oder löschen"><span>${isoDE(e.date)}${e.b197?" · B197":""}${e.pruefer?` · Prüfer ${esc(e.pruefer)}`:""}</span> <b class="${e.result==="pass"?"ok":"nein"}">${e.result==="pass"?"bestanden":e.result==="fail"?"nicht bestanden":esc(e.result||"–")}</b><span class="ap-pfeil" aria-hidden="true">›</span></div>`).join("")+`<p class="muted-p" style="font-size:12.5px;margin:6px 0 0;">Antippen zum Ändern oder Löschen.</p>`:`<p class="h2-nichts">Noch keine Prüfung abgelegt.</p>`}
+      ${ergebnisse.length?ergebnisse.map(e=>`<div class="ap-zeile ap-erg" role="button" tabindex="0" data-exid="${esc(e.id)}" aria-label="Ergebnis ändern oder löschen"><span>${isoDE(e.date)}${e.b197?", B197":""}${e.pruefer?`, Prüfer ${esc(e.pruefer)}`:""}</span> <b class="${e.result==="pass"?"ok":"nein"}">${e.result==="pass"?"bestanden":e.result==="fail"?"nicht bestanden":esc(e.result||"–")}</b><span class="ap-pfeil" aria-hidden="true">›</span></div>`).join("")+`<p class="muted-p" style="font-size:12.5px;margin:6px 0 0;">Antippen zum Ändern oder Löschen.</p>`:`<p class="h2-nichts">Noch keine Prüfung abgelegt.</p>`}
     </section>
-    <button class="at-hist" id="apTafel">Zur Prüfungstafel ›</button>
+    <button class="at-hist" id="apTafel">Zur Prüfungstafel</button>
     <button class="at-neu" id="apEintragen">Prüfung eintragen</button>
   </div>`;
   _akteKopf(id,"pruefung");
@@ -10355,8 +10355,8 @@ function openErgebnisKorrektur(exId,nachher){
   const s=DB.students.find(x=>x.id===ex.sid);
   const pruefer=[...new Set([ex.pruefer,...(DB.pruefer||[])].filter(Boolean))];
   let erg=ex.result;
-  openSheet(`<div class="sheet-h">Prüfungsergebnis${ex.b197?" · B197":""}</div>
-    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${esc(s?s.name:(ex.name||""))}${ex.attempt?` · ${ex.attempt}. Versuch`:""}</p>
+  openSheet(`<div class="sheet-h">Prüfungsergebnis${ex.b197?", B197":""}</div>
+    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${esc(s?s.name:(ex.name||""))}${ex.attempt?`, ${ex.attempt}. Versuch`:""}</p>
     <div class="field"><label>Ergebnis</label><div class="dur-row">
       <button class="dur-opt${erg==="pass"?" on":""}" data-erg="pass" type="button">bestanden</button>
       <button class="dur-opt${erg==="fail"?" on":""}" data-erg="fail" type="button">nicht bestanden</button></div></div>
@@ -10411,7 +10411,7 @@ function routeWaitlist(){
       <button class="wait-card" data-id="${s.id}" style="animation-delay:${Math.min(i*45,360)}ms;flex:1;margin-bottom:0;">
         <div class="wait-days"><div class="wd-n">${n}</div><div class="wd-l">${n===1?"Tag":"Tage"}</div></div>
         <div class="wait-body"><div class="wait-name">${esc(s.name)}</div>
-          <div class="wait-since">${esc(formLabel(s.form))}${s.theoryPassed?` · Theorie ${isoDE(s.theoryPassed)}`:""} · ${examReadiness(s).ready?"✓ bereit":"in Vorbereitung"}</div></div>
+          <div class="wait-since">${esc(formLabel(s.form))}${s.theoryPassed?`, Theorie ${isoDE(s.theoryPassed)}`:""}, ${examReadiness(s).ready?"✓ bereit":"in Vorbereitung"}</div></div>
         <span class="na-arrow">${ICN.arrow}</span></button>
       <button class="btn btn-ghost" data-examplan-id="${s.id}" style="padding:10px 12px;flex:0 0 auto;border-radius:12px;font-size:11px;font-weight:700;" title="Prüfung eintragen">🏆</button>
       <button class="btn btn-danger" data-remove-id="${s.id}" style="padding:10px 14px;flex:0 0 auto;border-radius:12px;font-size:12px;font-weight:700;" title="Von Warteliste entfernen">✕</button>
@@ -10494,10 +10494,10 @@ function routeDetail(id){
   const pct=stand(s);const done=pct>=100;
   const ns=autoNext(s);
   const E=s.bogen?evalBogen(s.bogen):null;
-  const profSub=E?(E.pure?`${PROFILE[E.top].word} · ${COLOR_INFO[E.top].label}`:`${PROFILE[E.top].word}-${PROFILE[E.second].word} · ${E.blend.label}`):"Bogen ausfüllen";
+  const profSub=E?(E.pure?`${PROFILE[E.top].word}, ${COLOR_INFO[E.top].label}`:`${PROFILE[E.top].word}-${PROFILE[E.second].word}, ${E.blend.label}`):"Bogen ausfüllen";
   // Letzte/nächste Fahrstunde direkt oben zusammengefasst (Bereich 3, Punkt 5)
   const {last:letzteStunde,next:naechsteStunde}=findLastNextLesson(s.id);
-  const letzteStundeHTML=letzteStunde?`<div class="mini-dash-row"><span>🚗 Letzte Fahrstunde</span><b>${isoDE(letzteStunde.date)} · ${esc(letzteStunde.von)} Uhr</b></div>`:"";
+  const letzteStundeHTML=letzteStunde?`<div class="mini-dash-row"><span>🚗 Letzte Fahrstunde</span><b>${isoDE(letzteStunde.date)}, ${esc(letzteStunde.von)} Uhr</b></div>`:"";
   // Standort-Satz: ein Satz statt Zahlensalat (Schülermaske-Umbau, Abschnitt E)
   let sonderDoneD=0,sonderTotD=0;
   sonderDefFuer(s).forEach(d=>{ sonderTotD+=d.soll; sonderDoneD+=Math.min(sfCount(pl.sonder[d.key]),d.soll); });
@@ -10515,9 +10515,9 @@ function routeDetail(id){
   // pausiert, Umschreiber), stehen weiter oben als Chip.
   const tbHTML=theorieCard(s), pkHTML=paketCard(s), puHTML=punkteCard(s), bhHTML=behoerdeCard(s), anHTML=anschriftCard(s), ueHTML=uebernahmeCard(s);
   const empfHTML=simCard(s)+akademieCard(s);
-  const ausbSu=[s.umschreiber?"Umschreiber":formLabel(s.form||"B"),pl.theorie?"Theorie bestanden":"Theorie offen"].join(" · ");
-  const empfSu=(s.simEmpf||s.akademieEmpf)?[s.simEmpf&&sichtbar("simulator")?"Simulator ✓":"",s.akademieEmpf&&sichtbar("akademie")?"Akademie ✓":""].filter(Boolean).join(" · "):"Simulator · Akademie";
-  const datenSu=[pkHTML?"Paket":"",puHTML?"Punkte":"",bhHTML?"Behörde":"",anHTML?"Anschrift":"",s.email?"E-Mail":"",ueHTML?"Übernahme":""].filter(Boolean).slice(0,3).join(" · ")||"Kontakt";
+  const ausbSu=[s.umschreiber?"Umschreiber":formLabel(s.form||"B"),pl.theorie?"Theorie bestanden":"Theorie offen"].join(", ");
+  const empfSu=(s.simEmpf||s.akademieEmpf)?[s.simEmpf&&sichtbar("simulator")?"Simulator ✓":"",s.akademieEmpf&&sichtbar("akademie")?"Akademie ✓":""].filter(Boolean).join(", "):"Simulator, Akademie";
+  const datenSu=[pkHTML?"Paket":"",puHTML?"Punkte":"",bhHTML?"Behörde":"",anHTML?"Anschrift":"",s.email?"E-Mail":"",ueHTML?"Übernahme":""].filter(Boolean).slice(0,3).join(", ")||"Kontakt";
   view.innerHTML=`<div class="view-inner view-wide fade-up">
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Alle Schüler</button></div>
     <div class="detail-hero">
@@ -10545,16 +10545,16 @@ function routeDetail(id){
       <div class="lage-lab" style="margin-top:10px;">Nächster Fokus</div><div class="lage-val">${esc(ns.text)}</div>
       ${letzteStunde||naechsteStunde?`<div class="akte-blick-termine" style="margin-top:10px;">
         ${letzteStundeHTML}
-        ${naechsteStunde?`<div class="mini-dash-row"><span>${_li("kalender")} Nächster Termin</span><b>${isoDE(naechsteStunde.date)} · ${esc(naechsteStunde.von)} Uhr</b></div>`:""}
+        ${naechsteStunde?`<div class="mini-dash-row"><span>${_li("kalender")} Nächster Termin</span><b>${isoDE(naechsteStunde.date)}, ${esc(naechsteStunde.von)} Uhr</b></div>`:""}
       </div>`:""}
     </div>
     ${wlPos?`<button class="wait-card-wrap" id="wlLeiste" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px;cursor:pointer;">
       <span style="font-size:13px;color:var(--orange);font-weight:700;">⏳ Warteliste</span>
-      <span style="font-size:12.5px;color:var(--muted);">Platz ${wlPos} · seit ${wlTage} ${wlTage===1?'Tag':'Tagen'}</span>
+      <span style="font-size:12.5px;color:var(--muted);">Platz ${wlPos}, seit ${wlTage} ${wlTage===1?'Tag':'Tagen'}</span>
     </button>`:""}
     ${(letzteStunde&&themenDesTages(s,letzteStunde.date).gut.length+themenDesTages(s,letzteStunde.date).ueben.length>0)?`<button class="vortest-big" id="protokollBtn" style="background:#0f7d6e;border:none;width:100%;cursor:pointer;margin-top:12px;">
       <div class="vb-ic">${_li("teilen")}</div>
-      <div class="vb-body"><div class="vb-name">Protokoll der letzten Stunde</div><div class="vb-sub">${isoDE(letzteStunde.date)} · was lief gut, was üben wir weiter</div></div>
+      <div class="vb-body"><div class="vb-name">Protokoll der letzten Stunde</div><div class="vb-sub">${isoDE(letzteStunde.date)}, was lief gut, was üben wir weiter</div></div>
       <div class="vb-arr">›</div>
     </button>`:""}
     <div class="akte-nav akte-schnell" style="margin-top:12px;grid-template-columns:repeat(${sichtbar("vortest")?3:2},1fr);">
@@ -10705,12 +10705,12 @@ function routeHistorie(id){
   if(termine.length){
     const artLab=l=>(CAL_ARTEN[l.art]||CAL_ARTEN.fahrstunde).lab;
     h+=`<div class="acc open" data-acc="termine" style="margin-bottom:16px;">
-      <button class="acc-h"><span class="nr">·</span><span class="ti">Fahrstunden-Termine</span><span class="su">${termine.length} gesamt</span><span class="chev">${ICN.chev}</span></button>
+      <button class="acc-h"><span class="nr"></span><span class="ti">Fahrstunden-Termine</span><span class="su">${termine.length} gesamt</span><span class="chev">${ICN.chev}</span></button>
       <div class="acc-body"><div class="acc-inner">
         <div class="htl">${termine.map(l=>{ const past=l.date<todayIso; const off=l.status&&l.status!=="geplant"; return `
           <div class="htl-item" style="opacity:${past?'.5':'1'};">
-            <div class="htl-date">${isoDE(l.date)} · ${esc(l.von)}</div>
-            <div class="htl-text">${esc(artLab(l))}${off?` · ${esc(l.status)}`:""}${past?" · vergangen":" · geplant"}</div>
+            <div class="htl-date">${isoDE(l.date)}, ${esc(l.von)}</div>
+            <div class="htl-text">${esc(artLab(l))}${off?`, ${esc(l.status)}`:""}${past?", vergangen":", geplant"}</div>
           </div>`; }).join("")}</div>
       </div></div>
     </div>`;
@@ -10727,10 +10727,10 @@ function routeHistorie(id){
       const time=_ok?pad2(_dt.getHours())+":"+pad2(_dt.getMinutes()):"";
       let eurHtml="";
       if(typeof e.eur==="number"&&e.eur!==0){ const plus=e.eur>0; eurHtml=`<div class="htl-eur ${plus?'plus':'minus'}">${plus?'+':'−'}${eurFmt(Math.abs(e.eur))}</div>`; }
-      const tag=histIcon(e.typ); const tagHtml=tag?`<span style="opacity:.6;font-weight:800;">${tag} · </span>`:"";
+      const tag=histIcon(e.typ); const tagHtml=tag?`<span style="opacity:.6;font-weight:800;">${tag}, </span>`:"";
       h+=`<div class="htl-item ${cls}">
         <button class="htl-del" data-hdel="${esc(e.t)}" aria-label="Eintrag löschen">✕</button>
-        <div class="htl-date">${dstr}${time?` · ${time}`:""}</div>
+        <div class="htl-date">${dstr}${time?`, ${time}`:""}</div>
         <div class="htl-text">${tagHtml}${esc(e.text)}</div>
         ${eurHtml}
       </div>`;
@@ -10764,7 +10764,7 @@ function readyCardHTML(s){
     return `<div class="ready-card active"><div class="ready-head">
       <div class="rc-ic">${ICN.trophy}</div>
       <div class="rc-body"><div class="rc-name">Prüfungsreif ✓</div>
-        <div class="rc-sub">Auf der Warteliste seit ${fmtDateDE(s.ready)} · ${waitText(s.ready)}</div></div>
+        <div class="rc-sub">Auf der Warteliste seit ${fmtDateDE(s.ready)}, ${waitText(s.ready)}</div></div>
       <button class="btn btn-ghost" id="readyBtn" data-act="remove" style="padding:10px 16px;flex:0;">Entfernen</button>
     </div></div>`;
   }
@@ -10845,7 +10845,7 @@ function renderTeamKurzinfo(s,E,I,EX){
     <div class="res-hero">
       <div class="res-dot" style="background:${PROFILE[E.top].hex}"><span class="inner">${PROFILE[E.top].word.charAt(0)}</span></div>
       <div class="res-main">${esc(I.name)} – ${esc(I.label)}</div>
-      <div class="res-sub">Team-Kurzinfo${s._fahrlehrerName?` · Schüler von ${esc(s._fahrlehrerName)}`:""}</div>
+      <div class="res-sub">Team-Kurzinfo${s._fahrlehrerName?`, Schüler von ${esc(s._fahrlehrerName)}`:""}</div>
     </div>
     <div class="res-block" style="animation-delay:.4s"><h4>Wichtig für diese Stunde</h4><p>${esc(EX.druck)}</p></div>
     <div class="res-block" style="animation-delay:.5s"><h4>So sprichst du ${esc(vorname)} an</h4><p>${esc(firstSentence(I.talk))}</p></div>
@@ -10971,7 +10971,7 @@ function routeProfil(id,justDone){
   }
   const L=LERN_INFO[E.lTop];
   const cp=b.colorPct;
-  const headline=E.pure?`${I.name} – ${I.label}`:`${I.name}-${I2.name} · ${E.blend.label}`;
+  const headline=E.pure?`${I.name} – ${I.label}`:`${I.name}-${I2.name}, ${E.blend.label}`;
   const prop=E.pure
     ?`Klar ${I.name.toLowerCase()} geprägt (${cp[E.top]} %), mit ${I2.name} (${cp[E.second]} %) als zweiter Tendenz.`
     :`Eine Mischung aus ${I.name} (${cp[E.top]} %) und ${I2.name} (${cp[E.second]} %) – beide Seiten zeigen sich deutlich.`;
@@ -10991,7 +10991,7 @@ function routeProfil(id,justDone){
       <div class="res-dot" style="background:${E.pure?PROFILE[E.top].hex:`linear-gradient(135deg,${PROFILE[E.top].hex},${PROFILE[E.second].hex})`}">
         <span class="inner">${PROFILE[E.top].word.charAt(0)}${E.pure?"":PROFILE[E.second].word.charAt(0)}</span></div>
       <div class="res-main">${esc(headline)}</div>
-      <div class="res-sub">${esc(prop)}<br><span style="color:var(--faint)">Grundausrichtung: ${esc(axisDesc(E.extra,AXES.extra))}; ${esc(axisDesc(E.bez,AXES.bez))}. · Bogen vom ${esc(b.date||"—")}</span></div>
+      <div class="res-sub">${esc(prop)}<br><span style="color:var(--faint)">Grundausrichtung: ${esc(axisDesc(E.extra,AXES.extra))}; ${esc(axisDesc(E.bez,AXES.bez))}., Bogen vom ${esc(b.date||"—")}</span></div>
     </div>
     ${colorChartBlock(cp,(s.name||"").split(" ")[0]||"ihm/ihr")}
     ${musterabgleichBlock(s,E)}
@@ -11194,7 +11194,7 @@ function anschriftCard(s){
   if(!_umschreiberImBuero()||!window.KR||!(_adrSpalteDa||s._adresseOffen))return "";
   const z=KR.adresseZeilen(_adrAktuell(s));
   const wartet=s._adresseOffen?`<p class="muted-p" style="font-size:12.5px;margin:6px 0 0;">Wird übertragen, sobald eine Verbindung besteht.</p>`:"";
-  if(!z.length)return `<button class="res-block behoerde-card behoerde-leer" id="anschriftBearb" type="button" style="animation:none;margin-top:9px;width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;min-height:48px;"><span>${_li("datei")} Anschrift</span><span class="muted-p" style="font-size:13px;">eintragen ›</span></button>`;
+  if(!z.length)return `<button class="res-block behoerde-card behoerde-leer" id="anschriftBearb" type="button" style="animation:none;margin-top:9px;width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;min-height:48px;"><span>${_li("datei")} Anschrift</span><span class="muted-p" style="font-size:13px;">eintragen</span></button>`;
   return `<div class="res-block behoerde-card" id="anschriftKarte" style="animation:none;margin-top:9px;">
     <h4>${_li("datei")} Anschrift</h4>
     ${z.map(x=>`<div class="mini-dash-row"><b style="text-align:left;">${esc(x)}</b></div>`).join("")}${wartet}
@@ -11246,7 +11246,7 @@ function behoerdeCard(s){
   if(f.theorie_frist_bis) zeilen.push(["Theorie bis",isoDE(f.theorie_frist_bis)+(f.theorie_bestanden_am?" ✓":"")]);
   if((f.vorbesitz||[]).length) zeilen.push(["Vorbesitz",esc(f.vorbesitz.join(", "))]);
   if(istUmschreiberAkte(s)){
-    (f.auslands_fs||[]).forEach(x=>zeilen.push(["Führerschein "+esc(x.land||""),[esc(x.klasse),x.erteilt_am?isoDE(x.erteilt_am):"",x.nummer?"Nr. "+esc(x.nummer):"",esc(x.behoerde)].filter(Boolean).join(" · ")]));
+    (f.auslands_fs||[]).forEach(x=>zeilen.push(["Führerschein "+esc(x.land||""),[esc(x.klasse),x.erteilt_am?isoDE(x.erteilt_am):"",x.nummer?"Nr. "+esc(x.nummer):"",esc(x.behoerde)].filter(Boolean).join(", ")]));
     if(f.wohnsitz_de_seit) zeilen.push(["Wohnsitz in DE seit",isoDE(f.wohnsitz_de_seit)]);
     const um=window.KR&&KR.umschreibInfo?KR.umschreibInfo(Object.assign({},f,{ausbildungsart:"umschreibung"})):{stufe:"kein"};
     if(um.bis) zeilen.push(["Darf fahren bis",isoDE(um.bis)]);
@@ -11254,7 +11254,7 @@ function behoerdeCard(s){
     else if(um.stufe==="land_pruefen") zeilen.push(["Land","bitte Schreibweise prüfen"]);
     zeilen.push(["Übersetzung",f.uebersetzung_vorhanden?"liegt vor":"fehlt"]);
   }
-  if(!zeilen.length&&!istUmschreiberAkte(s)) return `<button class="res-block behoerde-card behoerde-leer" id="behoerdeBearb" type="button" style="animation:none;margin-top:9px;width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;min-height:48px;"><span>${_li("datei")} Behörde & Vorbesitz</span><span class="muted-p" style="font-size:13px;">eintragen ›</span></button>`;
+  if(!zeilen.length&&!istUmschreiberAkte(s)) return `<button class="res-block behoerde-card behoerde-leer" id="behoerdeBearb" type="button" style="animation:none;margin-top:9px;width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;min-height:48px;"><span>${_li("datei")} Behörde & Vorbesitz</span><span class="muted-p" style="font-size:13px;">eintragen</span></button>`;
   return `<div class="res-block behoerde-card" style="animation:none;margin-top:9px;">
     <h4>${_li("datei")} Behörde${istUmschreiberAkte(s)?" & Führerschein":""}</h4>
     ${zeilen.length?zeilen.map(z=>`<div class="mini-dash-row"><span>${z[0]}</span><b>${z[1]}</b></div>`).join(""):`<p class="muted-p" style="font-size:13px;">Noch nichts eingetragen (Bewerbernummer, Vorbesitz, ausländischer Führerschein).</p>`}
@@ -11426,7 +11426,7 @@ function paketCard(s){
     if(x.art==="simulator"&&zaehlbar(x)) return "Stand im Büro"; // W28: Simulator-Termine gibt es nur im Büro, die App kennt sie nicht (keine falsche 0)
     if(!q&&zaehlbar(x)) return "–";
     if(!z||z.verbraucht==null)return Number(x.anzahl)===1?"enthalten":esc(zahl(x.anzahl))+" ×";
-    return z.offen>0?`${zahl(z.verbraucht)} von ${zahl(z.anzahl)}`:`<span style="white-space:nowrap">${zahl(z.anzahl)} von ${zahl(z.anzahl)} ✓${z.mehr>0?` · +${zahl(z.mehr)}`:""}</span>`; };
+    return z.offen>0?`${zahl(z.verbraucht)} von ${zahl(z.anzahl)}`:`<span style="white-space:nowrap">${zahl(z.anzahl)} von ${zahl(z.anzahl)} ✓${z.mehr>0?`, +${zahl(z.mehr)}`:""}</span>`; };
   const klein=t=>`<p class="muted-p" style="font-size:12px;margin:6px 0 0;">${t}</p>`;
   const nurEigene=!_fsAgg&&_authProfile&&_authProfile.rolle==="fahrlehrer"; // sieht nur eigene Termine (Zugriffsregeln)
   return `<div class="res-block paket-karte" data-sid="${esc(s.id)}" style="animation:none;margin-top:9px;">
@@ -11454,7 +11454,7 @@ function _fcTopfZahl(n){ return (n<0?"−":"")+Math.abs(n).toLocaleString("de-DE
 function fcZeileHTML(s){
   const t=_fcTopfFuer(s); if(!t||!t.hatPaket)return "";
   const st=t.uebrig<0?"drueber":t.leer?"leer":t.wenig?"wenig":"";
-  const sub=t.uebrig<0?`${_fcTopfZahl(-t.uebrig)} mehr gefahren als gekauft`:t.leer?"Alle verbraucht · nachkaufen":t.wenig?"Bald nachkaufen":"";
+  const sub=t.uebrig<0?`${_fcTopfZahl(-t.uebrig)} mehr gefahren als gekauft`:t.leer?"Alle verbraucht, nachkaufen":t.wenig?"Bald nachkaufen":"";
   return `<button type="button" class="fc-zeile${st?" "+st:""}" data-sid="${esc(String(s.id))}" onclick="_fcBlatt(this.dataset.sid)" aria-label="Fahrchecks: ${esc(t.name||"Paket")}, ${t.uebrig} übrig">
     <span class="fcz-p">${esc(t.name||"Paket")}</span><span class="fcz-z">Übrige Fahrchecks: <b>${_fcTopfZahl(t.uebrig)}</b></span>${sub?`<span class="fcz-s">${sub}</span>`:""}</button>`;
 }
@@ -11555,14 +11555,14 @@ function _fcVerlaufHTML(s){
   const txt=x=>x.art==="paket"?`Paket: ${x.name||"Paket"}`:x.art==="nachkauf"?`Weiteres Paket${x.name?": "+x.name:""}`:x.art==="ohne"?"Kein Paket mehr":`Korrektur${x.grund?": "+x.grund:""}`;
   const zahl=x=>x.art==="paket"?String(x.anzahl):x.art==="ohne"?"–":(Number(x.anzahl)>0?"+":"")+_fcTopfZahl(Number(x.anzahl)||0);
   const wann=x=>{ const d=new Date(x.am); return isNaN(d)?"":d.toLocaleDateString("de-DE"); };
-  return k.map(x=>`<div class="mini-dash-row"><span style="min-width:0;overflow-wrap:anywhere;">${esc(txt(x))}<small class="muted-p" style="display:block;font-size:12px;">${esc(wann(x))}${x.von?" · "+esc(x.von):""}</small></span><b>${esc(zahl(x))}</b></div>`).join("");
+  return k.map(x=>`<div class="mini-dash-row"><span style="min-width:0;overflow-wrap:anywhere;">${esc(txt(x))}<small class="muted-p" style="display:block;font-size:12px;">${esc(wann(x))}${x.von?", "+esc(x.von):""}</small></span><b>${esc(zahl(x))}</b></div>`).join("");
 }
 // Blatt beim Antippen der Zeile: Stand, Paket wählen, weiteres Paket, Zahl korrigieren (mit Grund), Verlauf
 function _fcBlatt(sid){
   const s=(DB.students||[]).find(x=>x.id===sid); if(!s)return;
   _fcVorlagenLaden().then(()=>{ const sel=document.getElementById("fcbVorlage"); if(sel){ const v=sel.value; sel.innerHTML=_fcNachkaufOptionen(); sel.value=v; } });
   openSheet(`<div class="sheet-h">Fahrchecks</div>
-    <p class="muted-p" style="font-size:12.5px;margin:-4px 0 10px;">${esc(s.name)} · 1 Fahrcheck = 45 Min.</p>
+    <p class="muted-p" style="font-size:12.5px;margin:-4px 0 10px;">${esc(s.name)}, 1 Fahrcheck = 45 Min.</p>
     <div id="fcBlattStand" data-sid="${esc(String(s.id))}">${_fcStandHTML(s)}</div>
     <div class="fcb-knoepfe">
       <button type="button" class="mini-btn ghost" data-fcb="nachkauf">+ Weiteres Paket</button>
@@ -11663,7 +11663,7 @@ function punkteCard(s){
   let inhalt;
   if(!x||x.stand==null) inhalt=klein(x&&x.fehler?"Punkte gerade nicht abrufbar (offline?).":"Punkte werden geladen …");
   else{
-    const zeilen=(x.verlauf||[]).map(b=>`<div class="mini-dash-row"><span style="min-width:0;overflow-wrap:anywhere;">${esc(b.grund)}<small class="muted-p" style="display:block;font-size:12px;">${esc(new Date(b.erstellt_am).toLocaleDateString("de-DE"))}${b.bearbeiter?" · "+esc(b.bearbeiter):""}</small></span><b>${esc(_punkteZahl(b.punkte))}</b></div>`).join("");
+    const zeilen=(x.verlauf||[]).map(b=>`<div class="mini-dash-row"><span style="min-width:0;overflow-wrap:anywhere;">${esc(b.grund)}<small class="muted-p" style="display:block;font-size:12px;">${esc(new Date(b.erstellt_am).toLocaleDateString("de-DE"))}${b.bearbeiter?", "+esc(b.bearbeiter):""}</small></span><b>${esc(_punkteZahl(b.punkte))}</b></div>`).join("");
     inhalt=`<div class="punkte-stand-app"><b>${esc(x.stand.toLocaleString("de-DE"))}</b> Punkte</div>${zeilen}
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary" style="flex:1 1 130px;min-height:44px;white-space:nowrap;" onclick="_punkteWahl(this.closest('.punkte-karte').dataset.sid,'vergeben')">Punkte geben</button>
@@ -11849,7 +11849,7 @@ async function openTheorieAnwesenheit(l){
   if(datum>todayISO()){ toast("Anwesenheit erst am Tag des Unterrichts eintragen"); return; }
   let lekt=_abendLektionen(datum,l); if(!lekt.length&&l.lektion!=null&&l.lektion!=="")lekt=[String(l.lektion)];
   const nochAktuell=()=>nr===_taNr&&$("#sheet").classList.contains("open");
-  openSheet(`<div class="sheet-h">Anwesenheit · ${isoDE(datum)}</div><p class="muted-p" style="font-size:13px;">Wird geladen …</p>`);
+  openSheet(`<div class="sheet-h">Anwesenheit, ${isoDE(datum)}</div><p class="muted-p" style="font-size:13px;">Wird geladen …</p>`);
   const {data:liste,error}=await supa.rpc("theorie_schuelerliste");
   if(!nochAktuell())return;
   if(error||!Array.isArray(liste)){ closeSheet(); toast("Schülerliste nicht geladen – bitte später nochmal"); return; }
@@ -11872,11 +11872,11 @@ async function openTheorieAnwesenheit(l){
   const alleLekt=LEKTIONEN.map(x=>String(x.n)).concat(LKW_LEKTIONEN.map(x=>x.n));
   const zeichne=()=>{
     const titel=lekt.length?lekt.map(k=>"Lektion "+k).join(" + "):"Lektion wählen";
-    $("#sheet").innerHTML=_SHEET_KOPF+`<div class="sheet-h">Anwesenheit · ${isoDE(datum)}${l.von?" · "+esc(l.von):""}</div>
+    $("#sheet").innerHTML=_SHEET_KOPF+`<div class="sheet-h">Anwesenheit, ${isoDE(datum)}${l.von?", "+esc(l.von):""}</div>
       <div class="ta-lekt-zeile"><span>${esc(titel)}</span><button type="button" class="btn btn-ghost" id="taLektAuf">${pillsOffen?"fertig":"ändern"}</button></div>
       ${pillsOffen?`<div class="pills ta-lekt sheet-pills" id="taLekt">${alleLekt.map(k=>`<button type="button" class="pill ${lekt.includes(k)?"sel":""}" data-k="${esc(k)}" title="${esc(lektionTitel(k))}">${esc(k)}</button>`).join("")}</div>`:""}
       <div class="field" style="margin-top:8px;"><label>Wer war da? <span class="ta-zahl" id="taZahl">${an.size} anwesend</span></label><input type="search" id="taSuche" placeholder="Name suchen" autocomplete="off"></div>
-      <div id="taListe" class="ta-liste">${sortiert.map(x=>`<label class="ta-zeile" data-name="${esc(String(x.name||"").toLowerCase())}"><input type="checkbox" value="${esc(x.id)}"${an.has(x.id)?" checked":""}><span>${esc(x.name||"")}</span><small>${esc(x.klasse||"")}${x.fahrlehrer_id===meineId?" · deiner":""}</small></label>`).join("")||'<p class="muted-p" style="padding:12px;">Keine aktiven Schüler.</p>'}<p class="muted-p ta-leer" id="taLeer" hidden style="padding:12px;">Kein Name gefunden.</p></div>
+      <div id="taListe" class="ta-liste">${sortiert.map(x=>`<label class="ta-zeile" data-name="${esc(String(x.name||"").toLowerCase())}"><input type="checkbox" value="${esc(x.id)}"${an.has(x.id)?" checked":""}><span>${esc(x.name||"")}</span><small>${esc(x.klasse||"")}${x.fahrlehrer_id===meineId?", deiner":""}</small></label>`).join("")||'<p class="muted-p" style="padding:12px;">Keine aktiven Schüler.</p>'}<p class="muted-p ta-leer" id="taLeer" hidden style="padding:12px;">Kein Name gefunden.</p></div>
       <div class="btn-row sheet-knoepfe"><button class="btn btn-ghost" id="taAbbr" style="flex:0;padding:13px 18px;">Abbrechen</button><button class="btn btn-primary" id="taSpeichern">Speichern</button></div>`;
     $("#taAbbr").addEventListener("click",closeSheet);
     $("#taLektAuf").addEventListener("click",()=>{ pillsOffen=!pillsOffen; zeichne(); });
@@ -11912,10 +11912,10 @@ function uebernahmeCard(s){
   const u=s.uebernahme; if(!u)return "";
   const f=(u.fahrstunden||[]).filter(t=>t.datum&&t.bis&&isAbsolved(t.datum,t.bis)&&!["abgebrochen","nicht erschienen"].includes(t.status));
   const pr=pruefungenUebernommen(s);
-  const prTxt=pr.length?pr.map(x=>`${isoDE(x.datum)} ${x.result==="pass"?"bestanden":"nicht bestanden"}${x.pruefer?" ("+esc(x.pruefer)+")":""}`).join(" · "):"keine";
+  const prTxt=pr.length?pr.map(x=>`${isoDE(x.datum)} ${x.result==="pass"?"bestanden":"nicht bestanden"}${x.pruefer?" ("+esc(x.pruefer)+")":""}`).join(", "):"keine";
   return `<div class="res-block" style="animation:none;margin-top:9px;">
     <h4>🔁 Übernommen${u.von?" von "+esc(u.von):""}</h4>
-    <p class="muted-p" style="font-size:13px;">Am ${isoDE(dateISO(new Date(u.am)))} · ${f.length} Fahrstunde${f.length===1?"":"n"} bisher (${Math.round(ueUebernommen(s)*10)/10} UE) · Prüfungen: ${prTxt}</p>
+    <p class="muted-p" style="font-size:13px;">Am ${isoDE(dateISO(new Date(u.am)))}, ${f.length} Fahrstunde${f.length===1?"":"n"} bisher (${Math.round(ueUebernommen(s)*10)/10} UE), Prüfungen: ${prTxt}</p>
   </div>`;
 }
 function ueBisBestehenFuerSchueler(s){
@@ -12019,7 +12019,7 @@ function routePlan(id){
       <div id="planRing">${ring(pct,108,4,col)}</div>
       <div class="ph-body">
         <div class="plan-title">Ausbildungs<span class="o">plan</span></div>
-        <div class="plan-sub">${esc(formLabel(s.form||"B"))} · Fortschritt fließt automatisch in die Schülerdatei</div>
+        <div class="plan-sub">${esc(formLabel(s.form||"B"))}, Fortschritt fließt automatisch in die Schülerdatei</div>
       </div>
     </div>
     <div id="planPrognose">${examPrognose(s)}</div>
@@ -12028,14 +12028,14 @@ function routePlan(id){
     <div class="plan-actions" id="planActions"></div>
     <div class="plan-sec">
       <div class="acc${_pa.fahrstunden?' open':''}" data-acc="fahrstunden">
-        <button class="acc-h"><span class="nr">·</span><span class="ti">Fahrstunden</span><span class="su">+ = heute · <span class="ic ic-gold" style="font-size:11px;">${ICN.cal}</span> = anderes Datum · 45 = 45 Min. · FC = Fahrchecks</span><span class="chev">${ICN.chev}</span></button>
+        <button class="acc-h"><span class="nr"></span><span class="ti">Fahrstunden</span><span class="su">+ = heute, <span class="ic ic-gold" style="font-size:11px;">${ICN.cal}</span> = anderes Datum, 45 = 45 Min., FC = Fahrchecks</span><span class="chev">${ICN.chev}</span></button>
         <div class="acc-body"><div class="acc-inner">
           <div class="std-grid" id="stdGrid"></div>
           <div class="legende">+ trägt eine Fahrstunde mit heutigem Datum ein (90 Min. = 2 Fahrchecks). 45 = nur 45 Min. (1 Fahrcheck). Kästchen antippen entfernt es.</div>
         </div></div>
       </div>
       <div class="acc${_pa.sonderfahrten?' open':''}" data-acc="sonderfahrten" style="margin-top:10px;">
-        <button class="acc-h"><span class="nr">·</span><span class="ti">Sonderfahrten</span><span class="chev">${ICN.chev}</span></button>
+        <button class="acc-h"><span class="nr"></span><span class="ti">Sonderfahrten</span><span class="chev">${ICN.chev}</span></button>
         <div class="acc-body"><div class="acc-inner">
           <div class="sonder">${s.umschreiber?`<div style="padding:12px 14px;background:var(--surface);border:1px dashed var(--line);border-radius:12px;font-size:13px;color:var(--muted);font-weight:700;">✓ Umschreiber – Sonderfahrten nicht erforderlich</div>`:''}
           ${spaetOffenWarnung(s)}
@@ -12048,7 +12048,7 @@ function routePlan(id){
       </div>
     </div>
     <div class="plan-sec">
-      <div class="plan-sec-h"><span class="nr">·</span><span class="ti">Stufen</span><span class="su">rot · gelb · grün antippen</span></div>
+      <div class="plan-sec-h"><span class="nr"></span><span class="ti">Stufen</span><span class="su">rot, gelb, grün antippen</span></div>
       <div id="stufenWrap"></div>
     </div>
   </div>`;
@@ -12485,7 +12485,7 @@ function openMultiTerminErgebnis(sid,cfg,treffer){
   const label=cfg.art==="sonder"?(SF_LABEL[cfg.grp]||"Sonderfahrt"):"Übungsfahrt";
   const renderList=()=>treffer.map((t,i)=>`<label class="es-act" style="display:flex;align-items:center;gap:10px;cursor:pointer;">
     <input type="checkbox" class="mtChk" data-i="${i}" checked style="width:18px;height:18px;flex:0;">
-    <span style="flex:1;">${deWeekday(t.date)}. ${isoDE(t.date)} · ${esc(t.von)}–${esc(t.bis)}${t.fahrzeug&&t.fahrzeug!=='—'?` · 🚗 ${esc(t.fahrzeug)}`:''}</span>
+    <span style="flex:1;">${deWeekday(t.date)}. ${isoDE(t.date)}, ${esc(t.von)}–${esc(t.bis)}${t.fahrzeug&&t.fahrzeug!=='—'?`, 🚗 ${esc(t.fahrzeug)}`:''}</span>
   </label>`).join("");
   openSheet(`<div class="sheet-h">${treffer.length} Termine gefunden</div>
     ${hinweis}
@@ -12594,7 +12594,7 @@ function routeSchuelerTexte(){
     return `<div class="res-block" style="animation:none;">
       <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;" data-stufetoggle="${esc(g.stufe)}">
         <h4 style="margin:0;">${esc(g.stufe)}</h4>
-        <span style="font-size:12px;color:var(--muted);">${g.items.length} Themen${angepasst?` · ${angepasst} angepasst`:""} ${offen?"▾":"▸"}</span>
+        <span style="font-size:12px;color:var(--muted);">${g.items.length} Themen${angepasst?`, ${angepasst} angepasst`:""} ${offen?"▾":"▸"}</span>
       </div>
       ${rows}
     </div>`;
@@ -12634,7 +12634,7 @@ function routePlanVorlagen(){
     const n=activeStudents().filter(s=>s.planId===p.id).length;
     const canDelete=DB.ausbildungsplaene.length>1;
     return `<div class="res-block" style="animation:none;">
-      <h4>${esc(p.name)}${p.standard?' <span style="color:var(--akzent-bright);font-size:12px;font-weight:700;">· Standard</span>':''}</h4>
+      <h4>${esc(p.name)}${p.standard?' <span style="color:var(--akzent-bright);font-size:12px;font-weight:700;">Standard</span>':''}</h4>
       <p>${n} aktive${n===1?'r':''} Schüler nutzt${n===1?'':'en'} diese Vorlage.</p>
       <div class="btn-row" style="flex-wrap:wrap;">
         <button class="btn btn-ghost" data-editplan="${p.id}">Bearbeiten</button>
@@ -12813,12 +12813,12 @@ function routePlanVorlageEdit(planId){
   if(!p){routePlanVorlagen();return;}
   $("#tbTitle").textContent=p.name;setFab(false);view.scrollTop=0;
   const stufenHtml=p.stufen.map(st=>`<div class="res-block" style="animation:none;" data-stufeblock="${st.key}">
-      <h4>${st.nr} · ${esc(st.titel)}</h4>
+      <h4>${esc(st.titel)}</h4>
       <div class="stufe-rows">${renderStufeRows(st)}</div>
       <div class="btn-row" style="margin-top:8px;"><button class="btn btn-ghost" data-additem="${st.key}">+ Punkt hinzufügen</button></div>
     </div>`).join("");
   const fixedHtml=STUFEN.filter(st=>FIXED_STUFEN_KEYS.includes(st.key)).map(st=>
-    `<div class="res-block" style="animation:none;opacity:.55;"><h4><span class="ic ic-muted" style="font-size:14px;">${ICN.lock}</span> ${st.nr} · ${esc(st.titel)}</h4>
+    `<div class="res-block" style="animation:none;opacity:.55;"><h4><span class="ic ic-muted" style="font-size:14px;">${ICN.lock}</span> ${esc(st.titel)}</h4>
       <p>Gesetzlich vorgegeben — für alle Vorlagen gleich, nicht editierbar. ${st.items.length} Punkte.</p></div>`
   ).join("");
   view.innerHTML=`<div class="view-inner view-read fade-up">
@@ -12863,12 +12863,12 @@ function buildStufen(s){
         : `<div class="ampel">${["rot","gelb","gruen"].map(c=>`<button class="amp ${v===c?'on':''}" data-v="${c}" aria-label="${c}">${v===c?({rot:'✕',gelb:'•',gruen:'✓'}[c]):''}</button>`).join("")}</div>`;
       return grpHtml+`<div class="skill-wrap">
         <div class="skill" data-skill="${it.id}">
-          <div style="flex:1"><div class="sk-head"><span class="sk-t">${esc(it.t)}</span>${iBtn}${vidBtn}${szBtn}</div>${it.ort?`<div class="sk-ort"><span class="ic ic-rot" style="font-size:11px;">${ICN.pin}</span> ${esc(it.ort)}</div>`:""}${(v==='gruen'&&pl.ampelnZeit&&pl.ampelnZeit[it.id])?`<div class="sk-ort" style="opacity:.6;" data-zeit="${it.id}">${isoDE(pl.ampelnZeit[it.id].slice(0,10))} · ${pl.ampelnZeit[it.id].slice(11,16)}</div>`:""}</div>
+          <div style="flex:1"><div class="sk-head"><span class="sk-t">${esc(it.t)}</span>${iBtn}${vidBtn}${szBtn}</div>${it.ort?`<div class="sk-ort"><span class="ic ic-rot" style="font-size:11px;">${ICN.pin}</span> ${esc(it.ort)}</div>`:""}${(v==='gruen'&&pl.ampelnZeit&&pl.ampelnZeit[it.id])?`<div class="sk-ort" style="opacity:.6;" data-zeit="${it.id}">${isoDE(pl.ampelnZeit[it.id].slice(0,10))}, ${pl.ampelnZeit[it.id].slice(11,16)}</div>`:""}</div>
           ${ampelHtml}
         </div>${panel}
       </div>`;}).join("");
     return `<div class="acc${_pa[st.key]?' open':''}" data-acc="${st.key}">
-      <button class="acc-h"><span class="nr">${st.nr}</span><span class="ti">${esc(st.titel)}</span>
+      <button class="acc-h"><span class="nr"></span><span class="ti">${esc(st.titel)}</span>
         <span class="done${done===total?' complete':''}" data-done="${st.key}">${done}/${total}</span><span class="chev">${ICN.chev}</span></button>
       <div class="acc-body"><div class="acc-inner">
         ${st.eval===false?`<div class="legende" style="margin:0 0 10px;">Nur abhaken – zählt nicht in die Prozente des Ausbildungsplans.</div>`:""}
@@ -12977,7 +12977,7 @@ function formView(existing){
       <div style="flex:1"><div style="font-weight:800;font-size:14.5px;">Profil aus dem Bogen: ${PROFILE[E.top].word}${E.pure?"":"-"+PROFILE[E.second].word}</div>
       <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">Ändert sich nur über „Bogen neu ausfüllen" im Persönlichkeitsprofil.</div></div></div>`;
   }else{
-    profCard=`<div class="field"><label>Farbprofil <span style="color:var(--faint);font-weight:600">· optional – setzt sich automatisch durch den Bogen</span></label>
+    profCard=`<div class="field"><label>Farbprofil <span style="color:var(--faint);font-weight:600">optional – setzt sich automatisch durch den Bogen</span></label>
       <div class="color-opts" id="colorOpts">${Object.entries(PROFILE).map(([k,p])=>`
         <button class="color-opt ${s.profil===k?'sel':''}" data-col="${k}">
           <span class="co-dot" style="background:${p.hex}"></span>
@@ -13005,7 +13005,7 @@ function formView(existing){
         <div class="pills" id="planPills">${DB.ausbildungsplaene.map(p=>`<button class="pill ${p.standard?'sel':''}" data-plan="${p.id}">${esc(p.name)}</button>`).join("")}</div></div>`:""}
       ${hasBogen?profCard:""}
       <div class="btn-row">
-        <button class="btn btn-primary" id="saveBtn">${isEdit?"Änderungen speichern":"Schüler anlegen →"}</button>
+        <button class="btn btn-primary" id="saveBtn">${isEdit?"Änderungen speichern":"Schüler anlegen"}</button>
         ${isEdit?"":`<button class="btn btn-ghost" id="cancelBtn">Abbrechen</button>`}</div>
     </div></div>`;
   _fcVorlagenLaden().then(()=>_fcPaketFeldFuellen(isEdit?existing:null));
@@ -13329,13 +13329,13 @@ function routeSettings(){
         </div>
         <div class="res-block" style="animation:none;">
           <h4>📜 Nutzungsbedingungen</h4>
-          <p style="font-size:13px;color:var(--muted);">Zuletzt bestätigt: ${(_authProfile&&_authProfile.agb_akzeptiert_am)?isoDE((_authProfile.agb_akzeptiert_am||"").slice(0,10))+" · Version "+esc(_authProfile.agb_akzeptiert_version||"–"):"noch nicht"}</p>
+          <p style="font-size:13px;color:var(--muted);">Zuletzt bestätigt: ${(_authProfile&&_authProfile.agb_akzeptiert_am)?isoDE((_authProfile.agb_akzeptiert_am||"").slice(0,10))+", Version "+esc(_authProfile.agb_akzeptiert_version||"–"):"noch nicht"}</p>
           <div class="btn-row"><button class="btn btn-ghost" onclick="openAgbSheet()">Ansehen</button><button class="btn btn-ghost" onclick="printAgb()">Als PDF</button></div>
         </div>
       </div></div>
     </div>
 
-    <div style="text-align:center;padding:14px 0 4px;color:var(--muted);font-size:11.5px;">Kompass · Version ${APP_VERSION}</div>
+    <div style="text-align:center;padding:14px 0 4px;color:var(--muted);font-size:11.5px;">Kompass, Version ${APP_VERSION}</div>
     <div style="text-align:center;"><button type="button" class="btn btn-ghost" onclick="routeNeuigkeiten()" style="min-height:44px;padding:12px 16px;font-size:14px;">Was ist neu?</button></div>
   </div>`;
   $("#expBtn").addEventListener("click",()=>{
@@ -13599,7 +13599,7 @@ function openBlockEventSheet(l){
   const titel=`${icon}${esc(l.name||"Blockiert")}`;
   const zr=von===bis?isoDE(von):`${isoDE(von).slice(0,6)}–${isoDE(bis)}`;
   openSheet(`<div class="sheet-h">${titel}</div>
-    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 16px;">${zr} · ${tage.length} Tag${tage.length===1?"":"e"} blockiert</p>
+    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 16px;">${zr}, ${tage.length} Tag${tage.length===1?"":"e"} blockiert</p>
     <div class="es-actions">
       <button class="es-act primary" id="blAendern">Zeitraum oder Grund ändern</button>
       ${tage.length>1?`<button class="es-act" id="blTagWeg">Nur diesen Tag (${isoDE(l.date)}) löschen</button>`:""}
@@ -13655,7 +13655,7 @@ function _kfName(t){ const st=t.schueler&&DB.students.find(s=>s.id===t.schueler)
 function _kfFrage(konflikte,weiter,abbruch){
   if(!konflikte||!konflikte.length){ weiter(); return; }
   const tage=new Set(konflikte.map(k=>k.datumNeu)), mitTag=tage.size>1;
-  const zeilen=konflikte.slice(0,6).map(k=>`<li><b>${mitTag?esc(isoDE(k.t.datum).slice(0,6))+" ":""}${esc(k.t.von)}–${esc(k.t.bis)}</b> ${esc(_kfName(k.t))}${_fsAgg&&k.t.fahrlehrer?esc(" · "+((DB.lessons.find(x=>x.id===k.t.id)||{})._fahrlehrerName||"")):""}<br><span class="kf-grund">${k.gruende.map(g=>({fahrlehrer:"gleicher Fahrlehrer",schueler:"gleicher Schüler",fahrzeug:"gleiches Fahrzeug"})[g]).join(" · ")}</span></li>`).join("");
+  const zeilen=konflikte.slice(0,6).map(k=>`<li><b>${mitTag?esc(isoDE(k.t.datum).slice(0,6))+" ":""}${esc(k.t.von)}–${esc(k.t.bis)}</b> ${esc(_kfName(k.t))}${_fsAgg&&k.t.fahrlehrer?esc(", "+((DB.lessons.find(x=>x.id===k.t.id)||{})._fahrlehrerName||"")):""}<br><span class="kf-grund">${k.gruende.map(g=>({fahrlehrer:"gleicher Fahrlehrer",schueler:"gleicher Schüler",fahrzeug:"gleiches Fahrzeug"})[g]).join(", ")}</span></li>`).join("");
   const mehr=konflikte.length>6?`<li>… und ${konflikte.length-6} weitere</li>`:"";
   openSheet(`<div class="sheet-h">⚠ Überschneidung</div>
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 8px;">Zur gleichen Zeit ist schon etwas eingetragen:</p>
@@ -13690,7 +13690,7 @@ function openVehiclePicker(ctx,onPick){
   const fzSchalt=fzList.filter(f=>f.typ==="schalt");
   const fzAuto=fzList.filter(f=>f.typ==="automatik");
   const fzGroup=(grp,label,col)=>grp.length?`<div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:${col};padding:10px 4px 4px;text-transform:uppercase;">${label}</div>${grp.map(fz=>`<button class="es-act fz-opt" data-fzid="${esc(fz.id)}" style="border-left:3px solid ${col};">${esc(fz.name)}</button>`).join("")}`:"";
-  openSheet(`<div class="sheet-h">Fahrzeug${ctx.title?` · ${esc(ctx.title)}`:""}</div>
+  openSheet(`<div class="sheet-h">Fahrzeug${ctx.title?`, ${esc(ctx.title)}`:""}</div>
     ${ctx.sub?`<p class="muted-p" style="font-size:13px;margin:-4px 0 6px;">${esc(ctx.sub)}</p>`:""}
     <div class="es-actions">
       ${fzGroup(fzSchalt,`<span class="ic" style="font-size:11px;">${ICN.gear}</span> Schalter`,"#c4607d")}
@@ -13709,7 +13709,7 @@ function openVehiclePicker(ctx,onPick){
     document.querySelectorAll(".fz-opt").forEach(b=>{
       const fz=fzList.find(f=>f.id===b.dataset.fzid); if(!fz||!b.isConnected)return;
       const r=rows.find(x=>!x.eigen&&x.fahrlehrer_id!==ich&&_w34Norm(x.fahrzeug)===_w34Norm(fz.name)&&sv<hm2min(x.bis)&&sb>hm2min(x.von)); if(!r)return;
-      b.insertAdjacentHTML("beforeend",` <span class="fz-belegt" style="font-size:12px;font-weight:600;color:var(--muted);">· belegt von ${esc(_w34Vorname(r))} (${esc(r.von)}–${esc(r.bis)})</span>`);
+      b.insertAdjacentHTML("beforeend",` <span class="fz-belegt" style="font-size:12px;font-weight:600;color:var(--muted);">belegt von ${esc(_w34Vorname(r))} (${esc(r.von)}–${esc(r.bis)})</span>`);
     });
   }).catch(()=>{});
   };
@@ -13736,9 +13736,9 @@ function openAddLessonSheet(art){
   const defTime=art==="theorie"?"18:00":art==="nacht"?"19:30":"10:00";
   // W22: Bei „Sonderfahrt“ sind Umschreiber sichtbar, aber nicht wählbar
   const alItem=s=>{ const zu=art==="sonder"&&_umschreiberOhneSF(s.id);
-    return `<button class="as-item" data-sid="${s.id}"${zu?' aria-disabled="true" data-gesperrt="1"':''}><span class="as-nm">${esc(s.name)}</span><span class="as-cls">${zu?'Umschreiber · keine Sonderfahrt':esc(s.form||'')}</span></button>`; };
+    return `<button class="as-item" data-sid="${s.id}"${zu?' aria-disabled="true" data-gesperrt="1"':''}><span class="as-nm">${esc(s.name)}</span><span class="as-cls">${zu?'Umschreiber, keine Sonderfahrt':esc(s.form||'')}</span></button>`; };
   // Schritt 1: Schüler wählen
-  openSheet(`<div class="sheet-h">${lab} · mit wem?</div>
+  openSheet(`<div class="sheet-h">${lab}, mit wem?</div>
     <div class="field"><input type="text" id="alSearch" placeholder="Schüler suchen …" autocomplete="off"></div>
     <button class="es-act primary" id="alNewStudent" style="margin-bottom:10px;">+ Neuer Schüler</button>
     <div class="as-list" id="alList">${cand.map(alItem).join("")}</div>`);
@@ -13778,7 +13778,7 @@ function openAddLessonSheet(art){
         _kfFrage(_kfFinde(neue),()=>{ neue.forEach(o=>addLesson(o)); closeSheet(); toast(lab+" eingetragen ✓"); routeKalender(); });
       };
       const fzRelevant=["fahrstunde","sonder","nacht","schalt"].indexOf(art)>=0;
-      if(fzRelevant) openVehiclePicker({title:st?st.name:"",sub:`${isoDERoh(date)} · ${von}`,date,von,bis:min2hm(hm2min(von)+(isSchalt?15:dur===0.5?45:dur*blockMin))},doBook);
+      if(fzRelevant) openVehiclePicker({title:st?st.name:"",sub:`${isoDERoh(date)}, ${von}`,date,von,bis:min2hm(hm2min(von)+(isSchalt?15:dur===0.5?45:dur*blockMin))},doBook);
       else doBook(null);
     });
   }
@@ -13792,7 +13792,7 @@ function openEventSheet(kind,id,sid){
     const st=DB.students.find(s=>s.id===sid);
     const pass=ex&&ex.result==="pass";
     openSheet(`<div class="sheet-h">${pass?"Prüfung bestanden ✓":"Prüfung nicht bestanden"}</div>
-      <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${ex?esc(ex.name):"—"} · ${ex?isoDE(ex.date):""}${ex&&ex.von?` · ${esc(ex.von)}`:""}${ex&&ex.pruefer?` · ${esc(ex.pruefer)}`:""}</p>
+      <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${ex?esc(ex.name):"—"}, ${ex?isoDE(ex.date):""}${ex&&ex.von?`, ${esc(ex.von)}`:""}${ex&&ex.pruefer?`, ${esc(ex.pruefer)}`:""}</p>
       <div class="es-actions">
         ${st?`<button class="es-act primary" id="esAkte">Schülerakte öffnen</button>`:''}
         <button class="es-act" id="esToStats">In Statistik öffnen</button>
@@ -13806,10 +13806,10 @@ function openEventSheet(kind,id,sid){
     const st=DB.students.find(s=>s.id===sid);
     const t=DB.termine.find(x=>x.id===id);
     openSheet(`<div class="sheet-h">Prüfungstermin</div>
-      <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st?esc(st.name):"—"} · Prüfung${t?` · ${isoDE(t.date)}${t.von?` · ${esc(t.von)}`:""}`:""}</p>
+      <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st?esc(st.name):"—"}, Prüfung${t?`, ${isoDE(t.date)}${t.von?`, ${esc(t.von)}`:""}`:""}</p>
       <div class="es-actions">
         ${sid?`<button class="es-act" id="esAkte">Schülerakte öffnen</button>`:''}
-        <button class="es-act primary" id="esResult">Ergebnis eintragen ›</button>
+        <button class="es-act primary" id="esResult">Ergebnis eintragen</button>
         <button class="es-act" id="esTime">Datum / Uhrzeit ändern</button>
         <button class="es-act" id="esToPruef">In Prüfungen öffnen</button>
         <button class="es-act danger" id="esDelP">Termin löschen</button>
@@ -13832,7 +13832,7 @@ function openEventSheet(kind,id,sid){
   const fcLab=_fcVermerkText(l.fc,_fcZahl(l));
   // SCHRITT 1: Optionen-Übersicht
   openSheet(`<div class="sheet-h">${st?esc(st.name):titelTermin}</div>
-    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 ${l.note?'8px':'16px'};">${isoDE(l.date)} · ${esc(l.von)}–${esc(l.bis)} · ${l.lektion?lektionTitel(l.lektion):artLab} ${statusInfo}</p>
+    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 ${l.note?'8px':'16px'};">${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}, ${l.lektion?lektionTitel(l.lektion):artLab} ${statusInfo}</p>
     ${st?fristenHinweisHTML(st.id):""}
     ${(()=>{ const ev=dayEvents(l.date).find(e=>e.kind==="lesson"&&e.id===l.id); return ev&&ev.doppelt?`<div class="es-note">ℹ️ Doppelt: Diese Prüfung steht auch auf der Prüfungstafel bzw. hat schon ein Ergebnis. Sie zählt nur einmal (2 UE) – dieser Eintrag zählt nicht mit.</div>`:""; })()}
     ${_ptIstSpiegel(l)?`<div class="es-note">Ändern unter „Prüfungen“: Verschieben, Tauschen, Absagen.</div>`:""}
@@ -13841,18 +13841,18 @@ function openEventSheet(kind,id,sid){
       ${(fcRelevant&&st&&l.date<=todayISO())?(()=>{
         const tg=themenDesTages(st,l.date);
         const n=tg.gut.length+tg.ueben.length;
-        return `<button class="es-act primary" id="esProtokoll" style="background:#0f7d6e;border-color:#0f7d6e;color:#fff;">📤 Stunde abschließen · Protokoll schicken${n?` <b>(${n} Thema${n===1?"":"en"})</b>`:""}</button>`;
+        return `<button class="es-act primary" id="esProtokoll" style="background:#0f7d6e;border-color:#0f7d6e;color:#fff;">📤 Stunde abschließen, Protokoll schicken${n?` <b>(${n} Thema${n===1?"":"en"})</b>`:""}</button>`;
       })():''}
       ${st?`<button class="es-act primary" id="esAkte">Schülerakte öffnen</button>`:''}
       ${l.art==="theorie"&&_authProfile&&_authProfile.fahrschule_id?`<button class="es-act primary" id="esAnwesend">Anwesenheit eintragen</button>`:''}
       ${fcRelevant&&st&&lkwZweiKlassen(st)?`<button class="es-act" id="esLkwKl">${lkwKlKnopf(st,l)}</button>`:''}
-      ${fcRelevant&&sichtbar("fahrcheck")?`<button class="es-act" id="esFC">Fahrcheck · <b>${fcLab}</b></button>`:''}
-      ${fcRelevant&&st?`<button class="es-act" id="esSig">Unterschrift · <b>${l.signed?'✓ vorhanden':l.signaturUngueltig&&!l.signaturUngueltig.erledigt?'neu nötig':'noch offen'}</b></button>`:''}
-      ${_ptIstSpiegel(l)?`<button class="es-act primary" id="esPtErg">Ergebnis eintragen ›</button><button class="es-act" id="esToPruef">Unter „Prüfungen“ ändern</button>`:l.art==="block"?'':`<button class="es-act" id="esEdit">Bearbeiten / verschieben</button>
+      ${fcRelevant&&sichtbar("fahrcheck")?`<button class="es-act" id="esFC">Fahrcheck, <b>${fcLab}</b></button>`:''}
+      ${fcRelevant&&st?`<button class="es-act" id="esSig">Unterschrift, <b>${l.signed?'✓ vorhanden':l.signaturUngueltig&&!l.signaturUngueltig.erledigt?'neu nötig':'noch offen'}</b></button>`:''}
+      ${_ptIstSpiegel(l)?`<button class="es-act primary" id="esPtErg">Ergebnis eintragen</button><button class="es-act" id="esToPruef">Unter „Prüfungen“ ändern</button>`:l.art==="block"?'':`<button class="es-act" id="esEdit">Bearbeiten / verschieben</button>
       <button class="es-act" id="esOther">Mit anderem Schüler gefahren</button>
       <button class="es-act" id="esNoshow">Nicht erschienen</button>
       <button class="es-act" id="esCancel">Abgebrochen</button>`}
-      ${fcRelevant?`<button class="es-act" id="esGift">🎁 Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?` · <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
+      ${fcRelevant?`<button class="es-act" id="esGift">🎁 Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?`, <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
       ${l.status&&l.status!=="geplant"?`<button class="es-act" id="esReset">Status zurücksetzen</button>`:''}
       ${_ptIstSpiegel(l)?"":`<button class="es-act danger" id="esDelete">${istNachweisStunde(l)?"Stornieren":"Termin löschen"}</button>`}
       ${_ptIstSpiegel(l)||l.art==="block"||istNachweisStunde(l)||isAbsolved(l.date,l.bis||l.von)?"":`<button class="es-act danger ma-einstieg" id="esMehrAbsagen">Weitere Termine mit absagen …</button>`}
@@ -13956,7 +13956,7 @@ function openSFPickerForLesson(lessonId,sid,date,von,bis,note,newArt,fahrzeug){
       const done=sfDone(arr[i]);
       // Fable F2: Ein Kästchen, das schon zu einem anderen Termin gehört, ist nicht wählbar (sonst gehörte es zwei Terminen)
       const belegt=!!_sfTerminZu(sid,sd.key,i,(DB.lessons||[]).find(x=>x.id===lessonId));
-      opts+=`<button class="sf-opt${done?' done':''}${belegt?' belegt':''}" data-grp="${sd.key}" data-idx="${i}"${belegt?' disabled aria-disabled="true" title="Gehört schon zu einem anderen Termin"':''}>${sd.label} ${i+1}${done?` · ✓ ${esc(arr[i].d)}`:''}${belegt?' · belegt':''}</button>`;
+      opts+=`<button class="sf-opt${done?' done':''}${belegt?' belegt':''}" data-grp="${sd.key}" data-idx="${i}"${belegt?' disabled aria-disabled="true" title="Gehört schon zu einem anderen Termin"':''}>${sd.label} ${i+1}${done?`, ✓ ${esc(arr[i].d)}`:''}${belegt?', belegt':''}</button>`;
     }
   });
   openSheet(`<div class="sheet-h">Welche Sonderfahrt?</div>
@@ -13996,10 +13996,10 @@ function openNoshowChoice(id,retFn){
   const ueFull=ueOf(l.art,l.von,l.bis,l.tatsaechlicheDauer);
   const eur1=Math.round(ueFull/2*DB.verdienst.proUE), eur2=Math.round(ueFull*DB.verdienst.proUE);
   openSheet(`<div class="sheet-h">Nicht erschienen</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${st?esc(st.name)+' · ':''}${isoDE(l.date)} · ${esc(l.von)}–${esc(l.bis)}<br>Die Zeit war blockiert – wie viel berechnest du?</p>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${st?esc(st.name)+', ':''}${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}<br>Die Zeit war blockiert – wie viel berechnest du?</p>
     <div class="es-actions">
-      <button class="es-act" id="ns1">1 Einheit berechnen · <b>${eur1} €</b></button>
-      <button class="es-act" id="ns2">Beide Einheiten berechnen · <b>${eur2} €</b></button>
+      <button class="es-act" id="ns1">1 Einheit berechnen, <b>${eur1} €</b></button>
+      <button class="es-act" id="ns2">Beide Einheiten berechnen, <b>${eur2} €</b></button>
       <button class="es-act" id="ns0" style="color:var(--muted);">Nichts berechnen (kulant)</button>
     </div>`);
   const commit=(units,eurVal,label)=>{
@@ -14022,10 +14022,10 @@ function openGiftTimeSheet(id,retFn){
   const bookedMin=hm2min(l.bis)-hm2min(l.von);
   const already=(typeof l.tatsaechlicheDauer==="number")?l.tatsaechlicheDauer:null;
   openSheet(`<div class="sheet-h">Zeit verschenkt</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${st?esc(st.name)+' · ':''}Gebucht: ${bookedMin} Min${already!==null?` · aktuell ${already} Min berechnet`:''}</p>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${st?esc(st.name)+', ':''}Gebucht: ${bookedMin} Min${already!==null?`, aktuell ${already} Min berechnet`:''}</p>
     <div class="es-actions">
-      <button class="es-act" id="giftAll">Ganze Stunde geschenkt · <b>0 Min berechnet</b></button>
-      <button class="es-act" id="giftHalf">Hälfte geschenkt · <b>${Math.round(bookedMin/2)} Min berechnet</b></button>
+      <button class="es-act" id="giftAll">Ganze Stunde geschenkt, <b>0 Min berechnet</b></button>
+      <button class="es-act" id="giftHalf">Hälfte geschenkt, <b>${Math.round(bookedMin/2)} Min berechnet</b></button>
     </div>
     <div class="field" style="margin-top:12px;"><label>Oder: wie viele Minuten berechnest du?</label><input type="number" id="giftCustom" min="0" max="${bookedMin}" placeholder="z.B. 30" value="${already!==null?already:''}"></div>
     <div class="btn-row" style="margin-top:12px;">
@@ -14075,7 +14075,7 @@ function openEventEdit(id,overrides){
       <div class="es-arten">${[["fahrstunde","Fahrstunde"],["sonder","Sonderfahrt"],["schalt","Schaltk."],["theorie","Theorie"]].map(([k,la])=>{ const zu=k==="sonder"&&cur.art!=="sonder"&&_umschreiberOhneSF(l.sid); return `<button class="es-art${cur.art===k?' on':''}" data-art="${k}"${zu?' disabled aria-disabled="true" data-gesperrt="1"':''}>${la}</button>`; }).join("")}</div>
       ${cur.art!=="sonder"&&_umschreiberOhneSF(l.sid)?`<p class="sf-gesperrt-hinweis">${_li("schloss")} Sonderfahrt nicht möglich – Umschreiber</p>`:''}
     </div>
-    <div class="field" id="esFzWrap" style="${fzRelevant?'':'display:none;'}"><label>Fahrzeug</label><button class="es-act" id="esFzBtn" type="button">${cur.fahrzeug?esc(cur.fahrzeug):'Kein Fahrzeug — antippen zum Zuweisen'} ›</button></div>
+    <div class="field" id="esFzWrap" style="${fzRelevant?'':'display:none;'}"><label>Fahrzeug</label><button class="es-act" id="esFzBtn" type="button">${cur.fahrzeug?esc(cur.fahrzeug):'Kein Fahrzeug — antippen zum Zuweisen'}</button></div>
     ${konfliktBlock}
     <div class="field"><label>Notiz</label><textarea id="esNote" rows="2" placeholder="Notiz zum Termin …">${esc(cur.note)}</textarea></div>
     ${fcBlock}
@@ -14095,7 +14095,7 @@ function openEventEdit(id,overrides){
   if(fzBtn)fzBtn.addEventListener("click",()=>{
     const snap={date:$("#esDate").value||cur.date,von:$("#esTime").value||cur.von,art:newArt,note:$("#esNote").value,fahrzeug:newFahrzeug};
     const st=DB.students.find(s=>s.id===l.sid);
-    openVehiclePicker({title:st?st.name:"",sub:`${isoDERoh(snap.date)} · ${snap.von}`,date:snap.date,von:snap.von,bis:min2hm(hm2min(snap.von)+(l.bis&&l.von?Math.max(15,hm2min(l.bis)-hm2min(l.von)):(DB.workCfg.blockMin||90)))},fzName=>{ snap.fahrzeug=fzName;
+    openVehiclePicker({title:st?st.name:"",sub:`${isoDERoh(snap.date)}, ${snap.von}`,date:snap.date,von:snap.von,bis:min2hm(hm2min(snap.von)+(l.bis&&l.von?Math.max(15,hm2min(l.bis)-hm2min(l.von)):(DB.workCfg.blockMin||90)))},fzName=>{ snap.fahrzeug=fzName;
       // Fahrzeug- und alte Bearbeiten-Ebene verlassen, Bearbeiten mit Fahrzeug neu öffnen (Zurück führt dann zum Termin)
       sheetZurueck(true); if(_sheetEbene)_sheetEbene.geaendert=false; sheetZurueck(true); openEventEdit(id,snap); });
   });
@@ -14128,15 +14128,15 @@ function openAssignSlotSheet(date,von,bis,art,opts){
   let curArt=art||"fahrstunde";
   const cand=activeStudents().sort((a,b)=>a.name.localeCompare(b.name,'de'));
   const asItem=s=>{ const zu=curArt==="sonder"&&_umschreiberOhneSF(s.id); // W22
-    return `<button class="as-item" data-sid="${s.id}"${zu?' aria-disabled="true" data-gesperrt="1"':''}><span class="as-nm">${esc(s.name)}</span><span class="as-cls">${zu?'Umschreiber · keine Sonderfahrt':esc(s.form||'')}</span></button>`; };
+    return `<button class="as-item" data-sid="${s.id}"${zu?' aria-disabled="true" data-gesperrt="1"':''}><span class="as-nm">${esc(s.name)}</span><span class="as-cls">${zu?'Umschreiber, keine Sonderfahrt':esc(s.form||'')}</span></button>`; };
   // Aus „Nach der Stunde“: dieser Schüler steht oben, nach dem Buchen geht es dorthin zurück.
   if(opts.sid){ const i=cand.findIndex(x=>x.id===opts.sid); if(i>0)cand.unshift(cand.splice(i,1)[0]); }
   const artOpts=["fahrstunde","sonder","schalt"];
   const artChips=artOpts.map(a=>`<button class="seg-i${a===curArt?' on':''}" data-art="${a}">${CAL_ARTEN[a].lab}</button>`).join("");
   openSheet(`<div class="sheet-h">Termin vergeben</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 10px;">${deWeekdayLong(date)}, ${parseISO(date).getDate()}. ${deMonth(parseISO(date).getMonth())} · ${esc(von)}</p>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 10px;">${deWeekdayLong(date)}, ${parseISO(date).getDate()}. ${deMonth(parseISO(date).getMonth())}, ${esc(von)}</p>
     <div class="seg" style="margin-bottom:12px;">${artChips}</div>
-    <div class="dur-row" id="asDur" style="margin-bottom:12px;"><button class="dur-opt on" data-half="0">90 Min · 2 UE</button><button class="dur-opt" data-half="1">45 Min · 1 UE</button></div>
+    <div class="dur-row" id="asDur" style="margin-bottom:12px;"><button class="dur-opt on" data-half="0">90 Min, 2 UE</button><button class="dur-opt" data-half="1">45 Min, 1 UE</button></div>
     <div class="field"><input type="text" id="asSearch" placeholder="Schüler suchen …" autocomplete="off"></div>
     <button class="es-act primary" id="asNewStudent" style="margin-bottom:10px;">+ Neuer Schüler</button>
     <div class="as-list" id="asList">${cand.map(asItem).join("")}</div>`);
@@ -14158,7 +14158,7 @@ function openAssignSlotSheet(date,von,bis,art,opts){
     const fzRelevant=["fahrstunde","sonder","nacht","schalt"].indexOf(curArt)>=0;
     const doBook=(fzName)=>{ const neu={date,von,bis:effBis,art:curArt,sid,fahrzeug:fzName};
       _kfFrage(_kfFinde(neu),()=>{ addLesson(neu); closeSheet(); toast("Termin vergeben ✓"); if(opts.nachher)opts.nachher(); else routeKalender(); }); };
-    if(fzRelevant) openVehiclePicker({sub:`${isoDERoh(date)} · ${von}`,date,von,bis:effBis},doBook);
+    if(fzRelevant) openVehiclePicker({sub:`${isoDERoh(date)}, ${von}`,date,von,bis:effBis},doBook);
     else doBook(null);
   };
   const bindAs=()=>{ document.querySelectorAll("#asList .as-item").forEach(b=>b.addEventListener("click",()=>finishBooking(b.dataset.sid))); };
@@ -14340,11 +14340,11 @@ function routeArbeitszeit(){
     </div>
 
     <div class="az-block">
-      <div class="az-h">Werktag · Vormittag</div>
+      <div class="az-h">Werktag, Vormittag</div>
       <div class="az-times"><label>von</label>${tf("azVorVon",c.vorMittag.von)}<label>bis</label>${tf("azVorBis",c.vorMittag.bis)}</div>
     </div>
     <div class="az-block">
-      <div class="az-h">Werktag · Nachmittag</div>
+      <div class="az-h">Werktag, Nachmittag</div>
       <div class="az-times"><label>von</label>${tf("azNachVon",c.nachMittag.von)}<label>bis</label>${tf("azNachBis",c.nachMittag.bis)}</div>
     </div>
 
@@ -14554,7 +14554,7 @@ function _w34KopfHTML(){
   // M2: kleine Marke „Auto C ×“ in der festen Datumszeile; Tippen setzt zurück. Warnung steht in derselben Zeile.
   const fe=_w34Fehler();
   const leer=_calView==="tag"&&_w34Geladen()&&!dayEvents(_calDate).some(e=>e.art!=="block"&&eventMatchesFilter(e,_calDate))&&!_w34Fremde(_calDate).length; // leer = gefiltert, nicht „nichts los“
-  return `<div class="w34-info"><button type="button" id="w34Reset" aria-label="Filter ${esc(teile.join(" und "))} entfernen"><span class="w34-vor">${_calFzFilter?"Nur:":"Mit:"}</span><span class="w34-nm">${esc(teile.join(" · "))}</span><span class="w34-x" aria-hidden="true">×</span></button>${fe?'<span class="w34-warn" role="status" title="Belegung der Kollegen gerade nicht ladbar"><span class="w34-warn-z" aria-hidden="true">⚠</span><span class="w34-warn-t">Belegung der Kollegen gerade nicht ladbar</span></span>':''}${leer?`<span class="w34-leer" role="status"><span class="w34-leer-t">Keine Termine für ${esc(teile.join(" · "))}</span><span class="w34-leer-k">Keine Termine</span></span>`:''}</div>`;
+  return `<div class="w34-info"><button type="button" id="w34Reset" aria-label="Filter ${esc(teile.join(" und "))} entfernen"><span class="w34-vor">${_calFzFilter?"Nur:":"Mit:"}</span><span class="w34-nm">${esc(teile.join(", "))}</span><span class="w34-x" aria-hidden="true">×</span></button>${fe?'<span class="w34-warn" role="status" title="Belegung der Kollegen gerade nicht ladbar"><span class="w34-warn-z" aria-hidden="true">⚠</span><span class="w34-warn-t">Belegung der Kollegen gerade nicht ladbar</span></span>':''}${leer?`<span class="w34-leer" role="status"><span class="w34-leer-t">Keine Termine für ${esc(teile.join(", "))}</span><span class="w34-leer-k">Keine Termine</span></span>`:''}</div>`;
 }
 function _w34KopfBind(){ const b=$("#w34Reset"); if(b)b.addEventListener("click",()=>{ _calFzFilter=null; _calLehrerFilter=null; routeKalender(); }); }
 function _w34KopfNeu(){ const k=$("#w34Kopf"); if(!k)return; const h=_w34KopfHTML(); if(k.innerHTML!==h){ k.innerHTML=h; _w34KopfBind(); } }
@@ -14570,8 +14570,8 @@ function _w34Fremde(iso){
 }
 function _w34Zeile(r){ // {haupt, fz, vn, info}
   const vn=_w34Vorname(r), art=(CAL_ARTEN[r.art]||CAL_ARTEN.fahrstunde).lab;
-  return {vn, fz:r.fahrzeug||"", haupt:_calLehrerFilter?(r.fahrzeug||art):"belegt · "+(r.fahrzeug||art),
-    info:`${r.fahrzeug?r.fahrzeug+" · ":""}${r.von}–${r.bis} · ${_calLehrerFilter?vn:"belegt von "+vn}`};
+  return {vn, fz:r.fahrzeug||"", haupt:_calLehrerFilter?(r.fahrzeug||art):"belegt, "+(r.fahrzeug||art),
+    info:`${r.fahrzeug?r.fahrzeug+", ":""}${r.von}–${r.bis}, ${_calLehrerFilter?vn:"belegt von "+vn}`};
 }
 function _w34ChipHTML(r){
   const z=_w34Zeile(r);
@@ -14686,8 +14686,8 @@ function calCounterHTML(){
   const wk=countRange(wkFrom,wkEnd);
   const mo=countRange(today,moEnd);
   return `<div class="cal-counter">
-    <div class="cc-card"><div class="cc-h">Rest dieser Woche</div><div class="cc-row"><span class="cc-big">${wk.planned}</span><span class="cc-lbl">Termine · ${Math.round(wk.plannedUE)} UE</span><span class="cc-sep"></span><span class="cc-big free">${wk.free}</span><span class="cc-lbl">frei</span></div></div>
-    <div class="cc-card"><div class="cc-h">Rest dieses Monats</div><div class="cc-row"><span class="cc-big">${mo.planned}</span><span class="cc-lbl">Termine · ${Math.round(mo.plannedUE)} UE</span><span class="cc-sep"></span><span class="cc-big free">${mo.free}</span><span class="cc-lbl">frei</span></div></div>
+    <div class="cc-card"><div class="cc-h">Rest dieser Woche</div><div class="cc-row"><span class="cc-big">${wk.planned}</span><span class="cc-lbl">Termine, ${Math.round(wk.plannedUE)} UE</span><span class="cc-sep"></span><span class="cc-big free">${wk.free}</span><span class="cc-lbl">frei</span></div></div>
+    <div class="cc-card"><div class="cc-h">Rest dieses Monats</div><div class="cc-row"><span class="cc-big">${mo.planned}</span><span class="cc-lbl">Termine, ${Math.round(mo.plannedUE)} UE</span><span class="cc-sep"></span><span class="cc-big free">${mo.free}</span><span class="cc-lbl">frei</span></div></div>
   </div>`;
 }
 function calTitle(){
@@ -15006,7 +15006,7 @@ function calEventChip(e,iso){
     const col=pass?"#4caf72":"#d94f4f";
     const icon=pass?"✓":"✕";
     const lbl=pass?"bestanden":"nicht bestanden";
-    return `<div class="cw-ev exam-done ${pass?'exam-pass':'exam-fail'}" style="border-left-color:${col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"><span class="cw-evt">${esc(e.pruefTime||e.von)} · Prüfung</span><span class="cw-evn"><span class="exd-strike">${esc(e.name||"")}</span> <span class="exd-mark" style="color:${col}">${icon} ${lbl}</span></span>${flTag}</div>`;
+    return `<div class="cw-ev exam-done ${pass?'exam-pass':'exam-fail'}" style="border-left-color:${col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"><span class="cw-evt">${esc(e.pruefTime||e.von)}, Prüfung</span><span class="cw-evn"><span class="exd-strike">${esc(e.name||"")}</span> <span class="exd-mark" style="color:${col}">${icon} ${lbl}</span></span>${flTag}</div>`;
   }
   const stat=e.status&&e.status!=="geplant"?` <span class="cw-evstat">${esc(e.status)}</span>`:"";
   const off=e.status&&e.status!=="geplant";
@@ -15056,7 +15056,7 @@ function calDayHTML(){
     const sp=lay.get("i"+i), spStil=sp&&sp.spalten>1?`left:calc(${(sp.spalte*100/sp.spalten).toFixed(3)}% + 2px);right:auto;width:calc(${(100/sp.spalten).toFixed(3)}% - 4px);`:"";
     if(it.type==="ev"){ const e=it.e; const c=CAL_ARTEN[e.art]||CAL_ARTEN.fahrstunde;
       const kf=e.kind==="lesson"&&kfIds.has(e.id), kfKl=kf?" kf-ueber":"", kfZ=kf?`<span class="kf-zeichen" title="Überschneidung" aria-label="Überschneidung">⚠</span>`:"";
-      const flName=_fsFlVorname(e), tKl=flName?"ct-ev-t mit-fl":"ct-ev-t", flTxt=flName?`<span class="ct-fl"> · ${esc(flName)}</span>`:'';
+      const flName=_fsFlVorname(e), tKl=flName?"ct-ev-t mit-fl":"ct-ev-t", flTxt=flName?`<span class="ct-fl">, ${esc(flName)}</span>`:'';
       if(e.kind==="examDone"){
         const pass=e.result==="pass"; const col=pass?"#4caf72":"#d94f4f"; const icon=pass?"✓":"✕"; const lbl=pass?"bestanden":"nicht bestanden";
         blocks+=`<div class="ct-ev exam-done ${pass?'exam-pass':'exam-fail'}" style="top:${top}px;height:${h}px;${spStil}border-left-color:${col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"><div class="${tKl}">${esc(e.pruefTime||min2hm(it.von))}${flTxt}</div><div class="ct-ev-n"><span class="exd-strike">${esc(e.name)}</span></div><div class="ct-ev-a" style="color:${col};font-weight:800">${icon} Prüfung ${lbl}</div></div>`;
@@ -15071,7 +15071,7 @@ function calDayHTML(){
     } else if(it.type==="fremd"){ const z=_w34Zeile(it.r);
       blocks+=`<div class="ct-ev ct-fremd${sp&&sp.spalten>1?' ct-schmal':''}${sp&&sp.spalten>=3?' ct-sehr-schmal':''}" style="top:${top}px;height:${h}px;${spStil}" data-fremd="${esc(z.info)}" role="note"><div class="ct-ev-t">${esc(it.r.von)}–${esc(it.r.bis)}</div><div class="ct-ev-n">🔒 ${esc(z.haupt)}</div><div class="ct-ev-a">${esc(z.vn)}</div></div>`;
     } else if(it.type==="free"){ const s=it.s; const c=CAL_ARTEN[s.art]||CAL_ARTEN.fahrstunde;
-      blocks+=`<button class="ct-free" style="top:${top}px;height:${h}px" data-freeslot="${esc(iso)}|${esc(s.von)}|${esc(s.bis)}|${esc(s.art)}"><span>${min2hm(it.von)} · frei</span><span class="ct-free-p">+ vergeben</span></button>`;
+      blocks+=`<button class="ct-free" style="top:${top}px;height:${h}px" data-freeslot="${esc(iso)}|${esc(s.von)}|${esc(s.bis)}|${esc(s.art)}"><span>${min2hm(it.von)}, frei</span><span class="ct-free-p">+ vergeben</span></button>`;
     } else { const c=CAL_ARTEN.theorie;
       blocks+=`<div class="ct-ev" style="top:${top}px;height:${h}px;border-left-color:${c.col}"><div class="ct-ev-t">${min2hm(it.von)}</div><div class="ct-ev-n">Theorieunterricht</div><div class="ct-ev-a">Theorie</div></div>`;
     }
@@ -15079,7 +15079,7 @@ function calDayHTML(){
   const cnt=countRange(iso,iso);
   const doneUE=dayUE(iso,true), planUE=dayUE(iso,false);
   const hol=holidayName(iso);
-  return `${hol?`<div class="cd-holiday">🎌 ${esc(hol)} · Feiertag in Hessen</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
+  return `${hol?`<div class="cd-holiday">🎌 ${esc(hol)}, Feiertag in Hessen</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
     ${quer?`<div class="ct-quer-hinweis">${maxSp} Termine gleichzeitig – seitlich wischen ↔</div><div class="ct-quer">`:''}<div class="ct-wrap" style="height:${totalH}px${quer?`;min-width:${52+maxSp*CT_SPALTE_MIN}px`:''}">${quer?'<div class="ct-zeitspalte"></div>':''}${hourLines}${nowLine}<div class="ct-events">${blocks}</div></div>${quer?'</div>':''}`;
 }
 // UE eines Tages (done=nur absolvierte)
@@ -15581,7 +15581,7 @@ function _lessonEntfernen(l, text, neuZeichnen, nachAblauf, beiRueckgaengig, ohn
 function deleteLessonMitRueckgaengig(id, neuZeichnen){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return false;
   if(istNachweisStunde(l)){ openStornoSheet(id,neuZeichnen); return false; }
-  _lessonEntfernen(l, l.onlineBookingId?"Termin gelöscht · Absage geht gleich raus":"Termin gelöscht", neuZeichnen);
+  _lessonEntfernen(l, l.onlineBookingId?"Termin gelöscht, Absage geht gleich raus":"Termin gelöscht", neuZeichnen);
   return true;
 }
 const STORNO_GRUENDE=["Falsch eingetragen","Doppelt eingetragen","Hat nicht stattgefunden"];
@@ -15591,7 +15591,7 @@ function openStornoSheet(id, neuZeichnen){
   // Design K7: ein alter Hinweis (z. B. „Wiederhergestellt“) gehört nicht zu diesem Fenster; laufendes Rückgängig bleibt
   try{ const tt=$("#toast"); if(tt&&!tt.classList.contains("undo"))tt.classList.remove("show"); }catch(e){}
   openSheet(`<div class="sheet-h">Stunde stornieren</div>
-    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st?esc(st.name)+" · ":""}${isoDE(l.date)} · ${esc(l.von||"")}–${esc(l.bis||"")}<br>${l.signed?"Schon unterschrieben.":"Schon gelaufen."} Sie verschwindet aus Kalender und Zählung${_authProfile&&_authProfile.fahrschule_id?" und bleibt im Nachweis als storniert":", der Grund bleibt im Verlauf"}. Warum?</p>
+    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st?esc(st.name)+", ":""}${isoDE(l.date)}, ${esc(l.von||"")}–${esc(l.bis||"")}<br>${l.signed?"Schon unterschrieben.":"Schon gelaufen."} Sie verschwindet aus Kalender und Zählung${_authProfile&&_authProfile.fahrschule_id?" und bleibt im Nachweis als storniert":", der Grund bleibt im Verlauf"}. Warum?</p>
     <div class="es-actions" id="stoGruende">
       ${STORNO_GRUENDE.map((g,i)=>`<button class="es-act" type="button" data-stogrund="${i}">${esc(g)}</button>`).join("")}
     </div>
@@ -15679,7 +15679,7 @@ function _maZeichnen(neu){
   const zeile=x=>`<label class="ma-zeile${x.gesperrt?" aus":""}${x.pruefung?" pr":""}">
       <input type="checkbox" data-kein-entwurf data-maid="${esc(x.id)}"${m.sel.has(x.id)?" checked":""}${x.gesperrt?" disabled":""}>
       <span class="ma-zeit">${esc(x.von)}–${esc(x.bis)}</span>
-      <span class="ma-was"><b>${esc(x.name||(CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}</b><span>${esc((CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}${x.fl?" · "+esc(x.fl):""}${x.fahrzeug?" · "+esc(x.fahrzeug):""}${x.online?" · online gebucht":""}</span>
+      <span class="ma-was"><b>${esc(x.name||(CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}</b><span>${esc((CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}${x.fl?", "+esc(x.fl):""}${x.fahrzeug?", "+esc(x.fahrzeug):""}${x.online?", online gebucht":""}</span>
       ${x.gesperrt?`<span class="ma-hinweis">Unterschrieben – bitte einzeln stornieren</span>`:""}${x.pruefung?`<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>`:""}</span>
     </label>`;
   const html=`<div class="sheet-h">Mehrere Termine absagen</div>
@@ -15812,7 +15812,7 @@ function _maAusfuehren(ids){
 // W45: Was NICHT abgesagt wurde, steht in einem Fenster, bis man es schließt (Rückgängig-Hinweis läuft daneben weiter)
 function _maNichtZeigen(nicht){
   const zeile=x=>{ const l=(DB.lessons||[]).find(y=>y.id===x.id); const st=l&&DB.students.find(s=>s.id===l.sid);
-    return `<li>${l?esc(isoDE(l.date)+" "+(l.von||"")+"–"+(l.bis||"")+(st?" · "+st.name:"")):"Termin"} – ${esc(x.grund)}</li>`; };
+    return `<li>${l?esc(isoDE(l.date)+" "+(l.von||"")+"–"+(l.bis||"")+(st?", "+st.name:"")):"Termin"} – ${esc(x.grund)}</li>`; };
   openSheet(`<div class="sheet-h">${nicht.length===1?"1 Termin wurde nicht abgesagt":nicht.length+" Termine wurden nicht abgesagt"}</div>
     <ul class="ma-folgen" id="maNichtListe">${nicht.map(zeile).join("")}</ul>
     ${nicht.some(x=>(DB.lessons||[]).some(l=>l.id===x.id))?`<p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender. Gelaufene oder unterschriebene Stunden bitte einzeln stornieren.</p>`:""}
@@ -15953,7 +15953,7 @@ function schuelerAusblenden(id){
   clearSlot(id); // Platz auf der Prüfungstafel freigeben
   const ohne=abgesagt, online=[]; let rueck=false;
   save(); routeHome();
-  toastUndo(`${s.name.split(" ")[0]} ausgeblendet · wieder da unter Archiv`+(kuenftig.length?` · Termine bleiben`:""),()=>{ rueck=true;
+  toastUndo(`${s.name.split(" ")[0]} ausgeblendet, wieder da unter Archiv`+(kuenftig.length?`, Termine bleiben`:""),()=>{ rueck=true;
     delete s.ausgeblendetAm; logHist(s,"note","Wieder eingeblendet");
     ohne.forEach(l=>{ delete l._syncedAt; if(!DB.lessons.some(x=>x.id===l.id))DB.lessons.push(l); });
     plaetze.forEach(({t,i})=>{ if(t.slots&&!t.slots[i]&&(DB.termine||[]).includes(t))t.slots[i]=id; }); // nur den eigenen Platz zurück
@@ -16040,7 +16040,7 @@ function commitExamResult(s,opts){
     const grund=(opts.faults&&opts.faults.length)?opts.faults.map(f=>FAULT_LABEL[f]||f).slice(0,2).join(", "):(opts.eingriff?"Eingriff":"");
     logHist(s,"pruefung",`Praktische Prüfung nicht bestanden${opts.pruefer?` · ${opts.pruefer}`:""}${grund?` · ${grund}`:""}`,{eur});
     save();
-    toastUndo("Eingetragen · zurück in Warteliste",()=>undoExam(s,snap,()=>routePruefungen()));
+    toastUndo("Eingetragen, zurück in Warteliste",()=>undoExam(s,snap,()=>routePruefungen()));
     routePruefungen();
   }
   setTimeout(()=>offerNextExam(date,id),450);
@@ -16133,7 +16133,7 @@ async function _ptSchreiben(fn,okText){
   _ptNeuZeichnen(); return true;
 }
 function _ptTagTermine(tag){ return (tag.belegt||[]).map(b=>{ const e=b.id?_pt.eigene.find(r=>r.id===b.id):null; return e?Object.assign({},b,{status:e.status,fenster:e.fenster,fenster_anzahl:e.fenster_anzahl||b.anzahl||1,eigen:true}):Object.assign({},b); }); }
-function _ptTagTitel(tag){ return `${deWeekday(tag.datum)} ${isoDE(tag.datum).slice(0,6)}${tag.pruefer?` · Prüfer ${esc(tag.pruefer)}`:""}`; }
+function _ptTagTitel(tag){ return `${deWeekday(tag.datum)} ${isoDE(tag.datum).slice(0,6)}${tag.pruefer?`, Prüfer ${esc(tag.pruefer)}`:""}`; }
 function _ptSupaBasis(){ return {fahrschule_id:_authProfile.fahrschule_id,art:"praxis",quelle:"app",fahrlehrer_id:_authUser.id}; }
 // W36: Prüfung zuordnen, verschieben, tauschen: dieselbe Überschneidungs-Frage wie bei Terminen (_kfFrage, „Abbrechen“ führt zurück).
 // pr: [{id?, kt?, sid, fahrlehrer?, datum, von, bis}] (Zeit aus PT.zeitraum). Nicht mitgezählt wird der Kalender-Spiegel derselben Prüfung
@@ -16191,12 +16191,12 @@ function _ptTageHTML(){
   const frei=_ptEigeneOffen(false).filter(r=>!r.pruefungstag_id).sort((a,b)=>(a.datum+PT.hm(a.von)).localeCompare(b.datum+PT.hm(b.von)));
   if(frei.length){
     h+=`<div class="blk-h" style="margin-top:16px;">Ohne festes Fenster</div><div class="pt-zeilen">${frei.map(r=>{ const s=DB.students.find(x=>x.id===r.schueler_id);
-      return `<button class="pt-z s-geplant" data-ptp="${esc(r.id)}"><span class="pt-zeit">${deWeekday(r.datum)} ${isoDE(r.datum).slice(0,6)} · ${esc(PT.hm(r.von)||"–")}</span><span class="pt-inh">${esc(s?s.name:"Schüler")}</span><span class="pt-st">${esc(r.klasse||"")}</span></button>`; }).join("")}</div>`;
+      return `<button class="pt-z s-geplant" data-ptp="${esc(r.id)}"><span class="pt-zeit">${deWeekday(r.datum)} ${isoDE(r.datum).slice(0,6)}, ${esc(PT.hm(r.von)||"–")}</span><span class="pt-inh">${esc(s?s.name:"Schüler")}</span><span class="pt-st">${esc(r.klasse||"")}</span></button>`; }).join("")}</div>`;
   }
   const altOffen=_ptAltOffen(false).sort((a,b)=>(a.date+a.von).localeCompare(b.date+b.von));
   if(altOffen.length){
     h+=`<div class="blk-h" style="margin-top:16px;">Noch nicht übertragen</div><div class="pt-zeilen">${altOffen.map(a=>{ const s=DB.students.find(x=>x.id===a.slots[0]);
-      return `<div class="pt-z fremd" data-ptalt="${esc(a.slots[0])}"><span class="pt-zeit">${deWeekday(a.date)} ${isoDE(a.date).slice(0,6)} · ${esc(a.von)}</span><span class="pt-inh">${esc(s?s.name:"Schüler")}</span><span class="pt-st">noch nicht übertragen</span></div>`; }).join("")}</div>`;
+      return `<div class="pt-z fremd" data-ptalt="${esc(a.slots[0])}"><span class="pt-zeit">${deWeekday(a.date)} ${isoDE(a.date).slice(0,6)}, ${esc(a.von)}</span><span class="pt-inh">${esc(s?s.name:"Schüler")}</span><span class="pt-st">noch nicht übertragen</span></div>`; }).join("")}</div>`;
   }
   return h;
 }
@@ -16223,10 +16223,10 @@ function ptFreiSheet(tagId,i){
   const tag=_pt.tage.find(t=>t.id===tagId); if(!tag)return;
   const termine=_ptTagTermine(tag), {wl,rest}=_ptKandidaten();
   const passt=s=>PT.passt(tag,termine,i,PT.fensterAnzahlFuer(s.form),null);
-  const item=s=>`<button class="sl-item" data-id="${esc(s.id)}"><div><span>${esc(s.name)}</span>${PT.fensterAnzahlFuer(s.form)===2?` <span style="font-size:10px;color:var(--muted);">· Lkw, 2 Fenster</span>`:""}</div><span class="sl-sub">${esc(formLabel(s.form))}</span>${_ptWiederholungText(s)?`<span class="sl-sub" style="display:block;color:var(--orange,#c2410c);">${esc(_ptWiederholungText(s))}</span>`:""}</button>`;
+  const item=s=>`<button class="sl-item" data-id="${esc(s.id)}"><div><span>${esc(s.name)}</span>${PT.fensterAnzahlFuer(s.form)===2?` <span style="font-size:10px;color:var(--muted);">Lkw, 2 Fenster</span>`:""}</div><span class="sl-sub">${esc(formLabel(s.form))}</span>${_ptWiederholungText(s)?`<span class="sl-sub" style="display:block;color:var(--orange,#c2410c);">${esc(_ptWiederholungText(s))}</span>`:""}</button>`;
   const w=wl.filter(passt), r=rest.filter(passt), f=PT.fensterListe(tag)[i];
   openSheet(`<div class="sheet-h">Schüler einteilen</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${_ptTagTitel(tag)} · ${f.von}–${f.bis}</p>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${_ptTagTitel(tag)}, ${f.von}–${f.bis}</p>
     ${(w.length||r.length)?`<div class="sheet-list">${w.length?`<div class="blk-h" style="margin:0 0 4px;">Warteliste</div>${w.map(item).join("")}`:""}${r.length?`<div class="blk-h" style="margin:8px 0 4px;">Weitere Schüler</div>${r.map(item).join("")}`:""}</div>`:`<p class="muted-p" style="margin-bottom:16px;">Niemand zum Einteilen (Warteliste leer oder alle haben schon eine Prüfung). Andere Klassen als Fenster-Klassen: in der Akte „Prüfungstermin planen“.</p>`}
     <div class="btn-row"><button class="btn btn-ghost" id="slCancel">Abbrechen</button></div>`);
   $("#slCancel").addEventListener("click",closeSheet);
@@ -16252,7 +16252,7 @@ function _ptFensterWahl(box,o){
   const zeichne=()=>{
     const eigen=o.ignoriere?_pt.eigene.find(r=>r.id===o.ignoriere):null;
     const termine=_ptTagTermine(sel), frei=PT.freieFenster(sel,termine,o.anzahl,o.ignoriere).filter(i=>!(eigen&&eigen.pruefungstag_id===sel.id&&eigen.fenster===i)), fl=PT.fensterListe(sel);
-    box.innerHTML=`<div class="field"><label>Prüfungstag</label><select id="pwTag">${tage.map(t=>`<option value="${esc(t.id)}"${t.id===sel.id?" selected":""}>${deWeekday(t.datum)} ${isoDE(t.datum).slice(0,6)}${t.pruefer?` · ${esc(t.pruefer)}`:""} · ${esc(PT.zaehlText(t,_ptTagTermine(t)))}</option>`).join("")}</select></div>
+    box.innerHTML=`<div class="field"><label>Prüfungstag</label><select id="pwTag">${tage.map(t=>`<option value="${esc(t.id)}"${t.id===sel.id?" selected":""}>${deWeekday(t.datum)} ${isoDE(t.datum).slice(0,6)}${t.pruefer?`, ${esc(t.pruefer)}`:""}, ${esc(PT.zaehlText(t,_ptTagTermine(t)))}</option>`).join("")}</select></div>
       <div class="field"><label>Freies Zeitfenster</label>${frei.length?`<div class="pt-fgrid">${frei.map(i=>`<button class="pt-f" data-pwf="${i}">${fl[i].von}–${PT.fensterBis(sel,i,o.anzahl)}</button>`).join("")}</div>`:`<p class="muted-p">An diesem Tag ist nichts mehr frei.</p>`}</div>`;
     $("#pwTag").addEventListener("change",e=>{ sel=tage.find(t=>t.id===e.target.value)||sel; zeichne(); });
     box.querySelectorAll("[data-pwf]").forEach(b=>b.addEventListener("click",()=>o.beiWahl(sel,+b.dataset.pwf)));
@@ -16265,9 +16265,9 @@ function ptPruefungSheet(id){
   const row=_pt.eigene.find(r=>r.id===id); if(!row){ toast("Prüfung nicht gefunden"); return; }
   const s=DB.students.find(x=>x.id===row.schueler_id), si=PT.statusInfo(row.status), offen=row.status==="geplant";
   openSheet(`<div class="sheet-h">${s?esc(s.name):"Prüfung"}</div>
-    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${deWeekday(row.datum)} ${isoDE(row.datum)} · ${esc(_ptZeitText(row))} · <b class="pt-bt s-${esc(row.status)}">${esc(si.text)}</b></p>
+    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${deWeekday(row.datum)} ${isoDE(row.datum)}, ${esc(_ptZeitText(row))}, <b class="pt-bt s-${esc(row.status)}">${esc(si.text)}</b></p>
     <div class="es-actions">
-      ${s&&offen?`<button class="es-act primary" id="ppErg">Ergebnis eintragen ›</button>`:""}
+      ${s&&offen?`<button class="es-act primary" id="ppErg">Ergebnis eintragen</button>`:""}
       ${offen?`<button class="es-act" id="ppVersch">Verschieben</button>`:""}
       ${offen&&row.pruefungstag_id?`<button class="es-act" id="ppTausch">Tauschen</button>`:""}
       ${s?`<button class="es-act" id="ppAkte">Schülerakte öffnen</button>`:""}
@@ -16286,7 +16286,7 @@ function ptVerschiebenSheet(id){
   const s=DB.students.find(x=>x.id===row.schueler_id), anzahl=Number(row.fenster_anzahl)||PT.fensterAnzahlFuer(row.klasse);
   const frei=!row.pruefungstag_id; // alte Einträge mit freier Uhrzeit dürfen auch eine freie Uhrzeit behalten
   openSheet(`<div class="sheet-h">Verschieben</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${s?esc(s.name)+" · ":""}jetzt ${deWeekday(row.datum)} ${isoDE(row.datum).slice(0,6)} ${esc(_ptZeitText(row))}</p>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${s?esc(s.name)+", ":""}jetzt ${deWeekday(row.datum)} ${isoDE(row.datum).slice(0,6)} ${esc(_ptZeitText(row))}</p>
     <div id="pvWahl"></div>
     ${frei?`<div class="blk-h" style="margin:8px 0 6px;">Oder freie Uhrzeit</div><div class="field"><label>Datum</label><input type="date" id="pvDatum" value="${esc(row.datum)}"></div><div class="field"><label>Uhrzeit</label><input type="time" id="pvZeit" value="${esc(PT.hm(row.von)||"09:00")}"></div><button class="btn btn-primary" id="pvFrei" style="width:100%;margin-bottom:10px;">Freie Uhrzeit speichern</button>`:""}
     <div class="btn-row"><button class="btn btn-ghost" id="pvZu">Abbrechen</button></div>`);
@@ -16351,9 +16351,9 @@ function ptTagSheet(tagId,nachher){
 function ptMehrereSheet(tagId){
   const tag=_pt.tage.find(t=>t.id===tagId); if(!tag)return;
   const termine=_ptTagTermine(tag), {wl,rest}=_ptKandidaten(), frei=PT.zaehle(tag,termine).frei, sel=[];
-  const chk=s=>`<label class="pt-chk"><input type="checkbox" data-id="${esc(s.id)}"><span>${esc(s.name)}${PT.fensterAnzahlFuer(s.form)===2?" · Lkw, 2 Fenster":""}${_ptWiederholungText(s)?`<span class="sl-sub" style="display:block;">${esc(_ptWiederholungText(s))}</span>`:""}</span><span class="sl-sub">${esc(formLabel(s.form))}</span></label>`;
+  const chk=s=>`<label class="pt-chk"><input type="checkbox" data-id="${esc(s.id)}"><span>${esc(s.name)}${PT.fensterAnzahlFuer(s.form)===2?", Lkw, 2 Fenster":""}${_ptWiederholungText(s)?`<span class="sl-sub" style="display:block;">${esc(_ptWiederholungText(s))}</span>`:""}</span><span class="sl-sub">${esc(formLabel(s.form))}</span></label>`;
   openSheet(`<div class="sheet-h">Mehrere einteilen</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 10px;">${_ptTagTitel(tag)} · ${frei} Fenster frei. Die Schüler kommen der Reihe nach in die freien Fenster.</p>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 10px;">${_ptTagTitel(tag)}, ${frei} Fenster frei. Die Schüler kommen der Reihe nach in die freien Fenster.</p>
     ${(wl.length||rest.length)?`<div class="sheet-list">${wl.length?`<div class="blk-h" style="margin:0 0 4px;">Warteliste</div>${wl.map(chk).join("")}`:""}${rest.length?`<div class="blk-h" style="margin:8px 0 4px;">Weitere Schüler</div>${rest.map(chk).join("")}`:""}</div>`:`<p class="muted-p" style="margin-bottom:16px;">Niemand zum Einteilen.</p>`}
     <div class="btn-row"><button class="btn btn-ghost" id="pmZu" style="flex:0;padding:13px 18px;">Abbrechen</button><button class="btn btn-primary" id="pmGo" disabled>Einteilen</button></div>`);
   $("#pmZu").addEventListener("click",closeSheet);
@@ -16569,7 +16569,7 @@ function openCalSearchSheet(){
     list.innerHTML=matches.map(s=>{
       const hasFuture=(DB.lessons||[]).some(l=>l.sid===s.id&&l.date>=todayISO()&&l.status!=="abgebrochen"&&l.status!=="nicht erschienen");
       const hasPast=(DB.lessons||[]).some(l=>l.sid===s.id&&l.date<todayISO());
-      const meta=[hasFuture?"Termine geplant":"",hasPast?"Vergangenheit":""].filter(Boolean).join(" · ")||"Keine Termine";
+      const meta=[hasFuture?"Termine geplant":"",hasPast?"Vergangenheit":""].filter(Boolean).join(", ")||"Keine Termine";
       return `<button class="cs-student" data-sid="${s.id}"><div><div class="cs-sname">${esc(s.name)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${meta}</div></div><span class="cs-form">${esc(s.form||"B")}</span></button>`;
     }).join("");
     document.querySelectorAll(".cs-student").forEach(b=>b.addEventListener("click",()=>showCalStudentDetail(b.dataset.sid)));
@@ -16592,18 +16592,18 @@ function showCalStudentDetail(sid){
   const futureEx=_tafel().filter(t=>(t.slots||[]).includes(sid)).sort((a,b)=>a.date.localeCompare(b.date));
   // Merge future: lessons + exam slots, sorted asc
   const futureItems=[
-    ...futureL.map(l=>({ date:l.date, html:`<button class="cs-item future" data-date="${esc(l.date)}"><div class="csi-date">${deWeekday(l.date)} · ${isoDE(l.date)}</div><div class="csi-info">${esc(l.von)} · ${esc(artLabel[l.art]||l.art)}</div></button>` })),
-    ...futureEx.map(t=>({ date:t.date, html:`<button class="cs-item future" data-date="${esc(t.date)}"><div class="csi-date">${deWeekday(t.date)} · ${isoDE(t.date)}</div><div class="csi-info exam-future"><span class="ic ic-gold" style="font-size:11px;">${ICN.trophy}</span> Prüfung · ${esc(t.von||"?")}</div></button>` }))
+    ...futureL.map(l=>({ date:l.date, html:`<button class="cs-item future" data-date="${esc(l.date)}"><div class="csi-date">${deWeekday(l.date)}, ${isoDE(l.date)}</div><div class="csi-info">${esc(l.von)}, ${esc(artLabel[l.art]||l.art)}</div></button>` })),
+    ...futureEx.map(t=>({ date:t.date, html:`<button class="cs-item future" data-date="${esc(t.date)}"><div class="csi-date">${deWeekday(t.date)}, ${isoDE(t.date)}</div><div class="csi-info exam-future"><span class="ic ic-gold" style="font-size:11px;">${ICN.trophy}</span> Prüfung, ${esc(t.von||"?")}</div></button>` }))
   ].sort((a,b)=>a.date.localeCompare(b.date));
   // Merge past: lessons + done exams, sorted desc
   const pastItems=[
-    ...pastL.map(l=>({ date:l.date, html:`<button class="cs-item past" data-date="${esc(l.date)}"><div class="csi-date">${deWeekday(l.date)} · ${isoDE(l.date)}</div><div class="csi-info">${esc(l.von)} · ${esc(artLabel[l.art]||l.art)}</div></button>` })),
-    ...pastEx.map(ex=>({ date:ex.date, html:`<button class="cs-item past" data-date="${esc(ex.date)}"><div class="csi-date">${deWeekday(ex.date)} · ${isoDE(ex.date)}</div><div class="csi-info ${ex.result==="pass"?"exam-pass":"exam-fail"}">${ex.result==="pass"?"✓ Bestanden":"✕ Nicht bestanden"}</div></button>` }))
+    ...pastL.map(l=>({ date:l.date, html:`<button class="cs-item past" data-date="${esc(l.date)}"><div class="csi-date">${deWeekday(l.date)}, ${isoDE(l.date)}</div><div class="csi-info">${esc(l.von)}, ${esc(artLabel[l.art]||l.art)}</div></button>` })),
+    ...pastEx.map(ex=>({ date:ex.date, html:`<button class="cs-item past" data-date="${esc(ex.date)}"><div class="csi-date">${deWeekday(ex.date)}, ${isoDE(ex.date)}</div><div class="csi-info ${ex.result==="pass"?"exam-pass":"exam-fail"}">${ex.result==="pass"?"✓ Bestanden":"✕ Nicht bestanden"}</div></button>` }))
   ].sort((a,b)=>b.date.localeCompare(a.date));
   const totalF=futureItems.length, totalP=pastItems.length;
   openSheet(`<div class="cs-stud-head"><button class="cs-back" id="csBack">← Zurück</button><div class="cs-stud-name">${esc(s.name)}</div></div>
-    ${totalF?`<div class="cs-section-h future">Geplant · ${totalF}</div>${futureItems.map(i=>i.html).join("")}`:`<div class="cs-empty">Keine geplanten Termine</div>`}
-    ${totalP?`<div class="cs-section-h past">Vergangene Termine · ${totalP}</div>${pastItems.map(i=>i.html).join("")}`:""}`);
+    ${totalF?`<div class="cs-section-h future">Geplant, ${totalF}</div>${futureItems.map(i=>i.html).join("")}`:`<div class="cs-empty">Keine geplanten Termine</div>`}
+    ${totalP?`<div class="cs-section-h past">Vergangene Termine, ${totalP}</div>${pastItems.map(i=>i.html).join("")}`:""}`);
   $("#csBack").addEventListener("click",()=>{ if(sheetZurueck(true)==="leer")openCalSearchSheet(); });
   document.querySelectorAll(".cs-item[data-date]").forEach(b=>b.addEventListener("click",()=>{
     _calDate=b.dataset.date; _calView="tag"; closeSheet(); routeKalender();
@@ -16685,19 +16685,19 @@ function examReadyCard(s){
   if(s.passed){
     return `<div class="ready-card active"><div class="ready-head">
       <div class="rc-ic" style="background:var(--gruen)">${ICN.trophy}</div>
-      <div class="rc-body"><div class="rc-name">Bestanden ✓</div><div class="rc-sub">am ${isoDE(s.passed)} · im Archiv</div></div>
+      <div class="rc-body"><div class="rc-name">Bestanden ✓</div><div class="rc-sub">am ${isoDE(s.passed)}, im Archiv</div></div>
       <button class="btn btn-ghost" id="reactBtn" style="padding:10px 16px;flex:0;">Reaktivieren</button>
     </div></div>`;
   }
   if(s.ready){
     const t=terminFor(s.id); const R=examReadiness(s);
     const hatTermin=_tafel().some(t=>(t.slots||[]).includes(s.id));
-  const badge=hatTermin?'':(R.ready?`<span class="chip" style="border-color:var(--gruen);color:var(--gruen)">✓ Bereit zur Einteilung</span>`:`<span class="chip" style="border-color:var(--orange-line);color:var(--orange)">⏳ In Vorbereitung · noch ${R.openCount} ${R.openCount===1?"Punkt":"Punkte"}</span>`);
+  const badge=hatTermin?'':(R.ready?`<span class="chip" style="border-color:var(--gruen);color:var(--gruen)">✓ Bereit zur Einteilung</span>`:`<span class="chip" style="border-color:var(--orange-line);color:var(--orange)">⏳ In Vorbereitung, noch ${R.openCount} ${R.openCount===1?"Punkt":"Punkte"}</span>`);
     return `<div class="ready-card active">
       <div class="ready-head">
         <div class="rc-ic">${ICN.trophy}</div>
         <div class="rc-body"><div class="rc-name">${t?"Prüfung geplant":"Auf der Warteliste"}</div>
-          <div class="rc-sub">${t?`am ${isoDE(t.date)}`:`seit ${fmtDateDE(s.ready)} · ${waitText(s.ready)}`}${s.theoryPassed?` · Theorie ${isoDE(s.theoryPassed)}`:""}${Number(s.attempts)?` · ${(Number(s.attempts)||0)+1}. Versuch`:""}</div></div>
+          <div class="rc-sub">${t?`am ${isoDE(t.date)}`:`seit ${fmtDateDE(s.ready)}, ${waitText(s.ready)}`}${s.theoryPassed?`, Theorie ${isoDE(s.theoryPassed)}`:""}${Number(s.attempts)?`, ${(Number(s.attempts)||0)+1}. Versuch`:""}</div></div>
       </div>
       <div style="margin-top:11px;">${badge}</div>
       <div class="btn-row" style="margin-top:13px;">
@@ -16741,7 +16741,7 @@ function openReactivateSheet(s,rerender){
   $("#reactSchalt").addEventListener("click",()=>{
     const prChips=DB.pruefer.map(nm=>`<button class="pr-chip" data-pr="${esc(nm)}">${esc(nm)}</button>`).join("");
     openSheet(`<div class="sheet-h">Schaltkompetenz B197</div>
-      <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${esc(s.name)} · Nachweis erfassen</p>
+      <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${esc(s.name)}, Nachweis erfassen</p>
       <div class="field"><label>Datum</label><input type="date" id="b197Date" value="${todayISO()}"></div>
       <div class="field"><label>Prüfer</label><div class="pr-wrap" id="b197Pr">${prChips}<button class="pr-chip add" id="b197PrAdd">+ Neuer Prüfer</button></div></div>
       <div class="btn-row"><button class="btn btn-ghost" id="b197Cancel" style="flex:0;padding:13px 16px;">Zurück</button><button class="btn btn-primary" id="b197Save">Eintragen</button></div>`);
@@ -16767,7 +16767,7 @@ function simCard(s){
     return `<div class="sim-card on"><div class="sim-body"><div class="sim-name">Simulator empfohlen</div><div class="sim-sub">am ${isoDE(d)}</div></div>
       <button class="sim-x" id="simOff" aria-label="Empfehlung entfernen">✕</button></div>`;
   }
-  return `<button class="sim-card" id="simOn"><div class="sim-body"><div class="sim-name">Simulator empfehlen</div><div class="sim-sub">Tippen trägt das heutige Datum ein · wird dem Büro gemeldet</div></div>
+  return `<button class="sim-card" id="simOn"><div class="sim-body"><div class="sim-name">Simulator empfehlen</div><div class="sim-sub">Tippen trägt das heutige Datum ein, wird dem Büro gemeldet</div></div>
     <span class="sim-plus">+</span></button>`;
 }
 function bindSim(s,rerender){
@@ -16786,7 +16786,7 @@ function akademieCard(s){
     return `<div class="sim-card on"><div class="sim-body"><div class="sim-name">Videoakademie empfohlen</div><div class="sim-sub">am ${isoDE(d)}</div></div>
       <button class="sim-x" id="akadOff" aria-label="Empfehlung entfernen">✕</button></div>`;
   }
-  return `<button class="sim-card" id="akadOn"><div class="sim-body"><div class="sim-name">Videoakademie empfehlen</div><div class="sim-sub">Tippen trägt das heutige Datum ein · wird dem Büro gemeldet</div></div>
+  return `<button class="sim-card" id="akadOn"><div class="sim-body"><div class="sim-name">Videoakademie empfehlen</div><div class="sim-sub">Tippen trägt das heutige Datum ein, wird dem Büro gemeldet</div></div>
     <span class="sim-plus">+</span></button>`;
 }
 function bindAkademie(s,rerender){
@@ -16855,8 +16855,8 @@ function prueferHintHTML(nm){
   const st=prueferStats(nm);
   const notizText=window.PW&&PW.aktiv()?PW.letzteNotiz(nm):pd.notiz; // K5: neueste gemeinsame Notiz
   const hasContent=(pd.tags&&pd.tags.length)||(pd.routen&&pd.routen.length)||notizText||st.total||prueferVerlauf(nm).length;
-  if(!hasContent)return `<div class="pr-brief"><div class="pr-brief-h">Briefing · ${esc(nm)}</div><p class="pr-brief-empty">Noch keine Infos zu diesem Prüfer. Nach der Prüfung kannst du in der Prüfer-Akte festhalten, worauf er achtet.</p></div>`;
-  let h=`<div class="pr-brief"><div class="pr-brief-h">Briefing · ${esc(nm)}${st.total?` <span class="pr-brief-q">${st.quote.pct==null?'':st.quote.pct+' % · '}${st.total}×</span>`:''}</div>`;
+  if(!hasContent)return `<div class="pr-brief"><div class="pr-brief-h">Briefing, ${esc(nm)}</div><p class="pr-brief-empty">Noch keine Infos zu diesem Prüfer. Nach der Prüfung kannst du in der Prüfer-Akte festhalten, worauf er achtet.</p></div>`;
+  let h=`<div class="pr-brief"><div class="pr-brief-h">Briefing, ${esc(nm)}${st.total?` <span class="pr-brief-q">${st.quote.pct==null?'':st.quote.pct+' %, '}${st.total}×</span>`:''}</div>`;
   if(pd.tags&&pd.tags.length)h+=`<div class="pf-tags" style="margin-bottom:10px;">${pd.tags.map(t=>`<span class="pf-tag mini">${esc(t)}</span>`).join("")}</div>`;
   if(pd.routen&&pd.routen.length)h+=`<div class="pr-brief-route">${ICN.map?'':''}<b>Übliche Strecke:</b> ${pd.routen[0].map(esc).join(' › ')}</div>`;
   if(notizText)h+=`<div class="pr-brief-note">${esc(notizText)}</div>`;
@@ -16872,7 +16872,7 @@ function renderResultStep(s){
     view.innerHTML=`<div class="view-inner view-read fade-up">
       <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Prüfungen</button></div>
       <div class="sec-h" style="margin:4px 0 4px;">Prüfungs<span class="o">tag</span></div>
-      <p style="color:var(--muted);font-size:14px;margin-bottom:20px;">${esc(s.name)}${t?` · ${isoDE(t.date)}`:""}</p>
+      <p style="color:var(--muted);font-size:14px;margin-bottom:20px;">${esc(s.name)}${t?`, ${isoDE(t.date)}`:""}</p>
 
       <div class="rf-step"><span class="rf-num">1</span><span class="rf-lbl">Welcher Prüfer war dabei?</span></div>
       <div class="pr-wrap" id="prWrap" style="margin-bottom:14px;">${prChips}<button class="pr-chip add" id="prAdd">+ Neuer Prüfer</button></div>
@@ -16899,7 +16899,7 @@ function renderResultStep(s){
   view.innerHTML=`<div class="view-inner view-read fade-up" data-entwurf>
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Zurück</button></div>
     <div class="sec-h kein-etikett" style="margin:4px 0 6px;">${pass?'<span class="o">Bestanden</span>':'Nicht <span class="o">bestanden</span>'}</div>
-    <p style="color:var(--muted);font-size:13.5px;margin-bottom:16px;">${esc(s.name)} · Prüfer: <b style="color:var(--txt)">${esc(_examPr)}</b></p>
+    <p style="color:var(--muted);font-size:13.5px;margin-bottom:16px;">${esc(s.name)}, Prüfer: <b style="color:var(--txt)">${esc(_examPr)}</b></p>
     <div class="field"><label>Datum</label><input type="date" id="exDate" value="${esc(defDate)}"></div>
     ${t?`<p class="muted-p" style="font-size:12px;margin:-6px 0 12px;">Übernommen vom Prüfungstermin am ${isoDE(t.date)}${t.date<todayISO()?" (vergangen)":""} — bei Bedarf ändern.</p>`:`<p class="muted-p" style="font-size:12px;margin:-6px 0 12px;">Kein Prüfungstermin gefunden — heutiges Datum eingesetzt. <b>Bitte prüfen.</b></p>`}
     ${pass?`<div class="field"><label>Notiz (optional)</label><div class="mic-wrap"><textarea id="exNote" rows="3" placeholder="${window.PW&&PW.aktiv()?"Worauf hat der Prüfer geachtet? Sehen alle Fahrlehrer der Fahrschule.":"Worauf hat der Prüfer geachtet?"}"></textarea>${micIcon()}</div></div>`
@@ -16998,7 +16998,7 @@ function renderExam(s){
     view.innerHTML=`<div class="view-inner view-read fade-up">
       <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} ${esc(s.name)}</button></div>
       <div class="sec-h" style="margin:4px 0 6px;">Prüfung</div>
-      <p style="color:var(--muted);font-size:13.5px;margin-bottom:18px;">${esc(s.name)}${t?` · Termin am ${isoDE(t.date)}`:""}</p>
+      <p style="color:var(--muted);font-size:13.5px;margin-bottom:18px;">${esc(s.name)}${t?`, Termin am ${isoDE(t.date)}`:""}</p>
       <button class="exam-pick plan" id="pickPlan" style="width:100%;margin-bottom:14px;"><span class="ep-ic ic-gold">${ICN.cal}</span><span>${t?"Termin ändern":"Prüfungstermin planen"}</span></button>
       <div class="muted-p" style="font-size:12px;letter-spacing:1px;text-transform:uppercase;margin:6px 2px 10px;color:var(--faint);">Nach der Prüfung</div>
       <div class="exam-choice">
@@ -17099,11 +17099,11 @@ function routePruefungen(){
       html+=`<div class="blk-h">Termine</div>`;
       ts.forEach(t=>{
         const belegt=(t.slots||[]).filter(Boolean).length;
-        html+=`<div class="termin-blk"><div class="tb-row"><div class="tb-date">${isoDE(t.date)}${t.von?` · ${esc(t.von)}`:""}</div><div class="tb-meta">${belegt}/${t.plaetze} belegt</div>
+        html+=`<div class="termin-blk"><div class="tb-row"><div class="tb-date">${isoDE(t.date)}${t.von?`, ${esc(t.von)}`:""}</div><div class="tb-meta">${belegt}/${t.plaetze} belegt</div>
           <button class="tb-edit" data-tedit="${t.id}" aria-label="Termin bearbeiten">✎</button>
           <button class="tb-del" data-del="${t.id}" aria-label="Termin löschen">✕</button></div>
           <div class="slots">${(t.slots||[]).map((sid,i)=>{ const st=sid?DB.students.find(x=>x.id===sid):null;
-            return `<div class="slot${st?'':' free'}" data-tid="${t.id}" data-slot="${i}">${st?`<span class="slot-name">${esc(st.name)}</span><button class="slot-result" data-result="${st.id}" aria-label="Ergebnis eintragen">Ergebnis ›</button><button class="slot-x" data-tid="${t.id}" data-slot="${i}" aria-label="frei">✕</button>`:`<span class="slot-free">+ Schüler einteilen</span>`}</div>`; }).join("")}</div></div>`;
+            return `<div class="slot${st?'':' free'}" data-tid="${t.id}" data-slot="${i}">${st?`<span class="slot-name">${esc(st.name)}</span><button class="slot-result" data-result="${st.id}" aria-label="Ergebnis eintragen">Ergebnis</button><button class="slot-x" data-tid="${t.id}" data-slot="${i}" aria-label="frei">✕</button>`:`<span class="slot-free">+ Schüler einteilen</span>`}</div>`; }).join("")}</div></div>`;
       });
     }
     const wlFree=wl.filter(s=>!terminFor(s.id)); // eingeteilte erscheinen oben im Termin-Block, nicht doppelt in der Warteliste
@@ -17115,7 +17115,7 @@ function routePruefungen(){
         html+=`<button class="wait-card" data-id="${s.id}">
           <div class="wait-days"><div class="wd-n">${n}</div><div class="wd-l">${n===1?'Tag':'Tage'}</div></div>
           <div class="wait-body"><div class="wait-name">${esc(s.name)}</div>
-            <div class="wait-since">wartet seit ${fmtDateDE(s.ready)} · ${esc(s.form||'B')}${Number(s.attempts)?` · ${(Number(s.attempts)||0)+1}. Versuch`:""}</div></div>
+            <div class="wait-since">wartet seit ${fmtDateDE(s.ready)}, ${esc(s.form||'B')}${Number(s.attempts)?`, ${(Number(s.attempts)||0)+1}. Versuch`:""}</div></div>
           <span class="ready-pct ${pr>=90?'ok':''}">${pr}%</span></button>`;
       });
     }
@@ -17125,7 +17125,7 @@ function routePruefungen(){
     else waitList.forEach(s=>{
       html+=`<div class="wait-card-wrap" data-wid="${s.id}" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><button class="wait-card" data-id="${s.id}" style="flex:1;margin-bottom:0;min-width:0;">
         <div class="wait-body"><div class="wait-name">${esc(s.name)}</div>
-          <div class="wait-since">pausiert seit ${fmtDateDE(s.theorieWait)} · ${esc(s.form||'B')}</div></div>
+          <div class="wait-since">pausiert seit ${fmtDateDE(s.theorieWait)}, ${esc(s.form||'B')}</div></div>
         <span class="na-arrow">${ICN.arrow}</span></button><button type="button" class="btn btn-primary btn-theorie-ok" data-theo-ok="${s.id}" aria-label="Theorie bestanden für ${esc(s.name)}" style="flex:0 0 auto;min-width:92px;min-height:44px;padding:8px 12px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.2;">Theorie bestanden</button></div>`;
     });
   } else if(_pruefTab==="theorie"){
@@ -17134,7 +17134,7 @@ function routePruefungen(){
     else theorieList.forEach(s=>{ const pr=stand(s);
       html+=`<button class="wait-card" data-id="${s.id}">
         <div class="wait-body"><div class="wait-name">${esc(s.name)}</div>
-          <div class="wait-since">Theorie ${s.theoryPassed?isoDE(s.theoryPassed):'bestanden'} · ${esc(s.form||'B')}</div></div>
+          <div class="wait-since">Theorie ${s.theoryPassed?isoDE(s.theoryPassed):'bestanden'}, ${esc(s.form||'B')}</div></div>
         <span class="ready-pct">${pr}%</span><span class="na-arrow">${ICN.arrow}</span></button>`;
     });
   } else if(_pruefTab==="praxis"){
@@ -17144,7 +17144,7 @@ function routePruefungen(){
       html+=`<button class="wait-card" data-id="${s.id}">
         <div class="wait-days"${t?' style="background:var(--orange-soft);border:1px solid var(--orange-line)"':''}><div class="wd-n">${t?isoDE(t.date).slice(0,5):'✓'}</div><div class="wd-l">${t?'Prüfung':'bereit'}</div></div>
         <div class="wait-body"><div class="wait-name">${esc(s.name)}</div>
-          <div class="wait-since">${t?`eingeteilt`:'bereit für Praxis'} · ${esc(s.form||'B')}</div></div>
+          <div class="wait-since">${t?`eingeteilt`:'bereit für Praxis'}, ${esc(s.form||'B')}</div></div>
         <span class="ready-pct ok">${pr}%</span></button>`;
     });
   }
@@ -17160,7 +17160,7 @@ function routePruefungen(){
     ensure(s); const alt=theorieStandMerken(s);
     theorieBestandenSetzen(s,true,true); save(); routePruefungen();
     const sid=s.id, nm=s.name;
-    toastUndo(`${nm}: Theorie bestanden${s.ready?" · prüfungsbereit":""}`,()=>{
+    toastUndo(`${nm}: Theorie bestanden${s.ready?", prüfungsbereit":""}`,()=>{
       // Schüler frisch holen (die Liste kann inzwischen neu geladen sein); nur neu zeichnen, wenn die Prüfungen noch offen sind
       const s2=DB.students.find(x=>x.id===sid); if(!s2)return;
       theorieStandZurueck(s2,alt); save(); const _top=_navStack[_navStack.length-1]; if(document.querySelector(".pt-tab")&&_top&&["routePruefungen","routePruefungenWoche","routePrueferListe"].includes(_top.name)&&typeof window[_top.name]==="function")window[_top.name](); /* die gerade offene Ansicht neu zeichnen (seit 10.12. hat auch Woche/Prüfer die Filterzeile) */
@@ -17194,8 +17194,8 @@ function routePruefungenWoche(){
       const list=byTag[d]; if(!list||!list.length)return;
       const mehrere=list.length>1;
       html+=`<div class="termin-blk"${mehrere?' style="border-color:var(--orange-line);"':''}>
-        <div class="tb-row"><div class="tb-date">${deWeekday(d)} · ${isoDE(d)}</div><div class="tb-meta"${mehrere?' style="color:var(--orange);font-weight:800;"':''}>${list.length} Prüfung${list.length===1?'':'en'}</div></div>
-        <div class="slots">${list.map(({s,von})=>`<div class="slot" data-id="${s.id}"><span class="slot-name">${esc(von)} · ${esc(s.name)}</span></div>`).join("")}</div>
+        <div class="tb-row"><div class="tb-date">${deWeekday(d)}, ${isoDE(d)}</div><div class="tb-meta"${mehrere?' style="color:var(--orange);font-weight:800;"':''}>${list.length} Prüfung${list.length===1?'':'en'}</div></div>
+        <div class="slots">${list.map(({s,von})=>`<div class="slot" data-id="${s.id}"><span class="slot-name">${esc(von)}, ${esc(s.name)}</span></div>`).join("")}</div>
       </div>`;
     });
   }
@@ -17326,8 +17326,8 @@ function fcPendingCardHTML(){
   if(!forg.length&&!abgabe.soll)return "";
   const eur=fcForgottenEuro();
   let h=`<div class="fc-card">`;
-  if(forg.length) h+=`<button class="fc-missing-link" id="fcMissingLink"><span>FC vergessen: <b>${forg.length}</b></span><span class="fc-missing-eur">${eurFmt(eur)} offen ›</span></button>`;
-  if(abgabe.soll) h+=`<button class="fc-missing-link" id="fcAbgabeLink"${forg.length?' style="margin-top:8px;"':''}><span>Fahrcheck-Abgabe ${isoDE(abgabe.von).slice(0,6)}–${isoDE(abgabe.bis).slice(0,6)}: <b>${abgabe.soll}</b></span><span class="fc-missing-eur">Quittungen ›</span></button>`;
+  if(forg.length) h+=`<button class="fc-missing-link" id="fcMissingLink"><span>FC vergessen: <b>${forg.length}</b></span><span class="fc-missing-eur">${eurFmt(eur)} offen</span></button>`;
+  if(abgabe.soll) h+=`<button class="fc-missing-link" id="fcAbgabeLink"${forg.length?' style="margin-top:8px;"':''}><span>Fahrcheck-Abgabe ${isoDE(abgabe.von).slice(0,6)}–${isoDE(abgabe.bis).slice(0,6)}: <b>${abgabe.soll}</b></span><span class="fc-missing-eur">Quittungen</span></button>`;
   h+=`</div>`; return h;
 }
 function bindFC(){
@@ -17346,9 +17346,9 @@ function _fcAbgabeJetzt(zeitraum){
 async function routeFCAbgabe(){
   ensureDB(); $("#tbTitle").textContent="Fahrcheck-Abgabe"; setFab(false); view.scrollTop=0;
   const jetzt=_fcAbgabeJetzt(), vorher=_fcAbgabeJetzt(KR.fcVorZeitraum(jetzt.von));
-  const block=(a,titel)=>`<div class="fc-grp"><div class="fc-grp-head"><div class="fc-nm">${titel} · ${isoDE(a.von)}–${isoDE(a.bis)}</div><div class="fc-grp-eur">${a.soll} FC</div></div>
+  const block=(a,titel)=>`<div class="fc-grp"><div class="fc-grp-head"><div class="fc-nm">${titel}, ${isoDE(a.von)}–${isoDE(a.bis)}</div><div class="fc-grp-eur">${a.soll} FC</div></div>
     ${a.posten.map(p=>{ const st=DB.students.find(x=>x.id===p.sid);
-      return `<div class="fc-miss-row"><div class="fc-info"><div class="fc-meta">${isoDE(p.datum)} · ${p.von||""} · ${esc(st?st.name:"—")} · <b>${p.n} FC</b>${p.fehlt?` <span style="color:var(--rot);">(${p.fehlt} fehlt)</span>`:""}${p.fc==="nachgereicht"?" · nachgereicht":""}</div></div></div>`; }).join("")||'<p class="muted-p" style="padding:8px 0;">Keine Fahrstunden in diesem Zeitraum.</p>'}</div>`;
+      return `<div class="fc-miss-row"><div class="fc-info"><div class="fc-meta">${isoDE(p.datum)}, ${p.von||""}, ${esc(st?st.name:"—")}, <b>${p.n} FC</b>${p.fehlt?` <span style="color:var(--rot);">(${p.fehlt} fehlt)</span>`:""}${p.fc==="nachgereicht"?", nachgereicht":""}</div></div></div>`; }).join("")||'<p class="muted-p" style="padding:8px 0;">Keine Fahrstunden in diesem Zeitraum.</p>'}</div>`;
   let h=`<div class="view-inner view-read fade-up">
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Heute</button></div>
     <div class="sec-h" style="margin:4px 0 4px;">Fahrcheck-<span class="o">Abgabe</span></div>
@@ -17362,7 +17362,7 @@ async function routeFCAbgabe(){
     const {data,error}=await getSupa().from("fc_abgaben").select("*").eq("fahrlehrer_id",_authUser.id).order("bestaetigt_am",{ascending:false}).limit(12);
     const ziel=$("#fcQuittungen"); if(!ziel)return;
     if(error)throw error;
-    ziel.innerHTML=(data||[]).length?`<div class="fc-grp"><div class="fc-grp-head"><div class="fc-nm">Quittungen vom Büro</div></div>${data.map(q=>`<div class="fc-miss-row"><div class="fc-info"><div class="fc-meta">${isoDE(q.zeitraum_von)}–${isoDE(q.zeitraum_bis)}: <b>${q.ist} von ${q.soll}</b> ${q.ist>=q.soll?"✓":`<span style="color:var(--rot);">(${q.soll-q.ist} fehlen)</span>`} · bestätigt ${new Date(q.bestaetigt_am).toLocaleDateString("de-DE")}</div></div></div>`).join("")}</div>`
+    ziel.innerHTML=(data||[]).length?`<div class="fc-grp"><div class="fc-grp-head"><div class="fc-nm">Quittungen vom Büro</div></div>${data.map(q=>`<div class="fc-miss-row"><div class="fc-info"><div class="fc-meta">${isoDE(q.zeitraum_von)}–${isoDE(q.zeitraum_bis)}: <b>${q.ist} von ${q.soll}</b> ${q.ist>=q.soll?"✓":`<span style="color:var(--rot);">(${q.soll-q.ist} fehlen)</span>`}, bestätigt ${new Date(q.bestaetigt_am).toLocaleDateString("de-DE")}</div></div></div>`).join("")}</div>`
       :`<p class="muted-p" style="margin-bottom:12px;">Noch keine Quittung vom Büro.</p>`;
   }catch(e){ const z=$("#fcQuittungen"); if(z)z.innerHTML=`<p class="muted-p">Quittungen gerade nicht abrufbar (Internet?).</p>`; }
 }
@@ -17373,7 +17373,7 @@ function _fcZahl(l){ try{ if(window.KR&&KR.fcGebucht)return KR.fcGebucht(l); }ca
 // Beschriftung eines Vermerks passend zur Zahl der Fahrchecks
 function _fcVermerkText(fc,n){
   // Unter 45 Minuten gibt es keinen Fahrcheck; ein alter Vermerk wird trotzdem genannt (er wirkt noch auf den Verdienst)
-  if(n<=0){ const alt={v1:"1 FC vergessen",v2:"FC vergessen",eins_ok:"als abgeschlossen",halb_bewusst:"bewusst",geschenkt:"geschenkt",nachgereicht:"nachgereicht"}[fc]; return "Kein Fahrcheck (unter 45 Min)"+(alt?" · Vermerk: "+alt:""); }
+  if(n<=0){ const alt={v1:"1 FC vergessen",v2:"FC vergessen",eins_ok:"als abgeschlossen",halb_bewusst:"bewusst",geschenkt:"geschenkt",nachgereicht:"nachgereicht"}[fc]; return "Kein Fahrcheck (unter 45 Min)"+(alt?", Vermerk: "+alt:""); }
   if(fc==="v1")return "1 FC vergessen";
   if(fc==="v2")return n===2?"2 FC vergessen":n===1?"1 FC vergessen (ohne Verdienst)":`Alle ${n} FC vergessen`;
   if(fc==="eins_ok")return n<=1?"Kein FC (abgeschlossen)":`${n-1} FC (abgeschlossen)`;
@@ -17422,28 +17422,28 @@ function openFCMenu(id){
   const tag=(v,lab,sub,cls)=>`<button class="es-act${cls?(' '+cls):''}${markiert===v?' on':''}" data-fcset="${v}">${lab}${sub?`<span style="display:block;font-size:12px;opacity:.7;font-weight:600;margin-top:2px;">${sub}</span>`:""}</button>`;
   let acts="";
   if(n>0){
-    acts+=tag("normal",`Normal · ${n} FC erhalten`,neu?"voller Lohn, sobald das Büro sie hat":"voller Verdienst","primary");
+    acts+=tag("normal",`Normal, ${n} FC erhalten`,neu?"voller Lohn, sobald das Büro sie hat":"voller Verdienst","primary");
     if(n>=2){
-      acts+=tag("halb_bewusst",`Nur ${n-1} FC · bewusst`,"halber Verdienst · kein Fehler, war geplant so");
+      acts+=tag("halb_bewusst",`Nur ${n-1} FC, bewusst`,"halber Verdienst, kein Fehler, war geplant so");
       acts+=tag("v1","1 FC vergessen",txV1);
       acts+=tag("eins_ok",`${n-1} FC – als abgeschlossen`,"voller Verdienst (Einigung)","good");
     } else {
       acts+=tag("v1","1 FC vergessen",txV1);
       acts+=tag("eins_ok","Kein FC – als abgeschlossen","voller Verdienst (Einigung)","good");
       // Vermerke aus der Zeit vor der 45-Minuten-Regel bleiben wählbar und markiert (sonst widerspricht das Menü dem Termin)
-      if(cur==="v2")acts+=tag("v2","1 FC vergessen (ohne Verdienst)",txV2+" · Vermerk aus früherer Zeit");
-      if(cur==="halb_bewusst")acts+=tag("halb_bewusst","Kein FC · bewusst","halber Verdienst · Vermerk aus früherer Zeit");
+      if(cur==="v2")acts+=tag("v2","1 FC vergessen (ohne Verdienst)",txV2+", Vermerk aus früherer Zeit");
+      if(cur==="halb_bewusst")acts+=tag("halb_bewusst","Kein FC, bewusst","halber Verdienst, Vermerk aus früherer Zeit");
     }
     if(n>=2)acts+=tag("v2",_fcVermerkText("v2",n),txV2);
     acts+=tag("geschenkt","Stunde geschenkt","0 €");
     if(cur==="v1"||cur==="v2"||cur==="halb_bewusst"||(lohnFehlt&&cur!=="nachgereicht")){ acts+=tag("nachgereicht","FC nachgereicht",neu?"voller Lohn, sobald das Büro ihn hat (Monat des Nachreichens)":"Verdienst kommt zurück (akt. Monat)","good"); }
   } else if(cur){
     // Unter 45 Minuten mit altem Vermerk: zurücksetzen muss gehen (der Vermerk wirkt sonst still auf den Verdienst)
-    acts+=tag("normal","Vermerk entfernen","voller Verdienst · für diese Stunde gibt es keinen Fahrcheck","primary");
+    acts+=tag("normal","Vermerk entfernen","voller Verdienst, für diese Stunde gibt es keinen Fahrcheck","primary");
   }
   acts+=`<button class="es-act danger" data-fcdel="${id}">Hat nicht stattgefunden</button>`;
-  openSheet(`<div class="sheet-h">Fahrcheck · ${esc(st?st.name:"")}</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${isoDE(l.date)} · ${esc(l.von)} · ${(CAL_ARTEN[l.art]||CAL_ARTEN.fahrstunde).lab}</p>
+  openSheet(`<div class="sheet-h">Fahrcheck, ${esc(st?st.name:"")}</div>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${isoDE(l.date)}, ${esc(l.von)}, ${(CAL_ARTEN[l.art]||CAL_ARTEN.fahrstunde).lab}</p>
     <p class="muted-p" style="font-size:12.5px;margin:-6px 0 14px;color:var(--faint);">${n>0?`Diese Stunde hat ${n} Fahrcheck${n===1?"":"s"} (je volle 45 Minuten). Standard ist „${n} FC erhalten“ – hier nur Ausnahmen vermerken.`:"Diese Stunde ist kürzer als 45 Minuten: Dafür gibt es keinen Fahrcheck."}</p>
     ${lohnZeile?`<p class="muted-p" style="font-size:12.5px;margin:-6px 0 14px;font-weight:700;">${lohnZeile}</p>`:""}
     <div class="es-actions">${acts}</div>`);
@@ -17468,9 +17468,9 @@ function routeFCMissing(){
     <div class="fc-miss-sum">Aktuell entgehen dir <b>${eurFmt(eur)}</b> durch ${forg.length} vergessene${forg.length===1?'n':''} Fahrcheck${forg.length===1?'':'s'}.</div>`;
   if(!groups.length)h+=`<p class="muted-p" style="text-align:center;padding:20px;">Niemand hat aktuell FC vergessen 🎉</p>`;
   else groups.forEach(g=>{ const st=DB.students.find(s=>s.id===g.sid); const cnt=g.lessons.length; const euro=Math.round(g.ue*DB.verdienst.proUE);
-    h+=`<div class="fc-grp"><div class="fc-grp-head"><div class="fc-nm">${esc(st?st.name:"—")}</div><div class="fc-grp-eur">−${eurFmt(euro)} · ${cnt}×</div></div>`;
+    h+=`<div class="fc-grp"><div class="fc-grp-head"><div class="fc-nm">${esc(st?st.name:"—")}</div><div class="fc-grp-eur">−${eurFmt(euro)}, ${cnt}×</div></div>`;
     g.lessons.forEach(l=>{ h+=`<div class="fc-miss-row">
-        <div class="fc-info"><div class="fc-meta">${isoDE(l.date)} · ${esc(l.von)} · ${(()=>{ const n=_fcZahl(l), f=l.fc==="v1"?1:n; if(!n)return "unter 45 Min · alter Vermerk"; if(l.fc!=="v1"&&l.fc!=="v2")return "Fahrcheck fehlt"; return f===1?"1 FC fehlt":f+" FC fehlen"; })()}</div></div>
+        <div class="fc-info"><div class="fc-meta">${isoDE(l.date)}, ${esc(l.von)}, ${(()=>{ const n=_fcZahl(l), f=l.fc==="v1"?1:n; if(!n)return "unter 45 Min, alter Vermerk"; if(l.fc!=="v1"&&l.fc!=="v2")return "Fahrcheck fehlt"; return f===1?"1 FC fehlt":f+" FC fehlen"; })()}</div></div>
         <button class="fc-yes" data-fcnach="${l.id}">Nachgereicht</button>
         <button class="fc-more" data-fcmore2="${l.id}" aria-label="Optionen">⋯</button>
       </div>`; });
@@ -17506,11 +17506,11 @@ function nextStudentCardHTML(){
   }).join("");
   return `<div class="next-stud" data-nsopen="${e.sid}">
     <div class="ns-top">
-      <div class="ns-label">Nächster Schüler${isToday?' · heute':''}</div>
+      <div class="ns-label">Nächster Schüler${isToday?', heute':''}</div>
       <div class="ns-time">${esc(e.von)}<span>–${esc(e.bis)}</span></div>
     </div>
     <div class="ns-name">${esc(e.name)}</div>
-    <div class="ns-meta">${dlabel} · ${artLab}${fzName?` · 🚗 ${fzName}`:''}</div>
+    <div class="ns-meta">${dlabel}, ${artLab}${fzName?`, 🚗 ${fzName}`:''}</div>
     <div id="nsWetterHinweis"></div>
     <div class="ns-actions">
       <button class="ns-act" data-nsact="other" data-lid="${e.id}" data-kind="${e.kind}">Anderer Schüler</button>
@@ -17530,7 +17530,7 @@ async function _fillNsWetterHinweis(){
     let text=null;
     if(e.date===todayISO()){
       const heute=await fetchWeather();
-      if(heute)text=`${weatherEmoji(heute.icon)} ${heute.temp}°C · ${esc(heute.desc||"")}`;
+      if(heute)text=`${weatherEmoji(heute.icon)} ${heute.temp}°C, ${esc(heute.desc||"")}`;
     } else {
       const tage=await fetchWeatherForecast();
       const treffer=(tage||[]).find(t=>t.date===e.date);
@@ -17550,7 +17550,7 @@ function bindNextStudent(){
 function nsQuickAction(act,lid,kind,retFn){
   retFn=retFn||routeDashboard;
   // Nur Lessons (Fahrstunden) sind direkt bearbeitbar; Prüfungen verweisen auf Prüfungstag-Flow
-  if(kind==="pruefung"){ toast("Prüfungen trägst du über „Ergebnis ›“ ein"); routePruefungen(); return; }
+  if(kind==="pruefung"){ toast("Prüfungen trägst du über „Ergebnis“ ein"); routePruefungen(); return; }
   const l=(DB.lessons||[]).find(x=>x.id===lid); if(!l){ retFn(); return; }
   if(act==="other"){
     // Mit anderem Schüler gefahren: Schüler tauschen
@@ -17671,7 +17671,7 @@ function openCapacitySheet(){
   const naechsteFreieDatum=luecken.length?deWeekday(luecken[0].date)+" "+isoDE(luecken[0].date):null;
   const lueckenHtml=luecken.length
     ? luecken.map(l=>`<button class="es-act cap-gap" data-freeslot="${esc(l.date)}|${esc(l.von)}|${esc(l.bis)}|${esc(l.art)}" style="display:flex;justify-content:space-between;align-items:center;text-align:left;">
-        <span>${deWeekday(l.date)} · ${isoDE(l.date)} · ${esc(l.von)}</span><span style="color:var(--gruen-bright,#4a8b45);font-weight:700;">Vergeben ›</span>
+        <span>${deWeekday(l.date)}, ${isoDE(l.date)}, ${esc(l.von)}</span><span style="color:var(--gruen-bright,#4a8b45);font-weight:700;">Vergeben</span>
       </button>`).join("")
     : `<p class="muted-p" style="font-size:12.5px;">Keine freien Lücken in den nächsten 7 Tagen — gut ausgelastet.</p>`;
   openSheet(`<div class="sheet-h">Auslastung</div>
@@ -18019,7 +18019,7 @@ function _dashTilesHTML(act,ready,q,wocheEuro,naechsteTheorie){
   const tileHTML={
     fahrschueler:`<button class="d-tile" ${edit?'':'data-go="home"'}><div class="badge">${ICN.users}</div><div class="dt-n" data-count="${act}">0</div><div class="dt-l">Meine Fahrschüler</div></button>`,
     pruefungsreif:`<button class="d-tile" ${edit?'':'data-go="pruef"'}><div class="badge">${ICN.trophy}</div><div class="dt-n" data-count="${ready}">0</div><div class="dt-l">Prüfungsreif</div></button>`,
-    quote:`<button class="d-tile" ${edit?'':'data-go="stats"'}><div class="badge">${ICN.bolt}</div>${q.pct==null?'<div class="dt-n">–</div>':`<div class="dt-n" data-count="${q.pct}" data-suffix="%">0</div>`}<div class="dt-l">Quote · Monat</div></button>`,
+    quote:`<button class="d-tile" ${edit?'':'data-go="stats"'}><div class="badge">${ICN.bolt}</div>${q.pct==null?'<div class="dt-n">–</div>':`<div class="dt-n" data-count="${q.pct}" data-suffix="%">0</div>`}<div class="dt-l">Quote, Monat</div></button>`,
     wocheverdienst:(()=>{
       const sichtbarWert=_verdienstPinCheck();
       return `<button class="d-tile" ${edit?'':'data-go="verdienstwoche"'}><div class="badge" ${edit?'':'onclick="event.stopPropagation();unlockVerdienst();"'} style="cursor:pointer;" title="${sichtbarWert?'Gesperrt: PIN in Verdienst-Statistik':'Entsperren'}">${sichtbarWert?'👁️':'🙈'}</div>${sichtbarWert?`<div class="dt-n" data-count="${wocheEuro}">0</div>`:`<div class="dt-n" style="font-size:16px;letter-spacing:2px;">••••</div>`}<div class="dt-l">Diese Woche verdient</div></button>`;
@@ -18072,7 +18072,7 @@ function _h2Hinweise(){
     const notizen=(typeof _bueroNotizen!=="undefined"&&_bueroNotizen[s.id])||[];
     if(notizen.some(n=>n.art==="stopp")) out.push({sid:s.id,name:s.name,text:"Stopp vom Büro",farbe:"rot"});
     const f=typeof _schuelerFristen!=="undefined"?_schuelerFristen[s.id]:null;
-    if(_zahlungGesperrt(s.id)) out.push({sid:s.id,name:s.name,text:"Zahlung ausstehend"+(f&&!f.zahlung_gesperrt_seit?" · Reaktivierung":""),farbe:"rot"}); // K8
+    if(_zahlungGesperrt(s.id)) out.push({sid:s.id,name:s.name,text:"Zahlung ausstehend"+(f&&!f.zahlung_gesperrt_seit?", Reaktivierung":""),farbe:"rot"}); // K8
     if(f&&window.KR){
       const r=KR.reaktInfo(f), t=KR.theorieInfo(f), a=KR.antragInfo?KR.antragInfo(f):null;
       if(t&&t.stufe==="abgelaufen") out.push({sid:s.id,name:s.name,text:"Theorie abgelaufen",farbe:"rot"});
@@ -18115,7 +18115,7 @@ function _h2JetztHTML(e){
     <button class="h2-knopf-hell" id="h2NeuTermin">Termin vergeben</button></section>`;
   const heute=todayISO(), jetzt=_h2JetztMin();
   const s=DB.students.find(x=>x.id===e.sid);
-  const label=e.date!==heute?`Nächste Fahrstunde · ${deWeekday(e.date)} ${isoDE(e.date).slice(0,6)}`:(hm2min(e.von)<=jetzt?"Jetzt dran":"Als Nächstes");
+  const label=e.date!==heute?`Nächste Fahrstunde, ${deWeekday(e.date)} ${isoDE(e.date).slice(0,6)}`:(hm2min(e.von)<=jetzt?"Jetzt dran":"Als Nächstes");
   const live=label==="Jetzt dran";
   // Fahrstunden-Modus nur für heutige Fahrstunden mit Schüler (nicht für Prüfungen oder andere Tage)
   const startbar=e.date===heute&&e.kind==="lesson"&&["fahrstunde","sonder","nacht","schalt"].indexOf(e.art)>=0;
@@ -18127,7 +18127,7 @@ function _h2JetztHTML(e){
        <a class="h2-knopf h2-binda" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent("Bin da! Ich warte am Treffpunkt.")}" target="_blank" rel="noopener">„Bin da“</a>`
     : `<button class="h2-knopf h2-nummer-fehlt" data-h2akte="${esc(e.sid)}" style="grid-column:1/-1;">📵 Nummer fehlt – in der Akte eintragen</button>`;
   return `<section class="h2-jetzt">
-    <div class="h2-jetzt-kopf"><div class="h2-jetzt-label">${live?'<span class="h2-live"></span>':''}${esc(label)} · ${esc(e.von)}–${esc(e.bis)}</div><span class="h2-jetzt-ue">${fmtUE(ue)} UE</span></div>
+    <div class="h2-jetzt-kopf"><div class="h2-jetzt-label">${live?'<span class="h2-live"></span>':''}${esc(label)}, ${esc(e.von)}–${esc(e.bis)}</div><span class="h2-jetzt-ue">${fmtUE(ue)} UE</span></div>
     <div class="h2-jetzt-mitte"${s?` data-h2akte="${esc(e.sid)}" role="button" tabindex="0" aria-label="Schülerakte öffnen"`:''}>
       <div class="h2-avatar">${esc(_h2Initialen(e.name))}</div>
       <div class="h2-jetzt-text"><div class="h2-jetzt-name">${esc(e.name)}</div>${s?`<div class="h2-jetzt-fokus">Fokus: ${esc(autoNext(s).text)}</div>`:''}${e.fahrzeug?`<div class="h2-jetzt-fz">🚗 ${esc(e.fahrzeug)}</div>`:''}</div>
@@ -18135,8 +18135,8 @@ function _h2JetztHTML(e){
     </div>
     ${s&&typeof fristenHinweisHTML==="function"?fristenHinweisHTML(e.sid):""}
     <div class="h2-kontakt">${kontakt}</div>
-    ${s&&startbar?`<button class="h2-haupt h2-akte h2-start" data-h2start="${esc(e.id)}">${_fmLaeuft(e.id)?"Fahrstunde fortsetzen":"Fahrstunde starten"} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`:''}
-    ${s&&!startbar?`<button class="h2-haupt h2-akte" data-h2akte="${esc(e.sid)}">Schülerakte öffnen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`:''}
+    ${s&&startbar?`<button class="h2-haupt h2-akte h2-start" data-h2start="${esc(e.id)}">${_fmLaeuft(e.id)?"Fahrstunde fortsetzen":"Fahrstunde starten"}</button>`:''}
+    ${s&&!startbar?`<button class="h2-haupt h2-akte" data-h2akte="${esc(e.sid)}">Schülerakte öffnen</button>`:''}
     <div class="h2-schnell">
       <button class="h2-mini" data-nsact="other" data-lid="${esc(e.id)}" data-kind="${esc(e.kind)}">Anderer Schüler</button>
       <button class="h2-mini" data-nsact="noshow" data-lid="${esc(e.id)}" data-kind="${esc(e.kind)}">Nicht erschienen</button>
@@ -18155,7 +18155,7 @@ function _h2DanachHTML(e){
   const frei=alleFrei.slice(0,2).map(x=>({t:hm2min(x.von),frei:x}));
   const zeilen=evs.concat(frei).sort((a,b)=>a.t-b.t);
   const ueHeute=ueRange(heute,heute).total;
-  const info=`${fmtUE(ueHeute)} UE heute${alleFrei.length?` · ${alleFrei.length} ${alleFrei.length===1?"Lücke":"Lücken"}`:""}`;
+  const info=`${fmtUE(ueHeute)} UE heute${alleFrei.length?`, ${alleFrei.length} ${alleFrei.length===1?"Lücke":"Lücken"}`:""}`;
   const liste=zeilen.length?zeilen.map(z=>{
     if(z.frei) return `<div class="h2-zeile h2-frei"><span class="h2-zeit">${esc(z.frei.von)}</span><span class="h2-balken"></span><span class="h2-wer">frei</span>
       <button class="h2-vergeben" data-freeslot="${esc(z.frei.date||heute)}|${esc(z.frei.von)}|${esc(z.frei.bis)}|${esc(z.frei.art||"fahrstunde")}">+ vergeben</button></div>`;
@@ -18249,7 +18249,7 @@ function routeDashboard(){
     ${_h2BueroHTML()}
     ${_h2FortsetzenHTML(e)}
     ${_h2JetztHTML(e)}
-    ${hinweise.length?`<section class="h2-achtung"><div class="h2-ueber">Achtung · ${hinweise.length}</div><div class="h2-chips">${hinweise.map(h=>`<button class="h2-chip ${h.farbe}" ${h.backup?'data-h2backup="1"':h.pruef?'data-h2pruef="1"':`data-h2akte="${esc(h.sid)}"`}><b>${esc(h.name)}</b><span>${esc(h.text)}</span></button>`).join("")}</div></section>`:''}
+    ${hinweise.length?`<section class="h2-achtung"><div class="h2-ueber">Achtung, ${hinweise.length}</div><div class="h2-chips">${hinweise.map(h=>`<button class="h2-chip ${h.farbe}" ${h.backup?'data-h2backup="1"':h.pruef?'data-h2pruef="1"':`data-h2akte="${esc(h.sid)}"`}><b>${esc(h.name)}</b><span>${esc(h.text)}</span></button>`).join("")}</div></section>`:''}
     ${_h2DanachHTML(e)}
     ${_h2KachelnHTML()}
     ${sichtbar('dash_fcpending')?fcPendingCardHTML():''}
@@ -18360,7 +18360,7 @@ function routeFahrstunde(lid){
   const themen=_fmThemen(s,o), amp=(s.plan&&s.plan.ampeln)||{};
   // Überschrift: die ersten zwei nicht-grünen Themen in der Reihenfolge der Bewertungsliste
   const nichtGruen=themen.filter(it=>amp[it.id]!=="gruen").concat(_fmAlleItems(s).filter(it=>amp[it.id]!=="gruen"&&!themen.includes(it)));
-  const titel=nichtGruen.slice(0,2).map(it=>it.t).join(" · ")||"Alles grün – Generalprobe";
+  const titel=nichtGruen.slice(0,2).map(it=>it.t).join(", ")||"Alles grün – Generalprobe";
   const letzte=_fmLetzteNotiz(l);
   const gruen=themen.filter(it=>_fmWert(s,o,it.id)==="gruen").length;
   const dauer=Math.max(0,hm2min(l.bis)-hm2min(l.von));
@@ -18371,7 +18371,7 @@ function routeFahrstunde(lid){
     </header>
     ${typeof fristenHinweisHTML==="function"?fristenHinweisHTML(s.id):""}
     <section class="fm-ueben"><div class="fm-ueber">Heute üben</div><div class="fm-ueben-t">${esc(titel)}</div>${letzte?`<div class="fm-letzte">Letztes Mal: ${esc(letzte)}</div>`:''}</section>
-    <div class="fm-zeile"><span class="fm-ueber">Bewerten · antippen</span><span class="fm-gruen">${gruen} von ${themen.length} grün</span></div>
+    <div class="fm-zeile"><span class="fm-ueber">Bewerten, antippen</span><span class="fm-gruen">${gruen} von ${themen.length} grün</span></div>
     <section class="fm-themen">${themen.map(it=>{ const w=_fmWert(s,o,it.id), st=FM_STUFEN.find(x=>x.v===w)||FM_STUFEN[0];
       return `<button class="fm-thema" data-item="${esc(it.id)}" data-wert="${w||"offen"}" aria-label="${esc(it.t)}: ${st.lab} – antippen zum Ändern"><span class="fm-punkt"></span><span class="fm-thema-t">${esc(it.t)}</span><span class="fm-chip">${st.lab}</span></button>`; }).join("")}
       <button class="fm-mehr" id="fmMehr">Anderes Thema …</button></section>
@@ -18475,15 +18475,15 @@ function routeStundeFertig(lid){
   const nachsteS=nachste&&DB.students.find(x=>x.id===nachste.sid);
   view.innerHTML=`<div class="view-inner fertig2 heute2">
     <header class="sf-kopf"><div class="sf-haken">✓</div><h1 class="h2-titel sf-titel">Stunde mit ${esc(vn)} fertig</h1>
-      <div class="sf-info">${esc(l.von)}–${esc(l.bis)} · ${fmtUE(ueOf(l.art,l.von,l.bis,l.tatsaechlicheDauer))} UE · Stand jetzt <b class="${plus?"hoch":""}">${pct} %</b>${plus}</div></header>
+      <div class="sf-info">${esc(l.von)}–${esc(l.bis)}, ${fmtUE(ueOf(l.art,l.von,l.bis,l.tatsaechlicheDauer))} UE, Stand jetzt <b class="${plus?"hoch":""}">${pct} %</b>${plus}</div></header>
     <section class="sf-karte"><div class="h2-ueber">Heute bewertet</div>
-      ${chips.length?`<div class="sf-chips">${chips.map(c=>`<span class="sf-chip ${c.k}">${esc(c.it.t)} · ${c.lab}</span>`).join("")}</div>`:`<p class="h2-nichts">Heute wurde nichts bewertet.</p>`}</section>
+      ${chips.length?`<div class="sf-chips">${chips.map(c=>`<span class="sf-chip ${c.k}">${esc(c.it.t)}, ${c.lab}</span>`).join("")}</div>`:`<p class="h2-nichts">Heute wurde nichts bewertet.</p>`}</section>
     <button class="sf-knopf sf-unterschrift" id="sfSig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-1 4-6 6-6s1 5 3 5 3-4 4-4 2 3 5 3M3 21h18"/></svg><span class="sf-knopf-t">Unterschrift</span><span class="sf-status ${l.signed?"gruen":"gelb"}">${l.signed?"✓ vorhanden":l.signaturUngueltig&&!l.signaturUngueltig.erledigt?"neu nötig":"noch offen"}</span></button>
     <button class="sf-knopf sf-protokoll${_sfGesendet[lid]?" gesendet":""}" id="sfProt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></svg><span class="sf-knopf-t">${_sfGesendet[lid]?"Protokoll gesendet ✓":`Protokoll per WhatsApp an ${esc(vn)}`}</span></button>
     <section class="sf-karte"><div class="sf-karte-t">Nächster Termin für ${esc(vn)}</div><div class="sf-unter">Freie Lücken ab morgen</div>
       ${naechsterTermin?`<div class="sf-naechster">Nächster Termin: ${isoDE(naechsterTermin.date).slice(0,6)} ${esc(naechsterTermin.von)}</div>`:''}
-      ${luecken.length?`<div class="sf-slots">${luecken.map(x=>`<button class="sf-slot" data-freeslot="${esc(x.date)}|${esc(x.von)}|${esc(x.bis)}|${esc(x.art||"fahrstunde")}"><span>${deWeekday(x.date)} ${parseISO(x.date).getDate()}.</span><b>${esc(x.von)}</b></button>`).join("")}</div>`:`<p class="h2-nichts">Keine freie Lücke in den nächsten 14 Tagen.</p>`}<button class="sf-weitere" id="sfWeitere">Andere Zeit im Kalender ›</button></section>
-    <button class="sf-heute" id="sfHeute"><span>Zurück zu Heute</span>${nachste?`<span class="sf-heute-n">· nächster: ${esc(nachsteS?nachsteS.name:"")} ${esc(nachste.von)}</span>`:""}</button>
+      ${luecken.length?`<div class="sf-slots">${luecken.map(x=>`<button class="sf-slot" data-freeslot="${esc(x.date)}|${esc(x.von)}|${esc(x.bis)}|${esc(x.art||"fahrstunde")}"><span>${deWeekday(x.date)} ${parseISO(x.date).getDate()}.</span><b>${esc(x.von)}</b></button>`).join("")}</div>`:`<p class="h2-nichts">Keine freie Lücke in den nächsten 14 Tagen.</p>`}<button class="sf-weitere" id="sfWeitere">Andere Zeit im Kalender</button></section>
+    <button class="sf-heute" id="sfHeute"><span>Zurück zu Heute</span>${nachste?`<span class="sf-heute-n">nächster: ${esc(nachsteS?nachsteS.name:"")} ${esc(nachste.von)}</span>`:""}</button>
   </div>`;
   $("#sfSig").addEventListener("click",()=>{
     openSignatureSheet(lid);
@@ -18523,7 +18523,7 @@ function nextExamDashCard(){
   const mehrfach=eintraege.length>1;
   let html=`<div class="nex-card" data-go="pruef">
     <div class="nex-top">
-      <div><div class="nex-label">Nächste Prüfung${mehrfach?` · ${eintraege.length} Schüler`:""}</div><div class="nex-date">${isoDE(naechstesDatum)}${eintraege.length===1&&eintraege[0].von?` · ${esc(eintraege[0].von)}`:""}</div></div>
+      <div><div class="nex-label">Nächste Prüfung${mehrfach?`, ${eintraege.length} Schüler`:""}</div><div class="nex-date">${isoDE(naechstesDatum)}${eintraege.length===1&&eintraege[0].von?`, ${esc(eintraege[0].von)}`:""}</div></div>
       <div class="nex-days"><span class="nex-dn">${daysLeft}</span><span class="nex-dl">${daysLeft===1?"Tag":"Tage"}</span></div>
     </div>
     ${mehrfach?`<div class="lage-warn" style="margin:2px 0 8px;">${ICN.bolt||"⚠"}<span>${eintraege.length} Prüfungen am selben Tag – Fahrten/Zeiten früh genug einplanen.</span></div>`:""}`;
@@ -18532,8 +18532,8 @@ function nextExamDashCard(){
     const geplant=(DB.lessons||[]).filter(l=>l.sid===s.id&&l.date>today&&l.date<naechstesDatum&&l.status!=="abgebrochen"&&l.status!=="nicht erschienen"&&["fahrstunde","sonder","nacht"].indexOf(l.art)>=0).sort((a,b)=>a.date.localeCompare(b.date));
     const gDates=geplant.map(l=>`${deWeekday(l.date)} ${isoDE(l.date).slice(0,5)}`);
     html+=`<div class="nex-student">
-      <div class="nex-name">${mehrfach&&von?`${esc(von)} · `:""}${esc(s.name)}</div>
-      ${geplant.length?`<div class="nex-lessons"><b>${geplant.length}</b> Fahrstunde${geplant.length===1?"":"n"} geplant: ${gDates.slice(0,4).join(" · ")}${gDates.length>4?` +${gDates.length-4}`:""}</div>`:`<div class="nex-lessons warn">Noch keine Fahrstunden geplant!</div>`}
+      <div class="nex-name">${mehrfach&&von?`${esc(von)}, `:""}${esc(s.name)}</div>
+      ${geplant.length?`<div class="nex-lessons"><b>${geplant.length}</b> Fahrstunde${geplant.length===1?"":"n"} geplant: ${gDates.slice(0,4).join(", ")}${gDates.length>4?` +${gDates.length-4}`:""}</div>`:`<div class="nex-lessons warn">Noch keine Fahrstunden geplant!</div>`}
     </div>`;
   });
   html+=`</div>`;
@@ -18698,14 +18698,14 @@ function _verdienstModulHTMLContent(){
   }else if(bonusMitPlan){
     bisHtml=`<div class="th-goal"><div class="thg-lab">✓ Mit geplanten Terminen → Bonus</div><div class="thg-val">${_bonusUE} UE</div></div>`;
   }else{
-    bisHtml=`<div class="th-goal"><div class="thg-lab">Für den Bonus noch legen</div><div class="thg-val">${fmtUE(restUE)} UE · ~${Math.ceil(restUE/2)} Fahrstd.</div></div>`;
+    bisHtml=`<div class="th-goal"><div class="thg-lab">Für den Bonus noch legen</div><div class="thg-val">${fmtUE(restUE)} UE, ~${Math.ceil(restUE/2)} Fahrstd.</div></div>`;
   }
   const mk=monatsKennzahlen(moStart,moEnd);
   const fcAusnahmenGesamt=mk.fcV1+mk.fcV2+mk.fcGeschenkt+mk.fcBewusst;
   return `<div class="vd-card">
     <div class="vd-head">
       <button class="vd-nav" onclick="vdShiftMonth(-1)" aria-label="Vormonat">${ICN.back}</button>
-      <div class="vd-title">Verdienst · ${deMonth(_shifted.getMonth())}${isCurMonth?"":` ${_shifted.getFullYear()}`}</div>
+      <div class="vd-title">Verdienst, ${deMonth(_shifted.getMonth())}${isCurMonth?"":` ${_shifted.getFullYear()}`}</div>
       <button class="vd-nav" onclick="vdShiftMonth(1)" aria-label="Nächster Monat" ${isCurMonth?'disabled style="opacity:.25;pointer-events:none;"':''}>${ICN.arrow}</button>
       <button class="vd-gear" id="vdGear" aria-label="Einstellungen">${ICN.gear||"⚙"}</button>
     </div>
@@ -18722,11 +18722,11 @@ function _verdienstModulHTMLContent(){
     </div>
     <div class="thermo-info">
       <div class="thi-card"><div class="thi-k">✅ Verdient</div><div class="thi-v">${_eurMasked(verdientEuro)}</div><div class="thi-s">${Math.round(verdientUE)} UE ${_lohnRegelAktiv()&&moEnd>=((window.KR&&KR.LOHN_FC_AB)||"9999")?"mit Fahrcheck bestätigt":"abgerechnet"}</div></div>
-      <div class="thi-card future"><div class="thi-k"><span class="ic ic-gold" style="font-size:12px;">${ICN.cal}</span> Voraussichtlich</div><div class="thi-v">${_eurMasked(gesamtEuro)}</div><div class="thi-s">${fmtUE(prognoseUE)} UE gesamt · ${Math.round(Math.max(0,prognoseUE-verdientUE))} noch offen</div></div>
+      <div class="thi-card future"><div class="thi-k"><span class="ic ic-gold" style="font-size:12px;">${ICN.cal}</span> Voraussichtlich</div><div class="thi-v">${_eurMasked(gesamtEuro)}</div><div class="thi-s">${fmtUE(prognoseUE)} UE gesamt, ${Math.round(Math.max(0,prognoseUE-verdientUE))} noch offen</div></div>
     </div>
-    ${offenUE>0.3?`<div class="vd-offen">⚠ ${fmtUE(offenUE)} UE gefahren, FC noch offen · <b>${_eurMasked(leistungAusUE(offenUE))}</b> stehen aus</div>`:''}
+    ${offenUE>0.3?`<div class="vd-offen">⚠ ${fmtUE(offenUE)} UE gefahren, FC noch offen, <b>${_eurMasked(leistungAusUE(offenUE))}</b> stehen aus</div>`:''}
     ${(moUE.fcWartet||0)>0.01?`<div class="vd-offen vd-lohn vd-wartet"><b>${_eurMasked(leistungAusUE(moUE.fcWartet))} wartet auf das Büro</b><span>${fmtUE(moUE.fcWartet)} UE gefahren, Fahrchecks noch nicht bestätigt</span></div>`:''}
-    ${(moUE.fcFehlt||0)>0.01?`<button type="button" class="vd-offen vd-lohn vd-knopf" onclick="routeFCMissing()"><b>${_eurMasked(leistungAusUE(moUE.fcFehlt))} fehlen: Fahrcheck fehlt ›</b><span>${fmtUE(moUE.fcFehlt)} UE · Lohn erst, wenn er nachgereicht ist. Antippen: welche Stunden</span></button>`:''}
+    ${(moUE.fcFehlt||0)>0.01?`<button type="button" class="vd-offen vd-lohn vd-knopf" onclick="routeFCMissing()"><b>${_eurMasked(leistungAusUE(moUE.fcFehlt))} fehlen: Fahrcheck fehlt</b><span>${fmtUE(moUE.fcFehlt)} UE, Lohn erst, wenn er nachgereicht ist. Antippen: welche Stunden</span></button>`:''}
     <div class="th-goal" style="margin-bottom:8px;">
       <div class="thg-lab"><span class="ic ic-gold" style="font-size:11px;">${ICN.chart}</span> Terminierte Fahrstunden diesen Monat</div>
       <div class="thg-val">${terminiertUE} UE</div>
@@ -18741,8 +18741,8 @@ function _verdienstModulHTMLContent(){
       ${miniStatAnim("UE gesamt",gesamtUE,"","Monat")}
       ${miniStatAnim("Theorie",mk.theorieCount,"","Termine")}
     </div>
-    ${fcAusnahmenGesamt?`<div class="vd-offen" style="margin-top:2px;">⚠ FC-Ausnahmen: ${mk.fcV1+mk.fcV2}× vergessen${mk.fcBewusst?`, ${mk.fcBewusst}× bewusst nur 1`:''}, ${mk.fcGeschenkt}× geschenkt · <b>${_eurMasked(mk.fcVerlust)}</b> entgangen</div>`:`<p class="muted-p" style="font-size:12.5px;margin-top:2px;">Keine FC-Ausnahmen diesen Monat ✓</p>`}
-    ${(mk.noshow1+mk.noshow2)?`<div class="vd-offen" style="margin-top:6px;border-color:var(--gruen-line);background:rgba(58,115,80,.08);">✓ No-Shows berechnet: ${mk.noshow1}× 1 Einheit, ${mk.noshow2}× beide Einheiten · <b>${_eurMasked(mk.noshowEuro)}</b> gutgeschrieben</div>`:''}
+    ${fcAusnahmenGesamt?`<div class="vd-offen" style="margin-top:2px;">⚠ FC-Ausnahmen: ${mk.fcV1+mk.fcV2}× vergessen${mk.fcBewusst?`, ${mk.fcBewusst}× bewusst nur 1`:''}, ${mk.fcGeschenkt}× geschenkt, <b>${_eurMasked(mk.fcVerlust)}</b> entgangen</div>`:`<p class="muted-p" style="font-size:12.5px;margin-top:2px;">Keine FC-Ausnahmen diesen Monat ✓</p>`}
+    ${(mk.noshow1+mk.noshow2)?`<div class="vd-offen" style="margin-top:6px;border-color:var(--gruen-line);background:rgba(58,115,80,.08);">✓ No-Shows berechnet: ${mk.noshow1}× 1 Einheit, ${mk.noshow2}× beide Einheiten, <b>${_eurMasked(mk.noshowEuro)}</b> gutgeschrieben</div>`:''}
   </div>`;
 }
 // Kennzahlen für die erweiterte Monats-Statistik (Bereich 7, Punkt 2)
@@ -18810,14 +18810,14 @@ function jahresRueckblickHTML(){
   const MNL=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
   return `<div class="vd-head" style="margin-bottom:10px;">
       <button class="vd-nav" onclick="vdShiftYear(-1)" aria-label="Vorjahr">${ICN.back}</button>
-      <div class="vd-title">Jahres-Rückblick · ${year}</div>
+      <div class="vd-title">Jahres-Rückblick, ${year}</div>
       <button class="vd-nav" onclick="vdShiftYear(1)" aria-label="Nächstes Jahr" ${year>=curYear?'disabled style="opacity:.25;pointer-events:none;"':''}>${ICN.arrow}</button>
     </div>
     <div class="thermo-info">
       <div class="thi-card"><div class="thi-k">💰 Gesamt ${year}</div><div class="thi-v">${_eurMasked(gesamtEuro)}</div><div class="thi-s">${anzahlMonate} Monat${anzahlMonate===1?'':'e'}</div></div>
       <div class="thi-card"><div class="thi-k">Ø pro Monat</div><div class="thi-v">${_eurMasked(avgEuro)}</div><div class="thi-s">Schnitt</div></div>
     </div>
-    <p style="font-size:13px;color:var(--txt);margin-top:8px;">${anzahlMonate?`🥇 Bester Monat: <b>${MNL[bester.m]}</b> · ${_eurMasked(bester.euro)}`:"Noch keine Daten für dieses Jahr."}</p>`;
+    <p style="font-size:13px;color:var(--txt);margin-top:8px;">${anzahlMonate?`🥇 Bester Monat: <b>${MNL[bester.m]}</b>, ${_eurMasked(bester.euro)}`:"Noch keine Daten für dieses Jahr."}</p>`;
 }
 function fmtUE(n){ const r=Math.round(n*100)/100; return (r%1===0?r.toString():r.toFixed(2).replace(".",",")); }
 function maxISO(a,b){ return a>b?a:b; }
@@ -18853,7 +18853,7 @@ function routeStats(period){
   // Fehlerbalken
   const faultBarsHTML=fc.length?fc.slice(0,10).map(([fid,n])=>{
     const pct=Math.round(n/fcTotal*100);
-    return `<div class="bar-row"><div class="bar-top"><span class="bar-lab">${esc(FAULT_LABEL[fid]||fid)}</span><span class="bar-val">${n}× · ${pct} %</span></div><div class="bar-track"><div class="bar-fill" data-w="${pct}" style="width:0%;background:var(--rot)"></div></div></div>`;
+    return `<div class="bar-row"><div class="bar-top"><span class="bar-lab">${esc(FAULT_LABEL[fid]||fid)}</span><span class="bar-val">${n}×, ${pct} %</span></div><div class="bar-track"><div class="bar-fill" data-w="${pct}" style="width:0%;background:var(--rot)"></div></div></div>`;
   }).join(""):`<p class="muted-p">Noch keine Fehler erfasst.</p>`;
   // avgA Darstellung
   const avgAVal=avgA==null?"–":(""+avgA).replace(".",",");
@@ -18868,7 +18868,7 @@ function routeStats(period){
       <div class="mini-stat"><div class="ms-v">${avgAVal}</div><div class="ms-l">Ø Versuche</div><div class="ms-s">bis bestanden</div></div>
       ${miniStatAnim("Eingriff",eq==null?"–":eq,"%","der Durchfälle")}
     </div>
-    <div class="blk-h">Quoten · 6 Monate</div>
+    <div class="blk-h">Quoten, 6 Monate</div>
     <div class="month-bars">${monthBarsHTML}</div>
     <div style="display:flex;gap:10px;margin:8px 0 18px;font-size:11px;font-weight:700;">
       <span style="display:flex;align-items:center;gap:4px;color:var(--gruen)"><i style="width:10px;height:10px;border-radius:3px;background:var(--gruen);display:inline-block"></i>≥70%</span>
@@ -18879,7 +18879,7 @@ function routeStats(period){
     ${faultBarsHTML}
     <button class="nav-action" id="toNichtBesteher" style="margin-top:14px;">
       <div class="na-ic">${ICN.bolt||""}</div>
-      <div class="na-body"><div class="na-name">Nicht-Besteher</div><div class="na-sub">${ex.filter(e=>e.result==='fail').length} im Zeitraum · Gründe &amp; Prüfer</div></div>
+      <div class="na-body"><div class="na-name">Nicht-Besteher</div><div class="na-sub">${ex.filter(e=>e.result==='fail').length} im Zeitraum, Gründe &amp; Prüfer</div></div>
       <span class="na-arrow">${ICN.arrow}</span>
     </button>
     <div class="blk-h" style="margin-top:22px;">Schüler</div>
@@ -18943,7 +18943,7 @@ function routeNichtBesteher(period){
       const grund=(e.faults&&e.faults.length)?e.faults.map(f=>FAULT_LABEL[f]||f).join(", "):(e.eingriff?"Eingriff des Fahrlehrers":"—");
       h+=`<div class="nb-row" data-sid="${e.sid}">
         <div class="nb-top"><span class="nb-name">${esc(st?st.name:e.name||"—")}</span><span class="nb-date">${isoDE(e.date)}</span></div>
-        <div class="nb-meta">${e.pruefer?`Prüfer: ${esc(e.pruefer)} · `:""}${e.attempt?`${e.attempt}. Versuch`:""}</div>
+        <div class="nb-meta">${e.pruefer?`Prüfer: ${esc(e.pruefer)}, `:""}${e.attempt?`${e.attempt}. Versuch`:""}</div>
         <div class="nb-grund">${esc(grund)}</div>
         ${e.eingNote?`<div class="nb-note">${esc(e.eingNote)}</div>`:""}
       </div>`;
@@ -18978,7 +18978,7 @@ function routePrueferListe(){
       <div class="pf-row">
         <button class="pf-main" data-open="${esc(nm)}">
           <div class="pf-nm">${esc(nm)}</div>
-          <div class="pf-sub">${st.total?`${st.total}× geprüft · ${st.quote.pct==null?'—':st.quote.pct+' % bestanden'}`:'noch keine Prüfung erfasst'}</div>
+          <div class="pf-sub">${st.total?`${st.total}× geprüft, ${st.quote.pct==null?'—':st.quote.pct+' % bestanden'}`:'noch keine Prüfung erfasst'}</div>
         </button>
         <div class="pf-last">${st.last?`<div class="pl-d">${isoDE(st.last).slice(0,5)}</div><div class="pl-y">${isoDE(st.last).slice(6)}</div><div class="pl-l">zuletzt</div>`:`<div class="pl-dash">–</div>`}</div>
         <button class="pf-bang" data-bang="${esc(nm)}" aria-label="Kurz-Info">!</button>
@@ -18987,7 +18987,7 @@ function routePrueferListe(){
         ${tagsMini?`<div class="pf-tags" style="margin-top:14px;">${tagsMini}</div>`:''}
         ${(pd.routen&&pd.routen.length)?`<div class="pf-route-mini">${pd.routen[0].map(esc).join(' › ')}</div>`:''}
         ${(window.PW&&PW.aktiv()?PW.letzteNotiz(nm):pd.notiz)?`<div class="pf-quick-note">${esc(window.PW&&PW.aktiv()?PW.letzteNotiz(nm):pd.notiz)}</div>`:''}
-        <button class="pf-more" data-open="${esc(nm)}">Ganze Akte öffnen ${ICN.arrow}</button>
+        <button class="pf-more" data-open="${esc(nm)}">Ganze Akte öffnen</button>
       </div></div>`;
   });
   html+=`</div>`; view.innerHTML=html;
@@ -19049,10 +19049,10 @@ function routePrueferAkte(nm){
   // K5: Prüfungen anderer Fahrlehrer ohne Schülernamen (Fahrlehrer-Ansicht) nur als Zahlen je Fahrlehrer
   const _pwOhneName=verlauf.filter(e=>e._fremd&&!e.name), _pwMitName=verlauf.filter(e=>!(e._fremd&&!e.name));
   const _pwJe={}; _pwOhneName.filter(e=>!e.b197).forEach(e=>{ const g=_pwJe[e._von]||(_pwJe[e._von]={n:0,ok:0}); g.n++; if(e.result==="pass")g.ok++; });
-  const _pwAndere=Object.keys(_pwJe).length?`<div class="pf-block-h" style="margin-top:16px;">Andere Fahrlehrer</div>`+Object.keys(_pwJe).sort((a,b)=>a.localeCompare(b,'de')).map(v=>`<div class="pf-exam pw-andere"><span class="pe-name">${esc(v)}</span><span class="pe-date">${_pwJe[v].n} Prüfung${_pwJe[v].n===1?"":"en"} · ${_pwJe[v].ok} bestanden</span></div>`).join(""):"";
-  const tabSchueler=verlauf.length?`<p class="muted-p" style="font-size:12.5px;margin:0 0 6px;">${bestanden} bestanden · ${durch} nicht bestanden</p>`+_pwMitName.map(e=>e._fremd?`<div class="pf-exam"><span class="pe-date">${e.date?isoDE(e.date):"—"}</span><span class="pe-name">${esc(e.name||"—")} <span class="pe-alt">bei ${esc(e._von)}</span></span>${_pfErg(e)}</div>`:`<button class="pf-exam pf-exam-btn" data-sid="${esc(e.sid||"")}"><span class="pe-date">${e.date?isoDE(e.date):"—"}</span><span class="pe-name">${esc(e.name||"—")}${e.note?' <span class="pe-note-ic">· Notiz</span>':''}${e.alt?' <span class="pe-alt">ohne Prüfungseintrag</span>':''}</span>${_pfErg(e)}<span class="pf-pfeil" aria-hidden="true">›</span></button>`).join("")+_pwAndere:`<p class="h2-nichts">Noch keine Prüfung mit ${esc(nm)} eingetragen.</p>`;
+  const _pwAndere=Object.keys(_pwJe).length?`<div class="pf-block-h" style="margin-top:16px;">Andere Fahrlehrer</div>`+Object.keys(_pwJe).sort((a,b)=>a.localeCompare(b,'de')).map(v=>`<div class="pf-exam pw-andere"><span class="pe-name">${esc(v)}</span><span class="pe-date">${_pwJe[v].n} Prüfung${_pwJe[v].n===1?"":"en"}, ${_pwJe[v].ok} bestanden</span></div>`).join(""):"";
+  const tabSchueler=verlauf.length?`<p class="muted-p" style="font-size:12.5px;margin:0 0 6px;">${bestanden} bestanden, ${durch} nicht bestanden</p>`+_pwMitName.map(e=>e._fremd?`<div class="pf-exam"><span class="pe-date">${e.date?isoDE(e.date):"—"}</span><span class="pe-name">${esc(e.name||"—")} <span class="pe-alt">bei ${esc(e._von)}</span></span>${_pfErg(e)}</div>`:`<button class="pf-exam pf-exam-btn" data-sid="${esc(e.sid||"")}"><span class="pe-date">${e.date?isoDE(e.date):"—"}</span><span class="pe-name">${esc(e.name||"—")}${e.note?' <span class="pe-note-ic">· Notiz</span>':''}${e.alt?' <span class="pe-alt">ohne Prüfungseintrag</span>':''}</span>${_pfErg(e)}<span class="pf-pfeil" aria-hidden="true">›</span></button>`).join("")+_pwAndere:`<p class="h2-nichts">Noch keine Prüfung mit ${esc(nm)} eingetragen.</p>`;
   const tabStrecken=`${mitNotiz.length?mitNotiz.map(e=>`<div class="pf-nz">
-      <div class="pf-nz-h"><span class="pe-date">${e.date?isoDE(e.date):"—"}</span>${_pfErg(e)}</div><div class="pf-nz-name">${e._fremd?`${e.name?esc(e.name)+" · ":""}<span class="pe-alt">von ${esc(e._von)}</span>`:esc(e.name||"—")}</div>
+      <div class="pf-nz-h"><span class="pe-date">${e.date?isoDE(e.date):"—"}</span>${_pfErg(e)}</div><div class="pf-nz-name">${e._fremd?`${e.name?esc(e.name)+", ":""}<span class="pe-alt">von ${esc(e._von)}</span>`:esc(e.name||"—")}</div>
       ${e.note?`<div class="pf-nz-t">${esc(e.note)}</div>`:''}
       ${e.result==="fail"&&e.faults.length?`<div class="pf-tags" style="margin-top:8px;">${e.faults.map(f=>`<span class="pf-tag warn mini">${esc(FAULT_LABEL[f]||f)}</span>`).join("")}</div>`:''}
       ${e.eingNote?`<div class="pf-nz-t" style="margin-top:6px;"><b>Eingriff:</b> ${esc(e.eingNote)}</div>`:''}
@@ -19062,7 +19062,7 @@ function routePrueferAkte(nm){
       <div id="routeWrap">${(pd.routen||[]).map((r,ri)=>`<div class="pf-route" data-ri="${ri}"><div class="pf-route-chain">${r.map(esc).join(' <span class="arr">›</span> ')}</div><button class="pf-route-x" data-rx="${ri}" aria-label="Strecke löschen">✕</button></div>`).join("")}</div>
       <button class="pf-add-route" id="addRoute">+ Strecke zusammenstellen</button>
     </div>`;
-  const tabProfil=`${st.faults&&st.faults.length?`<div class="pf-block"><div class="pf-block-h">Häufigste Fehler bei ${esc(nm)}</div><div class="pf-tags">${st.faults.map(([fid,c])=>`<span class="pf-tag warn">${esc(FAULT_LABEL[fid]||fid)} · ${c}×</span>`).join("")}</div></div>`:''}
+  const tabProfil=`${st.faults&&st.faults.length?`<div class="pf-block"><div class="pf-block-h">Häufigste Fehler bei ${esc(nm)}</div><div class="pf-tags">${st.faults.map(([fid,c])=>`<span class="pf-tag warn">${esc(FAULT_LABEL[fid]||fid)}, ${c}×</span>`).join("")}</div></div>`:''}
     <div class="pf-block">
       <div class="pf-block-h">Charakter / worauf er achtet</div>
       <div class="pf-tags" id="tagWrap">${(pd.tags||[]).map(t=>`<span class="pf-tag rm" data-tag="${esc(t)}">${esc(t)} <i>✕</i></span>`).join("")}<button class="pf-tag add" id="tagAdd">+ Tag</button></div>
@@ -19108,7 +19108,7 @@ function routePrueferAkte(nm){
   const ar=$("#addRoute"); if(ar)ar.addEventListener("click",()=>openRouteSheet(nm));
   const dp=$("#delPruefer"); if(dp)dp.addEventListener("click",async()=>{ { if(window.PW&&PW.aktiv()&&!(await PW.loeschen(nm))){ toast("Nicht gelöscht – bitte mit Internet nochmal"); return; }
       const daten=DB.prueferData[nm], liste=DB.pruefer.slice(); delete DB.prueferData[nm]; DB.pruefer=DB.pruefer.filter(x=>x!==nm); save(); routePrueferListe();
-      toastUndo(`Prüfer „${nm}“ gelöscht · Prüfungen bleiben`,async()=>{
+      toastUndo(`Prüfer „${nm}“ gelöscht, Prüfungen bleiben`,async()=>{
         if(window.PW&&PW.aktiv()&&typeof PW.wiederherstellen==="function"&&!(await PW.wiederherstellen(nm))){ toast("Nicht wiederhergestellt – bitte mit Internet nochmal"); return; }
         if(daten)DB.prueferData[nm]=daten; DB.pruefer=liste; save(); toast("Wiederhergestellt ✓"); if(_navStack.length&&_navStack[_navStack.length-1].name==="routePrueferListe")routePrueferListe(); },_undoMs()); } });
   const rp=$("#renamePruefer"); if(rp)rp.addEventListener("click",async()=>{ const neu=(prompt("Neuer Name für „"+nm+"\"\n\nWenn der Name bereits existiert, werden beide Prüfer (samt Prüfungen) zusammengeführt.",nm)||"").trim(); if(!neu||neu===nm)return; if(window.PW&&PW.aktiv()){ const r=await PW.umbenennen(nm,neu); if(r!==true){ toast(r==="keine_berechtigung"?"Umbenennen darf nur, wer ihn angelegt hat, oder das Büro.":"Nicht umbenannt – bitte mit Internet nochmal"); return; } } mergePruefer(nm,neu); });
@@ -19189,7 +19189,7 @@ function routeBuchungsQR(slug,name){
     <div class="bq-karte">
       <div class="bq-titel">Fahrstunde buchen</div>
       ${bildUrl?`<img class="bq-bild" src="${bildUrl}" alt="QR-Code: Fahrstunde buchen, ${typ==="automatik"?"Automatik":"Schalter"}">`:`<p class="bq-zulang">Dieser Link ist zu lang für einen QR-Code. Bitte den Link unten kopieren und weitergeben.</p>`}
-      <div class="bq-unter">${typ==="automatik"?"Automatik":"Schalter"}${name?` · ${esc(name)}`:""}</div>
+      <div class="bq-unter">${typ==="automatik"?"Automatik":"Schalter"}${name?`, ${esc(name)}`:""}</div>
     </div>
     <div class="bq-knoepfe">
       <button type="button" class="btn btn-primary" id="bqDrucken">Drucken</button>
@@ -19240,7 +19240,7 @@ function _bqDrucken(link,typ,name){
   const d=document.createElement("div"); d.id="bqDruck";
   const fz=_druckFs(); // Kopf mit Fahrschule und Logo (steht im DOM zuletzt, im Druck per order ganz oben; der Code bleibt das erste Bild)
   d.innerHTML=`<div class="bqd-titel">Fahrstunde buchen</div><div class="bqd-zeile">QR-Code mit der Handy-Kamera scannen</div>
-    <img src="${qrBild(link,900)}" alt=""><div class="bqd-typ">${typ==="automatik"?"Automatik":"Schalter"}${name?` · ${esc(name)}`:""}</div>
+    <img src="${qrBild(link,900)}" alt=""><div class="bqd-typ">${typ==="automatik"?"Automatik":"Schalter"}${name?`, ${esc(name)}`:""}</div>
     ${fz.echt||fz.logo?`<div class="bqd-kopf">${fz.logo?`<img class="bqd-logo" src="${esc(fz.logo)}" alt="">`:""}${fz.echt?`<span>${esc(fz.name)}</span>`:""}</div>`:""}`;
   document.body.appendChild(d); document.body.classList.add("bq-drucken");
   let uhr=null;
@@ -19284,7 +19284,7 @@ function routeArchive(){
       const group=list.filter(s=>(s.name||"?")[0].toUpperCase()===letter);
       gridHTML+=`<div class="alpha-anchor" id="alpha-arch-${letter}" style="font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.1em;padding:14px 0 6px;text-transform:uppercase;">${letter}</div>`;
       gridHTML+=group.map(s=>`<button class="wait-card" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}"><div class="wait-days" style="background:var(--gruen)"><div class="wd-n">✓</div><div class="wd-l">${isoDE(s.passed).slice(0,5)}</div></div>
-        <div class="wait-body"><div class="wait-name">${esc(s.name)}</div><div class="wait-since">bestanden am ${isoDE(s.passed)} · ${esc(formLabel(s.form||'B'))}</div></div><span class="na-arrow">${ICN.arrow}</span></button>`).join("");
+        <div class="wait-body"><div class="wait-name">${esc(s.name)}</div><div class="wait-since">bestanden am ${isoDE(s.passed)}, ${esc(formLabel(s.form||'B'))}</div></div><span class="na-arrow">${ICN.arrow}</span></button>`).join("");
     });
   }
   const letterNav=letters.map(l=>`<button class="alpha-nav-btn" data-letter="${l}" style="display:block;font-size:11px;font-weight:800;color:var(--muted);padding:3px 0;background:none;border:none;cursor:pointer;line-height:1.4;">${l}</button>`).join("");
@@ -19659,7 +19659,7 @@ function openBellSheet(){
     const msg=encodeURIComponent(`Hey ${s.name.split(" ")[0]}! Kurze Erinnerung: morgen um ${l.von} Uhr ist deine Fahrstunde. Bis dann! 🚗`);
     const url=phone?`https://wa.me/${phone}?text=${msg}`:`https://wa.me/?text=${msg}`;
     return `<a class="es-act" href="${url}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;">
-      <span>${esc(s.name)} · ${esc(l.von)} Uhr</span><span style="color:#0f7d6e;font-weight:700;">WhatsApp ›</span>
+      <span>${esc(s.name)}, ${esc(l.von)} Uhr</span><span style="color:#0f7d6e;font-weight:700;">WhatsApp</span>
     </a>`;
   }).join("") : "";
   const pruefRows=pruefList.length? pruefList.map(p=>{
@@ -19669,7 +19669,7 @@ function openBellSheet(){
     const msg=encodeURIComponent(`Hey ${s.name.split(" ")[0]}! Kurze Erinnerung: morgen um ${p.von} Uhr ist deine Prüfung. Viel Erfolg! 🍀🚗`);
     const url=phone?`https://wa.me/${phone}?text=${msg}`:`https://wa.me/?text=${msg}`;
     return `<a class="es-act" href="${url}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;">
-      <span>🏆 ${esc(s.name)} · ${esc(p.von)} Uhr</span><span style="color:#0f7d6e;font-weight:700;">WhatsApp ›</span>
+      <span>🏆 ${esc(s.name)}, ${esc(p.von)} Uhr</span><span style="color:#0f7d6e;font-weight:700;">WhatsApp</span>
     </a>`;
   }).join("") : "";
   const alleRows=geburtstagRows+rows+pruefRows;
@@ -19802,7 +19802,7 @@ function lagebildCard(s){
   if(E) strengths.push(COLOR_EXTRA[E.top].staerken[0]);
   if(!strengths.length) strengths.push("Noch am Anfang – jede Stunde zählt.");
   const weaks=[];
-  if(weak.length) weaks.push(weak.join(" · "));
+  if(weak.length) weaks.push(weak.join(", "));
   if(openRisk.length) weaks.push(`${openRisk.length} Risiko-Themen noch nicht sicher`);
   if(!weaks.length) weaks.push("Keine offenen Schwächen – stark!");
   const focus=autoNext(s).text;
@@ -19812,11 +19812,11 @@ function lagebildCard(s){
   return `<div class="lage">
     <div class="lage-h">${ICN.flag} Lagebild</div>
     <div class="lage-grid">
-      <div class="lage-sec lage-strong"><div class="lage-lab">Stärken</div><div class="lage-val">${strengths.join(" · ")}</div></div>
-      <div class="lage-sec lage-weak"><div class="lage-lab">Schwächen</div><div class="lage-val">${weaks.join(" · ")}</div></div>
+      <div class="lage-sec lage-strong"><div class="lage-lab">Stärken</div><div class="lage-val">${strengths.join(", ")}</div></div>
+      <div class="lage-sec lage-weak"><div class="lage-lab">Schwächen</div><div class="lage-val">${weaks.join(", ")}</div></div>
     </div>
     <div class="lage-focus"><div class="lage-lab">Nächster Fokus</div><div class="lage-val">${esc(focus)}</div></div>
-    ${missing.length?`<div class="lage-miss"><div class="lage-lab">Fehlt noch für die Prüfung</div><div class="lage-val">${missing.join(" · ")}</div></div>`:`<div class="lage-miss done"><div class="lage-lab">Prüfungs-Freigabe</div><div class="lage-val">Alle Punkte erfüllt ✓</div></div>`}
+    ${missing.length?`<div class="lage-miss"><div class="lage-lab">Fehlt noch für die Prüfung</div><div class="lage-val">${missing.join(", ")}</div></div>`:`<div class="lage-miss done"><div class="lage-lab">Prüfungs-Freigabe</div><div class="lage-val">Alle Punkte erfüllt ✓</div></div>`}
     ${stale}
   </div>`;
 }
@@ -19957,7 +19957,7 @@ const SPLASH_QUOTES=[
   ["Beim Befahren von Fußgängerzonen außerhalb der Lieferzeiten gilt grundsätzlich ein Fahrverbot für Kraftfahrzeuge.","Zeichen 242.1 StVO","Sonstiges"],
   ["Das Tragen von Hausschuhen oder ungeeignetem Schuhwerk ist nicht verboten, kann aber als Mitverschulden gewertet werden.","Allgemeine Sorgfaltspflicht","Sicherheit"]
 ];
-function setSplashQuote(){ const q=SPLASH_QUOTES[Math.floor(Math.random()*SPLASH_QUOTES.length)]; const el=$("#spQuote"); if(el)el.innerHTML=`${q[0]}<span class="sp-by"><b>${q[1]}</b> · ${q[2]}</span>`; }
+function setSplashQuote(){ const q=SPLASH_QUOTES[Math.floor(Math.random()*SPLASH_QUOTES.length)]; const el=$("#spQuote"); if(el)el.innerHTML=`${q[0]}<span class="sp-by"><b>${q[1]}</b>, ${q[2]}</span>`; }
 /* ===== Navigations-Historie =====
    Legt sich nachträglich um alle route*-Funktionen, statt in 40 Ansichten je einen
    eigenen Zurück-Knopf einzubauen. Jede Navigation wird mit ihren Argumenten gemerkt,
