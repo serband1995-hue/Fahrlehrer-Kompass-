@@ -224,7 +224,7 @@ function messenImBrowser(arg) {
 
   // --- S5 Karten
   const KARTEN = ".s-card, .res-block, .acc, .tile, .toggle-row, .d-tile, .stat, .mini-stat, .termin-card, .wait-card, .month-bars, .na-card";
-  out.karten = [...v.querySelectorAll(KARTEN)].filter(sicht).filter((k) => !k.closest(".stat-grid4")).map((k) => { // Ohne KI-Look Teil 2: Monatszahlen stehen als Zeilen in einem Block (der Block ist die Karte)
+  out.karten = [...v.querySelectorAll(KARTEN)].filter(sicht).filter((k) => !k.closest(".stat-grid4") && !(k.matches(".akte-klapp") && k.matches(".akte-klapp + .akte-klapp, .akte-klapp + #dashEmpfehlungen:empty + .akte-klapp"))).map((k) => { // Ohne KI-Look Teil 2: Monatszahlen und die Akte-Klappblöcke stehen als Zeilen in einem Block (der Block ist die Karte; geprüft wird der erste)
     const s = cs(k);
     return { sel: sel(k), text: kurzT(k.textContent, 16), bg: s.backgroundColor, bgImg: s.backgroundImage,
       rand: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], randArt: s.borderTopStyle, radius: parseFloat(s.borderTopLeftRadius) };
