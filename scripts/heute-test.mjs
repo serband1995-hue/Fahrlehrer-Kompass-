@@ -565,7 +565,7 @@ await pruefe("H4e", "nichts mehr heute: „Heute ist danach nichts mehr geplant�
 
 // H5 Kacheln
 const kachel = (k) => text(page, `.heute2 .h2-kacheln .h2-kachel[data-k="${k}"]`);
-await pruefe("H5a", "Kacheln .h2-kacheln in 2 Spalten", async () => {
+await pruefe("H5a", "Wochenzahlen .h2-kacheln als Zeilen in einem Block (Ohne KI-Look Teil 2: eine Spalte, Wert links)", async () => {
   const r = await page.evaluate(() => {
     const w = document.querySelector(".heute2 .h2-kacheln"); if (!w) return null;
     const ks = [...w.querySelectorAll(".h2-kachel")].filter((k) => k.getBoundingClientRect().width > 0);
@@ -573,7 +573,7 @@ await pruefe("H5a", "Kacheln .h2-kacheln in 2 Spalten", async () => {
   });
   if (!r) return ".h2-kacheln fehlt" + ((await da(page, ".heute2")) ? "" : " (" + KEIN_H2 + ")");
   if (r.n < 2) return `nur ${r.n} Kachel(n)`;
-  if (r.spalten !== 2) return `${r.spalten} Spalte(n)`;
+  if (r.spalten !== 1) return `${r.spalten} Spalten statt Zeilen untereinander`;
 });
 const euroTexte = (v) => [String(v), v.toLocaleString("de-DE")].map((z) => `${z} €`);
 await pruefe("H5b", "„Diese Woche verdient“ = wocheVerdientEuro() + „ €“, Tipp → „Statistik“", async () => {
