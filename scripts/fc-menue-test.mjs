@@ -58,14 +58,14 @@ const menue = (id) => page.evaluate((id) => { try { closeSheet(); } catch (e) {}
 const termin = (id) => page.evaluate((id) => { try { closeSheet(); } catch (e) {} openEventSheet("lesson", id, "m1"); const b = document.getElementById("esFC"); return b ? b.textContent.replace(/\s+/g, " ") : "kein Knopf"; }, id);
 await page.waitForTimeout(400);
 let m = await menue("L45");
-await pruefe("M1", "45 Min: Menü „1 FC erhalten“, kein „2 FC“", () => [!/Normal · 1 FC erhalten/.test(m.text) && "kein „1 FC erhalten“", /2 FC/.test(m.text) && "„2 FC“ im Menü"].filter(Boolean));
+await pruefe("M1", "45 Min: Menü „1 FC erhalten“, kein „2 FC“", () => [!/Normal, 1 FC erhalten/.test(m.text) && "kein „1 FC erhalten“", /2 FC/.test(m.text) && "„2 FC“ im Menü"].filter(Boolean));
 await page.waitForTimeout(300);
 const t45 = await termin("L45");
 await pruefe("M1", "45 Min: Termin-Fenster „1 FC erhalten“", () => (/1 FC erhalten/.test(t45) ? null : t45));
 m = await menue("L90");
-await pruefe("M2", "90 Min: „2 FC erhalten“ und „2 FC vergessen“", () => [!/Normal · 2 FC erhalten/.test(m.text) && "kein „2 FC erhalten“", !/2 FC vergessen/.test(m.text) && "kein „2 FC vergessen“"].filter(Boolean));
+await pruefe("M2", "90 Min: „2 FC erhalten“ und „2 FC vergessen“", () => [!/Normal, 2 FC erhalten/.test(m.text) && "kein „2 FC erhalten“", !/2 FC vergessen/.test(m.text) && "kein „2 FC vergessen“"].filter(Boolean));
 m = await menue("L135");
-await pruefe("M3", "135 Min: „3 FC erhalten“, „Alle 3 FC vergessen“, „Nur 2 FC · bewusst“", () => ["Normal · 3 FC erhalten", "Alle 3 FC vergessen", "Nur 2 FC · bewusst"].filter((x) => !m.text.includes(x)).map((x) => "fehlt: " + x));
+await pruefe("M3", "135 Min: „3 FC erhalten“, „Alle 3 FC vergessen“, „Nur 2 FC · bewusst“", () => ["Normal, 3 FC erhalten", "Alle 3 FC vergessen", "Nur 2 FC · bewusst"].filter((x) => !m.text.includes(x)).map((x) => "fehlt: " + x));
 await pruefe("M6", "Knöpfe im Menü ≥ 44 px", () => (m.minH >= 43.5 ? null : "nur " + m.minH));
 m = await menue("L40");
 await pruefe("M4", "40 Min: keine Fahrcheck-Wahl, Hinweis „kürzer als 45 Minuten“", () => [m.knoepfe.length && "Knöpfe: " + m.knoepfe.join(","), !/kürzer als 45 Minuten/.test(m.text) && "kein Hinweis"].filter(Boolean));

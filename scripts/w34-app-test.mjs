@@ -247,11 +247,11 @@ for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
     const offen = await page.evaluate(() => document.getElementById("sheet").classList.contains("open"));
     return tiefe || offen ? `Stapel ${tiefe}, Fenster ${offen ? "noch offen" : "zu"}` : null;
   });
-  await pruefe("F9", `${P} Marke „Bernd · Auto C ×“ mit Zurücksetzen ≥ 44 px; Zähler heißt „deine“`, async () => {
+  await pruefe("F9", `${P} Marke „Bernd, Auto C ×“ mit Zurücksetzen ≥ 44 px; Zähler heißt „deine“`, async () => {
     await page.evaluate(() => { _calFcOffen = false; _calNurFrei = false; _calFzFilter = "Auto C"; _calLehrerFilter = "u-bernd"; routeKalender("tag", window.__tag); }); await warte(page, 800);
     const r = await page.evaluate(() => { const i = document.querySelector(".w34-info"), b = document.getElementById("w34Reset"); return { t: i && i.textContent.replace(/\s+/g, " ").trim(), h: b && b.getBoundingClientRect().height, sum: (document.querySelector(".cd-summary") || {}).textContent, warn: !!document.querySelector(".w34-warn") }; });
     const f = [];
-    if (!r.t || !/Bernd · Auto C\s*×/.test(r.t)) f.push("Marke: " + r.t);
+    if (!r.t || !/Bernd, Auto C\s*×/.test(r.t)) f.push("Marke: " + r.t);
     if (!r.h || r.h < 43.5) f.push("Knopf " + r.h + " px");
     if (!/deine/.test(r.sum || "")) f.push("Zähler ohne „deine“: " + r.sum);
     if (r.warn) f.push("Warnzeile trotz geladener Belegung");

@@ -135,7 +135,7 @@ async function starte({ rolle = "fahrlehrer", alteDB = false } = {}) {
   await pruefe("P4", "Fahrlehrer: eigener Schüler mit Namen, fremde nur als Zahlen je Fahrlehrer", () => page.evaluate(() => {
     const t = document.getElementById("view").textContent;
     if (!/Eigen Muster/.test(t)) return "eigener Name fehlt"; if (/Fremd Muster|Zweit Muster/.test(t)) return "fremder Name sichtbar";
-    return /Andere Fahrlehrer/.test(t) && /Jelena/.test(t) && /2 Prüfungen · 1 bestanden/.test(t) ? null : "Zusammenfassung fehlt: " + t.slice(0, 200);
+    return /Andere Fahrlehrer/.test(t) && /Jelena/.test(t) && /2 Prüfungen, 1 bestanden/.test(t) ? null : "Zusammenfassung fehlt: " + t.slice(0, 200);
   }));
   await page.evaluate(() => { _pfTab = "strecken"; routePrueferAkte("Schmidt"); }); await warte(page, 200);
   await pruefe("P4b", "Strecken: fremde Strecke mit „von Jelena“, ohne Schülernamen", () => page.evaluate(() => { const t = document.getElementById("view").textContent; return /Strecke über Bieber/.test(t) && /von Jelena/.test(t) && !/Fremd Muster/.test(t) ? null : t.slice(0, 200); }));
