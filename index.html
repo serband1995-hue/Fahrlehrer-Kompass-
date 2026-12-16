@@ -3255,9 +3255,10 @@ body :is(.s-card,.res-block,.acc,.tile,.toggle-row,.d-tile,.stat,.mini-stat,.ter
 .schueler2 #studentGrid > .s-row:is(:last-child,:has(+ :not(.s-row))){border-bottom-left-radius:16px !important;border-bottom-right-radius:16px !important;}
 .schueler2 #studentGrid > .s-row + .s-row{border-top-width:0 !important;}
 .schueler2 #studentGrid > .s-row:active{transform:none !important;background:var(--bg-soft) !important;}
+body.light .schueler2 #studentGrid .s-row,.schueler2 #studentGrid .s-row{box-shadow:none !important;}
 /* Suche/Filter blendet Zeilen aus (style display:none): dann wieder einzelne Zeilen mit Abstand, damit Ecken und Linien stimmen */
-.schueler2 #studentGrid:has(> .s-row[style*="none"]){gap:8px !important;}
-.schueler2 #studentGrid:has(> .s-row[style*="none"]) > .s-row{border-top-width:1px !important;border-radius:16px !important;}
+.schueler2 #studentGrid:has(> .s-row[style*="display: none"]){gap:8px !important;}
+.schueler2 #studentGrid:has(> .s-row[style*="display: none"]) > .s-row{border-top-width:1px !important;border-radius:16px !important;}
 /* Schülerliste: Zeichen „Telefonnummer fehlt“ in Warnfarbe und durchgestrichen, damit es nicht wie „hat Handy“ aussieht */
 .tel-fehlt{color:var(--zahl-rot,#b3261e);position:relative;display:inline-block;}
 .tel-fehlt::after{content:"";position:absolute;left:-1px;right:-1px;top:50%;height:2px;background:currentColor;transform:rotate(-45deg);border-radius:2px;}
