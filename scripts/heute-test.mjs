@@ -246,7 +246,7 @@ await pruefe("H1b", "Kopf: .h2-datum mit „Mittwoch“ und „14. Oktober“, h
   else if (t !== "Heute") f.push(`Überschrift „${t}“`);
   return f;
 });
-await pruefe("H1c", "Schrift: h1.h2-titel Playfair, .heute2 Manrope", async () => {
+await pruefe("H1c", "Schrift: h1.h2-titel und .heute2 in Manrope (Ohne KI-Look, 16.12.2026: eine Schrift)", async () => {
   const e = await brauchtHeute2(page); if (e) return e;
   const r = await page.evaluate(() => ({
     titel: (() => { const e = document.querySelector(".heute2 h1.h2-titel"); return e ? getComputedStyle(e).fontFamily : null; })(),
@@ -254,7 +254,7 @@ await pruefe("H1c", "Schrift: h1.h2-titel Playfair, .heute2 Manrope", async () =
   }));
   const f = [];
   if (r.titel === null) f.push("h1.h2-titel fehlt");
-  else if (!/Playfair/i.test(r.titel)) f.push(`Titel-Schrift „${r.titel}“`);
+  else if (!/Manrope/i.test(r.titel)) f.push(`Titel-Schrift „${r.titel}“`);
   if (!/Manrope/i.test(r.text)) f.push(`Text-Schrift „${r.text}“`);
   return f;
 });
