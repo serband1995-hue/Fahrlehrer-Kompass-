@@ -3216,6 +3216,9 @@ body .lage-focus,body .lage-strong,body .lage-weak,body .lage-miss{border-left:0
 #view[data-seite2] .lage-focus,#view[data-seite2] .lage-miss{border-left:1px solid var(--s2-rand) !important;}
 body .risk-item,body .kf-liste li,body .pt-z{border-left-width:1px !important;border-left-style:solid !important;border-left-color:var(--line) !important;}
 body .pt-z.frei{border-left-style:dashed !important;}
+/* Prüfungstag: Stand des Platzes als Farbpunkt vor dem Namen (gelb geplant, grün bestanden, rot nicht bestanden) */
+body .pt-z:is(.s-geplant,.s-bestanden,.s-nicht_bestanden) .pt-inh::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--punkt);}
+body .pt-z.s-geplant{--punkt:var(--gelb);} body .pt-z.s-bestanden{--punkt:var(--gruen);} body .pt-z.s-nicht_bestanden{--punkt:var(--rot);}
 body :is(.lage-strong,.lage-weak,.lage-miss) > .lage-lab:first-child::before,body .risk-item .risk-name::before,body .kf-liste li::before{
   content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--punkt,var(--faint));}
 body .lage-strong,body .lage-miss.done,body .risk-item.risk-sicher{--punkt:var(--gruen);}
