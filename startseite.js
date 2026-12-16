@@ -183,7 +183,7 @@
     kasten.innerHTML = '<div class="ks-start' + (o.kompakt ? " ks-kompakt" : "") + '" role="group" aria-labelledby="' + kopfId + '">' +
       (o.kompakt
         ? '<div class="ks-kopf"><b id="' + kopfId + '">Startseite auf diesem Gerät</b><span>Ein Tipp wechselt sofort.</span></div>'
-        : '<div class="ks-kopf"><h4 id="' + kopfId + '">🏠 Startseite</h4><p>Wo der Kompass auf diesem Gerät startet. Ein Tipp wechselt sofort dorthin.</p></div>') +
+        : '<div class="ks-kopf"><h4 id="' + kopfId + '">Startseite</h4><p>Wo der Kompass auf diesem Gerät startet. Ein Tipp wechselt sofort dorthin.</p></div>') +
       '<div class="ks-liste">' + wahl.map(function (w) {
         return '<button type="button" class="ks-wahl" data-ks-start="' + w + '" aria-pressed="' + (w === aktuell) + '">' +
           '<span class="ks-t">' + _esc(TEXTE[w].titel) + "</span>" +

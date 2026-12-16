@@ -4159,7 +4159,7 @@ function faLink(entry){
 function _akademieTippText(vn,res){
   const d=res||{};
   if(d.ok){
-    if(Number(d.push_gesendet_an)>0)return ["📲 Video-Tipp an "+vn+" geschickt ✓","ok"];
+    if(Number(d.push_gesendet_an)>0)return ["Video-Tipp an "+vn+" geschickt ✓","ok"];
     if(d.empfehlung_geparkt){
       if(d.grund==="zugang_gesperrt")return ["Tipp gespeichert, Zugang von "+vn+" ist gesperrt","info"];
       if(d.grund==="zugang_abgelaufen")return ["Tipp gespeichert, Zugang von "+vn+" ist abgelaufen","info"];
@@ -5800,7 +5800,7 @@ async function _snapHolenUndZusammenfuehren(supa, vorrang, schonGelesen, gen) {
   _abglNachZusammenfuehren(erg.ids);
   if (erg.vonCloud) {
     _cloudHatteDaten = true; _sitzungHatteDaten = true;
-    toast("🔄 Änderungen vom anderen Gerät übernommen");
+    toast("Änderungen vom anderen Gerät übernommen");
     _ansichtNeuZeigen();
     // Neue/geänderte Einträge auch an die Fahrschul-Tabellen geben (die Brücken senden nur Abweichungen).
     if (_authProfile && _authProfile.fahrschule_id) { _syncSchuelerBridge(); _syncTermineBridge(); _syncPruefungenBridge(); }
@@ -5935,7 +5935,7 @@ async function _pushToCloudJetzt(gen) {
           // Speicher voll: hier können ungesicherte Änderungen liegen - dann zusammenführen statt ersetzen.
           // W46 (Fund 7): ungesendete Änderungen auf dem Gerät → zusammenführen statt ersetzen (Kopie vorher)
           if (_speicherVollGemeldet || _w46Ungesendet()) { _w46KopieVorCloud(); await _snapHolenUndZusammenfuehren(supa, "cloud", r.data, gen); continue; }
-          if (r.data && r.data.data) { _w46KopieVorCloud(); _snapErsetzeDurch(r.data); toast("🔄 Stand vom anderen Gerät geladen"); _ansichtNeuZeigen(); }
+          if (r.data && r.data.data) { _w46KopieVorCloud(); _snapErsetzeDurch(r.data); toast("Stand vom anderen Gerät geladen"); _ansichtNeuZeigen(); }
           continue;
         }
       } else if (kopf && basis.roh !== roh) {
@@ -6127,8 +6127,8 @@ async function pullPublicBookings() {
       save();
       const r0 = neu[0];
       toast(neu.length === 1
-        ? `🔔 Neuer Termin: ${r0.schueler_name}, ${isoDE(r0.datum)} ${r0.von}`
-        : `🔔 ${neu.length} neue Online-Buchungen`);
+        ? `Neuer Termin: ${r0.schueler_name}, ${isoDE(r0.datum)} ${r0.von}`
+        : `${neu.length} neue Online-Buchungen`);
       if ($("#calBody")) routeKalender();
     }
     if (sperrenNeu || sperrenWeg) {
@@ -6220,7 +6220,7 @@ function _meldeBueroErgebnisse(rows){
   });
   gesehen.__basis=1;
   try{ localStorage.setItem(schl,JSON.stringify(gesehen)); }catch(e){}
-  if(neu.length) toast("🎉 Vom Büro eingetragen: "+neu.slice(0,3).join(", ")+(neu.length>3?` (+${neu.length-3})`:""));
+  if(neu.length) toast("Vom Büro eingetragen: "+neu.slice(0,3).join(", ")+(neu.length>3?` (+${neu.length-3})`:""));
 }
 /* Notizen vom Büro zu einem Schüler (Info oder Stopp). Sie poppen beim nächsten Abgleich auf, bis der Fahrlehrer
    „Gelesen“ tippt, und bleiben danach als Hinweis in der Akte und im Terminblatt stehen, bis das Büro sie erledigt. */
@@ -6248,7 +6248,7 @@ function zeigeBueroNotizPopup(){
   box.id="bueroNotizPopup"; box.setAttribute("role","alertdialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-label","Nachricht vom Büro");
   box.style.cssText="position:fixed;inset:0;z-index:10050;background:rgba(10,16,12,.6);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;";
   box.innerHTML=`<div style="width:100%;max-width:420px;max-height:90vh;overflow-y:auto;background:var(--surface);color:var(--txt);border:1px solid var(--line-soft);border-radius:22px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.45);">
-    <div style="font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">📣 Nachricht vom Büro</div>
+    <div style="font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Nachricht vom Büro</div>
     ${offen.map(n=>`<div style="margin:12px 0;padding:12px 14px;border-radius:14px;background:${n.art==="stopp"?"rgba(207,90,72,.14)":"rgba(207,154,62,.16)"};border:1px solid ${n.art==="stopp"?"rgba(207,90,72,.5)":"rgba(207,154,62,.5)"};">
       <div style="font-weight:700;font-size:16px;">${esc(name(n.schueler_id))}${n.art==="stopp"?', <span style="color:#cf5a48;">STOPP</span>':''}</div>
       <div style="margin-top:6px;font-size:15px;line-height:1.45;overflow-wrap:anywhere;">${esc(n.text)}</div>
@@ -6316,7 +6316,7 @@ function fristenHinweisHTML(sid){
   const gutHTML=gut.length?`<div style="margin:10px 0;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.45;background:rgba(76,175,114,.14);border:1px solid rgba(76,175,114,.4);">${gut.join("<br>")}</div>`:"";
   if(!teile.length)return gutHTML;
   const rot=zahlungOffen||t.stufe==="abgelaufen"||stopp.length>0||(a&&a.stufe==="abgelaufen")||(tf&&tf.stufe==="abgelaufen")||(um&&um.stufe==="abgelaufen");
-  return gutHTML+`<div role="alert" style="margin:10px 0;padding:12px 14px;border-radius:14px;font-size:14px;line-height:1.45;background:${rot?"rgba(207,90,72,.14)":"rgba(207,154,62,.16)"};border:1px solid ${rot?"rgba(207,90,72,.45)":"rgba(207,154,62,.45)"};">⚠️ ${teile.join("<br>")}</div>`;
+  return gutHTML+`<div role="alert" style="margin:10px 0;padding:12px 14px;border-radius:14px;font-size:14px;line-height:1.45;background:${rot?"rgba(207,90,72,.14)":"rgba(207,154,62,.16)"};border:1px solid ${rot?"rgba(207,90,72,.45)":"rgba(207,154,62,.45)"};">${teile.join("<br>")}</div>`;
 }
 /* T1: „Theorie bestanden“ vom Büro in den Ausbildungsplan übernehmen (wie der Schalter in der Akte).
    Nur wenn sich das Datum im Büro geändert hat (Merker theorieBuero) – ein späteres Umschalten des Fahrlehrers bleibt.
@@ -6528,7 +6528,7 @@ async function pullSchuelerZuweisungen() {
     if ((umschreiberNeu || namenNeu) && !neu.length) save();
     if (neu.length) {
       save();
-      toast(neu.length===1 ? `🔔 Neuer Schüler von der Fahrschule: ${neu[0].name}` : `🔔 ${neu.length} neue Schüler von der Fahrschule`);
+      toast(neu.length===1 ? `Neuer Schüler von der Fahrschule: ${neu[0].name}` : `${neu.length} neue Schüler von der Fahrschule`);
     }
     if (entfernt.length) {
       save();
@@ -6632,13 +6632,13 @@ async function pullTermineZuweisungen() {
     _termineAbgerufen = true;
     if (neu || geaendert || entfernt) {
       save();
-      if (neu) toast(neu===1 ? "🔔 1 neuer Termin von der Fahrschule" : `🔔 ${neu} neue Termine von der Fahrschule`);
+      if (neu) toast(neu===1 ? "1 neuer Termin von der Fahrschule" : `${neu} neue Termine von der Fahrschule`);
       else toast("Kalender von der Fahrschule aktualisiert");
     } else if (merker) _lokalAblegen(); // nur _syncedAt-Merker nachgeführt: lokal sichern, ohne neu hochzuladen
     _termineFehlversuche = 0;
   } catch (e) {
     console.warn("[Kompass] Kalender-Abgleich fehlgeschlagen:", e.message);
-    if (++_termineFehlversuche === 5) toast("⚠ Kalender-Abgleich mit dem Büro klappt gerade nicht");
+    if (++_termineFehlversuche === 5) toast("Kalender-Abgleich mit dem Büro klappt gerade nicht");
   }
   finally { _termineAbrufLaeuft = false; try{ if(typeof _h2Auffrischen==="function")_h2Auffrischen(); }catch(e){} }
 }
@@ -6746,7 +6746,7 @@ async function _bioVerifyOnUnlock(userId){
     const ov=document.createElement("div");
     ov.id="bioLockOverlay";
     ov.style.cssText="position:fixed;inset:0;background:var(--bg);z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;";
-    ov.innerHTML=`<div style="font-size:48px;">🔒</div><div style="font-size:15px;color:var(--txt);font-weight:700;">Kompass entsperren</div>
+    ov.innerHTML=`<div class="ic" style="font-size:48px;">${ICN.lock}</div><div style="font-size:15px;color:var(--txt);font-weight:700;">Kompass entsperren</div>
       <button id="bioUnlockBtn" class="btn btn-primary" style="padding:14px 28px;">Mit Fingerabdruck/Gesicht entsperren</button>
       <button id="bioFallbackBtn" style="background:none;border:none;color:var(--muted);font-size:12.5px;text-decoration:underline;margin-top:6px;">Stattdessen abmelden</button>`;
     document.body.appendChild(ov);
@@ -8998,7 +8998,7 @@ function save(){
   // W46: „hier liegt etwas, das noch nicht in der Cloud ist“ – vor dem Stand schreiben (klein, klappt auch bei fast vollem Speicher)
   if(_authUser&&!_ohneEigenenStand()) try{ if(localStorage.getItem(_UNGESENDET_KEY)===null)localStorage.setItem(_UNGESENDET_KEY,"1"); }catch(e){}
   try{const j=JSON.stringify(DB);localStorage.setItem(STORE_KEY,j);if(window.SYNC)SYNC.speicherOk(j.length);}
-  catch(e){ _speicherVollMerken(); if(window.SYNC)SYNC.speicherVoll(); if(!_speicherVollGemeldet){ _speicherVollGemeldet=true; toast("⚠ Gerätespeicher voll – nur Cloud sichert"); } }
+  catch(e){ _speicherVollMerken(); if(window.SYNC)SYNC.speicherVoll(); if(!_speicherVollGemeldet){ _speicherVollGemeldet=true; toast("Gerätespeicher voll – nur Cloud sichert"); } }
   if(_authUser&&_pullOk&&window.SYNC&&!_ohneEigenenStand())SYNC.offen("snap"); // W23: gelb, bis der Stand oben ist
   if(_authUser&&_pullOk){clearTimeout(_saveSyncDebounce);_saveSyncDebounce=setTimeout(pushToCloud,4000);_syncSchuelerBridge();_syncTermineBridge();_syncPruefungenBridge();}
 }
@@ -9349,7 +9349,7 @@ async function _fsSyncAggJetztKern(){
       if(neuZeigen){ _fsNeuZeigenOffen=true; _fsNeuZeigenNachholen(); }
       const ohne=ohneLehrerT.size+ohneLehrerP.size;
       _fsNurOhneLehrer=ohne>0;
-      if(ohne){ _fsUngespeichert=true; toast(`⚠ ${ohne} ${ohne===1?"Eintrag":"Einträge"} ohne Fahrlehrer – bitte zuordnen`); return false; }
+      if(ohne){ _fsUngespeichert=true; toast(`${ohne} ${ohne===1?"Eintrag":"Einträge"} ohne Fahrlehrer – bitte zuordnen`); return false; }
       _fsUngespeichert=false;
       if(histZurueck) _fsSyncAggChanges(); // geänderten Verlauf des Schülers gleich mit speichern
       const anders=woanders+tErg.woanders.size+pErg.woanders.size, weg=tErg.weg.size+pErg.weg.size;
@@ -10150,7 +10150,7 @@ function routeHome(){
   }
   wartende.sort((a,b)=>(a.name||"").localeCompare(b.name||"","de")); // W17: auch der Abschnitt „Wartet“ hat eine feste Ordnung (A–Z)
   if(!list.length)gridHTML=`<p class="muted-p" style="text-align:center;padding:20px;">${wartende.length&&!filterAktiv?"Alle deine Schüler warten gerade (siehe unten).":"Kein Treffer für diese Filter."}</p>`;
-  if(wartende.length)gridHTML+=`<details id="wartendBox" style="margin-top:18px;"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;padding:8px 0;">⏳ Wartet (${wartende.length}) – auf Theorie oder Praxisprüfung</summary><p class="muted-p" style="font-size:12px;margin:0 0 8px;">Diese Schüler zählen nicht in deiner Auslastung. Sobald neue Fahrstunden gebucht oder ein Prüfungstermin eingetragen ist, erscheinen sie wieder oben.</p>${wartende.map((s,i)=>cardHTML2(s,i,hinweise)).join("")}</details>`;
+  if(wartende.length)gridHTML+=`<details id="wartendBox" style="margin-top:18px;"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;padding:8px 0;">Wartet (${wartende.length}) – auf Theorie oder Praxisprüfung</summary><p class="muted-p" style="font-size:12px;margin:0 0 8px;">Diese Schüler zählen nicht in deiner Auslastung. Sobald neue Fahrstunden gebucht oder ein Prüfungstermin eingetragen ist, erscheinen sie wieder oben.</p>${wartende.map((s,i)=>cardHTML2(s,i,hinweise)).join("")}</details>`;
   const sortBar=`<div class="sl-sorten" role="group" aria-label="Sortierung">${[["naechste","Als Nächstes dran"],["lange","Lange nicht gefahren"],["stand","Nach Fortschritt"],["az","A–Z"]].map(([k,l])=>`<button class="sl-sort${modus===k?' on':''}" data-sort="${k}">${l}</button>`).join("")}</div>`;
   view.innerHTML=`<div class="view-inner view-wide fade-up schueler2" style="position:relative;">
     <div class="sl-kopf"><h1 class="sl-titel">Schüler</h1><span class="sl-zahl">${alle.length-wartende.length} aktiv${wartende.length?`, ${wartende.length} warten`:''}</span></div>
@@ -10215,7 +10215,7 @@ function openHomeFilterSheet(){
     </div>
     ${ohneTelAnzahl?`<div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;margin:0 0 6px;">Zu klären</div>
     <div class="es-actions">
-      <button class="es-act${_homeOhneTelefon?' primary':''}" data-hnotel="1">${_homeOhneTelefon?'✓ ':''}📵 Telefonnummer fehlt, <b>${ohneTelAnzahl}</b></button>
+      <button class="es-act${_homeOhneTelefon?' primary':''}" data-hnotel="1">${_homeOhneTelefon?'✓ ':''}Telefonnummer fehlt, <b>${ohneTelAnzahl}</b></button>
     </div>`:''}
     <div class="btn-row" style="margin-top:14px;">
       <button class="btn btn-ghost" id="hfReset" style="flex:0;padding:13px 16px;">Zurücksetzen</button>
@@ -10247,7 +10247,7 @@ function cardHTML(s,i){
   return `<button class="s-card" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}" data-turbo="${istTurbo?'1':'0'}" style="animation-delay:${Math.min(i*45,360)}ms">
     <div>${ring(stand(s),50,3,col)}</div>
     <div class="s-body">
-      <div class="s-name">${esc(s.name)}${s.sehhilfe?` <span class="s-sehhilfe">👓</span>`:''}${s.pruefungsreifManuell?' <span title="Prüfungsreif" style="color:var(--gruen);">🏁</span>':''}${istTurbo?' <span title="Turboboost" style="color:#d68a3e;">⚡</span>':''}${telefonFehlt(s)?' <span title="Telefonnummer fehlt – kein Akademie-Zugang möglich" style="color:var(--orange);">📵</span>':''}</div>
+      <div class="s-name">${esc(s.name)}${s.sehhilfe?` <span class="s-sehhilfe">${_li("brille")}</span>`:''}${s.pruefungsreifManuell?` <span title="Prüfungsreif" style="color:var(--gruen);">${_li("flagge")}</span>`:''}${istTurbo?` <span title="Turboboost" style="color:#d68a3e;"><span class="ic">${ICN.bolt}</span></span>`:''}${telefonFehlt(s)?` <span title="Telefonnummer fehlt – kein Akademie-Zugang möglich" style="color:var(--orange);">${_li("handy")}</span>`:''}</div>
       ${_kundennrKlein(s)?`<div class="s-meta" style="margin-top:2px;">${_kundennrKlein(s)}</div>`:""}
       <div class="s-meta"><span class="s-form-chip">${esc(s.form||"B")}</span>
         ${p?`<span class="s-dot" style="background:${p.color}"></span><span>${p.word}</span>`:`<span>Profil offen</span>`}</div>
@@ -10299,7 +10299,7 @@ function cardHTML2(s,i,hinweise){
   const p=s.profil?PROFILE[s.profil]:null;
   return `<button class="s-card s-row" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}" data-turbo="${istTurbo?'1':'0'}" style="animation-delay:${Math.min(i*30,300)}ms">
     <span class="sr-ring" style="background:conic-gradient(${_slRingFarbe(pct)} ${pct*3.6}deg, var(--sr-leer) 0deg)"><span class="sr-pct">${pct}%</span></span>
-    <span class="sr-text"><span class="sr-name">${esc(s.name)}${p?` <span class="sr-dot" style="background:${p.color}" title="${esc(p.word)}"></span>`:''}${s.form&&s.form!=="B"?` <span class="sr-form">${esc(s.form)}</span>`:''}${s.sehhilfe?' <span title="Sehhilfe">👓</span>':''}${telefonFehlt(s)?' <span title="Telefonnummer fehlt">📵</span>':''}${s.pruefungsreifManuell?' <span title="Prüfungsreif">🏁</span>':''}${istTurbo?' <span title="Turboboost">⚡</span>':''}${_fsAgg&&s._fahrlehrerName?` <span class="sr-form">${esc(s._fahrlehrerName)}</span>`:''}</span>
+    <span class="sr-text"><span class="sr-name">${esc(s.name)}${p?` <span class="sr-dot" style="background:${p.color}" title="${esc(p.word)}"></span>`:''}${s.form&&s.form!=="B"?` <span class="sr-form">${esc(s.form)}</span>`:''}${s.sehhilfe?` <span title="Sehhilfe">${_li("brille")}</span>`:''}${telefonFehlt(s)?` <span title="Telefonnummer fehlt">${_li("handy")}</span>`:''}${s.pruefungsreifManuell?` <span title="Prüfungsreif">${_li("flagge")}</span>`:''}${istTurbo?` <span title="Turboboost"><span class="ic">${ICN.bolt}</span></span>`:''}${_fsAgg&&s._fahrlehrerName?` <span class="sr-form">${esc(s._fahrlehrerName)}</span>`:''}</span>
       <span class="sr-sub ${z.k}">${esc(z.text)}</span>${_kundennrKlein(s)}</span>
     <svg class="sr-pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
   </button>`;
@@ -10468,7 +10468,7 @@ function routeWaitlist(){
         <div class="wait-body"><div class="wait-name">${esc(s.name)}</div>
           <div class="wait-since">${esc(formLabel(s.form))}${s.theoryPassed?`, Theorie ${isoDE(s.theoryPassed)}`:""}, ${examReadiness(s).ready?"✓ bereit":"in Vorbereitung"}</div></div>
         <span class="na-arrow">${ICN.arrow}</span></button>
-      <button class="btn btn-ghost" data-examplan-id="${s.id}" style="padding:10px 12px;flex:0 0 auto;border-radius:12px;font-size:11px;font-weight:700;" title="Prüfung eintragen">🏆</button>
+      <button class="btn btn-ghost" data-examplan-id="${s.id}" style="padding:10px 12px;flex:0 0 auto;border-radius:12px;font-size:11px;font-weight:700;" title="Prüfung eintragen" aria-label="Prüfung eintragen"><span class="ic">${ICN.trophy}</span></button>
       <button class="btn btn-danger" data-remove-id="${s.id}" style="padding:10px 14px;flex:0 0 auto;border-radius:12px;font-size:12px;font-weight:700;" title="Von Warteliste entfernen">✕</button>
     </div>`;}).join("")}
   </div>`;
@@ -10514,7 +10514,7 @@ async function _fillAkademieFortschritt(s){
     if(!Number.isFinite(gesamt)||!Number.isFinite(geoeffnet)||gesamt<=0||geoeffnet<0)return;
     const anz=Math.min(geoeffnet,gesamt);
     const txt=anz>=gesamt?`Alle ${gesamt} Videos geöffnet ✓`:`${anz} von ${gesamt} Videos geöffnet`;
-    box2.innerHTML=`<div class="mini-dash-row"><span>🎓 Fahr-Akademie</span><b>${txt}</b></div>`;
+    box2.innerHTML=`<div class="mini-dash-row"><span>Fahr-Akademie</span><b>${txt}</b></div>`;
   }catch(e){ /* still - Akademie-Fortschritt ist ein Bonus, kein Muss */ }
 }
 // W32: Klappbereich der Schülermaske (Baustein .acc wie im Plan). Offen/zu merkt sich nur dieses Gerät.
@@ -10552,7 +10552,7 @@ function routeDetail(id){
   const profSub=E?(E.pure?`${PROFILE[E.top].word}, ${COLOR_INFO[E.top].label}`:`${PROFILE[E.top].word}-${PROFILE[E.second].word}, ${E.blend.label}`):"Bogen ausfüllen";
   // Letzte/nächste Fahrstunde direkt oben zusammengefasst (Bereich 3, Punkt 5)
   const {last:letzteStunde,next:naechsteStunde}=findLastNextLesson(s.id);
-  const letzteStundeHTML=letzteStunde?`<div class="mini-dash-row"><span>🚗 Letzte Fahrstunde</span><b>${isoDE(letzteStunde.date)}, ${esc(letzteStunde.von)} Uhr</b></div>`:"";
+  const letzteStundeHTML=letzteStunde?`<div class="mini-dash-row"><span>Letzte Fahrstunde</span><b>${isoDE(letzteStunde.date)}, ${esc(letzteStunde.von)} Uhr</b></div>`:"";
   // Standort-Satz: ein Satz statt Zahlensalat (Schülermaske-Umbau, Abschnitt E)
   let sonderDoneD=0,sonderTotD=0;
   sonderDefFuer(s).forEach(d=>{ sonderTotD+=d.soll; sonderDoneD+=Math.min(sfCount(pl.sonder[d.key]),d.soll); });
@@ -10589,7 +10589,7 @@ function routeDetail(id){
           ${s.pruefungsreifManuell&&!s.ready?`<span class="chip sehhilfe on" data-akte-zustand="pruefungsreif">${_li("flagge")} Prüfungsreif</span>`:""}
           ${s.umschreiber?`<span class="chip" data-akte-zustand="umschreiber" style="color:var(--muted);">Umschreiber</span>`:""}
           ${!pl.theorie&&s.theorieWait?`<span class="chip" data-akte-zustand="pausiert" style="color:var(--orange);border-color:var(--orange-line);">Pausiert</span>`:""}
-          ${s.telefon?`<a class="chip" href="tel:${esc(s.telefon.replace(/\s+/g,''))}" style="color:var(--gruen);text-decoration:none;"><span class="ic" style="font-size:12px;">${ICN.phone}</span> ${esc(s.telefon)}</a>`:`<button class="chip" id="telFehltBtn" style="border-color:var(--orange-line);color:var(--orange);">📵 Nummer fehlt – eintragen</button>`}
+          ${s.telefon?`<a class="chip" href="tel:${esc(s.telefon.replace(/\s+/g,''))}" style="color:var(--gruen);text-decoration:none;"><span class="ic" style="font-size:12px;">${ICN.phone}</span> ${esc(s.telefon)}</a>`:`<button class="chip" id="telFehltBtn" style="border-color:var(--orange-line);color:var(--orange);">Nummer fehlt – eintragen</button>`}
         </div>
         ${fcZeileHTML(s)}
       </div>
@@ -10604,7 +10604,7 @@ function routeDetail(id){
       </div>`:""}
     </div>
     ${wlPos?`<button class="wait-card-wrap" id="wlLeiste" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px;cursor:pointer;">
-      <span style="font-size:13px;color:var(--orange);font-weight:700;">⏳ Warteliste</span>
+      <span style="font-size:13px;color:var(--orange);font-weight:700;">Warteliste</span>
       <span style="font-size:12.5px;color:var(--muted);">Platz ${wlPos}, seit ${wlTage} ${wlTage===1?'Tag':'Tagen'}</span>
     </button>`:""}
     ${(letzteStunde&&themenDesTages(s,letzteStunde.date).gut.length+themenDesTages(s,letzteStunde.date).ueben.length>0)?`<button class="vortest-big" id="protokollBtn" style="background:#0f7d6e;border:none;width:100%;cursor:pointer;margin-top:12px;">
@@ -10629,7 +10629,7 @@ function routeDetail(id){
         <button class="check-toggle ${s.theorieWait?'on':''}" id="dashTheorieWaitToggle" aria-label="Wartet auf Theorie"></button>
       </div>`:''}
       <div class="theo-row" style="margin-top:9px;">
-        <div class="theo-label">📚 Lernstand Theorie</div>
+        <div class="theo-label">Lernstand Theorie</div>
         <div class="theo-track"><div class="theo-fill" id="theoFill" style="width:${Number(s.theoriePct)||0}%"></div></div>
         <div class="theo-pct" id="theoPct">${Number(s.theoriePct)||0} %</div>
         <button class="theo-edit-btn ic ic-blau" id="theoEdit">${ICN.pencil}</button>
@@ -10642,8 +10642,8 @@ function routeDetail(id){
     ${empfHTML?_akteKlapp("empfehlungen","Empfehlungen",empfSu,`<div id="dashEmpfehlungen">${empfHTML}</div>`):`<div id="dashEmpfehlungen"></div>`}
     ${_akteKlapp("daten","Daten & Fahrschule",datenSu,`
       <div class="mini-dash" style="margin:0;">
-        ${s.email?`<div class="mini-dash-row"><span>✉️ E-Mail</span><b>${esc(s.email)}</b></div>`:""}
-        ${s.geburtsdatum?`<div class="mini-dash-row"><span>🎂 Geburtstag</span><b>${isoDE(s.geburtsdatum).slice(0,5)}</b></div>`:""}
+        ${s.email?`<div class="mini-dash-row"><span>E-Mail</span><b>${esc(s.email)}</b></div>`:""}
+        ${s.geburtsdatum?`<div class="mini-dash-row"><span>Geburtstag</span><b>${isoDE(s.geburtsdatum).slice(0,5)}</b></div>`:""}
         ${s.beginn?`<div class="mini-dash-row"><span>Ausbildung seit</span><b>${esc(s.beginn)}</b></div>`:""}
         ${!E?`<div class="mini-dash-row"><span>Profil</span><b style="color:var(--muted);">noch offen</b></div>`:""}
         <div id="akademieFortschrittSlot" data-sid="${esc(String(s.id))}"></div>
@@ -11041,7 +11041,7 @@ function routeProfil(id,justDone){
     return null;}).filter(Boolean);
   const ow=OPEN_Q.filter(q=>(b.open[q.key]||"").length>0);
   view.innerHTML=`<div class="view-inner view-read fade-up">
-    <div class="back-row" style="justify-content:space-between"><button class="back-btn" id="backBtn">${ICN.back} ${esc(s.name)}</button><div class="btn-row" style="gap:6px;"><button class="mini-btn" id="pdfBogenBtn">📄 PDF</button><button class="mini-btn" id="bildTeilenBtn">🖼️ Bild teilen</button></div></div>
+    <div class="back-row" style="justify-content:space-between"><button class="back-btn" id="backBtn">${ICN.back} ${esc(s.name)}</button><div class="btn-row" style="gap:6px;"><button class="mini-btn" id="pdfBogenBtn">PDF</button><button class="mini-btn" id="bildTeilenBtn">Bild teilen</button></div></div>
     <div class="res-hero">
       <div class="res-dot" style="background:${E.pure?PROFILE[E.top].hex:`linear-gradient(135deg,${PROFILE[E.top].hex},${PROFILE[E.second].hex})`}">
         <span class="inner">${PROFILE[E.top].word.charAt(0)}${E.pure?"":PROFILE[E.second].word.charAt(0)}</span></div>
@@ -11969,7 +11969,7 @@ function uebernahmeCard(s){
   const pr=pruefungenUebernommen(s);
   const prTxt=pr.length?pr.map(x=>`${isoDE(x.datum)} ${x.result==="pass"?"bestanden":"nicht bestanden"}${x.pruefer?" ("+esc(x.pruefer)+")":""}`).join(", "):"keine";
   return `<div class="res-block" style="animation:none;margin-top:9px;">
-    <h4>🔁 Übernommen${u.von?" von "+esc(u.von):""}</h4>
+    <h4>Übernommen${u.von?" von "+esc(u.von):""}</h4>
     <p class="muted-p" style="font-size:13px;">Am ${isoDE(dateISO(new Date(u.am)))}, ${f.length} Fahrstunde${f.length===1?"":"n"} bisher (${Math.round(ueUebernommen(s)*10)/10} UE), Prüfungen: ${prTxt}</p>
   </div>`;
 }
@@ -11995,7 +11995,7 @@ function uePrognoseKachel(s){
       <div style="display:flex;justify-content:space-between;align-items:center;margin:5px 0;font-size:13px;color:var(--akzent-bright);"><span>Voraussichtlich noch offen</span><b>~${Math.max(0,Math.round(persoenlich+UE_PROGNOSE_PUFFER-bisher))} UE</b></div>`
     :`<p class="muted-p" style="font-size:12px;margin:4px 0 0;">Noch keine eigenen bestandenen Prüfungen für einen Durchschnitt.</p>`;
   return `<div class="res-block" style="animation:none;margin-top:9px;">
-    <h4>📊 UE-Prognose</h4>
+    <h4>UE-Prognose</h4>
     <div style="display:flex;justify-content:space-between;align-items:center;margin:5px 0;font-size:13px;"><span style="color:var(--muted);">Bisher gefahren</span><b>${Math.round(bisher)} UE</b></div>
     ${zeilePersoenlich}
     <div id="ueProgFahrschule"></div>
@@ -12194,7 +12194,7 @@ function spaetOffenWarnung(s){
   const offen=sonderDefFuer(s).filter(sd=>sfOffen(s,sd.key)>0);
   if(!offen.length)return "";
   const namen=offen.map(sd=>sd.label).join(", ");
-  return `<div style="padding:10px 14px;background:rgba(216,35,26,.08);border:1px solid rgba(216,35,26,.25);border-radius:12px;font-size:12.5px;color:#d8231a;font-weight:600;margin-bottom:2px;">⚠ ${esc(namen)} noch offen – Ausbildungsstand aber schon weit fortgeschritten.</div>`;
+  return `<div style="padding:10px 14px;background:rgba(216,35,26,.08);border:1px solid rgba(216,35,26,.25);border-radius:12px;font-size:12.5px;color:#d8231a;font-weight:600;margin-bottom:2px;">${esc(namen)} noch offen – Ausbildungsstand aber schon weit fortgeschritten.</div>`;
 }
 // Sonderfahrt-Notiz: vorn steht das Label, dahinter angehängte Notizen (z. B. aus dem Fahrstunden-Modus) bleiben erhalten.
 function _sonderNotiz(alt,label){ const t=String(alt||"").split(" · "); return t.length>1?[label].concat(t.slice(1)).join(" · "):label; }
@@ -12540,7 +12540,7 @@ function openMultiTerminErgebnis(sid,cfg,treffer){
   const label=cfg.art==="sonder"?(SF_LABEL[cfg.grp]||"Sonderfahrt"):"Übungsfahrt";
   const renderList=()=>treffer.map((t,i)=>`<label class="es-act" style="display:flex;align-items:center;gap:10px;cursor:pointer;">
     <input type="checkbox" class="mtChk" data-i="${i}" checked style="width:18px;height:18px;flex:0;">
-    <span style="flex:1;">${deWeekday(t.date)}. ${isoDE(t.date)}, ${esc(t.von)}–${esc(t.bis)}${t.fahrzeug&&t.fahrzeug!=='—'?`, 🚗 ${esc(t.fahrzeug)}`:''}</span>
+    <span style="flex:1;">${deWeekday(t.date)}. ${isoDE(t.date)}, ${esc(t.von)}–${esc(t.bis)}${t.fahrzeug&&t.fahrzeug!=='—'?`, ${esc(t.fahrzeug)}`:''}</span>
   </label>`).join("");
   openSheet(`<div class="sheet-h">${treffer.length} Termine gefunden</div>
     ${hinweis}
@@ -12640,9 +12640,9 @@ function routeSchuelerTexte(){
     const rows=offen?g.items.map(sk=>`
       <div class="res-block" style="animation:none;margin:8px 0;">
         <h4 style="font-size:14px;">${esc(sk.t)}</h4>
-        <label style="display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--gruen);text-transform:uppercase;margin:8px 0 4px;">✅ Lief gut</label>
+        <label style="display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--gruen);text-transform:uppercase;margin:8px 0 4px;">Lief gut</label>
         <textarea class="stx" data-sk="${sk.id}" data-art="gut" rows="3" placeholder="Kein Text — dann steht nur der Themenname in der Nachricht." style="width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--txt);font-size:13px;line-height:1.45;">${esc(schuelerText(sk.id,"gut"))}</textarea>
-        <label style="display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--orange);text-transform:uppercase;margin:10px 0 4px;">🔸 Üben wir weiter</label>
+        <label style="display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--orange);text-transform:uppercase;margin:10px 0 4px;">Üben wir weiter</label>
         <textarea class="stx" data-sk="${sk.id}" data-art="ueben" rows="3" placeholder="Kein Text — dann steht nur der Themenname in der Nachricht." style="width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--txt);font-size:13px;line-height:1.45;">${esc(schuelerText(sk.id,"ueben"))}</textarea>
         ${(schuelerTextIstEigen(sk.id,"gut")||schuelerTextIstEigen(sk.id,"ueben"))?`<button class="mini-btn ghost" data-stxreset="${sk.id}" style="margin-top:8px;">↺ Auf Vorgabe zurücksetzen</button>`:""}
       </div>`).join(""):"";
@@ -12701,7 +12701,7 @@ function routePlanVorlagen(){
     <div class="back-row"><button class="back-btn" id="backBtn">${ICN.back} Einstellungen</button></div>
     <p style="color:var(--muted);font-size:13px;margin-bottom:12px;">Grundstufe, Aufbaustufe und Leistungsstufe sind pro Vorlage frei gestaltbar. Sonderfahrten, Grundfahraufgaben und Technik sind für alle Vorlagen gleich (gesetzlich vorgegeben).</p>
     ${rows}
-    <div class="res-block" style="animation:none;"><h4>💬 Texte für die Schüler-Nachricht</h4>
+    <div class="res-block" style="animation:none;"><h4>Texte für die Schüler-Nachricht</h4>
       <p>Was der Schüler nach der Fahrstunde per WhatsApp bekommt — je Thema ein Text für „lief gut" und einen für „üben wir weiter". Alle Texte sind vorgeschrieben und können hier geändert werden.</p>
       <div class="btn-row"><button class="btn btn-ghost" id="openSchuelerTexte">Texte bearbeiten</button></div></div>
     <div class="res-block" style="animation:none;"><h4>+ Neues Prüfgebiet</h4>
@@ -13253,25 +13253,25 @@ function _einstellungenGesamtansicht(){
   view.innerHTML=`<div class="view-inner view-read fade-up">
     <h1 class="sec-h set-titel">Einstellungen</h1>
     ${_startHatWahl()?'<div class="res-block" id="ksStartKasten" style="animation:none;"></div>':''}
-    ${isSuperAdmin()?`<div class="res-block" style="animation:none;"><h4>👑 Admin-Panel</h4><p>Nutzer verwalten, Kill-Switch und Sync-Status.</p><div class="btn-row"><button class="btn btn-ghost" onclick="openAdminPanel()">Admin öffnen</button></div></div>`:''}
-    ${_hatAdminUmschalter()?'<div class="res-block" style="animation:none;"><h4>⚙️ Weitere Einstellungen</h4><p>Alle anderen Einstellungen (App, Kalender, Verdienst) findest du in der Fahrlehrer-Ansicht. Dorthin: oben „Fahrlehrer-Ansicht“ antippen.</p></div>':''}
+    ${isSuperAdmin()?`<div class="res-block" style="animation:none;"><h4>Admin-Panel</h4><p>Nutzer verwalten, Kill-Switch und Sync-Status.</p><div class="btn-row"><button class="btn btn-ghost" onclick="openAdminPanel()">Admin öffnen</button></div></div>`:''}
+    ${_hatAdminUmschalter()?'<div class="res-block" style="animation:none;"><h4>Weitere Einstellungen</h4><p>Alle anderen Einstellungen (App, Kalender, Verdienst) findest du in der Fahrlehrer-Ansicht. Dorthin: oben „Fahrlehrer-Ansicht“ antippen.</p></div>':''}
   </div>`;
   _startseiteEinbauen();
 }
 function routeSettings(){
   $("#tbTitle").textContent="Einstellungen";setFab(false);view.scrollTop=0;
   if(_fsAgg){ _einstellungenGesamtansicht(); return; }
-  const adminBtn=isSuperAdmin()?`<div class="res-block" style="animation:none;"><h4>👑 Admin-Panel</h4><p>Nutzer verwalten, Kill-Switch und Sync-Status.</p><div class="btn-row"><button class="btn btn-ghost" onclick="openAdminPanel()">Admin öffnen</button></div></div>
-  <div class="res-block" style="animation:none;"><h4>🏫 Fahrschulen</h4><p>Fahrschulen, Fahrlehrer, Schüler und Pakete verwalten.</p><div class="btn-row"><button class="btn btn-ghost" onclick="routeFahrschulenListe()">Fahrschulen verwalten</button></div></div>
-  <div class="res-block" style="animation:none;"><h4>🎓 Akademie-Vermittlung</h4><p style="font-size:13px;color:var(--muted);">Beträge & Aufteilung für Simulator-/Videoakademie-Empfehlungen. Solange leer, wird bei einer Auszahlung nur "noch nicht konfiguriert" angezeigt — nichts wird stillschweigend falsch berechnet.</p><div id="akadVermittlungCfg"><p class="muted-p" style="font-size:12.5px;">Lade …</p></div></div>`:"";
+  const adminBtn=isSuperAdmin()?`<div class="res-block" style="animation:none;"><h4>Admin-Panel</h4><p>Nutzer verwalten, Kill-Switch und Sync-Status.</p><div class="btn-row"><button class="btn btn-ghost" onclick="openAdminPanel()">Admin öffnen</button></div></div>
+  <div class="res-block" style="animation:none;"><h4>Fahrschulen</h4><p>Fahrschulen, Fahrlehrer, Schüler und Pakete verwalten.</p><div class="btn-row"><button class="btn btn-ghost" onclick="routeFahrschulenListe()">Fahrschulen verwalten</button></div></div>
+  <div class="res-block" style="animation:none;"><h4>Akademie-Vermittlung</h4><p style="font-size:13px;color:var(--muted);">Beträge & Aufteilung für Simulator-/Videoakademie-Empfehlungen. Solange leer, wird bei einer Auszahlung nur "noch nicht konfiguriert" angezeigt — nichts wird stillschweigend falsch berechnet.</p><div id="akadVermittlungCfg"><p class="muted-p" style="font-size:12.5px;">Lade …</p></div></div>`:"";
   const eigenerSlug=_authProfile&&_authProfile.slug;
-  const buchungslinksBtn=(eigenerSlug&&_authProfile&&(_authProfile.rolle==="fahrlehrer"||_authProfile.rolle==="super_admin"||_leitungFaehrtSelbst()))?`<div class="res-block" style="animation:none;"><h4>🚗 Mein Buchungs-QR fürs Auto</h4><p>Großer QR-Code für Schalter oder Automatik, zum Ausdrucken fürs Auto. Schüler scannen ihn und buchen direkt bei dir.</p><div class="btn-row"><button type="button" class="btn btn-primary" onclick="routeBuchungsQR()">Buchungs-QR öffnen</button></div></div>`+_fsBuchungslinksHTML(eigenerSlug,"Meine"):"";
+  const buchungslinksBtn=(eigenerSlug&&_authProfile&&(_authProfile.rolle==="fahrlehrer"||_authProfile.rolle==="super_admin"||_leitungFaehrtSelbst()))?`<div class="res-block" style="animation:none;"><h4>Mein Buchungs-QR fürs Auto</h4><p>Großer QR-Code für Schalter oder Automatik, zum Ausdrucken fürs Auto. Schüler scannen ihn und buchen direkt bei dir.</p><div class="btn-row"><button type="button" class="btn btn-primary" onclick="routeBuchungsQR()">Buchungs-QR öffnen</button></div></div>`+_fsBuchungslinksHTML(eigenerSlug,"Meine"):"";
   // K13: Abmelden steht jetzt ganz unten unter „Mehr“, nicht mehr hier
   const kapWoche=kapazitaetAutoWoche();
   view.innerHTML=`<div class="view-inner view-read fade-up">
     <h1 class="sec-h set-titel">Einstellungen</h1>
     ${_startHatWahl()?'<div class="res-block" id="ksStartKasten" style="animation:none;"></div>':''}
-    ${_authUser?`<div class="res-block" style="animation:none;background:rgba(74,139,69,.06);border-color:rgba(74,139,69,.2);"><h4 style="color:var(--akzent-bright)">☁ Cloud-Konto</h4><p style="color:var(--muted);font-size:13px;">${esc(_authUser.email)}</p>${_ohneEigenenStand()||_fsAgg?`<p style="color:var(--muted);font-size:12px;margin-top:4px;">Daten werden automatisch gesichert.</p>`:`<button type="button" class="sync-einst" data-sync-oeffnen data-sync="${window.SYNC?SYNC.zustand().farbe:"gruen"}"><span class="sync-mini" aria-hidden="true"></span><span data-sync-text>${esc(window.SYNC?SYNC.kurztext():"")}</span></button>`}</div>`:""}
+    ${_authUser?`<div class="res-block" style="animation:none;background:rgba(74,139,69,.06);border-color:rgba(74,139,69,.2);"><h4 style="color:var(--akzent-bright)">Cloud-Konto</h4><p style="color:var(--muted);font-size:13px;">${esc(_authUser.email)}</p>${_ohneEigenenStand()||_fsAgg?`<p style="color:var(--muted);font-size:12px;margin-top:4px;">Daten werden automatisch gesichert.</p>`:`<button type="button" class="sync-einst" data-sync-oeffnen data-sync="${window.SYNC?SYNC.zustand().farbe:"gruen"}"><span class="sync-mini" aria-hidden="true"></span><span data-sync-text>${esc(window.SYNC?SYNC.kurztext():"")}</span></button>`}</div>`:""}
 
     <div class="acc set-acc${_settingsAccOpen==='app'?' open':''}" data-acckey="app"><button class="acc-h" onclick="_settingsAccToggle('app')" style="cursor:pointer;"><span class="set-ic" style="width:30px;">${_li("handy")}</span><span style="flex:1;text-align:left;font-family:'Anton',sans-serif;text-transform:uppercase;font-size:15px;letter-spacing:.03em;">App anpassen</span><span class="chev">${ICN.chev}</span></button>
       <div class="acc-body"><div class="acc-inner" style="padding:0 16px 16px;">
@@ -13289,7 +13289,7 @@ function routeSettings(){
           <div class="field"><div class="toggle-row"><div><div class="tc-name" style="font-weight:800;font-size:14px;">Simulator-Empfehlung</div><div class="tc-sub" style="font-size:12.5px;color:var(--muted);margin-top:2px;">Karte in der Schülerakte</div></div><button class="check-toggle${DB.sichtbarkeit.simulator?' on':''}" data-vis="simulator"></button></div></div>
           <div class="field"><div class="toggle-row"><div><div class="tc-name" style="font-weight:800;font-size:14px;">Videoakademie-Empfehlung</div><div class="tc-sub" style="font-size:12.5px;color:var(--muted);margin-top:2px;">Karte in der Schülerakte</div></div><button class="check-toggle${DB.sichtbarkeit.akademie?' on':''}" data-vis="akademie"></button></div></div>
         </div>
-        <div class="res-block" style="animation:none;"><h4>🌤 Wetter-Widget</h4>
+        <div class="res-block" style="animation:none;"><h4>Wetter-Widget</h4>
           <p>Das Wetter kommt kostenlos vom Deutschen Wetterdienst. Du brauchst nichts einzurichten. Unten kannst du deinen Ort einstellen.</p>
           <p style="font-size:13px;color:var(--muted);margin:6px 0 12px;">Für das Wetter erfährt der Wetterdienst die Internet-Adresse deines Geräts, aber keine Schülerdaten.</p>
           <div class="field"><div class="toggle-row"><div><div class="tc-name" style="font-weight:800;font-size:14px;">Wetter zeigen</div></div><button type="button" class="check-toggle${_wetterAn()?' on':''}" id="weatherOnToggle" aria-label="Wetter zeigen"></button></div></div>
@@ -13307,7 +13307,7 @@ function routeSettings(){
           <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
             <b style="font-size:18px;">${kapWoche}</b><span style="color:var(--muted);font-size:13px;">Slots/Woche</span>
           </div></div>
-        <div class="res-block" style="animation:none;"><h4>📋 Ausbildungsplan-Vorlagen</h4>
+        <div class="res-block" style="animation:none;"><h4>Ausbildungsplan-Vorlagen</h4>
           <p>Grundstufe, Aufbaustufe und Leistungsstufe individuell gestalten — z.B. eigene Prüfgebiete anlegen.</p>
           <div class="btn-row"><button class="btn btn-ghost" onclick="routePlanVorlagen()">Vorlagen verwalten</button></div></div>
         <div class="res-block" style="animation:none;"><h4>⬛ QR-Code für andere Links</h4>
@@ -13328,7 +13328,7 @@ function routeSettings(){
           </div>
           ${DB.verdienstPin?`<div class="field" style="margin-top:12px;"><div class="toggle-row"><div><div class="tc-name" style="font-weight:800;font-size:14px;">Auto-Sperre nach Inaktivität</div><div class="tc-sub" style="font-size:12.5px;color:var(--muted);margin-top:2px;">Verdienst-Anzeige sperrt sich nach 3 Min. ohne Berührung von selbst wieder</div></div><button class="check-toggle${DB.verdienstAutoLock?' on':''}" id="vdAutoLockToggle"></button></div></div>`:''}
         </div>
-        <div class="res-block" style="animation:none;"><h4>🔒 Sicherheit</h4>
+        <div class="res-block" style="animation:none;"><h4>Sicherheit</h4>
           <p style="font-size:13px;color:var(--muted);">Falls dein Handy mal verloren geht oder du dir unsicher bist, ob du irgendwo noch angemeldet bist.</p>
           <div class="btn-row"><button class="btn btn-ghost" id="allDevicesLogoutBtn">Von allen Geräten abmelden</button></div>
           <p style="font-size:13px;color:var(--muted);margin-top:12px;">Schnell-Entsperrung mit Fingerabdruck/Gesicht auf diesem Gerät (ersetzt nicht dein Passwort, ist nur ein schneller Riegel davor).</p>
@@ -13360,22 +13360,22 @@ function routeSettings(){
 
     <div class="acc set-acc${_settingsAccOpen==='sonst'?' open':''}" data-acckey="sonst"><button class="acc-h" onclick="_settingsAccToggle('sonst')" style="cursor:pointer;"><span class="set-ic" style="width:30px;">${_li("info")}</span><span style="flex:1;text-align:left;font-family:'Anton',sans-serif;text-transform:uppercase;font-size:15px;letter-spacing:.03em;">Sonstiges</span><span class="chev">${ICN.chev}</span></button>
       <div class="acc-body"><div class="acc-inner" style="padding:0 16px 16px;">
-        ${_authUser?`<div class="res-block" style="animation:none;"><h4>🔔 Push-Benachrichtigungen</h4>
+        ${_authUser?`<div class="res-block" style="animation:none;"><h4>Push-Benachrichtigungen</h4>
           <p id="pushStatusTxt" style="color:var(--muted);font-size:13px;">Wird geprüft …</p>
           <div class="btn-row"><button class="btn btn-ghost" id="pushEnableBtn" onclick="enablePushNotifications()">Aktivieren</button></div>
         </div>`:""}
         <div class="res-block" style="animation:none;">
-          <h4>📖 Kurzanleitung</h4>
+          <h4>Kurzanleitung</h4>
           <details style="margin-top:4px;">
             <summary style="color:var(--muted);font-size:13px;cursor:pointer;padding:4px 0;">Anzeigen</summary>
             <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--txt);line-height:1.6;">
-              <div><b style="color:var(--akzent-bright)">🏠 Dashboard</b><br>Übersicht: aktive Schüler, Kapazität, nächste Prüfungen. Kacheln antippen für Schnellzugriff.</div>
+              <div><b style="color:var(--akzent-bright)">Dashboard</b><br>Übersicht: aktive Schüler, Kapazität, nächste Prüfungen. Kacheln antippen für Schnellzugriff.</div>
               <div><b style="color:var(--akzent-bright)"><span class="ic ic-gruen" style="font-size:14px;">${ICN.users}</span> Schüler</b><br>Alle aktiven Schüler. + oben rechts = neuer Schüler. Schüler antippen = Detailansicht mit Plan, Bogen, Historie.</div>
-              <div><b style="color:var(--akzent-bright)">📋 Ausbildungsplan</b><br>Grüne Ampel = geschafft, Gelb = in Arbeit, Rot = fehlt noch. FC = Fahrcheck. Sonderfahrten einzeln abhaken.</div>
-              <div><b style="color:var(--akzent-bright)">🧠 Persönlichkeitsbogen</b><br>65 Fragen → DISC-Profil (Rot/Gelb/Grün/Blau). Zeigt Coaching-Hinweise für den Umgang mit dem Schüler.</div>
+              <div><b style="color:var(--akzent-bright)">Ausbildungsplan</b><br>Grüne Ampel = geschafft, Gelb = in Arbeit, Rot = fehlt noch. FC = Fahrcheck. Sonderfahrten einzeln abhaken.</div>
+              <div><b style="color:var(--akzent-bright)">Persönlichkeitsbogen</b><br>65 Fragen → DISC-Profil (Rot/Gelb/Grün/Blau). Zeigt Coaching-Hinweise für den Umgang mit dem Schüler.</div>
               <div><b style="color:var(--akzent-bright)"><span class="ic ic-gold" style="font-size:14px;">${ICN.trophy}</span> Prüfungen</b><br>Termin eintragen → Ergebnis eintragen. Bestandene Prüfungen verschwinden automatisch ins Archiv.</div>
               <div><b style="color:var(--akzent-bright)"><span class="ic ic-gold" style="font-size:14px;">${ICN.cal}</span> Kalender</b><br>Fahrstunden planen, Fahrzeug zuweisen, Sonderfahrten eintragen. Feiertage (Hessen) automatisch markiert.</div>
-              <div><b style="color:var(--akzent-bright)">⏳ Warteliste</b><br>Schüler landen hier ab 90 % Ausbildungsstand + bestandener Theorie. Reihenfolge = ältestes Datum zuerst.</div>
+              <div><b style="color:var(--akzent-bright)">Warteliste</b><br>Schüler landen hier ab 90 % Ausbildungsstand + bestandener Theorie. Reihenfolge = ältestes Datum zuerst.</div>
               <div><b style="color:var(--akzent-bright)"><span class="ic ic-gold" style="font-size:14px;">${ICN.chart}</span> Statistik</b><br>Prüfungsquote, Durchfallanalyse, Prüfer-Statistik, monatlicher Verdienst (PIN-geschützt).</div>
               <div><b style="color:var(--akzent-bright)"><span class="ic ic-blau" style="font-size:14px;">${ICN.pencil}</span> Zeichenfläche</b><br>Kreuzungen und Situationen zeichnen. Objekte aus dem Panel per Drag&amp;Drop platzieren. Stift, Radierer, Undo.</div>
               <div><b style="color:var(--akzent-bright)"><span class="ic ic-gold" style="font-size:14px;">${ICN.save}</span> Backup</b><br>Daten werden automatisch in der Cloud gespeichert. Manuelles Backup zusätzlich empfohlen — z.B. einmal pro Woche.</div>
@@ -13383,7 +13383,7 @@ function routeSettings(){
           </details>
         </div>
         <div class="res-block" style="animation:none;">
-          <h4>📜 Nutzungsbedingungen</h4>
+          <h4>Nutzungsbedingungen</h4>
           <p style="font-size:13px;color:var(--muted);">Zuletzt bestätigt: ${(_authProfile&&_authProfile.agb_akzeptiert_am)?isoDE((_authProfile.agb_akzeptiert_am||"").slice(0,10))+", Version "+esc(_authProfile.agb_akzeptiert_version||"–"):"noch nicht"}</p>
           <div class="btn-row"><button class="btn btn-ghost" onclick="openAgbSheet()">Ansehen</button><button class="btn btn-ghost" onclick="printAgb()">Als PDF</button></div>
         </div>
@@ -13503,14 +13503,14 @@ function openAddSheet(){
   openSheet(`<div class="sheet-h">Hinzufügen</div>
     <div class="add-grid">
       ${buero?`
-      <button class="add-opt" data-add="ersthilfe"><span class="ao-ic" style="color:${CAL_ARTEN.ersthilfe.col}">🚑</span><span class="ao-l">Erste Hilfe</span></button>
+      <button class="add-opt" data-add="ersthilfe"><span class="ao-ic" style="color:${CAL_ARTEN.ersthilfe.col}">${ICN.cal||"+"}</span><span class="ao-l">Erste Hilfe</span></button>
       `:`
       <button class="add-opt" data-add="fahrstunde"><span class="ao-ic" style="color:${CAL_ARTEN.fahrstunde.col}">${ICN.cal||"+"}</span><span class="ao-l">Fahrstunde</span></button>
       <button class="add-opt" data-add="sonder"><span class="ao-ic" style="color:${CAL_ARTEN.sonder.col}">${ICN.cal||"+"}</span><span class="ao-l">Sonderfahrt</span></button>
       <button class="add-opt" data-add="schalt"><span class="ao-ic" style="color:${CAL_ARTEN.schalt.col}">${ICN.cal||"+"}</span><span class="ao-l">Schaltkompetenz</span></button>
       <button class="add-opt" data-add="pruefung"><span class="ao-ic" style="color:${CAL_ARTEN.pruefung.col}">${ICN.trophy||"+"}</span><span class="ao-l">Prüfung</span></button>
       <button class="add-opt" data-add="theorie"><span class="ao-ic" style="color:${CAL_ARTEN.theorie.col}">${ICN.note||"+"}</span><span class="ao-l">Theorie</span></button>
-      <button class="add-opt" data-add="multi"><span class="ao-ic" style="color:var(--akzent)">🗓️</span><span class="ao-l">Mehrere Termine</span></button>
+      <button class="add-opt" data-add="multi"><span class="ao-ic" style="color:var(--akzent)">${ICN.cal||"+"}</span><span class="ao-l">Mehrere Termine</span></button>
       <button class="add-opt" data-add="block"><span class="ao-ic" style="color:#88939a">${ICN.lock||"✕"}</span><span class="ao-l">Zeit blockieren</span></button>
       `}
     </div>`);
@@ -13599,7 +13599,7 @@ function openBlockSheet(){
     <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">Blockiert einen oder mehrere Tage. Zählt nicht als Fahrstunde.</p>
     <div class="field"><label>Was?</label>
       <div class="seg">
-        <button class="seg-i on" id="blTypUrlaub" data-blocktyp="urlaub">🏖️ Urlaub</button>
+        <button class="seg-i on" id="blTypUrlaub" data-blocktyp="urlaub">Urlaub</button>
         <button class="seg-i" id="blTypSonstiges" data-blocktyp="sonstiges">Sonstiges</button>
       </div>
     </div>
@@ -13650,7 +13650,7 @@ function _blockZeitraum(l){
 }
 function openBlockEventSheet(l){
   const tage=_blockZeitraum(l), von=tage[0].date, bis=tage[tage.length-1].date;
-  const icon=l.blockTyp==="urlaub"?"🏖️ ":"";
+  const icon="";
   const titel=`${icon}${esc(l.name||"Blockiert")}`;
   const zr=von===bis?isoDE(von):`${isoDE(von).slice(0,6)}–${isoDE(bis)}`;
   openSheet(`<div class="sheet-h">${titel}</div>
@@ -13669,7 +13669,7 @@ function openBlockEventSheet(l){
     let typ=l.blockTyp==="urlaub"?"urlaub":"sonstiges";
     openSheet(`<div class="sheet-h">Zeitraum ändern</div>
       <div class="field"><label>Was?</label><div class="seg">
-        <button class="seg-i${typ==="urlaub"?" on":""}" data-bt="urlaub" type="button">🏖️ Urlaub</button>
+        <button class="seg-i${typ==="urlaub"?" on":""}" data-bt="urlaub" type="button">Urlaub</button>
         <button class="seg-i${typ!=="urlaub"?" on":""}" data-bt="sonstiges" type="button">Sonstiges</button></div></div>
       <div class="field"><label for="bzVon">Von (Datum)</label><input type="date" id="bzVon" value="${esc(von)}"></div>
       <div class="field"><label for="bzBis">Bis (Datum)</label><input type="date" id="bzBis" value="${esc(bis)}"></div>
@@ -13712,7 +13712,7 @@ function _kfFrage(konflikte,weiter,abbruch){
   const tage=new Set(konflikte.map(k=>k.datumNeu)), mitTag=tage.size>1;
   const zeilen=konflikte.slice(0,6).map(k=>`<li><b>${mitTag?esc(isoDE(k.t.datum).slice(0,6))+" ":""}${esc(k.t.von)}–${esc(k.t.bis)}</b> ${esc(_kfName(k.t))}${_fsAgg&&k.t.fahrlehrer?esc(", "+((DB.lessons.find(x=>x.id===k.t.id)||{})._fahrlehrerName||"")):""}<br><span class="kf-grund">${k.gruende.map(g=>({fahrlehrer:"gleicher Fahrlehrer",schueler:"gleicher Schüler",fahrzeug:"gleiches Fahrzeug"})[g]).join(", ")}</span></li>`).join("");
   const mehr=konflikte.length>6?`<li>… und ${konflikte.length-6} weitere</li>`:"";
-  openSheet(`<div class="sheet-h">⚠ Überschneidung</div>
+  openSheet(`<div class="sheet-h">Überschneidung</div>
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 8px;">Zur gleichen Zeit ist schon etwas eingetragen:</p>
     <ul class="kf-liste">${zeilen}${mehr}</ul>
     <p style="font-size:14px;margin:10px 0 14px;font-weight:600;">Trotzdem speichern?</p>
@@ -13749,7 +13749,7 @@ function openVehiclePicker(ctx,onPick){
     ${ctx.sub?`<p class="muted-p" style="font-size:13px;margin:-4px 0 6px;">${esc(ctx.sub)}</p>`:""}
     <div class="es-actions">
       ${fzGroup(fzSchalt,`<span class="ic" style="font-size:11px;">${ICN.gear}</span> Schalter`,"#c4607d")}
-      ${fzGroup(fzAuto,"⚡ Automatik","#4a8b45")}
+      ${fzGroup(fzAuto,"Automatik","#4a8b45")}
       <button class="es-act" id="fzSkip" style="margin-top:8px;">Kein Fahrzeug (überspringen)</button>
     </div>`,neu?{neu:true}:undefined);
   document.querySelectorAll(".fz-opt").forEach(b=>b.addEventListener("click",()=>{ const fz=fzList.find(f=>f.id===b.dataset.fzid); onPick(fz?fz.name:null); }));
@@ -13889,14 +13889,14 @@ function openEventSheet(kind,id,sid){
   openSheet(`<div class="sheet-h">${st?esc(st.name):titelTermin}</div>
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 ${l.note?'8px':'16px'};">${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}, ${l.lektion?lektionTitel(l.lektion):artLab} ${statusInfo}</p>
     ${st?fristenHinweisHTML(st.id):""}
-    ${(()=>{ const ev=dayEvents(l.date).find(e=>e.kind==="lesson"&&e.id===l.id); return ev&&ev.doppelt?`<div class="es-note">ℹ️ Doppelt: Diese Prüfung steht auch auf der Prüfungstafel bzw. hat schon ein Ergebnis. Sie zählt nur einmal (2 UE) – dieser Eintrag zählt nicht mit.</div>`:""; })()}
+    ${(()=>{ const ev=dayEvents(l.date).find(e=>e.kind==="lesson"&&e.id===l.id); return ev&&ev.doppelt?`<div class="es-note">Doppelt: Diese Prüfung steht auch auf der Prüfungstafel bzw. hat schon ein Ergebnis. Sie zählt nur einmal (2 UE) – dieser Eintrag zählt nicht mit.</div>`:""; })()}
     ${_ptIstSpiegel(l)?`<div class="es-note">Ändern unter „Prüfungen“: Verschieben, Tauschen, Absagen.</div>`:""}
     ${l.note?`<div class="es-note">${esc(l.note)}</div>`:''}
     <div class="es-actions">
       ${(fcRelevant&&st&&l.date<=todayISO())?(()=>{
         const tg=themenDesTages(st,l.date);
         const n=tg.gut.length+tg.ueben.length;
-        return `<button class="es-act primary" id="esProtokoll" style="background:#0f7d6e;border-color:#0f7d6e;color:#fff;">📤 Stunde abschließen, Protokoll schicken${n?` <b>(${n} Thema${n===1?"":"en"})</b>`:""}</button>`;
+        return `<button class="es-act primary" id="esProtokoll" style="background:#0f7d6e;border-color:#0f7d6e;color:#fff;">Stunde abschließen, Protokoll schicken${n?` <b>(${n} Thema${n===1?"":"en"})</b>`:""}</button>`;
       })():''}
       ${st?`<button class="es-act primary" id="esAkte">Schülerakte öffnen</button>`:''}
       ${l.art==="theorie"&&_authProfile&&_authProfile.fahrschule_id?`<button class="es-act primary" id="esAnwesend">Anwesenheit eintragen</button>`:''}
@@ -13907,7 +13907,7 @@ function openEventSheet(kind,id,sid){
       <button class="es-act" id="esOther">Mit anderem Schüler gefahren</button>
       <button class="es-act" id="esNoshow">Nicht erschienen</button>
       <button class="es-act" id="esCancel">Abgebrochen</button>`}
-      ${fcRelevant?`<button class="es-act" id="esGift">🎁 Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?`, <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
+      ${fcRelevant?`<button class="es-act" id="esGift">Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?`, <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
       ${l.status&&l.status!=="geplant"?`<button class="es-act" id="esReset">Status zurücksetzen</button>`:''}
       ${_ptIstSpiegel(l)?"":`<button class="es-act danger" id="esDelete">${istNachweisStunde(l)?"Stornieren":"Termin löschen"}</button>`}
       ${_ptIstSpiegel(l)||l.art==="block"||istNachweisStunde(l)||isAbsolved(l.date,l.bis||l.von)?"":`<button class="es-act danger ma-einstieg" id="esMehrAbsagen">Weitere Termine mit absagen …</button>`}
@@ -14116,13 +14116,13 @@ function openEventEdit(id,overrides){
   const fcStatus=l.buero_fc_status||"offen";
   const fcBlock=fcRelevant?`<div class="field"><label>Fahrcheck-Kontrolle (Büro)</label>
     <div class="btn-row">
-      <button class="es-act${fcStatus==='abgegeben'?' primary':''}" id="esFcAb" type="button">✅ Abgegeben</button>
-      <button class="es-act${fcStatus==='fehlt'?' primary':''}" id="esFcFehlt" type="button">❌ Fehlt</button>
+      <button class="es-act${fcStatus==='abgegeben'?' primary':''}" id="esFcAb" type="button">Abgegeben</button>
+      <button class="es-act${fcStatus==='fehlt'?' primary':''}" id="esFcFehlt" type="button">Fehlt</button>
     </div>
     ${l.buero_fc_nachgereicht_am?`<p class="muted-p" style="font-size:11.5px;margin-top:4px;">Nachgereicht am ${isoDE(l.buero_fc_nachgereicht_am)}</p>`:''}
   </div>`:'';
   const konflikt=(_fsAgg&&cur.fahrzeug)?_fsFahrzeugKonflikt(id,cur.date,cur.von,cur.fahrzeug):null;
-  const konfliktBlock=konflikt?`<p class="muted-p" style="font-size:12px;color:#cf9a3e;margin:-4px 0 8px;">⚠ ${esc(cur.fahrzeug)} ist zu dieser Zeit schon bei ${esc(konflikt)} eingetragen — nur ein Hinweis, buchen geht trotzdem.</p>`:'';
+  const konfliktBlock=konflikt?`<p class="muted-p" style="font-size:12px;color:#cf9a3e;margin:-4px 0 8px;">${esc(cur.fahrzeug)} ist zu dieser Zeit schon bei ${esc(konflikt)} eingetragen — nur ein Hinweis, buchen geht trotzdem.</p>`:'';
   openSheet(`<div class="sheet-h">Bearbeiten</div>
     <div class="field"><label>Datum</label><input type="date" id="esDate" value="${esc(cur.date)}"></div>
     <div class="field"><label>Uhrzeit (Beginn)</label><input type="time" id="esTime" value="${esc(cur.von)}"></div>
@@ -14630,7 +14630,7 @@ function _w34Zeile(r){ // {haupt, fz, vn, info}
 }
 function _w34ChipHTML(r){
   const z=_w34Zeile(r);
-  return `<div class="cw-ev cw-fremd" data-fremd="${esc(z.info)}" role="note"><span class="cw-evt">${esc(r.von)}</span><span class="cw-evn">🔒 ${_calLehrerFilter?esc((CAL_ARTEN[r.art]||CAL_ARTEN.fahrstunde).lab):"belegt"}${z.fz?`<span class="cw-fz">${esc(z.fz)}</span>`:''}</span><span class="cw-fl">${esc(z.vn)}</span></div>`;
+  return `<div class="cw-ev cw-fremd" data-fremd="${esc(z.info)}" role="note"><span class="cw-evt">${esc(r.von)}</span><span class="cw-evn">${_calLehrerFilter?esc((CAL_ARTEN[r.art]||CAL_ARTEN.fahrstunde).lab):"belegt"}${z.fz?`<span class="cw-fz">${esc(z.fz)}</span>`:''}</span><span class="cw-fl">${esc(z.vn)}</span></div>`;
 }
 function calFilterAktiv(){ return !!(_fzAktiv()||(!_fsAgg&&_calLehrerFilter)||_calNurFrei||_calFcOffen); }
 function openCalFilterSheet(){
@@ -15124,7 +15124,7 @@ function calDayHTML(){
       const dispNameDay=(e.art==="theorie"&&e.lektion)?esc("Lektion "+e.lektion):esc(sehrSchmal?firstName(e.name):e.name);
       blocks+=`<div class="ct-ev${off?' off':''}${examSoon?' exam-soon':''}${kfKl}${sp&&sp.spalten>1?' ct-schmal':''}${sehrSchmal?' ct-sehr-schmal':''}${e.art==='block'?' ct-blockhinten':''}" style="top:${top}px;height:${h}px;${spStil}border-left-color:${c.col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"><div class="${tKl}">${kfZ}${min2hm(it.von)}${flTxt}</div><div class="ct-ev-n">${dispNameDay}${sf}</div><div class="ct-ev-a">${c.lab}${stat}</div></div>`;
     } else if(it.type==="fremd"){ const z=_w34Zeile(it.r);
-      blocks+=`<div class="ct-ev ct-fremd${sp&&sp.spalten>1?' ct-schmal':''}${sp&&sp.spalten>=3?' ct-sehr-schmal':''}" style="top:${top}px;height:${h}px;${spStil}" data-fremd="${esc(z.info)}" role="note"><div class="ct-ev-t">${esc(it.r.von)}–${esc(it.r.bis)}</div><div class="ct-ev-n">🔒 ${esc(z.haupt)}</div><div class="ct-ev-a">${esc(z.vn)}</div></div>`;
+      blocks+=`<div class="ct-ev ct-fremd${sp&&sp.spalten>1?' ct-schmal':''}${sp&&sp.spalten>=3?' ct-sehr-schmal':''}" style="top:${top}px;height:${h}px;${spStil}" data-fremd="${esc(z.info)}" role="note"><div class="ct-ev-t">${esc(it.r.von)}–${esc(it.r.bis)}</div><div class="ct-ev-n">${esc(z.haupt)}</div><div class="ct-ev-a">${esc(z.vn)}</div></div>`;
     } else if(it.type==="free"){ const s=it.s; const c=CAL_ARTEN[s.art]||CAL_ARTEN.fahrstunde;
       blocks+=`<button class="ct-free" style="top:${top}px;height:${h}px" data-freeslot="${esc(iso)}|${esc(s.von)}|${esc(s.bis)}|${esc(s.art)}"><span>${min2hm(it.von)}, frei</span><span class="ct-free-p">+ vergeben</span></button>`;
     } else { const c=CAL_ARTEN.theorie;
@@ -15134,7 +15134,7 @@ function calDayHTML(){
   const cnt=countRange(iso,iso);
   const doneUE=dayUE(iso,true), planUE=dayUE(iso,false);
   const hol=holidayName(iso);
-  return `${hol?`<div class="cd-holiday">🎌 ${esc(hol)}, Feiertag in Hessen</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
+  return `${hol?`<div class="cd-holiday">${esc(hol)}, Feiertag in Hessen</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
     ${quer?`<div class="ct-quer-hinweis">${maxSp} Termine gleichzeitig – seitlich wischen ↔</div><div class="ct-quer">`:''}<div class="ct-wrap" style="height:${totalH}px${quer?`;min-width:${52+maxSp*CT_SPALTE_MIN}px`:''}">${quer?'<div class="ct-zeitspalte"></div>':''}${hourLines}${nowLine}<div class="ct-events">${blocks}</div></div>${quer?'</div>':''}`;
 }
 // UE eines Tages (done=nur absolvierte)
@@ -16747,7 +16747,7 @@ function examReadyCard(s){
   if(s.ready){
     const t=terminFor(s.id); const R=examReadiness(s);
     const hatTermin=_tafel().some(t=>(t.slots||[]).includes(s.id));
-  const badge=hatTermin?'':(R.ready?`<span class="chip" style="border-color:var(--gruen);color:var(--gruen)">✓ Bereit zur Einteilung</span>`:`<span class="chip" style="border-color:var(--orange-line);color:var(--orange)">⏳ In Vorbereitung, noch ${R.openCount} ${R.openCount===1?"Punkt":"Punkte"}</span>`);
+  const badge=hatTermin?'':(R.ready?`<span class="chip" style="border-color:var(--gruen);color:var(--gruen)">✓ Bereit zur Einteilung</span>`:`<span class="chip" style="border-color:var(--orange-line);color:var(--orange)">In Vorbereitung, noch ${R.openCount} ${R.openCount===1?"Punkt":"Punkte"}</span>`);
     return `<div class="ready-card active">
       <div class="ready-head">
         <div class="rc-ic">${ICN.trophy}</div>
@@ -17521,7 +17521,7 @@ function routeFCMissing(){
     <div class="sec-h" style="margin:4px 0 4px;">FC <span class="o">vergessen</span></div>
     <p class="muted-p" style="font-size:13.5px;margin-bottom:14px;">Wenn ein Schüler einen oder beide Fahrchecks nicht dabei hatte. ${_lohnRegelAktiv()&&window.KR&&KR.LOHN_FC_AB?`Ab ${isoDE(KR.LOHN_FC_AB)} gibt es für so eine Stunde keinen Lohn, bis der Fahrcheck nachgereicht ist und das Büro ihn hat. Dann zählt der volle Lohn im Monat des Nachreichens.`:"Sobald nachgereicht, fließt der Verdienst im aktuellen Monat nach."}</p>
     <div class="fc-miss-sum">Aktuell entgehen dir <b>${eurFmt(eur)}</b> durch ${forg.length} vergessene${forg.length===1?'n':''} Fahrcheck${forg.length===1?'':'s'}.</div>`;
-  if(!groups.length)h+=`<p class="muted-p" style="text-align:center;padding:20px;">Niemand hat aktuell FC vergessen 🎉</p>`;
+  if(!groups.length)h+=`<p class="muted-p" style="text-align:center;padding:20px;">Niemand hat aktuell FC vergessen</p>`;
   else groups.forEach(g=>{ const st=DB.students.find(s=>s.id===g.sid); const cnt=g.lessons.length; const euro=Math.round(g.ue*DB.verdienst.proUE);
     h+=`<div class="fc-grp"><div class="fc-grp-head"><div class="fc-nm">${esc(st?st.name:"—")}</div><div class="fc-grp-eur">−${eurFmt(euro)}, ${cnt}×</div></div>`;
     g.lessons.forEach(l=>{ h+=`<div class="fc-miss-row">
@@ -17565,7 +17565,7 @@ function nextStudentCardHTML(){
       <div class="ns-time">${esc(e.von)}<span>–${esc(e.bis)}</span></div>
     </div>
     <div class="ns-name">${esc(e.name)}</div>
-    <div class="ns-meta">${dlabel}, ${artLab}${fzName?`, 🚗 ${fzName}`:''}</div>
+    <div class="ns-meta">${dlabel}, ${artLab}${fzName?`, ${fzName}`:''}</div>
     <div id="nsWetterHinweis"></div>
     <div class="ns-actions">
       <button class="ns-act" data-nsact="other" data-lid="${e.id}" data-kind="${e.kind}">Anderer Schüler</button>
@@ -18077,9 +18077,9 @@ function _dashTilesHTML(act,ready,q,wocheEuro,naechsteTheorie){
     quote:`<button class="d-tile" ${edit?'':'data-go="stats"'}><div class="badge">${ICN.bolt}</div>${q.pct==null?'<div class="dt-n">–</div>':`<div class="dt-n" data-count="${q.pct}" data-suffix="%">0</div>`}<div class="dt-l">Quote, Monat</div></button>`,
     wocheverdienst:(()=>{
       const sichtbarWert=_verdienstPinCheck();
-      return `<button class="d-tile" ${edit?'':'data-go="verdienstwoche"'}><div class="badge" ${edit?'':'onclick="event.stopPropagation();unlockVerdienst();"'} style="cursor:pointer;" title="${sichtbarWert?'Gesperrt: PIN in Verdienst-Statistik':'Entsperren'}">${sichtbarWert?'👁️':'🙈'}</div>${sichtbarWert?`<div class="dt-n" data-count="${wocheEuro}">0</div>`:`<div class="dt-n" style="font-size:16px;letter-spacing:2px;">••••</div>`}<div class="dt-l">Diese Woche verdient</div></button>`;
+      return `<button class="d-tile" ${edit?'':'data-go="verdienstwoche"'}><div class="badge" ${edit?'':'onclick="event.stopPropagation();unlockVerdienst();"'} style="cursor:pointer;" title="${sichtbarWert?'Gesperrt: PIN in Verdienst-Statistik':'Entsperren'}">${sichtbarWert?_li('geld'):ICN.lock}</div>${sichtbarWert?`<div class="dt-n" data-count="${wocheEuro}">0</div>`:`<div class="dt-n" style="font-size:16px;letter-spacing:2px;">••••</div>`}<div class="dt-l">Diese Woche verdient</div></button>`;
     })(),
-    naechstetheorie:`<button class="d-tile" ${edit?'':(naechsteTheorie?`data-go="theorie" data-theoriedate="${naechsteTheorie.date}"`:'')}><div class="badge">📘</div><div class="dt-n" style="font-size:15px;">${naechsteTheorie?isoDE(naechsteTheorie.date).slice(0,5):'–'}</div><div class="dt-l">Nächste Theorie</div></button>`
+    naechstetheorie:`<button class="d-tile" ${edit?'':(naechsteTheorie?`data-go="theorie" data-theoriedate="${naechsteTheorie.date}"`:'')}><div class="badge">${ICN.note}</div><div class="dt-n" style="font-size:15px;">${naechsteTheorie?isoDE(naechsteTheorie.date).slice(0,5):'–'}</div><div class="dt-l">Nächste Theorie</div></button>`
   };
   const order=_dashTileOrder().filter(k=>DASH_TILE_DEFS[k]());
   return order.map((k,i)=>{
@@ -18110,7 +18110,7 @@ function _bindDashTiles(act,ready,q,wocheEuro,naechsteTheorie){
 const DASH_WAS_NEU_TEXT=""; // leer = kein Banner; der alte Text vom August war veraltet
 function _whatsNewBannerHTML(){
   if(!DASH_WAS_NEU_TEXT||DB.dashWasNeuGesehen===APP_VERSION)return "";
-  return `<div class="was-neu-banner" id="wasNeuBanner"><span>✨ ${esc(DASH_WAS_NEU_TEXT)}</span><button id="wasNeuSchliessen" aria-label="Schließen">✕</button></div>`;
+  return `<div class="was-neu-banner" id="wasNeuBanner"><span>${esc(DASH_WAS_NEU_TEXT)}</span><button id="wasNeuSchliessen" aria-label="Schließen">✕</button></div>`;
 }
 function _bindWasNeuBanner(){
   const btn=$("#wasNeuSchliessen"); if(!btn)return;
@@ -18180,12 +18180,12 @@ function _h2JetztHTML(e){
   const kontakt=tel
     ? `<a class="h2-knopf h2-anrufen" href="tel:${esc(tel)}">${ICN.phone||""}Anrufen</a>
        <a class="h2-knopf h2-binda" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent("Bin da! Ich warte am Treffpunkt.")}" target="_blank" rel="noopener">„Bin da“</a>`
-    : `<button class="h2-knopf h2-nummer-fehlt" data-h2akte="${esc(e.sid)}" style="grid-column:1/-1;">📵 Nummer fehlt – in der Akte eintragen</button>`;
+    : `<button class="h2-knopf h2-nummer-fehlt" data-h2akte="${esc(e.sid)}" style="grid-column:1/-1;">Nummer fehlt – in der Akte eintragen</button>`;
   return `<section class="h2-jetzt">
     <div class="h2-jetzt-kopf"><div class="h2-jetzt-label">${live?'<span class="h2-live"></span>':''}${esc(label)}, ${esc(e.von)}–${esc(e.bis)}</div><span class="h2-jetzt-ue">${fmtUE(ue)} UE</span></div>
     <div class="h2-jetzt-mitte"${s?` data-h2akte="${esc(e.sid)}" role="button" tabindex="0" aria-label="Schülerakte öffnen"`:''}>
       <div class="h2-avatar">${esc(_h2Initialen(e.name))}</div>
-      <div class="h2-jetzt-text"><div class="h2-jetzt-name">${esc(e.name)}</div>${s?`<div class="h2-jetzt-fokus">Fokus: ${esc(_fokusAnzeige(autoNext(s).text))}</div>`:''}${e.fahrzeug?`<div class="h2-jetzt-fz">🚗 ${esc(e.fahrzeug)}</div>`:''}</div>
+      <div class="h2-jetzt-text"><div class="h2-jetzt-name">${esc(e.name)}</div>${s?`<div class="h2-jetzt-fokus">Fokus: ${esc(_fokusAnzeige(autoNext(s).text))}</div>`:''}${e.fahrzeug?`<div class="h2-jetzt-fz">${esc(e.fahrzeug)}</div>`:''}</div>
       ${s?`<div class="h2-jetzt-pct">${stand(s)}%</div>`:''}
     </div>
     ${s&&typeof fristenHinweisHTML==="function"?fristenHinweisHTML(e.sid):""}
@@ -18749,7 +18749,7 @@ function _verdienstModulHTMLContent(){
   const bonusMitPlan=prognoseUE>=_bonusUE;
   let bisHtml;
   if(bonusJetzt){
-    bisHtml=`<div class="th-goal" style="border-color:rgba(207,154,62,.4);background:rgba(207,154,62,.1);"><div class="thg-lab">🥇 Bonus erreicht!</div><div class="thg-val" style="color:#cf9a3e;">+${_eurMasked(v.bonus)} dabei</div></div>`;
+    bisHtml=`<div class="th-goal" style="border-color:rgba(207,154,62,.4);background:rgba(207,154,62,.1);"><div class="thg-lab">Bonus erreicht!</div><div class="thg-val" style="color:#cf9a3e;">+${_eurMasked(v.bonus)} dabei</div></div>`;
   }else if(bonusMitPlan){
     bisHtml=`<div class="th-goal"><div class="thg-lab">✓ Mit geplanten Terminen → Bonus</div><div class="thg-val">${_bonusUE} UE</div></div>`;
   }else{
@@ -18776,10 +18776,10 @@ function _verdienstModulHTMLContent(){
       <div class="thermo-right">${marksHTML}${curMarker}</div>
     </div>
     <div class="thermo-info">
-      <div class="thi-card"><div class="thi-k">✅ Verdient</div><div class="thi-v">${_eurMasked(verdientEuro)}</div><div class="thi-s">${Math.round(verdientUE)} UE ${_lohnRegelAktiv()&&moEnd>=((window.KR&&KR.LOHN_FC_AB)||"9999")?"mit Fahrcheck bestätigt":"abgerechnet"}</div></div>
+      <div class="thi-card"><div class="thi-k">Verdient</div><div class="thi-v">${_eurMasked(verdientEuro)}</div><div class="thi-s">${Math.round(verdientUE)} UE ${_lohnRegelAktiv()&&moEnd>=((window.KR&&KR.LOHN_FC_AB)||"9999")?"mit Fahrcheck bestätigt":"abgerechnet"}</div></div>
       <div class="thi-card future"><div class="thi-k"><span class="ic ic-gold" style="font-size:12px;">${ICN.cal}</span> Voraussichtlich</div><div class="thi-v">${_eurMasked(gesamtEuro)}</div><div class="thi-s">${fmtUE(prognoseUE)} UE gesamt, ${Math.round(Math.max(0,prognoseUE-verdientUE))} noch offen</div></div>
     </div>
-    ${offenUE>0.3?`<div class="vd-offen">⚠ ${fmtUE(offenUE)} UE gefahren, FC noch offen, <b>${_eurMasked(leistungAusUE(offenUE))}</b> stehen aus</div>`:''}
+    ${offenUE>0.3?`<div class="vd-offen">${fmtUE(offenUE)} UE gefahren, FC noch offen, <b>${_eurMasked(leistungAusUE(offenUE))}</b> stehen aus</div>`:''}
     ${(moUE.fcWartet||0)>0.01?`<div class="vd-offen vd-lohn vd-wartet"><b>${_eurMasked(leistungAusUE(moUE.fcWartet))} wartet auf das Büro</b><span>${fmtUE(moUE.fcWartet)} UE gefahren, Fahrchecks noch nicht bestätigt</span></div>`:''}
     ${(moUE.fcFehlt||0)>0.01?`<button type="button" class="vd-offen vd-lohn vd-knopf" onclick="routeFCMissing()"><b>${_eurMasked(leistungAusUE(moUE.fcFehlt))} fehlen: Fahrcheck fehlt</b><span>${fmtUE(moUE.fcFehlt)} UE, Lohn erst, wenn er nachgereicht ist. Antippen: welche Stunden</span></button>`:''}
     <div class="th-goal" style="margin-bottom:8px;">
@@ -18789,14 +18789,14 @@ function _verdienstModulHTMLContent(){
     ${+v.bonusUE>0?bisHtml:""}
   </div>
   <div class="res-block" style="animation:none;margin-top:10px;">
-    <h4 style="margin-bottom:8px;">📊 Monats-Übersicht</h4>
+    <h4 style="margin-bottom:8px;">Monats-Übersicht</h4>
     <div class="stat-grid4">
       ${miniStatAnim("Fahrstunden",mk.fahrstundenCount,"","diesen Monat")}
       ${miniStatAnim("Prüfungen",mk.examCount,"",mk.examQuote==null?"–":mk.examQuote+"% Quote")}
       ${miniStatAnim("UE gesamt",gesamtUE,"","Monat")}
       ${miniStatAnim("Theorie",mk.theorieCount,"","Termine")}
     </div>
-    ${fcAusnahmenGesamt?`<div class="vd-offen" style="margin-top:2px;">⚠ FC-Ausnahmen: ${mk.fcV1+mk.fcV2}× vergessen${mk.fcBewusst?`, ${mk.fcBewusst}× bewusst nur 1`:''}, ${mk.fcGeschenkt}× geschenkt, <b>${_eurMasked(mk.fcVerlust)}</b> entgangen</div>`:`<p class="muted-p" style="font-size:12.5px;margin-top:2px;">Keine FC-Ausnahmen diesen Monat ✓</p>`}
+    ${fcAusnahmenGesamt?`<div class="vd-offen" style="margin-top:2px;">FC-Ausnahmen: ${mk.fcV1+mk.fcV2}× vergessen${mk.fcBewusst?`, ${mk.fcBewusst}× bewusst nur 1`:''}, ${mk.fcGeschenkt}× geschenkt, <b>${_eurMasked(mk.fcVerlust)}</b> entgangen</div>`:`<p class="muted-p" style="font-size:12.5px;margin-top:2px;">Keine FC-Ausnahmen diesen Monat ✓</p>`}
     ${(mk.noshow1+mk.noshow2)?`<div class="vd-offen" style="margin-top:6px;border-color:var(--gruen-line);background:rgba(58,115,80,.08);">✓ No-Shows berechnet: ${mk.noshow1}× 1 Einheit, ${mk.noshow2}× beide Einheiten, <b>${_eurMasked(mk.noshowEuro)}</b> gutgeschrieben</div>`:''}
   </div>`;
 }
@@ -18869,10 +18869,10 @@ function jahresRueckblickHTML(){
       <button class="vd-nav" onclick="vdShiftYear(1)" aria-label="Nächstes Jahr" ${year>=curYear?'disabled style="opacity:.25;pointer-events:none;"':''}>${ICN.arrow}</button>
     </div>
     <div class="thermo-info">
-      <div class="thi-card"><div class="thi-k">💰 Gesamt ${year}</div><div class="thi-v">${_eurMasked(gesamtEuro)}</div><div class="thi-s">${anzahlMonate} Monat${anzahlMonate===1?'':'e'}</div></div>
+      <div class="thi-card"><div class="thi-k">Gesamt ${year}</div><div class="thi-v">${_eurMasked(gesamtEuro)}</div><div class="thi-s">${anzahlMonate} Monat${anzahlMonate===1?'':'e'}</div></div>
       <div class="thi-card"><div class="thi-k">Ø pro Monat</div><div class="thi-v">${_eurMasked(avgEuro)}</div><div class="thi-s">Schnitt</div></div>
     </div>
-    <p style="font-size:13px;color:var(--txt);margin-top:8px;">${anzahlMonate?`🥇 Bester Monat: <b>${MNL[bester.m]}</b>, ${_eurMasked(bester.euro)}`:"Noch keine Daten für dieses Jahr."}</p>`;
+    <p style="font-size:13px;color:var(--txt);margin-top:8px;">${anzahlMonate?`Bester Monat: <b>${MNL[bester.m]}</b>, ${_eurMasked(bester.euro)}`:"Noch keine Daten für dieses Jahr."}</p>`;
 }
 function fmtUE(n){ const r=Math.round(n*100)/100; return (r%1===0?r.toString():r.toFixed(2).replace(".",",")); }
 function maxISO(a,b){ return a>b?a:b; }
@@ -18982,7 +18982,7 @@ function routeNichtBesteher(period){
     ${periodChips(period)}
     <p class="muted-p" style="font-size:13px;margin:12px 0 16px;">Wer wann bei welchem Prüfer und aus welchem Grund nicht bestanden hat – rein zur Auswertung.</p>`;
   if(!fails.length){
-    h+=`<p class="muted-p" style="text-align:center;padding:24px 0;">Keine Nicht-Besteher in diesem Zeitraum 🎉</p>`;
+    h+=`<p class="muted-p" style="text-align:center;padding:24px 0;">Keine Nicht-Besteher in diesem Zeitraum</p>`;
   } else {
     // Auswertung pro Prüfer
     h+=`<div class="blk-h">Pro Prüfer</div>`;
@@ -19705,7 +19705,7 @@ function openBellSheet(){
   const pruefList=getMorgenPruefungen();
   const geburtstage=getGeburtstageHeute();
   const geburtstagRows=geburtstage.map(s=>`<div class="es-act" style="display:flex;justify-content:space-between;align-items:center;">
-    <span>🎂 ${esc(s.name)} hat heute Geburtstag</span>
+    <span>${esc(s.name)} hat heute Geburtstag</span>
   </div>`).join("");
   const rows=list.length? list.map(l=>{
     const s=DB.students.find(x=>x.id===l.sid);
@@ -19724,12 +19724,12 @@ function openBellSheet(){
     const msg=encodeURIComponent(`Hey ${s.name.split(" ")[0]}! Kurze Erinnerung: morgen um ${p.von} Uhr ist deine Prüfung. Viel Erfolg! 🍀🚗`);
     const url=phone?`https://wa.me/${phone}?text=${msg}`:`https://wa.me/?text=${msg}`;
     return `<a class="es-act" href="${url}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;">
-      <span>🏆 ${esc(s.name)}, ${esc(p.von)} Uhr</span><span style="color:#0f7d6e;font-weight:700;">WhatsApp</span>
+      <span>${esc(s.name)}, ${esc(p.von)} Uhr</span><span style="color:#0f7d6e;font-weight:700;">WhatsApp</span>
     </a>`;
   }).join("") : "";
   const alleRows=geburtstagRows+rows+pruefRows;
-  openSheet(`<div class="sheet-h">🔔 Erinnerungen</div>
-    <div class="es-actions">${alleRows||`<p class="muted-p" style="text-align:center;padding:20px 0;">Nichts anstehend — weder heute noch morgen 👍</p>`}</div>`);
+  openSheet(`<div class="sheet-h">Erinnerungen</div>
+    <div class="es-actions">${alleRows||`<p class="muted-p" style="text-align:center;padding:20px 0;">Nichts anstehend — weder heute noch morgen</p>`}</div>`);
 }
 
 const bellBtn=document.getElementById("bellBtn");
