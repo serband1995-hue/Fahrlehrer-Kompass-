@@ -3201,6 +3201,8 @@ body .acc-h .nr,body .plan-sec-h .nr,#view[data-seite2] .acc-h .nr,#view[data-se
 /* Kein Einblenden und kein gestaffeltes Erscheinen von Karten */
 body :is(.fade-up,.s-card,.res-block,.res-main,.res-sub,.wait-card,.q-card,.prog-badge,.pr-brief,.empty img,.res-dot),
 #view[data-seite2] :is(.fade-up,.s-card,.res-block,.res-main,.res-sub,.wait-card,.q-card,.prog-badge,.pr-brief,.empty img,.res-dot){animation:none !important;}
+/* Akte: Manrope ist breiter, der Zusatztext im Klapp-Kopf bekommt etwas mehr Platz (360 px) */
+body .akte-klapp .acc-h .su{max-width:68%;}
 /* Prüfungstermine: kein Farbstreifen am Rand */
 body .termin-blk::before,#view[data-seite2] .termin-blk::before{display:none !important;}
 /* Schülerliste „Wartet“: kein Dreieck, Chevron rechts wie bei den anderen Klapp-Blöcken */
