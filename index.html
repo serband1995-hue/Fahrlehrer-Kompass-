@@ -3201,6 +3201,13 @@ body .acc-h .nr,body .plan-sec-h .nr,#view[data-seite2] .acc-h .nr,#view[data-se
 /* Kein Einblenden und kein gestaffeltes Erscheinen von Karten */
 body :is(.fade-up,.s-card,.res-block,.res-main,.res-sub,.wait-card,.q-card,.prog-badge,.pr-brief,.empty img,.res-dot),
 #view[data-seite2] :is(.fade-up,.s-card,.res-block,.res-main,.res-sub,.wait-card,.q-card,.prog-badge,.pr-brief,.empty img,.res-dot){animation:none !important;}
+/* Prüfungstermine: kein Farbstreifen am Rand */
+body .termin-blk::before,#view[data-seite2] .termin-blk::before{display:none !important;}
+/* Schülerliste „Wartet“: kein Dreieck, Chevron rechts wie bei den anderen Klapp-Blöcken */
+#wartendBox > summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:44px;}
+#wartendBox > summary::-webkit-details-marker{display:none;}
+#wartendBox > summary::after{content:"";width:8px;height:8px;margin-left:auto;margin-right:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s;}
+#wartendBox[open] > summary::after{transform:rotate(-135deg);}
 /* Farbpunkt statt farbigem Rand links */
 body .nex-card::before,#view[data-seite2] .nex-card::before{display:none !important;}
 body .lage-focus,body .lage-strong,body .lage-weak,body .lage-miss{border-left:0 !important;}
@@ -10040,6 +10047,8 @@ let _homeFormFilter=[], _homeColorFilter=[], _homeOhneTelefon=false;
 // Telefonnummer ist in der Fahr-Akademie der Login. Fehlt sie, kann dort kein Zugang
 // angelegt werden - deshalb gilt auch eine leere Zeichenkette als "fehlt".
 function telefonFehlt(s){ return !((s.telefon||"").trim()); }
+// Ohne KI-Look: autoNext().text bleibt unverändert (wird auch in Schüler-Nachrichten genutzt); nur in der Anzeige Komma statt „ · “
+function _fokusAnzeige(t){ return String(t||"").replace(/ · /g,", "); }
 function routeHome(){
   $("#tbTitle").textContent="Schüler";setFab(true);view.scrollTop=0;
   let list=activeStudents().slice();
@@ -10231,11 +10240,11 @@ function _slZusatz(s,hinweise){
   if(h&&h.farbe==="rot")return {text:h.text,k:"rot"};
   if(h&&h.farbe==="gelb"&&!/Sonderfahrt|fahrt(en)? offen|keine Stunde/.test(h.text))return {text:h.text,k:"gelb"};
   const t=_slNaechster(s);
-  if(t)return {text:_slTerminText(t)+(t.art!=="pruefung"?", "+autoNext(s).text:""),k:t.date===todayISO()?"heute":""};
+  if(t)return {text:_slTerminText(t)+(t.art!=="pruefung"?", "+_fokusAnzeige(autoNext(s).text):""),k:t.date===todayISO()?"heute":""};
   const lf=_slLetzteFahrt(s);
   if(lf){ const tage=Math.round((parseISO(todayISO())-parseISO(lf))/864e5); if(tage>14)return {text:`Seit ${tage} Tagen nicht gefahren`,k:"gelb"}; }
   if(h)return {text:h.text,k:h.farbe};
-  return {text:autoNext(s).text,k:""};
+  return {text:_fokusAnzeige(autoNext(s).text),k:""};
 }
 function _slRingFarbe(p){ return p>=90?"#1E6B46":p>=60?"#3E9A6A":p>=35?"#D99A1E":"#8FA79A"; } // wenig Stand ist kein „dringend“: kein Rot
 function cardHTML2(s,i,hinweise){
@@ -10542,7 +10551,7 @@ function routeDetail(id){
     ${fristenHinweisHTML(s.id)}
     <div class="lage-focus akte-blick" style="margin-top:10px;">
       <div class="lage-lab">Stand</div><div class="lage-val">${esc(standortSatz)}</div>
-      <div class="lage-lab" style="margin-top:10px;">Nächster Fokus</div><div class="lage-val">${esc(ns.text)}</div>
+      <div class="lage-lab" style="margin-top:10px;">Nächster Fokus</div><div class="lage-val">${esc(_fokusAnzeige(ns.text))}</div>
       ${letzteStunde||naechsteStunde?`<div class="akte-blick-termine" style="margin-top:10px;">
         ${letzteStundeHTML}
         ${naechsteStunde?`<div class="mini-dash-row"><span>${_li("kalender")} Nächster Termin</span><b>${isoDE(naechsteStunde.date)}, ${esc(naechsteStunde.von)} Uhr</b></div>`:""}
@@ -18130,7 +18139,7 @@ function _h2JetztHTML(e){
     <div class="h2-jetzt-kopf"><div class="h2-jetzt-label">${live?'<span class="h2-live"></span>':''}${esc(label)}, ${esc(e.von)}–${esc(e.bis)}</div><span class="h2-jetzt-ue">${fmtUE(ue)} UE</span></div>
     <div class="h2-jetzt-mitte"${s?` data-h2akte="${esc(e.sid)}" role="button" tabindex="0" aria-label="Schülerakte öffnen"`:''}>
       <div class="h2-avatar">${esc(_h2Initialen(e.name))}</div>
-      <div class="h2-jetzt-text"><div class="h2-jetzt-name">${esc(e.name)}</div>${s?`<div class="h2-jetzt-fokus">Fokus: ${esc(autoNext(s).text)}</div>`:''}${e.fahrzeug?`<div class="h2-jetzt-fz">🚗 ${esc(e.fahrzeug)}</div>`:''}</div>
+      <div class="h2-jetzt-text"><div class="h2-jetzt-name">${esc(e.name)}</div>${s?`<div class="h2-jetzt-fokus">Fokus: ${esc(_fokusAnzeige(autoNext(s).text))}</div>`:''}${e.fahrzeug?`<div class="h2-jetzt-fz">🚗 ${esc(e.fahrzeug)}</div>`:''}</div>
       ${s?`<div class="h2-jetzt-pct">${stand(s)}%</div>`:''}
     </div>
     ${s&&typeof fristenHinweisHTML==="function"?fristenHinweisHTML(e.sid):""}
@@ -18681,7 +18690,7 @@ function _verdienstModulHTMLContent(){
     const cls=ue===_bonusUE?'t-bonus':ue===MAX?'t-gold':'';
     return `<div class="th-mark ${cls}" style="bottom:${bot}px"><div class="th-tick"></div><div class="th-val">${ue} UE</div></div>`;
   }).join('');
-  const curMarker=`<div class="th-mark t-cur" style="bottom:${curBot}px"><div class="th-tick"></div><div class="th-val">${Math.round(verdientUE)} UE ◄</div></div>`;
+  const curMarker=`<div class="th-mark t-cur" style="bottom:${curBot}px"><div class="th-tick"></div><div class="th-val">${Math.round(verdientUE)} UE</div></div>`;
   // WICHTIG: verdientUE (fcCounted) läuft in ueRange() unconditional über ALLE Termine des Monats
   // (auch zukünftige, noch nicht stattgefundene — die bekommen mangels FC-Eintrag automatisch volle
   // Gutschrift). D.h. verdientUE enthält die geplanten Termine BEREITS. geplantUE (= noch nicht
@@ -19805,7 +19814,7 @@ function lagebildCard(s){
   if(weak.length) weaks.push(weak.join(", "));
   if(openRisk.length) weaks.push(`${openRisk.length} Risiko-Themen noch nicht sicher`);
   if(!weaks.length) weaks.push("Keine offenen Schwächen – stark!");
-  const focus=autoNext(s).text;
+  const focus=_fokusAnzeige(autoNext(s).text);
   const missing=R.items.filter(it=>it.ok===false).map(it=>it.label.replace(/\s*\(.*?\)/,""));
   const last=planLastDate(s.plan); let stale="";
   if((reds.length||yellows.length)&&last){ const d=daysSince(last.iso); if(d!=null&&d>=14) stale=`<div class="lage-warn">${ICN.bolt}<span>Seit ${d} Tagen keine Fahrstunde – Geübtes auffrischen, bevor es verblasst.</span></div>`; }
