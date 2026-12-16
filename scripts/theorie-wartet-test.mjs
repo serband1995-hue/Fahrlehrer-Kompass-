@@ -162,9 +162,10 @@ const zustand = (page, id) => page.evaluate((id) => { const r = DB.students.find
   // Ohne Netz: Schlange, später gesendet; nur der letzte Wert je Schüler
   await setzeModus("netz");
   await page.evaluate(() => { _pruefTab = "wait"; routePruefungen(); });
+  // Doppeltipp-Sperre (800 ms nach dem letzten Tipp, index.html _theoOkSperre) erst ablaufen lassen: sonst wird dieser Tipp
+  // je nach Tempo verschluckt (main 16.12.2026 rot: keine Schlange, nichts gesendet). Die Sperre selbst bleibt unangetastet.
+  await page.waitForFunction(() => Date.now() >= (window._theoOkSperre || 0), null, { timeout: 3000 });
   await tipp("w1");
-  // Auf dem langsameren GitHub-Rechner reichten die festen 350 ms nach dem Tippen nicht immer (main 16.12.2026: Schlange noch leer) – bis zu 3 s auf die Schlange warten
-  for (let i = 0; i < 30 && (await schlange()) === null; i++) await warte(page, 100);
   await pruefe("T4a", "ohne Netz: Änderung liegt in kompass-theorie-offen", async () => { const s = await schlange(); return s && JSON.parse(s).w1.v === heute ? null : String(s); });
   await pruefe("T4b", "später (Netz da) wird sie gesendet und die Schlange geleert", async () => {
     await setzeModus("ok"); const n0 = (await rec()).length;
