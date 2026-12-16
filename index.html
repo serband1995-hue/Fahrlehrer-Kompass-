@@ -8998,7 +8998,7 @@ function save(){
   // W46: „hier liegt etwas, das noch nicht in der Cloud ist“ – vor dem Stand schreiben (klein, klappt auch bei fast vollem Speicher)
   if(_authUser&&!_ohneEigenenStand()) try{ if(localStorage.getItem(_UNGESENDET_KEY)===null)localStorage.setItem(_UNGESENDET_KEY,"1"); }catch(e){}
   try{const j=JSON.stringify(DB);localStorage.setItem(STORE_KEY,j);if(window.SYNC)SYNC.speicherOk(j.length);}
-  catch(e){ _speicherVollMerken(); if(window.SYNC)SYNC.speicherVoll(); if(!_speicherVollGemeldet){ _speicherVollGemeldet=true; toast("Gerätespeicher voll – nur Cloud sichert"); } }
+  catch(e){ _speicherVollMerken(); if(window.SYNC)SYNC.speicherVoll(); if(!_speicherVollGemeldet){ _speicherVollGemeldet=true; toast("⚠ Gerätespeicher voll – nur Cloud sichert"); } }
   if(_authUser&&_pullOk&&window.SYNC&&!_ohneEigenenStand())SYNC.offen("snap"); // W23: gelb, bis der Stand oben ist
   if(_authUser&&_pullOk){clearTimeout(_saveSyncDebounce);_saveSyncDebounce=setTimeout(pushToCloud,4000);_syncSchuelerBridge();_syncTermineBridge();_syncPruefungenBridge();}
 }
