@@ -3266,6 +3266,14 @@ body :is(.s-card,.res-block,.acc,.tile,.toggle-row,.d-tile,.stat,.mini-stat,.ter
 :is(body,#view[data-seite2]) .stat-grid4 > .mini-stat .ms-l{grid-area:l;margin:0 !important;font-size:14px !important;color:var(--s2-tinte,var(--txt)) !important;}
 :is(body,#view[data-seite2]) .stat-grid4 > .mini-stat .ms-s{grid-area:s;margin:0 !important;}
 :is(body,#view[data-seite2]) .res-block .stat-grid4{border:0 !important;padding:0 !important;background:none !important;border-radius:0 !important;}
+/* Verdienst: „Verdient / Voraussichtlich“ und „Gesamt / Ø pro Monat“ als Zeilen (Wert links, Beschriftung rechts) statt Kacheln */
+:is(body,#view[data-seite2]) .thermo-info{display:block !important;gap:0 !important;margin-bottom:0 !important;}
+:is(body,#view[data-seite2]) .thermo-info > .thi-card{display:grid !important;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"v k" "v s";column-gap:14px;row-gap:1px;align-items:center;text-align:right;
+  min-height:56px;padding:10px 0 !important;background:none !important;border:0 !important;border-top:1px solid var(--s2-trenn,var(--line-soft)) !important;border-radius:0 !important;}
+:is(body,#view[data-seite2]) .thermo-info > .thi-card .thi-v{grid-area:v;margin:0 !important;font-size:20px !important;font-weight:800 !important;text-align:left;}
+:is(body,#view[data-seite2]) .thermo-info > .thi-card .thi-k{grid-area:k;font-size:14px !important;color:var(--s2-tinte,var(--txt)) !important;}
+:is(body,#view[data-seite2]) .thermo-info > .thi-card .thi-s{grid-area:s;margin:0 !important;}
+:is(body,#view[data-seite2]) .thermo-info > .thi-card.future .thi-v{color:var(--s2-text2,var(--muted)) !important;}
 /* Verdienst: Zusatzzahlen als Zeilen mit Trennlinie statt eigener Kästen */
 :is(body,#view[data-seite2]) .th-goal{border:0 !important;border-top:1px solid var(--s2-trenn,var(--line-soft)) !important;border-radius:0 !important;background:none !important;padding:12px 0 !important;margin-bottom:0 !important;}
 </style>
