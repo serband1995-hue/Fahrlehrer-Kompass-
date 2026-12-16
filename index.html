@@ -3228,6 +3228,47 @@ body .kf-liste li{--punkt:var(--kf-farbe);}
 /* Heute, „Danach“: Terminfarbe als kleiner Punkt statt Balken */
 body .h2-balken{width:8px !important;height:8px !important;border-radius:50% !important;}
 </style>
+<style id="ohne-ki-look-zeilen">
+/* Ohne KI-Look, Teil 2 (Entwurf „Stufe 3“, 🗣 Serband 16.12.2026): weniger Kästen. Listen stehen als Zeilen mit dünner Trennlinie
+   in EINEM weißen Block (Ecken 16 px, 1 px Rand, kein Schatten). Die dunkle „Jetzt dran“-Karte bleibt die einzige Hervorhebung. */
+/* Karten ohne Schatten */
+body :is(.s-card,.res-block,.acc,.tile,.toggle-row,.d-tile,.stat,.mini-stat,.termin-card,.wait-card,.month-bars,.na-card,.nav-action,.theorie-card,.heute-card,.nex-card,.mini-dash,.akte-btn,.h2-kachel,.cap-card,.ap-karte,.at-liste,.h2-liste,.q-card,.pf-block,.cc-card,.az-block),
+#view[data-seite2] :is(.s-card,.res-block,.acc,.tile,.toggle-row,.d-tile,.stat,.mini-stat,.termin-card,.wait-card,.month-bars,.na-card,.nav-action,.theorie-card,.heute-card,.nex-card,.mini-dash,.akte-btn,.h2-kachel,.cap-card,.ap-karte,.at-liste,.h2-liste,.q-card,.pf-block,.cc-card,.az-block){box-shadow:none !important;}
+.heute2 .h2-liste,.akte2 .at-liste{border-radius:16px;}
+/* Heute: Zahlen der Woche als Zeilen „Wert links, Beschriftung rechts“ in einem Block */
+.heute2 .h2-kacheln{display:block !important;background:var(--h-karte);border:1px solid var(--h-rand);border-radius:16px;padding:0 14px;}
+.heute2 .h2-kachel{display:grid !important;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"w l" "w s";column-gap:14px;row-gap:1px;align-items:center;
+  width:100%;min-height:56px;padding:10px 0 !important;background:none !important;border:0 !important;border-bottom:1px solid var(--h-trenn) !important;border-radius:0 !important;text-align:right;}
+.heute2 .h2-kachel:last-child{border-bottom:0 !important;}
+.heute2 .h2-kachel .h2-k-w{grid-area:w;font-size:18px !important;font-weight:800;line-height:1.2;text-align:left;}
+.heute2 .h2-kachel .h2-k-l{grid-area:l;font-size:14px;font-weight:600;color:var(--h-tinte);}
+.heute2 .h2-kachel .h2-k-s{grid-area:s;}
+.heute2 .h2-kachel:not(:has(.h2-k-s)) .h2-k-l{grid-row:1 / span 2;}
+/* Fahrcheck-Hinweis auf Heute: kein Kasten um den Hinweis-Kasten */
+.heute2 .fc-card{background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;}
+/* Schülerliste: die Schüler einer Gruppe stehen als Zeilen in einem Block */
+.schueler2 #studentGrid{gap:0 !important;}
+.schueler2 #studentGrid > .s-row{border-radius:0 !important;border-top-width:0 !important;}
+.schueler2 #studentGrid > .s-row:is(:first-child,.sl-gruppe + .s-row,:not(.s-row) + .s-row){border-top-width:1px !important;border-top-left-radius:16px !important;border-top-right-radius:16px !important;}
+.schueler2 #studentGrid > .s-row:is(:last-child,:has(+ :not(.s-row))){border-bottom-left-radius:16px !important;border-bottom-right-radius:16px !important;}
+.schueler2 #studentGrid > .s-row + .s-row{border-top-width:0 !important;}
+.schueler2 #studentGrid > .s-row:active{transform:none !important;background:var(--bg-soft) !important;}
+/* Akte: die aufklappbaren Blöcke (Ausbildung, Empfehlungen, Daten) als ein Block mit Trennlinien */
+:is(body,#view[data-seite2]) .akte-klapp:has(+ .akte-klapp),:is(body,#view[data-seite2]) .akte-klapp:has(+ #dashEmpfehlungen:empty + .akte-klapp){margin-bottom:0 !important;border-bottom-left-radius:0 !important;border-bottom-right-radius:0 !important;}
+:is(body,#view[data-seite2]) .akte-klapp + .akte-klapp,:is(body,#view[data-seite2]) .akte-klapp + #dashEmpfehlungen:empty + .akte-klapp{margin-top:0 !important;border-top-width:0 !important;border-top-left-radius:0 !important;border-top-right-radius:0 !important;}
+:is(body,#view[data-seite2]) .akte-klapp{border-radius:16px !important;}
+/* Statistik: Monatszahlen als Zeilen in einem Block */
+:is(body,#view[data-seite2]) .stat-grid4{display:block !important;background:var(--s2-karte,var(--surface)) !important;border:1px solid var(--s2-rand,var(--line-soft)) !important;border-radius:16px !important;padding:0 14px !important;}
+:is(body,#view[data-seite2]) .stat-grid4 > .mini-stat{display:grid !important;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"v l" "v s";column-gap:14px;row-gap:1px;align-items:center;text-align:right;
+  min-height:56px;padding:10px 0 !important;background:none !important;border:0 !important;border-bottom:1px solid var(--s2-trenn,var(--line-soft)) !important;border-radius:0 !important;}
+:is(body,#view[data-seite2]) .stat-grid4 > .mini-stat:last-child{border-bottom:0 !important;}
+:is(body,#view[data-seite2]) .stat-grid4 > .mini-stat .ms-v{grid-area:v;font-size:18px !important;font-weight:800 !important;text-align:left;}
+:is(body,#view[data-seite2]) .stat-grid4 > .mini-stat .ms-l{grid-area:l;margin:0 !important;font-size:14px !important;color:var(--s2-tinte,var(--txt)) !important;}
+:is(body,#view[data-seite2]) .stat-grid4 > .mini-stat .ms-s{grid-area:s;margin:0 !important;}
+:is(body,#view[data-seite2]) .res-block .stat-grid4{border:0 !important;padding:0 !important;background:none !important;border-radius:0 !important;}
+/* Verdienst: Zusatzzahlen als Zeilen mit Trennlinie statt eigener Kästen */
+:is(body,#view[data-seite2]) .th-goal{border:0 !important;border-top:1px solid var(--s2-trenn,var(--line-soft)) !important;border-radius:0 !important;background:none !important;padding:12px 0 !important;margin-bottom:0 !important;}
+</style>
 </head>
 <body>
 

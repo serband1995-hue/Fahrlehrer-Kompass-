@@ -1,7 +1,7 @@
 // Vorher/Nachher-Bilder für „Ohne KI-Look“ (Fahrlehrer-Ansicht), Handy 412×915, deviceScaleFactor 2.
 // Nur erfundene Testdaten, keine Datenbank (alle Fremdanfragen blockiert, getSupa() ist eine Attrappe).
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/ohne-ki-look-bilder.mjs <ausgabe-ordner> [hell|dunkel]
-// Optional: KOMPASS_ROOT=/pfad/zur/kopie (anderer Stand, z. B. main für „vorher“)
+// Optional: KOMPASS_ROOT=/pfad/zur/kopie (anderer Stand, z. B. main für „vorher“), NUR=1-heute,… (nur diese Bilder), RUNTER=600 (so weit nach unten gescrollt)
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -116,7 +116,7 @@ for (const b of BILDER) {
   if (NUR && !NUR.includes(b.k)) continue;
   await page.evaluate((a) => { try { closeSheet(); } catch (e) {} try { closeDrawer(); } catch (e) {} document.querySelectorAll(".toast,.nk-hinweis").forEach((t) => t.remove()); (0, eval)(a); }, b.auf);
   await page.waitForTimeout(b.ms || 700);
-  await page.evaluate(() => { window.scrollTo(0, 0); const v = document.getElementById("view"); if (v) v.scrollTop = 0; document.querySelectorAll(".toast").forEach((t) => t.remove()); });
+  await page.evaluate((y) => { window.scrollTo(0, y); const v = document.getElementById("view"); if (v) v.scrollTop = y; document.querySelectorAll(".toast").forEach((t) => t.remove()); }, +(process.env.RUNTER || 0));
   await page.waitForTimeout(150);
   await page.screenshot({ path: join(OUT, `${b.k}.png`) });
   console.log("Bild", b.k);
