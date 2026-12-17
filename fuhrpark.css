@@ -13,7 +13,8 @@
 .fp-ampel.rot{color:var(--pill-rot);} .fp-ampel.gelb{color:var(--pill-gelb);}
 .fp-wort{font-weight:700;} .fp-wort.rot{color:var(--pill-rot);} .fp-wort.gelb{color:var(--pill-gelb);}
 .fp-unter{color:var(--muted);font-size:var(--s-klein);overflow-wrap:anywhere;min-width:0;}
-.fp-ausfall{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--a2);--punkt:var(--rot);}
+.fp-ausfall{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--a2);--punkt:var(--rot);}
+.fp-ausfall .fp-k{margin-left:auto;} /* Farbpunkt ist ein eigenes Flex-Teil: Text bleibt links, Knopf rechts */
 .fp-kz{display:inline-block;padding:1px var(--a2);border:1px solid var(--line);border-radius:6px;font-size:var(--s-klein);font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .fp-zahl{margin:0;color:var(--muted);font-size:var(--s-text);}
 .fp-hinweis{margin:var(--a2) 0 0;color:var(--muted);font-size:var(--s-klein);}

@@ -304,7 +304,7 @@ function zeichne() {
   if ($("menueKnopf")) $("menueKnopf").innerHTML = `<span>Menü: ${esc(b.titel)}</span><span class="pfeil" aria-hidden="true"></span>`;
   document.body.dataset.bereich = b.id;
   $("drucken").hidden = b.id === "team"; // Zugangsliste wird nicht gedruckt
-  document.title = b.titel + " · Kompass Büro";
+  document.title = b.titel + " – Kompass Büro";
   zeichneNav();
   kopfAktionenZeichnen(b);
   if (typeof luGlockeAuffrischen === "function") luGlockeAuffrischen(); // W16 Teil 3: Zähler der Glocke
@@ -6040,7 +6040,7 @@ async function starte(user) {
       return;
     }
   }
-  if (window.BUERO_VORFUEHRUNG) { $("vorfuehrung").hidden = false; document.title = "Vorführung · Kompass Büro"; }
+  if (window.BUERO_VORFUEHRUNG) { $("vorfuehrung").hidden = false; document.title = "Vorführung – Kompass Büro"; }
   $("nutzerName").textContent = profil.name || user.email; $("nutzerName").title = $("nutzerName").textContent;
   $("nutzerRolle").textContent = ROLLEN_ANZEIGE[profil.rolle] || "";
   zeigeWerAnzeige();
