@@ -290,6 +290,7 @@ body.kiosk .tag-titel{font-size:30px;}
 .k-termin:hover{box-shadow:var(--schatten);}
 .k-termin.block{background:var(--surface) repeating-linear-gradient(135deg,rgba(128,128,140,.28) 0,rgba(128,128,140,.28) 6px,transparent 6px,transparent 12px);border-left-color:var(--faint);}
 .k-termin.gesperrt{outline:2px solid var(--rot);}
+.k-termin.gesperrt .k-name::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px;background:var(--rot);} /* Ohne KI-Look Teil 2: roter Punkt statt ⚠ (bleibt auch in schmalen Kacheln sichtbar) */
 /* P1.4a/b (W25): Überschneidung (Zeichen ⇄, Bernstein-Rand – nicht verwechselbar mit „Zahlung ausstehend“ rot ⚠) und schmale Spalten */
 :root{--kf-farbe:#9a5b00;}
 @media (prefers-color-scheme:dark){:root{--kf-farbe:#e0a030;}}
@@ -305,7 +306,7 @@ body.kiosk .tag-titel{font-size:30px;}
 
 /* Fahrcheck-Abgabe */
 .soll-ist{display:grid;grid-template-columns:auto auto 1fr;gap:24px;align-items:end;margin:8px 0 18px;padding:16px 18px;background:var(--bg);border-radius:14px;}
-.gross-zahl{font-family:'Manrope',system-ui,sans-serif;font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.15;} /* W23: Schrift ragt bei 1 über die Zeile (Test „Text überlappt“) */
+.gross-zahl{font-family:'Manrope',system-ui,sans-serif;font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.3;} /* W23: Schrift ragt bei 1 über die Zeile (Test „Text überlappt“) */
 .gross-eingabe{width:150px;min-height:58px;font-size:32px;font-weight:700;text-align:center;border:2px solid var(--feld);border-radius:12px;background:var(--surface);}
 .fc-ergebnis{font-weight:700;font-size:18px;}
 .fc-ergebnis.gut{color:var(--gruen);} .fc-ergebnis.schlecht{color:var(--rot);}
@@ -1423,7 +1424,7 @@ body.kiosk .zur-app{display:none !important;}
   .aufgabe,.aufgabe.rot,.aufgabe.gelb{padding:12px 6px;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;background:transparent;font-size:17px;}
   .aufgabe:hover,.aufgabe:focus-visible{background:var(--surface-2);}
   .aufgabe.rot:not(:has(b)){color:var(--rot);font-weight:600;} /* Warnung ohne Zahl (Abgleich steht) bleibt rot erkennbar */
-  .aufgabe.gelb:not(:has(b)){color:var(--gelb);font-weight:600;}
+  .aufgabe.gelb:not(:has(b)){color:var(--pill-gelb);font-weight:600;} /* Kontrast ≥ 4,5:1 (Richter Teil 2) */
   .aufgabe:not(:has(b)){padding-left:6px !important;text-indent:0 !important;}
   .aufgabe b{font-size:19px;display:inline-block;min-width:26px;margin-right:6px;font-variant-numeric:tabular-nums;text-indent:0;}
   .aufgabe,.aufgabe.rot,.aufgabe.gelb{padding-left:42px;text-indent:-36px;} /* umgebrochener Text bleibt rechts der Zahl */
