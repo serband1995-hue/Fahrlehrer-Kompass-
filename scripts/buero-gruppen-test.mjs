@@ -200,13 +200,13 @@ const markiert = (page) => page.$$eval('#nav .nav-punkt[aria-current="page"]', (
   await page.keyboard.press("Escape"); await warte(page, 300);
   await page.click('#kopfAktionen a[href="#auslastung"]'); await warte(page, 350);
   pruefe("K5", "„Wer hat Platz?“ öffnet die Auslastung, Knöpfe nur im Kalender", (await page.locator("#ansicht table").count()) >= 1 && (await page.locator("#kopfAktionen").isHidden()) ? null : "Auslastung/Knöpfe");
-  // Bewegung: Seitenwechsel hat eine Einblendung
-  await page.evaluate(() => { window.__seiteEin = 0; document.getElementById("ansicht").addEventListener("animationstart", (e) => { if (e.animationName === "seite-ein") window.__seiteEin++; }); location.hash = "#schueler"; });
-  await page.waitForFunction(() => window.__seiteEin >= 1, null, { timeout: 3000 }).catch(() => {});
+  // Bewegung: seit „Ohne KI-Look“ (17.12.2026) erscheint jede Seite sofort, ohne Einblendung
+  await page.evaluate(() => { window.__seiteEin = 0; document.getElementById("ansicht").addEventListener("animationstart", () => { window.__seiteEin++; }); location.hash = "#schueler"; });
+  await warte(page, 350);
   await page.evaluate(() => { location.hash = "#fristen"; });
-  await page.waitForFunction(() => window.__seiteEin >= 2, null, { timeout: 3000 }).catch(() => {});
+  await warte(page, 350);
   const zaehl = await page.evaluate(() => window.__seiteEin);
-  pruefe("A1", "jeder Seitenwechsel startet die Einblendung „seite-ein“ neu (2 Wechsel = 2 Starts)", zaehl === 2 ? null : "Starts: " + zaehl);
+  pruefe("A1", "Seitenwechsel ohne Einblendung (2 Wechsel = 0 Bewegungen)", zaehl === 0 ? null : "Starts: " + zaehl);
   await page.evaluate(() => { window.__seiteEin = 0; zeichne(); });
   await warte(page, 300);
   pruefe("A1b", "dieselbe Seite neu zeichnen (Auffrischen) blendet nicht erneut ein", (await page.evaluate(() => window.__seiteEin)) === 0 ? null : "blendet erneut ein");
@@ -325,7 +325,7 @@ const markiert = (page) => page.$$eval('#nav .nav-punkt[aria-current="page"]', (
   await page.evaluate(() => { S.fsId = S.fsId; zeichne(); zeichne(); }); await warte(page, 250);
   pruefe("A3b", "dieselbe Seite neu zeichnen: keine Einblendung", (await nach()) === 0 ? null : "Starts: " + (await nach()));
   await page.evaluate(() => { location.hash = "#kalender"; }); await warte(page, 300);
-  pruefe("A3c", "Wechsel auf eine andere Seite: genau eine Einblendung", (await nach()) === 1 ? null : "Starts: " + (await nach()));
+  pruefe("A3c", "Wechsel auf eine andere Seite: keine Einblendung (Ohne KI-Look)", (await nach()) === 0 ? null : "Starts: " + (await nach()));
   await ctx.close();
 }
 // ---- reduzierte Bewegung ----

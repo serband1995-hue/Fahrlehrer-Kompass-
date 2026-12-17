@@ -170,12 +170,12 @@
   const ampelVon = (a) => K.ampel(a, st.fristen, st.eintraege, heute());
   const ampelHTML = (x) => `<span class="fp-ampel ${x.stufe}">${esc(x.wort)}</span>`;
   const statusHTML = (a) => { const s = K.STATUS[K.status(a)]; return `<span class="fp-marke ${s.farbe}">${esc(s.name)}</span>`; };
-  const unterzeile = (a) => `<span class="fp-unter">${[a.kennzeichen ? `<span class="fp-kz">${esc(a.kennzeichen)}</span>` : "", esc([K.getriebeName(a), a.klasse].filter(Boolean).join(" · "))].filter(Boolean).join(" ")}</span>`;
+  const unterzeile = (a) => `<span class="fp-unter">${[a.kennzeichen ? `<span class="fp-kz">${esc(a.kennzeichen)}</span>` : "", esc([K.getriebeName(a), a.klasse].filter(Boolean).join(", "))].filter(Boolean).join(" ")}</span>`;
   function fristZeile(f, kurz) {
     const s = K.fristStand(f, heute()), w = wer(), a = auto(f.fahrzeug_id);
     const mit = a && K.darfFristErledigen(f, a, w);
     const worte = s.stufe === "erledigt" ? esc(s.text)
-      : `${s.wort ? `<b class="fp-wort ${s.stufe === "rot" ? "rot" : "gelb"}">${esc(s.wort)}</b> ` : ""}${esc(s.text)}${kurz ? "" : " · " + esc(K.intervallText(f))}${!kurz && f.verantwortlich && lehrerName(f.verantwortlich) ? " · zuständig: " + esc(lehrerName(f.verantwortlich)) : ""}`;
+      : `${s.wort ? `<b class="fp-wort ${s.stufe === "rot" ? "rot" : "gelb"}">${esc(s.wort)}</b> ` : ""}${esc(s.text)}${kurz ? "" : ", " + esc(K.intervallText(f))}${!kurz && f.verantwortlich && lehrerName(f.verantwortlich) ? ", zuständig: " + esc(lehrerName(f.verantwortlich)) : ""}`;
     const knoepfe = s.stufe === "erledigt"
       ? (mit ? `<button type="button" class="fp-k" data-fp-offen="${esc(f.id)}">Wieder offen</button>` : "")
       : `${mit ? `<button type="button" class="fp-k${s.stufe === "rot" ? " haupt" : ""}" data-fp-erledigt="${esc(f.id)}">Erledigt</button>` : ""}${!kurz && K.darfFristAendern(f, w) ? `<button type="button" class="fp-k" data-fp-frist="${esc(f.id)}">Ändern</button>` : ""}`;
@@ -186,7 +186,7 @@
   function eintragZeile(e, alsMangel, kurz) {
     const w = wer(), a = auto(e.fahrzeug_id), mit = a && K.darfMit(a, w);
     const offen = e.art === "mangel" && e.mangel_status !== "erledigt";
-    const neben = [K.kmText(e.art === "km" ? null : e.km), K.geldText(e.kosten), e.verfasser_name ? "von " + e.verfasser_name : "", st.verursacher.get(e.id) ? "Verursacher: " + st.verursacher.get(e.id) : ""].filter(Boolean).join(" · ");
+    const neben = [K.kmText(e.art === "km" ? null : e.km), K.geldText(e.kosten), e.verfasser_name ? "von " + e.verfasser_name : "", st.verursacher.get(e.id) ? "Verursacher: " + st.verursacher.get(e.id) : ""].filter(Boolean).join(", ");
     let knoepfe = "";
     if (e.art === "mangel" && mit) {
       knoepfe += e.mangel_status === "erledigt" ? `<button type="button" class="fp-k" data-fp-mangel="${esc(e.id)}" data-stand="offen">Wieder offen</button>`
@@ -194,7 +194,7 @@
     }
     if (K.darfEintragAendern(e, w) && !kurz) knoepfe += `<button type="button" class="fp-k" data-fp-eintrag="${esc(e.id)}">Ändern</button>`;
     return `<li class="fp-eintrag ${offen ? "gelb" : ""}" data-fp-zeile="${esc(e.id)}"><span class="fp-wann">${esc(K.datumDE(e.datum))}</span>
-      <span class="fp-was"><b>${esc(K.eintragTitel(e))}</b><span class="fp-unter">${alsMangel ? esc(K.MANGEL_STATUS[e.mangel_status] || "") : `<span class="fp-marke">${esc(K.EINTRAG_ARTEN[e.art] || e.art)}</span>${e.art === "mangel" ? " " + esc(K.MANGEL_STATUS[e.mangel_status] || "") : ""}`}${neben ? " · " + esc(neben) : ""}</span></span>
+      <span class="fp-was"><b>${esc(K.eintragTitel(e))}</b><span class="fp-unter">${alsMangel ? esc(K.MANGEL_STATUS[e.mangel_status] || "") : `<span class="fp-marke">${esc(K.EINTRAG_ARTEN[e.art] || e.art)}</span>${e.art === "mangel" ? " " + esc(K.MANGEL_STATUS[e.mangel_status] || "") : ""}`}${neben ? ", " + esc(neben) : ""}</span></span>
       <span class="fp-neben">${knoepfe}</span></li>`;
   }
   function korbHTML(tabelle, zeilen, titel) {
@@ -257,7 +257,7 @@
         ${erl.length ? `<div class="fp-block"><h3>Behoben</h3><ul class="fp-eintraege">${erl.map((e) => eintragZeile(e, true)).join("")}</ul></div>` : ""}`;
     } else {
       const t7 = um.termine7 ? um.termine7(a) : null;
-      const daten = [["Marke und Modell", esc(a.marke_modell || "–")], ["Getriebe · Klasse", esc([K.getriebeName(a), a.klasse].filter(Boolean).join(" · ") || "–")],
+      const daten = [["Marke und Modell", esc(a.marke_modell || "–")], ["Getriebe, Klasse", esc([K.getriebeName(a), a.klasse].filter(Boolean).join(", ") || "–")],
         ["Km-Stand", a.km_stand != null ? `${esc(K.kmText(a.km_stand))}${a.km_stand_am ? ` <span class="fp-unter">(${esc(K.datumDE(a.km_stand_am))})</span>` : ""}` : "–"],
         ["Fahrlehrer", esc(lehrerNamen(a) || "–")]].concat(t7 == null ? [] : [["Termine in den nächsten 7 Tagen", esc(String(t7))]]).concat(a.notiz ? [["Notiz", esc(a.notiz)]] : []);
       inhalt = `${tunKnoepfe(a.id)}
@@ -291,8 +291,8 @@
     const m = K.offeneMaengel(st.eintraege, a.id).length;
     return {
       stufe: amp.stufe,
-      name: `<button type="button" class="fp-auto" data-fp-auto="${esc(a.id)}" aria-label="Akte öffnen: ${esc(K.autoName(a))}"><b>${esc(K.autoName(a))}</b>${a.kennzeichen || unterHTML ? `<span class="fp-unter">${a.kennzeichen ? `<span class="fp-kz">${esc(a.kennzeichen)}</span> ` : ""}${unterHTML || ""}</span>` : ""}${treffer && treffer.length ? `<span class="fp-treffer">Treffer: ${esc(treffer.join(" · "))}</span>` : ""}</button>`,
-      stand: `<div class="fp-stand">${ampelHTML(amp)}<span class="fp-unter">${esc(K.STATUS[K.status(a)].name)}${n ? " · " + esc(K.fristKurz(n)) + " " + esc(s.wort === "heute fällig" ? "heute" : s.text) : ""}${m ? " · Mängel: " + m : ""}</span></div>`,
+      name: `<button type="button" class="fp-auto" data-fp-auto="${esc(a.id)}" aria-label="Akte öffnen: ${esc(K.autoName(a))}"><b>${esc(K.autoName(a))}</b>${a.kennzeichen || unterHTML ? `<span class="fp-unter">${a.kennzeichen ? `<span class="fp-kz">${esc(a.kennzeichen)}</span> ` : ""}${unterHTML || ""}</span>` : ""}${treffer && treffer.length ? `<span class="fp-treffer">Treffer: ${esc(treffer.join(", "))}</span>` : ""}</button>`,
+      stand: `<div class="fp-stand">${ampelHTML(amp)}<span class="fp-unter">${esc(K.STATUS[K.status(a)].name)}${n ? ", " + esc(K.fristKurz(n)) + " " + esc(s.wort === "heute fällig" ? "heute" : s.text) : ""}${m ? ", Mängel: " + m : ""}</span></div>`,
     };
   }
   // App: eigene Autos als Karten, darunter die anderen Autos der Fahrschule (nur Name, Stand, Belegung)

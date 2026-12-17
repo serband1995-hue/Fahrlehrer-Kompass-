@@ -94,7 +94,7 @@ gl("Ampel: nur offener Mangel = gelb", amp(A, [], EN), ["gelb", "offener Mangel"
 gl("Ampel: nichts offen = grün", amp(A, [FR[2]], [EN[1]]), ["gruen", "alles in Ordnung"]);
 gl("Ampel: Gründe vollständig (rot zuerst)", K.ampel(A, FR, EN, HEUTE).gruende, ["Frist überfällig", "Frist bald fällig", "offener Mangel"]);
 gl("Ampel: mehrere überfällige zählen", K.ampel(A, [F({ faellig_am: "2026-01-01" }), F({ faellig_am: "2026-02-01" })], [], HEUTE).wort, "2 Fristen überfällig");
-gl("Zusammenfassung", K.zusammenfassung(AUTOS, FR, EN, HEUTE), { zahlen: { rot: 2, gelb: 2, gruen: 0, grau: 1 }, text: "2 dringend · 2 bald fällig oder mit Mangel · 1 verkauft" });
+gl("Zusammenfassung", K.zusammenfassung(AUTOS, FR, EN, HEUTE), { zahlen: { rot: 2, gelb: 2, gruen: 0, grau: 1 }, text: "2 dringend, 2 bald fällig oder mit Mangel, 1 verkauft" });
 gl("Reihenfolge: dringend zuerst, dann Name, verkauft zuletzt", K.sortiert(AUTOS, FR, EN, HEUTE).map((a) => a.id), ["b", "a", "c", "e", "d"]);
 gl("Zahl am Reiter: alle / nur eigene Autos", [K.faelligZahl(FR, HEUTE), K.faelligZahl(FR, HEUTE, ["a"]), K.faelligZahl(FR, HEUTE, ["b"]), K.faelligZahl([], HEUTE)], [3, 2, 0, 0]);
 // Suche

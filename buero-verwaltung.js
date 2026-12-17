@@ -260,7 +260,7 @@ function bindeSchichtplan(ziel) {
 // Statt dreier Eingabefenster (wie früher in der App) ein Fenster: Name, Status, Notiz
 function schichtDialog(datum) {
   const vorschlag = S.werAnzeige || (S.profil && S.profil.rolle !== "buero" ? S.profil.name : "") || "";
-  return oeffneDialog("Schicht eintragen · " + datumDE(datum), `<div class="formular">
+  return oeffneDialog("Schicht eintragen: " + datumDE(datum), `<div class="formular">
       <label class="voll">Name<input type="text" name="name" maxlength="80" required autocomplete="off" value="${esc(vorschlag)}"></label>
       <label class="voll">Status<select name="status">${Object.keys(VW_STATUS).map((s) => `<option value="${s}">${esc(VW_STATUS[s])}</option>`).join("")}</select></label>
       <label class="voll">Notiz (freiwillig)<input type="text" name="notiz" maxlength="120" autocomplete="off"></label>
@@ -293,7 +293,7 @@ function renderBackups() {
   if (!VW.backups) return `<div class="karte">${kopf}${vwFehlerKarte("backups", "Die Liste der Backups")}</div>`;
   if (!VW.backups.length) return `<div class="karte">${kopf}${vwAltHinweis("backups")}<p class="leer">Noch keine Backups vorhanden. „Jetzt alles sichern“ legt das erste an.</p></div>`;
   return `<div class="karte">${kopf}${vwAltHinweis("backups")}<table class="tabelle vw-liste vw-backups"><thead><tr><th>Erstellt</th><th>Art und Inhalt</th><th></th></tr></thead><tbody>${VW.backups.map((b) => {
-    const inhalt = ks && b.zaehlung ? `<span class="vw-nowrap">${ks.mengeText(ks.summe(b.zaehlung), "Eintrag", "Einträge")}</span> · <span class="vw-nowrap">${ks.mengeText(Object.keys(b.zaehlung).length, "Bereich", "Bereiche")}</span> · <span class="vw-nowrap">${esc(ks.groesse(b.groesse_bytes))}</span>` : "";
+    const inhalt = ks && b.zaehlung ? `<span class="vw-nowrap">${ks.mengeText(ks.summe(b.zaehlung), "Eintrag", "Einträge")}</span>, <span class="vw-nowrap">${ks.mengeText(Object.keys(b.zaehlung).length, "Bereich", "Bereiche")}</span>, <span class="vw-nowrap">${esc(ks.groesse(b.groesse_bytes))}</span>` : "";
     return `<tr>
       <td>${esc(vwBackupZeit(b))}</td>
       <td>${esc(ks ? ks.art(b) : (b.automatisch ? "automatisch" : "von Hand"))}${inhalt ? `<br><span class="leise klein">${inhalt}</span>` : ""}</td>
@@ -306,7 +306,7 @@ function vwBackupAnsehen(b) {
   const ks = window.KS;
   const zeilen = ks.bereiche(b).map((x) => `<tr><td>${esc(x.name)}${x.art === "entdeckt" ? ' <span class="leise klein">(nur gesichert)</span>' : ""}</td><td class="zahl">${x.art === "fehler" ? '<span class="marke-pill rot">nicht gesichert</span>' : x.n}</td></tr>`).join("");
   const darfZurueck = ks.wiederherstellbar(b);
-  const inhalt = `<p class="leise klein">${esc(ks.art(b))} · ${esc(vwBackupZeit(b))} · ${esc(ks.groesse(b.groesse_bytes))}</p>
+  const inhalt = `<p class="leise klein">${esc(ks.art(b))}, ${esc(vwBackupZeit(b))}, ${esc(ks.groesse(b.groesse_bytes))}</p>
     <table class="tabelle vw-inhalt"><thead><tr><th>Bereich</th><th class="zahl">Einträge</th></tr></thead><tbody>${zeilen}</tbody></table>
     ${darfZurueck ? `<h3>Zurückholen</h3>
     <fieldset class="vw-modus"><legend class="leise klein">Wie?</legend>

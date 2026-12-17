@@ -258,9 +258,9 @@ try {
     pruefe("E9b", "Neuzeichnen desselben Themas: kein Einblenden", await page.evaluate(() => !document.querySelector(".es-ein")) ? null : "blendet ein");
     await page.click('.es-thema[data-es-thema="sicherheit"]'); await warte(page, 40);
     const w = await page.evaluate(() => { const b = document.getElementById("esBox"); return [b.classList.contains("es-ein"), getComputedStyle(b).animationName, getComputedStyle(b).animationDuration, document.getElementById("ansicht").classList.contains("seite-ein")]; });
-    pruefe("E9c", "Themenwechsel: nur das Thema blendet ein (160 ms), nicht die ganze Seite", w[0] && w[1] === "es-ein" && w[2] === "0.16s" && !w[3] ? null : JSON.stringify(w));
-    const sk = await page.evaluate(() => { const k = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (e) { return []; } }).find((r) => r.name === "es-ein"); return k ? k.cssText : ""; });
-    pruefe("E9d", "Bewegung: nur Deckkraft und 4 px nach oben, kein scale", /opacity/.test(sk) && /translateY\(4px\)/.test(sk) && !/scale/.test(sk) ? null : sk);
+    pruefe("E9c", "Themenwechsel ohne Einblenden (Ohne KI-Look, 17.12.2026): weder Thema noch Seite bewegen sich", w[1] === "none" && !w[3] ? null : JSON.stringify(w));
+    const sk = await page.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (e) { return []; } }).some((r) => r.name === "es-ein" || r.name === "seite-ein"));
+    pruefe("E9d", "keine Einblend-Bewegung mehr in den Regeln (es-ein, seite-ein)", !sk ? null : "Regel noch da");
     await ctx.close();
     const r = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
     const rp = await r.newPage();

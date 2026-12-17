@@ -165,7 +165,7 @@ function fpAkteExtra(a) {
 /* ---------- Formulare als Büro-Fenster ---------- */
 function fpFormular(spec) {
   const name = spec.auto ? FPK.autoName(spec.auto) : "";
-  const dlg = oeffneDialog(spec.titel + (name ? " · " + name : ""), FP.formHTML(spec), (form) => FP.formSenden(spec, form), spec.knopf);
+  const dlg = oeffneDialog(spec.titel + (name ? ": " + name : ""), FP.formHTML(spec), (form) => FP.formSenden(spec, form), spec.knopf);
   FP.formBinden(spec, dlg);
   if (spec.loeschen) {
     const fuss = dlg.querySelector("footer"), b = document.createElement("button");

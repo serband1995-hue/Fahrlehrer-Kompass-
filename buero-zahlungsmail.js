@@ -271,9 +271,9 @@ function zmBlockHTML(sid) {
     const e = ZM.entwurf[schluessel] || {};
     const betrag = "betrag" in e ? e.betrag : a.betrag, wofuer = "wofuer" in e ? e.wofuer : a.wofuer;
     const offen = ZM.offen.has(schluessel);
-    const haken = letzte ? `<p class="zm-haken" data-zmhaken="${esc(a.art)}">✓ gesendet am ${esc(zmZeit(letzte.gesendet_am || letzte.angelegt_am))} · ${esc(zmEuroText(letzte.betrag_cent))} · ${esc(letzte.wofuer || "")}${letzte.modus === "test" ? ` <span class="zm-pill-test">Test</span>` : ""}</p>` : "";
+    const haken = letzte ? `<p class="zm-haken" data-zmhaken="${esc(a.art)}">✓ gesendet am ${esc(zmZeit(letzte.gesendet_am || letzte.angelegt_am))}, ${esc(zmEuroText(letzte.betrag_cent))}, ${esc(letzte.wofuer || "")}${letzte.modus === "test" ? ` <span class="zm-pill-test">Test</span>` : ""}</p>` : "";
     return `<div class="zm-art" data-zmart="${esc(a.art)}">
-      <div class="zm-art-kopf"><b>${esc(k.titel)}</b>${a.faellig ? `<span class="leise klein" data-zmfaellig> · ${a.bald ? "fällig am" : "fällig seit"} ${esc(datumDE(a.faellig))}</span>` : ""}${haken}</div>
+      <div class="zm-art-kopf"><b>${esc(k.titel)}</b>${a.faellig ? `<span class="leise klein" data-zmfaellig>, ${a.bald ? "fällig am" : "fällig seit"} ${esc(datumDE(a.faellig))}</span>` : ""}${haken}</div>
       <button type="button" class="knopf" data-zmoeffne="${esc(a.art)}"${grund ? " disabled" : ""}>${esc(letzte || a.bald ? "Erinnerung schicken" : k.knopf)}</button>
       ${grund ? `<p class="leise klein zm-grund" data-zmgrund>${esc(grund)}</p>` : ""}
       <div class="zm-form" data-zmform${offen ? "" : " hidden"}>
@@ -416,11 +416,11 @@ function zmNachPruefung(p, fehlerText) {
   el.dataset.zmmodus = zmModus();
   const fs = S.fsId;
   const name = d.x.name || "Schüler";
-  const kopf = `<span class="toast-text"><b>Prüfung gespeichert</b> · ${esc(name)}</span>`;
+  const kopf = `<span class="toast-text"><b>Prüfung gespeichert</b>, ${esc(name)}</span>`;
   let rest;
   if (d.gesendet) rest = `<span class="zm-karte-haken" data-zmkhaken>✓ Zahlungsaufforderung gesendet am ${esc(zmZeit(d.gesendet.gesendet_am || d.gesendet.angelegt_am))}${d.gesendet.modus === "test" ? " (Test)" : ""}</span>`;
   else if (d.grund) rest = `<span class="zm-karte-grund" data-zmkgrund>Zahlung anfordern: ${esc(d.grund)}</span>${d.link ? `<a class="toast-knopf" href="${esc(d.link[0])}" data-zmklink>${esc(d.link[1])}</a>` : ""}`;
-  else rest = `<button type="button" class="toast-knopf" data-zmksenden>${d.echt ? "Zahlungsaufforderung senden" : "Zahlungsaufforderung senden (Test)"} · ${esc(zmEuroText(d.cent))}</button>`;
+  else rest = `<button type="button" class="toast-knopf" data-zmksenden>${d.echt ? "Zahlungsaufforderung senden" : "Zahlungsaufforderung senden (Test)"}, ${esc(zmEuroText(d.cent))}</button>`;
   // Kalender-Fehler: zuerst ein einfacher Satz, was zu tun ist; der Grund vom Server kurz und ohne doppeltes „Kalender:“ darunter
   let fehler = "";
   if (fehlerText) {
@@ -467,7 +467,7 @@ async function zmVersand(sid, art, cent, wofuer, modus, opt) {
   // 5 Sekunden „Rückgängig“; erst danach geht die Mail wirklich los (Zeit um oder nächster Rückgängig-Hinweis)
   const anWen = zmEmpfaenger(x).map(([w]) => w === "Schüler" ? "den Schüler" : "die Eltern").join(" und ") || "den Schüler";
   const empfAdr = zmEmpfaenger(x).map(([, a]) => a.toLowerCase()); // W14: der Server sendet nur, wenn er dieselben Empfänger bestimmt
-  const u = toastUndo(`${modus === "echt" ? "Wird an " + anWen + " gesendet" : "Test-Mail wird gesendet"} · ${zmEuroText(cent)} · ${name}`, async () => {
+  const u = toastUndo(`${modus === "echt" ? "Wird an " + anWen + " gesendet" : "Test-Mail wird gesendet"}, ${zmEuroText(cent)}, ${name}`, async () => {
     ZM.laeuft.delete(schluessel); mailBloeckeAktualisieren();
     zmNeuZeichnen(sid);
     toast(`Abgebrochen, an ${name} wurde nichts gesendet`);
@@ -585,7 +585,7 @@ function emBlockHTML(sid) {
     const grund = ohneMail ? "E-Mail fehlt" : echt && S.elternFehler ? "Eltern-Angaben konnten nicht geladen werden" : eigene ? "Gerade wird gesendet" : andere ? "Erst die laufende Mail abwarten" : "";
     const haken = letzte ? `<p class="zm-haken" data-emhaken="${esc(a.art)}">✓ erinnert am ${esc(zmZeit(letzte.gesendet_am || letzte.angelegt_am))}${letzte.modus === "test" ? ` <span class="zm-pill-test">Test</span>` : ""}</p>` : "";
     return `<div class="zm-art" data-emart="${esc(a.art)}">
-      <div class="zm-art-kopf"><b>${esc(a.titel)} ${esc(datumDE(a.frist))}</b><span class="leise klein"> · ${esc(noch(a.tage))}</span>${haken}</div>
+      <div class="zm-art-kopf"><b>${esc(a.titel)} ${esc(datumDE(a.frist))}</b><span class="leise klein">, ${esc(noch(a.tage))}</span>${haken}</div>
       <button type="button" class="knopf" data-emsenden="${esc(a.art)}"${grund ? " disabled" : ""}>${echt ? "Erinnerung schicken" : "Test-Erinnerung schicken"}</button>
       ${grund ? `<p class="leise klein zm-grund">${esc(grund)}</p>` : ""}
       <p class="zm-fehler" data-emmeldung role="alert" hidden></p>
@@ -617,7 +617,7 @@ function emBinde(block, sid) {
     emNeuZeichnen(sid);
     const anWen = zmEmpfaenger(x).map(([w]) => (w === "Schüler" ? "den Schüler" : "die Eltern")).join(" und ") || "den Schüler";
     const empfAdr = zmEmpfaenger(x).map(([, a]) => a.toLowerCase());
-    const u = toastUndo(`${modus === "echt" ? "Erinnerung wird an " + anWen + " gesendet" : "Test-Erinnerung wird gesendet"} · ${name}`, async () => {
+    const u = toastUndo(`${modus === "echt" ? "Erinnerung wird an " + anWen + " gesendet" : "Test-Erinnerung wird gesendet"}, ${name}`, async () => {
       EM.laeuft.delete(schluessel); mailBloeckeAktualisieren(); emNeuZeichnen(sid); toast(`Abgebrochen, an ${name} wurde nichts gesendet`);
     }, {
       ms: Number(window.ZM_WARTE_MS) > 0 ? Number(window.ZM_WARTE_MS) : 5000,

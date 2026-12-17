@@ -159,7 +159,7 @@ try {
     const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", vorbereiten: vb(mitVerkauftem) });
     const d = await oeffneAkte(page, S1);
     const t = await d.locator("[data-bk-anm-info]").innerText();
-    pruefe("V3a Akte: Auswahl „… · seit 01.10.“, darunter „Verkauft am 01.10.2026“, feste Preise (Gesamt 1.500,00 € statt Liste 1.650,00 €)", /· seit 01\.10\.$/.test((await d.locator("[data-bk-wahl] option:checked").innerText()).trim()) && /^Verkauft am 01\.10\.2026/.test((await d.locator(".bk-anm-verkauft").innerText()).trim()) && /1\.500,00\s*€/.test(t) && !/1\.650/.test(t), t);
+    pruefe("V3a Akte: Auswahl „…, seit 01.10.“, darunter „Verkauft am 01.10.2026“, feste Preise (Gesamt 1.500,00 € statt Liste 1.650,00 €)", /, seit 01\.10\.$/.test((await d.locator("[data-bk-wahl] option:checked").innerText()).trim()) && /^Verkauft am 01\.10\.2026/.test((await d.locator(".bk-anm-verkauft").innerText()).trim()) && /1\.500,00\s*€/.test(t) && !/1\.650/.test(t), t);
     await d.locator('input[name="telefon"]').fill("0151 0000000");
     await d.locator("button[value=ok]").click(); await page.waitForTimeout(350);
     pruefe("V3b anderes Feld speichern: Paket bleibt (kein Aufruf, paket_id gleich)", (await rpcs(page, "schueler_paket_verkaufen")).length === 0 && (await rpcs(page, "schueler_paket_aktivieren")).length === 0 && (await schueler(page, S1)).paket_id === "p-1");
@@ -243,7 +243,7 @@ try {
     const d = await oeffneAkte(page, S1);
     const t = await d.locator("[data-bk-anm-info]").innerText();
     pruefe("V9b Termin ohne Fahrcheck-Haken zählt nicht, Hinweis „1 Termin wartet“", /1 Termin wartet noch auf den Fahrcheck-Haken vom Büro/.test(t), t);
-    pruefe("V9 Akte: „2 von 20 gefahren · noch 18 offen“ und „2 von 5 gefahren · noch 3 offen“, Grundbetrag ohne Zähler", /2 von 20 gefahren · noch 18 offen/.test(t) && /2 von 5 gefahren · noch 3 offen/.test(t) && !/Grundbetrag[^\n]*(gefahren|offen)/.test(t), t);
+    pruefe("V9 Akte: „2 von 20 gefahren, noch 18 offen“ und „2 von 5 gefahren, noch 3 offen“, Grundbetrag ohne Zähler", /2 von 20 gefahren, noch 18 offen/.test(t) && /2 von 5 gefahren, noch 3 offen/.test(t) && !/Grundbetrag[^\n]*(gefahren|offen)/.test(t), t);
     await ctx.close();
   }
   // V9c Fable W1: nachgereicht, geschenkt, „1 vergessen“, Sonderfahrt ohne Art; Haken über den Knopf der Fahrcheck-Kontrolle, dann Akte
@@ -267,7 +267,7 @@ try {
     pruefe("V9c Fahrcheck-Kontrolle: nachgereichte Stunde hat den Knopf „Abgegeben“", (await knopf.count()) === 1);
     let d = await oeffneAkte(page, S1);
     let t = await d.locator("[data-bk-anm-info]").innerText();
-    pruefe("V9d „1 vergessen“ zählt 1, geschenkt und gelöscht nicht: „1 von 20 gefahren“; nur die nachgereichte wartet", /(^|\D)1 von 20 gefahren · noch 19 offen/.test(t) && /1 Termin wartet noch auf den Fahrcheck-Haken vom Büro\. Erst danach zählt er im Paket\./.test(t), t);
+    pruefe("V9d „1 vergessen“ zählt 1, geschenkt und gelöscht nicht: „1 von 20 gefahren“; nur die nachgereichte wartet", /(^|\D)1 von 20 gefahren, noch 19 offen/.test(t) && /1 Termin wartet noch auf den Fahrcheck-Haken vom Büro\. Erst danach zählt er im Paket\./.test(t), t);
     pruefe("V9e Sonderfahrt ohne Art: Hinweis statt still nichts", /1 Sonderfahrt hat keine Art/.test(t), t);
     await page.evaluate(() => { const x = [...document.querySelectorAll("dialog[open]")]; x.forEach((e) => e.close()); });
     if (await knopf.count()) { await knopf.click(); await page.waitForTimeout(300); }
@@ -276,7 +276,7 @@ try {
     pruefe("V9g Fahrcheck-Kontrolle: nachgereichte Stunde zeigt nach dem Haken „abgegeben“ (nicht „–“)", /abgegeben/.test(zeile), zeile);
     d = await oeffneAkte(page, S1);
     t = await d.locator("[data-bk-anm-info]").innerText();
-    pruefe("V9f Haken über den Knopf gesetzt → Akte: nachgereichte zählt voll („3 von 20 gefahren“), kein Warte-Hinweis mehr", st === "abgegeben" && /(^|\D)3 von 20 gefahren · noch 17 offen/.test(t) && !/wartet noch/.test(t), { st, t });
+    pruefe("V9f Haken über den Knopf gesetzt → Akte: nachgereichte zählt voll („3 von 20 gefahren“), kein Warte-Hinweis mehr", st === "abgegeben" && /(^|\D)3 von 20 gefahren, noch 17 offen/.test(t) && !/wartet noch/.test(t), { st, t });
     await ctx.close();
   }
   // V9h 🗣 Serband 25.11.2026: Bei 90 Minuten wählt Kristina „2 abgegeben“ oder „1 abgegeben“; im Paket zählt genau das.
@@ -302,7 +302,7 @@ try {
       const z1 = await zl();
       pruefe("V9i „1 abgegeben“ gespeichert, Zeile zeigt „1 von 2“ und bietet „2 abgegeben“ an", r.st === "abgegeben" && r.n === 1 && /1 von 2/.test(z1) && (await k2.count()) === 1 && (await k1.count()) === 0, { r, z1 });
       let d = await oeffneAkte(page, S1); let t = await d.locator("[data-bk-anm-info]").innerText();
-      pruefe("V9j Akte zählt die gewählte Zahl: „1 von 20 gefahren“, die 45-Minuten-Stunde wartet", /(^|\D)1 von 20 gefahren · noch 19 offen/.test(t) && /1 Termin wartet/.test(t), t);
+      pruefe("V9j Akte zählt die gewählte Zahl: „1 von 20 gefahren“, die 45-Minuten-Stunde wartet", /(^|\D)1 von 20 gefahren, noch 19 offen/.test(t) && /1 Termin wartet/.test(t), t);
       await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].forEach((e) => e.close()));
       await page.locator('#ansicht [data-fcstatus="fehlt"][data-id="kz-1"]').click(); await page.waitForTimeout(300);
       const r2 = await page.evaluate(() => { const t = S.termine.find((x) => x.id === "kz-1"); return { st: t.buero_fc_status, n: t.buero_fc_anzahl }; });
@@ -450,7 +450,7 @@ try {
     const d = await oeffneAkte(page, S1);
     await page.waitForTimeout(300);
     const t = await d.locator("[data-bk-anm-info]").innerText();
-    pruefe("V18a alter Termin (500 Tage) ist nicht im Büro geladen, zählt aber: „4 von 20 gefahren · noch 16 offen“", !geladen && /4 von 20 gefahren · noch 16 offen/.test(t), [geladen, t]);
+    pruefe("V18a alter Termin (500 Tage) ist nicht im Büro geladen, zählt aber: „4 von 20 gefahren, noch 16 offen“", !geladen && /4 von 20 gefahren, noch 16 offen/.test(t), [geladen, t]);
     pruefe("V18b alte Prüfung von der Tafel zählt: „1 von 2 vorgestellt“", /1 von 2 vorgestellt/.test(t), t);
     const x = await d.locator("header [data-schliessen]").boundingBox();
     pruefe("V18c ✕ im Fenster mindestens 44×44 px", x && x.width >= 44 && x.height >= 44, x);

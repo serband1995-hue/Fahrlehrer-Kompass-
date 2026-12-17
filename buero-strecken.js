@@ -63,14 +63,14 @@ function stbZeileHTML(s) {
   const mk = s.markierungen || [], z = s.zwecke || [];
   return `<details class="stb-zeile" data-stbid="${esc(s.id)}"><summary>
       <span class="stb-bild">${SK.svg(s.punkte, { w: 64, h: 64, klein: true, label: "Form der Strecke " + s.name })}</span>
-      <span><span class="stb-name">${esc(s.name)}</span><br><span class="stb-leise">${esc(s.verfasser_vorname || "")}${s.erstellt_am ? " · " + esc(SK.datumText(s.erstellt_am)) : ""}</span></span>
+      <span><span class="stb-name">${esc(s.name)}</span><br><span class="stb-leise">${esc(s.verfasser_vorname || "")}${s.erstellt_am ? ", " + esc(SK.datumText(s.erstellt_am)) : ""}</span></span>
       <span class="stb-chips stb-weg">${z.map((k) => `<span class="stb-chip">${esc(SK.zweckText(k))}</span>`).join("")}</span>
       <span class="stb-zahl stb-weg">${esc(SK.kmText(s.laenge_m))}</span>
       <span class="stb-leise stb-weg">${mk.length} ${mk.length === 1 ? "Schild" : "Schilder"}</span>
       <span class="stb-weg"><button class="knopf klein" type="button" data-stbmaps="${esc(s.id)}">Google Maps</button></span></summary>
     <div class="stb-innen"><div>${SK.svg(s.punkte, { w: 420, h: 280, markierungen: mk, label: "Form der Strecke mit Markierungen" })}
         <p class="stb-leise" style="margin:8px 2px 0;">Grün = Start, dunkles Quadrat = Ziel. Google kann die Route leicht anders legen.</p></div>
-      <div>${mk.length ? mk.map((m, i) => { const sc = SK.schild(m.typ); return `<div class="stb-mk"><span class="stb-mk-nr">${i + 1}</span>${SK.schildHTML(m.typ, 30)}<span><b>${esc(sc ? sc.t : "Markierung")}</b> <span class="stb-leise">· ${esc(SK.meterText(m.m || 0))} nach dem Start${m.bis ? " · gilt bis " + esc(SK.datumText(m.bis)) : ""}</span>${m.notiz ? `<br><span class="stb-leise">${esc(m.notiz)}</span>` : ""}</span></div>`; }).join("") : `<p class="stb-leise">Keine Markierungen.</p>`}
+      <div>${mk.length ? mk.map((m, i) => { const sc = SK.schild(m.typ); return `<div class="stb-mk"><span class="stb-mk-nr">${i + 1}</span>${SK.schildHTML(m.typ, 30)}<span><b>${esc(sc ? sc.t : "Markierung")}</b> <span class="stb-leise">· ${esc(SK.meterText(m.m || 0))} nach dem Start${m.bis ? ", gilt bis " + esc(SK.datumText(m.bis)) : ""}</span>${m.notiz ? `<br><span class="stb-leise">${esc(m.notiz)}</span>` : ""}</span></div>`; }).join("") : `<p class="stb-leise">Keine Markierungen.</p>`}
         <div class="stb-knoepfe"><button class="knopf haupt" type="button" data-stbmaps="${esc(s.id)}">In Google Maps öffnen</button>${stbDarfLoeschen(s) ? `<button class="knopf gefahr" type="button" data-stbweg="${esc(s.id)}">Löschen</button>` : ""}</div></div></div></details>`;
 }
 function renderStrecken() {

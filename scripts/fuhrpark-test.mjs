@@ -230,7 +230,7 @@ const AUTOS_BUERO = function () { F.tabellen.fahrschule_fahrzeuge.forEach((f) =>
   let z = await zeilen(page);
   gleich(z.map((x) => [x.id, x.stufe]), [["fz-1", "rot"], ["fz-3", "gelb"], ["fz-2", "gruen"], ["fz-4", "gruen"]], "B1 Ampel je Auto, dringend zuerst (rot: Frist überfällig, gelb: Werkstatt/Mangel)");
   pruefe(/Frist überfällig/.test(z[0].text) && /HU seit 4 Tagen/.test(z[0].text) && /Mängel: 1/.test(z[0].text) && /XX-KO 101/.test(z[0].text), "B1 Zeile nennt Wort zur Ampel, nächste Frist, Mängel und Kennzeichen (nicht nur Farbe)");
-  pruefe(/1 dringend · 1 bald fällig oder mit Mangel · 2 in Ordnung/.test(await page.textContent("#ansicht")), "B1 Zusammenfassung über der Liste");
+  pruefe(/1 dringend, 1 bald fällig oder mit Mangel, 2 in Ordnung/.test(await page.textContent("#ansicht")), "B1 Zusammenfassung über der Liste");
   pruefe((await page.locator("[data-konfgesehen], .warnkarte").count()) >= 0 && (await page.locator("#fzNeu").count()) === 1 && (await page.locator('[data-fzbearb="fz-1"]').count()) === 1, "B1 bisherige Knöpfe (Neu, Bearbeiten, Entfernen, Buchungslink) sind noch da");
   // B2 Suche über Autos und Einträge
   const suche = async (q) => { await page.fill("#fpSuche", q); await page.waitForTimeout(450); return (await zeilen(page)).map((x) => x.id); };

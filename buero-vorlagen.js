@@ -57,7 +57,7 @@ h3.esv-gruppe{font-size:20px;margin:24px 0 4px;padding:0;}
 .esv-zaehler{font-size:13px;color:var(--muted);text-align:right;margin:2px 0 0;}
 .esv-fehler{color:var(--rot);font-size:14px;line-height:1.35;margin:4px 0 0;font-weight:600;}
 .esv-fehler[hidden],.esv-warn[hidden]{display:none;}
-.esv-warn{font-size:14px;line-height:1.35;margin:6px 0 0;padding:6px 10px;border-left:4px solid var(--gelb);background:var(--gelb-soft);color:var(--txt);border-radius:0 var(--r-klein) var(--r-klein) 0;}
+.esv-warn{font-size:14px;line-height:1.35;margin:6px 0 0;padding:6px 10px;border:1px solid var(--gelb);background:var(--gelb-soft);color:var(--txt);border-radius:var(--r-klein);}
 .esv-warn div+div{margin-top:2px;}
 .esv-platz{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0;}
 .esv-platz-name{font-size:14px;color:var(--muted);flex:0 0 100%;}

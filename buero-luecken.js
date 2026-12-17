@@ -319,19 +319,19 @@ function luGlockeFenster() {
   const e = luGlockeEintraege(), ges = luGesendet(), heute = KR.todayISO();
   const zeile = (k, oben, unten, link) => {
     const war = !!ges[k];
-    return `<li class="lu-gl-zeile${war ? " gesendet" : ""}"><span class="lu-gl-text"><span>${oben}</span><span class="leise klein">${unten}${war ? " · ✓ gesendet" : ""}</span></span>${link ? `<a class="knopf klein" href="${esc(link)}" target="_blank" rel="noopener" data-lugesendet="${esc(k)}">WhatsApp</a>` : ""}</li>`;
+    return `<li class="lu-gl-zeile${war ? " gesendet" : ""}"><span class="lu-gl-text"><span>${oben}</span><span class="leise klein">${unten}${war ? ", ✓ gesendet" : ""}</span></span>${link ? `<a class="knopf klein" href="${esc(link)}" target="_blank" rel="noopener" data-lugesendet="${esc(k)}">WhatsApp</a>` : ""}</li>`;
   };
   const geb = e.geburtstage.map((x) => zeile("g:" + x.id + "|" + heute, `🎂 <b>${esc(x.name)}</b>`, x.fahrlehrer_id ? esc(lehrerName(x.fahrlehrer_id)) : "Geburtstag heute",
     x.telefon ? luWaLink(x.telefon, `Alles Gute zum Geburtstag, ${luVorname(x.name)}! 🎉`) : "")).join("");
   const mor = e.morgen.map((m) => zeile(luGlockeKey(m, e.tag), `<b>${esc(m.von || "–")}</b> ${m.pruefung ? "🏆 " : ""}<b>${esc(m.x.name)}</b>`,
-    `${esc(m.art)}${m.fahrlehrer_id ? " · " + esc(lehrerName(m.fahrlehrer_id)) : ""}${luWaNummer(m.x.telefon) ? "" : " · keine Nummer"}`, luWaLink(m.x.telefon, luGlockeText(m)))).join("");
+    `${esc(m.art)}${m.fahrlehrer_id ? ", " + esc(lehrerName(m.fahrlehrer_id)) : ""}${luWaNummer(m.x.telefon) ? "" : ", keine Nummer"}`, luWaLink(m.x.telefon, luGlockeText(m)))).join("");
   const inhalt = `<p class="leise klein">„WhatsApp“ öffnet den fertigen Text; abgeschickt wird dort von Hand.</p>
     <h3 class="lu-gl-titel">Heute Geburtstag</h3>${geb ? `<ul class="lu-gl-liste">${geb}</ul>` : `<p class="leise">Heute hat niemand Geburtstag.</p>`}
     <h3 class="lu-gl-titel">Morgen, ${esc(datumDE(e.tag))}</h3>${mor ? `<ul class="lu-gl-liste">${mor}</ul>` : `<p class="leise">Morgen stehen keine Fahrstunden oder Prüfungen an.</p>`}`;
   const dlg = luInfoFenster("Erinnerungen", inhalt);
   dlg.querySelectorAll("[data-lugesendet]").forEach((a) => a.addEventListener("click", () => {
     luGesendetSetzen(a.dataset.lugesendet);
-    const li = a.closest(".lu-gl-zeile"); if (li && !li.classList.contains("gesendet")) { li.classList.add("gesendet"); const u = li.querySelector(".lu-gl-text .klein"); if (u) u.textContent += " · ✓ gesendet"; }
+    const li = a.closest(".lu-gl-zeile"); if (li && !li.classList.contains("gesendet")) { li.classList.add("gesendet"); const u = li.querySelector(".lu-gl-text .klein"); if (u) u.textContent += ", ✓ gesendet"; }
     luGlockeAuffrischen();
   }));
 }
@@ -445,7 +445,7 @@ function luHeuteHinweise() {
 }
 function luListeErsteHilfe() {
   const eh = luErsteHilfeOffen();
-  const zeilen = eh.map((t) => `<li class="lu-gl-zeile"><span class="lu-gl-text"><span><b>${esc(schuelerName(t.schueler_id) || t.interessent_name || "ohne Namen")}</b></span><span class="leise klein">${esc(datumDE(t.datum))}${t.von ? " · " + esc(t.von) + " Uhr" : ""}${t.fahrlehrer_id ? " · " + esc(lehrerName(t.fahrlehrer_id)) : ""}</span></span><button type="button" class="knopf klein" data-luehbezahlt="${esc(t.id)}">Bezahlt</button></li>`).join("");
+  const zeilen = eh.map((t) => `<li class="lu-gl-zeile"><span class="lu-gl-text"><span><b>${esc(schuelerName(t.schueler_id) || t.interessent_name || "ohne Namen")}</b></span><span class="leise klein">${esc(datumDE(t.datum))}${t.von ? ", " + esc(t.von) + " Uhr" : ""}${t.fahrlehrer_id ? ", " + esc(lehrerName(t.fahrlehrer_id)) : ""}</span></span><button type="button" class="knopf klein" data-luehbezahlt="${esc(t.id)}">Bezahlt</button></li>`).join("");
   const dlg = luInfoFenster("Erste Hilfe: noch nicht bezahlt", zeilen ? `<ul class="lu-gl-liste">${zeilen}</ul>` : `<p class="leise">Alle Kurse sind bezahlt.</p>`);
   dlg.querySelectorAll("[data-luehbezahlt]").forEach((b) => b.addEventListener("click", async () => {
     if (b.disabled) return; b.disabled = true;
@@ -465,7 +465,7 @@ function luListeErsteHilfe() {
 }
 function luListeOhneFahrt() {
   const weg = luLangeOhneFahrstunde();
-  const zeilen = weg.map(({ x, letzte }) => `<li class="lu-gl-zeile"><span class="lu-gl-text"><span><b>${esc(x.name)}</b></span><span class="leise klein">${esc(lehrerName(x.fahrlehrer_id))} · ${letzte ? "letzte Fahrstunde " + esc(datumDE(letzte)) : "noch keine Fahrstunde"}</span></span><button type="button" class="knopf klein" data-luakte="${esc(x.id)}">Akte</button></li>`).join("");
+  const zeilen = weg.map(({ x, letzte }) => `<li class="lu-gl-zeile"><span class="lu-gl-text"><span><b>${esc(x.name)}</b></span><span class="leise klein">${esc(lehrerName(x.fahrlehrer_id))}, ${letzte ? "letzte Fahrstunde " + esc(datumDE(letzte)) : "noch keine Fahrstunde"}</span></span><button type="button" class="knopf klein" data-luakte="${esc(x.id)}">Akte</button></li>`).join("");
   const dlg = luInfoFenster("Seit über 4 Wochen ohne Fahrstunde", `<p class="leise klein">Nachfassen: Will der Schüler weitermachen? Gezählt werden auch geplante Fahrstunden.</p>${zeilen ? `<ul class="lu-gl-liste">${zeilen}</ul>` : `<p class="leise">Niemand.</p>`}`);
   dlg.querySelectorAll("[data-luakte]").forEach((b) => b.addEventListener("click", () => schuelerDialog(b.dataset.luakte)));
 }

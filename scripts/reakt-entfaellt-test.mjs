@@ -70,7 +70,7 @@ try {
     const { page, ctx, konsole } = await oeffne({});
     const st = await stand(page);
     pruefe("E1a ohne Preisliste: s9 und s18 gesperrt wie bisher", JSON.stringify(st.gesperrt) === JSON.stringify(["s18", "s9"]), st.gesperrt.join(","));
-    pruefe("E1b Seite zeigt „überfällig · gesperrt“", /überfällig · gesperrt/.test(st.text));
+    pruefe("E1b Seite zeigt „überfällig, gesperrt“", /überfällig, gesperrt/.test(st.text));
     pruefe("E1c Hinweis nennt „12 Monate … jährlich“", /fällig 12 Monate nach Vertragsabschluss und dann jährlich/.test(st.regel), st.regel);
     pruefe("E1d Akte: Pill „Reaktivierung offen“, Mail-Knopf Reaktivierung", /Reaktivierung offen/.test(st.pill9) && st.zm9.includes("reaktivierung"));
     pruefe("E1e keine Konsolenfehler", konsole.length === 0, konsole.join(" | "));
@@ -81,7 +81,7 @@ try {
     const { page, ctx, konsole } = await oeffne({ vorbereiten: preise([[tag(-900), 24000], [tag(-1), null]]) });
     const st = await stand(page);
     pruefe("E2a entfällt seit gestern: niemand gesperrt", st.gesperrt.length === 0, st.gesperrt.join(","));
-    pruefe("E2b Seite ohne „überfällig · gesperrt“, mit Pill „entfällt“", !/überfällig · gesperrt/.test(st.text) && await page.locator(".marke-pill", { hasText: /^entfällt$/ }).count() > 0);
+    pruefe("E2b Seite ohne „überfällig, gesperrt“, mit Pill „entfällt“", !/überfällig, gesperrt/.test(st.text) && await page.locator(".marke-pill", { hasText: /^entfällt$/ }).count() > 0);
     pruefe("E2c Hinweis „entfällt laut Preisliste“", /entfällt laut Preisliste/.test(st.regel), st.regel);
     pruefe("E2d Kachel: 0 Reaktivierungen überfällig", /offen: 0 Reaktivierungen überfällig/.test(st.text));
     pruefe("E2e Akte: keine Pill, kein Mail-Knopf Reaktivierung", st.pill9 === "" && !st.zm9.includes("reaktivierung"), st.pill9 + " / " + st.zm9.join(","));

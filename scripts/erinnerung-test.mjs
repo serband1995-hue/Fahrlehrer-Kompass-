@@ -96,7 +96,7 @@ try {
     // E3 Rückgängig: kein Aufruf
     await r.locator("[data-emsenden]").click();
     await page.locator(".toast-undo").waitFor({ timeout: 2000 });
-    pruefe("E3a Hinweis „Test-Erinnerung wird gesendet · Name“ mit Rückgängig", /^Test-Erinnerung wird gesendet · /.test(await page.locator(".toast-undo .toast-text").innerText()));
+    pruefe("E3a Hinweis „Test-Erinnerung wird gesendet, Name“ mit Rückgängig", /^Test-Erinnerung wird gesendet, /.test(await page.locator(".toast-undo .toast-text").innerText()));
     pruefe("E3b während des Wartens ist der Knopf gesperrt", await dlg.locator('[data-emsenden="behoerde"]').isDisabled());
     await page.locator(".toast-undo [data-undo]").click(); await page.waitForTimeout(800);
     pruefe("E3c Rückgängig: kein Aufruf, Knopf wieder frei", (await anrufe(page)).length === 0 && await dlg.locator('[data-emsenden="behoerde"]').isEnabled());

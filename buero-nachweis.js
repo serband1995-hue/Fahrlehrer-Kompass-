@@ -131,9 +131,9 @@ function nwRestTage(t) {
 }
 function nwPapierkorbText(t) {
   const s = nwStorno(t);
-  if (s) return `storniert${s.grund ? ": „" + s.grund + "“" : ""} · bleibt aufbewahrt`;
+  if (s) return `storniert${s.grund ? ": „" + s.grund + "“" : ""}, bleibt aufbewahrt`;
   const p = t.payload || {};
-  if (p.signed || (p.signaturUngueltig && typeof p.signaturUngueltig === "object")) return "unterschrieben · bleibt aufbewahrt";
+  if (p.signed || (p.signaturUngueltig && typeof p.signaturUngueltig === "object")) return "unterschrieben, bleibt aufbewahrt";
   if (!t.geloescht_am) return "liegt im Papierkorb";
   const n = nwRestTage(t);
   return n > 1 ? `wird in ${n} Tagen endgültig gelöscht` : n === 1 ? "wird morgen endgültig gelöscht" : "wird heute endgültig gelöscht";
@@ -146,21 +146,21 @@ function nwSpurZeile(p, t) {
     : p.feld === "endgueltig_geloescht" ? `endgültig gelöscht (${esc(nwSpurWert(p, p.alt))})`
     : p.feld === "signed" ? (p.neu === "true" ? "vom Schüler unterschrieben" : "Unterschrift ungültig oder entfernt")
     : `${esc(NW_FELD[p.feld] || p.feld)} ${esc(nwSpurWert(p, p.alt))} → ${esc(nwSpurWert(p, p.neu))}`;
-  return `${esc(wann)} · ${esc(nwSpurWer(p))}: ${t ? `Stunde vom ${esc(datumDE(t.datum))} · ` : ""}${was}${p.grund ? ` · Grund: „${esc(p.grund)}“` : ""}`;
+  return `${esc(wann)}, ${esc(nwSpurWer(p))}: ${t ? `Stunde vom ${esc(datumDE(t.datum))}, ` : ""}${was}${p.grund ? `, Grund: „${esc(p.grund)}“` : ""}`;
 }
 
 function nwUebersichtHTML(x, d, st) {
   const pill = (txt, gut) => `<span class="marke-pill${gut ? " gruen" : ""}">${txt}</span>`;
   const kurz = { ueberland: "Überland", autobahn: "Autobahn", nacht: "Nacht" };
   const sonderIst = NW_SONDER.reduce((a, [k], i) => a + Math.min(st.ist[k], st.soll[i] || st.ist[k]), 0), sonderSoll = st.soll.reduce((a, b) => a + b, 0);
-  const sonder = NW_SONDER.map(([k], i) => `${kurz[k]} ${st.ist[k]}/${st.soll[i]}${st.ist[k] >= st.soll[i] ? " ✓" : ""}`).join(" · ");
+  const sonder = NW_SONDER.map(([k], i) => `${kurz[k]} ${st.ist[k]}/${st.soll[i]}${st.ist[k] >= st.soll[i] ? " ✓" : ""}`).join(", ");
   const planHinweis = NW_SONDER.filter(([k]) => st.planIst[k] > st.ist[k]).map(([k, n]) => `${n}: ${st.planIst[k] - st.ist[k]} im Ausbildungsplan abgehakt, aber ohne Termin im Kalender`);
   const u = st.unterschrift, alt = !nwNeuesRecht(st.heute);
   const zeilen = st.gelaufen.slice().reverse().map((t) => {
     const us = nwUnterschrift(t);
     const usTxt = !alt ? "" : us === "ok" ? `<span class="marke-pill gruen">✓ unterschrieben</span>` : us === "neu" ? `<span class="marke-pill rot" title="Nach der Unterschrift geändert">⚠ neu unterschreiben</span>` : `<span class="marke-pill gelb">offen</span>`;
     return `<li class="nw-zeile"><span class="nw-wann"><b>${esc(datumDE(t.datum))}</b> ${esc(t.von || "")}–${esc(t.bis || "")}</span>
-      <span class="nw-was">${esc(nwArtText(t))} · <span class="nw-nb">${nwMinuten(t)} Min.</span> · <span class="nw-nb">${esc(lehrerName(t.fahrlehrer_id) || "–")}</span></span>
+      <span class="nw-was">${esc(nwArtText(t))}, <span class="nw-nb">${nwMinuten(t)} Min.</span>, <span class="nw-nb">${esc(lehrerName(t.fahrlehrer_id) || "–")}</span></span>
       <span class="nw-us">${usTxt}</span>
       <span class="nw-knoepfe"><button type="button" class="knopf klein" data-nwaendern="${esc(t.id)}">Ändern</button><button type="button" class="knopf klein" data-nwloeschen="${esc(t.id)}" aria-label="Fahrstunde vom ${esc(datumDE(t.datum))} ${nwIstNachweis(t) ? "stornieren" : "löschen"}">${nwIstNachweis(t) ? "Stornieren" : "Löschen"}</button></span></li>`;
   }).join("");
@@ -177,7 +177,7 @@ function nwUebersichtHTML(x, d, st) {
     <div class="nw-kopf"><h3>Gefahrene Stunden (${st.gelaufen.length})</h3><button type="button" class="knopf klein" id="nwNeu">+ Fahrstunde nachtragen</button></div>
     ${zeilen ? `<ul class="nw-liste">${zeilen}</ul>` : `<p class="leise klein">Noch keine gefahrene Stunde im Kalender.</p>`}
     <details class="nw-details"><summary>Papierkorb (${d.papierkorb.length})</summary>
-      ${d.papierkorb.length ? `<ul class="nw-liste">${d.papierkorb.map((t) => `<li class="nw-zeile"><span class="nw-wann">${esc(datumDE(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")}</span><span class="nw-was">${esc(nwArtText(t))} · ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}</span></span><span class="nw-knoepfe"><button type="button" class="knopf klein" data-nwzurueck="${esc(t.id)}">Wiederherstellen</button></span></li>`).join("")}</ul>` : `<p class="leise klein">Leer. Gelöschte Stunden landen hier und lassen sich zurückholen.</p>`}
+      ${d.papierkorb.length ? `<ul class="nw-liste">${d.papierkorb.map((t) => `<li class="nw-zeile"><span class="nw-wann">${esc(datumDE(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")}</span><span class="nw-was">${esc(nwArtText(t))}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}</span></span><span class="nw-knoepfe"><button type="button" class="knopf klein" data-nwzurueck="${esc(t.id)}">Wiederherstellen</button></span></li>`).join("")}</ul>` : `<p class="leise klein">Leer. Gelöschte Stunden landen hier und lassen sich zurückholen.</p>`}
     </details>
     <details class="nw-details"><summary>Verlauf der Änderungen (${d.spur.length})</summary>
       ${d.spurFehlt ? `<p class="leise klein">Verlauf konnte nicht geladen werden.</p>` : d.spur.length ? `<ul class="nw-spur">${d.spur.map((p) => `<li>${nwSpurZeile(p, termin(p.datensatz_id))}</li>`).join("")}</ul>` : `<p class="leise klein">Noch keine Änderung. Jede Änderung wird hier mit Name, Zeit, altem und neuem Wert festgehalten.</p>`}
@@ -465,7 +465,7 @@ function pkNichtZurueck(t) { return t.art === "pruefung" ? "Prüfung: bitte auf 
 function pkZeile(t) {
   const nein = pkNichtZurueck(t);
   return `<li class="nw-zeile"><span class="nw-wann"><b>${esc(datumDE(t.datum))}</b> ${esc(t.von || "")}–${esc(t.bis || "")}</span>
-    <span class="nw-was">${esc(pkArt(t))} · ${esc(schuelerName(t.schueler_id) || "ohne Schüler")} · ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}</span></span>
+    <span class="nw-was">${esc(pkArt(t))}, ${esc(schuelerName(t.schueler_id) || "ohne Schüler")}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}</span></span>
     <span class="nw-knoepfe">${nein ? `<span class="leise klein">${esc(nein)}</span>` : `<button type="button" class="knopf klein" data-pkzurueck="${esc(t.id)}">Wiederherstellen</button>`}</span></li>`;
 }
 function pkHTML() {

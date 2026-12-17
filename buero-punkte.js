@@ -53,7 +53,7 @@ async function punkteDialog(sid) {
   const sys = punkteSystem(), regeln = punkteListe("punkte.regeln"), praemien = punkteListe("punkte.praemien");
   const name = (id) => { const x = S.schueler.find((y) => y.id === id); return x ? x.name : "anderer Schüler"; };
   const zeilen = (verlauf.data || []).map((b) => `<li class="punkte-zeile"><span class="punkte-zahl ${Number(b.punkte) < 0 ? "minus" : "plus"}">${esc(punkteZahl(b.punkte))}</span>
-      <span class="punkte-text"><b>${esc(b.grund)}</b><span class="unter">${esc(PUNKTE_ART_TEXT[b.art] || b.art)}${b.gegen_schueler_id ? ` · ${b.art === "verschenkt_ab" ? "an" : "von"} ${esc(name(b.gegen_schueler_id))}` : ""} · ${esc(new Date(b.erstellt_am).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }))}${b.bearbeiter ? ` · ${esc(b.bearbeiter)}` : ""}</span></span></li>`).join("");
+      <span class="punkte-text"><b>${esc(b.grund)}</b><span class="unter">${esc(PUNKTE_ART_TEXT[b.art] || b.art)}${b.gegen_schueler_id ? `, ${b.art === "verschenkt_ab" ? "an" : "von"} ${esc(name(b.gegen_schueler_id))}` : ""}, ${esc(new Date(b.erstellt_am).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }))}${b.bearbeiter ? `, ${esc(b.bearbeiter)}` : ""}</span></span></li>`).join("");
   const andere = S.schueler.filter((x) => x.id !== sid && istAktiv(x)).slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "de"));
   const aktionen = [["vergeben", "Punkte geben"], ["einloesen", "Einlösen"]].concat(sys.verschenken === true ? [["verschenken", "Verschenken"]] : []).concat([["frei", "Eigene Buchung"]]);
   // Design: Name im Titel, Verlauf gleich unter dem Kontostand, Buchen darunter
@@ -76,7 +76,7 @@ async function punkteDialog(sid) {
     </div>
     <p class="leise klein" id="punkteLeerHinweis" hidden></p>
     ${sys.bedingungen ? `<p class="leise klein"><b>Bedingungen:</b> ${esc(sys.bedingungen).replace(/\n/g, "<br>")}</p>` : ""}</div>`;
-  const dlg = oeffneDialog("Punkte · " + (st.name || "Schüler"), body, async (form) => {
+  const dlg = oeffneDialog("Punkte: " + (st.name || "Schüler"), body, async (form) => {
     const aktion = (form.querySelector("input[name=aktion]:checked") || {}).value;
     const wahl = form.eintrag.value;
     let art, punkte, grund, gegen = null;
