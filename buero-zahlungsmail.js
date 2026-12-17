@@ -427,7 +427,7 @@ function zmNachPruefung(p, fehlerText) {
     const [satz, ...rest] = String(fehlerText).split(": ");
     let grund = rest.join(": ").replace(/^Kalender:\s*/i, "").trim();
     if (grund.length > 80) grund = grund.slice(0, 79).trimEnd() + "…";
-    fehler = `<span class="zm-karte-fehler" data-zmkfehler role="alert">⚠ ${esc(satz)}. Bitte den Termin dort selbst eintragen.${grund ? `<small>${esc(grund)}</small>` : ""}</span>`;
+    fehler = `<span class="zm-karte-fehler" data-zmkfehler role="alert">${esc(satz)}. Bitte den Termin dort selbst eintragen.${grund ? `<small>${esc(grund)}</small>` : ""}</span>`;
   }
   el.innerHTML = kopf + `<button type="button" class="toast-knopf zm-karte-zu" data-zmkzu aria-label="Schließen">×</button>` + fehler + rest;
   zmAltenFehlerWeg(); // der Fehler steht (falls vorhanden) jetzt in der Karte, nicht doppelt darunter

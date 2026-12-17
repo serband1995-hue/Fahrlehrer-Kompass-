@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.17.2", datum: "2026-12-17", kurz: "Büro-Seite: Zahlen und Hinweise als Zeilen.",
+    punkte: ["Die Zahlen oben auf Prüfungen, Fristen, Zahlungen und Statistik stehen in einem Block mit dünnen Linien statt in vielen Kästen.",
+             "Auf „Heute“ stehen Fristen und Warnungen als Zeilen untereinander.",
+             "Kästen haben keinen Schatten mehr. Statt Bildchen steht nur das Wort, zum Beispiel „Sperren“."] },
   { version: "2026.12.17.1", datum: "2026-12-17", kurz: "Büro-Seite: dieselbe klare Schrift wie die App.",
     punkte: ["Die Büro-Seite hat jetzt dieselbe klare Schrift wie die App, auch in Überschriften und Zahlen.",
              "Tabellenköpfe stehen in normaler Schreibweise statt in Großbuchstaben.",

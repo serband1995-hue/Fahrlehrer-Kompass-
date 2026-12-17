@@ -324,7 +324,6 @@ function zeichne() {
   // und nicht, wenn nur Person oder Fahrschule wechseln (derselbe Bereich mit derselben Adresse)
   // Einstellungen: der Themenwechsel blendet nur das Thema ein (buero-einstellungen.js), nicht die ganze Seite
   const seitenKey = b.id + "|" + (b.id === "einstellungen" ? "" : location.hash);
-  if (ziel.dataset.seite !== undefined && ziel.dataset.seite !== seitenKey) { ziel.classList.remove("seite-ein"); void ziel.offsetWidth; ziel.classList.add("seite-ein"); }
   ziel.dataset.seite = seitenKey;
   if (b.nachher) b.nachher(ziel);
   if (gleich) { klappWieder(ziel, klapp); window.scrollTo(0, y); }
@@ -2279,7 +2278,7 @@ function aufgabenBlockHTML(sid) {
       <div class="ag-zeile"><label class="datum-klein">Fällig am (optional)<input type="date" id="agDatum"></label>
       <label class="datum-klein">Für wen?<select id="agFuer"><option value="">alle im Büro</option>${aktivePersonen().map((p) => `<option value="${esc(p.id)}"${S.sitzung && p.id === S.sitzung.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
       <label class="login-zeig"><input type="checkbox" id="agDringend"> Dringend</label></div>
-      <div class="knopfreihe"><button type="button" class="knopf haupt" id="agSpeichern">Aufgabe speichern</button><button type="button" class="knopf" id="agHeute">📌 Heute zu tun</button></div>
+      <div class="knopfreihe"><button type="button" class="knopf haupt" id="agSpeichern">Aufgabe speichern</button><button type="button" class="knopf" id="agHeute">Heute zu tun</button></div>
     </div>
     ${offen.length ? `<ul class="notizliste">${offen.map(zeile).join("")}</ul>` : `<p class="leise klein">Keine offene Aufgabe.</p>`}
     ${erledigt.length ? `<details><summary>Erledigt (${erledigt.length})</summary><ul class="notizliste">${erledigt.slice(0, 20).map(zeile).join("")}</ul></details>` : ""}
@@ -2516,7 +2515,7 @@ function theorieAkteHTML(id) {
   const pill = st.fertig ? `<span class="marke-pill gruen">${st.ist}/${st.soll} ✓ vollständig</span>` : st.bestanden ? `<span class="marke-pill gruen">Theorieprüfung bestanden</span>` : `<span class="marke-pill">${st.ist}/${st.soll}</span>`;
   return `<h3>Theorieunterricht ${pill}</h3>
     ${st.erfasst ? `<ul class="theorie-teile">${st.teile.map((t) => `<li><b>${esc(t.titel)}</b> ${t.ist}/${t.soll}${t.ist >= t.soll ? " ✓" : t.fehlt && t.fehlt.length ? `, <span class="fehlt">fehlt: ${t.fehlt.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : ""}
-    ${besuche.length ? `<details><summary>Besuchte Lektionen (${new Set(besuche.map((b) => String(b.lektion))).size})</summary><ul class="besuch-liste">${besuche.map((b) => `<li>Lektion ${esc(b.lektion)}, ${esc(datumDE(b.datum))} <span class="leise">· ${esc(b.bearbeiter || "Fahrlehrer")}</span></li>`).join("")}</ul></details>` : `<p class="leise klein">Noch keine Anwesenheit erfasst. Der Fahrlehrer tippt sie im Theorie-Termin der App an.</p>`}`;
+    ${besuche.length ? `<details><summary>Besuchte Lektionen (${new Set(besuche.map((b) => String(b.lektion))).size})</summary><ul class="besuch-liste">${besuche.map((b) => `<li>Lektion ${esc(b.lektion)}, ${esc(datumDE(b.datum))} <span class="leise">(${esc(b.bearbeiter || "Fahrlehrer")})</span></li>`).join("")}</ul></details>` : `<p class="leise klein">Noch keine Anwesenheit erfasst. Der Fahrlehrer tippt sie im Theorie-Termin der App an.</p>`}`;
 }
 // Anwesenheitsliste eines Tages zum Drucken (eigenes Fenster, weil der Druck offene Fenster ausblendet)
 // Lektionen sortieren (1–14, C1–C10, CE1–CE4) und zur Gruppe des Termins filtern (Klasse B, Lkw C, Lkw CE)
@@ -2972,7 +2971,7 @@ function kTerminBlock(t, sp) {
   const kf = t.art !== "block" && kfIdsAmTag(t.datum).has(t.id);
   const spStil = sp && sp.spalten > 1 ? `left:calc(${(sp.spalte * 100 / sp.spalten).toFixed(3)}% + 2px);right:auto;width:calc(${(100 / sp.spalten).toFixed(3)}% - 4px);` : "";
   return `<button type="button" class="k-termin${t.art === "block" ? " block" : ""}${gesperrt ? " gesperrt" : ""}${kf ? " kf-ueber" : ""}${spStil ? " k-schmal" : ""}" data-termin="${esc(t.id)}"${gesperrt ? ' title="Zahlung ausstehend" data-zahlung-hinweis' : kf ? ' title="Überschneidung: gleicher Fahrlehrer, Schüler oder Fahrzeug zur gleichen Zeit"' : ""} style="top:${(a - K_START) * K_PX}px;height:${Math.max((b - a) * K_PX - 2, 22)}px;${spStil}--farbe:${K_FARBEN[t.art] || "#6a6a74"}">
-        ${kf && spStil ? '<span class="kf-zeichen kf-ecke" aria-label="Überschneidung">⇄</span>' : ""}<span class="k-zeit">${kf && !spStil ? '<span class="kf-zeichen" aria-label="Überschneidung">⇄</span>' : ""}${esc(t.von)}${spStil ? "" : "–" + esc(t.bis)}</span><span class="k-name">${gesperrt ? "⚠ " : ""}${esc(sn)}</span>${gesperrt ? `<span class="k-fz k-zahlung">Zahlung ausstehend</span>` : ""}${terminAutoName(t) ? `<span class="k-fz">${esc(terminAutoName(t))}</span>` : ""}</button>`;
+        ${kf && spStil ? '<span class="kf-zeichen kf-ecke" aria-label="Überschneidung">⇄</span>' : ""}<span class="k-zeit">${kf && !spStil ? '<span class="kf-zeichen" aria-label="Überschneidung">⇄</span>' : ""}${esc(t.von)}${spStil ? "" : "–" + esc(t.bis)}</span><span class="k-name">${esc(sn)}</span>${gesperrt ? `<span class="k-fz k-zahlung">Zahlung ausstehend</span>` : ""}${terminAutoName(t) ? `<span class="k-fz">${esc(terminAutoName(t))}</span>` : ""}</button>`;
 }
 function kStundenAchse() {
   const stunden = [];
@@ -5644,7 +5643,7 @@ function zeigeWerAnzeige() {
     $("nutzerRolle").textContent = "Büro";
   }
   $("kopfWer").hidden = !S.sitzung;
-  $("kopfWer").textContent = S.sitzung ? "🔒 Sperren" : "";
+  $("kopfWer").textContent = S.sitzung ? "Sperren" : "";
   if (!$("app").hidden) zeigeRollenStreifen();
 }
 function setzeSitzung(r) {
@@ -5945,7 +5944,7 @@ function zeigeRollenStreifen() {
     zusatz = S.werAnzeige ? "bedient gerade: " + S.werAnzeige : "";
   }
   el.className = "rollen-streifen " + (rolle === "super_admin" ? "rs-super" : rolle === "fahrschule_admin" ? "rs-leitung" : "rs-buero");
-  el.innerHTML = kopf + (zusatz ? `<span class="rs-zusatz">· ${esc(zusatz)}</span>` : "");
+  el.innerHTML = kopf + (zusatz ? `<span class="rs-zusatz">, ${esc(zusatz)}</span>` : "");
   el.hidden = false;
   document.body.classList.add("mit-streifen");
 }

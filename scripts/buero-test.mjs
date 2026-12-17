@@ -1016,7 +1016,7 @@ for (const breite of [1301, 1366, 1420]) {
   if (await page.isVisible("#wer:not([hidden])")) fehler("PIN: richtige PIN öffnet nicht");
   if (await page.evaluate(() => document.getElementById("app").inert)) fehler("PIN: Seite bleibt nach der Anmeldung gesperrt");
   if ((await page.textContent("#werAnzeige")) !== "Paula Muster" || (await page.textContent("#nutzerName")) !== "Paula Muster") fehler("PIN: Name in der Seitenleiste fehlt");
-  if ((await page.textContent("#kopfWer")) !== "🔒 Sperren") fehler("PIN: Sperren-Knopf oben fehlt");
+  if ((await page.textContent("#kopfWer")) !== "Sperren") fehler("PIN: Sperren-Knopf oben fehlt");
   // Paula Muster darf nicht verwalten
   await page.goto(page.url().split("#")[0] + "#team"); await page.waitForTimeout(300);
   if (await page.isVisible("#pNeu, [data-preset]")) fehler("PIN: Paula Muster sieht Verwalten-Knöpfe");
