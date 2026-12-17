@@ -73,7 +73,7 @@
     return `<div class="su-karte${r.eigen ? " su-eigen" : ""}" data-sid="${e_(r.id)}">
       <${lok ? `button type="button" class="su-kopf" data-akte="${e_(r.id)}"` : `div class="su-kopf"`}>
         <span class="su-name">${e_(r.name || "—")}</span>
-        ${r.eigen ? (lok ? "" : `<span class="su-fl">Kommt gleich auf dein Gerät</span>`) : `<span class="su-fl">${r.fahrlehrer_name ? "bei " + e_(r.fahrlehrer_name) : "ohne Fahrlehrer"}, <span aria-hidden="true">🔒</span> Nur Überblick</span>`}
+        ${r.eigen ? (lok ? "" : `<span class="su-fl">Kommt gleich auf dein Gerät</span>`) : `<span class="su-fl">${r.fahrlehrer_name ? "bei " + e_(r.fahrlehrer_name) : "ohne Fahrlehrer"}, nur Überblick</span>`}
       </${lok ? "button" : "div"}>
       <div class="su-stand">${pct == null ? `<span class="su-leer">Noch kein Stand</span>` : `<b>${pct} %</b><div class="su-balken" aria-hidden="true"><i style="width:${pct}%"></i></div>`}</div>
       ${th.t ? `<div class="su-theorie${th.ok ? " ok" : ""}">${e_(th.t)}</div>` : ""}
@@ -172,7 +172,7 @@
     const leerText = kollegenOk ? "Kein anderer Fahrlehrer in der Fahrschule." : "Kollegen nicht geladen – bitte mit Internet nochmal.";
     openSheet(`<div class="sheet-h">Weitergeben</div><div class="su-sheet-name">${e_(r.name)}</div>
       <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">Künftige Termine gehen mit. Danach sieht und bearbeitet der neue Fahrlehrer alles. Zurückholen geht über das Büro.</p>
-      <div class="su-wahl">${liste.length ? liste.map(({ k, passt }) => `<button type="button" class="su-an" data-an="${e_(k.id)}">An ${e_(k.name)}${passt ? "" : ` <small class="su-warn">⚠ unterrichtet ${e_(klasse)} nicht</small>`}</button>`).join("") : `<p class="h2-nichts">${leerText}</p>`}</div>
+      <div class="su-wahl">${liste.length ? liste.map(({ k, passt }) => `<button type="button" class="su-an" data-an="${e_(k.id)}">An ${e_(k.name)}${passt ? "" : ` <small class="su-warn">unterrichtet ${e_(klasse)} nicht</small>`}</button>`).join("") : `<p class="h2-nichts">${leerText}</p>`}</div>
       <div class="btn-row"><button class="btn btn-ghost" id="suAbbrechen" data-su-sid="${e_(sid)}" type="button">Abbrechen</button></div>`);
     const ab = document.getElementById("suAbbrechen"); if (ab) ab.addEventListener("click", () => { if (typeof closeSheet === "function") closeSheet(); });
     const eigenesFenster = () => { const a = document.getElementById("suAbbrechen"); return a && a.dataset.suSid === sid; };

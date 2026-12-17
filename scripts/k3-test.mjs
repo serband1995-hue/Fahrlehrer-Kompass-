@@ -168,7 +168,7 @@ async function seite(w, h, jetzt) {
     return box.innerText.replace(/\s+/g, " ").trim();
   }, { fortschritt, ok });
   const lernFaelle = [
-    ["B1", "12 von 42", { gesehen: 12, gesamt: 42 }, /^🎓 Fahr-Akademie 12 von 42 Videos geöffnet$/],
+    ["B1", "12 von 42", { gesehen: 12, gesamt: 42 }, /^Fahr-Akademie 12 von 42 Videos geöffnet$/],
     ["B2", "Zahlen als Text", { gesehen: "7", gesamt: "42" }, /7 von 42 Videos geöffnet/],
     ["B3", "alle (überzählt wird geklemmt)", { gesehen: 50, gesamt: 42 }, /Alle 42 Videos geöffnet ✓/],
     ["B4", "gesamt 0", { gesehen: 3, gesamt: 0 }, /^$/],

@@ -419,11 +419,13 @@ await pruefe("L4f", "sr-sub ohne Termin (abgebrochener zählt nicht), zuletzt vo
   if (z.rot || z.gelb) f.push("farbig markiert");
   return f;
 });
-await pruefe("L4g", "bleibt: kleine Zeichen 👓 Sehhilfe, 🏁 Prüfungsreif, 📵 ohne Telefon in der Zeile", async () => {
+await pruefe("L4g", "bleibt: kleine Zeichen (Symbol) Sehhilfe, Prüfungsreif, ohne Telefon in der Zeile", async () => {
   const f = [];
-  for (const [sid, z] of [["s6", "👓"], ["s4", "🏁"], ["s3", "📵"]]) {
+  for (const [sid, titel] of [["s6", '.s-sehhilfe svg, span[title="Sehhilfe"] svg'], ["s4", 'span[title="Prüfungsreif"] svg'], ["s3", 'span[title^="Telefon"] svg']]) {
     const r = await zeile(page, sid);
-    if (!r) f.push(`${sid}: keine Zeile`); else if (!r.ganz.includes(z)) f.push(`${sid}: ${z} fehlt`);
+    if (!r) { f.push(`${sid}: keine Zeile`); continue; }
+    const da = await page.evaluate(([sid, sel]) => !!document.querySelector(`#view .s-card[data-id="${sid}"]`)?.querySelector(sel), [sid, titel]);
+    if (!da) f.push(`${sid}: Symbol (${titel}) fehlt`);
   }
   return f;
 });
