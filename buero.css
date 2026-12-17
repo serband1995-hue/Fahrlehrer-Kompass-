@@ -305,7 +305,7 @@ body.kiosk .tag-titel{font-size:30px;}
 
 /* Fahrcheck-Abgabe */
 .soll-ist{display:grid;grid-template-columns:auto auto 1fr;gap:24px;align-items:end;margin:8px 0 18px;padding:16px 18px;background:var(--bg);border-radius:14px;}
-.gross-zahl{font-family:'Manrope',system-ui,sans-serif;font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.15;} /* W23: Schrift ragt bei 1 über die Zeile (Test „Text überlappt“) */
+.gross-zahl{font-family:'Manrope',system-ui,sans-serif;font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.3;} /* W23: Schrift ragt bei 1 über die Zeile (Test „Text überlappt“) */
 .gross-eingabe{width:150px;min-height:58px;font-size:32px;font-weight:700;text-align:center;border:2px solid var(--feld);border-radius:12px;background:var(--surface);}
 .fc-ergebnis{font-weight:700;font-size:18px;}
 .fc-ergebnis.gut{color:var(--gruen);} .fc-ergebnis.schlecht{color:var(--rot);}
