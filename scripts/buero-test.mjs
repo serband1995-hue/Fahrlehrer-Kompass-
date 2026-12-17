@@ -1211,7 +1211,7 @@ for (const breite of [1301, 1366, 1420]) {
   const anmLink = links.find((l) => /liste=anmeldungen/.test(l));
   await page.evaluate((l) => { document.querySelector(`.d-punkt[data-link="${l}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true })); }, anmLink);
   await page.waitForTimeout(300);
-  if (!/liste=anmeldungen/.test(page.url()) || !(await page.isVisible("text=← Zurück zu Zahlen"))) fehler("Zahlen: Klick auf Balken öffnet keine Detailseite");
+  if (!/liste=anmeldungen/.test(page.url()) || !(await page.isVisible("text=Zurück zur Statistik"))) fehler("Zahlen: Klick auf Balken öffnet keine Detailseite");
   await pruefeLayout(page, "Zahlen Anmeldungen");
   // Praxis-Quote über die Kachel
   await page.goto(page.url().split("#")[0] + "#zahlen"); await page.waitForTimeout(250);
@@ -1224,7 +1224,7 @@ for (const breite of [1301, 1366, 1420]) {
   const n = await page.$("[data-zschueler]");
   if (n) { await n.click(); await page.waitForTimeout(200); if (!(await page.isVisible("dialog[open]"))) fehler("Zahlen: Name öffnet die Akte nicht"); await page.keyboard.press("Escape"); }
   // Zurück und Filter
-  await page.click("text=← Zurück zu Zahlen"); await page.waitForTimeout(250);
+  await page.click("text=Zurück zur Statistik"); await page.waitForTimeout(250);
   if (/liste=/.test(page.url())) fehler("Zahlen: Zurück geht nicht");
   await page.selectOption("#zKlasse", "CE"); await page.waitForTimeout(250);
   if (!/klasse=CE/.test(page.url())) fehler("Zahlen: Filter Klasse wirkt nicht");
@@ -1337,7 +1337,7 @@ for (const breite of [1301, 1366, 1420]) {
   // Theorie-Termin: Anwesenheit und Druck
   await page.evaluate(() => terminDialog("th-1")); await page.waitForTimeout(200);
   const td = await page.textContent("dialog[open]");
-  if (!/Anwesenheit · 1 Teilnehmer/.test(td) || !td.includes(s2) || !/Lektion 7 \+ 8/.test(td)) fehler("Theorie: Termin zeigt die Anwesenheit nicht: " + td.slice(0, 160));
+  if (!/Anwesenheit, 1 Teilnehmer/.test(td) || !td.includes(s2) || !/Lektion 7 \+ 8/.test(td)) fehler("Theorie: Termin zeigt die Anwesenheit nicht: " + td.slice(0, 160));
   const gedruckt = await page.evaluate(() => { let html = ""; const alt = window.open; window.open = () => ({ document: { write: (x) => { html += x; }, close() {} }, focus() {}, print() {} }); document.querySelector("dialog[open] [data-anwdruck]").click(); window.open = alt; return html; });
   if (!gedruckt.includes(s2) || !/Unterschrift/.test(gedruckt)) fehler("Theorie: Druckliste unvollständig");
   await page.keyboard.press("Escape"); await page.waitForTimeout(150);
@@ -2177,7 +2177,7 @@ async function k2Kontrast(page, sel) {
     if (start.offen) fehler(`K2 ${name}: Menü ist beim Start offen`);
     if (!start.menue) fehler(`K2 ${name}: Knopf „Menü“ fehlt`);
     if (start.drucken) fehler(`K2 ${name}: „Drucken“ ist sichtbar`);
-    if (!/Menü · Heute/.test(await page.textContent("#menueKnopf"))) fehler(`K2 ${name}: Menü-Knopf nennt den Bereich nicht`);
+    if (!/Menü: Heute/.test(await page.textContent("#menueKnopf"))) fehler(`K2 ${name}: Menü-Knopf nennt den Bereich nicht`);
     // Tippflächen mindestens 44 px (Menü offen: Menüpunkte und Gruppen; Kopf-Knöpfe)
     await page.click("#menueKnopf"); await page.waitForTimeout(100);
     const klein = await page.evaluate(() => [...document.querySelectorAll(".nav-punkt, .kopf .knopf, #menueKnopf")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent.trim().slice(0, 20)));

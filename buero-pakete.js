@@ -93,7 +93,7 @@ function bkSumme(posten, klasse) {
   return { cent, fehlt };
 }
 function bkKurz(posten) {
-  return posten.map((p) => `${Number(p.anzahl) || 0} × ${p.bezeichnung}`).join(" · ");
+  return posten.map((p) => `${Number(p.anzahl) || 0} × ${p.bezeichnung}`).join(", ");
 }
 
 /* ---------- Reiter „Preise | Pakete“ ---------- */
@@ -436,7 +436,7 @@ function bkAktivesPaket(sid) { return (S.verkauft || []).find((p) => p.schueler_
 // Schülerliste: das verkaufte Paket (fest), sonst die bloße Zuordnung schueler.paket_id (die kann ein alter App-Stand überschreiben)
 function bkListenPaket(x) {
   const v = bkAktivesPaket(x.id);
-  return v ? " · " + esc(v.name) : x.paket_id ? " · " + esc(paketName(x.paket_id)) : "";
+  return v ? ", " + esc(v.name) : x.paket_id ? ", " + esc(paketName(x.paket_id)) : "";
 }
 function bkVorlagenZumVerkauf() { return bkSortiert((S.pakete || []).filter((p) => p.aktiv !== false && !bkIstEinzel(p))); }
 // Posten mit festem Preis (Cent) für den Verkauf; fehlt ein Preis, steht der Posten in „fehlt“
@@ -486,9 +486,9 @@ function bkZahl(n) { return (Math.round(Number(n) * 10) / 10).toLocaleString("de
 function bkVerbrauchText(v, art) {
   if (!v || v.verbraucht == null) return "";
   const wort = art === "pruefung_praxis" ? "vorgestellt" : art === "simulator" ? "gemacht" : "gefahren";
-  if (v.offen > 0) return `${bkZahl(v.verbraucht)} von ${bkZahl(v.anzahl)} ${wort} · <b>noch ${bkZahl(v.offen)} offen</b>`;
+  if (v.offen > 0) return `${bkZahl(v.verbraucht)} von ${bkZahl(v.anzahl)} ${wort}, <b>noch ${bkZahl(v.offen)} offen</b>`;
   // Mehr als im Paket kann Zusatzkosten bedeuten: nicht grün, sondern gelb (Richter 24.11.)
-  return `alle ${bkZahl(v.anzahl)} ${wort} ✓${v.mehr > 0 ? ` · <span class="bk-anm-mehr">${bkZahl(v.mehr)} mehr als im Paket</span>` : ""}`;
+  return `alle ${bkZahl(v.anzahl)} ${wort} ✓${v.mehr > 0 ? `, <span class="bk-anm-mehr">${bkZahl(v.mehr)} mehr als im Paket</span>` : ""}`;
 }
 function bkPostenListeHTML(posten, verbrauch) {
   return `<ul class="bk-anm-posten">${posten.map((p, i) => {
@@ -562,11 +562,11 @@ function bkAnmeldungBinden(dlg, x, id) {
   function optionen() {
     const vorl = bkVorlagenZumVerkauf();
     let h = "";
-    if (anfang) h += `<option value="bleibt">${esc(anfang.name)} · seit ${esc(datumDE(String(anfang.verkauft_am || "").slice(0, 10)).slice(0, 6))}</option>`;
+    if (anfang) h += `<option value="bleibt">${esc(anfang.name)}, seit ${esc(datumDE(String(anfang.verkauft_am || "").slice(0, 10)).slice(0, 6))}</option>`;
     else if (zugeordnet) h += `<option value="bleibt">„${esc(zugeordnet.name)}“ (nur zugeordnet, nicht verkauft)</option>`;
     h += `<option value="normal">Normale Anmeldung (ohne Paket)</option>`;
     if (neu && neu.angepasst) h += `<option value="angepasst">Paket „${esc(neu.name)}“ (angepasst)</option>`;
-    if (vorl.length) h += `<optgroup label="Paket">${vorl.filter((v) => !(zugeordnet && v.id === zugeordnet.id && !bkPosten(v).length)).map((v) => `<option value="v:${esc(v.id)}">${esc(v.name)}${v.klasse ? " · Klasse " + esc(v.klasse) : ""}${bkPosten(v).length ? "" : " · nur zuordnen"}</option>`).join("")}</optgroup>`;
+    if (vorl.length) h += `<optgroup label="Paket">${vorl.filter((v) => !(zugeordnet && v.id === zugeordnet.id && !bkPosten(v).length)).map((v) => `<option value="v:${esc(v.id)}">${esc(v.name)}${v.klasse ? ", Klasse " + esc(v.klasse) : ""}${bkPosten(v).length ? "" : ", nur zuordnen"}</option>`).join("")}</optgroup>`;
     sel.innerHTML = h;
     sel.value = wahl === "neu" ? (neu.angepasst ? "angepasst" : "v:" + neu.vorlage_id) : wahl === "zuordnen" ? "v:" + zuVorlage.id : wahl;
   }

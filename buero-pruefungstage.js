@@ -82,7 +82,7 @@ function ptBelegtZeile(tag, p, f) {
   const lkw = PT.istLkwKlasse(p.klasse);
   return `<tr class="pt-zeile pt-belegt${ptStatusKlasse(p)}" draggable="true" data-pttag="${esc(tag.id)}" data-ptfenster="${f.i}" data-ptid="${esc(p.id)}">
     <td class="zeitspalte">${esc(ptZeitText(p))}</td>
-    <td><span class="pt-griff" aria-hidden="true" title="Zum Verschieben ziehen">⋮⋮</span> <b>${esc(s.name || "(Schüler gelöscht)")}</b>${p.klasse ? ` <span class="leise klein">${esc(p.klasse)}${lkw ? " · 2 Fenster" : ""}</span>` : ""}${p.notiz ? `<div class="unter">${esc(p.notiz)}</div>` : ""}</td>
+    <td><span class="pt-griff" aria-hidden="true" title="Zum Verschieben ziehen">⋮⋮</span> <b>${esc(s.name || "(Schüler gelöscht)")}</b>${p.klasse ? ` <span class="leise klein">${esc(p.klasse)}${lkw ? ", 2 Fenster" : ""}</span>` : ""}${p.notiz ? `<div class="unter">${esc(p.notiz)}</div>` : ""}</td>
     <td>${ptLehrerAuswahl(p)}</td>
     <td class="pt-status">${erg}</td>
     <td>${hakenHTML(p, false)}</td>
@@ -117,7 +117,7 @@ function ptFreieUhrzeitZeile(p) {
     <td class="aktionen"><div class="aktionen-box"><button class="knopf klein" data-pbearb="${esc(p.id)}" type="button">Bearbeiten</button></div></td>
   </tr>`;
 }
-const PT_KOPF_SPALTEN = `<thead><tr><th>Zeit</th><th>Schüler</th><th>Fahrlehrer</th><th>Stand</th><th>Entgelt · TÜV · AS</th><th></th></tr></thead>`;
+const PT_KOPF_SPALTEN = `<thead><tr><th>Zeit</th><th>Schüler</th><th>Fahrlehrer</th><th>Stand</th><th>Entgelt, TÜV, AS</th><th></th></tr></thead>`;
 function ptTagKarte(tag, ohneFenster) {
   const heute = KR.todayISO();
   const T = ptTagTermine(tag), B = PT.belegung(tag, T), liste = PT.fensterListe(tag);
@@ -136,7 +136,7 @@ function ptTagKarte(tag, ohneFenster) {
     ? `<h4 class="pt-unterkopf">Ohne Fenster (freie Uhrzeit)</h4><table class="tabelle pt-tabelle pt-uhrzeit">${PT_KOPF_SPALTEN}<tbody>${ohneFenster.map(ptFreieUhrzeitZeile).join("")}</tbody></table>` : "";
   return `<section class="karte pt-karte${tag.datum === heute ? " heute" : ""}" data-pttagkarte="${esc(tag.id)}" aria-label="Prüfungstag ${esc(ptTagTitel(tag))}">
     <div class="pt-kopf">
-      <div><h3>${esc(ptTagTitel(tag))}</h3><div class="pt-kopf-info">${tag.pruefer ? "Prüfer " + esc(tag.pruefer) : "Prüfer nicht eingetragen"} · Start ${esc(PT.tagStart(tag))} · <b class="pt-zahl">${esc(PT.zaehlText(tag, T))}</b></div></div>
+      <div><h3>${esc(ptTagTitel(tag))}</h3><div class="pt-kopf-info">${tag.pruefer ? "Prüfer " + esc(tag.pruefer) : "Prüfer nicht eingetragen"}, Start ${esc(PT.tagStart(tag))}, <b class="pt-zahl">${esc(PT.zaehlText(tag, T))}</b></div></div>
       <div class="knopfreihe"><button class="knopf klein" data-ptbearb="${esc(tag.id)}" type="button">Startzeit/Prüfer ändern</button><button class="knopf klein haupt" data-ptmehrere="${esc(tag.id)}" type="button"${z.frei ? "" : " disabled"}>Mehrere einplanen</button>${leer ? `<button class="knopf klein" data-ptloesch="${esc(tag.id)}" type="button">Tag löschen</button>` : ""}</div>
     </div>
     ${hinweisF}
@@ -165,7 +165,7 @@ function ptZahlungsHinweisHTML() {
   const alleApp = l.every(({ p }) => p.quelle === "app");
   // Eine Zeile; die Liste erst nach dem Aufklappen (Design-Kritik W21: sonst schiebt sie die Tage weit nach unten)
   return `<details class="karte pt-hinweis-karte" data-pthinweisd><summary class="karte-kopf"><h2>${l.length} neue Prüfung${l.length === 1 ? "" : "en"}${alleApp ? " aus der App" : ""} – Zahlungsaufforderung offen</h2><span class="knopf klein">Ansehen</span></summary>
-    <ul class="pt-liste">${l.map(({ p, d }) => `<li><span><b>${esc(d.x.name || "Schüler")}</b> · ${esc(datumDE(p.datum))}${p.von ? " " + esc(PT.hm(p.von)) : ""}${p.quelle === "app" ? ` <span class="leise klein">aus der App</span>` : ""}${d.grund ? ` <span class="leise klein">(${esc(d.grund)})</span>` : ""}</span><button class="knopf klein haupt" data-ptzm="${esc(p.id)}" type="button">Zahlungsaufforderung ansehen</button></li>`).join("")}</ul>
+    <ul class="pt-liste">${l.map(({ p, d }) => `<li><span><b>${esc(d.x.name || "Schüler")}</b>, ${esc(datumDE(p.datum))}${p.von ? " " + esc(PT.hm(p.von)) : ""}${p.quelle === "app" ? ` <span class="leise klein">aus der App</span>` : ""}${d.grund ? ` <span class="leise klein">(${esc(d.grund)})</span>` : ""}</span><button class="knopf klein haupt" data-ptzm="${esc(p.id)}" type="button">Zahlungsaufforderung ansehen</button></li>`).join("")}</ul>
     <p class="leise klein">Es wird nichts automatisch verschickt. Der Knopf öffnet die Karte, dort sendest du mit einem Tipp.</p></details>`;
 }
 function ptTageHTML(frueher) {
@@ -415,7 +415,7 @@ function ptMehrereDialog(tagId) {
     const wh = ptWiederholungText(s.id);
     const an = g === 1 && !gesperrt && !wh && vorn < frei; if (an) vorn++;
     const kopf = g !== letzteG ? `<div class="pt-gruppe">${kopfG[g]}</div>` : ""; letzteG = g;
-    return `${kopf}<label class="wahl pt-wahl" data-ptname="${esc(String(s.name || "").toLowerCase())}"><input type="checkbox" name="sid" value="${esc(s.id)}"${an ? " checked" : ""}${gesperrt ? " disabled" : ""}> <b>${esc(s.name)}</b> <span class="leise klein">${esc(s.klasse || "")}${s.fahrlehrer_id ? " · " + esc(lehrerName(s.fahrlehrer_id)) : ""}${gesperrt ? " · Zahlung ausstehend" : ""}${hat ? " · hat schon eine Prüfung" : ""}</span>${wh ? ` ${wh}` : ""}</label>`;
+    return `${kopf}<label class="wahl pt-wahl" data-ptname="${esc(String(s.name || "").toLowerCase())}"><input type="checkbox" name="sid" value="${esc(s.id)}"${an ? " checked" : ""}${gesperrt ? " disabled" : ""}> <b>${esc(s.name)}</b> <span class="leise klein">${esc(s.klasse || "")}${s.fahrlehrer_id ? ", " + esc(lehrerName(s.fahrlehrer_id)) : ""}${gesperrt ? ", Zahlung ausstehend" : ""}${hat ? ", hat schon eine Prüfung" : ""}</span>${wh ? ` ${wh}` : ""}</label>`;
   }).join("");
   const body = `<p><b>${esc(ptTagTitel(tag))}</b>: ${esc(PT.zaehlText(tag, T0))}. Haken setzen: Die Schüler kommen der Reihe nach in die freien Fenster.</p>
     <input type="search" class="suche pt-suche" id="ptSuche" placeholder="Schüler suchen" aria-label="Schüler suchen">
@@ -467,8 +467,8 @@ function ptZeitFeldHTML(p, id) {
   const start = hatTag || (!id && tage.length) ? "fenster" : "frei";
   // F8: Der Tag dieser Prüfung ist nicht geladen: nichts vorwählen (sonst würde beim Speichern still auf einen anderen Tag verschoben)
   const tagFehlt = hatTag && !S.pruefungstage.some((t) => t.id === p.pruefungstag_id);
-  const tagOpt = tagFehlt ? `<option value="" selected>– bisheriger Tag (bleibt, wenn nichts gewählt) –</option>` + tage.map((t) => `<option value="${esc(t.id)}">${esc(ptTagTitel(t))}${t.pruefer ? " · " + esc(t.pruefer) : ""} · ${esc(PT.zaehlText(t, ptTagTermine(t)))}</option>`).join("") : tage.length
-    ? tage.map((t) => `<option value="${esc(t.id)}"${t.id === (p && p.pruefungstag_id) ? " selected" : ""}>${esc(ptTagTitel(t))}${t.pruefer ? " · " + esc(t.pruefer) : ""} · ${esc(PT.zaehlText(t, ptTagTermine(t)))}</option>`).join("")
+  const tagOpt = tagFehlt ? `<option value="" selected>– bisheriger Tag (bleibt, wenn nichts gewählt) –</option>` + tage.map((t) => `<option value="${esc(t.id)}">${esc(ptTagTitel(t))}${t.pruefer ? ", " + esc(t.pruefer) : ""}, ${esc(PT.zaehlText(t, ptTagTermine(t)))}</option>`).join("") : tage.length
+    ? tage.map((t) => `<option value="${esc(t.id)}"${t.id === (p && p.pruefungstag_id) ? " selected" : ""}>${esc(ptTagTitel(t))}${t.pruefer ? ", " + esc(t.pruefer) : ""}, ${esc(PT.zaehlText(t, ptTagTermine(t)))}</option>`).join("")
     : `<option value="">– noch kein Prüfungstag –</option>`;
   // Tauschen ohne Maus: mit einer anderen ausstehenden Prüfung auf einem Tag
   const tausch = id && hatTag && p.status === "geplant"

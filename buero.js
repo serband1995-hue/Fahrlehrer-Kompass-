@@ -187,7 +187,7 @@ const ICONS = {
   backups: NAV_ICON('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><path d="M12 8.5V12l2.5 1.5"/>'),
   einstellungen: NAV_ICON('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   strecken: NAV_ICON('<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>'),
-  neuigkeiten: NAV_ICON('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>'),
+  neuigkeiten: NAV_ICON('<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/>'), // Ohne KI-Look: Blatt mit Zeilen statt Funkel-Stern
 };
 const BEREICHE = [
   { id: "heute", titel: "Heute", render: renderHeute, nachher: bindeHeute, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
@@ -301,10 +301,10 @@ function zeichne() {
   let b = aktuellerBereich();
   if (b.id === "zahlungen") zahlungenFestlegen();
   $("titel").textContent = b.titel;
-  if ($("menueKnopf")) $("menueKnopf").innerHTML = `<span>Menü · ${esc(b.titel)}</span><span class="pfeil" aria-hidden="true"></span>`;
+  if ($("menueKnopf")) $("menueKnopf").innerHTML = `<span>Menü: ${esc(b.titel)}</span><span class="pfeil" aria-hidden="true"></span>`;
   document.body.dataset.bereich = b.id;
   $("drucken").hidden = b.id === "team"; // Zugangsliste wird nicht gedruckt
-  document.title = b.titel + " · Kompass Büro";
+  document.title = b.titel + " – Kompass Büro";
   zeichneNav();
   kopfAktionenZeichnen(b);
   if (typeof luGlockeAuffrischen === "function") luGlockeAuffrischen(); // W16 Teil 3: Zähler der Glocke
@@ -540,7 +540,7 @@ function renderHeute() {
       : `<p class="leer">Heute stehen keine Termine im Kalender.</p>`}</div>`;
   const f = zaehleFristen();
   const aufgaben = [];
-  if (f.gesperrt) aufgaben.push(`<a class="aufgabe rot" href="#fristen"><b>${f.gesperrt}</b> Reaktivierung${f.gesperrt === 1 ? "" : "en"} überfällig · ${euro((f.gesperrtSumme || 0))} offen</a>`);
+  if (f.gesperrt) aufgaben.push(`<a class="aufgabe rot" href="#fristen"><b>${f.gesperrt}</b> Reaktivierung${f.gesperrt === 1 ? "" : "en"} überfällig, ${euro((f.gesperrtSumme || 0))} offen</a>`);
   if (f.pruefen) aufgaben.push(`<a class="aufgabe gelb" href="#fristen"><b>${f.pruefen}</b> Schüler mit möglicher Reaktivierung: in ClickClickDrive prüfen</a>`);
   if (f.bald) aufgaben.push(`<a class="aufgabe gelb" href="#fristen"><b>${f.bald}</b> Reaktivierung${f.bald === 1 ? "" : "en"} in den nächsten ${fristWerte().reaktivierung.bald_tage} Tagen fällig</a>`);
   if (f.theorie) aufgaben.push(`<a class="aufgabe gelb" href="#fristen?ansicht=theorie"><b>${f.theorie}</b> Theorie läuft in ${fristWerte().theorie.vorwarn_tage} Tagen ab oder ist abgelaufen</a>`);
@@ -566,7 +566,7 @@ function renderHeute() {
   // Fristen der Fahrlehrer (eigener Führerschein, Schlüsselzahl 95, Fortbildung): eine Zeile je Fahrlehrer
   for (const l of S.lehrer.filter((y) => y.aktiv !== false)) {
     const fr = KR.fahrlehrerFristen(l, heute).filter((x) => x.stufe !== "ok"); if (!fr.length) continue;
-    aufgaben.push(`<a class="aufgabe ${fr.some((x) => x.stufe === "abgelaufen") ? "rot" : "gelb"}" href="#team"><span class="fl-name">${esc(l.name || l.email)}</span>: ${fr.map((x) => `${esc(x.titel)} ${x.stufe === "abgelaufen" ? "abgelaufen seit" : "läuft ab am"} ${esc(datumDE(x.bis))}`).join(" · ")}</a>`);
+    aufgaben.push(`<a class="aufgabe ${fr.some((x) => x.stufe === "abgelaufen") ? "rot" : "gelb"}" href="#team"><span class="fl-name">${esc(l.name || l.email)}</span>: ${fr.map((x) => `${esc(x.titel)} ${x.stufe === "abgelaufen" ? "abgelaufen seit" : "läuft ab am"} ${esc(datumDE(x.bis))}`).join(", ")}</a>`);
   }
   const lcZeile = lcAbgleichZeile(); if (lcZeile) aufgaben.push(lcZeile);
   if (f.ohneDatum) aufgaben.push(`<a class="aufgabe" href="#fristen?ansicht=ohne"><b>${f.ohneDatum}</b> Schüler ohne Vertragsdatum</a>`);
@@ -588,10 +588,10 @@ function renderHeute() {
     ${zeigen.length ? `<ul class="notizliste">${zeigen.map((a) => aufgabeZeile(a, true)).join("")}</ul>` : `<p class="leer">Keine offene Aufgabe. Sehr gut.</p>`}
     ${spaeter ? `<p class="leise klein"><a href="#heute?alle=1">${spaeter} ${spaeter === 1 ? "Aufgabe" : "Aufgaben"} mit späterem Datum anzeigen</a></p>` : ""}
     ${kuerzlich.length ? `<details class="von-mir"><summary>Kürzlich erledigt, 7 Tage (${kuerzlich.length})</summary><ul class="notizliste">${kuerzlich.map((a) => `<li class="notiz aufgabe-zeile erledigt"><div>${a.schueler_id ? `<b>${esc(schuelerName(a.schueler_id) || "Schüler")}:</b> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>
-      <div class="unter">${esc(aufgabeWerAn(a))} · erledigt ${esc(datumDE(String(a.erledigt_am).slice(0, 10)))}${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}</div>
+      <div class="unter">${esc(aufgabeWerAn(a))}, erledigt ${esc(datumDE(String(a.erledigt_am).slice(0, 10)))}${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}</div>
       <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagoeffnen="${esc(a.id)}">Wieder öffnen</button></div></li>`).join("")}</ul></details>` : ""}
     ${vonMir.length ? `<details class="von-mir"><summary>Von dir an andere vergeben, noch offen (${vonMir.length})</summary><ul class="notizliste">${vonMir.map((a) => aufgabeZeile(a, true)).join("")}</ul></details>` : ""}
-    <p class="leise klein legende"><span class="punkt-rot"></span> rot = überfällig oder dringend · <span class="punkt-orange"></span> orange = heute fällig · grau = später</p></div>`;
+    <p class="leise klein legende"><span class="leg-teil"><span class="punkt-rot"></span> rot = überfällig oder dringend</span><span class="leg-teil"><span class="punkt-orange"></span> orange = heute fällig</span><span class="leg-teil"><span class="punkt-grau"></span> grau = später</span></p></div>`;
   if (typeof luHeuteHinweise === "function") aufgaben.push(...luHeuteHinweise()); // W16 Teil 3: Erste Hilfe unbezahlt, lange ohne Fahrstunde
   const todo = `<div class="karte"><div class="karte-kopf"><h2>Fristen und Warnungen</h2></div>${aufgaben.length ? `<div class="aufgaben">${aufgaben.join("")}</div>` : `<p class="leer">Gerade ist nichts offen.</p>`}</div>`;
   return fuerKarte + todo + (typeof fpHeuteHTML === "function" ? fpHeuteHTML() : "") + liste + kacheln; // W44: fällige Fristen der Autos
@@ -779,7 +779,7 @@ function zaehleFristen() {
   return z;
 }
 const REAKT_TEXT = {
-  gesperrt: ["rot", "überfällig · gesperrt"], pruefen_faellig: ["rot", "fällig · in CCD prüfen"], bald: ["gelb", "bald fällig"],
+  gesperrt: ["rot", "überfällig, gesperrt"], pruefen_faellig: ["rot", "fällig, in CCD prüfen"], bald: ["gelb", "bald fällig"],
   get demnaechst() { return ["blau", `in ${fristWerte().reaktivierung.vorwarn_tage} Tagen`]; }, ok: ["gruen", "bezahlt"], befreit: ["", "befreit"], ohne_datum: ["", "Vertragsdatum fehlt"],
   entfaellt: ["", "entfällt"] // W15: laut Preisliste heute oder am Vertragstag frei – keine Fälligkeit, keine Sperre
 };
@@ -821,7 +821,7 @@ function fristenParam(name) {
 const FRISTEN_ANSICHTEN = [["handeln", "Handlungsbedarf"], ["bald", "Läuft bald ab"], ["alle", "Alle Schüler"], ["ohne", "Ohne Vertragsdatum"], ["theorie", "Theorie-Fristen"], ["antrag", "Antrag & Frist"], ["umschreiber", "Umschreiber"]];
 const FRIST_TEXT = { abgelaufen: ["rot", "Behörden-Frist Theorie abgelaufen"], bald: ["gelb", "Behörden-Frist Theorie bald"], get demnaechst() { return ["blau", `Behörden-Frist Theorie in ${fristWerte().behoerde.vorwarn_tage} Tagen`]; }, ok: ["gruen", "Behörden-Frist Theorie ok"], erledigt: ["gruen", "Theorie bestanden"], ohne_datum: ["", "–"] };
 const UMSCHREIB_TEXT = { abgelaufen: ["rot", "darf nicht mehr fahren"], bald: ["gelb", "darf bald nicht mehr fahren"], ok: ["gruen", "darf fahren"], ohne_datum: ["gelb", "Wohnsitz-Datum fehlt"], eu: ["gruen", "EU/EWR, keine Frist"], kein: ["", "Führerschein fehlt"], land_pruefen: ["gelb", "Land prüfen"] };
-const ANTRAG_TEXT = { abgelaufen: ["rot", "abgelaufen · neu stellen"], bald: ["gelb", "läuft bald ab"], ok: ["gruen", "gültig"], ohne_datum: ["", "Antragsdatum fehlt"] };
+const ANTRAG_TEXT = { abgelaufen: ["rot", "abgelaufen, neu stellen"], bald: ["gelb", "läuft bald ab"], ok: ["gruen", "gültig"], ohne_datum: ["", "Antragsdatum fehlt"] };
 const REAKT_RANG = { gesperrt: 0, pruefen_faellig: 1, bald: 2, demnaechst: 3, ohne_datum: 4, ok: 5, befreit: 6, entfaellt: 7 };
 /* W15 S2 (🗣 Serband 24.11.2026: „Es soll angezeigt werden, bei wem was abläuft“): alles, was bald abläuft, in EINER Liste
    nach Datum – Schüler und Fahrlehrer. Nur, was noch nicht abgelaufen ist (Abgelaufenes steht unter „Handlungsbedarf“).
@@ -879,7 +879,7 @@ function renderFristen() {
     <div class="kachel${f.bald ? " gold" : ""}"><div class="wert">${f.bald}</div><div class="name">in ${fristWerte().reaktivierung.bald_tage} Tagen fällig</div></div>
     <div class="kachel"><div class="wert">${f.ohneDatum}</div><div class="name">ohne Vertragsdatum</div></div>
     <div class="kachel${f.antragAb ? " rot" : (f.antragBald ? " gold" : "")}"><div class="wert">${f.antragAb + f.antragBald}</div><div class="name">Führerscheinanträge abgelaufen oder bald (${f.antragAb} abgelaufen)</div></div>
-    <a class="kachel" href="#fristen?ansicht=bald" data-kachelbald><div class="wert">${f.laeuftAb}</div><div class="name">läuft bald ab · ansehen →</div></a>
+    <a class="kachel" href="#fristen?ansicht=bald" data-kachelbald><div class="wert">${f.laeuftAb}</div><div class="name">läuft bald ab, ansehen</div></a>
     ${f.fristAb + f.fristBald + f.umAb + f.umBald ? `<a class="kachel${f.fristAb || f.umAb ? " rot" : " gold"}" href="#fristen?ansicht=${f.fristAb + f.fristBald ? "antrag" : "umschreiber"}"><div class="wert">${f.fristAb + f.fristBald + f.umAb + f.umBald}</div><div class="name">Theorie-Frist oder Umschreiber-Frist abgelaufen oder bald</div></a>` : ""}
   </div>`;
   let liste = aktiveSchueler().map((s) => ({ s, r: KR.reaktInfo(s, heute), t: KR.theorieInfo(s, heute), a: KR.antragInfo(s, heute), tf: KR.theorieFristInfo(s, heute), u: KR.umschreibInfo(s, heute) }));
@@ -901,7 +901,7 @@ function renderFristen() {
   const antragZeilen = ansicht !== "antrag" ? "" : liste.map(({ s, a, tf }) => {
     const [af, at] = ANTRAG_TEXT[a.stufe], [ff, ft] = FRIST_TEXT[tf.stufe];
     return `<tr>
-      <td><b>${esc(s.name)}</b><div class="unter">${esc(artName(s.ausbildungsart))}${s.klasse ? " · " + esc(s.klasse) : ""}</div><div class="unter nur-unter">${esc(lehrerName(s.fahrlehrer_id))}</div></td>
+      <td><b>${esc(s.name)}</b><div class="unter">${esc(artName(s.ausbildungsart))}${s.klasse ? ", " + esc(s.klasse) : ""}</div><div class="unter nur-unter">${esc(lehrerName(s.fahrlehrer_id))}</div></td>
       <td class="nur-sehr-breit">${esc(lehrerName(s.fahrlehrer_id))}</td>
       <td class="zeitspalte">${s.antrag_am ? esc(datumDE(s.antrag_am)) : '<span class="leise">fehlt</span>'}</td>
       <td class="zeitspalte">${a.ablauf ? esc(datumDE(a.ablauf)) : "–"}${a.grund === "theorie" ? '<div class="unter">verlängert durch Theorie</div>' : ""}</td>
@@ -942,7 +942,7 @@ function renderFristen() {
     if (r.stufe === "pruefen_faellig") zahlen += `<button class="knopf klein" data-nichtbezahlt="${esc(s.id)}" type="button">Nicht bezahlt</button>`;
     zahlen += zahlungKnoepfe(s, { ohneReakt: true }); // „… erhalten“ steht schon da
     return `<tr>
-      <td><b>${esc(s.name)}</b><div class="unter">${esc(artName(s.ausbildungsart))}${s.klasse ? " · " + esc(s.klasse) : ""}<span class="nur-schmal"> · Vertrag ${s.vertrag_am ? esc(datumDE(s.vertrag_am)) : "fehlt"}</span></div>${zahlungSperre(s) ? `<div class="unter">${zahlungPill(s)}${zahlungSperre(s).grund ? " " + esc(zahlungSperre(s).grund) : ""} · seit ${esc(datumDE(zahlungSperre(s).seit))}</div>` : ""}</td>
+      <td><b>${esc(s.name)}</b><div class="unter">${esc(artName(s.ausbildungsart))}${s.klasse ? ", " + esc(s.klasse) : ""}<span class="nur-schmal">, Vertrag ${s.vertrag_am ? esc(datumDE(s.vertrag_am)) : "fehlt"}</span></div>${zahlungSperre(s) ? `<div class="unter">${zahlungPill(s)}${zahlungSperre(s).grund ? " " + esc(zahlungSperre(s).grund) : ""}, seit ${esc(datumDE(zahlungSperre(s).seit))}</div>` : ""}</td>
       <td>${esc(lehrerName(s.fahrlehrer_id))}</td>
       <td class="zeitspalte nur-breit">${s.vertrag_am ? esc(datumDE(s.vertrag_am)) : '<span class="leise">fehlt</span>'}</td>
       <td><span class="marke-pill ${rf}">${rt}</span>${rDatum}</td>
@@ -1134,7 +1134,7 @@ function akteKonfliktZeigen(dlg, konflikte) {
   box.innerHTML = `<b>Nicht alles gespeichert</b>
     <p>Während das Fenster offen war, hat jemand anderes (Fahrlehrer-App oder anderer PC) ${konflikte.length === 1 ? "dieses Feld" : "diese Felder"} geändert. Gespeichert ist alles außer:</p>
     <ul>${konflikte.map((c, i) => c.nurInfo ? `<li data-konfliktfeld="${esc(c.k)}"><span><b>${esc(akteFeldName(c.k))}:</b> jetzt „${esc(akteWertText(c.k, c.frisch))}“ (woanders geändert, gehört dazu)</span></li>`
-      : `<li data-konfliktfeld="${esc(c.k)}"><span><b>${esc(akteFeldName(c.k))}:</b> jetzt „${esc(akteWertText(c.k, c.frisch))}“ · <b>deine Eingabe „${esc(akteWertText(c.k, c.mein))}“</b> (nicht gespeichert)</span>
+      : `<li data-konfliktfeld="${esc(c.k)}"><span><b>${esc(akteFeldName(c.k))}:</b> jetzt „${esc(akteWertText(c.k, c.frisch))}“, <b>deine Eingabe „${esc(akteWertText(c.k, c.mein))}“</b> (nicht gespeichert)</span>
       <button type="button" class="knopf klein" data-meinenehmen="${i}">Meine Eingabe nehmen</button></li>`).join("")}</ul>
     <p class="klein">Passt der neue Wert, ist nichts mehr zu tun. Sonst „Meine Eingabe nehmen“ und dann „Speichern“.</p>`;
   box.querySelectorAll("[data-meinenehmen]").forEach((b) => b.addEventListener("click", () => {
@@ -1285,7 +1285,7 @@ async function ladeProtokoll(tabelle, id) {
       return /^\d{4}-\d\d-\d\d$/.test(v || "") ? datumDE(v) : (v || "–");
     };
     const feld = p.tabelle === "schueler_eltern" ? ({ email: "E-Mail Eltern", mail_an: "Zahlungs-Mails an" }[p.feld] || p.feld) : (FELD_NAMEN[p.feld] || p.feld);
-    return `<li>${esc(wann)} · ${esc(wer)}: ${esc(feld)} ${esc(wert(p.alt))} → ${esc(wert(p.neu))}</li>`;
+    return `<li>${esc(wann)}, ${esc(wer)}: ${esc(feld)} ${esc(wert(p.alt))} → ${esc(wert(p.neu))}</li>`;
   }).join("");
   const mehr = (res.data || []).length >= 20 ? `<p class="leise klein">Gezeigt werden höchstens die letzten 20 Änderungen.</p>` : ""; // W33: sichtbar statt still
   ziel.innerHTML = zeilen ? `<h3>Verlauf</h3><ul>${zeilen}</ul>${mehr}` : `<p class="leise klein">Noch keine Änderungen protokolliert.</p>`;
@@ -1381,7 +1381,7 @@ function ergAppHinweisHTML() {
   const l = S.pruefungstermine.filter(ergAppOffen).sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")));
   if (!l.length) return "";
   return `<details class="karte pt-hinweis-karte" data-ergapphinweis><summary class="karte-kopf"><h2>${l.length} Ergebnis${l.length === 1 ? "" : "se"} aus der App – in die Akte übernehmen</h2><button class="knopf klein haupt" data-eueball type="button">Alle übernehmen</button></summary>
-    <ul class="pt-liste">${l.map((p) => { const s = S.schueler.find((x) => x.id === p.schueler_id) || {}; return `<li><span><b>${esc(s.name || "(Schüler gelöscht)")}</b> · ${esc(datumDE(p.datum))} · ${p.art === "praxis" ? "Praxis" : "Theorie"} <span class="marke-pill ${p.status === "bestanden" ? "gruen" : "rot"}">${p.status === "bestanden" ? "bestanden" : "nicht bestanden"}</span></span><button class="knopf klein" data-eueb="${esc(p.id)}" type="button">In die Akte übernehmen</button></li>`; }).join("")}</ul></details>`;
+    <ul class="pt-liste">${l.map((p) => { const s = S.schueler.find((x) => x.id === p.schueler_id) || {}; return `<li><span><b>${esc(s.name || "(Schüler gelöscht)")}</b>, ${esc(datumDE(p.datum))}, ${p.art === "praxis" ? "Praxis" : "Theorie"} <span class="marke-pill ${p.status === "bestanden" ? "gruen" : "rot"}">${p.status === "bestanden" ? "bestanden" : "nicht bestanden"}</span></span><button class="knopf klein" data-eueb="${esc(p.id)}" type="button">In die Akte übernehmen</button></li>`; }).join("")}</ul></details>`;
 }
 // Ergebnis aus der App in die Akte übernehmen (Datum bestanden, Reaktivierung befreit, Aufgabe „Neuen Termin planen“) und merken
 async function uebernimmAppErgebnis(id) {
@@ -1460,7 +1460,7 @@ function renderPruefungen() {
     </tr>`;
   };
   const tabellen = tage.map((d) => `<h3 class="tag-titel${d === heute ? " heute" : ""}">${d === heute ? "Heute" : esc(wochentag(d))}, ${esc(datumDE(d))}</h3>
-    <table class="tabelle ptabelle"><colgroup><col class="c-zeit"><col class="c-art"><col><col class="c-lehrer"><col class="c-haken">${gross ? "" : '<col class="c-akt">'}</colgroup><thead><tr><th>Zeit</th><th>Art</th><th>Schüler</th><th>Fahrlehrer</th><th>Entgelt · TÜV · AS</th>${gross ? "" : "<th></th>"}</tr></thead>
+    <table class="tabelle ptabelle"><colgroup><col class="c-zeit"><col class="c-art"><col><col class="c-lehrer"><col class="c-haken">${gross ? "" : '<col class="c-akt">'}</colgroup><thead><tr><th>Zeit</th><th>Art</th><th>Schüler</th><th>Fahrlehrer</th><th>Entgelt, TÜV, AS</th>${gross ? "" : "<th></th>"}</tr></thead>
     <tbody>${nachTag[d].map(zeile).join("")}</tbody></table>`).join("");
   const legende = `<div class="legende">${HAKEN.map(([, f, t]) => `<span><span class="haken ${f} an mini">✓</span> ${t}</span>`).join("")}</div>`;
   if (gross) {
@@ -1519,7 +1519,7 @@ function bindePruefungen(ziel) {
   const tippe = async (b, id, neu) => {
     b.closest(".ergebnis-knoepfe").querySelectorAll("button").forEach((x) => { x.disabled = true; });
     const erg = await setzeErgebnis(id, neu);
-    if (erg) toast(neu === "bestanden" ? "✓ Bestanden eingetragen" : "✗ Nicht bestanden eingetragen" + (erg.aufgabeNeu ? " · Aufgabe „Neuen Termin planen“ angelegt" : ""));
+    if (erg) toast(neu === "bestanden" ? "✓ Bestanden eingetragen" : "✗ Nicht bestanden eingetragen" + (erg.aufgabeNeu ? ", Aufgabe „Neuen Termin planen“ angelegt" : ""));
     zeichne();
   };
   ziel.querySelectorAll("[data-eja]").forEach((b) => b.addEventListener("click", () => tippe(b, b.dataset.eja, "bestanden")));
@@ -1583,7 +1583,7 @@ async function abgleichKalenderAlt(p) {
 }
 function schuelerOptionen(gewaehlt, filter) {
   return S.schueler.filter((x) => (istAktiv(x) && (!filter || filter(x))) || x.id === gewaehlt).sort((a, b) => String(a.name).localeCompare(String(b.name), "de"))
-    .map((s) => `<option value="${esc(s.id)}"${s.id === gewaehlt ? " selected" : ""}>${esc(s.name)}${s.fahrlehrer_id ? " · " + esc(lehrerName(s.fahrlehrer_id)) : ""}</option>`).join("");
+    .map((s) => `<option value="${esc(s.id)}"${s.id === gewaehlt ? " selected" : ""}>${esc(s.name)}${s.fahrlehrer_id ? ", " + esc(lehrerName(s.fahrlehrer_id)) : ""}</option>`).join("");
 }
 // Form in der Fahrlehrer-App aus der Klasse (Lkw-Klassen bleiben, was sie sind; B78 heißt in der App „Automatik“)
 function formAusKlasse(k) {
@@ -1821,7 +1821,7 @@ function pruefungenAkteHTML(sid) {
   return `<h3>Prüfungen</h3>${kopf ? `<p>${kopf}</p>` : ""}
     ${l.length ? `<ul class="pruef-akte">${l.map((e) => {
       const [f, t] = P_STATUS[e.status] || P_STATUS.geplant;
-      return `<li><span class="marke-pill ${e.art === "praxis" ? "gruen" : "blau"}">${e.art === "praxis" ? "Praxis" : "Theorie"}</span> ${esc(datumDE(e.datum))}${e.zeit ? " " + esc(e.zeit) : ""} <span class="marke-pill ${f}">${esc(t)}</span><span class="leise klein">${e.lehrer ? esc(lehrerName(e.lehrer)) + " · " : ""}${e.pruefer ? "Prüfer " + esc(kurz(e.pruefer)) + " · " : ""}${e.quelle}</span></li>`;
+      return `<li><span class="marke-pill ${e.art === "praxis" ? "gruen" : "blau"}">${e.art === "praxis" ? "Praxis" : "Theorie"}</span> ${esc(datumDE(e.datum))}${e.zeit ? " " + esc(e.zeit) : ""} <span class="marke-pill ${f}">${esc(t)}</span><span class="leise klein">${e.lehrer ? esc(lehrerName(e.lehrer)) + ", " : ""}${e.pruefer ? "Prüfer " + esc(kurz(e.pruefer)) + ", " : ""}${e.quelle}</span></li>`;
     }).join("")}</ul><p class="leise klein">Versuche: Theorie ${versuche("theorie")}, Praxis ${versuche("praxis")}.</p>` : `<p class="leise klein">Noch keine Prüfung eingetragen.</p>`}`;
 }
 function ergebnisDialog(id) {
@@ -1895,7 +1895,7 @@ function auslastungBalken(w) {
 function auslastungKurz(lehrerId) {
   const x = auslastungListe().find((y) => y.l.id === lehrerId);
   if (!x) return "";
-  return ` · nächste Woche ${x.naechste.pct} %${x.naechste.voll ? " (voll)" : `, Platz für ${x.naechste.platz}`}`;
+  return `, nächste Woche ${x.naechste.pct} %${x.naechste.voll ? " (voll)" : `, Platz für ${x.naechste.platz}`}`;
 }
 function renderAuslastung() {
   const liste = auslastungListe();
@@ -1908,12 +1908,12 @@ function renderAuslastung() {
   const zeilen = liste.map((x) => {
     const [af, at] = auslastungAmpel(x.naechste);
     return `<tr>
-      <td><b>${esc(x.l.name || x.l.email)}</b><div class="unter">${x.schueler} aktive Schüler${x.wartend ? ` · ${x.wartend} auf der Warteliste (zählen nicht)` : ""}</div></td>
+      <td><b>${esc(x.l.name || x.l.email)}</b><div class="unter">${x.schueler} aktive Schüler${x.wartend ? `, ${x.wartend} auf der Warteliste (zählen nicht)` : ""}</div></td>
       <td>${auslastungBalken(x.diese)}<div class="unter">${x.diese.belegt} von ${x.diese.kapazitaet} UE</div></td>
       <td>${auslastungBalken(x.naechste)}<div class="unter">${x.naechste.belegt} von ${x.naechste.kapazitaet} UE</div></td>
       <td class="zahlspalte nur-sehr-breit">${x.naechste.freieTermine}</td>
       <td class="zahlspalte nur-sehr-breit">${x.naechste.platz}</td>
-      <td><span class="marke-pill ${af}">${at}</span><div class="unter nur-unter">${x.naechste.freieTermine} freie Termine · Platz für ${x.naechste.platz}</div></td>
+      <td><span class="marke-pill ${af}">${at}</span><div class="unter nur-unter">${x.naechste.freieTermine} freie Termine, Platz für ${x.naechste.platz}</div></td>
     </tr>`;
   }).join("");
   return `<div class="kacheln">
@@ -1973,9 +1973,9 @@ function renderSchueler() {
     const b197 = x.klasse === "B197";
     const testfahrt = b197 ? (x.b197_testfahrt_am ? `<span class="marke-pill gruen">Testfahrt ✓ ${esc(datumDE(x.b197_testfahrt_am).slice(0, 6))}</span>` : `<span class="marke-pill gelb">Testfahrt offen</span>`) : "";
     return `<tr${istAktiv(x) ? "" : ' class="inaktivzeile"'}>
-      <td><div class="name-zeile">${farbPunkt(a)}<b>${esc(x.name)}</b></div>${kundennummerAnzeige(x) ? `<div class="unter kundennr">${esc(kundennummerAnzeige(x))}</div>` : ""}<div class="unter">${istAktiv(x) ? "" : `im Archiv seit ${esc(datumDE(x.inaktiv_seit))} · `}${ausgeblendetAm(x) ? `<span class="hinweis-ausgeblendet-klein">vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausgeblendetAm(x).slice(0, 10)))}</span> · ` : ""}${wartetArt(x) ? `<span class="marke-pill gelb">${esc(WARTE_TEXT[wartetArt(x)])}</span> ` : ""}${istAktiv(x) && bueroGesperrt(x) ? zahlungPill(x) + " " : ""}${esc(x.telefon || "")}${x.email ? " · " + esc(x.email) : ""}</div><div class="unter nur-unter">${esc(klasseVon(x))} · ${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}</div></td>
+      <td><div class="name-zeile">${farbPunkt(a)}<b>${esc(x.name)}</b></div>${kundennummerAnzeige(x) ? `<div class="unter kundennr">${esc(kundennummerAnzeige(x))}</div>` : ""}<div class="unter">${istAktiv(x) ? "" : `im Archiv seit ${esc(datumDE(x.inaktiv_seit))}, `}${ausgeblendetAm(x) ? `<span class="hinweis-ausgeblendet-klein">vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausgeblendetAm(x).slice(0, 10)))}</span>, ` : ""}${wartetArt(x) ? `<span class="marke-pill gelb">${esc(WARTE_TEXT[wartetArt(x)])}</span> ` : ""}${istAktiv(x) && bueroGesperrt(x) ? zahlungPill(x) + " " : ""}${esc(x.telefon || "")}${x.email ? ", " + esc(x.email) : ""}</div><div class="unter nur-unter">${esc(klasseVon(x))}, ${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}</div></td>
       <td>${x.fahrlehrer_id ? esc(lehrerName(x.fahrlehrer_id)) : '<span class="marke-pill rot">ohne Fahrlehrer</span>'}</td>
-      <td class="nur-sehr-breit">${esc(klasseVon(x))}<div class="unter">${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}${a.beginn ? ` · seit <span class="datum">${esc(datumDE(a.beginn))}</span>` : ""}</div></td>
+      <td class="nur-sehr-breit">${esc(klasseVon(x))}<div class="unter">${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}${a.beginn ? `, seit <span class="datum">${esc(datumDE(a.beginn))}</span>` : ""}</div></td>
       <td>${standHTML(a, x)}<div class="unter">Theorie ${esc(theo)}</div></td>
       <td class="nur-sehr-breit">${naechster[x.id] ? esc(datumDE(naechster[x.id])) : '<span class="leise">–</span>'}</td>
       <td>${istAktiv(x) ? `<span class="marke-pill ${rf}">${rt}</span>` : '<span class="leise">–</span>'}${testfahrt ? `<div class="unter">${testfahrt}</div>` : ""}${notizPill(x.id)}${aufgabePill(x.id)}</td>
@@ -2003,7 +2003,7 @@ function notizPill(sid) {
   if (!o.length) return "";
   const stopp = o.some((n) => n.art === "stopp");
   const ungelesen = o.some((n) => !S.gelesen.some((g) => g.notiz_id === n.id));
-  return `<div class="unter"><span class="marke-pill ${stopp ? "rot" : "gelb"}">${stopp ? "Stopp-Notiz" : "Notiz"}${ungelesen ? " · ungelesen" : " · gelesen"}</span></div>`;
+  return `<div class="unter"><span class="marke-pill ${stopp ? "rot" : "gelb"}">${stopp ? "Stopp-Notiz" : "Notiz"}${ungelesen ? ", ungelesen" : ", gelesen"}</span></div>`;
 }
 function linkMit(bereich, aender) {
   const p = new URLSearchParams((location.hash.split("?")[1]) || "");
@@ -2053,7 +2053,7 @@ function offeneNotizen(sid) { return S.notizen.filter((n) => n.schueler_id === s
 function notizGelesenText(n) {
   const g = S.gelesen.filter((x) => x.notiz_id === n.id);
   if (!g.length) return `<span class="marke-pill gelb">noch nicht gelesen</span>`;
-  return `<span class="marke-pill gruen">gelesen von ${esc(g.map((x) => lehrerName(x.fahrlehrer_id)).join(", "))} · ${esc(new Date(g[0].gelesen_am).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</span>`;
+  return `<span class="marke-pill gruen">gelesen von ${esc(g.map((x) => lehrerName(x.fahrlehrer_id)).join(", "))}, ${esc(new Date(g[0].gelesen_am).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</span>`;
 }
 function notizZeit(n) { return new Date(n.erstellt_am).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); }
 function notizBlockHTML(sid, fahrlehrerId) {
@@ -2061,7 +2061,7 @@ function notizBlockHTML(sid, fahrlehrerId) {
   const offen = alle.filter((n) => !n.erledigt_am), erledigt = alle.filter((n) => n.erledigt_am);
   const zeile = (n) => `<li class="notiz ${n.art === "stopp" ? "stopp" : ""}">
       <div><span class="marke-pill ${n.art === "stopp" ? "rot" : "gelb"}">${n.art === "stopp" ? "Stopp" : "Info"}</span> <span class="notiz-text">${esc(n.text)}</span></div>
-      <div class="unter">${esc(n.bearbeiter || "Büro")} · ${esc(notizZeit(n))}${n.erledigt_am ? ` · erledigt${n.erledigt_bearbeiter ? " von " + esc(n.erledigt_bearbeiter) : ""}` : ""}</div>
+      <div class="unter">${esc(n.bearbeiter || "Büro")}, ${esc(notizZeit(n))}${n.erledigt_am ? `, erledigt${n.erledigt_bearbeiter ? " von " + esc(n.erledigt_bearbeiter) : ""}` : ""}</div>
       <div class="notiz-aktion">${n.erledigt_am ? "" : notizGelesenText(n)}<button type="button" class="knopf klein" data-notizbearb="${esc(n.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-notizweg="${esc(n.id)}">Löschen</button>${n.erledigt_am ? `<button type="button" class="knopf klein" data-notizoeffnen="${esc(n.id)}">Wieder öffnen</button>` : `<button type="button" class="knopf klein" data-notizerledigt="${esc(n.id)}">Erledigt</button>`}</div></li>`;
   return `<h3>Notiz an den Fahrlehrer</h3>
     ${fahrlehrerId ? "" : `<p class="leise klein">Dieser Schüler hat noch keinen Fahrlehrer. Die Notiz erscheint, sobald einer zugeteilt ist.</p>`}
@@ -2208,10 +2208,10 @@ function aufgabeZeile(a, mitSchueler) {
   const st = aufgabeStufe(a), h = KR.todayISO();
   const faellig = a.faellig_am ? (a.faellig_am < h ? `überfällig seit ${datumDE(a.faellig_am)}` : a.faellig_am === h ? "heute fällig" : `fällig ${datumDE(a.faellig_am)}`) : (a.heute ? "heute" : "");
   const gelesen = a.fuer_person_id && S.sitzung && a.von_person_id === S.sitzung.id && a.fuer_person_id !== S.sitzung.id
-    ? (a.gelesen_am ? ' · <span class="gelesen">✓ gelesen</span>' : " · noch nicht gelesen") : "";
+    ? (a.gelesen_am ? ', <span class="gelesen">✓ gelesen</span>' : ", noch nicht gelesen") : "";
   return `<li class="notiz aufgabe-zeile ${st}">
       <div>${a.dringend ? '<span class="marke-pill rot">dringend</span> ' : ""}${mitSchueler === "text" && a.schueler_id ? `<b>${esc(schuelerName(a.schueler_id) || "Schüler")}:</b> ` : mitSchueler && a.schueler_id ? `<button type="button" class="knopf klein" data-hagschueler="${esc(a.schueler_id)}">${esc(schuelerName(a.schueler_id) || "Schüler")}</button> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>
-      <div class="unter">${esc(aufgabeWerAn(a))} · ${esc(notizZeit(a))}${faellig ? ` · <b class="faellig">${esc(faellig)}</b>` : ""}${gelesen}</div>
+      <div class="unter">${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${faellig ? `, <b class="faellig">${esc(faellig)}</b>` : ""}${gelesen}</div>
       <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-hagweg="${esc(a.id)}">Löschen</button><button type="button" class="knopf klein" data-hagerledigt="${esc(a.id)}">Erledigt</button></div></li>`;
 }
 // Neue Aufgabe (auch ohne Schüler, an eine Kollegin oder an alle)
@@ -2261,7 +2261,7 @@ function aufgabePill(sid) {
   const o = offeneAufgaben(sid);
   if (!o.length) return "";
   const h = KR.todayISO(), heute = o.some((a) => a.heute || (a.faellig_am && a.faellig_am <= h));
-  return `<div class="unter"><span class="marke-pill ${heute ? "gelb" : ""}">${o.length === 1 ? "Aufgabe offen" : o.length + " Aufgaben offen"}${heute ? " · heute" : ""}</span></div>`;
+  return `<div class="unter"><span class="marke-pill ${heute ? "gelb" : ""}">${o.length === 1 ? "Aufgabe offen" : o.length + " Aufgaben offen"}${heute ? ", heute" : ""}</span></div>`;
 }
 function aufgabenBlockHTML(sid) {
   const alle = S.aufgaben.filter((a) => a.schueler_id === sid), heute = KR.todayISO();
@@ -2270,7 +2270,7 @@ function aufgabenBlockHTML(sid) {
     const st = a.erledigt_am ? "" : aufgabeStufe(a);
     return `<li class="notiz aufgabe-zeile ${st}">
       <div>${a.dringend && !a.erledigt_am ? '<span class="marke-pill rot">dringend</span> ' : ""}${st === "heute" ? `<span class="marke-pill orange">Heute zu tun</span> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>
-      <div class="unter">${esc(aufgabeWerAn(a))} · ${esc(notizZeit(a))}${a.faellig_am && !a.erledigt_am ? ` · fällig ${esc(datumDE(a.faellig_am))}` : ""}${a.erledigt_am ? ` · erledigt${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}` : ""}</div>
+      <div class="unter">${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${a.faellig_am && !a.erledigt_am ? `, fällig ${esc(datumDE(a.faellig_am))}` : ""}${a.erledigt_am ? `, erledigt${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}` : ""}</div>
       ${a.erledigt_am ? `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-agweg="${esc(a.id)}">Löschen</button><button type="button" class="knopf klein" data-agoeffnen="${esc(a.id)}">Wieder öffnen</button></div>` : `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-agweg="${esc(a.id)}">Löschen</button>${a.heute || aufgabeStufe(a) === "spaeter" ? `<button type="button" class="knopf klein" data-agheute="${esc(a.id)}">${a.heute ? "Nicht mehr heute" : "Heute zu tun"}</button>` : ""}<button type="button" class="knopf klein" data-agerledigt="${esc(a.id)}">Erledigt</button></div>`}</li>`;
   };
   return `<h3>Interne Aufgaben (nur Büro)</h3>
@@ -2515,8 +2515,8 @@ function theorieAkteHTML(id) {
   const besuche = S.theorie.filter((t) => t.schueler_id === id).sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
   const pill = st.fertig ? `<span class="marke-pill gruen">${st.ist}/${st.soll} ✓ vollständig</span>` : st.bestanden ? `<span class="marke-pill gruen">Theorieprüfung bestanden</span>` : `<span class="marke-pill">${st.ist}/${st.soll}</span>`;
   return `<h3>Theorieunterricht ${pill}</h3>
-    ${st.erfasst ? `<ul class="theorie-teile">${st.teile.map((t) => `<li><b>${esc(t.titel)}</b> ${t.ist}/${t.soll}${t.ist >= t.soll ? " ✓" : t.fehlt && t.fehlt.length ? ` · <span class="fehlt">fehlt: ${t.fehlt.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : ""}
-    ${besuche.length ? `<details><summary>Besuchte Lektionen (${new Set(besuche.map((b) => String(b.lektion))).size})</summary><ul class="besuch-liste">${besuche.map((b) => `<li>Lektion ${esc(b.lektion)} · ${esc(datumDE(b.datum))} <span class="leise">· ${esc(b.bearbeiter || "Fahrlehrer")}</span></li>`).join("")}</ul></details>` : `<p class="leise klein">Noch keine Anwesenheit erfasst. Der Fahrlehrer tippt sie im Theorie-Termin der App an.</p>`}`;
+    ${st.erfasst ? `<ul class="theorie-teile">${st.teile.map((t) => `<li><b>${esc(t.titel)}</b> ${t.ist}/${t.soll}${t.ist >= t.soll ? " ✓" : t.fehlt && t.fehlt.length ? `, <span class="fehlt">fehlt: ${t.fehlt.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : ""}
+    ${besuche.length ? `<details><summary>Besuchte Lektionen (${new Set(besuche.map((b) => String(b.lektion))).size})</summary><ul class="besuch-liste">${besuche.map((b) => `<li>Lektion ${esc(b.lektion)}, ${esc(datumDE(b.datum))} <span class="leise">· ${esc(b.bearbeiter || "Fahrlehrer")}</span></li>`).join("")}</ul></details>` : `<p class="leise klein">Noch keine Anwesenheit erfasst. Der Fahrlehrer tippt sie im Theorie-Termin der App an.</p>`}`;
 }
 // Anwesenheitsliste eines Tages zum Drucken (eigenes Fenster, weil der Druck offene Fenster ausblendet)
 // Lektionen sortieren (1–14, C1–C10, CE1–CE4) und zur Gruppe des Termins filtern (Klasse B, Lkw C, Lkw CE)
@@ -2559,9 +2559,9 @@ function fcBueroHTML(x) {
   if (!t.hatPaket) return "";
   const name = t.name || (vk && !eigen ? vk.name : "") || "Paket";
   const z = (n) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("de-DE");
-  const st = t.uebrig < 0 ? `${z(-t.uebrig)} mehr gefahren als gekauft` : t.leer ? "Alle verbraucht · nachkaufen" : t.wenig ? "Bald nachkaufen" : "";
+  const st = t.uebrig < 0 ? `${z(-t.uebrig)} mehr gefahren als gekauft` : t.leer ? "Alle verbraucht, nachkaufen" : t.wenig ? "Bald nachkaufen" : "";
   const farbe = t.leer ? " fc-leer" : t.wenig ? " fc-wenig" : "";
-  return `<p class="fc-buero${farbe}" data-fc-buero><span>${esc(name)}</span> · Übrige Fahrchecks: <b>${z(t.uebrig)}</b>${st ? ` · ${esc(st)}` : ""}
+  return `<p class="fc-buero${farbe}" data-fc-buero><span>${esc(name)}</span>, Übrige Fahrchecks: <b>${z(t.uebrig)}</b>${st ? `, ${esc(st)}` : ""}
     <span class="leise klein" style="display:block;">${z(t.verbraucht)} von ${z(t.gesamt)} verbraucht (Fahrstunden ${z(t.fahrstunden)}, Sonderfahrten ${z(t.sonder)}). Eingetragen im Ausbildungsplan der App.</span></p>`;
 }
 function sonderZaehlerHTML(x) {
@@ -2588,7 +2588,7 @@ function anwesenheitTerminHTML(t) {
   const zeilen = anwesenheitZeilen(t.datum, (t.payload || {}).lektion);
   const namen = [...new Set(zeilen.map((x) => x.schueler_id))].map((sid) => (S.schueler.find((y) => y.id === sid) || {}).name).filter(Boolean).sort((a, b) => a.localeCompare(b, "de"));
   const lekt = [...new Set(zeilen.map((x) => String(x.lektion)))].sort((a, b) => lektOrd(a) - lektOrd(b));
-  return `<div class="voll anwesenheit"><h3>Anwesenheit · ${namen.length} Teilnehmer${lekt.length ? " · Lektion " + lekt.map(esc).join(" + ") : ""}</h3>
+  return `<div class="voll anwesenheit"><h3>Anwesenheit, ${namen.length} Teilnehmer${lekt.length ? ", Lektion " + lekt.map(esc).join(" + ") : ""}</h3>
     ${namen.length ? `<ul class="anw-namen">${namen.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><button type="button" class="knopf" data-anwdruck="${esc(t.datum)}">Anwesenheitsliste drucken</button>` : `<p class="leise klein">Noch niemand eingetragen. Der Fahrlehrer tippt die Anwesenheit im Theorie-Termin der App an.</p>`}</div>`;
 }
 // Der Fahrlehrer hat den Schüler in seiner App „gelöscht“ (nur bei ihm ausgeblendet). Im Büro bleibt alles wie es ist.
@@ -3736,7 +3736,7 @@ function fcPeriodenOptionen(gewaehlt) {
   let html = "";
   for (let i = 0; i < 14; i++) {
     const wert = i === 0 ? "jetzt" : (i === 1 ? "vor" : von);
-    const name = `${i === 0 ? "Aktuell" : (i === 1 ? "Letzter Zeitraum" : "Früher")} · ${datumDE(von).slice(0, 6)}–${datumDE(bis)}`;
+    const name = `${i === 0 ? "Aktuell" : (i === 1 ? "Letzter Zeitraum" : "Früher")}, ${datumDE(von).slice(0, 6)}–${datumDE(bis)}`;
     html += `<option value="${wert}"${wert === gewaehlt || (gewaehlt === von && i > 1) ? " selected" : ""}>${esc(name)}</option>`;
     [von, bis] = KR.fcVorZeitraum(von);
   }
@@ -3887,7 +3887,7 @@ function renderFcStunden() {
     ].join("") : ls && ls.stand === "fehlt" ? `<button class="knopf klein" data-fcnach="${esc(t.id)}" type="button">Nachgereicht</button>` : ""; // W19: auch 45 Min mit „vergessen“ (sonst kein Weg zum Lohn)
     return `<tr>
       <td class="zeitspalte">${esc(datumDE(t.datum))}<div class="unter">${esc(t.von || "")}${t.bis ? "–" + esc(t.bis) : ""}</div>${erwartet ? (g.stufe === "verfallen" ? `<div><span class="marke-pill rot">verfallen ${esc(datumDE(g.bis))}</span></div>` : `<div class="unter">gültig bis ${esc(datumDE(g.bis))}</div>${g.stufe === "bald" ? `<div><span class="marke-pill gelb">läuft bald ab</span></div>` : ""}`) : ""}</td>
-      <td><b>${esc(schuelerName(t.schueler_id) || t.interessent_name || "–")}</b><div class="unter nur-unter">${esc(lehrerName(t.fahrlehrer_id))} · ${esc(ARTEN[t.art] || t.art)}</div></td>
+      <td><b>${esc(schuelerName(t.schueler_id) || t.interessent_name || "–")}</b><div class="unter nur-unter">${esc(lehrerName(t.fahrlehrer_id))}, ${esc(ARTEN[t.art] || t.art)}</div></td>
       <td class="nur-sehr-breit">${esc(lehrerName(t.fahrlehrer_id))}</td>
       <td class="nur-sehr-breit"><span class="marke-pill">${esc(ARTEN[t.art] || t.art)}</span></td>
       <td class="zahlspalte"><b>${buero === "abgegeben" ? jetzt : erw}</b><span class="leise"> von ${gebucht}</span></td>
@@ -4005,8 +4005,8 @@ function fcStundeDialog(id) {
   const ft = fcTermin(t);
   const typ = fcTyp(ft);
   const status = t.buero_fc_status || "offen";
-  const body = `<p><b>${esc(schuelerName(t.schueler_id) || t.interessent_name || "–")}</b> · ${esc(datumDE(t.datum))} ${esc(t.von || "")}${t.bis ? "–" + esc(t.bis) : ""}<br>
-      <span class="leise">${esc(lehrerName(t.fahrlehrer_id))} · ${esc(ARTEN[t.art] || t.art)} · erwartet ${KR.fcErhalten(ft)} von ${KR.fcGebucht(ft)} Fahrcheck${KR.fcGebucht(ft) === 1 ? "" : "s"} · Vermerk des Fahrlehrers: ${esc(FC_TYP[typ][1])}</span></p>
+  const body = `<p><b>${esc(schuelerName(t.schueler_id) || t.interessent_name || "–")}</b>, ${esc(datumDE(t.datum))} ${esc(t.von || "")}${t.bis ? "–" + esc(t.bis) : ""}<br>
+      <span class="leise">${esc(lehrerName(t.fahrlehrer_id))}, ${esc(ARTEN[t.art] || t.art)}, erwartet ${KR.fcErhalten(ft)} von ${KR.fcGebucht(ft)} Fahrcheck${KR.fcGebucht(ft) === 1 ? "" : "s"}, Vermerk des Fahrlehrers: ${esc(FC_TYP[typ][1])}</span></p>
     <div class="formular">
       <label>Status im Büro
         <select name="status">${Object.entries(FC_BUERO).map(([k, v]) => `<option value="${k}"${k === status ? " selected" : ""}>${esc(v[1])}</option>`).join("")}</select></label>
@@ -4034,7 +4034,7 @@ function fcAbgabeDialog(lehrerId) {
       <td>${esc(schuelerName(p.sid) || "–")}${p.fc === "nachgereicht" ? ' <span class="marke-pill blau">nachgereicht</span>' : ""}${p.fehlt ? ` <span class="marke-pill gelb">${p.fehlt} vom Fahrlehrer als fehlend vermerkt</span>` : ""}</td>
       <td class="zahlspalte"><b>${p.n}</b></td>
       <td>${p.n ? `<label class="wahl"><input type="checkbox" name="fehlt" value="${esc(p.id)}"> fehlt</label>` : ""}</td></tr>`).join("");
-  const body = `<p><b>${esc(lehrerName(lehrerId))}</b> · Zeitraum ${esc(datumDE(von))}–${esc(datumDE(bis))}</p>
+  const body = `<p><b>${esc(lehrerName(lehrerId))}</b>, Zeitraum ${esc(datumDE(von))}–${esc(datumDE(bis))}</p>
     <div class="soll-ist">
       <div><div class="leise">Erwartet</div><div class="gross-zahl">${r.soll}</div></div>
       <label><div class="leise">Gezählt im Umschlag</div><input type="number" name="ist" min="0" max="999" inputmode="numeric" class="gross-eingabe" required></label>
@@ -4143,7 +4143,7 @@ function renderVerkaeufe() {
     if (v.status === "storniert") knoepfe.push(`<button class="knopf klein" data-vwieder="${esc(v.id)}" type="button">Wieder öffnen</button>`);
     if (v.status !== "storniert") knoepfe.push(`<button class="knopf klein" data-vstorno="${esc(v.id)}" type="button">${v.status === "bezahlt" ? "Zurücknehmen" : "Stornieren"}</button>`);
     return `<tr>
-      <td><b>${esc(v.schueler_name || schuelerName(v.schueler_id))}</b><div class="unter">${esc(datumDE(String(v.erstellt_am).slice(0, 10)))} · ${istKeineProvision(v) ? "Büro (keine Provision)" : "von " + esc(v.fahrlehrer_name || lehrerName(v.fahrlehrer_id))}</div></td>
+      <td><b>${esc(v.schueler_name || schuelerName(v.schueler_id))}</b><div class="unter">${esc(datumDE(String(v.erstellt_am).slice(0, 10)))}, ${istKeineProvision(v) ? "Büro (keine Provision)" : "von " + esc(v.fahrlehrer_name || lehrerName(v.fahrlehrer_id))}</div></td>
       <td><span class="marke-pill ${v.typ === "simulator" ? "blau" : "gruen"}">${esc(V_TYP[v.typ] || v.typ)}</span></td>
       <td><span class="marke-pill ${sf}">${esc(st)}</span></td>
       <td class="zahlspalte">${v.betrag != null ? euro(v.betrag) : "–"}</td>
@@ -4466,9 +4466,9 @@ function renderZahlen() {
     <a class="kachel" href="${zLink({ liste: "ue", monat: dieser })}"><div class="wert">${zahlDE(ueGesamt.v)}</div><div class="name">Unterrichtseinheiten im ${esc(monatKurz(dieser))}${dieser === heute.slice(0, 7) ? " (bis heute)" : ""}</div></a>
     <a class="kachel${fr.gesperrt ? " rot" : ""}" href="#fristen"><div class="wert">${euro((fr.gesperrtSumme || 0))}</div><div class="name">offene Reaktivierungen</div></a>
   </div>`;
-  const anmPunkte = monate.map((m) => ({ x: monatKurz(m), wert: anm[m] || 0, text: String(anm[m] || 0), zeigen: m === dieser || m === vorher, tip: `${monatKurz(m)}: ${anm[m] || 0} Anmeldungen · anklicken für die Namen`, link: zLink({ liste: "anmeldungen", monat: m }) }));
-  const qp = (q, art) => monate.map((m) => { const v = q[m]; return { x: monatKurz(m), wert: v ? Math.round(v.ok / v.n * 100) : null, text: v ? Math.round(v.ok / v.n * 100) + " %" : "", zeigen: !!v && letzte3.includes(m), tip: v ? `${monatKurz(m)}: ${Math.round(v.ok / v.n * 100)} % (${v.ok} von ${v.n} bestanden) · anklicken für die Namen` : `${monatKurz(m)}: keine Prüfungen`, link: v ? zLink({ liste: art, monat: m }) : "" }; });
-  const lehrerZeilen = lehrerMitEhemaligen((id) => (ue[id] || 0) > 0).filter((l) => !f.lehrer || l.id === f.lehrer).map((l) => ({ name: l.name || l.email, wert: ue[l.id] || 0, text: zahlDE(ue[l.id] || 0, 0) + " UE", tip: `${l.name || l.email}: ${zahlDE(ue[l.id] || 0, 1)} Unterrichtseinheiten · anklicken für die Termine`, link: zLink({ liste: "ue", monat: dieser, lehrer: l.id }) })).sort((a, b) => b.wert - a.wert);
+  const anmPunkte = monate.map((m) => ({ x: monatKurz(m), wert: anm[m] || 0, text: String(anm[m] || 0), zeigen: m === dieser || m === vorher, tip: `${monatKurz(m)}: ${anm[m] || 0} Anmeldungen, anklicken für die Namen`, link: zLink({ liste: "anmeldungen", monat: m }) }));
+  const qp = (q, art) => monate.map((m) => { const v = q[m]; return { x: monatKurz(m), wert: v ? Math.round(v.ok / v.n * 100) : null, text: v ? Math.round(v.ok / v.n * 100) + " %" : "", zeigen: !!v && letzte3.includes(m), tip: v ? `${monatKurz(m)}: ${Math.round(v.ok / v.n * 100)} % (${v.ok} von ${v.n} bestanden), anklicken für die Namen` : `${monatKurz(m)}: keine Prüfungen`, link: v ? zLink({ liste: art, monat: m }) : "" }; });
+  const lehrerZeilen = lehrerMitEhemaligen((id) => (ue[id] || 0) > 0).filter((l) => !f.lehrer || l.id === f.lehrer).map((l) => ({ name: l.name || l.email, wert: ue[l.id] || 0, text: zahlDE(ue[l.id] || 0, 0) + " UE", tip: `${l.name || l.email}: ${zahlDE(ue[l.id] || 0, 1)} Unterrichtseinheiten, anklicken für die Termine`, link: zLink({ liste: "ue", monat: dieser, lehrer: l.id }) })).sort((a, b) => b.wert - a.wert);
   const hinweis = S.lehrer.length <= 1 ? `<p class="leise klein">Hinweis: Zahlen sind nur so vollständig wie die Daten im Kompass. Solange nicht alle Fahrlehrer den Kompass nutzen, fehlen ihre Stunden.</p>` : "";
   // Termine und Prüfungstafel werden nur für ~400 Tage geladen: ältere Jahre nicht anbieten, angeschnittene mit Hinweis
   const grenze = KR.addDaysISO(heute, -DATEN_TAGE);
@@ -4500,7 +4500,7 @@ function renderZahlen() {
         <tr><td><a href="#fristen">Reaktivierung fällig, noch nicht geprüft</a></td><td class="zahlspalte">${fr.pruefen} Schüler</td></tr>
         <tr><td><a href="#fahrchecks">Fahrchecks fehlend laut Quittungen</a></td><td class="zahlspalte">${fcFehlt}</td></tr>
         <tr><td><a href="#verkaeufe">Provision an Fahrlehrer offen</a></td><td class="zahlspalte">${euro(provOffen)}</td></tr>
-        <tr><td><a href="#verkaeufe">Akademie & Simulator verkauft im ${esc(monatKurz(dieser))}</a></td><td class="zahlspalte">${verkaufMonat.length} · ${euro(verkaufMonat.reduce((a, v) => a + Number(v.betrag || 0), 0))}</td></tr>
+        <tr><td><a href="#verkaeufe">Akademie & Simulator verkauft im ${esc(monatKurz(dieser))}</a></td><td class="zahlspalte">${verkaufMonat.length}, ${euro(verkaufMonat.reduce((a, v) => a + Number(v.betrag || 0), 0))}</td></tr>
       </tbody></table></div>
   ${typeof luZahlenZusatz === "function" ? luZahlenZusatz(f, monate) : ""}
   ${typeof awStatistikKarte === "function" ? awStatistikKarte() : ""}
@@ -4512,10 +4512,10 @@ function renderZahlenListe() {
   const raw = /^\d{4}-(0[1-9]|1[0-2])(\.\.\d{4}-(0[1-9]|1[0-2]))?$/.test(roh) ? roh : KR.todayISO().slice(0, 7);
   const [von, bis] = raw.includes("..") ? raw.split("..") : [raw, raw];
   const imZeitraum = (d) => d && d.slice(0, 7) >= von && d.slice(0, 7) <= bis;
-  const zurueck = `<a class="knopf nicht-drucken" href="${zLink({ liste: "", monat: "" })}">← Zurück zu Zahlen</a>`;
-  const filterText = [f.zr && f.zr !== "12" ? "Jahr " + f.zr : "", f.klasse ? "Klasse " + f.klasse : "", f.lehrer ? lehrerName(f.lehrer) : ""].filter(Boolean).join(" · ");
+  const zurueck = `<a class="knopf nicht-drucken" href="${zLink({ liste: "", monat: "" })}">Zurück zur Statistik</a>`;
+  const filterText = [f.zr && f.zr !== "12" ? "Jahr " + f.zr : "", f.klasse ? "Klasse " + f.klasse : "", f.lehrer ? lehrerName(f.lehrer) : ""].filter(Boolean).join(", ");
   const kopf = (titel, zusatz) => `<div class="karte"><div class="karte-kopf"><h2>${esc(titel)}</h2>${zurueck}</div>
-    <p class="leise">${esc(zeitraumText(von, bis))}${filterText ? " · " + esc(filterText) : ""}</p>${zusatz || ""}`;
+    <p class="leise">${esc(zeitraumText(von, bis))}${filterText ? ", " + esc(filterText) : ""}</p>${zusatz || ""}`;
   const name = (sid) => { const x = S.schueler.find((y) => y.id === sid); return x ? `<button type="button" class="textknopf namenknopf" data-zschueler="${esc(sid)}">${esc(x.name)}</button>` : "(Schüler gelöscht)"; };
   if (liste === "anmeldungen") {
     const l = S.schueler.filter((x) => schuelerPasst(x, f) && imZeitraum(anmeldeDatum(x))).sort((a, b) => anmeldeDatum(a).localeCompare(anmeldeDatum(b)));
@@ -4620,7 +4620,7 @@ function renderTeam() {
   for (const x of aktiveSchueler()) if (x.fahrlehrer_id) schuelerZahl[x.fahrlehrer_id] = (schuelerZahl[x.fahrlehrer_id] || 0) + 1;
   const admin = istAdmin();
   const zeile = (p, mitZahlen) => `<tr>
-      <td>${mitZahlen ? `<button type="button" class="textknopf" data-flakte="${esc(p.id)}"><b>${esc(p.name || "–")}</b></button>` : `<b>${esc(p.name || "–")}</b>`}<div class="unter">${p.ohne_app ? "ohne App · das Büro trägt alles ein" : esc(p.email || "")}</div>${mitZahlen ? flFristPills(p) : ""}</td>
+      <td>${mitZahlen ? `<button type="button" class="textknopf" data-flakte="${esc(p.id)}"><b>${esc(p.name || "–")}</b></button>` : `<b>${esc(p.name || "–")}</b>`}<div class="unter">${p.ohne_app ? "ohne App, das Büro trägt alles ein" : esc(p.email || "")}</div>${mitZahlen ? flFristPills(p) : ""}</td>
       <td>${p.rolle === "super_admin" ? "–" : esc(ROLLEN_ANZEIGE[p.rolle] || (p.rolle === "fahrlehrer" ? "Fahrlehrer" : p.rolle))}${mitZahlen ? `<div class="unter">${(p.fahrlehrerlaubnis || []).length ? "Fahrlehrerlaubnis " + p.fahrlehrerlaubnis.map((k) => `<span class="marke-pill">${esc(k)}</span>`).join(" ") : (p.klassen || []).length ? (p.klassen || []).map((k) => `<span class="marke-pill">${esc(k)}</span>`).join(" ") : "Klassen nicht eingetragen"}</div>` : ""}</td>
       ${mitZahlen ? `<td class="zahlspalte">${schuelerZahl[p.id] || 0}</td><td class="zahlspalte">${zahlDE(ue[p.id] || 0)}</td>` : ""}
       <td>${p.aktiv === false ? '<span class="marke-pill rot">gesperrt</span>' : p.ohne_app ? '<span class="marke-pill">ohne App</span>' : '<span class="marke-pill gruen">aktiv</span>'}</td>
@@ -5029,7 +5029,7 @@ function fzLehrerSpalte(f) { return fzLehrerListe(f).map((l) => fzBuchbar(l) ? e
 function fzLink(f) { const t = fzTypKurz(f); return t ? `${FZ_BUCHUNG_URL}?typ=${t}&auto=${encodeURIComponent(f.id)}` : null; }
 // Kurzform für die Tabelle (eine Zeile); die ganze Adresse steht im title und beim Kopieren
 function fzLinkKurz(f) { const l = fzLink(f) || ""; const k = l.replace(/^https?:\/\/[^/]+\/[^/]+\//, ""); return k.length > 34 ? k.slice(0, 33) + "…" : k; }
-// „Q2 Schalter · Patrick, Rami“: damit man sieht, welcher Link zu wem gehört
+// „Q2 Schalter · Patrick, Rami“: damit man sieht, welcher Link zu wem gehört. Bleibt mit „ · “ (Ohne KI-Look): der Text wird kopiert und weitergegeben, und das Komma trennt schon die Vornamen
 function fzBeschriftung(f) { const v = fzVornamen(f); return (f.name || f.bezeichnung || "") + (v ? " · " + v : ""); }
 async function fzLinkKopieren(f) {
   const link = fzLink(f); if (!link) return;
@@ -5365,7 +5365,7 @@ function geistMachen(dlg) {
     const r = dlg.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
     const host = document.createElement("div");
     host.setAttribute("aria-hidden", "true"); host.inert = true;
-    host.style.cssText = "position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:17px/1.5 'Barlow',system-ui,sans-serif;color:var(--txt);";
+    host.style.cssText = "position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:16px/1.5 'Manrope',system-ui,sans-serif;color:var(--txt);";
     const root = host.attachShadow({ mode: "closed" });
     root.adoptedStyleSheets = [css];
     const kopie = dlg.cloneNode(true);
@@ -5577,7 +5577,7 @@ async function ladeDaten() {
     S.ladeFehlerGemeldet = false; // W23: nach einem Fehler wieder melden
     setStatus("ok", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }));
     const gekappt = gekapptHinweis({ notizen, aufgaben, zahlungsMails, konfGesehen: konfGes, erinnerungsMails }); // W33: sichtbar statt still abgeschnitten
-    if (gekappt) setStatus("warn", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · nicht alles geladen"), $("status").classList.add("gekappt"); // W36 (E3): sichtbar, nicht nur im Tooltip
+    if (gekappt) setStatus("warn", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + ", nicht alles geladen"), $("status").classList.add("gekappt"); // W36 (E3): sichtbar, nicht nur im Tooltip
     $("status").title = "Daten von " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Wird alle 2 Minuten neu geladen." + (gekappt ? " " + gekappt : "");
     if (typeof fpLaden === "function") await fpLaden(); // W44: Fristen, Verlauf, Mängel der Autos (Zusatz, Fehler bleiben still)
     await lcAbgleichLaden(); // W47: Stand des Termin-Abgleichs mit dem Buchungskalender (Zusatz, Fehler bleiben still)
@@ -5592,7 +5592,7 @@ async function ladeDaten() {
     console.error(e);
     // W23 (R561): nicht still alte Daten zeigen – sagen, von wann sie sind. Der Hinweis kommt einmal je Störung, nicht alle 2 Minuten.
     const hm = S.geladenAm ? S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : null;
-    setStatus("fehler", hm ? "Nicht aktuell · Stand " + hm : "keine Verbindung");
+    setStatus("fehler", hm ? "Nicht aktuell, Stand " + hm : "keine Verbindung");
     $("status").title = hm ? "Neu laden hat nicht geklappt (keine Verbindung?). Angezeigt wird der Stand von " + hm + " Uhr. Es wird alle 2 Minuten erneut versucht." : "Daten konnten nicht geladen werden (keine Verbindung?).";
     if (!S.ladeFehlerGemeldet) {
       S.ladeFehlerGemeldet = true;
@@ -5728,7 +5728,7 @@ function pinText() {
   }[PIN.modus];
   $("pinTitel").textContent = t[0];
   $("pinHinweis").textContent = t[1];
-  $("pinZurueck").textContent = PIN.modus.startsWith("aendern") ? (PIN.abbrechbar ? "Abbrechen" : "") : "← Name";
+  $("pinZurueck").textContent = PIN.modus.startsWith("aendern") ? (PIN.abbrechbar ? "Abbrechen" : "") : "Zurück";
   $("pinZurueck").disabled = !$("pinZurueck").textContent;
 }
 function zeigePin(modus, fehlerText, gesperrt) {
@@ -6040,7 +6040,7 @@ async function starte(user) {
       return;
     }
   }
-  if (window.BUERO_VORFUEHRUNG) { $("vorfuehrung").hidden = false; document.title = "Vorführung · Kompass Büro"; }
+  if (window.BUERO_VORFUEHRUNG) { $("vorfuehrung").hidden = false; document.title = "Vorführung – Kompass Büro"; }
   $("nutzerName").textContent = profil.name || user.email; $("nutzerName").title = $("nutzerName").textContent;
   $("nutzerRolle").textContent = ROLLEN_ANZEIGE[profil.rolle] || "";
   zeigeWerAnzeige();

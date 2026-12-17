@@ -157,7 +157,7 @@ async function belegDialog(sid) {
 async function belegStornieren(id) {
   const b = (S.belege || []).find((x) => x.id === id);
   if (!b || b.storno_von || belegStorniert(b)) return;
-  const body = `<p>Beleg <b>Nr. ${esc(String(b.nummer))}</b> · ${esc(b.schueler_name)} · ${esc(belegEuro(b.betrag))} · ${esc(datumDE(b.datum))}</p>
+  const body = `<p>Beleg <b>Nr. ${esc(String(b.nummer))}</b>, ${esc(b.schueler_name)}, ${esc(belegEuro(b.betrag))}, ${esc(datumDE(b.datum))}</p>
     <div class="formular"><label class="voll">Grund (erscheint auf dem Gegenbeleg)<input type="text" name="grund" maxlength="150" required placeholder="z. B. falscher Betrag"></label></div>
     <p class="leise klein">Der Beleg bleibt bestehen. Es entsteht ein Gegenbeleg mit der nächsten Nummer und ${esc(belegEuro(-Number(b.betrag)))}.</p>`;
   oeffneDialog("Beleg stornieren", body, async (form) => {

@@ -52,9 +52,9 @@
 .esf-aktion .knopf.klein{min-height:44px;min-width:44px;}
 .esf-tabelle .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
 .esf-fehler{grid-column:1/-1;color:var(--rot);font-size:13px;margin:-4px 0 0;}
-.esf-warn{grid-column:1/-1;font-size:13px;line-height:1.35;margin:-4px 0 0;padding:6px 10px;border-left:4px solid var(--gelb);background:var(--gelb-soft);color:var(--txt);border-radius:0 var(--r-klein) var(--r-klein) 0;}
+.esf-warn{grid-column:1/-1;font-size:13px;line-height:1.35;margin:-4px 0 0;padding:6px 10px;border:1px solid var(--gelb);background:var(--gelb-soft);color:var(--txt);border-radius:var(--r-klein);}
 .esf-warn[hidden],.esf-fehler[hidden]{display:none;}
-.esf-geaendert .es-name::after{content:" · geändert";font-weight:400;color:var(--muted);font-size:13px;}
+.esf-geaendert .es-name::after{content:" (geändert)";font-weight:400;color:var(--muted);font-size:13px;}
 .esf-fuss-text{font-size:13px;color:var(--muted);}
 [data-esf] .es-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-top:16px;}
 .esf-aktion .knopf:disabled{visibility:hidden;}
@@ -177,7 +177,7 @@
       const el = this._el, { fehler, geaendert, werte } = this.lesen();
       for (const art of ARTEN) {
         const p = el.querySelector(`[data-esf-fehler="${art}"]`);
-        if (p) { p.hidden = !fehler[art]; p.textContent = fehler[art] ? fehler[art].join(" · ") : ""; }
+        if (p) { p.hidden = !fehler[art]; p.textContent = fehler[art] ? fehler[art].join(", ") : ""; }
         const b = el.querySelector(`[data-esf-standard="${art}"]`);
         if (b) b.disabled = istStandard(art, werte[art]);
       }

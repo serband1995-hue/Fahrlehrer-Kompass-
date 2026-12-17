@@ -164,7 +164,7 @@ try {
     await dlg.locator("[data-zmsenden]").click();
     const s3name = await page.evaluate(() => S.schueler.find((x) => x.id === "s3").name);
     await page.locator(".toast-undo").waitFor({ timeout: 2000 });
-    pruefe("Z3k nach „Senden“: Hinweis „Test-Mail wird gesendet · 120,00 € · Name“ mit „Rückgängig“", (await page.locator(".toast-undo .toast-text").innerText()).replace(/\s+/g, " ") === `Test-Mail wird gesendet · 120,00 € · ${s3name}`, await page.locator(".toast-undo .toast-text").innerText());
+    pruefe("Z3k nach „Senden“: Hinweis „Test-Mail wird gesendet, 120,00 €, Name“ mit „Rückgängig“", (await page.locator(".toast-undo .toast-text").innerText()).replace(/\s+/g, " ") === `Test-Mail wird gesendet, 120,00 €, ${s3name}`, await page.locator(".toast-undo .toast-text").innerText());
     pruefe("Z3k2 Rückgängig-Knopf mindestens 44 px, „Senden“ während des Wartens gesperrt mit Grund", (await page.locator(".toast-undo [data-undo]").evaluate((e) => e.getBoundingClientRect().height)) >= 44 && await dlg.locator("[data-zmsenden]").isDisabled() && /Gerade wird gesendet/.test(await dlg.locator("[data-zmgrund]").first().innerText()));
     pruefe("Z3l während des Wartens noch kein Aufruf", (await anrufe(page)).length === 0);
     await page.locator(".toast-undo [data-undo]").click(); await page.waitForTimeout(800);
@@ -180,7 +180,7 @@ try {
     pruefe("Z3p nach der Wartezeit genau ein Aufruf mit Schüler, Art, Betrag in Cent, Wofür", a.length === 1 && a[0].body.schueler_id === "s3" && a[0].body.art === "pruefung" && a[0].body.betrag_cent === 12000 && a[0].body.wofuer === "Praktische Prüfung Klasse B" && a[0].body.erwarteter_modus === "test", JSON.stringify(a));
     pruefe("Z3q der Browser schickt keinen Empfänger", a.length === 1 && !("an" in a[0].body) && !("email" in a[0].body) && !("empfaenger" in a[0].body));
     const haken = await dlg.locator("[data-zmhaken=pruefung]").innerText();
-    pruefe("Z3r Haken: „✓ gesendet am TT.MM.JJJJ HH:MM · 120,00 € · Wofür“ mit eigener Pill „Test“", /^✓ gesendet am \d\d\.\d\d\.\d{4} \d\d:\d\d · 120,00\s*€ · Praktische Prüfung Klasse B\s*Test$/.test(haken) && (await dlg.locator("[data-zmhaken] .zm-pill-test").innerText()) === "Test", haken);
+    pruefe("Z3r Haken: „✓ gesendet am TT.MM.JJJJ HH:MM, 120,00 €, Wofür“ mit eigener Pill „Test“", /^✓ gesendet am \d\d\.\d\d\.\d{4} \d\d:\d\d, 120,00\s*€, Praktische Prüfung Klasse B\s*Test$/.test(haken) && (await dlg.locator("[data-zmhaken] .zm-pill-test").innerText()) === "Test", haken);
     pruefe("Z3s Knopf heißt jetzt „Erinnerung schicken“", (await dlg.locator('[data-zmoeffne=pruefung]').innerText()) === "Erinnerung schicken");
     pruefe("Z3t Spur lokal und in der Tabelle, Erfolgs-Toast", (await page.evaluate(() => S.zahlungsMails.length)) === 1 && (await page.evaluate(() => window.__FAKE.tabellen.zahlungs_mails.length)) === 1 && await page.evaluate(() => [...document.querySelectorAll(".toast")].some((t) => /Gesendet an .+ ✓ \(Test: an die Test-Adresse\)/.test(t.textContent))));
     // Haken bleibt nach Neuladen der Daten (Spur kommt aus der Tabelle)
@@ -229,7 +229,7 @@ try {
       const erwartet = await page.evaluate((i) => (reaktBetrag(S.schueler.find((s) => s.id === i))).toFixed(2).replace(".", ","), reakt);
       pruefe("Z4e Betrag = Reaktivierungsbetrag (alter Betrag 240,00), Wofür „Reaktivierung“", (await dlg.locator("[data-zmbetrag]").inputValue()) === erwartet && erwartet === "240,00" && (await dlg.locator("[data-zmwofuer]").inputValue()) === "Reaktivierung", erwartet);
       await dlg.locator("[data-zmsenden]").click(); await page.waitForTimeout(1300);
-      pruefe("Z4f gesendet: Haken bei Reaktivierung, Betrag 240,00 €", /gesendet am .* 240,00\s*€ · Reaktivierung\s*Test/.test(await dlg.locator("[data-zmhaken=reaktivierung]").innerText()));
+      pruefe("Z4f gesendet: Haken bei Reaktivierung, Betrag 240,00 €", /gesendet am .* 240,00\s*€, Reaktivierung\s*Test/.test(await dlg.locator("[data-zmhaken=reaktivierung]").innerText()));
       await schliesseAlle(page);
     }
     // Zahlung ausstehend (K8): s12
@@ -271,7 +271,7 @@ try {
     await dlg.locator("[data-zmbetrag]").fill("120");
     await dlg.locator("[data-zmsenden]").click(); await e.page.waitForTimeout(1300);
     const haken = await dlg.locator("[data-zmhaken=pruefung]").innerText();
-    pruefe("Z5e Echt mit E-Mail: Haken ohne „Test“", /^✓ gesendet am .* 120,00\s*€ · Praktische Prüfung Klasse B$/.test(haken), haken);
+    pruefe("Z5e Echt mit E-Mail: Haken ohne „Test“", /^✓ gesendet am .* 120,00\s*€, Praktische Prüfung Klasse B$/.test(haken), haken);
     await e.ctx.close();
   }
 
@@ -400,7 +400,7 @@ try {
     await a.page.evaluate(async () => { const z = window.__FAKE.tabellen.fahrschule_zahlungsdaten[0]; z.modus = "echt"; z.geaendert_am = new Date().toISOString(); await ladeDaten(); });
     pruefe("Z10a offene Akte nach dem Laden: Echt-Zeile, Knopf „Mail an Schüler senden“, Betrag „55“ bleibt, Formular offen", await dlg.locator("[data-zmecht]").count() === 1 && (await dlg.locator("[data-zmsenden]").innerText()) === "Mail an Schüler senden" && (await dlg.locator("[data-zmbetrag]").inputValue()) === "55" && await dlg.locator("[data-zmform]").isVisible() && (await dlg.locator("#zmBlock").getAttribute("data-zmmodus")) === "echt");
     await dlg.locator("[data-zmsenden]").click(); await a.page.locator(".toast-undo").waitFor({ timeout: 2000 });
-    pruefe("Z10b Hinweis im Echt-Modus: „Wird an den Schüler gesendet · 55,00 € · Name“", /^Wird an den Schüler gesendet · 55,00\s*€ · .+$/.test((await a.page.locator(".toast-undo .toast-text").innerText()).trim()));
+    pruefe("Z10b Hinweis im Echt-Modus: „Wird an den Schüler gesendet, 55,00 €, Name“", /^Wird an den Schüler gesendet, 55,00\s*€, .+$/.test((await a.page.locator(".toast-undo .toast-text").innerText()).trim()));
     await a.page.waitForTimeout(1300);
     pruefe("Z10c gesendet mit erwarteter Modus „echt“", (await anrufe(a.page)).length === 1 && (await anrufe(a.page))[0].body.erwarteter_modus === "echt");
     await a.ctx.close();

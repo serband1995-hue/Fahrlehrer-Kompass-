@@ -48,8 +48,8 @@
 }
 *{box-sizing:border-box;}
 html,body{margin:0;}
-body{background:var(--bg);color:var(--txt);font:17px/1.5 'Barlow',system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
-h1,h2,h3{font-family:'Source Serif 4',Georgia,serif;font-weight:700;line-height:1.2;margin:0;}
+body{background:var(--bg);color:var(--txt);font:16px/1.5 'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;}
+h1,h2,h3{font-family:'Manrope',system-ui,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin:0;}
 [hidden]{display:none !important;}
 button,input,select,textarea{font:inherit;color:inherit;}
 a{color:var(--akzent-dark);}
@@ -86,8 +86,8 @@ a{color:var(--akzent-dark);}
 .seite{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px;padding:22px 16px;background:var(--surface);border-right:1px solid var(--line-soft);overflow-y:auto;}
 .marke{display:flex;align-items:center;gap:12px;padding:0 6px 6px;}
 .marke img{width:44px;height:44px;border-radius:22%;object-fit:cover;flex:0 0 auto;}
-.marke-name{font-family:'Source Serif 4',Georgia,serif;font-weight:700;font-size:20px;}
-.marke-schule{color:var(--muted);font-size:15px;}
+.marke-name{font-family:'Manrope',system-ui,sans-serif;font-weight:800;letter-spacing:-.01em;font-size:19px;}
+.marke-schule{color:var(--muted);font-size:14px;}
 .schulwahl{display:grid;gap:4px;font-size:14px;color:var(--muted);padding:0 6px;}
 .schulwahl select{min-height:40px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);padding:0 8px;}
 nav{display:flex;flex-direction:column;gap:12px;}
@@ -158,7 +158,7 @@ nav{display:flex;flex-direction:column;gap:12px;}
 .raster{display:grid;gap:18px;}
 .kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px;margin-bottom:26px;}
 .kachel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px 26px;box-shadow:var(--schatten);}
-.kachel .wert{font-family:'Source Serif 4',Georgia,serif;font-size:40px;font-weight:600;line-height:1.1;}
+.kachel .wert{font-family:'Manrope',system-ui,sans-serif;font-size:36px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums;}
 .kachel .name{color:var(--muted);font-weight:600;margin-top:4px;}
 .kachel.rot .wert{color:var(--rot);} .kachel.gruen .wert{color:var(--txt);} .kachel.gold .wert{color:var(--txt);}
 .karte{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:26px 28px;box-shadow:var(--schatten);margin-bottom:22px;}
@@ -169,7 +169,7 @@ nav{display:flex;flex-direction:column;gap:12px;}
 
 /* Tabellen */
 .tabelle{width:100%;border-collapse:collapse;}
-.tabelle th{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);text-align:left;font-weight:700;padding:10px 12px;border-bottom:2px solid var(--line-soft);white-space:nowrap;}
+.tabelle th{font-size:14px;color:var(--muted);text-align:left;font-weight:700;padding:10px 12px;border-bottom:2px solid var(--line-soft);white-space:nowrap;}
 .tabelle td{padding:12px;border-bottom:1px solid var(--line-soft);vertical-align:middle;overflow-wrap:break-word;}
 .tabelle tr:last-child td{border-bottom:none;}
 .tabelle tbody tr:hover{background:var(--bg);}
@@ -305,7 +305,7 @@ body.kiosk .tag-titel{font-size:30px;}
 
 /* Fahrcheck-Abgabe */
 .soll-ist{display:grid;grid-template-columns:auto auto 1fr;gap:24px;align-items:end;margin:8px 0 18px;padding:16px 18px;background:var(--bg);border-radius:14px;}
-.gross-zahl{font-family:'Source Serif 4',Georgia,serif;font-size:44px;font-weight:700;line-height:1.15;} /* W23: Schrift ragt bei 1 über die Zeile (Test „Text überlappt“) */
+.gross-zahl{font-family:'Manrope',system-ui,sans-serif;font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.3;} /* W23: Schrift ragt bei 1 über die Zeile (Test „Text überlappt“) */
 .gross-eingabe{width:150px;min-height:58px;font-size:32px;font-weight:700;text-align:center;border:2px solid var(--feld);border-radius:12px;background:var(--surface);}
 .fc-ergebnis{font-weight:700;font-size:18px;}
 .fc-ergebnis.gut{color:var(--gruen);} .fc-ergebnis.schlecht{color:var(--rot);}
@@ -322,9 +322,9 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 .d-balken{fill:var(--diagramm);}
 .d-punkt:hover .d-balken,.d-punkt:focus .d-balken{fill:var(--akzent-dark);}
 .d-punkt:focus{outline:none;}
-.d-achse{font-size:13px;fill:var(--muted);text-anchor:middle;font-family:'Barlow',sans-serif;}
-.d-skala{font-size:12px;fill:var(--faint);font-family:'Barlow',sans-serif;}
-.d-wert{font-size:14px;fill:var(--txt);text-anchor:middle;font-weight:700;font-family:'Barlow',sans-serif;}
+.d-achse{font-size:13px;fill:var(--muted);text-anchor:middle;font-family:'Manrope',sans-serif;}
+.d-skala{font-size:12px;fill:var(--faint);font-family:'Manrope',sans-serif;}
+.d-wert{font-size:14px;fill:var(--txt);text-anchor:middle;font-weight:700;font-family:'Manrope',sans-serif;}
 .hbalken{display:grid;gap:10px;}
 .hb-zeile{display:grid;grid-template-columns:minmax(120px,30%) 1fr 70px;align-items:center;gap:12px;}
 .hb-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;}
@@ -353,7 +353,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 .akademie-zeile label{flex:1 1 200px;min-width:0;}
 .akademie-zeile .knopf{flex:0 0 auto;}
 .akademie-meldung{margin:10px 0 0;padding:10px 12px;border-radius:var(--r-klein);background:var(--surface-2);border:1px solid var(--line);}
-.akademie-meldung.fehler{background:var(--rot-soft,#fdecea);border-color:var(--rot,#c0392b);border-left-width:5px;color:var(--txt);} /* Text in Tinte: Rot auf Rosa nur 3,95:1 */
+.akademie-meldung.fehler{background:var(--rot-soft,#fdecea);border-color:var(--rot,#c0392b);color:var(--txt);} /* Text in Tinte: Rot auf Rosa nur 3,95:1 */
 @media (max-width:520px){.akademie-zeile .knopf{width:100%;}}
 .formular input,.formular select{min-height:46px;padding:0 12px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);font-weight:400;}
 .formular fieldset{border:1px solid var(--line-soft);border-radius:12px;padding:10px 16px 14px;display:flex;gap:22px;flex-wrap:wrap;}
@@ -387,7 +387,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 @media (max-width:1200px){
   :root{--seite:236px;} .inhalt{padding:24px 26px 50px;}
   .tabelle td,.tabelle th{padding:10px 6px;}
-  .tabelle th{white-space:normal;letter-spacing:.02em;} /* Kopfzeilen dürfen umbrechen: passt auch mit breiter Ersatzschrift (ohne Barlow) */
+  .tabelle th{white-space:normal;} /* Kopfzeilen dürfen umbrechen */
   .aktionen-box{flex-direction:column;align-items:stretch;min-width:0;}
   .stand{min-width:96px;gap:6px;}
   .tabelle .marke-pill{white-space:normal;}
@@ -402,8 +402,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
   .tabelle{display:block;overflow-x:auto;}
 }
 /* Werkstatt 11: ruhige Bewegung (nur transform/opacity, 150-200 ms). Keine Bewegung, wenn der Browser es so wünscht. */
-.ansicht.seite-ein{animation:seite-ein .18s cubic-bezier(.2,.8,.2,1);}
-@keyframes seite-ein{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+/* Ohne KI-Look (17.12.2026): Seiten und Einstellungs-Kästen erscheinen sofort, ohne Einblenden */
 .dialog{opacity:0;transform:translateY(6px);transition:opacity .18s cubic-bezier(.2,.8,.2,1),transform .18s cubic-bezier(.2,.8,.2,1),overlay .18s allow-discrete,display .18s allow-discrete;}
 .dialog[open]{opacity:1;transform:none;}
 @starting-style{.dialog[open]{opacity:0;transform:translateY(6px);}}
@@ -424,7 +423,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 /* Wer bedient gerade */
 .wer{position:fixed;inset:0;z-index:60;background:rgba(20,22,30,.45);display:grid;place-items:center;padding:24px;overflow-y:auto;}
 .wer[hidden]{display:none;}
-.wer.ohne-sitzung{background:rgba(20,22,30,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
+.wer.ohne-sitzung{background:rgba(20,22,30,.94);}
 .wer-karte{width:min(520px,100%);background:var(--surface);border:1px solid var(--line-soft);border-radius:22px;padding:30px;box-shadow:0 20px 60px rgba(0,0,0,.3);display:grid;gap:14px;}
 .wer-karte h2{margin:0;}
 .wer-liste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
@@ -433,7 +432,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 .wer-liste .knopf{overflow-wrap:anywhere;flex-direction:column;gap:2px;line-height:1.2;padding:8px 12px;}
 .wer-liste .knopf small{font-size:13px;font-weight:500;color:var(--muted);}
 .wer-liste .knopf.gesperrt small{color:var(--rot);}
-.wer-ausweg{border:1px solid var(--line-soft);border-left:4px solid var(--gelb);border-radius:12px;padding:12px 14px;display:grid;gap:8px;justify-items:start;}
+.wer-ausweg{border:1px solid var(--gelb);border-radius:12px;padding:12px 14px;display:grid;gap:8px;justify-items:start;}
 .wer-ausweg p{margin:0;}
 .wer-ausweg .knopf{min-height:44px;}
 .wer-pin{display:grid;gap:12px;justify-items:center;text-align:center;}
@@ -506,7 +505,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 .k-sprung{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;}
 .monat{margin-top:8px;}
 .m-kopf,.m-raster{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;}
-.m-kopf span{font-size:14px;font-weight:700;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;padding:4px 6px;}
+.m-kopf span{font-size:14px;font-weight:700;color:var(--muted);padding:4px 6px;}
 .m-tag{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:92px;padding:8px 10px;border:1px solid var(--line-soft);border-radius:12px;background:var(--surface);cursor:pointer;text-align:left;font:inherit;color:var(--txt);overflow:hidden;}
 .m-tag:hover{border-color:var(--akzent);}
 .m-tag.fremd{opacity:.45;}
@@ -627,9 +626,10 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 @media (max-height:700px){.pin-feld button{height:50px;}.wer-karte{padding:20px;gap:10px;}.pin-fehler{min-height:52px;}}
 
 /* Aufgaben (Büro untereinander): rot = überfällig/dringend, orange = heute, grau = später */
-.aufgabe-zeile{border-left:6px solid var(--line);}
-.aufgabe-zeile.rot{border-color:var(--rot-soft);border-left-color:var(--rot);background:var(--rot-soft);}
-.aufgabe-zeile.heute{border-color:var(--orange-soft);border-left-color:var(--orange);background:var(--orange-soft);}
+/* Ohne KI-Look (17.12.2026): Farbpunkt vor „fällig“ statt dickem Farbrand links; die Fläche bleibt leicht getönt */
+.aufgabe-zeile.rot{border-color:var(--rot-soft);background:var(--rot-soft);--punkt:var(--rot);}
+.aufgabe-zeile.heute{border-color:var(--orange-soft);background:var(--orange-soft);--punkt:var(--orange);}
+.aufgabe-zeile:is(.rot,.heute) .faellig::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--punkt);}
 .aufgabe-zeile.rot .faellig{color:var(--rot);} .aufgabe-zeile.heute .faellig{color:var(--orange);}
 .aufgabe-zeile .gelesen{color:var(--pill-gruen);font-weight:600;}
 .marke-pill.orange{background:var(--orange-soft);color:var(--orange);}
@@ -638,7 +638,9 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 .von-mir{margin-top:12px;} .von-mir summary{cursor:pointer;font-weight:600;color:var(--muted);}
 .legende{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;}
 .punkt-rot,.punkt-orange{display:inline-block;width:10px;height:10px;border-radius:50%;}
-.punkt-rot{background:var(--rot);} .punkt-orange{background:var(--orange);margin-left:8px;}
+.punkt-rot{background:var(--rot);} .punkt-orange{background:var(--orange);}
+.punkt-grau{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--faint);}
+.legende:has(.leg-teil){column-gap:16px;} .leg-teil{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;} /* Ohne KI-Look: je Farbe ein Teil, Punkt und Text bleiben zusammen */
 a.kachel{display:block;color:inherit;text-decoration:none;transition:border-color .15s;}
 a.kachel:hover,a.kachel:focus-visible{border-color:var(--akzent);}
 .ag-zeile{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;}
@@ -715,7 +717,7 @@ body.kiosk .rollen-streifen{display:none;}
 
 /* Hinweis: der Fahrlehrer hat den Schüler bei sich ausgeblendet (im Büro unverändert) */
 .hinweis-ausgeblendet{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--surface-2,rgba(0,0,0,.05));border:1px solid var(--line-soft);font-size:15px;color:var(--txt);}
-.hinweis-ausgeblendet-klein{font-style:italic;}
+.hinweis-ausgeblendet-klein{color:var(--muted);}
 
 /* K2 Handy (bis 900 px), erster Schritt: Menü als Block zum Aufklappen, Inhalt oben, nichts breiter als der Bildschirm.
    Ab 901 px gilt nichts davon, der PC sieht aus wie vorher. */
@@ -1072,12 +1074,10 @@ body.kiosk .rollen-streifen{display:none;}
 .es-link .es-hinweis{display:block;}
 /* Zahlungsdaten (buero-zahlungsmail.js) im Rahmen der Einstellungen: eine Ebene weniger, Zwischenüberschriften wie bei Fahrschule/Planung */
 .es-inhalt .formular fieldset.zm-modus-wahl{border:0;padding:0;gap:10px;}
-.es-inhalt .formular .zm-modus-wahl legend{padding:0;margin:0 0 6px;font-family:'Source Serif 4',Georgia,serif;font-size:24px;font-weight:700;}
+.es-inhalt .formular .zm-modus-wahl legend{padding:0;margin:0 0 6px;font-family:'Manrope',system-ui,sans-serif;font-size:24px;font-weight:700;}
 .es-inhalt .zm-aktuell{padding:6px 12px;font-size:15px;font-weight:700;line-height:1.35;}
 .es-inhalt .formular .es-abschnitt{margin-top:14px;}
 .es-inhalt .formular label{font-weight:600;}
-.es-box.es-ein{animation:es-ein .16s cubic-bezier(.2,.8,.2,1);}
-@keyframes es-ein{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
 h3.es-abschnitt,.es-abschnitt{font-size:24px;margin:0 0 6px;padding:0;}
 .es-box > .es-abschnitt:not(:first-child),.es-box form > .es-abschnitt:not(:first-child){margin-top:26px;}
 .es-zeile{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 0;border-bottom:1px solid var(--line-soft);}
@@ -1092,7 +1092,7 @@ h3.es-abschnitt,.es-abschnitt{font-size:24px;margin:0 0 6px;padding:0;}
 .es-wert.es-text{border-color:transparent;background:transparent;justify-content:flex-end;text-align:right;font-weight:500;color:var(--muted);padding:0;overflow-wrap:anywhere;}
 .es-einheit{flex:0 0 auto;color:var(--muted);font-weight:500;}
 .es-knopf{flex:0 0 auto;min-height:44px;white-space:nowrap;}
-.es-neu{flex:0 0 auto;padding:2px 10px;border-radius:999px;background:var(--gold-soft);color:#7a5410;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+.es-neu{flex:0 0 auto;padding:2px 10px;border-radius:999px;background:var(--gold-soft);color:#7a5410;font-size:13px;font-weight:700;}
 .es-fuss{display:flex;justify-content:flex-end;align-items:center;gap:12px;padding-top:18px;}
 /* W11 S3: Zahl-Karten (Sonderfahrt, Papierkorb, Rückgängig) */
 .es-keform input[type=number]{-moz-appearance:textfield;appearance:textfield;}
@@ -1162,7 +1162,7 @@ h3.es-abschnitt,.es-abschnitt{font-size:24px;margin:0 0 6px;padding:0;}
 .kopf-glocke{position:relative;margin-left:auto;flex:0 0 auto;}
 /* Glocke neben dem Logo: Name und Fahrschule bleiben einzeilig (sonst wird die Leiste höher) */
 .marke{gap:8px;} .marke>div{min-width:0;} .marke-name{font-size:17px;} .marke-name,.marke-schule{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-@media screen and (min-width:901px) and (max-width:1279px){.marke{padding-left:0;padding-right:0;} .marke img{width:34px;height:34px;} .marke-name{font-size:15px;} .marke-schule{font-size:13px;}} /* Fable: mit echter Schrift gemessen */
+@media screen and (min-width:901px) and (max-width:1279px){.marke{padding-left:0;padding-right:0;} .marke img{width:34px;height:34px;} .marke-name{font-size:15px;} .marke-schule{font-size:12.5px;}} /* Fable: mit echter Schrift gemessen */
 .lu-gl-liste{grid-template-columns:minmax(0,1fr);} .lu-gl-text{overflow-wrap:anywhere;}
 /* Glocke immer nur als Symbol (der Kopf hat am PC sonst keinen Platz für eine Zeile), Zahl als Punkt oben rechts */
 .kopf-glocke .ik-text{display:none;} .kopf-glocke .ik-sym{display:block;}
@@ -1239,7 +1239,7 @@ h3.es-abschnitt,.es-abschnitt{font-size:24px;margin:0 0 6px;padding:0;}
 .punkte-edit .es-wert{flex:0 0 min(190px,40%);}
 
 /* W19 (Design): auffälliger Hinweis-Kasten für rechtliche Stolpersteine (Punkte, Belege); Tippflächen 44 px in Formularen */
-.hinweis-kasten{background:#fff4d6;border:1px solid #e0b84a;border-left:5px solid #c9971f;color:#4a3800;border-radius:var(--r-klein);padding:10px 14px;font-weight:600;line-height:1.45;}
+.hinweis-kasten{background:#fff4d6;border:1px solid #e0b84a;color:#4a3800;border-radius:var(--r-klein);padding:10px 14px;font-weight:600;line-height:1.45;}
 @media (prefers-color-scheme:dark){.hinweis-kasten{background:#3a3010;border-color:#8a6d1c;color:#ffe9a8;}}
 .punkte-dialog .wahl,.es-inhalt .formular .wahl{min-height:44px;}
 
@@ -1258,13 +1258,14 @@ h3.es-abschnitt,.es-abschnitt{font-size:24px;margin:0 0 6px;padding:0;}
 .pt-zeile.pt-frei td.zeitspalte{font-weight:500;}
 .pt-zeile.pt-belegt{cursor:grab;}
 .pt-zeile.pt-belegt td{border-left:0;}
-.pt-zeile.pt-st-gelb td:first-child{box-shadow:inset 5px 0 0 var(--gelb);}
-.pt-zeile.pt-st-gruen td{background:var(--gruen-soft);} .pt-zeile.pt-st-gruen td:first-child{box-shadow:inset 5px 0 0 var(--gruen);}
-.pt-zeile.pt-st-rot td{background:var(--rot-soft);} .pt-zeile.pt-st-rot td:first-child{box-shadow:inset 5px 0 0 var(--rot);}
+.pt-zeile.pt-st-gelb{--punkt:var(--gelb);}
+.pt-zeile.pt-st-gruen td{background:var(--gruen-soft);} .pt-zeile.pt-st-gruen{--punkt:var(--gruen);}
+.pt-zeile.pt-st-rot td{background:var(--rot-soft);} .pt-zeile.pt-st-rot{--punkt:var(--rot);}
 .pt-zeile.pt-folge td{background:var(--surface-2);font-size:14px;}
-tr.pt-st-gruen td:first-child{box-shadow:inset 5px 0 0 var(--gruen);}
-tr.pt-st-rot td:first-child{box-shadow:inset 5px 0 0 var(--rot);}
-tr.pt-st-gelb td:first-child{box-shadow:inset 5px 0 0 var(--gelb);}
+tr.pt-st-gruen{--punkt:var(--gruen);} tr.pt-st-rot{--punkt:var(--rot);} tr.pt-st-gelb{--punkt:var(--gelb);}
+/* Ohne KI-Look (17.12.2026): Stand der Prüfung als Farbpunkt vor der Zeit statt 5-px-Streifen links (gelb geplant, grün bestanden, rot nicht bestanden) */
+tr:is(.pt-st-gruen,.pt-st-rot,.pt-st-gelb) > td:first-child::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--punkt);}
+@media print{ tr:is(.pt-st-gruen,.pt-st-rot,.pt-st-gelb) > td:first-child::before{print-color-adjust:exact;-webkit-print-color-adjust:exact;} }
 .pt-zeile.zieht{opacity:.45;}
 .pt-zeile.pt-ziel td{background:var(--gelb-soft);outline:2px dashed var(--akzent-line);outline-offset:-2px;}
 .pt-griff{color:var(--faint);letter-spacing:-2px;cursor:grab;user-select:none;}
@@ -1284,7 +1285,8 @@ tr.pt-st-gelb td:first-child{box-shadow:inset 5px 0 0 var(--gelb);}
 .pt-gruppe{font-weight:700;color:var(--muted);margin:10px 0 2px;font-size:15px;}
 .pt-suche{width:100%;}
 .pt-farben{margin-top:2px;}
-@media (max-width:900px){
+/* Ohne KI-Look (17.12.2026): mit Manrope passt die Tafel erst ab 981 px als Tabelle; darunter Zeilen untereinander */
+@media (max-width:980px){
   .pt-tabelle thead{display:none;}
   .pt-tabelle,.pt-tabelle tbody,.pt-tabelle tr,.pt-tabelle td{display:block;width:auto !important;}
   .pt-tabelle tr.pt-zeile{border-bottom:1px solid var(--line-soft);padding:6px 0;}
@@ -1297,6 +1299,8 @@ tr.pt-st-gelb td:first-child{box-shadow:inset 5px 0 0 var(--gelb);}
 .pt-tabelle th{padding:8px 6px;}
 .pt-tabelle td:nth-child(2){min-width:150px;}
 .pt-tabelle select.pt-fl{width:100%;min-width:120px;max-width:200px;}
+/* Ohne KI-Look (17.12.2026): Manrope ist breiter als Barlow; bei 901–1150 px etwas kleiner, damit die Tafel in der Karte bleibt */
+@media (min-width:901px) and (max-width:1150px){ .pt-tabelle{font-size:15px;} .pt-tabelle td:nth-child(2){min-width:130px;} .pt-tabelle select.pt-fl{min-width:104px;} }
 details.pt-hinweis-karte>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;}
 details.pt-hinweis-karte>summary::-webkit-details-marker{display:none;}
 details.pt-hinweis-karte[open]>summary .knopf{display:none;}
@@ -1343,7 +1347,7 @@ td.fz-link{width:280px;min-width:240px;max-width:280px;overflow:hidden;}
 .zur-app[hidden]{display:none !important;}
 .zur-app svg{flex:0 0 auto;color:var(--akzent-dark,#2f6b47);}
 .zur-app .za-t{flex:1 1 auto;min-width:0;line-height:1.25;}
-.zur-app .za-pfeil{flex:0 0 auto;font-size:22px;line-height:1;color:var(--akzent-dark,#2f6b47);}
+
 .zur-app:hover{background:var(--surface-2);}
 .zur-app:focus-visible{outline:3px solid var(--fokus,var(--akzent,#2f6b47));outline-offset:2px;}
 .zur-app[aria-busy=true]{opacity:.7;cursor:progress;}
@@ -1355,6 +1359,7 @@ body.kiosk .zur-app{display:none !important;}
 }
 /* PC-Leiste: Text auf einer Zeile */
 @media screen and (min-width:901px){ .zur-app{font-size:15px;gap:8px;padding:8px 12px;} }
+@media screen and (min-width:901px) and (max-width:1150px){ .zur-app{font-size:13.5px;gap:6px;padding:8px 10px;} .zur-app svg{width:18px;height:18px;} } /* Ohne KI-Look: Manrope breiter, Knopf bleibt einzeilig */
 /* W37 (GitHub-Prüfung 1280×720): Mit dem Knopf „Zur …-Ansicht“ passen alle Punkte nur, wenn sie bei wenig Höhe etwas flacher sind */
 @media screen and (min-width:901px) and (max-height:760px) and (pointer:fine){ /* nur mit Maus; Tablet quer mit Finger behält die Höhe (Richter E1) */
   .seite:has(.zur-app:not([hidden])) .nav-punkt{min-height:36px;}

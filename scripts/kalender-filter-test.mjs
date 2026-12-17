@@ -117,7 +117,7 @@ for (const dunkel of [false, true]) for (const [name, b, h, grenze] of GROESSEN)
   pruefe(lage && Math.abs(lage.r - lage.vw) <= 1 && lage.l >= 0 && lage.fb <= lage.vh + 1 && lage.top >= -1, `K3 ${N}: Blatt rechts, ganz im Bild, „Fertig“ sichtbar ${JSON.stringify(lage)}`);
   if (lage) pruefe(b > 600 ? lage.w >= 360 && lage.w <= 400 : lage.w >= b - 40, `K3 ${N}: Breite ${Math.round(lage.w)} px (PC/Tablet 360–400, Handy fast voll)`);
   const blur = await page.evaluate(() => { const s = getComputedStyle(document.querySelector(".fl-blatt"), "::backdrop"); return (s.backdropFilter || s.webkitBackdropFilter || "") + " | " + s.backgroundColor; });
-  pruefe(/blur\(/.test(blur), `K3 ${N}: Hintergrund unscharf (${blur})`);
+  pruefe(!/blur\(/.test(blur) && /rgba\(/.test(blur), `K3 ${N}: Hintergrund abgedunkelt, ohne Unschärfe (Ohne KI-Look) (${blur})`);
   if (FOTOS && /PC$|360 hoch|Tablet quer/.test(name)) await page.screenshot({ path: join(FOTOS, `nachher-${name.replace(/\s+/g, "-").toLowerCase()}${dunkel ? "-dunkel" : ""}-offen.png`) });
   await fertig(page);
   pruefe(!(await blattOffen(page)), `K3 ${N}: „Fertig“ schließt`);

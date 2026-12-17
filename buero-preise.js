@@ -93,7 +93,7 @@ function renderPreise() {
         <td class="pr-name">${hinweis ? `<span class="marke-pill">nur Übersicht</span> ` : ""}${name ? `<b>${esc(name)}</b>` : ""}${letzte.klasse ? `<span class="pr-klasse">Klasse ${esc(letzte.klasse)}</span>` : ""}${!name && !letzte.klasse ? `<b>${esc(letzte.bezeichnung)}</b>` : ""}
           ${letzte.inhalt ? `<div class="leise klein">${esc(letzte.inhalt)}</div>` : ""}
           <details class="pr-verlauf"><summary class="klein">Verlauf (${z.length})</summary><ul>${verlauf}</ul></details></td>
-        <td class="pr-preis">${jetzt ? `<span class="pr-betrag">${esc(prEuro(jetzt.betrag_cent))}</span><div class="leise klein">${esc(prEinheit(jetzt.einheit))} · seit ${esc(datumDE(jetzt.gueltig_ab))}</div>` : `<span class="leise">noch nicht gültig</span>`}</td>
+        <td class="pr-preis">${jetzt ? `<span class="pr-betrag">${esc(prEuro(jetzt.betrag_cent))}</span><div class="leise klein">${esc(prEinheit(jetzt.einheit))}, seit ${esc(datumDE(jetzt.gueltig_ab))}</div>` : `<span class="leise">noch nicht gültig</span>`}</td>
         <td class="pr-plan">${naechste ? `<span class="pr-bald">ab ${esc(datumDE(naechste.gueltig_ab))}: <b>${esc(prEuro(naechste.betrag_cent))}</b></span>` : ""}</td>
         <td class="pr-tun">${darf ? `<button class="knopf klein" type="button" data-pr-aendern="${esc(k)}">Ändern</button>` : ""}</td>
       </tr>`;
@@ -124,7 +124,7 @@ function prFormular(vorlage, nurBetrag) {
   const min = prIstSuper() ? "" : ` min="${esc(heute)}"`;
   const betrag = v.betrag_cent == null ? "" : (v.betrag_cent / 100).toFixed(2);
   if (nurBetrag) {
-    return `<p>${esc(v.bezeichnung)}${v.klasse ? " · Klasse " + esc(v.klasse) : ""}: heute <b>${esc(v._heute == null ? "noch nicht gültig" : prEuro(v._heute))}</b></p>
+    return `<p>${esc(v.bezeichnung)}${v.klasse ? ", Klasse " + esc(v.klasse) : ""}: heute <b>${esc(v._heute == null ? "noch nicht gültig" : prEuro(v._heute))}</b></p>
       <div class="formular">
         <label>Neuer Preis in €<input type="number" name="betrag" min="0" max="100000" step="0.01" inputmode="decimal" value="${esc(betrag)}"></label>
         <label>Gültig ab<input type="date" name="ab" required value="${esc(heute)}"${min}></label>

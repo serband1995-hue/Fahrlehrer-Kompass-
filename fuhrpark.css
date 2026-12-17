@@ -13,13 +13,16 @@
 .fp-ampel.rot{color:var(--pill-rot);} .fp-ampel.gelb{color:var(--pill-gelb);}
 .fp-wort{font-weight:700;} .fp-wort.rot{color:var(--pill-rot);} .fp-wort.gelb{color:var(--pill-gelb);}
 .fp-unter{color:var(--muted);font-size:var(--s-klein);overflow-wrap:anywhere;min-width:0;}
-.fp-ausfall{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--a2);border-left-color:var(--rot);}
+.fp-ausfall{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--a2);--punkt:var(--rot);}
+.fp-ausfall .fp-k{margin-left:auto;} /* Farbpunkt ist ein eigenes Flex-Teil: Text bleibt links, Knopf rechts */
 .fp-kz{display:inline-block;padding:1px var(--a2);border:1px solid var(--line);border-radius:6px;font-size:var(--s-klein);font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .fp-zahl{margin:0;color:var(--muted);font-size:var(--s-text);}
 .fp-hinweis{margin:var(--a2) 0 0;color:var(--muted);font-size:var(--s-klein);}
 .fp-legende{margin:0 0 var(--a3);}
 .fp-leer{margin:0;padding:var(--a3) 0;color:var(--muted);font-size:var(--s-text);}
-.fp-meldung{margin:0 0 var(--a3);padding:var(--a3) var(--a4);border:1px solid var(--line);border-left:4px solid var(--gelb);border-radius:var(--r-feld);background:var(--surface);font-size:var(--s-text);}
+.fp-meldung{margin:0 0 var(--a3);padding:var(--a3) var(--a4);border:1px solid var(--line);border-radius:var(--r-feld);background:var(--surface);font-size:var(--s-text);}
+/* Ohne KI-Look (17.12.2026): Farbpunkt vor dem Text statt farbigem Rand links */
+.fp-meldung::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--punkt,var(--gelb));}
 
 /* ---------- Büro: Tabelle der Autos (Tabelle selbst aus buero.css) ---------- */
 .fp-tab tr.rot>td:first-child{box-shadow:inset 4px 0 0 var(--rot);} .fp-tab tr.gelb>td:first-child{box-shadow:inset 4px 0 0 var(--gelb);}
@@ -55,11 +58,12 @@
 .fp-textknopf:hover{background:var(--surface-2);}
 .fp-daten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a3) var(--a4);margin:0;}
 .fp-daten div{min-width:0;}
-.fp-daten dt{color:var(--faint);font-size:var(--s-klein);font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+.fp-daten dt{color:var(--muted);font-size:var(--s-klein);font-weight:700;}
 .fp-daten dd{margin:0;font-size:var(--s-text);overflow-wrap:anywhere;}
 .fp-eintraege{display:grid;gap:var(--a2);margin:0;padding:0;list-style:none;}
 .fp-eintrag{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--a1) var(--a3);align-items:start;padding:var(--a3);border:1px solid var(--line-soft);border-radius:var(--r-feld);background:var(--bg);}
-.fp-eintrag.rot{border-left:4px solid var(--rot);} .fp-eintrag.gelb{border-left:4px solid var(--gelb);} .fp-eintrag.gruen{border-left:4px solid var(--gruen);}
+.fp-eintrag.rot{--punkt:var(--rot);} .fp-eintrag.gelb{--punkt:var(--gelb);} .fp-eintrag.gruen{--punkt:var(--gruen);}
+.fp-eintrag:is(.rot,.gelb,.gruen) .fp-wann::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--punkt);}
 .fp-wann{font-size:var(--s-klein);font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:2px;}
 .fp-was{min-width:0;display:grid;gap:2px;}
 .fp-was b{font-size:var(--s-text);overflow-wrap:anywhere;white-space:pre-line;}
@@ -96,7 +100,7 @@
   font-family:var(--k-font-text,inherit);color:var(--txt);}
 body.light .fp-app{--schatten-auf:0 8px 28px rgba(30,30,45,.16);--rot-soft:rgba(192,80,63,.12);--gelb-soft:rgba(207,154,62,.16);--gruen-soft:rgba(76,175,114,.14);
   --pill-rot:#a03a2b;--pill-gelb:#7a5410;--pill-gruen:#24693f;--akzent-dark:#2f6b47;--rot:#c0503f;--gelb:#a07018;--gruen:#3f9a62;}
-.fp-app .fp-titel{font-family:var(--k-font-titel,Georgia,serif);font-size:30px;font-weight:700;margin:0 0 var(--a1);letter-spacing:-.01em;overflow-wrap:anywhere;}
+.fp-app .fp-titel{font-family:var(--k-font-titel,'Manrope',system-ui,sans-serif);font-size:30px;font-weight:800;margin:0 0 var(--a1);letter-spacing:-.02em;overflow-wrap:anywhere;}
 .fp-app h3{font-family:inherit;}
 .fp-karten{display:grid;gap:var(--a3);margin-top:var(--a4);}
 .fp-karte{border:1px solid var(--line-soft);border-radius:var(--r-karte);background:var(--surface);overflow:hidden;}

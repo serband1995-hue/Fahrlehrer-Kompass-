@@ -184,7 +184,7 @@
     if (z.gelb) teile.push(z.gelb + " bald fällig oder mit Mangel");
     if (z.gruen) teile.push(z.gruen + " in Ordnung");
     if (z.grau) teile.push(z.grau + " verkauft");
-    return { zahlen: z, text: teile.join(" · ") };
+    return { zahlen: z, text: teile.join(", ") };
   }
   // Zahl am Reiter: offene Fristen, die überfällig oder bald fällig sind (nur für die genannten Autos; ohne Liste: alle)
   function faelligZahl(fristen, heute, autoIds) {

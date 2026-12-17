@@ -77,7 +77,7 @@ function maOeffnen(herkunftId) {
       return `<label class="ma-zeile${gesperrt ? " aus" : ""}${pr ? " pr" : ""}"><input type="checkbox" data-entwurf data-maid="${esc(t.id)}"${z.sel.has(t.id) ? " checked" : ""}${gesperrt ? " disabled" : ""}>
         <span class="ma-zeit">${esc(t.von || "")}–${esc(t.bis || "")}</span>
         <span class="ma-was"><b>${esc(sch ? sch.name : (t.interessent_name || ARTEN[t.art] || t.art || "Termin"))}</b>
-        <span>${esc(ARTEN[t.art] || t.art || "")} · ${esc(lehrerName(t.fahrlehrer_id))}${maAutoName(t) ? " · " + esc(maAutoName(t)) : ""}${(t.payload || {}).onlineBookingId ? " · online gebucht" : ""}</span>
+        <span>${esc(ARTEN[t.art] || t.art || "")}, ${esc(lehrerName(t.fahrlehrer_id))}${maAutoName(t) ? ", " + esc(maAutoName(t)) : ""}${(t.payload || {}).onlineBookingId ? ", online gebucht" : ""}</span>
         ${gesperrt ? `<span class="ma-hinweis">Unterschrieben – bitte einzeln im Ausbildungsnachweis stornieren</span>` : ""}${pr ? `<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>` : ""}</span></label>`;
     };
     dlg.querySelector(".ma-liste").innerHTML = z.liste.length
@@ -188,7 +188,7 @@ async function maAusfuehren(wahl) {
 // W45: Teilfehler dauerhaft sichtbar: Fenster mit den NICHT abgesagten Terminen und dem Grund (der Rückgängig-Hinweis läuft weiter)
 function maNichtZeigen(liste, grund) {
   const zeile = (t) => { const sch = t.schueler_id && S.schueler.find((x) => x.id === t.schueler_id);
-    return `<li>${esc(maTagText(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")} · ${esc(sch ? sch.name : (t.interessent_name || ARTEN[t.art] || "Termin"))} · ${esc(lehrerName(t.fahrlehrer_id))}</li>`; };
+    return `<li>${esc(maTagText(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")}, ${esc(sch ? sch.name : (t.interessent_name || ARTEN[t.art] || "Termin"))}, ${esc(lehrerName(t.fahrlehrer_id))}</li>`; };
   const dlg = oeffneDialog(liste.length === 1 ? "1 Termin wurde nicht abgesagt" : liste.length + " Termine wurden nicht abgesagt",
     `<p>Grund: ${esc(grund || "keine Berechtigung oder schon weg")}</p><ul class="ma-folgen ma-nicht">${liste.map(zeile).join("")}</ul>
      <p class="leise klein">Diese Termine stehen weiter im Kalender. Bitte nochmal versuchen oder einzeln absagen.</p>`, () => {}, "Verstanden");

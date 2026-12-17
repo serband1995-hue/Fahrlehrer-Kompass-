@@ -106,7 +106,7 @@
     <!-- W37 (🗣 Serband 30.11.2026: „Das ist versteckt. Also das muss bitte sofort sichtbar sein“): Wer auch eine App-Ansicht hat
          (Super-Admin, Leitung), sieht hier immer den Weg dorthin, am Handy unter dem Menü, am PC oben in der Leiste.
          Ein Tipp merkt die Startseite dieses Geräts mit (startseite.js zurApp). Das Büro sieht ihn nie. -->
-    <button type="button" class="zur-app" id="zurApp" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span class="za-t" id="zurAppText">Zur Fahrlehrer-Ansicht</span><span class="za-pfeil" aria-hidden="true">›</span></button>
+    <button type="button" class="zur-app" id="zurApp" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span class="za-t" id="zurAppText">Zur Fahrlehrer-Ansicht</span></button>
     <!-- Wer gerade bedient (gemeinsames Büro-Konto): immer oben sichtbar -->
     <div class="wer-zeile" id="werZeile" hidden>
       <div class="wer-kopf">Bedient gerade: <b id="werAnzeige"></b></div>
@@ -136,7 +136,7 @@
         <button class="knopf klein kopf-wer" id="kopfWer" type="button" hidden title="Platz verlassen: Seite sperren. Beim Zurückkommen PIN eingeben."></button>
         <div class="kopf-aktionen" id="kopfAktionen" hidden></div>
       </div>
-      <span class="vorfuehrung" id="vorfuehrung" hidden>Vorführung · erfundene Daten · nichts wird gespeichert</span>
+      <span class="vorfuehrung" id="vorfuehrung" hidden>Vorführung, erfundene Daten, nichts wird gespeichert</span>
     </header>
     <div id="druckKopf" class="druckkopf" aria-hidden="true"></div>
     <section id="ansicht" class="ansicht" tabindex="-1"></section>
@@ -164,7 +164,7 @@
         <button type="button" data-ziffer="1">1</button><button type="button" data-ziffer="2">2</button><button type="button" data-ziffer="3">3</button>
         <button type="button" data-ziffer="4">4</button><button type="button" data-ziffer="5">5</button><button type="button" data-ziffer="6">6</button>
         <button type="button" data-ziffer="7">7</button><button type="button" data-ziffer="8">8</button><button type="button" data-ziffer="9">9</button>
-        <button type="button" class="pin-leise" id="pinZurueck">← Name</button><button type="button" data-ziffer="0">0</button><button type="button" class="pin-leise" id="pinLoeschen" aria-label="Letzte Ziffer löschen">⌫</button>
+        <button type="button" class="pin-leise" id="pinZurueck">Zurück</button><button type="button" data-ziffer="0">0</button><button type="button" class="pin-leise" id="pinLoeschen" aria-label="Letzte Ziffer löschen">⌫</button>
       </div>
     </div>
     <button class="knopf" type="button" id="werZu" hidden>Abbrechen</button>
