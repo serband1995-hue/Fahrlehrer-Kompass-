@@ -398,7 +398,7 @@ for (const g of GROESSEN) {
     if (r.h < 44 || r.w <= 0) f.push(`Größe ${r.w}×${r.h}`);
     if (!/Kalender aller Fahrlehrer, Prüfungstafel, Fristen/i.test(r.t)) f.push("Untertitel fehlt");
     if (/[–—]/.test(r.t)) f.push("Gedankenstrich");
-    if (!r.pfeil) f.push("Pfeil „›“ fehlt");
+    if (r.pfeil || /›/.test(r.t)) f.push("Pfeil „›“ noch da (Ohne KI-Look 17.12.2026: keine Pfeile an Knöpfen)");
     if (!r.svg) f.push("Strichsymbol fehlt");
     if (r.emoji) f.push("noch Emoji 🖥️");
     if (/rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)/.test(r.bg)) f.push("Hintergrund weiß/leer: " + r.bg);

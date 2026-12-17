@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.17.3", datum: "2026-12-17", kurz: "Leitungsseiten: Wörter statt Bildchen.",
+    punkte: ["In der Gesamtansicht der Leitung und bei der Verwaltung stehen Wörter statt bunter Bildchen.",
+             "Zahlen stehen sofort da, ohne Hochzählen.",
+             "Bei der Suche in der Schülerliste haben die Gruppen wieder Abstand."] },
   { version: "2026.12.17.2", datum: "2026-12-17", kurz: "Büro-Seite: Zahlen und Hinweise als Zeilen.",
     punkte: ["Die Zahlen oben auf Prüfungen, Fristen, Zahlungen und Statistik stehen in einem Block mit dünnen Linien statt in vielen Kästen.",
              "Auf „Heute“ stehen Fristen und Warnungen als Zeilen untereinander.",
