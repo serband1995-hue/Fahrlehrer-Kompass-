@@ -1407,13 +1407,14 @@ body.kiosk .zur-app{display:none !important;}
   .kachel .wert{font-size:30px;}
   a.kachel{transition:background .12s;}
   a.kachel:hover,a.kachel:focus-visible{background:var(--surface-2);}
+  a.kachel:focus-visible{outline-offset:-3px;} /* Block hat overflow:hidden: Fokus-Ring nach innen, sonst abgeschnitten */
   .kachel.rot{background:transparent;}
 }
 @media screen and (max-width:640px){
   .kacheln{display:grid;grid-template-columns:minmax(0,1fr) !important;}
-  .kacheln > .kachel{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:14px;min-height:56px;padding:10px 16px;}
-  .kacheln > .kachel .wert{font-size:20px;text-align:left;}
-  .kacheln > .kachel .name{margin:0;text-align:right;font-size:15px;}
+  .kacheln > .kachel{display:grid;grid-template-columns:5.4em minmax(0,1fr);align-items:center;column-gap:12px;min-height:56px;padding:10px 16px;}
+  .kacheln > .kachel .wert{font-size:20px;text-align:left;overflow-wrap:anywhere;}
+  .kacheln > .kachel .name{margin:0;text-align:left;font-size:15px;} /* feste Zahlenspalte, Beschriftung linksbündig dahinter */
   .kacheln > .kachel > :not(.wert):not(.name){grid-column:1 / -1;}
 }
 /* Heute, „Fristen und Warnungen“: Zeilen mit Trennlinie statt getönter Einzelkästen; die Zahl trägt die Farbe (rot dringend, gelb bald) */
@@ -1421,5 +1422,9 @@ body.kiosk .zur-app{display:none !important;}
   .aufgaben{gap:0;border-top:1px solid var(--line-soft);}
   .aufgabe,.aufgabe.rot,.aufgabe.gelb{padding:12px 6px;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;background:transparent;font-size:17px;}
   .aufgabe:hover,.aufgabe:focus-visible{background:var(--surface-2);}
-  .aufgabe b{font-size:19px;display:inline-block;min-width:1.5em;font-variant-numeric:tabular-nums;}
+  .aufgabe.rot:not(:has(b)){color:var(--rot);font-weight:600;} /* Warnung ohne Zahl (Abgleich steht) bleibt rot erkennbar */
+  .aufgabe.gelb:not(:has(b)){color:var(--gelb);font-weight:600;}
+  .aufgabe:not(:has(b)){padding-left:6px !important;text-indent:0 !important;}
+  .aufgabe b{font-size:19px;display:inline-block;min-width:26px;margin-right:6px;font-variant-numeric:tabular-nums;text-indent:0;}
+  .aufgabe,.aufgabe.rot,.aufgabe.gelb{padding-left:42px;text-indent:-36px;} /* umgebrochener Text bleibt rechts der Zahl */
 }
