@@ -1747,8 +1747,7 @@ body:not(.light) .cw-col.today .cw-dnum{color:var(--gold);}
 .fs-buero-link .fbl-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
 .fs-buero-link .fbl-t{font-size:15px;font-weight:800;color:var(--txt);}
 .fs-buero-link .fbl-s{font-size:13px;color:var(--muted);line-height:1.35;}
-.fs-buero-link .fbl-pfeil{font-size:28px;line-height:1;font-weight:700;color:var(--akzent);flex:0 0 auto;}
-body:not(.light) .fs-buero-link .fbl-ic,body:not(.light) .fs-buero-link .fbl-pfeil{color:var(--akzent-bright);}
+body:not(.light) .fs-buero-link .fbl-ic{color:var(--akzent-bright);}
 .cw-fz{display:block;font-size:10px;font-weight:800;color:var(--gruen-bright,#4a8b45);opacity:.85;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .cw-evstat{color:var(--rot);font-size:9px;}
 .cw-zahl{display:block;font-size:11px;font-weight:900;line-height:1.1;color:var(--zahl-rot);margin-top:1px;white-space:nowrap;}
@@ -3257,8 +3256,10 @@ body :is(.s-card,.res-block,.acc,.tile,.toggle-row,.d-tile,.stat,.mini-stat,.ter
 .schueler2 #studentGrid > .s-row:active{transform:none !important;background:var(--bg-soft) !important;}
 body.light .schueler2 #studentGrid .s-row,.schueler2 #studentGrid .s-row{box-shadow:none !important;}
 /* Suche/Filter blendet Zeilen aus (style display:none): dann wieder einzelne Zeilen mit Abstand, damit Ecken und Linien stimmen */
-.schueler2 #studentGrid:has(> .s-row[style*="display: none"]){gap:8px !important;}
-.schueler2 #studentGrid:has(> .s-row[style*="display: none"]) > .s-row{border-top-width:1px !important;border-radius:16px !important;}
+.schueler2 #studentGrid:is(:has(> .s-row[style*="display: none"]),:has(> .sl-gruppe[style*="display: none"])){gap:8px !important;}
+.schueler2 #studentGrid:is(:has(> .s-row[style*="display: none"]),:has(> .sl-gruppe[style*="display: none"])) > .s-row{border-top-width:1px !important;border-radius:16px !important;}
+/* Schülerliste „Wartet“: Karten mit denselben 16-px-Ecken wie die übrigen Zeilen */
+.schueler2 #wartendBox .s-row{border-radius:16px !important;}
 /* Schülerliste: Zeichen „Telefonnummer fehlt“ in Warnfarbe und durchgestrichen, damit es nicht wie „hat Handy“ aussieht */
 .tel-fehlt{color:var(--zahl-rot,#b3261e);position:relative;display:inline-block;}
 .tel-fehlt::after{content:"";position:absolute;left:-1px;right:-1px;top:50%;height:2px;background:currentColor;transform:rotate(-45deg);border-radius:2px;}
@@ -3285,6 +3286,12 @@ body.light .schueler2 #studentGrid .s-row,.schueler2 #studentGrid .s-row{box-sha
 :is(body,#view[data-seite2]) .thermo-info > .thi-card.future .thi-v{color:var(--s2-text2,var(--muted)) !important;}
 /* Verdienst: Zusatzzahlen als Zeilen mit Trennlinie statt eigener Kästen */
 :is(body,#view[data-seite2]) .th-goal{border:0 !important;border-top:1px solid var(--s2-trenn,var(--line-soft)) !important;border-radius:0 !important;background:none !important;padding:12px 0 !important;margin-bottom:0 !important;}
+/* Ohne KI-Look, Leitungsseiten (17.12.2026): Untertitel unter dem Namen nicht kursiv */
+body .hero-tag,#view[data-seite2] .hero-tag{font-style:normal !important;}
+/* Leitung: Karte „Zur Büro-Seite“ als klarer Knopf (Akzent-Rand, Pfeil entfällt) */
+body .fs-buero-link{border:1.5px solid var(--akzent) !important;background:color-mix(in srgb,var(--akzent) 9%,var(--surface)) !important;}
+body .fs-buero-link .fbl-t{color:var(--akzent);}
+body:not(.light) .fs-buero-link{border-color:var(--akzent-bright) !important;} body:not(.light) .fs-buero-link .fbl-t{color:var(--akzent-bright);}
 </style>
 </head>
 <body>
@@ -6864,10 +6871,10 @@ async function renderAdminPanel() {
     el.innerHTML = profiles.map(p => {
       const isMe = p.id === _authUser.id;
       const displayEmail = p.email || (isMe ? _authUser.email : '— E-Mail nicht bekannt —');
-      const rolleLabel = p.rolle === 'entfernt' ? '🗑 gelöscht' : p.rolle === 'super_admin' ? '' : (p.rolle === 'fahrlehrer' ? `<span class="ic ic-clay" style="font-size:12px;">${ICN.car}</span> Fahrlehrer` : esc(p.rolle));
+      const rolleLabel = p.rolle === 'entfernt' ? 'gelöscht' : p.rolle === 'super_admin' ? '' : (p.rolle === 'fahrlehrer' ? `<span class="ic ic-clay" style="font-size:12px;">${ICN.car}</span> Fahrlehrer` : esc(p.rolle));
       return `<div class="ap-card">
         <div class="ap-email">${esc(displayEmail)}${isMe ? ' <span style="font-size:10px;color:#4a8b45;font-weight:700">(Du)</span>' : ''}</div>
-        <div class="ap-role">${rolleLabel} &nbsp;<span class="${p.aktiv ? 'ap-status-on' : 'ap-status-off'}">${p.aktiv ? 'Aktiv' : 'GESPERRT'}</span></div>
+        <div class="ap-role">${rolleLabel} &nbsp;<span class="${p.aktiv ? 'ap-status-on' : 'ap-status-off'}">${p.aktiv ? 'Aktiv' : 'Gesperrt'}</span></div>
         ${!isMe && p.rolle !== 'entfernt' ? `<div class="ap-actions">
           ${p.aktiv
             ? `<button class="ap-kill" onclick="toggleUser(${_jsArg(p.id)}, false)">Sperren</button>`
@@ -7188,32 +7195,31 @@ function routeFahrschuleDashboard(){
   const poolAnzahl=(DB.students||[]).filter(s=>!s._fahrlehrerId).length;
   $("#tbTitle").textContent="Start"; setFab(false); view.scrollTop=0;
   view.innerHTML=`<div class="view-inner view-wide fade-up">
-    <div class="hero compact"><div class="greet">Guten Tag,</div><div class="hero-brand">${esc(name)}</div><div class="hero-tag">${lehrer.length} Fahrlehrer · ${act} aktive Schüler · ${heuteCount} Termine heute</div></div>
+    <div class="hero compact"><div class="greet">Guten Tag,</div><div class="hero-brand">${esc(name)}</div><div class="hero-tag">${lehrer.length} Fahrlehrer, ${act} aktive Schüler, ${heuteCount} Termine heute</div></div>
     <button class="res-block" style="animation:none;width:100%;text-align:left;cursor:pointer;background:var(--surface);border:1.5px solid var(--akzent,var(--orange));" onclick="routeKalender()">
-      <h4 style="margin-bottom:4px;">📅 Kalender</h4>
+      <h4 style="margin-bottom:4px;">Kalender</h4>
       <p style="font-size:13.5px;color:var(--muted);">Termine je Fahrlehrer oder Fahrzeug</p>
     </button>
     ${_fsDarfBueroSeite()?`<a class="fs-buero-link" id="fsBueroLink" href="buero.html" onclick="return _fsZurBueroSeite(event)">
       <span class="fbl-ic">${ICN.folder}</span>
       <span class="fbl-txt"><span class="fbl-t">Zur Büro-Seite</span><span class="fbl-s">Kalender aller Fahrlehrer, Prüfungstafel, Fristen</span></span>
-      <span class="fbl-pfeil" aria-hidden="true">›</span>
     </a>`:''}
     <div class="dash-tiles" style="grid-template-columns:repeat(2,1fr);margin-top:14px;">
       <button class="d-tile" data-fsgo="schueler"><div class="badge">${ICN.users}</div><div class="dt-n" data-count="${act}">0</div><div class="dt-l">Alle Schüler</div></button>
       <button class="d-tile" data-fsgo="lehrer"><div class="badge">${ICN.profile}</div><div class="dt-n" data-count="${lehrer.length}">0</div><div class="dt-l">Fahrlehrer</div></button>
       <button class="d-tile" data-fsgo="fahrzeuge"><div class="badge">${ICN.car}</div><div class="dt-n" data-count="${fahrzeugAnzahl}">0</div><div class="dt-l">Fahrzeugflotte</div></button>
-      <button class="d-tile" data-fsgo="stats"><div class="badge">${ICN.chart}</div>${q.pct==null?'<div class="dt-n">–</div>':`<div class="dt-n" data-count="${q.pct}" data-suffix="%">0</div>`}<div class="dt-l">Statistik · Quote</div></button>
+      <button class="d-tile" data-fsgo="stats"><div class="badge">${ICN.chart}</div>${q.pct==null?'<div class="dt-n">–</div>':`<div class="dt-n" data-count="${q.pct}" data-suffix="%">0</div>`}<div class="dt-l">Statistik, Quote</div></button>
     </div>
     ${poolAnzahl?`<div class="res-block" style="animation:none;background:rgba(207,154,62,.1);border-color:rgba(207,154,62,.35);">
-      <h4>⚠ ${poolAnzahl} Schüler ohne Fahrlehrer</h4>
+      <h4>${poolAnzahl} Schüler ohne Fahrlehrer</h4>
       <p style="font-size:13px;color:var(--muted);">Noch keinem Fahrlehrer zugeordnet. Jetzt verteilen.</p>
       <div class="btn-row"><button class="btn btn-ghost" data-fsgo="schueler">Ansehen</button></div>
     </div>`:''}
-    <div class="res-block" style="animation:none;"><h4>📋 Empfehlungen (Simulator/Videoakademie)</h4>
+    <div class="res-block" style="animation:none;"><h4>Empfehlungen (Simulator/Videoakademie)</h4>
       <div id="fsEmpfList"><p class="muted-p" style="font-size:12.5px;">Lade …</p></div>
     </div>
     <button class="res-block" style="animation:none;width:100%;text-align:left;cursor:pointer;" onclick="routeFahrschuleVerwaltung()">
-      <h4 style="margin-bottom:2px;">⚙️ Weitere Verwaltung</h4>
+      <h4 style="margin-bottom:2px;">Weitere Verwaltung</h4>
       <p style="font-size:13px;color:var(--muted);">Theorie-Prüfung, Fahrcheck-Kontrolle, Schichtplan, Urlaub, Provisionen, Backups</p>
     </button>
   </div>`;
@@ -7252,11 +7258,11 @@ async function renderFsEmpfehlungenListe(){
     if(!isSuperAdmin())return "";
     const summe=(alleBezahlt||data).filter(e=>e.status==="bezahlt"&&e.aufteilung&&e.aufteilung.plattform!=null).reduce((a,e)=>a+e.aufteilung.plattform,0);
     if(!summe)return "";
-    return `<div class="fs-card" style="background:rgba(58,115,80,.12);border-color:rgba(58,115,80,.35);margin-bottom:8px;"><div class="fs-name">💰 Deine Plattform-Einnahmen</div><div class="fs-sub">${eur(summe)} aus bezahlten Vermittlungen ${alleBezahlt?"insgesamt":"(nur die neuesten 40)"} — nur für dich sichtbar.</div></div>`;
+    return `<div class="fs-card" style="background:rgba(58,115,80,.12);border-color:rgba(58,115,80,.35);margin-bottom:8px;"><div class="fs-name">Deine Plattform-Einnahmen</div><div class="fs-sub">${eur(summe)} aus bezahlten Vermittlungen ${alleBezahlt?"insgesamt":"(nur die neuesten 40)"}, nur für dich sichtbar.</div></div>`;
   })();
   el2.innerHTML=platSummeHTML+(data.length>=40?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden höchstens die neuesten 40 Empfehlungen. Alle stehen auf der Büro-Seite.</p>':'')+data.map(e=>`<div class="fs-card" data-empf="${e.id}">
-    <div class="fs-name">${e.typ==="simulator"?"🕹️":"🎓"} ${esc(e.schueler_name)} <span style="font-size:11px;color:var(--muted);font-weight:400;">· ${e.typ==="simulator"?"Simulator":"Videoakademie"}</span></div>
-    <div class="fs-sub">${istKeineProvision(e)?"Büro (keine Provision)":"von "+esc(e.fahrlehrer_name)} · ${isoDE((e.erstellt_am||"").slice(0,10))} · <b>${esc(STATUS_LABEL[e.status]||e.status)}</b>${e.betrag!=null?` · ${eur(e.betrag)}`:''}</div>
+    <div class="fs-name">${esc(e.schueler_name)}<span style="font-size:11px;color:var(--muted);font-weight:400;">, ${e.typ==="simulator"?"Simulator":"Videoakademie"}</span></div>
+    <div class="fs-sub">${istKeineProvision(e)?"Büro (keine Provision)":"von "+esc(e.fahrlehrer_name)}, ${isoDE((e.erstellt_am||"").slice(0,10))}, <b>${esc(STATUS_LABEL[e.status]||e.status)}</b>${e.betrag!=null?`, ${eur(e.betrag)}`:''}</div>
     <div class="fs-actions">
       ${e.status==="empfohlen"?`<button class="fs-btn-kill" style="background:var(--surface-2);color:var(--txt);" data-empf-zugang="${e.id}">Zugangsdaten ausgegeben</button>`:''}
       ${e.status!=="bezahlt"?`<button class="fs-btn-kill" style="background:#4a8b45;color:#fff;" data-empf-bezahlt="${e.id}">Bezahlt eintragen</button>`:''}
@@ -7289,7 +7295,7 @@ async function openEmpfehlungBezahltSheet(id,empf){
   const cfg=(fs&&fs.konfiguration&&fs.konfiguration.akademieVermittlung)||{};
   const vorschlag=empf.typ==="simulator"?cfg.betragSimulator:cfg.betragAkademie;
   openSheet(`<div class="sheet-h">Bezahlt eintragen</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${esc(empf.schueler_name)} · ${empf.typ==="simulator"?"Simulator":"Videoakademie"} · ${istKeineProvision(empf)?"Büro (keine Provision)":"vermittelt von "+esc(empf.fahrlehrer_name)}</p>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 12px;">${esc(empf.schueler_name)}, ${empf.typ==="simulator"?"Simulator":"Videoakademie"}, ${istKeineProvision(empf)?"Büro (keine Provision)":"vermittelt von "+esc(empf.fahrlehrer_name)}</p>
     <div class="field"><label>Betrag (€)</label><input type="text" id="empfBetrag" value="${esc(zahlFeld(vorschlag))}" inputmode="decimal" autocomplete="off" placeholder="z. B. 49,90"></div>
     <div id="empfSplitPreview" style="margin-top:10px;"></div>
     <div class="btn-row"><button class="btn btn-ghost" id="empfCancel" style="flex:0;padding:13px 18px;">Abbrechen</button><button class="btn btn-primary" id="empfSave">Speichern</button></div>`);
@@ -7299,17 +7305,17 @@ async function openEmpfehlungBezahltSheet(id,empf){
     const istEigen=!keine&&empf.fahrlehrer_id===(_authUser&&_authUser.id);
     const box=$("#empfSplitPreview");
     if(keine){
-      box.innerHTML=`<p class="muted-p" style="font-size:12px;">Direktverkauf durch das Büro — keine Provision.</p>`;
+      box.innerHTML=`<p class="muted-p" style="font-size:12px;">Direktverkauf durch das Büro, keine Provision.</p>`;
       return;
     }
     if(istEigen){
-      box.innerHTML=`<p class="muted-p" style="font-size:12px;">Direktverkauf durch dich selbst — keine Aufteilung, das Geld bleibt komplett bei dir.</p>`;
+      box.innerHTML=`<p class="muted-p" style="font-size:12px;">Direktverkauf durch dich selbst, keine Aufteilung, das Geld bleibt komplett bei dir.</p>`;
       return;
     }
     // W45b: eine Rechnung mit dem Büro (KR.aufteilung): Rest auf Cent an die Fahrschule, Prozente müssen 100 ergeben
     const a=betrag?_empfAufteilung(betrag,cfg.splitKollege):null;
     if(!a){
-      box.innerHTML=`<p class="muted-p" style="font-size:12px;">${_empfSplitFalsch(cfg.splitKollege)?"Die Aufteilung ergibt nicht 100 %. Bitte in den Einstellungen prüfen (Fahrschule-Verwaltung → Akademie-Vermittlung)":"Aufteilung noch nicht konfiguriert (Einstellungen → Fahrschule-Verwaltung → Akademie-Vermittlung)"} — Betrag wird trotzdem gespeichert.</p>`;
+      box.innerHTML=`<p class="muted-p" style="font-size:12px;">${_empfSplitFalsch(cfg.splitKollege)?"Die Aufteilung ergibt nicht 100 %. Bitte in den Einstellungen prüfen (Fahrschule-Verwaltung → Akademie-Vermittlung)":"Aufteilung noch nicht konfiguriert (Einstellungen → Fahrschule-Verwaltung → Akademie-Vermittlung)"}, Betrag wird trotzdem gespeichert.</p>`;
       return;
     }
     const akademieEuro=a.akademie, fsEuro=a.fahrschule, flEuro=a.fahrlehrer, platEuro=a.plattform;
@@ -7348,12 +7354,12 @@ function routeFahrschuleVerwaltung(){
   <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button>
   <div class="res-block" style="animation:none;">
     <div class="btn-row" style="flex-wrap:wrap;">
-      <button class="btn btn-ghost" onclick="routeFahrschuleKategorie('theorie_pruefung')">📘 Theorie-Prüfung</button>
-      <button class="btn btn-ghost" onclick="routeFahrschuleFahrcheckKontrolle()">🚗 Fahrcheck-Kontrolle</button>
-      <button class="btn btn-ghost" onclick="routeFahrschuleSchichtplan()">🗓️ Schichtplan</button>
-      <button class="btn btn-ghost" onclick="routeFahrschuleUrlaub()">🏖️ Urlaub</button>
-      <button class="btn btn-ghost" onclick="routeFahrschuleProvisionen()">💰 Provisionen</button>
-      <button class="btn btn-ghost" onclick="routeFahrschuleBackups()">💾 Backups</button>
+      <button class="btn btn-ghost" onclick="routeFahrschuleKategorie('theorie_pruefung')">Theorie-Prüfung</button>
+      <button class="btn btn-ghost" onclick="routeFahrschuleFahrcheckKontrolle()">Fahrcheck-Kontrolle</button>
+      <button class="btn btn-ghost" onclick="routeFahrschuleSchichtplan()">Schichtplan</button>
+      <button class="btn btn-ghost" onclick="routeFahrschuleUrlaub()">Urlaub</button>
+      <button class="btn btn-ghost" onclick="routeFahrschuleProvisionen()">Provisionen</button>
+      <button class="btn btn-ghost" onclick="routeFahrschuleBackups()">Backups</button>
     </div>
   </div></div>`;
 }
@@ -7392,11 +7398,11 @@ async function routeFahrschulenListe(){
   const rows=(schulen||[]).map(f=>`
     <button class="fs-card" style="width:100%;text-align:left;cursor:pointer;border:none;display:block;" onclick="routeFahrschuleDetail(${_jsArg(f.id)})">
       <div class="fs-name">${esc(f.name)}</div>
-      <div class="fs-sub">${f.aktiv?'<span class="fs-status-on">Aktiv</span>':'<span class="fs-status-off">GESPERRT</span>'}</div>
+      <div class="fs-sub">${f.aktiv?'<span class="fs-status-on">Aktiv</span>':'<span class="fs-status-off">gesperrt</span>'}</div>
     </button>`).join("")||'<p class="muted-p" style="font-size:13px;">Noch keine Fahrschulen.</p>';
   const el=$("#fsListWrap");
   if(el)el.innerHTML=`
-    <div class="res-block" style="animation:none;"><h4>🏫 Neue Fahrschule</h4>
+    <div class="res-block" style="animation:none;"><h4>Neue Fahrschule</h4>
       <div class="btn-row"><button class="btn btn-primary" onclick="neueFahrschuleAnlegen()">+ Fahrschule anlegen</button></div>
     </div>
     ${rows}`;
@@ -7447,20 +7453,20 @@ async function routeFahrschuleDetail(fahrschuleId){
 
   const backBtn=binSuper?`<button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschulenListe()">← Alle Fahrschulen</button>`:"";
   const killSwitch=binSuper?`<div class="res-block" style="animation:none;${fs.aktiv?'':'background:rgba(200,60,60,.1);border-color:rgba(200,60,60,.3)'}">
-      <h4>🏫 ${esc(fs.name)}</h4>
-      <p style="color:var(--muted);font-size:13px;">${fs.aktiv?'Aktiv':'GESPERRT'}</p>
+      <h4>${esc(fs.name)}</h4>
+      <p style="color:var(--muted);font-size:13px;">${fs.aktiv?'Aktiv':'Gesperrt'}</p>
       <div class="btn-row">${fs.aktiv
         ?`<button class="btn btn-ghost" style="color:var(--zahl-rot);" onclick="toggleFahrschuleAktiv(${_jsArg(fs.id)},false)">Fahrschule sperren</button>`
         :`<button class="btn btn-primary" onclick="toggleFahrschuleAktiv(${_jsArg(fs.id)},true)">Fahrschule freischalten</button>`}</div>
-    </div>` : `<div class="res-block" style="animation:none;"><h4>🏫 ${esc(fs.name)}</h4></div>`;
-  const kalenderBtn=`<div class="res-block" style="animation:none;"><h4>📅 Kalender</h4><p style="font-size:13px;color:var(--muted);">Alle Termine aller Fahrlehrer, filterbar, bearbeitbar.</p><div class="btn-row"><button class="btn btn-primary" onclick="_fsOpenEchterKalenderAusAdmin(${_jsArg(fahrschuleId)})">Kalender öffnen</button></div></div>`;
+    </div>` : `<div class="res-block" style="animation:none;"><h4>${esc(fs.name)}</h4></div>`;
+  const kalenderBtn=`<div class="res-block" style="animation:none;"><h4>Kalender</h4><p style="font-size:13px;color:var(--muted);">Alle Termine aller Fahrlehrer, filterbar, bearbeitbar.</p><div class="btn-row"><button class="btn btn-primary" onclick="_fsOpenEchterKalenderAusAdmin(${_jsArg(fahrschuleId)})">Kalender öffnen</button></div></div>`;
 
   const lehrerRows=lehrer.map(l=>{
     const istSuperAdmin=l.rolle==="super_admin";
     return `
     <div class="fs-card">
       <div class="fs-name">${esc(l.name||l.email)}</div>
-      <div class="fs-sub">${l.aktiv?'<span class="fs-status-on">Aktiv</span>':'<span class="fs-status-off">GESPERRT</span>'} &nbsp;·&nbsp; Auslastung: ${l.auslastung_pct!=null?l.auslastung_pct+'%':'—'} &nbsp;·&nbsp; ${l.aktive_schueler_anzahl||0} aktive Schüler</div>
+      <div class="fs-sub">${l.aktiv?'<span class="fs-status-on">Aktiv</span>':'<span class="fs-status-off">gesperrt</span>'}, Auslastung: ${l.auslastung_pct!=null?l.auslastung_pct+'%':'—'}, ${l.aktive_schueler_anzahl||0} aktive Schüler</div>
       ${istSuperAdmin?'':`<div class="fs-actions">
         ${l.aktiv
           ?`<button class="fs-btn-kill" onclick="toggleFahrlehrerAktiv(${_jsArg(l.id)},false,${_jsArg(fahrschuleId)})">Sperren</button>`
@@ -7478,8 +7484,8 @@ async function routeFahrschuleDetail(fahrschuleId){
     const badges=[
       s.bogen_ausgefuellt?'<span style="color:var(--akzent-bright);">✓ Bogen</span>':'<span style="color:var(--muted);">– kein Bogen</span>',
       paketName?`<span style="color:var(--muted);">${paketName}</span>`:"",
-      s.hat_simulator?"🎮":"", s.hat_theorie_app?"📘":""
-    ].filter(Boolean).join(" &nbsp;·&nbsp; ");
+      s.hat_simulator?'<span style="color:var(--muted);">Simulator</span>':"", s.hat_theorie_app?'<span style="color:var(--muted);">Theorie-App</span>':""
+    ].filter(Boolean).join(", ");
     return `
     <div class="acc sch-acc" data-name="${esc((s.name||"").toLowerCase())}">
       <button class="acc-h" onclick="this.closest('.acc').classList.toggle('open')" style="cursor:pointer;">
@@ -7492,7 +7498,7 @@ async function routeFahrschuleDetail(fahrschuleId){
         <div class="field"><label style="font-size:11px;">Fahrlehrer</label>
           <select onchange="schuelerVerschieben(${_jsArg(s.id)},this.value,${_jsArg(s.fahrlehrer_id||"")},${_jsArg(fahrschuleId)})" style="width:100%;">${lehrerOptionsFor(s.fahrlehrer_id)}</select></div>
         <div class="field"><label style="font-size:11px;">Paket</label>
-          ${_paketVerkauft&&_paketVerkauft[s.id]?`<div class="fs-sub">„${esc(_paketVerkauft[s.id].name)}“ · im Büro verkauft, ändern nur dort</div>`
+          ${_paketVerkauft&&_paketVerkauft[s.id]?`<div class="fs-sub">„${esc(_paketVerkauft[s.id].name)}“, im Büro verkauft, ändern nur dort</div>`
           :`<select onchange="schuelerPaketSetzen(${_jsArg(s.id)},this.value)" style="width:100%;">${paketOptionsFor(s.paket_id)}</select>`}</div>
         <div class="toggle-row" style="margin-top:6px;"><div class="tc-name" style="font-size:13px;">Simulator gekauft</div>
           <button class="check-toggle${s.hat_simulator?' on':''}" onclick="schuelerFlagToggle(${_jsArg(s.id)},'hat_simulator',${!s.hat_simulator})"></button></div>
@@ -7501,7 +7507,7 @@ async function routeFahrschuleDetail(fahrschuleId){
       </div></div>
     </div>`;
   }).join("")||'<p class="muted-p" style="font-size:13px;">Noch keine Schüler.</p>';
-  const schuelerSuche=schueler.length?`<div class="field"><input type="text" id="fsSchuelerSuche" placeholder="🔍 Schüler suchen…" oninput="fsFilterSchueler(this.value)" style="width:100%;"></div>`:"";
+  const schuelerSuche=schueler.length?`<div class="field"><input type="text" id="fsSchuelerSuche" placeholder="Schüler suchen…" oninput="fsFilterSchueler(this.value)" style="width:100%;"></div>`:"";
 
   const paketeVerwaltung=pakete.map(p=>`
     <div class="field" style="display:flex;align-items:center;gap:8px;">
@@ -7510,11 +7516,11 @@ async function routeFahrschuleDetail(fahrschuleId){
     </div>`).join("");
 
   const adminZugang=binSuper?(admins.length
-    ?`<div class="res-block" style="animation:none;"><h4>🔑 Zugang der Leitung</h4>${admins.map(a=>`<div class="fs-card">
-        <div class="fs-name">${esc(a.name||a.email)}${a.faehrt_selbst?' <span class="fs-status-on" style="font-size:12px;">· fährt selbst</span>':''}</div>
-        <div class="fs-sub">${a.aktiv?'<span class="fs-status-on">Aktiv</span>':'<span class="fs-status-off">GESPERRT</span>'}</div>
+    ?`<div class="res-block" style="animation:none;"><h4>Zugang der Leitung</h4>${admins.map(a=>`<div class="fs-card">
+        <div class="fs-name">${esc(a.name||a.email)}${a.faehrt_selbst?' <span class="fs-status-on" style="font-size:12px;">fährt selbst</span>':''}</div>
+        <div class="fs-sub">${a.aktiv?'<span class="fs-status-on">Aktiv</span>':'<span class="fs-status-off">gesperrt</span>'}</div>
         ${a.faehrt_selbst?'<div class="fs-sub">Bearbeiten und Löschen oben bei den Fahrlehrern.</div>':`<div class="fs-actions">${_flZugangKnoepfe(a,fahrschuleId)}</div>`}</div>`).join("")}</div>`
-    :`<div class="res-block" style="animation:none;"><h4>🔑 Zugang der Leitung</h4>
+    :`<div class="res-block" style="animation:none;"><h4>Zugang der Leitung</h4>
         <p style="font-size:13px;color:var(--muted);">Noch kein eigener Zugang für den Fahrschul-Inhaber.</p>
         <div class="btn-row"><button class="btn btn-primary" onclick="neuenFahrschuleAdminAnlegen(${_jsArg(fahrschuleId)})">+ Fahrschule-Admin-Zugang anlegen</button></div>
       </div>`):"";
@@ -7523,16 +7529,16 @@ async function routeFahrschuleDetail(fahrschuleId){
     ${backBtn}
     ${killSwitch}
     ${kalenderBtn}
-    <div class="res-block" style="animation:none;"><h4>👥 Fahrlehrer (${lehrer.length})</h4>
+    <div class="res-block" style="animation:none;"><h4>Fahrlehrer (${lehrer.length})</h4>
       ${lehrerRows}
       <div class="btn-row" style="margin-top:10px;"><button class="btn btn-primary" onclick="neuenFahrlehrerAnlegen(${_jsArg(fahrschuleId)})">+ Neuen Fahrlehrer anlegen</button></div>
     </div>
     ${adminZugang}
-    <div class="res-block" style="animation:none;"><h4>📦 Pakete</h4>
+    <div class="res-block" style="animation:none;"><h4>Pakete</h4>
       ${paketeVerwaltung}
       <div class="btn-row" style="margin-top:10px;"><button class="btn btn-ghost" onclick="paketHinzufuegen(${_jsArg(fahrschuleId)})">+ Paket hinzufügen</button></div>
     </div>
-    <div class="res-block" style="animation:none;"><h4>🎓 Schüler (${schueler.length})</h4>
+    <div class="res-block" style="animation:none;"><h4>Schüler (${schueler.length})</h4>
       ${schuelerSuche}
       ${schuelerRows}
       <div class="btn-row" style="margin-top:10px;"><button class="btn btn-primary" onclick="neuenSchuelerAnlegenFS(${_jsArg(fahrschuleId)})">+ Neuen Schüler anlegen</button></div>
@@ -7613,7 +7619,7 @@ function fahrlehrerBearbeitenSheet(userId,fahrschuleId){
   const klassenTeil=`<div id="flbKlassen"${lehrtVorher?"":" hidden"}>
       <div class="fs-check-group-label">Klassen, die er/sie unterrichtet</div>
       ${flErlaubnis
-        ?`<p class="muted-p" style="font-size:13px;">${esc(kl.join(", ")||"–")} · Die Klassen kommen aus der Fahrlehrerlaubnis. Ändern im Büro unter „Akte &amp; Klassen“.</p>`
+        ?`<p class="muted-p" style="font-size:13px;">${esc(kl.join(", ")||"–")}. Die Klassen kommen aus der Fahrlehrerlaubnis. Ändern im Büro unter „Akte &amp; Klassen“.</p>`
         :`<div style="display:flex;flex-wrap:wrap;gap:0 16px;">${_FL_LEHR_KLASSEN.map(k=>`<label class="fs-check-row"><input type="checkbox" class="flbKl" value="${k}"${kl.includes(k)?" checked":""}><span>${k}</span></label>`).join("")}</div>`}
     </div>`;
   const ohneAppTeil=l.ohne_app?`<div class="field"><label for="flbEmail">E-Mail für einen App-Zugang (freiwillig)</label><input type="email" id="flbEmail" placeholder="leer lassen = weiter ohne App" style="width:100%;" autocomplete="off"></div>
@@ -7771,7 +7777,7 @@ function routeFahrschuleLehrer(){
     const linksId="lehrerlinks_"+l.id.replace(/[^a-zA-Z0-9]/g,"");
     return `<div class="fs-card">
       <div class="fs-name">${esc(l.name||l.email)}</div>
-      <div class="fs-sub">${l.aktiv?'<span class="fs-status-on">Aktiv</span>':'<span class="fs-status-off">GESPERRT</span>'} &nbsp;·&nbsp; Auslastung ${l.auslastung_pct!=null?`<span style="color:${l.auslastung_pct>=100?'var(--zahl-rot)':l.auslastung_pct>=85?'#cf9a3e':'inherit'};font-weight:${l.auslastung_pct>=85?'700':'400'};">${l.auslastung_pct}%</span>`:'—'} &nbsp;·&nbsp; ${meineSchueler.length} Schüler &nbsp;·&nbsp; ${q.pct==null?'Quote —':'Quote '+q.pct+'%'}</div>
+      <div class="fs-sub">${l.aktiv?'<span class="fs-status-on">Aktiv</span>':'<span class="fs-status-off">gesperrt</span>'}, Auslastung ${l.auslastung_pct!=null?`<span style="color:${l.auslastung_pct>=100?'var(--zahl-rot)':l.auslastung_pct>=85?'#cf9a3e':'inherit'};font-weight:${l.auslastung_pct>=85?'700':'400'};">${l.auslastung_pct}%</span>`:'—'}, ${meineSchueler.length} Schüler, ${q.pct==null?'Quote —':'Quote '+q.pct+'%'}</div>
       ${(istSuperAdmin||buero)?'':`<div class="fs-actions">
         ${l.aktiv
           ?(isSuperAdmin()?`<button class="fs-btn-kill" onclick="toggleFahrlehrerAktiv(${_jsArg(l.id)},false,${_jsArg(_fsAgg.fahrschuleId)})">Sperren</button>`:`<span class="muted-p">Sperren kann nur der Betreiber. Wer aufhört: „Löschen“.</span>`)
@@ -7779,16 +7785,16 @@ function routeFahrschuleLehrer(){
         ${_flZugangKnoepfe(l,_fsAgg.fahrschuleId)}
         <button class="fs-btn-activate fs-btn-leise" onclick="fahrlehrerPasswortZuruecksetzen(${_jsArg(l.id)})">Passwort zurücksetzen</button>
       </div>`}
-      ${l.slug?`<div class="fs-actions"><button class="fs-btn-activate" onclick="document.getElementById(${_jsArg(linksId)}).style.display=document.getElementById(${_jsArg(linksId)}).style.display==='none'?'block':'none';">🔗 Buchungslinks</button></div>
+      ${l.slug?`<div class="fs-actions"><button class="fs-btn-activate" onclick="document.getElementById(${_jsArg(linksId)}).style.display=document.getElementById(${_jsArg(linksId)}).style.display==='none'?'block':'none';">Buchungslinks</button></div>
       <div id="${linksId}" style="display:none;margin-top:6px;">${_fsBuchungslinksHTML(l.slug,l.name||l.email,l.name||"")}</div>`:'<p class="muted-p" style="margin-top:4px;">Noch kein Buchungslink eingerichtet.</p>'}
     </div>`;
   }).join("")||'<p class="muted-p">Noch keine Fahrlehrer.</p>';
   view.innerHTML=`<div class="view-inner view-read fade-up">
   <div class="res-block" style="animation:none;">
-    <h4>👥 Fahrlehrer (${lehrer.length})</h4>${rows}
+    <h4>Fahrlehrer (${lehrer.length})</h4>${rows}
     ${buero?'':`<div class="btn-row" style="margin-top:10px;"><button class="btn btn-primary" onclick="neuenFahrlehrerAnlegen(${_jsArg(_fsAgg.fahrschuleId)})">+ Neuen Fahrlehrer anlegen</button></div>`}
   </div>
-  ${buero?'':`<div class="res-block" style="animation:none;"><h4>🗂️ Büro-Zugänge</h4>
+  ${buero?'':`<div class="res-block" style="animation:none;"><h4>Büro-Zugänge</h4>
     <p style="font-size:13px;color:var(--muted);">Für Mitarbeiter im Büro. Sie sehen Kalender, Fahrcheck-Kontrolle, Schichtplan und Notizen.</p>
     <div class="btn-row" style="margin-top:8px;"><button class="btn btn-primary" onclick="neuenBueroZugangAnlegen(${_jsArg(_fsAgg.fahrschuleId)})">+ Büro-Zugang anlegen</button></div>
   </div>`}</div>`;
@@ -7820,8 +7826,8 @@ function routeFahrschuleFahrzeuge(){
     const fahrlehrerSet=new Set(termineTyp.map(l=>l._fahrlehrerName).filter(Boolean));
     const engpass=fahrlehrerSet.size>fzDiesesTyps.length;
     return `<div class="fs-card"${engpass?' style="border-color:rgba(216,35,26,.4);"':''}>
-      <div class="fs-name">${engpass?'⚠ ':''}${esc(typ)}</div>
-      <div class="fs-sub">${fzDiesesTyps.length} Fahrzeug${fzDiesesTyps.length===1?'':'e'} · ${termineTyp.length} Termine diesen Monat · genutzt von ${fahrlehrerSet.size} Fahrlehrer${fahrlehrerSet.size===1?'':'n'}</div>
+      <div class="fs-name">${esc(typ)}${engpass?' <span style="color:var(--zahl-rot);font-weight:600;">Engpass</span>':''}</div>
+      <div class="fs-sub">${fzDiesesTyps.length} Fahrzeug${fzDiesesTyps.length===1?'':'e'}, ${termineTyp.length} Termine diesen Monat, genutzt von ${fahrlehrerSet.size} Fahrlehrer${fahrlehrerSet.size===1?'':'n'}</div>
       ${engpass?`<div class="fs-sub" style="color:#d8231a;">Möglicher Engpass: mehr Fahrlehrer als Fahrzeuge dieses Typs.</div>`:''}
     </div>`;
   }).join("");
@@ -7829,16 +7835,16 @@ function routeFahrschuleFahrzeuge(){
     const termineMonat=(DB.lessons||[]).filter(l=>l.fahrzeug===fz.name&&(l.date||"").startsWith(monatPrefix)&&l.status!=="abgebrochen");
     const fahrer=[...new Set(termineMonat.map(l=>l._fahrlehrerName))];
     return `<div class="fs-card">
-      <div class="fs-name">🚗 ${esc(fz.name)}${fz.typ?` <span style="font-size:11px;color:var(--muted);font-weight:400;">(${esc(fz.typ)})</span>`:''}</div>
-      <div class="fs-sub">${termineMonat.length} Termine diesen Monat &nbsp;·&nbsp; genutzt von: ${fahrer.map(esc).join(", ")||"–"}</div>
+      <div class="fs-name">${esc(fz.name)}${fz.typ?` <span style="font-size:11px;color:var(--muted);font-weight:400;">(${esc(fz.typ)})</span>`:''}</div>
+      <div class="fs-sub">${termineMonat.length} Termine diesen Monat, genutzt von: ${fahrer.map(esc).join(", ")||"–"}</div>
       <div class="fs-actions"><button class="fs-btn-kill" onclick="fsFahrzeugLoeschen(${_jsArg(fz.id)},${_jsArg(fz.name)})">Entfernen</button></div>
     </div>`;
   }).join("")||'<p class="muted-p">Noch keine Fahrzeuge in der Flotte.</p>';
   view.innerHTML=`<div class="view-inner view-read fade-up">
   <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button>
-  ${typRows?`<div class="res-block" style="animation:none;"><h4>📊 Kapazität nach Fahrzeug-Typ</h4>${typRows}</div>`:''}
+  ${typRows?`<div class="res-block" style="animation:none;"><h4>Kapazität nach Fahrzeug-Typ</h4>${typRows}</div>`:''}
   <div class="res-block" style="animation:none;">
-    <h4>🚗 Fahrzeugflotte (${flotte.length})</h4>
+    <h4>Fahrzeugflotte (${flotte.length})</h4>
     ${rows}
     <div class="btn-row" style="margin-top:10px;"><button class="btn btn-primary" onclick="fsFahrzeugHinzufuegen()">+ Fahrzeug hinzufügen</button></div>
   </div></div>`;
@@ -7896,7 +7902,7 @@ function routeFahrschuleStatistik(){
 
   view.innerHTML=`<div class="view-inner view-read fade-up">
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button>
-    <div class="res-block" style="animation:none;"><h4>📊 Kennzahlen im Überblick</h4>
+    <div class="res-block" style="animation:none;"><h4>Kennzahlen im Überblick</h4>
       <div class="dash-tiles">
         <button class="d-tile" style="cursor:default;"><div class="dt-n" data-count="${act}">0</div><div class="dt-l">Aktive Schüler</div></button>
         <button class="d-tile" style="cursor:default;"><div class="dt-n" data-count="${lehrer.length}">0</div><div class="dt-l">Fahrlehrer</div></button>
@@ -7905,41 +7911,41 @@ function routeFahrschuleStatistik(){
     </div>
 
     <button class="res-block" style="animation:none;width:100%;text-align:left;cursor:pointer;" onclick="routeFahrschulePruefer()">
-      <h4>🏆 Bestehensquote pro Fahrlehrer</h4>
+      <h4>Bestehensquote pro Fahrlehrer</h4>
       ${quoteProLehrer.length?quoteProLehrer.map(x=>`<div class="fs-sub" style="margin-bottom:4px;">${esc(x.name)}: <b style="color:var(--txt);">${x.q.pct}%</b> (${x.q.pass}/${x.q.total})</div>`).join(""):'<p class="muted-p" style="font-size:13px;">Noch keine Prüfungen erfasst.</p>'}
-      <p style="font-size:11.5px;color:var(--muted);margin-top:6px;">Antippen für Prüfer-Statistik im Detail →</p>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:6px;">Antippen für Prüfer-Statistik im Detail</p>
     </button>
 
     <button class="res-block" style="animation:none;width:100%;text-align:left;cursor:pointer;" onclick="routeFahrschuleFehleranalyse()">
-      <h4>📉 Fehleranalyse (Pareto)</h4>
-      <p style="font-size:13px;color:var(--muted);">Häufigste Durchfallgründe über alle Fahrlehrer — antippen für Details →</p>
+      <h4>Fehleranalyse (Pareto)</h4>
+      <p style="font-size:13px;color:var(--muted);">Häufigste Durchfallgründe über alle Fahrlehrer, antippen für Details</p>
     </button>
 
     <button class="res-block" style="animation:none;width:100%;text-align:left;cursor:pointer;" onclick="routeFahrschuleVerschiebungsverlauf()">
-      <h4>🔀 Verschiebungs-Verlauf</h4>
-      <p style="font-size:13px;color:var(--muted);">Wer hat wann welchen Schüler zu wem verschoben — antippen für Details →</p>
+      <h4>Verschiebungs-Verlauf</h4>
+      <p style="font-size:13px;color:var(--muted);">Wer hat wann welchen Schüler zu wem verschoben, antippen für Details</p>
     </button>
 
     ${poolAnzahl?`<div class="res-block" style="animation:none;background:rgba(207,154,62,.1);border-color:rgba(207,154,62,.35);cursor:pointer;" onclick="routeHome();">
-      <h4>⚠ Nicht zugeordnete Schüler</h4>
+      <h4>Nicht zugeordnete Schüler</h4>
       <p style="font-size:13px;color:var(--muted);">${poolAnzahl} Schüler warten noch auf einen Fahrlehrer.</p>
     </div>`:''}
 
     ${inaktiv.length?`<div class="res-block" style="animation:none;background:rgba(200,60,60,.08);border-color:rgba(200,60,60,.3);">
-      <h4>💤 ${inaktiv.length} Schüler länger inaktiv</h4>
-      <p style="font-size:13px;color:var(--muted);">Seit über 4 Wochen keine Fahrstunde — Absprungrisiko:</p>
+      <h4>${inaktiv.length} Schüler länger inaktiv</h4>
+      <p style="font-size:13px;color:var(--muted);">Seit über 4 Wochen keine Fahrstunde, Absprungrisiko:</p>
       ${inaktiv.slice(0,8).map(s=>`<div class="fs-sub">${esc(s.name)} (${esc(s._fahrlehrerName||'–')})</div>`).join("")}
       ${inaktiv.length>8?`<p style="font-size:11.5px;color:var(--muted);margin-top:4px;">+ ${inaktiv.length-8} weitere</p>`:''}
     </div>`:''}
 
-    <div class="res-block" style="animation:none;"><h4>💰 Cross-Sell-Quote</h4>
+    <div class="res-block" style="animation:none;"><h4>Cross-Sell-Quote</h4>
       ${barRowAnim("Paket gebucht",pct(mitPaket),`${mitPaket}/${schueler.length}`,"var(--gruen)")}
       ${barRowAnim("Simulator gekauft",pct(mitSimulator),`${mitSimulator}/${schueler.length}`,"var(--gold)")}
       ${barRowAnim("Theorie-App gekauft",pct(mitTheorieApp),`${mitTheorieApp}/${schueler.length}`,"var(--orange)")}
-      <p style="font-size:11.5px;color:var(--muted);margin-top:8px;">Ungenutztes Potenzial — direktes Verkaufsargument.</p>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:8px;">Ungenutztes Potenzial, direktes Verkaufsargument.</p>
     </div>
 
-    <div class="res-block" style="animation:none;"><h4>📄 Monatsbericht</h4>
+    <div class="res-block" style="animation:none;"><h4>Monatsbericht</h4>
       <p style="font-size:13px;color:var(--muted);">Alle Kennzahlen als PDF, zum Teilen oder Archivieren.</p>
       <div class="btn-row"><button class="btn btn-primary" onclick="fsMonatsberichtPDF()">PDF erstellen</button></div>
     </div>
@@ -8021,11 +8027,11 @@ function _fsInjectFilterTiles(){
         <button class="seg-i${_fsKalenderModus==='fahrlehrer'?' on':''}" onclick="_fsSetKalenderModus('fahrlehrer')">Fahrlehrer-Kalender</button>
         <button class="seg-i${isBuero?' on':''}" onclick="_fsSetKalenderModus('buero')">Büro-Kalender</button>
       </div>
-      <div class="fs-check-group-label">👤 Fahrlehrer</div>
+      <div class="fs-check-group-label">Fahrlehrer</div>
       ${lehrer.length?lehrer.map(l=>checkRow("fslehrer",l.id,l.name||l.email,_fsCalLehrerFilter.includes(l.id))).join(""):'<p class="muted-p" style="font-size:12px;">Keine Fahrlehrer.</p>'}
-      <div class="fs-check-group-label" style="margin-top:10px;">🚗 Fahrzeuge</div>
+      <div class="fs-check-group-label" style="margin-top:10px;">Fahrzeuge</div>
       ${fahrzeuge.length?fahrzeuge.map(fz=>checkRow("fsfz",fz,fz,_fsCalFahrzeugFilter.includes(fz))).join(""):'<p class="muted-p" style="font-size:12px;">Keine Fahrzeuge.</p>'}
-      ${isBuero?`<div class="fs-check-group-label" style="margin-top:10px;">🏢 Kategorien</div>
+      ${isBuero?`<div class="fs-check-group-label" style="margin-top:10px;">Kategorien</div>
       <p class="muted-p" style="font-size:11.5px;margin:-2px 0 4px;">Leer = alle anzeigen</p>
       ${FS_APP_BUERO_ARTEN.map(a=>checkRow("fsbuero",a,bueroLabels[a]||a,_fsCalBueroFilter.includes(a))).join("")}`:''}
       ${(_fsCalFahrzeugFilter.length||_fsCalLehrerFilter.length||(isBuero&&_fsCalBueroFilter.length))?`<button class="btn btn-ghost" style="width:100%;margin-top:12px;" onclick="_fsResetKalFilter()">Filter zurücksetzen</button>`:''}
@@ -8085,7 +8091,7 @@ function _fsBuchungslinksHTML(slug,label,druckName){
   const schaltLink=`${BUCHUNG_BASE_URL}?typ=schalt&lehrer=${encodeURIComponent(slug)}`;
   const automatikLink=`${BUCHUNG_BASE_URL}?typ=automatik&lehrer=${encodeURIComponent(slug)}`;
   const rid="bl_"+slug.replace(/[^a-zA-Z0-9]/g,"");
-  return `<div class="res-block" style="animation:none;"><h4>🔗 ${esc(label)} Buchungslinks</h4>
+  return `<div class="res-block" style="animation:none;"><h4>${esc(label)} Buchungslinks</h4>
     <div class="field"><label style="font-size:11px;">Schalter</label>
       <div style="display:flex;gap:6px;"><input readonly id="${rid}_s" value="${esc(schaltLink)}" style="flex:1;font-size:11.5px;"><button class="btn btn-ghost" style="padding:8px 12px;" onclick="_fsKopieren('${rid}_s')">Kopieren</button><button class="btn btn-ghost" style="padding:8px 12px;" onclick="_bqOeffnen(${_jsArg(slug)},${_jsArg(druckName||"")},'schalt')">QR</button></div></div>
     <div class="field" style="margin-top:8px;"><label style="font-size:11px;">Automatik</label>
@@ -8103,7 +8109,7 @@ function _fsKopieren(inputId){
   try{
     navigator.clipboard.writeText(el.value).then(()=>toast("Link kopiert ✓")).catch(()=>document.execCommand("copy")&&toast("Link kopiert ✓"));
   }catch(e){
-    try{document.execCommand("copy");toast("Link kopiert ✓");}catch(e2){toast("Kopieren fehlgeschlagen — bitte manuell markieren");}
+    try{document.execCommand("copy");toast("Link kopiert ✓");}catch(e2){toast("Kopieren fehlgeschlagen, bitte manuell markieren");}
   }
 }
 
@@ -8121,13 +8127,13 @@ function routeFahrschulePruefer(){
     const topFaults=(st.faults||[]).slice(0,2).map(([fid,n])=>`${FAULT_LABEL[fid]||fid} (${n}×)`).join(", ");
     return `<div class="fs-card">
       <div class="fs-name">${esc(nm)}</div>
-      <div class="fs-sub">${st.total} Prüfungen &nbsp;·&nbsp; ${st.quote.pct==null?'—':st.quote.pct+'% bestanden'}</div>
+      <div class="fs-sub">${st.total} Prüfungen, ${st.quote.pct==null?'—':st.quote.pct+'% bestanden'}</div>
       ${topFaults?`<div class="fs-sub" style="margin-top:4px;">Häufig: ${esc(topFaults)}</div>`:''}
     </div>`;
   }).join("")||'<p class="muted-p">Noch keine Prüfungen erfasst.</p>';
   view.innerHTML=`<div class="view-inner view-read fade-up">
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleStatistik()">← Zurück zur Statistik</button>
-    <div class="res-block" style="animation:none;"><h4>🏆 Prüfer-Statistik — alle Fahrlehrer</h4>${rows}</div>
+    <div class="res-block" style="animation:none;"><h4>Prüfer-Statistik, alle Fahrlehrer</h4>${rows}</div>
   </div>`;
 }
 
@@ -8147,12 +8153,12 @@ async function routeFahrschuleVerschiebungsverlauf(){
   const rows=(data||[]).map(v=>`<div class="fs-card">
     <div class="fs-name">${esc(schuelerName(v.schueler_id))}</div>
     <div class="fs-sub">${esc(lehrerName(v.von_fahrlehrer_id))} → ${esc(lehrerName(v.zu_fahrlehrer_id))}</div>
-    <div class="fs-sub" style="opacity:.7;">${new Date(v.erstellt_am).toLocaleString("de-DE")}${v.verschoben_von?` · von ${esc(lehrerName(v.verschoben_von))}`:''}</div>
+    <div class="fs-sub" style="opacity:.7;">${new Date(v.erstellt_am).toLocaleString("de-DE")}${v.verschoben_von?`, von ${esc(lehrerName(v.verschoben_von))}`:''}</div>
   </div>`).join("")||'<p class="muted-p">Noch keine Verschiebungen.</p>';
   const wrap=document.getElementById("fsVerlaufWrap");
   if(wrap)wrap.innerHTML=`
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleStatistik()">← Zurück zur Statistik</button>
-    <div class="res-block" style="animation:none;"><h4>🔀 Verschiebungs-Verlauf (${(data||[]).length})</h4>${rows}${(data||[]).length>=100?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden höchstens die letzten 100 Verschiebungen.</p>':''}</div>`;
+    <div class="res-block" style="animation:none;"><h4>Verschiebungs-Verlauf (${(data||[]).length})</h4>${rows}${(data||[]).length>=100?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden höchstens die letzten 100 Verschiebungen.</p>':''}</div>`;
 }
 
 /* ===== Backups (W24: jede Nacht automatisch + von Hand; Inhalt lesend, Zurückholen im Büro) ===== */
@@ -8172,7 +8178,7 @@ async function _fsLadeBackups(){
   const {data,error}=await supa.from("fahrschule_backups").select(ks?ks.SPALTEN:"id,erstellt_am,automatisch").eq("fahrschule_id",_fsAgg.fahrschuleId).order("erstellt_am",{ascending:false}).limit(ks&&ks.LIMIT?ks.LIMIT:30);
   const rows=(data||[]).map(b=>{
     const art=ks?ks.art(b):(b.automatisch?"Automatisch":"Manuell erstellt");
-    const inhalt=ks&&b.zaehlung?`${ks.mengeText?ks.mengeText(ks.summe(b.zaehlung),"Eintrag","Einträge"):ks.summe(b.zaehlung)+" Einträge"} · ${ks.mengeText?ks.mengeText(Object.keys(b.zaehlung).length,"Bereich","Bereiche"):Object.keys(b.zaehlung).length+" Bereiche"} · ${ks.groesse(b.groesse_bytes)}`:"";
+    const inhalt=ks&&b.zaehlung?`${ks.mengeText?ks.mengeText(ks.summe(b.zaehlung),"Eintrag","Einträge"):ks.summe(b.zaehlung)+" Einträge"}, ${ks.mengeText?ks.mengeText(Object.keys(b.zaehlung).length,"Bereich","Bereiche"):Object.keys(b.zaehlung).length+" Bereiche"}, ${ks.groesse(b.groesse_bytes)}`:"";
     const bereiche=ks&&b.zaehlung?`<details class="fs-backup-inhalt"><summary>Was ist drin?</summary><div>${ks.bereiche(b).map(x=>`<div class="fs-backup-zeile"><span>${esc(x.name)}</span><b>${esc(ks.zahlText?ks.zahlText(x):String(x.n))}</b></div>`).join("")}</div></details>`:"";
     return `<div class="fs-card">
     <div class="fs-name">${esc(new Date(b.erstellt_am).toLocaleString("de-DE"))}</div>
@@ -8183,7 +8189,7 @@ async function _fsLadeBackups(){
   if(wrap)wrap.innerHTML=`
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button>
     <div class="res-block" style="animation:none;">
-      <h4>💾 Backups</h4>
+      <h4>Backups</h4>
       <p style="font-size:13px;color:var(--muted);">Gesichert wird alles der Fahrschule (auch gelöschte Schüler, Papierkorb, Belege, Handy-Stände). Läuft jede Nacht von selbst, die letzten 30 bleiben, von Hand gesicherte bleiben immer. Nicht enthalten: Anmeldedaten (PINs, Passwörter). Handy-Stände und private Angaben der Schüler sind gesichert, stehen aber nicht in der heruntergeladenen Datei. Du kannst jederzeit zusätzlich sichern. Zurückholen geht im Büro am PC.</p>
       <div class="btn-row"><button class="btn btn-primary" onclick="_fsJetztSichern()">Jetzt alles sichern</button></div>
     </div>
@@ -8218,7 +8224,7 @@ function routeFahrschuleFehleranalyse(){
   const rows=counts.map(([fid,n])=>barRowAnim(FAULT_LABEL[fid]||fid,Math.round(n/gesamt*100),`${n}×`,"var(--gruen)")).join("")||'<p class="muted-p">Noch keine Durchfälle erfasst.</p>';
   view.innerHTML=`<div class="view-inner view-read fade-up">
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleStatistik()">← Zurück zur Statistik</button>
-    <div class="res-block" style="animation:none;"><h4>📉 Häufigste Durchfallgründe — alle Fahrlehrer</h4>${rows}</div>
+    <div class="res-block" style="animation:none;"><h4>Häufigste Durchfallgründe, alle Fahrlehrer</h4>${rows}</div>
   </div>`;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     document.querySelectorAll('.bar-fill[data-w]').forEach(el=>{ el.style.width=el.dataset.w+'%'; });
@@ -8227,8 +8233,8 @@ function routeFahrschuleFehleranalyse(){
 
 /* ===== Neue Kalender-Kategorien: Vortest, Simulator, Beratung, Theorie-Prüfung, Erste Hilfe ===== */
 const FS_KATEGORIEN={
-  theorie_pruefung:{titel:"Theorie-Prüfung",art:"theorie",icon:"📘"},
-  ersthilfe:{titel:"Erste Hilfe",art:"ersthilfe",icon:"🚑"}
+  theorie_pruefung:{titel:"Theorie-Prüfung",art:"theorie",icon:""},
+  ersthilfe:{titel:"Erste Hilfe",art:"ersthilfe",icon:""}
 };
 function routeFahrschuleKategorie(key){
   if(!_fsAgg)return;
@@ -8242,19 +8248,19 @@ function routeFahrschuleKategorie(key){
     const name=st?st.name:(t.interessent_name||"— kein Name hinterlegt —");
     let extra="";
     if(key==="simulator") extra=`<div class="fs-sub">Zeitraum: ${esc(t.von||"")}–${esc(t.bis||"")}</div>`;
-    if(key==="beratung"&&!t.sid) extra=`<div class="fs-sub">Interessent (noch kein Schüler) &nbsp;·&nbsp; ${esc(t.interessent_telefon||"– keine Nummer –")}</div>`;
-    if(key==="theorie_pruefung") extra=`<div class="fs-sub" style="margin-top:4px;">${t.theorie_bestanden==null?"Noch offen":(t.theorie_bestanden?'<span style="color:var(--akzent-bright);">✅ Bestanden</span>':'<span style="color:var(--zahl-rot);">❌ Nicht bestanden</span>'+(t.theorie_gesperrt_bis?` · Sperre bis ${isoDE(t.theorie_gesperrt_bis)}`:''))}</div>
+    if(key==="beratung"&&!t.sid) extra=`<div class="fs-sub">Interessent (noch kein Schüler), ${esc(t.interessent_telefon||"– keine Nummer –")}</div>`;
+    if(key==="theorie_pruefung") extra=`<div class="fs-sub" style="margin-top:4px;">${t.theorie_bestanden==null?"Noch offen":(t.theorie_bestanden?'<span style="color:var(--akzent-bright);">Bestanden</span>':'<span style="color:var(--zahl-rot);">Nicht bestanden</span>'+(t.theorie_gesperrt_bis?`, Sperre bis ${isoDE(t.theorie_gesperrt_bis)}`:''))}</div>
       <div class="fs-actions"><button class="fs-btn-activate" onclick="fsTheorieErgebnis(${_jsArg(t.id)},true)">Bestanden</button><button class="fs-btn-kill" onclick="fsTheorieErgebnis(${_jsArg(t.id)},false)">Nicht bestanden</button></div>`;
     if(key==="ersthilfe") extra=`<div class="toggle-row" style="margin-top:6px;"><div class="tc-name" style="font-size:13px;">Bezahlt</div><button class="check-toggle${t.kurs_bezahlt?' on':''}" onclick="fsKursBezahltToggle(${_jsArg(t.id)},${!t.kurs_bezahlt})"></button></div>`;
     return `<div class="fs-card">
       <div class="fs-name">${esc(name)}</div>
-      <div class="fs-sub">${isoDE(t.date)} · ${esc(t.von||"")}–${esc(t.bis||"")} · ${esc(t._fahrlehrerName||"")}</div>
+      <div class="fs-sub">${isoDE(t.date)}, ${esc(t.von||"")}–${esc(t.bis||"")}, ${esc(t._fahrlehrerName||"")}</div>
       ${extra}
     </div>`;
   }).join("")||`<p class="muted-p">Noch keine Termine dieser Art.</p>`;
   view.innerHTML=`<div class="view-inner view-read fade-up">
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button>
-    <div class="res-block" style="animation:none;"><h4>${cfg.icon} ${cfg.titel} (${termine.length})</h4>${rows}</div>
+    <div class="res-block" style="animation:none;"><h4>${cfg.titel} (${termine.length})</h4>${rows}</div>
   </div>`;
 }
 async function fsTheorieErgebnis(terminId,bestanden){
@@ -8268,7 +8274,7 @@ async function fsTheorieErgebnis(terminId,bestanden){
   }
   const {error}=await supa.from("kalender_termine").update(updates).eq("id",terminId);
   if(error){toast("Fehler: "+error.message);return;}
-  toast(bestanden?"Als bestanden markiert ✓":"Nicht bestanden — 2 Wochen Sperre gesetzt ✓");
+  toast(bestanden?"Als bestanden markiert ✓":"Nicht bestanden, 2 Wochen Sperre gesetzt ✓");
   await _fsRefreshAggData();
   routeFahrschuleKategorie("theorie_pruefung");
 }
@@ -8296,27 +8302,27 @@ function routeFahrschuleFahrcheckKontrolle(){
     const st=t.sid?DB.students.find(s=>s.id===t.sid):null;
     const status=t.buero_fc_status||"offen";
     return `<div class="fs-card">
-      <div class="fs-name">${esc(st?st.name:"—")}${t.status==='nicht erschienen'?' <span style="color:#cf9a3e;font-size:11px;font-weight:700;">· NICHT ERSCHIENEN</span>':''}</div>
-      <div class="fs-sub">${isoDE(t.date)} · ${esc(t._fahrlehrerName||"")}${t.buero_fc_nachgereicht_am?` · nachgereicht am ${isoDE(t.buero_fc_nachgereicht_am)}`:''}</div>
+      <div class="fs-name">${esc(st?st.name:"—")}${t.status==='nicht erschienen'?' <span style="color:#cf9a3e;font-size:11px;font-weight:700;">nicht erschienen</span>':''}</div>
+      <div class="fs-sub">${isoDE(t.date)}, ${esc(t._fahrlehrerName||"")}${t.buero_fc_nachgereicht_am?`, nachgereicht am ${isoDE(t.buero_fc_nachgereicht_am)}`:''}</div>
       <div class="fs-actions">
-        <button class="fs-btn-activate" style="${status==='abgegeben'?'':'opacity:.45;'}" onclick="fsFcStatus(${_jsArg(t.id)},'abgegeben',false,true)">✅ Abgegeben</button>
-        <button class="fs-btn-kill" style="${status==='fehlt'?'':'opacity:.45;'}" onclick="fsFcStatus(${_jsArg(t.id)},'fehlt',false,true)">❌ Fehlt</button>
+        <button class="fs-btn-activate" style="${status==='abgegeben'?'':'opacity:.45;'}" onclick="fsFcStatus(${_jsArg(t.id)},'abgegeben',false,true)">Abgegeben</button>
+        <button class="fs-btn-kill" style="${status==='fehlt'?'':'opacity:.45;'}" onclick="fsFcStatus(${_jsArg(t.id)},'fehlt',false,true)">Fehlt</button>
         ${mitNachreichen?`<button class="fs-btn-activate" onclick="fsFcStatus(${_jsArg(t.id)},'abgegeben',true,true)">✓ Nachträglich abgegeben</button>`:''}
       </div>
     </div>`;
   };
   const lehrer=_fsAgg.lehrer||[];
   const lehrerRows=lehrer.map(l=>`<button class="fs-card" style="width:100%;text-align:left;border:none;cursor:pointer;" onclick="fsFahrcheckLehrerWaehlen(${_jsArg(l.id)})">
-    <div class="fs-name">${esc(l.name||l.email)} →</div>
-    <div class="fs-sub">Echten Kalender öffnen — dort direkt am Termin abhaken, bearbeiten, neu anlegen</div>
+    <div class="fs-name">${esc(l.name||l.email)}</div>
+    <div class="fs-sub">Echten Kalender öffnen, dort direkt am Termin abhaken, bearbeiten, neu anlegen</div>
   </button>`).join("")||'<p class="muted-p">Noch keine Fahrlehrer.</p>';
   view.innerHTML=`<div class="view-inner view-read fade-up">
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button>
-    <div class="res-block" style="animation:none;"><h4>📅 Kalender eines Fahrlehrers öffnen</h4>${lehrerRows}</div>
+    <div class="res-block" style="animation:none;"><h4>Kalender eines Fahrlehrers öffnen</h4>${lehrerRows}</div>
     ${fehlt.length?`<div class="res-block" style="animation:none;background:rgba(200,60,60,.08);border-color:rgba(200,60,60,.3);">
-      <h4>❌ Fehlliste — alle Fahrlehrer (${fehlt.length})</h4>${fehlt.map(t=>zeile(t,true)).join("")}
+      <h4>Fehlliste, alle Fahrlehrer (${fehlt.length})</h4>${fehlt.map(t=>zeile(t,true)).join("")}
     </div>`:''}
-    <div class="res-block" style="animation:none;"><h4>🚗 Übersicht, letzte 2 Wochen (${relevant.length})</h4>${relevant.map(t=>zeile(t,false)).join("")||'<p class="muted-p">Keine Termine.</p>'}</div>
+    <div class="res-block" style="animation:none;"><h4>Übersicht, letzte 2 Wochen (${relevant.length})</h4>${relevant.map(t=>zeile(t,false)).join("")||'<p class="muted-p">Keine Termine.</p>'}</div>
   </div>`;
 }
 function fsFahrcheckLehrerWaehlen(lehrerId){
@@ -8368,13 +8374,13 @@ async function _fsLadeSchichtplan(){
     const eintraege=(data||[]).filter(s=>s.datum===dStr);
     const statusFarbe={arbeitet:"#4a8b45",frei:"var(--muted)",krank:"var(--zahl-rot)"};
     html+=`<div class="fs-card">
-      <div class="fs-name">${tage[(d.getDay()+6)%7]} · ${d.getDate()}.${d.getMonth()+1}.</div>
-      ${eintraege.map(e=>`<div class="fs-sub" style="color:${statusFarbe[e.status]||'var(--muted)'};">${esc(e.mitarbeiter_name)} — ${esc(e.status)}${e.notiz?` (${esc(e.notiz)})`:''} <span onclick="fsSchichtLoeschen(${_jsArg(e.id)})" style="cursor:pointer;color:var(--zahl-rot);">✕</span></div>`).join("")||'<div class="fs-sub" style="opacity:.5;">Keine Einträge</div>'}
+      <div class="fs-name">${tage[(d.getDay()+6)%7]}, ${d.getDate()}.${d.getMonth()+1}.</div>
+      ${eintraege.map(e=>`<div class="fs-sub" style="color:${statusFarbe[e.status]||'var(--muted)'};">${esc(e.mitarbeiter_name)}, ${esc(e.status)}${e.notiz?` (${esc(e.notiz)})`:''} <span onclick="fsSchichtLoeschen(${_jsArg(e.id)})" style="cursor:pointer;color:var(--zahl-rot);">✕</span></div>`).join("")||'<div class="fs-sub" style="opacity:.5;">Keine Einträge</div>'}
       <div class="btn-row" style="margin-top:6px;"><button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="fsSchichtHinzufuegen(${_jsArg(dStr)})">+ Eintrag</button></div>
     </div>`;
   }
   const wrap=$("#fsSchichtWrap");
-  if(wrap)wrap.innerHTML=`<button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button><div class="res-block" style="animation:none;"><h4>🗓️ Schichtplan (2 Wochen)</h4>${html}</div>`;
+  if(wrap)wrap.innerHTML=`<button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button><div class="res-block" style="animation:none;"><h4>Schichtplan (2 Wochen)</h4>${html}</div>`;
 }
 async function fsSchichtHinzufuegen(datum){
   const name=(prompt("Name der Mitarbeiterin/des Mitarbeiters:")||"").trim();
@@ -8421,12 +8427,12 @@ async function _fsLadeUrlaub(){
   const {data}=await supa.from("fahrschule_urlaub").select("*").eq("fahrschule_id",_fsAgg.fahrschuleId).gte("bis",heute).order("von");
   const rows=(data||[]).map(u=>`<div class="fs-card">
     <div class="fs-name">${esc(_fsUrlaubName(u))}</div>
-    <div class="fs-sub">${u.von===u.bis?isoDE(u.von):isoDE(u.von)+" – "+isoDE(u.bis)}${u.notiz?` · ${esc(u.notiz)}`:''}</div>
+    <div class="fs-sub">${u.von===u.bis?isoDE(u.von):isoDE(u.von)+" – "+isoDE(u.bis)}${u.notiz?`, ${esc(u.notiz)}`:''}</div>
     ${_fsUrlaubOhneKalender(u)?'<div class="fs-sub" style="font-weight:700;">Ohne Kalender (blockiert nichts)</div>':""}
     <div class="fs-actions"><button class="fs-btn-kill" onclick="fsUrlaubLoeschen(${_jsArg(u.id)})">Löschen</button></div>
   </div>`).join("")||'<p class="muted-p">Aktuell kein eingetragener Urlaub.</p>';
   const wrap=$("#fsUrlaubWrap");
-  if(wrap)wrap.innerHTML=`<button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button><div class="res-block" style="animation:none;"><h4>🏖️ Urlaub (anstehend)</h4>${rows}
+  if(wrap)wrap.innerHTML=`<button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button><div class="res-block" style="animation:none;"><h4>Urlaub (anstehend)</h4>${rows}
     <div class="btn-row" style="margin-top:10px;"><button class="btn btn-primary" onclick="fsUrlaubHinzufuegen()">+ Urlaub eintragen</button></div>
   </div>`;
 }
@@ -8512,10 +8518,10 @@ async function _fsInjectDetailExtras(sid){
     anmeldeBlock=`<div class="field" style="margin-top:8px;"><label style="font-size:11px;">Angemeldet seit</label>
       <p style="margin:2px 0 0;font-size:13.5px;">${erstellt.toLocaleDateString('de-DE')}</p></div>
       <div class="field" style="margin-top:6px;"><label style="font-size:11px;">Papiere laufen ab (1 Jahr nach Anmeldung)</label>
-      <p style="margin:2px 0 0;font-size:13.5px;${warnung?'color:var(--zahl-rot);font-weight:700;':''}">${ablauf.toLocaleDateString('de-DE')}${warnung?(tageBisAblauf<0?' · ABGELAUFEN':` · noch ${tageBisAblauf} Tage`):''}</p></div>`;
+      <p style="margin:2px 0 0;font-size:13.5px;${warnung?'color:var(--zahl-rot);font-weight:700;':''}">${ablauf.toLocaleDateString('de-DE')}${warnung?(tageBisAblauf<0?', abgelaufen':`, noch ${tageBisAblauf} Tage`):''}</p></div>`;
   }
   const html=`<div id="fsDetailExtras" class="res-block" style="animation:none;">
-    <h4>🏫 Fahrschule</h4>
+    <h4>Fahrschule</h4>
     <div class="field"><label style="font-size:11px;">Fahrlehrer</label>
       <select id="fsDetailLehrerSelect" style="width:100%;">${lehrerOptions}</select></div>
     <div class="field" style="margin-top:8px;" id="fsBeiLehrerSeit"><label style="font-size:11px;">Bei diesem Fahrlehrer seit</label><p style="margin:2px 0 0;font-size:13.5px;color:var(--muted);">Lade…</p></div>
@@ -8526,7 +8532,7 @@ async function _fsInjectDetailExtras(sid){
     <div class="field" style="margin-top:8px;"><label style="font-size:11px;">To-do / aktueller Stand</label>
       <textarea id="fsDetailBueroTodo" rows="2" style="width:100%;">${esc(s._buero_todo||"")}</textarea></div>
     <div class="btn-row" style="margin-top:8px;"><button class="btn btn-primary" onclick="fsDetailExtrasSpeichern(${_jsArg(sid)})">Speichern</button></div>
-    ${istTurbo?`<div class="btn-row" style="margin-top:8px;"><button class="btn btn-ghost" onclick="fsSerientermineSheet(${_jsArg(sid)})">🔁 Serientermine anlegen (Turboboost)</button></div>`:''}
+    ${istTurbo?`<div class="btn-row" style="margin-top:8px;"><button class="btn btn-ghost" onclick="fsSerientermineSheet(${_jsArg(sid)})">Serientermine anlegen (Turboboost)</button></div>`:''}
   </div>`;
   const anchor=document.querySelector(".view-inner");
   if(anchor) anchor.insertAdjacentHTML("beforeend",html);
@@ -8545,8 +8551,8 @@ async function fsSerientermineSheet(sid){
   const s=DB.students.find(x=>x.id===sid); if(!s)return;
   const zielLehrer=s._fahrlehrerId;
   if(!zielLehrer){toast("Erst einen Fahrlehrer zuweisen, bevor Serientermine angelegt werden können.");return;}
-  openSheet(`<div class="sheet-h">🔁 Serientermine — ${esc(s.name)}</div>
-    <p class="muted-p" style="font-size:12.5px;margin:-4px 0 10px;">Nur für Turboboost — mehrere Termine auf einmal anlegen.</p>
+  openSheet(`<div class="sheet-h">Serientermine, ${esc(s.name)}</div>
+    <p class="muted-p" style="font-size:12.5px;margin:-4px 0 10px;">Nur für Turboboost, mehrere Termine auf einmal anlegen.</p>
     <div class="field"><label>Startdatum</label><input type="date" id="stDate" value="${todayISO()}"></div>
     <div class="field"><label>Uhrzeit</label><input type="time" id="stVon" value="10:00"></div>
     <div class="field"><label>Art</label>
@@ -8618,7 +8624,7 @@ function _fsInjectTurboFilter(){
   const searchWrap=document.getElementById("homeSearchRow")||document.querySelector(".search-wrap");
   if(!searchWrap)return;
   searchWrap.insertAdjacentHTML("afterend",`<div id="fsTurboFilter" style="margin:8px 0 4px;">
-    <button class="es-act" id="fsTurboToggleBtn">⚡ Nur Turboboost anzeigen</button>
+    <button class="es-act" id="fsTurboToggleBtn">Nur Turboboost anzeigen</button>
   </div>`);
   let aktiv=false;
   document.getElementById("fsTurboToggleBtn").addEventListener("click",function(){
@@ -8646,14 +8652,14 @@ async function routeFahrschuleProvisionen(){
   const eurCent=v=>Number(v||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
   const uebersicht=Object.entries(gesamt).map(([id,sum])=>`<div class="fs-sub">${esc(lehrerName(id))}: <b style="color:var(--txt);">${eurCent(sum)}</b></div>`).join("")||'<p class="muted-p" style="font-size:13px;">Noch keine Provisionen erfasst.</p>';
   const liste=(data||[]).map(p=>`<div class="fs-card">
-    <div class="fs-name">${esc(lehrerName(p.fahrlehrer_id))} — ${eurCent(p.betrag)}</div>
-    <div class="fs-sub">${esc(p.typ||"")} · ${isoDE(p.erstellt_am.slice(0,10))} · ${p.status==='ausgezahlt'?'<span class="fs-status-on">Ausgezahlt</span>':p.status==='storniert'?'<span style="color:var(--muted);">Storniert</span>':'<span style="color:var(--orange);">Offen</span>'}</div>
+    <div class="fs-name">${esc(lehrerName(p.fahrlehrer_id))}, ${eurCent(p.betrag)}</div>
+    <div class="fs-sub">${esc(p.typ||"")}, ${isoDE(p.erstellt_am.slice(0,10))}, ${p.status==='ausgezahlt'?'<span class="fs-status-on">Ausgezahlt</span>':p.status==='storniert'?'<span style="color:var(--muted);">Storniert</span>':'<span style="color:var(--orange);">Offen</span>'}</div>
     ${p.status==='offen'?`<div class="fs-actions"><button class="fs-btn-activate" onclick="fsProvisionAuszahlen(${_jsArg(p.id)})">Als ausgezahlt markieren</button></div>`:''}
   </div>`).join("")||'';
   const wrap=$("#fsProvWrap");
   if(wrap)wrap.innerHTML=`
     <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschuleDashboard()">← Zurück zur Übersicht</button>
-    <div class="res-block" style="animation:none;"><h4>💰 Provisionen — Übersicht offen</h4>${uebersicht}</div>
+    <div class="res-block" style="animation:none;"><h4>Provisionen, Übersicht offen</h4>${uebersicht}</div>
     <div class="res-block" style="animation:none;"><h4>+ Neue Provision erfassen</h4>
       <div class="btn-row"><button class="btn btn-primary" onclick="fsProvisionErfassen()">Verkauf erfassen</button></div>
     </div>
@@ -8803,11 +8809,11 @@ async function routeFahrschuleKalender(fahrschuleId,weekStart){
       const lehrerName=l?(l.name||l.email):_fsNameAusAlle(t.fahrlehrer_id,"?");
       const schuelerName=schuelerNamen[t.schueler_id]||(t.payload&&t.payload.name)||"–";
       return `<button class="fs-card" style="width:100%;text-align:left;border:none;border-left:4px solid ${farbe};cursor:pointer;" onclick="fsTerminBearbeiten(${_jsArg(t.id)})">
-        <div class="fs-name">${esc(t.von||"")}–${esc(t.bis||"")} · ${esc(schuelerName)}</div>
-        <div class="fs-sub">${esc(lehrerName)} &nbsp;·&nbsp; ${esc(t.fahrzeug||"–")} &nbsp;·&nbsp; ${esc(t.art||"–")}</div>
+        <div class="fs-name">${esc(t.von||"")}–${esc(t.bis||"")}, ${esc(schuelerName)}</div>
+        <div class="fs-sub">${esc(lehrerName)}, ${esc(t.fahrzeug||"–")}, ${esc(t.art||"–")}</div>
       </button>`;
     }).join("")||'<p class="muted-p" style="font-size:12.5px;">Keine Termine.</p>';
-    tageHtml+=`<div class="res-block" style="animation:none;"><h4>${tage[i]} · ${tagDate.getDate()}.${tagDate.getMonth()+1}.</h4>${rows}</div>`;
+    tageHtml+=`<div class="res-block" style="animation:none;"><h4>${tage[i]}, ${tagDate.getDate()}.${tagDate.getMonth()+1}.</h4>${rows}</div>`;
   }
 
   const lehrerOptions=`<option value="">Alle Fahrlehrer</option>`+lehrer.map(l=>`<option value="${l.id}" ${l.id===filterLehrer?"selected":""}>${esc(l.name||l.email)}</option>`).join("");
@@ -8935,7 +8941,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.17.2";
+const APP_VERSION="2026.12.17.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -9672,13 +9678,8 @@ function ring(pct,size,stroke,color){
 }
 function animateRings(){requestAnimationFrame(()=>requestAnimationFrame(()=>{
   document.querySelectorAll(".ring-fg").forEach(c=>{c.style.strokeDashoffset=c.dataset.target;});}));}
-function countUp(el,target,suffix){
-  const t0=performance.now(),dur=800,from=0;
-  function step(t){const k=Math.min(1,(t-t0)/dur);const e=1-Math.pow(1-k,3);
-    el.textContent=Math.round(from+(target-from)*e)+(suffix||"");
-    if(k<1)requestAnimationFrame(step);}
-  requestAnimationFrame(step);
-}
+// Ohne KI-Look (17.12.2026): Zahlen stehen sofort da, ohne Hochzählen von 0
+function countUp(el,target,suffix){ el.textContent=Math.round(target)+(suffix||""); }
 // W45: Läuft gerade ein Rückgängig-Hinweis, kommt eine normale Meldung in ein zweites Feld darüber – sie darf das Rückgängig
 // nicht wegnehmen (vorher: Knopf weg, Absage-Mail ging sofort raus, obwohl „Rückgängig“ noch angeboten war).
 function _undoLaeuft(){ const t=$("#toast"); return !!(t&&t.classList.contains("undo")&&t.classList.contains("show")&&t._undos&&t._undos.length); }
@@ -13327,7 +13328,7 @@ function routeSettings(){
         <div class="res-block" style="animation:none;"><h4>Ausbildungsplan-Vorlagen</h4>
           <p>Grundstufe, Aufbaustufe und Leistungsstufe individuell gestalten — z.B. eigene Prüfgebiete anlegen.</p>
           <div class="btn-row"><button class="btn btn-ghost" onclick="routePlanVorlagen()">Vorlagen verwalten</button></div></div>
-        <div class="res-block" style="animation:none;"><h4>⬛ QR-Code für andere Links</h4>
+        <div class="res-block" style="animation:none;"><h4>QR-Code für andere Links</h4>
           <p>Für Aushänge oder Flyer mit einem beliebigen Link. <b>Nicht für Buchungen</b>${eigenerSlug?": deinen Buchungs-QR fürs Auto findest du unter Mehr › Buchungs-QR fürs Auto":""}. Der Code entsteht im Gerät, ohne fremden Dienst.</p>
           <div class="field"><input type="text" id="qrEingabe" placeholder="https://…" autocomplete="off" value="https://serband1995-hue.github.io/Fahrlehrer-Kompass-/check.html"></div>
           <div class="btn-row"><button class="btn btn-ghost" id="qrErzeugen">Code erzeugen</button></div>
@@ -18768,7 +18769,7 @@ function _verdienstModulHTMLContent(){
   if(bonusJetzt){
     bisHtml=`<div class="th-goal" style="border-color:rgba(207,154,62,.4);background:rgba(207,154,62,.1);"><div class="thg-lab">Bonus erreicht!</div><div class="thg-val" style="color:#cf9a3e;">+${_eurMasked(v.bonus)} dabei</div></div>`;
   }else if(bonusMitPlan){
-    bisHtml=`<div class="th-goal"><div class="thg-lab">✓ Mit geplanten Terminen → Bonus</div><div class="thg-val">${_bonusUE} UE</div></div>`;
+    bisHtml=`<div class="th-goal"><div class="thg-lab">Mit geplanten Terminen bis zum Bonus</div><div class="thg-val">${_bonusUE} UE</div></div>`;
   }else{
     bisHtml=`<div class="th-goal"><div class="thg-lab">Für den Bonus noch legen</div><div class="thg-val">${fmtUE(restUE)} UE, ~${Math.ceil(restUE/2)} Fahrstd.</div></div>`;
   }
@@ -18814,7 +18815,7 @@ function _verdienstModulHTMLContent(){
       ${miniStatAnim("Theorie",mk.theorieCount,"","Termine")}
     </div>
     ${fcAusnahmenGesamt?`<div class="vd-offen" style="margin-top:2px;">FC-Ausnahmen: ${mk.fcV1+mk.fcV2}× vergessen${mk.fcBewusst?`, ${mk.fcBewusst}× bewusst nur 1`:''}, ${mk.fcGeschenkt}× geschenkt, <b>${_eurMasked(mk.fcVerlust)}</b> entgangen</div>`:`<p class="muted-p" style="font-size:12.5px;margin-top:2px;">Keine FC-Ausnahmen diesen Monat ✓</p>`}
-    ${(mk.noshow1+mk.noshow2)?`<div class="vd-offen" style="margin-top:6px;border-color:var(--gruen-line);background:rgba(58,115,80,.08);">✓ No-Shows berechnet: ${mk.noshow1}× 1 Einheit, ${mk.noshow2}× beide Einheiten, <b>${_eurMasked(mk.noshowEuro)}</b> gutgeschrieben</div>`:''}
+    ${(mk.noshow1+mk.noshow2)?`<div class="vd-offen" style="margin-top:6px;border-color:var(--gruen-line);background:rgba(58,115,80,.08);">No-Shows berechnet: ${mk.noshow1}× 1 Einheit, ${mk.noshow2}× beide Einheiten, <b>${_eurMasked(mk.noshowEuro)}</b> gutgeschrieben</div>`:''}
   </div>`;
 }
 // Kennzahlen für die erweiterte Monats-Statistik (Bereich 7, Punkt 2)
