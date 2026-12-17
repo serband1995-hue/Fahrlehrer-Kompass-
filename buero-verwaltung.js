@@ -372,7 +372,7 @@ function vwVorschauZeigen(dlg, v) {
   let fuss;
   if (!v.ok || !v.wiederherstellbar) fuss = `<p class="dialog-meldung fehler" role="alert">Diese Sicherung lässt sich nicht zurückholen (${esc(v.grund === "pruefsumme" ? "sie wurde nachträglich verändert" : v.grund === "altes_format" ? "altes Format" : v.grund === "folge_loeschung" ? "dabei würden weitere Einträge mitgelöscht" : v.grund === "konflikt" ? "ein Eintrag gehört inzwischen zu einer anderen Fahrschule" : "sie enthält Einträge, die nicht zu dieser Fahrschule gehören")}).</p>`;
   else if (!summe) fuss = `<p class="marke-pill gruen">Nichts zu tun: alles ist schon so.</p>`;
-  else if (!v.darf_wiederherstellen) fuss = `<p class="vw-warn">🔒 Zurückholen darf nur die Leitung der Fahrschule. Sie sieht dieselbe Vorschau.</p>`;
+  else if (!v.darf_wiederherstellen) fuss = `<p class="vw-warn">Zurückholen darf nur die Leitung der Fahrschule. Sie sieht dieselbe Vorschau.</p>`;
   else fuss = `<p>Vorher wird der jetzige Stand automatisch gesichert. Zum Bestätigen den Code eintippen: <b class="vw-code">${esc(v.code)}</b></p>
     <label class="vw-code-feld">Code eintippen<input name="code" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="${esc(v.code)}" required></label>`;
   // Komplett: was seit dem Backup dazukam und nie gelöscht wird (Belege, Punkte, Mails, Protokoll) – Zahlungsstand am Schüler

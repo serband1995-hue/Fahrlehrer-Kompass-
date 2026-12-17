@@ -158,7 +158,7 @@ function nwUebersichtHTML(x, d, st) {
   const u = st.unterschrift, alt = !nwNeuesRecht(st.heute);
   const zeilen = st.gelaufen.slice().reverse().map((t) => {
     const us = nwUnterschrift(t);
-    const usTxt = !alt ? "" : us === "ok" ? `<span class="marke-pill gruen">✓ unterschrieben</span>` : us === "neu" ? `<span class="marke-pill rot" title="Nach der Unterschrift geändert">⚠ neu unterschreiben</span>` : `<span class="marke-pill gelb">offen</span>`;
+    const usTxt = !alt ? "" : us === "ok" ? `<span class="marke-pill gruen">✓ unterschrieben</span>` : us === "neu" ? `<span class="marke-pill rot" title="Nach der Unterschrift geändert">neu unterschreiben</span>` : `<span class="marke-pill gelb">offen</span>`;
     return `<li class="nw-zeile"><span class="nw-wann"><b>${esc(datumDE(t.datum))}</b> ${esc(t.von || "")}–${esc(t.bis || "")}</span>
       <span class="nw-was">${esc(nwArtText(t))}, <span class="nw-nb">${nwMinuten(t)} Min.</span>, <span class="nw-nb">${esc(lehrerName(t.fahrlehrer_id) || "–")}</span></span>
       <span class="nw-us">${usTxt}</span>

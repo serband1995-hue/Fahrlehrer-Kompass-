@@ -388,9 +388,7 @@
       if (!box.firstElementChild && !box.textContent.trim()) box.innerHTML = leer("Hier kommt bald etwas zum Einstellen.");
       const h = box.firstElementChild; // Überschrift = Themenname: am Handy steht der Name schon oben
       if (h && h.classList.contains("es-abschnitt") && h.textContent.trim() === aktiv.titel) h.classList.add("es-doppelt");
-      // sanft einblenden nur beim Wechsel des Themas (nicht beim ersten Zeichnen, nicht beim Neuzeichnen desselben Themas)
-      const key = schmal() ? hashThema() : aktiv.id;
-      if (Z.key !== undefined && Z.key !== key) { void box.offsetWidth; box.classList.add("es-ein"); }
+      const key = schmal() ? hashThema() : aktiv.id; // Ohne KI-Look (17.12.2026): kein Einblenden mehr beim Themenwechsel
       Z.key = key; Z.el = box; Z.id = aktiv.id; Z.nr = typeof buNr === "function" ? buNr() : null;
     }
     Z.halte = null;

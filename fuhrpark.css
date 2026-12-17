@@ -25,8 +25,7 @@
 .fp-meldung::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--punkt,var(--gelb));}
 
 /* ---------- Büro: Tabelle der Autos (Tabelle selbst aus buero.css) ---------- */
-.fp-tab tr.rot>td:first-child{box-shadow:inset 4px 0 0 var(--rot);} .fp-tab tr.gelb>td:first-child{box-shadow:inset 4px 0 0 var(--gelb);}
-.fp-tab tr.gruen>td:first-child{box-shadow:inset 4px 0 0 var(--gruen);} .fp-tab tr.grau>td:first-child{box-shadow:inset 4px 0 0 var(--line);}
+/* Ohne KI-Look Teil 2: kein Farbstreifen links, die Ampel steht als Punkt in der Spalte „Stand“ */
 .fp-auto{display:grid;gap:2px;justify-items:start;width:100%;min-height:44px;padding:var(--a1) 0;border:0;background:transparent;color:var(--txt);font:inherit;text-align:left;cursor:pointer;}
 .fp-auto b{font-size:var(--s-basis);overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;}
 .fp-auto:hover b{text-decoration-color:var(--akzent-dark);}
@@ -136,9 +135,6 @@ body.light .fp-app{--schatten-auf:0 8px 28px rgba(30,30,45,.16);--rot-soft:rgba(
   .fp-tab tr{display:grid;gap:var(--a2);padding:var(--a3) 0 var(--a3) var(--a3);border-bottom:1px solid var(--line-soft);}
   .fp-tab tr:last-child{border-bottom:0;}
   .fp-tab td,.fp-tab td.zahlspalte{display:block;padding:0;border:0;text-align:left;}
-  .fp-tab tr[class]>td:first-child{box-shadow:none;}
-  .fp-tab tr.rot{box-shadow:inset 4px 0 0 var(--rot);} .fp-tab tr.gelb{box-shadow:inset 4px 0 0 var(--gelb);}
-  .fp-tab tr.gruen{box-shadow:inset 4px 0 0 var(--gruen);} .fp-tab tr.grau{box-shadow:inset 4px 0 0 var(--line);}
   .fp-tab td.zahlspalte{font-size:var(--s-klein);color:var(--muted);}
   .fp-tab td.zahlspalte::after{content:" Termine in den nächsten 7 Tagen";}
   .fp-tab .fz-link-name{display:none;}
