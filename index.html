@@ -3291,6 +3291,7 @@ body .hero-tag,#view[data-seite2] .hero-tag{font-style:normal !important;}
 /* Leitung: Karte „Zur Büro-Seite“ als klarer Knopf (Akzent-Rand, Pfeil entfällt) */
 body .fs-buero-link{border:1.5px solid var(--akzent) !important;background:color-mix(in srgb,var(--akzent) 9%,var(--surface)) !important;}
 body .fs-buero-link .fbl-t{color:var(--akzent);}
+body:not(.light) .fs-buero-link{border-color:var(--akzent-bright) !important;} body:not(.light) .fs-buero-link .fbl-t{color:var(--akzent-bright);}
 </style>
 </head>
 <body>
@@ -6873,7 +6874,7 @@ async function renderAdminPanel() {
       const rolleLabel = p.rolle === 'entfernt' ? 'gelöscht' : p.rolle === 'super_admin' ? '' : (p.rolle === 'fahrlehrer' ? `<span class="ic ic-clay" style="font-size:12px;">${ICN.car}</span> Fahrlehrer` : esc(p.rolle));
       return `<div class="ap-card">
         <div class="ap-email">${esc(displayEmail)}${isMe ? ' <span style="font-size:10px;color:#4a8b45;font-weight:700">(Du)</span>' : ''}</div>
-        <div class="ap-role">${rolleLabel} &nbsp;<span class="${p.aktiv ? 'ap-status-on' : 'ap-status-off'}">${p.aktiv ? 'Aktiv' : 'GESPERRT'}</span></div>
+        <div class="ap-role">${rolleLabel} &nbsp;<span class="${p.aktiv ? 'ap-status-on' : 'ap-status-off'}">${p.aktiv ? 'Aktiv' : 'Gesperrt'}</span></div>
         ${!isMe && p.rolle !== 'entfernt' ? `<div class="ap-actions">
           ${p.aktiv
             ? `<button class="ap-kill" onclick="toggleUser(${_jsArg(p.id)}, false)">Sperren</button>`
@@ -7260,7 +7261,7 @@ async function renderFsEmpfehlungenListe(){
     return `<div class="fs-card" style="background:rgba(58,115,80,.12);border-color:rgba(58,115,80,.35);margin-bottom:8px;"><div class="fs-name">Deine Plattform-Einnahmen</div><div class="fs-sub">${eur(summe)} aus bezahlten Vermittlungen ${alleBezahlt?"insgesamt":"(nur die neuesten 40)"}, nur für dich sichtbar.</div></div>`;
   })();
   el2.innerHTML=platSummeHTML+(data.length>=40?'<p class="muted-p" style="font-size:12.5px;">Gezeigt werden höchstens die neuesten 40 Empfehlungen. Alle stehen auf der Büro-Seite.</p>':'')+data.map(e=>`<div class="fs-card" data-empf="${e.id}">
-    <div class="fs-name">${esc(e.schueler_name)} <span style="font-size:11px;color:var(--muted);font-weight:400;">${e.typ==="simulator"?"Simulator":"Videoakademie"}</span></div>
+    <div class="fs-name">${esc(e.schueler_name)}<span style="font-size:11px;color:var(--muted);font-weight:400;">, ${e.typ==="simulator"?"Simulator":"Videoakademie"}</span></div>
     <div class="fs-sub">${istKeineProvision(e)?"Büro (keine Provision)":"von "+esc(e.fahrlehrer_name)}, ${isoDE((e.erstellt_am||"").slice(0,10))}, <b>${esc(STATUS_LABEL[e.status]||e.status)}</b>${e.betrag!=null?`, ${eur(e.betrag)}`:''}</div>
     <div class="fs-actions">
       ${e.status==="empfohlen"?`<button class="fs-btn-kill" style="background:var(--surface-2);color:var(--txt);" data-empf-zugang="${e.id}">Zugangsdaten ausgegeben</button>`:''}
@@ -7453,7 +7454,7 @@ async function routeFahrschuleDetail(fahrschuleId){
   const backBtn=binSuper?`<button class="btn btn-ghost" style="margin-bottom:10px;" onclick="routeFahrschulenListe()">← Alle Fahrschulen</button>`:"";
   const killSwitch=binSuper?`<div class="res-block" style="animation:none;${fs.aktiv?'':'background:rgba(200,60,60,.1);border-color:rgba(200,60,60,.3)'}">
       <h4>${esc(fs.name)}</h4>
-      <p style="color:var(--muted);font-size:13px;">${fs.aktiv?'Aktiv':'GESPERRT'}</p>
+      <p style="color:var(--muted);font-size:13px;">${fs.aktiv?'Aktiv':'Gesperrt'}</p>
       <div class="btn-row">${fs.aktiv
         ?`<button class="btn btn-ghost" style="color:var(--zahl-rot);" onclick="toggleFahrschuleAktiv(${_jsArg(fs.id)},false)">Fahrschule sperren</button>`
         :`<button class="btn btn-primary" onclick="toggleFahrschuleAktiv(${_jsArg(fs.id)},true)">Fahrschule freischalten</button>`}</div>

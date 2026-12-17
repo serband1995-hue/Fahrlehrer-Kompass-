@@ -404,6 +404,24 @@ for (const g of GROESSEN) {
     if (/rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)/.test(r.bg)) f.push("Hintergrund weiß/leer: " + r.bg);
     return f;
   });
+  for (const hell of [true, false]) {
+    await pruefe(`G1b ${P}`, `Knopf „Zur Büro-Seite“ (${hell ? "hell" : "dunkel"}): Titel und Untertitel mit Kontrast mind. 4,5:1 (Richter 17.12.2026)`, async () => {
+      await page.evaluate((h) => document.body.classList.toggle("light", h), hell); await warte(page, 600);
+      const r = await page.evaluate(() => {
+        const rgb = (c) => { const m = c.match(/[\d.]+/g) || []; const k = /^color\(srgb/.test(c) ? 255 : 1; return { r: (+m[0] || 0) * k, g: (+m[1] || 0) * k, b: (+m[2] || 0) * k, a: m[3] == null ? 1 : +m[3] }; }; // color-mix() liefert „color(srgb 0..1)“
+        const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+        const hinter = (el) => { const schichten = []; for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.a > 0) schichten.push(c); if (c.a >= 1) break; }
+          let erg = schichten.length && schichten[schichten.length - 1].a >= 1 ? schichten.pop() : rgb(getComputedStyle(document.body).backgroundColor);
+          while (schichten.length) { const c = schichten.pop(); erg = { r: c.r * c.a + erg.r * (1 - c.a), g: c.g * c.a + erg.g * (1 - c.a), b: c.b * c.a + erg.b * (1 - c.a), a: 1 }; } return erg; };
+        const kontrast = (el) => { const a = lum(rgb(getComputedStyle(el).color)), b = lum(hinter(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+        const els = [...document.querySelectorAll("#view .fs-buero-link .fbl-t, #view .fs-buero-link .fbl-s")];
+        return els.map((e) => [e.innerText.trim().slice(0, 30), Math.round(kontrast(e) * 100) / 100]);
+      });
+      await page.evaluate(() => document.body.classList.add("light"));
+      if (!r.length) return "Titel/Untertitel nicht gefunden";
+      return r.filter((x) => x[1] < 4.5).map((x) => `„${x[0]}“ Kontrast ${x[1]}:1`);
+    });
+  }
   await pruefe(`H3 ${P}`, "Start der Gesamtansicht nicht breiter als der Bildschirm", () => zuBreit(page));
   await pruefe(`G2 ${P}`, "Büro-Rolle: Knopf sichtbar; Fahrlehrer-Rolle: kein Knopf", async () => {
     await daten(page, "fs", "buero"); await ev(page, `routeFahrschuleDashboard()`); await warte(page, 300);
