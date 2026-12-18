@@ -240,6 +240,13 @@ const sid = testSchueler();
   pruef(vorher !== nachher && Number(nachher.split("/")[0]) === Number(vorher.split("/")[0]) + 3, "R2: Übersicht zeigt alte Zahlen " + vorher + " → " + nachher);
   await gehe(`akte?id=${sid}&reiter=nachweis`); await page.waitForSelector("#akteNachweis .nw-kacheln");
   pruef((await page.locator("#akteNachweis .nw-kachel:has-text('Unterschriften') b").innerText()) === nachher, "R2: Übersicht und Nachweis-Reiter zeigen verschiedene Zahlen");
+  // R3 (Richter): stilles Nachladen schlägt fehl → keine Endlosschleife (höchstens 2 Versuche in 3 s), Kacheln bleiben
+  await gehe(`akte?id=${sid}`); await page.waitForSelector(".akte-karte .nw-kacheln");
+  await page.evaluate(() => { window.__r3 = 0; window.__r3Echt = nwLadenGeteilt; window.nwLadenGeteilt = async () => { window.__r3++; await new Promise((r) => setTimeout(r, 20)); return { fehler: "Netz weg" }; }; });
+  await page.evaluate(() => ladeDaten()); await page.waitForTimeout(3000);
+  const r3 = await page.evaluate(() => ({ n: window.__r3, kacheln: document.querySelectorAll(".akte-karte .nw-kacheln").length }));
+  await page.evaluate(() => { window.nwLadenGeteilt = window.__r3Echt; });
+  pruef(r3.n >= 1 && r3.n <= 2 && r3.kacheln === 1, "R3: Endlos-Nachladen nach Fehler oder Kacheln weg " + JSON.stringify(r3));
   // Entwurf gehört der Person: anderer Schlüssel verwirft ihn
   await page.evaluate((s) => { AKTE_ENTWURF[s] = { nz: "fremd", ag: "", wer: "andere|person" }; }, sid);
   await gehe(`akte?id=${sid}&reiter=notizen`);

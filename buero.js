@@ -2158,9 +2158,10 @@ function akteStandKarte(x) {
     if (typeof nwPruefeSchluessel === "function") nwPruefeSchluessel();
     const d = NW.stand[id];
     // Stand älter als das letzte Laden der Seite: sofort zeigen, still neu laden, danach einmal neu zeichnen (neuer Stand ist jünger: keine Schleife)
-    if (d && d.geladenAm < (S.geladenAm ? S.geladenAm.getTime() : 0) && !akteNwLaeuft[id]) {
+    // Richter R3 (18.12.2026): nach einem Fehler 30 s Pause und nicht neu zeichnen (die alten Kacheln bleiben stehen), sonst Endlosschleife
+    if (d && d.geladenAm < (S.geladenAm ? S.geladenAm.getTime() : 0) && !akteNwLaeuft[id] && !(akteNwFehler[id] && Date.now() - akteNwFehler[id] < 30000)) {
       akteNwLaeuft[id] = true;
-      nwLadenGeteilt(id).then((r) => { akteNwLaeuft[id] = false; if (r.fehler) akteNwFehler[id] = Date.now(); if (document.body.dataset.bereich === "akte" && akteId() === id) zeichne(); });
+      nwLadenGeteilt(id).then((r) => { akteNwLaeuft[id] = false; if (r.fehler) { akteNwFehler[id] = Date.now(); return; } if (document.body.dataset.bereich === "akte" && akteId() === id) zeichne(); });
     }
     if (d) {
       const st = nwStand(x, d);
