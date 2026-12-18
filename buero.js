@@ -1978,7 +1978,7 @@ function renderSchueler() {
       <td>${standHTML(a, x)}<div class="unter">Theorie ${esc(theo)}</div></td>
       <td class="nur-sehr-breit">${naechster[x.id] ? esc(datumDE(naechster[x.id])) : '<span class="leise">–</span>'}</td>
       <td>${istAktiv(x) ? `<span class="marke-pill ${rf}">${rt}</span>` : '<span class="leise">–</span>'}${testfahrt ? `<div class="unter">${testfahrt}</div>` : ""}${notizPill(x.id)}${aufgabePill(x.id)}</td>
-      <td class="aktionen"><div class="aktionen-box">${b197 && !x.b197_testfahrt_am && istAktiv(x) ? `<button class="knopf klein" data-testfahrt="${esc(x.id)}" type="button">Testfahrt ✓</button>` : ""}${zahlungKnoepfe(x, { kurz: true })}${typeof belegDarf === "function" && belegDarf() ? `<button class="knopf klein" data-sbeleg="${esc(x.id)}" type="button" title="Zahlungsbeleg (Quittung) erstellen">Beleg</button>` : ""}${typeof punkteAn === "function" && punkteDarf() && punkteAn() ? `<button class="knopf klein" data-spunkte="${esc(x.id)}" type="button" title="Punktekonto des Schülers">Punkte</button>` : ""}<button class="knopf klein" data-sbearb="${esc(x.id)}" type="button">Bearbeiten</button></div></td>
+      <td class="aktionen"><div class="aktionen-box">${b197 && !x.b197_testfahrt_am && istAktiv(x) ? `<button class="knopf klein" data-testfahrt="${esc(x.id)}" type="button">Testfahrt ✓</button>` : ""}${zahlungKnoepfe(x, { kurz: true })}${typeof belegDarf === "function" && belegDarf() ? `<button class="knopf klein" data-sbeleg="${esc(x.id)}" type="button" title="Zahlungsbeleg (Quittung) erstellen">Beleg</button>` : ""}${typeof punkteAn === "function" && punkteDarf() && punkteAn() ? `<button class="knopf klein" data-spunkte="${esc(x.id)}" type="button" title="Punktekonto des Schülers">Punkte</button>` : ""}${typeof nachweisDialog === "function" ? `<button class="knopf klein" data-snachweis="${esc(x.id)}" type="button" title="Ausbildungsnachweis: Fahrstunden, Unterschriften, Druck">Nachweis</button>` : ""}<button class="knopf klein" data-sbearb="${esc(x.id)}" type="button">Bearbeiten</button></div></td>
     </tr>`;
   }).join("");
   const lehrerOpt = `<option value="">Alle Fahrlehrer</option><option value="ohne"${lehrerFilter === "ohne" ? " selected" : ""}>Ohne Fahrlehrer</option>` +
@@ -2044,6 +2044,7 @@ function bindeSchueler(ziel) {
   });
   bindeZahlKnoepfe(ziel);
   ziel.querySelectorAll("[data-sbearb]").forEach((b) => b.addEventListener("click", () => schuelerDialog(b.dataset.sbearb)));
+  ziel.querySelectorAll("[data-snachweis]").forEach((b) => b.addEventListener("click", () => nachweisDialog(b.dataset.snachweis))); // 🗣 18.12.2026: Nachweis direkt aus der Liste
   ziel.querySelectorAll("[data-sbeleg]").forEach((b) => b.addEventListener("click", () => belegDialog(b.dataset.sbeleg))); // W19 Teil 2
   ziel.querySelectorAll("[data-spunkte]").forEach((b) => b.addEventListener("click", () => punkteDialog(b.dataset.spunkte))); // W19 Teil 3
 }
@@ -2719,6 +2720,7 @@ function schuelerDialog(id) {
   // (z. B. „Zahlung ausstehend“ kopiert die ganze frische Zeile hinein) – dann gälte ein alter Wert im Feld als „von mir geändert“.
   const basisX = id ? JSON.parse(JSON.stringify(x)) : x;
   const body = `${ausgeblendetAm(x) ? `<p class="hinweis-ausgeblendet" id="ausgeblendetHinweis">Vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausgeblendetAm(x).slice(0, 10)))}. Im Büro bleibt der Schüler ganz normal.</p>` : ""}${kundennummerFeld(x, id)}<div class="formular">
+      ${id ? `<div class="voll nw-akte nw-akte-oben"><button type="button" class="knopf" id="nwOeffnen">Ausbildungsnachweis</button><span class="leise klein">Fahrstunden, Unterschriften und Druck</span></div>` : ""}
       <label class="voll">Name<input type="text" name="name" required maxlength="100" value="${esc(x.name || "")}"></label>
       ${schuelerSpalteDa("strasse") ? `<label class="voll">Straße und Hausnummer<input type="text" name="strasse" maxlength="120" autocomplete="off" value="${esc(x.strasse || "")}"></label>
       <label>PLZ<input type="text" name="plz" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" autocomplete="off" value="${esc(x.plz || "")}"></label>
@@ -2740,7 +2742,6 @@ function schuelerDialog(id) {
       ${id ? `<div class="voll schalter-zeile"><label class="schalter"><input type="checkbox" name="aktiv" role="switch"${istAktiv(x) ? " checked" : ""}><span class="schalter-bahn" aria-hidden="true"></span><span class="schalter-text"><b id="aktivText">${istAktiv(x) ? "Aktiv" : "Im Archiv"}</b><span class="leise klein"> Archiv heißt: bestanden oder nicht mehr dabei. Der Schüler verschwindet überall (auch aus der Fahrlehrer-App) und zählt nicht bei Fristen, Reaktivierung und Auslastung. Jederzeit zurückholbar.</span></span></label></div>` : ""}
       ${id && istAktiv(x) ? `<div class="voll zahl-block" id="zahlBlock">${zahlBlockHTML(x)}</div>` : ""}
       ${id ? akademieZugangHTML() : ""}
-      ${id ? `<div class="voll nw-akte"><button type="button" class="knopf klein" id="nwOeffnen">Ausbildungsnachweis</button><span class="leise klein">Fahrstunden, Unterschriften, Druck</span></div>` : ""}
       ${id && typeof luIstTurbo === "function" && luIstTurbo(x) ? `<div class="voll nw-akte"><button type="button" class="knopf klein" data-luserie="${esc(id)}">Serientermine anlegen</button><span class="leise klein">Turboboost: mehrere Termine auf einmal</span></div>` : ""}
       ${id ? `<div class="voll">${pruefungenAkteHTML(id)}</div>` : ""}
       ${id && typeof zmBlockHTML === "function" ? zmBlockHTML(id) : ""}
@@ -2855,7 +2856,7 @@ function schuelerDialog(id) {
   if (id && typeof zmBindeBlock === "function") zmBindeBlock(dlg, id); // Werkstatt 11
   if (id && typeof emBindeBlock === "function") emBindeBlock(dlg, id); // W15 S5
   if (id && typeof nachweisDialog === "function") dlg.querySelector("#nwOeffnen").addEventListener("click", () => nachweisDialog(id));
-  else if (id) dlg.querySelector("#nwOeffnen").hidden = true;
+  else if (id) dlg.querySelector("#nwOeffnen").closest(".nw-akte").hidden = true; // ganzer Block weg, kein leerer Rahmen (Bedienungs-Prüfer 18.12.)
   bindeBehoerde(dlg, x);
   const klasseSel = dlg.querySelector("select[name=klasse]"), testBox = dlg.querySelector("input[name=testfahrt]"), testDat = dlg.querySelector("input[name=testfahrt_am]");
   klasseSel.addEventListener("change", () => {
