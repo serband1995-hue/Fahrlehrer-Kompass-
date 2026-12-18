@@ -2720,7 +2720,7 @@ function schuelerDialog(id) {
   // (z. B. „Zahlung ausstehend“ kopiert die ganze frische Zeile hinein) – dann gälte ein alter Wert im Feld als „von mir geändert“.
   const basisX = id ? JSON.parse(JSON.stringify(x)) : x;
   const body = `${ausgeblendetAm(x) ? `<p class="hinweis-ausgeblendet" id="ausgeblendetHinweis">Vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausgeblendetAm(x).slice(0, 10)))}. Im Büro bleibt der Schüler ganz normal.</p>` : ""}${kundennummerFeld(x, id)}<div class="formular">
-      ${id ? `<div class="voll nw-akte nw-akte-oben"><button type="button" class="knopf" id="nwOeffnen">Ausbildungsnachweis öffnen</button><span class="leise klein">Fahrstunden, Sonderfahrten, Unterschriften und Druck</span></div>` : ""}
+      ${id ? `<div class="voll nw-akte nw-akte-oben"><button type="button" class="knopf" id="nwOeffnen">Ausbildungsnachweis</button><span class="leise klein">Fahrstunden, Unterschriften und Druck</span></div>` : ""}
       <label class="voll">Name<input type="text" name="name" required maxlength="100" value="${esc(x.name || "")}"></label>
       ${schuelerSpalteDa("strasse") ? `<label class="voll">Straße und Hausnummer<input type="text" name="strasse" maxlength="120" autocomplete="off" value="${esc(x.strasse || "")}"></label>
       <label>PLZ<input type="text" name="plz" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" autocomplete="off" value="${esc(x.plz || "")}"></label>
@@ -2856,7 +2856,7 @@ function schuelerDialog(id) {
   if (id && typeof zmBindeBlock === "function") zmBindeBlock(dlg, id); // Werkstatt 11
   if (id && typeof emBindeBlock === "function") emBindeBlock(dlg, id); // W15 S5
   if (id && typeof nachweisDialog === "function") dlg.querySelector("#nwOeffnen").addEventListener("click", () => nachweisDialog(id));
-  else if (id) dlg.querySelector("#nwOeffnen").hidden = true;
+  else if (id) dlg.querySelector("#nwOeffnen").closest(".nw-akte").hidden = true; // ganzer Block weg, kein leerer Rahmen (Bedienungs-Prüfer 18.12.)
   bindeBehoerde(dlg, x);
   const klasseSel = dlg.querySelector("select[name=klasse]"), testBox = dlg.querySelector("input[name=testfahrt]"), testDat = dlg.querySelector("input[name=testfahrt_am]");
   klasseSel.addEventListener("change", () => {
