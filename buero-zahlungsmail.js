@@ -248,7 +248,8 @@ function zmLetzte(sid, art) {
   }
   return best && best.m;
 }
-function zmFinde(sid) { return [...document.querySelectorAll("#zmBlock")].find((b) => b.dataset.zmsid === sid) || null; }
+// Gibt es den Block zweimal (Seite „Schüler-Akte“ und offenes Fenster), gilt der im offenen Fenster
+function zmFinde(sid) { const l = [...document.querySelectorAll("#zmBlock")].filter((b) => b.dataset.zmsid === sid); return l.find((b) => b.closest("dialog[open]")) || l[0] || null; }
 function zmBlockHTML(sid) {
   if (!zmDarf() || S.zmFehlt) return "";
   const x = S.schueler.find((y) => y.id === sid);
@@ -572,7 +573,7 @@ function emLaden(res) {
   emBloeckAktualisieren(); // wie zmLaden: offene Akten zeigen z. B. einen Moduswechsel an einem anderen PC gleich (Richter W15 PR 2)
 }
 function emBloeckAktualisieren() { document.querySelectorAll("#emBlock").forEach((b) => { if (b.dataset.emsid) emNeuZeichnen(b.dataset.emsid, null, null, true); }); }
-function emFinde(sid) { return [...document.querySelectorAll("#emBlock")].find((b) => b.dataset.emsid === sid) || null; }
+function emFinde(sid) { const l = [...document.querySelectorAll("#emBlock")].filter((b) => b.dataset.emsid === sid); return l.find((b) => b.closest("dialog[open]")) || l[0] || null; }
 function emBlockHTML(sid) {
   const x = S.schueler.find((y) => y.id === sid);
   const angebote = emAngebote(x);

@@ -144,6 +144,92 @@ const sid = testSchueler();
   await ctx.close();
 }
 
+// ---------- 2b. Reparaturrunde (Prüf-Team): Doppelklick, Haken, Entwurf, Mail-Blöcke, Schüler-Wechsel, Frische, Übersicht ----------
+{
+  const { page, ctx, konsole } = await oeffne({});
+  const ids = await page.evaluate(() => { const z = {}; for (const t of window.__FAKE.tabellen.kalender_termine) if (t.schueler_id && t.datum < KR.todayISO()) z[t.schueler_id] = (z[t.schueler_id] || 0) + 1; return Object.entries(z).sort((a, b) => b[1] - a[1]).map((e) => e[0]); });
+  const sidB = ids.find((i) => i !== sid);
+  const gehe = async (h) => { await page.evaluate((h) => { location.hash = h; }, h); await page.waitForTimeout(600); };
+  // B1 Doppelklick löscht genau eine Stunde
+  await gehe(`akte?id=${sid}&reiter=nachweis`);
+  await page.waitForSelector("#akteNachweis .nw-zeile");
+  const n0 = await page.locator("#akteNachweis .nw-liste").first().locator(".nw-zeile").count();
+  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().dblclick({ delay: 20 }); await page.waitForTimeout(1200);
+  pruef(await page.locator("#akteNachweis .nw-liste").first().locator(".nw-zeile").count() === n0 - 1, "B1: Doppelklick löscht nicht genau eine Stunde");
+  await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(800);
+  // B2 Haken Teil-Nachweis bleibt
+  await page.check("#akteTeil #nwTeil");
+  await page.evaluate(() => ladeDaten()); await page.waitForTimeout(1200);
+  pruef(await page.isChecked("#akteTeil #nwTeil"), "B2: Haken Teil-Nachweis springt nach dem Neuladen zurück");
+  await page.waitForTimeout(600);
+  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await page.waitForTimeout(1000);
+  pruef(await page.isChecked("#akteTeil #nwTeil"), "B2: Haken springt nach dem Löschen zurück");
+  await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(800);
+  const [popup] = await Promise.all([page.waitForEvent("popup"), page.click("#akteNwDruck")]); await popup.waitForLoadState();
+  pruef(await popup.evaluate(() => document.querySelector("h1").textContent.includes("Teil-Nachweis")), "B2: Druck ohne Teil-Nachweis trotz Haken");
+  await popup.close();
+  // D3 „Nachweis erstellen“ wartet auf die frische Ladung
+  await page.evaluate(() => { const o = window.nwLaden; window.nwLaden = (s) => new Promise((r) => setTimeout(() => o(s).then(r), 1500)); window.__nwAlt = o; NW.merk = Date.now() + 5; });
+  await page.evaluate(() => zeichne()); await page.waitForTimeout(300);
+  pruef(await page.locator("#akteNwDruck").isDisabled(), "D3: Knopf „Nachweis erstellen“ nicht gesperrt, solange die frische Ladung fehlt");
+  await page.waitForTimeout(2200);
+  pruef(!(await page.locator("#akteNwDruck").isDisabled()), "D3: Knopf bleibt gesperrt");
+  // D2 Wechsel A → B bei langsamer Ladung von A
+  await page.evaluate(([a]) => { NW.stand = {}; const o = window.__nwAlt; window.nwLaden = (s) => s === a ? new Promise((r) => setTimeout(() => o(s).then(r), 1500)) : o(s); NW.merk = Date.now() + 5; }, [sid]);
+  await gehe(`akte?id=${sid}&reiter=nachweis`);
+  await gehe(`akte?id=${sidB}&reiter=nachweis`); await page.waitForTimeout(2500);
+  const fremd = await page.evaluate((b) => { const z = document.querySelector("#akteNachweis"); const ids = [...z.querySelectorAll("[data-nwloeschen]")].map((x) => x.dataset.nwloeschen); const t = window.__FAKE.tabellen.kalender_termine; return { sid: z.dataset.sid, fremd: ids.filter((i) => (t.find((x) => x.id === i) || {}).schueler_id !== b).length, n: ids.length }; }, sidB);
+  pruef(fremd.sid === sidB && fremd.fremd === 0 && fremd.n > 0, "D2: Nachweis des anderen Schülers landet auf der Seite: " + JSON.stringify(fremd));
+  await page.evaluate(() => { window.nwLaden = window.__nwAlt; });
+  // D6 gemerkter Stand wird bei anderer Person/Fahrschule geleert
+  const d6 = await page.evaluate(() => { const k = Object.keys(NW.stand).length; const alt = S.user; S.user = { id: "anderer" }; nwPruefeSchluessel(); const n = Object.keys(NW.stand).length; S.user = alt; nwPruefeSchluessel(); return [k, n]; });
+  pruef(d6[0] > 0 && d6[1] === 0, "D6: Stand bleibt beim Personwechsel: " + JSON.stringify(d6));
+  // B3 Entwurf: Reiter, Zurück, Menü fragen
+  await gehe("schueler"); await gehe(`akte?id=${sid}&reiter=notizen`);
+  await page.fill("#nzText", "Mein Entwurf");
+  await page.click('.akte-tabs [data-akte-reiter="uebersicht"]'); await page.waitForTimeout(400);
+  pruef(await page.locator("dialog[open] h2:has-text('Eingaben verwerfen?')").count() === 1, "B3: Reiterwechsel fragt nicht");
+  await page.click("dialog[open] footer button:has-text('Weiter bearbeiten')"); await page.waitForTimeout(400);
+  pruef(await page.inputValue("#nzText") === "Mein Entwurf" && (await page.evaluate(() => location.hash)).includes("reiter=notizen"), "B3: Entwurf nach „Weiter bearbeiten“ weg");
+  await page.click("#kopfZurueck"); await page.waitForTimeout(400);
+  pruef(await page.locator("dialog[open] h2:has-text('Eingaben verwerfen?')").count() === 1, "B3: ‹ Zurück fragt nicht");
+  await page.click("dialog[open] footer button:has-text('Weiter bearbeiten')"); await page.waitForTimeout(400);
+  await page.click('#nav a[href="#kalender"]'); await page.waitForTimeout(400);
+  pruef(await page.locator("dialog[open] h2:has-text('Eingaben verwerfen?')").count() === 1, "B3: Menüklick fragt nicht");
+  await page.click("dialog[open] footer button:has-text('Ja, verwerfen')"); await page.waitForTimeout(600);
+  pruef((await page.evaluate(() => location.hash)).startsWith("#kalender"), "B3: nach „Ja, verwerfen“ kein Wechsel");
+  // Browser-Zurück: Text wird gerettet und kommt wieder
+  await gehe(`akte?id=${sid}&reiter=notizen`); await page.fill("#nzText", "Gerettet");
+  await page.goBack(); await page.waitForTimeout(500); await page.goForward(); await page.waitForTimeout(700);
+  pruef(await page.evaluate(() => (document.querySelector("#nzText") || {}).value) === "Gerettet", "B3: Entwurf nach Browser-Zurück und Vor weg");
+  await page.fill("#nzText", "");
+  // B4 Mail-Blöcke nur einmal
+  await gehe(`akte?id=${sid}&reiter=zahlungen`);
+  const vor = await page.locator("#ansicht #zmBlock").count();
+  await page.click("#akteBearb"); await page.waitForTimeout(600);
+  const blk = await page.evaluate((s) => ({ alle: document.querySelectorAll("#zmBlock").length, imFenster: document.querySelectorAll("dialog[open] #zmBlock").length, gefunden: !!zmFinde(s) && !!zmFinde(s).closest("dialog[open]"), seite: document.querySelectorAll("#ansicht #zmBlock").length }), sid);
+  pruef(vor >= 1 && blk.seite === 0 && blk.alle <= 1 && (blk.imFenster === 0 || blk.gefunden), "B4: Mail-Block doppelt: " + JSON.stringify([vor, blk]));
+  await page.click("dialog[open] [data-schliessen] >> nth=0"); await page.waitForTimeout(600);
+  pruef(await page.locator("#ansicht #zmBlock").count() >= 1, "B4: Mail-Block kommt nach dem Schließen nicht zurück");
+  // M1, M2, K2
+  await gehe(`akte?id=${sid}`);
+  pruef(await page.locator(".akte-karte:has(h3:has-text('Ausbildungsstand')) .nw-kacheln").count() === 1 && await page.locator("a:has-text('Zum Ausbildungsnachweis')").count() === 1, "M1: Ausbildungsstand ohne Nachweis-Kacheln");
+  const dts = await page.locator(".akte-dl dt").allInnerTexts();
+  pruef(!dts.includes("Sehhilfe") && !dts.includes("Vorbesitz") && !dts.includes("Bewerbernummer (Rücklaufnummer)"), "M2: leere Zusatzfelder stehen noch da: " + dts.join(", "));
+  pruef(await page.locator(".akte-dl dd:has-text('nicht eingetragen')").count() >= 1 && await page.locator(".akte-weg").count() === 0, "M2/M4: „nicht eingetragen“ fehlt oder Brotkrume noch da");
+  pruef(await page.locator("#akteAk #akZugangKnopf").count() === 1, "K2: Akademie-Zugang fehlt");
+  pruef(!konsole.length, "Konsole 2b: " + konsole.join(" | "));
+  await ctx.close();
+}
+// M3 Handy: Reiter eine Zeile, Zahlungen gleich nach den persönlichen Angaben
+{
+  const { page, ctx } = await oeffne({ breite: 412, hoehe: 915 });
+  await page.evaluate((s) => { location.hash = "akte?id=" + s; }, sid); await page.waitForTimeout(700);
+  const m = await page.evaluate(() => { const tops = [...document.querySelectorAll(".akte-tabs .tab")].map((t) => Math.round(t.getBoundingClientRect().top)); const k = document.querySelectorAll(".akte-haupt > .akte-karte"); const z = document.querySelector("aside.akte-zahlung").getBoundingClientRect(); return { eine: new Set(tops).size === 1, seite: document.documentElement.scrollWidth <= innerWidth, nachErster: z.top >= k[0].getBoundingClientRect().bottom - 1 && z.top < k[1].getBoundingClientRect().top }; });
+  pruef(m.eine && m.seite && m.nachErster, "M3: Handy-Aufbau falsch " + JSON.stringify(m));
+  await ctx.close();
+}
+
 // ---------- 3. Breiten, hell und dunkel: nichts wischbar, nichts verdeckt ----------
 for (const dunkel of [false, true]) for (const breite of [1280, 1024, 412]) {
   const { page, ctx, konsole } = await oeffne({ breite, hoehe: breite > 500 ? 860 : 915, dunkel });
@@ -155,11 +241,11 @@ for (const dunkel of [false, true]) for (const breite of [1280, 1024, 412]) {
   for (const r of REITER) {
     await page.evaluate(([s, r]) => { history.replaceState(null, "", "#akte?id=" + s + "&reiter=" + r); zeichne(); }, [sid, r]); await page.waitForTimeout(r === "nachweis" ? 900 : 350);
     const m = await page.evaluate(() => {
-      const kasten = (e) => e.closest(".tabellen-kasten");
+      const kasten = (e) => e.closest(".tabellen-kasten, .akte-tabs");
       const seite = document.documentElement.scrollWidth, fenster = innerWidth;
       const zu = [...document.querySelectorAll("#ansicht *")].filter((e) => e.offsetParent && !kasten(e) && e.getBoundingClientRect().right > fenster + 1).slice(0, 3).map((e) => e.tagName + "." + e.className);
       const klein = [...document.querySelectorAll("#ansicht .tab, #ansicht .akte-aktionen .knopf")].filter((e) => e.getBoundingClientRect().height < 43).map((e) => e.textContent.trim());
-      const knoepfe = [...document.querySelectorAll("#ansicht button, #ansicht a.knopf, #ansicht .tab")].filter((b) => b.offsetParent).map((b) => { const q = b.getBoundingClientRect(); if (q.width === 0 || q.bottom < 0 || q.top > innerHeight * 3) return null; const mx = Math.min(Math.max(q.left + q.width / 2, 0), innerWidth - 1); const my = q.top + q.height / 2; if (my < 0 || my > innerHeight) return null; const z = document.elementFromPoint(mx, my); return z && (z === b || b.contains(z) || z.contains(b)) ? null : b.textContent.trim().slice(0, 20); }).filter(Boolean);
+      const knoepfe = [...document.querySelectorAll("#ansicht button, #ansicht a.knopf, #ansicht .tab")].filter((b) => b.offsetParent).map((b) => { const q = b.getBoundingClientRect(); if (q.width === 0 || q.bottom < 0 || q.top > innerHeight * 3) return null; const mx = q.left + q.width / 2; if (mx < 0 || mx > innerWidth - 1) return null; const my = q.top + q.height / 2; if (my < 0 || my > innerHeight) return null; const z = document.elementFromPoint(mx, my); return z && (z === b || b.contains(z) || z.contains(b)) ? null : b.textContent.trim().slice(0, 20); }).filter(Boolean);
       return { seite, fenster, zu, klein, knoepfe };
     });
     const tag = `${breite} px ${dunkel ? "dunkel" : "hell"} ${r}`;

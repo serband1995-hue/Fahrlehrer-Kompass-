@@ -406,7 +406,16 @@ await A.ctx.close();
     await top.locator(".nw-details summary:has-text('Papierkorb')").click(); await warte(b, 150);
     const pk = await top.locator(".nw-details", { hasText: "Papierkorb" }).first().innerText();
     if (/storniert/i.test(pk)) f.push("Nachweis-Papierkorb sagt noch „storniert“: " + pk.replace(/\s+/g, " ").slice(0, 160));
-    if (!/Gelöscht, bleibt im Archiv \(Aufbewahrungspflicht\)/.test(pk)) f.push("Nachweis-Papierkorb ohne Archiv-Text: " + pk.replace(/\s+/g, " ").slice(0, 160));
+    // D4: ohne Vermerk des Servers (payload.storno) wird kein Archiv versprochen
+    if (/bleibt im Archiv/.test(pk)) f.push("Archiv-Text ohne Vermerk des Servers: " + pk.replace(/\s+/g, " ").slice(0, 160));
+    // Der Server-Auslöser vermerkt gelaufene Stunden automatisch (grund „ohne Grund“): Archiv-Text, aber der Grund wird nicht gezeigt (D5)
+    await b.evaluate((id) => { const t = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === id); t.payload = Object.assign({}, t.payload, { storno: { am: new Date().toISOString(), grund: "ohne Grund", automatisch: true } }); nachweisDialog(t.schueler_id); }, id);
+    await warte(b, 700);
+    const top2 = b.locator("dialog[open]").last();
+    await top2.locator(".nw-details summary:has-text('Papierkorb')").click(); await warte(b, 150);
+    const pk2 = await top2.locator(".nw-details", { hasText: "Papierkorb" }).first().innerText();
+    if (!/Gelöscht, bleibt im Archiv \(Aufbewahrungspflicht\)/.test(pk2)) f.push("Nachweis-Papierkorb ohne Archiv-Text: " + pk2.replace(/\s+/g, " ").slice(0, 160));
+    if (/ohne Grund|Grund:/.test(pk2)) f.push("„ohne Grund“ wird als Grund gezeigt: " + pk2.replace(/\s+/g, " ").slice(0, 160));
     return f;
   });
   await pruefe("L8c", "Büro: keine JS-Fehler, kein Dialog", () => js);

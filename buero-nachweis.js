@@ -131,9 +131,12 @@ function nwRestTage(t) {
   return Math.max(0, tage - Math.floor((Date.now() - ab) / 86400000));
 }
 function nwPapierkorbText(t) {
-  // Gelaufene oder unterschriebene Stunde: Die Datenbank bewahrt sie automatisch auf (5 Jahre, § 31 FahrlG), die Oberfläche sagt „gelöscht“
-  const p = t.payload || {};
-  if (nwStorno(t) || p.signed || (p.signaturUngueltig && typeof p.signaturUngueltig === "object") || nwIstNachweis(t)) { const g = (nwStorno(t) || {}).grund; return NW_ARCHIV_TEXT + (g ? `, Grund: „${g}“` : ""); } // älterer Grund bleibt lesbar
+  // Aufbewahrt wird nur, was der Server so vermerkt hat (payload.storno) oder was unterschrieben ist (wie pkHTML). Alles andere löscht der Server nach den eingestellten Tagen.
+  const p = t.payload || {}, st = nwStorno(t);
+  if (st || p.signed || (p.signaturUngueltig && typeof p.signaturUngueltig === "object")) {
+    const g = st && !st.automatisch && st.grund && st.grund !== "ohne Grund" ? st.grund : ""; // der automatische Vermerk des Servers hat keinen echten Grund
+    return NW_ARCHIV_TEXT + (g ? `, Grund: „${g}“` : "");
+  }
   if (!t.geloescht_am) return "liegt im Papierkorb";
   const n = nwRestTage(t);
   return n > 1 ? `wird in ${n} Tagen endgültig gelöscht` : n === 1 ? "wird morgen endgültig gelöscht" : "wird heute endgültig gelöscht";
@@ -149,13 +152,23 @@ function nwSpurZeile(p, t) {
   return `${esc(wann)}, ${esc(nwSpurWer(p))}: ${t ? `Stunde vom ${esc(datumDE(t.datum))}, ` : ""}${was}${p.grund ? `, Grund: „${esc(p.grund)}“` : ""}`;
 }
 
-function nwUebersichtHTML(x, d, st) {
-  const pill = (txt, gut) => `<span class="marke-pill${gut ? " gruen" : ""}">${txt}</span>`;
+// Die Kennzahlen-Kacheln (Übungsfahrten, Sonderfahrten, Theorie, Unterschriften): im Nachweis und auf der Übersicht der Akte
+function nwKachelnHTML(x, st) {
   const kurz = { ueberland: "Überland", autobahn: "Autobahn", nacht: "Nacht" };
   const sonderIst = NW_SONDER.reduce((a, [k], i) => a + Math.min(st.ist[k], st.soll[i] || st.ist[k]), 0), sonderSoll = st.soll.reduce((a, b) => a + b, 0);
   const sonder = NW_SONDER.map(([k], i) => `${kurz[k]} ${st.ist[k]}/${st.soll[i]}${st.ist[k] >= st.soll[i] ? " ✓" : ""}`).join(", ");
-  const planHinweis = NW_SONDER.filter(([k]) => st.planIst[k] > st.ist[k]).map(([k, n]) => `${n}: ${st.planIst[k] - st.ist[k]} im Ausbildungsplan abgehakt, aber ohne Termin im Kalender`);
   const u = st.unterschrift, alt = !nwNeuesRecht(st.heute);
+  return `<div class="nw-kacheln">
+      <div class="nw-kachel"><span class="leise klein">Übungsfahrten</span><b>${nwMin(st.grundMin)}</b><span class="leise klein">${st.gelaufen.filter((t) => !nwSonderArt(t) && t.art !== "sonder" && t.art !== "schalt").length} Termine</span></div>
+      <div class="nw-kachel nw-sonder"><span class="leise klein">Sonderfahrten (je ${KR.sonderMinuten()} Min.)</span><b>${sonderSoll ? `${sonderIst}/${sonderSoll}` : "–"}</b><span class="leise klein">${sonderSoll ? esc(sonder) : "keine nötig"}</span></div>
+      <div class="nw-kachel"><span class="leise klein">Theorie</span><b>${st.theorie && st.theorie.geladen && st.theorie.pflicht ? `${st.theorie.ist}/${st.theorie.soll}` : "–"}</b><span class="leise klein">${x.theorie_bestanden_am ? "Prüfung bestanden " + esc(datumDE(x.theorie_bestanden_am)) : "Prüfung offen"}</span></div>
+      ${alt ? `<div class="nw-kachel"><span class="leise klein">Unterschriften</span><b>${st.gelaufen.length ? `${u.ok}/${st.gelaufen.length}` : "–"}</b><span class="leise klein">${!st.gelaufen.length ? "noch keine Stunde" : u.neu ? `${u.neu} neu nötig` : u.offen ? `${u.offen} offen` : "vollständig"}</span></div>` : ""}
+    </div>`;
+}
+function nwUebersichtHTML(x, d, st) {
+  const pill = (txt, gut) => `<span class="marke-pill${gut ? " gruen" : ""}">${txt}</span>`;
+  const planHinweis = NW_SONDER.filter(([k]) => st.planIst[k] > st.ist[k]).map(([k, n]) => `${n}: ${st.planIst[k] - st.ist[k]} im Ausbildungsplan abgehakt, aber ohne Termin im Kalender`);
+  const alt = !nwNeuesRecht(st.heute);
   const zeilen = st.gelaufen.slice().reverse().map((t) => {
     const us = nwUnterschrift(t);
     const usTxt = !alt ? "" : us === "ok" ? `<span class="marke-pill gruen">✓ unterschrieben</span>` : us === "neu" ? `<span class="marke-pill rot" title="Nach der Unterschrift geändert">neu unterschreiben</span>` : `<span class="marke-pill gelb">offen</span>`;
@@ -165,12 +178,7 @@ function nwUebersichtHTML(x, d, st) {
       <span class="nw-knoepfe"><button type="button" class="knopf klein" data-nwaendern="${esc(t.id)}">Ändern</button><button type="button" class="knopf klein" data-nwloeschen="${esc(t.id)}" aria-label="Fahrstunde vom ${esc(datumDE(t.datum))} löschen">Löschen</button></span></li>`;
   }).join("");
   const termin = (id) => d.aktiv.concat(d.papierkorb).find((t) => t.id === id);
-  return `<div class="nw-kacheln">
-      <div class="nw-kachel"><span class="leise klein">Übungsfahrten</span><b>${nwMin(st.grundMin)}</b><span class="leise klein">${st.gelaufen.filter((t) => !nwSonderArt(t) && t.art !== "sonder" && t.art !== "schalt").length} Termine</span></div>
-      <div class="nw-kachel nw-sonder"><span class="leise klein">Sonderfahrten (je ${KR.sonderMinuten()} Min.)</span><b>${sonderSoll ? `${sonderIst}/${sonderSoll}` : "–"}</b><span class="leise klein">${sonderSoll ? esc(sonder) : "keine nötig"}</span></div>
-      <div class="nw-kachel"><span class="leise klein">Theorie</span><b>${st.theorie && st.theorie.geladen && st.theorie.pflicht ? `${st.theorie.ist}/${st.theorie.soll}` : "–"}</b><span class="leise klein">${x.theorie_bestanden_am ? "Prüfung bestanden " + esc(datumDE(x.theorie_bestanden_am)) : "Prüfung offen"}</span></div>
-      ${alt ? `<div class="nw-kachel"><span class="leise klein">Unterschriften</span><b>${st.gelaufen.length ? `${u.ok}/${st.gelaufen.length}` : "–"}</b><span class="leise klein">${!st.gelaufen.length ? "noch keine Stunde" : u.neu ? `${u.neu} neu nötig` : u.offen ? `${u.offen} offen` : "vollständig"}</span></div>` : ""}
-    </div>
+  return `${nwKachelnHTML(x, st)}
     ${st.fehlt.length ? `<div class="nw-fehlt"><b>Noch offen</b><ul>${st.fehlt.map((f) => `<li${f.dringend ? ' class="dringend"' : ""}>${esc(f.t)}</li>`).join("")}</ul></div>` : `<p class="nw-fehlt gut"><b>✓ Alles da.</b></p>`}
     ${planHinweis.length ? `<p class="fl-warnung bald">${planHinweis.map(esc).join("<br>")}. Im Nachweis stehen nur Fahrten mit Datum und Uhrzeit: bitte nachtragen.</p>` : ""}
     ${st.geplant.length ? `<p class="leise klein">Noch geplant: ${st.geplant.length} Termin${st.geplant.length === 1 ? "" : "e"} (zählen erst, wenn sie gefahren sind).</p>` : ""}
@@ -190,44 +198,57 @@ function nwUebersichtHTML(x, d, st) {
    ziel = Element, in das gezeichnet wird; opt.teilZiel = optionaler Platz für den Haken „Teil-Nachweis“ (sonst steht er unten im Inhalt).
    Rückgabe: { bereit: Promise, neu(): Promise, drucken(): Boolean }. Merkt sich den zuletzt geladenen Stand je Schüler (NW), damit ein
    Neuzeichnen der Seite sofort wieder Inhalt zeigt (kein Flackern) und danach still auffrischt. */
-const NW = { stand: {}, lauf: {}, merk: 0 };
+const NW = { stand: {}, lauf: {}, merk: 0, teil: {}, key: null, laeuft: false, sperreBis: 0 };
+// Gemerkter Stand gilt nur für diese Fahrschule und diese angemeldete Person; sonst leer (Fahrschul-Wechsel, Abmelden, Personwechsel)
+function nwSchluessel() { let p = ""; try { p = (PIN && PIN.person && PIN.person.id) || ""; } catch (e) {} return [S.fsId || "", (S.user && S.user.id) || "", p].join("|"); }
+function nwPruefeSchluessel() { const k = nwSchluessel(); if (NW.key !== k) { NW.key = k; NW.stand = {}; NW.lauf = {}; NW.teil = {}; } }
+// Löschen und Ändern kurz sperren (Doppelklick)
+function nwKnoepfeSperren() { if (Date.now() >= NW.sperreBis) return; document.querySelectorAll("[data-nwloeschen],[data-nwaendern]").forEach((b) => { b.disabled = true; setTimeout(() => { if (b.isConnected) b.disabled = false; }, Math.max(0, NW.sperreBis - Date.now()) + 20); }); }
 function nwLadenGeteilt(sid) {
+  nwPruefeSchluessel();
   // Eine Ladung, die nach der letzten Änderung gestartet wurde, gilt für alle, die gleichzeitig fragen
   const l = NW.lauf[sid];
   if (l && l.start > NW.merk) return l.p;
   const e = { start: Date.now() };
-  e.p = nwLaden(sid).then((d) => { if (NW.lauf[sid] === e) delete NW.lauf[sid]; if (!d.fehler) NW.stand[sid] = d; return d; });
+  const k = NW.key;
+  e.p = nwLaden(sid).then((d) => { if (NW.lauf[sid] === e) delete NW.lauf[sid]; if (!d.fehler && NW.key === k) NW.stand[sid] = d; return d; });
   NW.lauf[sid] = e;
   return e.p;
 }
 function nwInhalt(ziel, sid, opt) {
   opt = opt || {};
+  nwPruefeSchluessel();
   const x = S.schueler.find((y) => y.id === sid);
-  let d = null, st = null, wartet = false;
-  const hier = () => (ziel.isConnected ? ziel : (ziel.id && document.getElementById(ziel.id)) || ziel); // Seite wurde inzwischen neu gezeichnet: ins neue Element
-  const teilBox = () => { const z = hier(); return ((opt.teilZiel && opt.teilZiel.isConnected ? opt.teilZiel : null) || z).querySelector("#nwTeil"); };
+  let d = null, st = null, frisch = false;
+  ziel.dataset.sid = sid;
+  if (opt.knopf) opt.knopf.disabled = true; // „Nachweis erstellen“ erst mit frisch geladenen Stunden
+  // Wurde die Seite inzwischen neu gezeichnet: ins neue Element, aber nur, wenn es zu demselben Schüler gehört (sonst nichts zeichnen)
+  const hier = () => (ziel.isConnected ? ziel : (() => { const e = ziel.id && document.getElementById(ziel.id); return e && e.dataset.sid === sid ? e : null; })());
+  const teilBox = () => { const z = hier(); if (!z) return null; return ((opt.teilZiel && opt.teilZiel.isConnected ? opt.teilZiel : null) || z).querySelector("#nwTeil"); };
   const zeichneNw = (daten) => {
-    const z = hier(); if (!z.isConnected) return;
-    const teil = !!(teilBox() || {}).checked;
+    const z = hier(); if (!z) return;
     const offen = [...z.querySelectorAll("details")].map((e) => e.open);
     d = daten; nwAlle = d.aktiv || [];
     st = nwStand(x, d);
     z.innerHTML = nwUebersichtHTML(x, d, st);
     z.querySelectorAll("details").forEach((e, i) => { if (offen[i]) e.open = true; });
     if (opt.teilZiel) { const l = z.querySelector(".nw-teil"); const t = opt.teilZiel.isConnected ? opt.teilZiel : null; if (l && t) { t.replaceChildren(l); } }
-    const box = teilBox(); if (box && teil) box.checked = true;
+    const box = teilBox();
+    if (box) { box.checked = !!NW.teil[sid]; box.addEventListener("change", () => { NW.teil[sid] = box.checked; }); } // Haken je Schüler merken
     z.querySelector("#nwNeu").addEventListener("click", () => nwStundeDialog(x, null, neu));
     z.querySelectorAll("[data-nwaendern]").forEach((b) => b.addEventListener("click", () => nwStundeDialog(x, d.aktiv.find((t) => t.id === b.dataset.nwaendern), neu)));
     z.querySelectorAll("[data-nwloeschen]").forEach((b) => b.addEventListener("click", () => nwLoeschen(d.aktiv.find((t) => t.id === b.dataset.nwloeschen), neu)));
     z.querySelectorAll("[data-nwzurueck]").forEach((b) => b.addEventListener("click", () => nwWiederherstellen(d.papierkorb.find((t) => t.id === b.dataset.nwzurueck), neu)));
+    nwKnoepfeSperren();
   };
   const neu = async () => {
     if (!x) return;
     const daten = await nwLadenGeteilt(sid);
     const z = hier();
-    if (!z.isConnected) return;
+    if (!z) return;
     if (daten.fehler) { z.innerHTML = `<p class="fl-warnung">Fahrstunden konnten nicht geladen werden: ${esc(window.KMELD ? KMELD.inText(daten.fehler) : daten.fehler)}</p>`; d = null; return; }
     zeichneNw(daten);
+    frisch = true; if (opt.knopf && opt.knopf.isConnected) opt.knopf.disabled = false;
   };
   if (!x) return { bereit: Promise.resolve(), neu, drucken: () => false };
   if (NW.stand[sid]) zeichneNw(NW.stand[sid]); // sofort der letzte Stand, danach frisch laden
@@ -235,6 +256,7 @@ function nwInhalt(ziel, sid, opt) {
   const bereit = neu();
   const drucken = () => {
     if (!d) { toast("Daten sind noch nicht geladen.", true); return false; }
+    if (!frisch) { toast("Die Fahrstunden werden noch aktualisiert. Einen Moment bitte.", true); return false; } // nie den Zwischenspeicher drucken
     nwDrucken(x, d, nwStand(x, d), !!(teilBox() || {}).checked);
     return true;
   };
@@ -258,7 +280,7 @@ async function nachweisDialog(sid) {
 function nwMerken(zeile) {
   NW.merk = Date.now(); // laufende Ladungen sind ab jetzt zu alt
   if (!zeile) return;
-  const c = NW.stand[zeile.schueler_id]; // gemerkten Stand sofort nachziehen (kein altes Bild beim Neuzeichnen)
+  const c = NW_FAHRT_ARTEN.includes(zeile.art || "fahrstunde") ? NW.stand[zeile.schueler_id] : null; // gemerkten Stand sofort nachziehen (kein altes Bild beim Neuzeichnen)
   if (c) {
     c.aktiv = c.aktiv.filter((t) => t.id !== zeile.id); c.papierkorb = c.papierkorb.filter((t) => t.id !== zeile.id);
     (zeile.geloescht ? c.papierkorb : c.aktiv).push(zeile);
@@ -375,6 +397,12 @@ function nwIstNachweis(t) {
 function nwIstUnterschrieben(t) { const p = t.payload || {}; return !!p.signed || !!(p.signaturUngueltig && typeof p.signaturUngueltig === "object"); }
 async function nwLoeschen(t, nachher) {
   if (!t) return;
+  // Doppelklick: die nächste Zeile rückt beim Neuzeichnen unter den Finger. Während einer Löschung und 500 ms danach gilt kein zweiter Klick.
+  if (NW.laeuft || Date.now() < NW.sperreBis) return;
+  NW.laeuft = true;
+  try { await nwLoeschenEcht(t, nachher); } finally { NW.laeuft = false; NW.sperreBis = Date.now() + 500; nwKnoepfeSperren(); }
+}
+async function nwLoeschenEcht(t, nachher) {
   if (nwIstUnterschrieben(t) && !(await bestaetige("Unterschriebene Stunde löschen?", "Sie verschwindet aus dem Nachweis und aus der Zählung.", "Löschen", "Abbrechen", true))) return;
   const res = await supa.from("kalender_termine").update({ geloescht: true, aktualisiert_am: new Date().toISOString() }).eq("id", t.id).select("*");
   if (res.error || !res.data || !res.data.length) { toast("Nicht gelöscht: " + nwFehlerText(res.error, "keine Berechtigung oder gerade geändert"), true); return; }

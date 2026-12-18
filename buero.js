@@ -2062,8 +2062,13 @@ let akteNachholen = false, akteBelegLaedt = false;
 function akteId() { return fristenParam("id"); }
 function akteReiter() { const r = fristenParam("reiter"); return AKTE_REITER.some((t) => t[0] === r) ? r : "uebersicht"; }
 function akteLink(id, reiter) { return "#akte?id=" + encodeURIComponent(id) + (reiter && reiter !== "uebersicht" ? "&reiter=" + reiter : ""); }
+// Paar = [Bezeichnung, Wert, roh?, wichtig?]. Leere Zusatzfelder entfallen; leere wichtige Felder zeigen „nicht eingetragen“ (nie „undefined“)
 function akteDl(paare) {
-  return `<dl class="akte-dl">${paare.filter(Boolean).map(([k, v, roh]) => `<div><dt>${esc(k)}</dt><dd>${v == null || String(v).trim() === "" ? '<span class="leise">–</span>' : roh ? v : esc(String(v))}</dd></div>`).join("")}</dl>`;
+  return `<dl class="akte-dl">${paare.filter(Boolean).map(([k, v, roh, wichtig]) => {
+    const leer = v == null || String(v).trim() === "";
+    if (leer && !wichtig) return "";
+    return `<div><dt>${esc(k)}</dt><dd>${leer ? '<span class="leise">nicht eingetragen</span>' : roh ? v : esc(String(v))}</dd></div>`;
+  }).join("")}</dl>`;
 }
 function aktePunkt(farbe, text) { return `<span class="status-punkt${farbe ? " " + farbe : ""}" aria-hidden="true"></span>${esc(text)}`; }
 function akteStatus(x) {
@@ -2079,12 +2084,12 @@ function akteKopf(x, reiter) {
   const eck = [kn && "Kundennummer " + kn, klasseVon(x) && "Klasse " + klasseVon(x), x.ausbildungsart && artName(x.ausbildungsart), x.fahrlehrer_id && "Fahrlehrer " + lehrerName(x.fahrlehrer_id), x.vertrag_am && "Vertrag seit " + datumDE(x.vertrag_am)].filter(Boolean);
   const offeneN = offeneNotizen(x.id).length + S.aufgaben.filter((a) => a.schueler_id === x.id && !a.erledigt_am).length;
   const tabs = AKTE_REITER.map(([k, t]) => `<a class="tab" href="${akteLink(x.id, k)}" data-akte-reiter="${k}"${k === reiter ? ' aria-current="page"' : ""}>${esc(t)}${k === "notizen" && offeneN ? ` <span class="zahl">${offeneN}</span>` : ""}</a>`).join("");
+  const ausg = ausgeblendetAm(x);
   return `<header class="akte-kopf">
       <div class="akte-wer">
-        <p class="akte-weg"><a href="#schueler">Schüler</a></p>
-        <h2 class="akte-name">${esc(x.name || "Ohne Namen")}</h2>
+        <div class="akte-titelzeile"><h2 class="akte-name">${esc(x.name || "Ohne Namen")}</h2>${akteStatus(x)}</div>
         <p class="akte-eck">${esc(eck.join(", "))}</p>
-        ${akteStatus(x)}
+        ${ausg ? `<p class="hinweis-ausgeblendet">Vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausg.slice(0, 10)))}. Im Büro bleibt der Schüler ganz normal.</p>` : ""}
       </div>
       <div class="akte-aktionen"><button type="button" class="knopf" id="akteBearb">Bearbeiten</button><a class="knopf haupt" href="${akteLink(x.id, "nachweis")}" data-akte-reiter="nachweis">Ausbildungsnachweis</a></div>
     </header>
@@ -2097,7 +2102,8 @@ function akteNaechsteTermine(sid) {
 }
 // Rechts auf der Übersicht und im Reiter „Zahlungen“: Zahlungsstand mit den Knöpfen (wie im Fenster, gleiche Funktionen)
 function akteZahlStand(x) {
-  return `<div class="akte-zahlstand">${bueroGesperrt(x) ? "" : `<p class="akte-ok">${aktePunkt("gruen", "Keine Zahlung ausstehend")}</p>`}<div id="zahlBlock">${zahlBlockHTML(x)}</div></div>`;
+  const reakt = akteReaktZeile(x);
+  return `<div class="akte-zahlstand">${bueroGesperrt(x) ? "" : `<p class="akte-ok">${aktePunkt("gruen", "Keine Zahlung ausstehend")}</p>`}${reakt ? `<p class="akte-reakt">Reaktivierung: ${reakt[1]}</p>` : ""}<div id="zahlBlock">${zahlBlockHTML(x)}</div></div>`;
 }
 function akteReaktZeile(x) {
   if (!istAktiv(x)) return null;
@@ -2135,15 +2141,35 @@ function akteZahlPanel(x) {
     belege = `<h4>Letzte Belege</h4>` + (!S.belege ? (S.belegeFehlt ? `<p class="leise klein">Belege sind noch nicht eingerichtet.</p>` : S.belegeFehler ? `<p class="leise klein">Belege gerade nicht abrufbar.</p>` : `<p class="leise klein">Belege werden geladen …</p>`)
       : l.length ? `<ul class="akte-belege">${l.slice(0, 3).map(akteBelegZeile).join("")}</ul>` : `<p class="leise klein">Noch kein Beleg für diesen Schüler.</p>`);
   }
-  const reakt = akteReaktZeile(x);
   return `<aside class="akte-zahlung" aria-label="Zahlungen">
       <h3>Zahlungen</h3>
       ${akteZahlStand(x)}
-      ${reakt ? akteDl([reakt]) : ""}
       ${aktePaketKurz(x) ? `<h4>Paket</h4>${aktePaketKurz(x)}` : ""}
       ${belege}
       <div class="knopfreihe akte-zahl-knoepfe">${darf && typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}<a class="knopf" href="${akteLink(x.id, "zahlungen")}" data-akte-reiter="zahlungen">Alle Zahlungen</a></div>
     </aside>`;
+}
+// Ausbildungsstand: die Kennzahlen des Ausbildungsnachweises als Kacheln (aus dem gemerkten Stand, sonst ruhig „lädt …“), dazu was noch offen ist
+let akteNwFehler = {};
+function akteStandKarte(x) {
+  const a = x.ausbildung || {}, id = x.id;
+  let kennzahlen = "";
+  if (typeof nwStand === "function" && typeof nwKachelnHTML === "function") {
+    if (typeof nwPruefeSchluessel === "function") nwPruefeSchluessel();
+    const d = NW.stand[id];
+    if (d) {
+      const st = nwStand(x, d);
+      kennzahlen = nwKachelnHTML(x, st) + (st.fehlt.length ? `<div class="nw-fehlt"><b>Noch offen</b><ul>${st.fehlt.slice(0, 4).map((f) => `<li${f.dringend ? ' class="dringend"' : ""}>${esc(f.t)}</li>`).join("")}${st.fehlt.length > 4 ? `<li>und ${st.fehlt.length - 4} weitere</li>` : ""}</ul></div>` : `<p class="nw-fehlt gut"><b>Alles da.</b></p>`);
+    } else if (akteNwFehler[id] && Date.now() - akteNwFehler[id] < 30000) kennzahlen = `<p class="leise klein">Die Fahrstunden konnten gerade nicht geladen werden.</p>`;
+    else {
+      kennzahlen = `<p class="leise klein">Fahrstunden werden geladen …</p>`;
+      nwLadenGeteilt(id).then((r) => { if (r.fehler) akteNwFehler[id] = Date.now(); if (document.body.dataset.bereich === "akte" && akteId() === id) zeichne(); });
+    }
+  }
+  const tt = akteNaechsteTermine(id);
+  const stand = akteDl([typeof a.standPct === "number" && ["Ausbildungsstand Fahrlehrer-App", standHTML(a, x), true], typeof a.theoriePct === "number" && ["Theorie (App)", Math.round(a.theoriePct) + " %"],
+    ["Nächste Termine", tt.length ? `<ul class="akte-termine">${tt.map((t) => `<li>${esc(datumDE(t.datum))}, ${esc(t.von || "")}${t.bis ? "–" + esc(t.bis) : ""}, ${esc(ARTEN[t.art] || t.art || "Termin")}${t.fahrlehrer_id ? ", " + esc(lehrerName(t.fahrlehrer_id)) : ""}</li>`).join("")}</ul>` : "Keine kommenden Termine", true, true]]);
+  return `<section class="karte akte-karte"><div class="karte-kopf"><h3>Ausbildungsstand</h3><a class="knopf klein" href="${akteLink(id, "nachweis")}" data-akte-reiter="nachweis">Zum Ausbildungsnachweis</a></div>${kennzahlen}${stand}${fcBueroHTML(x)}${sonderZaehlerHTML(x)}</section>`;
 }
 function akteUebersicht(x) {
   const a = x.ausbildung || {}, id = x.id;
@@ -2151,27 +2177,26 @@ function akteUebersicht(x) {
   const tel = x.telefon ? `<a href="tel:${esc(String(x.telefon).replace(/[^+\d]/g, ""))}">${esc(x.telefon)}</a>` : "";
   const mail = x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : "";
   const elternMail = S.eltern ? ((S.eltern[id] || {}).email || "") : undefined;
-  const persoenlich = akteDl([["Name", x.name], adr !== undefined && ["Anschrift", adr], ["Telefon", tel, true], ["E-Mail", mail, true],
+  const persoenlich = akteDl([["Name", x.name, false, true], adr !== undefined && ["Anschrift", adr, false, true], ["Telefon", tel, true, true], ["E-Mail", mail, true, true],
     elternMail !== undefined && ["E-Mail Eltern", elternMail], kundennummerSpalteDa() && ["Kundennummer", kundennummerAnzeige(x)], ["Bewerbernummer (Rücklaufnummer)", x.bewerbernummer]]);
   const sh = sehhilfeVon(x), vb = Array.isArray(x.vorbesitz) ? x.vorbesitz : [];
   const paket = (typeof bkAktivesPaket === "function" && bkAktivesPaket(id)) || null;
   const afs = Array.isArray(x.auslands_fs) ? x.auslands_fs.filter((f) => f && (f.land || f.klasse)).map((f) => [f.land, f.klasse].filter(Boolean).join(" ")).join(", ") : "";
-  const vertrag = akteDl([["Klasse", klasseVon(x)], ["Ausbildungsart", x.ausbildungsart ? artName(x.ausbildungsart) : ""],
+  const turbo = typeof luIstTurbo === "function" && typeof luSerienDialog === "function" && luIstTurbo(x);
+  const vertrag = akteDl([["Klasse", klasseVon(x), false, true], ["Ausbildungsart", x.ausbildungsart ? artName(x.ausbildungsart) : ""],
     ["Fahrlehrer", x.fahrlehrer_id ? lehrerName(x.fahrlehrer_id) : '<span class="marke-pill rot">ohne Fahrlehrer</span>', !x.fahrlehrer_id],
-    ["Paket", paket ? paket.name : x.paket_id ? paketName(x.paket_id) : ""], ["Vertrag am", datumDE(x.vertrag_am)], ["Beginn der Ausbildung", datumDE(a.beginn)],
+    ["Paket", paket ? paket.name : x.paket_id ? paketName(x.paket_id) : ""], ["Vertrag am", datumDE(x.vertrag_am), false, true], ["Beginn der Ausbildung", datumDE(a.beginn)],
     ["Status", !istAktiv(x) ? "Im Archiv seit " + datumDE(x.inaktiv_seit) : "Aktiv"],
     klasseVon(x) === "B197" && ["B197-Testfahrt", x.b197_testfahrt_am ? "abgegeben am " + datumDE(x.b197_testfahrt_am) : "offen"],
-    ["Theorie-Frist bis (Behörde)", datumDE(x.theorie_frist_bis)], ["Sehhilfe", sh == null ? "" : sh ? "ja" : "nein"], ["Vorbesitz", vb.join(", ")],
+    ["Theorie-Frist bis (Behörde)", datumDE(x.theorie_frist_bis), false, true], ["Sehhilfe", sh == null ? "" : sh ? "ja" : "nein"], ["Vorbesitz", vb.join(", ")],
     istUmschreiber(x) && ["Wohnsitz in Deutschland seit", datumDE(x.wohnsitz_de_seit)], istUmschreiber(x) && ["Ausländischer Führerschein", afs]]);
-  const tt = akteNaechsteTermine(id);
-  const theo = typeof a.theoriePct === "number" ? Math.round(a.theoriePct) + " %" : "";
-  const stand = akteDl([["Ausbildungsstand", standHTML(a, x), true], ["Theorie", theo],
-    ["Nächste Termine", tt.length ? `<ul class="akte-termine">${tt.map((t) => `<li>${esc(datumDE(t.datum))}, ${esc(t.von || "")}${t.bis ? "–" + esc(t.bis) : ""}, ${esc(ARTEN[t.art] || t.art || "Termin")}${t.fahrlehrer_id ? ", " + esc(lehrerName(t.fahrlehrer_id)) : ""}</li>`).join("")}</ul>` : "", true]]);
+  const ak = `<section class="karte akte-karte akte-akademie" id="akteAk">${akademieZugangHTML()}<div hidden><input name="name" value="${esc(x.name || "")}"><input name="telefon" value="${esc(x.telefon || "")}"><input name="email" value="${esc(x.email || "")}"><input name="klasse" value="${esc(klasseVon(x) || "")}"></div></section>`;
   return `<div class="akte-zwei">
       <div class="akte-haupt">
         <section class="karte akte-karte"><h3>Persönliche Angaben</h3>${persoenlich}</section>
-        <section class="karte akte-karte"><h3>Vertrag und Ausbildung</h3>${vertrag}</section>
-        <section class="karte akte-karte"><h3>Ausbildungsstand</h3>${stand}${fcBueroHTML(x)}${sonderZaehlerHTML(x)}</section>
+        <section class="karte akte-karte"><h3>Vertrag und Ausbildung</h3>${vertrag}${turbo ? `<div class="knopfreihe akte-serie"><button type="button" class="knopf klein" data-akte-serie>Serientermine anlegen</button><span class="leise klein">Turboboost: mehrere Termine auf einmal</span></div>` : ""}</section>
+        ${akteStandKarte(x)}
+        ${ak}
       </div>
       ${akteZahlPanel(x)}
     </div>`;
@@ -2206,7 +2231,7 @@ function akteZahlungen(x) {
   const mails = !fensterOffen ? `${typeof zmBlockHTML === "function" ? zmBlockHTML(id) : ""}${typeof emBlockHTML === "function" ? emBlockHTML(id) : ""}` : "";
   return `<div class="akte-zwei">
       <div class="akte-haupt">${paket}${belege}</div>
-      <aside class="akte-zahlung" aria-label="Zahlungsstand"><h3>Zahlungsstand</h3>${akteZahlStand(x)}${mails ? `<div class="formular akte-mails">${mails}</div>` : fensterOffen ? `<p class="leise klein">Die Mail-Knöpfe stehen im offenen Fenster.</p>` : ""}</aside>
+      <aside class="akte-zahlung" aria-label="Zahlungsstand"><h3>Zahlungsstand</h3>${akteZahlStand(x)}${mails ? `<div class="formular akte-mails">${mails}</div>` : document.querySelector("dialog[open] #zmBlock:not([hidden]), dialog[open] #emBlock") ? `<p class="leise klein">Die Mail-Knöpfe stehen im offenen Fenster.</p>` : ""}</aside>
     </div>`;
 }
 function akteNotizen(x) {
@@ -2245,17 +2270,49 @@ function bindeAkte(ziel) {
     const t = ziel.querySelector(".akte-tabs"); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: "start" });
     const neuTab = ziel.querySelector('.akte-tabs [aria-current="page"]'); if (neuTab && e.detail === 0) neuTab.focus({ preventScroll: true }); // Tastatur: Fokus bleibt in der Reiterleiste
   }));
-  const b = ziel.querySelector("#akteBearb"); if (b) b.addEventListener("click", () => schuelerDialog(id));
+  // Fenster aus der Akte: die Mail-Blöcke der Seite zuerst entfernen (es gibt sie nur einmal im Dokument; im Fenster stehen sie auch)
+  const vorFenster = () => ziel.querySelectorAll("#zmBlock, #emBlock").forEach((e) => e.remove());
+  const b = ziel.querySelector("#akteBearb"); if (b) b.addEventListener("click", () => { vorFenster(); schuelerDialog(id); });
+  ziel.querySelectorAll("[data-akte-serie]").forEach((k) => k.addEventListener("click", () => luSerienDialog(id)));
+  if (ziel.querySelector("#akteAk")) bindeAkademieZugang(ziel.querySelector("#akteAk"), x);
   const zb = ziel.querySelector("#zahlBlock"); if (zb) bindeZahlBlock(ziel, id);
-  ziel.querySelectorAll("[data-akte-beleg]").forEach((k) => k.addEventListener("click", () => belegDialog(id)));
+  ziel.querySelectorAll("[data-akte-beleg]").forEach((k) => k.addEventListener("click", () => { vorFenster(); belegDialog(id); }));
   ziel.querySelectorAll("[data-akte-belegdruck]").forEach((k) => k.addEventListener("click", () => { const bl = (S.belege || []).find((y) => y.id === k.dataset.akteBelegdruck); if (bl) belegDrucken(bl); }));
   if (r === "nachweis" && typeof nwInhalt === "function") {
-    const nw = nwInhalt(ziel.querySelector("#akteNachweis"), id, { teilZiel: ziel.querySelector("#akteTeil") });
+    const nw = nwInhalt(ziel.querySelector("#akteNachweis"), id, { teilZiel: ziel.querySelector("#akteTeil"), knopf: ziel.querySelector("#akteNwDruck") });
     ziel.querySelector("#akteNwDruck").addEventListener("click", () => nw.drucken());
   } else if (r === "nachweis") ziel.querySelector("#akteNachweis").innerHTML = `<p class="leise">Der Ausbildungsnachweis wird noch geladen. Bitte die Seite neu laden.</p>`;
   if (r === "zahlungen") { if (typeof zmBindeBlock === "function") zmBindeBlock(ziel, id); if (typeof emBindeBlock === "function") emBindeBlock(ziel, id); }
-  if (r === "notizen") { bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id); }
+  if (r === "notizen") {
+    bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
+    const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
+    if (m) { delete AKTE_ENTWURF[id]; const nz = ziel.querySelector("#nzText"), ag = ziel.querySelector("#agText"); if (nz && m.nz) nz.value = m.nz; if (ag && m.ag) ag.value = m.ag; toast("Dein angefangener Text ist wieder da."); }
+  }
 }
+// Angefangener Text (Notiz, Aufgabe) auf der Akte-Seite: Reiter, „‹ Zurück“, Menü und Links fragen erst („Eingaben verwerfen?“), wie bei Fenstern.
+// Browser-Zurück lässt sich nicht aufhalten: dann wird der Text gerettet und kommt beim nächsten Öffnen der Notizen wieder.
+const AKTE_ENTWURF = {};
+function akteEntwurfText() { return document.body.dataset.bereich === "akte" && [...$("ansicht").querySelectorAll("textarea")].some((t) => t.value.trim()); }
+function akteEntwurfRetten() {
+  const z = $("ansicht"), m = /[?&]id=([^&]*)/.exec(z.dataset.kontext || ""), nz = z.querySelector("#nzText"), ag = z.querySelector("#agText");
+  if (!m || !String(z.dataset.kontext).startsWith("akte|")) return;
+  const sid = decodeURIComponent(m[1]), e = { nz: nz ? nz.value.trim() : "", ag: ag ? ag.value.trim() : "" };
+  if (e.nz || e.ag) AKTE_ENTWURF[sid] = e;
+}
+document.addEventListener("click", (e) => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !akteEntwurfText()) return;
+  const a = e.target.closest && e.target.closest("#kopfZurueck, #nav a, #ansicht a[href^='#']");
+  if (!a) return;
+  const h = a.getAttribute("href");
+  if (h === "#" || (h && h === location.hash)) return;
+  e.preventDefault(); e.stopPropagation(); // erst fragen, dann den Klick wiederholen
+  bestaetige("Eingaben verwerfen?", "Was du eingegeben hast, ist noch nicht gespeichert und geht verloren.", "Ja, verwerfen", "Weiter bearbeiten", true).then((ok) => {
+    if (!ok) return;
+    $("ansicht").querySelectorAll("textarea").forEach((t) => { t.value = ""; });
+    a.click();
+  });
+}, true);
+for (const ev of ["popstate", "hashchange"]) window.addEventListener(ev, () => { if (document.body.dataset.bereich === "akte") akteEntwurfRetten(); }, true); // popstate kommt vor hashchange: dann steht der Text noch im Feld
 // Angefangene Eingabe oder Cursor in einem Feld: die Seite wird dann nicht neu aufgebaut (das 2-Minuten-Laden darf nichts wegnehmen)
 function akteEntwurfOffen(ziel) {
   const ae = document.activeElement;
@@ -5506,7 +5563,7 @@ function hatEingabe(d) {
   return !!d.dataset.geaendert || [...d.querySelectorAll("[data-entwurf] textarea")].some((t) => t.value.trim());
 }
 function hatEingaben() {
-  return FENSTER.concat(GEPARKT.map((g) => g.dlg)).some((d) => hatEingabe(d) && !d.dataset.festhalten);
+  return (typeof akteEntwurfText === "function" && akteEntwurfText()) || FENSTER.concat(GEPARKT.map((g) => g.dlg)).some((d) => hatEingabe(d) && !d.dataset.festhalten);
 }
 // Nutzer will ein Fenster schließen (✕, Abbrechen, Esc, Zurück-Taste): bei Eingaben erst fragen
 async function versucheSchliessen(dlg) {

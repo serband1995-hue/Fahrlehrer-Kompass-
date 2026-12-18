@@ -1441,11 +1441,10 @@ body.kiosk .zur-app{display:none !important;}
 .name-link:focus-visible{outline:3px solid var(--akzent-line);outline-offset:2px;border-radius:4px;}
 .akte-kopf{display:flex;align-items:flex-start;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:20px;}
 .akte-wer{min-width:0;flex:1 1 360px;}
-.akte-weg{margin:0 0 4px;font-size:15px;}
-.akte-weg a{color:var(--muted);font-weight:600;display:inline-flex;align-items:center;min-height:32px;}
 .akte-name{font-size:32px;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;}
 .akte-eck{margin:6px 0 0;color:var(--muted);font-size:17px;overflow-wrap:anywhere;}
-.akte-status{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 20px;}
+.akte-titelzeile{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;}
+.akte-status{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 20px;}
 .akte-status li,.akte-ok{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px;margin:0;}
 .status-punkt{flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:var(--faint);display:inline-block;}
 .status-punkt.gruen{background:var(--gruen);} .status-punkt.gelb{background:var(--gelb);} .status-punkt.rot{background:var(--rot);}
@@ -1465,6 +1464,11 @@ body.kiosk .zur-app{display:none !important;}
 .akte-dl dd a{color:inherit;}
 .akte-dl>div:has(.akte-termine){grid-column:1/-1;}
 .akte-aktionen a.knopf:not(.haupt),.akte-zahlung a.knopf,.aktionen-box a.knopf{color:var(--txt);}
+.akte-reakt{margin:6px 0 10px;font-weight:600;font-size:15px;}
+.akte-serie{align-items:center;margin-top:16px;}
+.akte-akademie h3{font-size:20px;margin-bottom:12px;}
+.akte-akademie .akademie-zugang{border:0;padding:0;margin:0;}
+@media (min-width:981px){ .akte-zahlung{position:sticky;top:16px;} }
 .akte-zahlung{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;min-width:0;}
 .akte-zahlung h3{font-size:20px;margin-bottom:14px;}
 .akte-zahlung h4{font-size:15px;font-weight:800;margin:20px 0 8px;}
@@ -1496,6 +1500,12 @@ body.kiosk .zur-app{display:none !important;}
 .akte-intern .akte-dl{margin-top:0;}
 @media (max-width:980px){
   .akte-zwei{grid-template-columns:minmax(0,1fr);}
+  /* Handy: Zahlungen gleich nach den persönlichen Angaben, nicht ganz unten */
+  .akte-haupt{display:contents;}
+  .akte-haupt>:nth-child(1){order:1;} .akte-zahlung{order:2;} .akte-haupt>:nth-child(n+2){order:3;}
+  /* Reiter in einer Zeile, seitlich wischbar im eigenen Kasten */
+  .akte-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:4px;max-width:100%;}
+  .akte-tabs .tab{white-space:nowrap;flex:0 0 auto;}
 }
 @media (max-width:600px){
   .akte-name{font-size:26px;}
