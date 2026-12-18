@@ -92,9 +92,12 @@
     return true;
   }
   // Bewusster Wechsel (Tipp in den Einstellungen): ohne Schleifen-Sperre, der Merker gilt für diesen Wechsel.
+  // 🗣 18.12.2026: neuer Verlaufseintrag (assign) statt Ersetzen, damit die Zurück-Taste genau dorthin führt, wo man vorher war
+  // (vorher ersetzte der Knopf „Zur Büro-Seite“ auf Heute die App, „Zur Fahrlehrer-Ansicht“ die zuletzt gezeigte Büro-Seite).
+  // Die automatische Weiterleitung beim Start (weiter) ersetzt weiter, sonst führte Zurück in eine Schleife.
   function gehe(nach) {
     _merke(nach);
-    g.location.replace(nach === "buero" ? "buero.html" : "index.html");
+    g.location.assign(nach === "buero" ? "buero.html" : "index.html");
   }
 
   // W37: Knopf „Zur Fahrlehrer-Ansicht“ auf der Büro-Seite. Ziel ist die eigene Fahrlehrer-Ansicht, wenn es sie gibt, sonst die

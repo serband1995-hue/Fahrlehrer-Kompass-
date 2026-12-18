@@ -102,6 +102,8 @@ jobs:
           npx -y playwright@1.63.0 install --with-deps chromium
       - name: "Rollen-Test (jede Rolle: Startansicht, Schüler anlegen, gespeichert)"
         run: NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs
+      - name: "Zurück-Taste zwischen App und Büro-Seite (18.12.2026: Vor/Zurück, kein Aufblähen des Verlaufs)"
+        run: NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs
       - name: "Strecken per GPS (W35: Aufnahme mit simulierten Positionen, Speichern, Maps-Link, Rechte)"
         run: NODE_PATH=$(npm root -g) node scripts/strecken-test.mjs
       - name: "Verkauf ohne Provision (Büro, keine Provision ans Büro)"

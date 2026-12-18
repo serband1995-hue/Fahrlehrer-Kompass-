@@ -5973,6 +5973,9 @@ if ($("zurApp")) $("zurApp").addEventListener("click", () => { // ohne Knopf (al
   verwirfGeparkt(); // geparkte Fenster ohne Eingaben (sonst fragt der Browser beim Verlassen)
   if (!KS_START.zurApp(S.profil)) { b.removeAttribute("aria-busy"); zeigeZurApp(); }
 });
+// Richter 18.12.2026 (B1): Seit der Wechsel einen neuen Verlaufseintrag anlegt, kann der Browser diese Seite per Zurück aus seinem
+// Zwischenspeicher holen – eingefroren mit „Wechsle …“. Dann den Knopf wieder freigeben.
+window.addEventListener("pageshow", (e) => { if (e.persisted && $("zurApp")) { $("zurApp").removeAttribute("aria-busy"); zeigeZurApp(); } });
 function zeigeHinweis(titel, text, knoepfe) {
   $("hinweisTitel").textContent = titel;
   $("hinweisText").textContent = text;
