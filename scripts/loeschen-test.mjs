@@ -6,7 +6,7 @@
 //   L3 unterschriebene künftige Stunde → Stornieren (+ Rückgängig nimmt Storno zurück)
 //   L4 online gebucht: Absage erst nach Ablauf, nach Rückgängig gar nicht      L5 Schüler ausblenden ohne Dialog, Termine bleiben, Rückgängig
 //   L6 Leitung in der Fahrschul-Ansicht storniert eine gelaufene Stunde → Storno-Zeile
-//   L7 Büro: Papierkorb im Kalender (zu, aufklappen, Resttage, „Storniert, bleibt aufbewahrt“, Wiederherstellen), Nachweis-Storno mit Pflicht-Grund
+//   L7 Büro: Papierkorb im Kalender (zu, aufklappen, Resttage, „Gelöscht, bleibt im Archiv“, Wiederherstellen), Nachweis-Löschen ohne Grund-Abfrage
 //   L8 keine JS-Fehler, kein Dialog
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/loeschen-test.mjs
 import { createRequire } from "node:module";
@@ -353,15 +353,15 @@ await A.ctx.close();
     const quer = await b.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (quer > 0) f.push(quer + " px zu breit");
     return f;
   });
-  await pruefe("L7b", "aufklappen: Fehleintrag mit „wird in 25 Tagen endgültig gelöscht“; Unterliste „Storniert, bleibt aufbewahrt (2)“ mit Grund", async () => {
+  await pruefe("L7b", "aufklappen: Fehleintrag mit „wird in 25 Tagen endgültig gelöscht“; Unterliste „Gelöscht, bleibt im Archiv (Aufbewahrungspflicht) (2)“ mit Grund", async () => {
     const f = [];
     await b.evaluate(() => { document.getElementById("pkKarte").open = true; }); await warte(b, 200);
     const t = await b.evaluate(() => document.getElementById("pkKarte").innerText);
     if (!/wird in 25 Tagen endgültig gelöscht/.test(t)) f.push("Resttage fehlen: " + t.replace(/\s+/g, " ").slice(0, 200));
     const u = await b.evaluate(() => { const s = document.getElementById("pkStorno"); return s ? { kopf: s.querySelector("summary").textContent.trim(), zeilen: s.querySelectorAll("li").length, text: s.textContent.replace(/\s+/g, " ") } : null; });
-    if (!u) return f.concat("Unterliste „Storniert“ fehlt");
-    if (!/^Storniert, bleibt aufbewahrt \(2\)$/.test(u.kopf)) f.push("Unterkopf „" + u.kopf + "“");
-    if (!/Schüler krank/.test(u.text)) f.push("Grund „Schüler krank“ fehlt"); if (!/unterschrieben, bleibt aufbewahrt/.test(u.text)) f.push("unterschriebene Stunde nicht als „bleibt aufbewahrt“");
+    if (!u) return f.concat("Unterliste „Gelöscht, bleibt im Archiv“ fehlt");
+    if (!/^Gelöscht, bleibt im Archiv \(Aufbewahrungspflicht\) \(2\)$/.test(u.kopf)) f.push("Unterkopf „" + u.kopf + "“");
+    if (!/Schüler krank/.test(u.text)) f.push("Grund „Schüler krank“ fehlt"); if (!/bleibt im Archiv \(Aufbewahrungspflicht\)/.test(u.text)) f.push("unterschriebene Stunde nicht als „bleibt im Archiv“");
     if (/endgültig gelöscht/.test(u.text)) f.push("aufbewahrte Stunde mit Löschfrist");
     const hoch = await b.evaluate(() => [...document.querySelectorAll("#pkKarte [data-pkzurueck]")].map((x) => Math.round(x.getBoundingClientRect().height)));
     if (hoch.some((h) => h < 40)) f.push("Wiederherstellen-Knopf nur " + Math.min(...hoch) + " px hoch");
@@ -378,7 +378,7 @@ await A.ctx.close();
     if (await b.$('[data-pkzurueck="pk-fehl"]')) f.push("Zeile noch in der Liste");
     return f;
   });
-  await pruefe("L7d", "Büro-Nachweis: gelaufene Stunde → Knopf „Stornieren“, Pflicht-Grund (leer geht nicht), schreibt payload.storno, hart nichts gelöscht", async () => {
+  await pruefe("L7d", "Büro-Nachweis: Knopf heißt „Löschen“, keine Grund-Abfrage, schreibt nur geloescht=true (Archiv macht die Datenbank), hart nichts gelöscht", async () => {
     const f = [];
     // Schüler mit den meisten vergangenen Fahrstunden (wie nachweis-test)
     const sid = await b.evaluate((tag) => { const z = {}; for (const t of window.__FAKE.tabellen.kalender_termine) if (!t.geloescht && t.schueler_id && t.datum < tag && t.art !== "block") z[t.schueler_id] = (z[t.schueler_id] || 0) + 1; return Object.entries(z).sort((a, c) => c[1] - a[1])[0][0]; }, tag);
@@ -386,27 +386,36 @@ await A.ctx.close();
     await b.click(`[data-sbearb="${sid}"]`); await b.waitForSelector("#nwOeffnen", { timeout: 5000 });
     await b.click("#nwOeffnen"); await b.waitForSelector(".nw-kacheln", { timeout: 5000 });
     const top = b.locator("dialog[open]").last();
-    const knopf = top.locator("[data-nwloeschen]").first();
-    const txt = (await knopf.textContent() || "").trim(); if (txt !== "Stornieren") f.push("Knopf heißt „" + txt + "“");
-    const id = await knopf.getAttribute("data-nwloeschen");
+    // nicht unterschriebene, gelaufene Stunde
+    const id = await b.evaluate((sid) => { const t = window.__FAKE.tabellen.kalender_termine.find((x) => x.schueler_id === sid && x.datum < KR.todayISO() && !(x.payload || {}).signed && ["fahrstunde"].includes(x.art)); return t ? t.id : null; }, sid);
+    if (!id) return f.concat("keine ungeschriebene Teststunde");
+    const knopf = top.locator(`[data-nwloeschen="${id}"]`);
+    const txt = (await knopf.textContent() || "").trim(); if (txt !== "Löschen") f.push("Knopf heißt „" + txt + "“");
+    if (!/löschen$/.test(await knopf.getAttribute("aria-label") || "")) f.push("aria-label: " + await knopf.getAttribute("aria-label"));
     const vorher = await top.locator(".nw-liste").first().locator(".nw-zeile").count();
     await b.evaluate(() => { window.__FAKE.log.length = 0; });
-    await knopf.click(); await warte(b, 200);
-    const titel = await b.evaluate(() => (document.querySelectorAll("dialog[open]")[document.querySelectorAll("dialog[open]").length - 1].querySelector("h2,h3,header") || {}).textContent || "");
-    if (!/stornieren/i.test(titel)) f.push("Dialog-Titel „" + titel.trim() + "“");
-    await top.locator("button[value=ok]").click(); await warte(b, 300); // ohne Grund
-    if ((await b.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "update").length)) !== 0) f.push("ohne Grund geschrieben");
-    if (!(await top.locator("input[name=grund]").count())) { f.push("Dialog ohne Grund geschlossen"); return f; }
-    await top.locator("input[name=grund]").fill("doppelt eingetragen"); await top.locator("button[value=ok]").click(); await warte(b, 500);
+    await knopf.click(); await warte(b, 500);
+    if (await b.locator("dialog[open] input[name=grund]").count()) f.push("Grund-Abfrage erscheint noch");
     const row = await b.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id), id);
     if (!row || row.geloescht !== true) f.push("Zeile nicht im Papierkorb");
-    else { const s = (row.payload || {}).storno; if (!s || s.grund !== "doppelt eingetragen" || s.von !== "Büro" || !s.am) f.push("storno: " + JSON.stringify(s)); }
+    const w = await b.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "update").map((l) => Object.keys(l.werte || {}).sort().join(",")));
+    if (w.length !== 1 || w[0] !== "aktualisiert_am,geloescht") f.push("geschrieben: " + JSON.stringify(w));
     if ((await b.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "delete").length)) !== 0) f.push("hart gelöscht");
     if ((await top.locator(".nw-liste").first().locator(".nw-zeile").count()) !== vorher - 1) f.push("Stunde nicht aus der Liste weg");
-    const hinw = await b.evaluate(() => { const t = document.querySelector(".toast-undo .toast-text"); return t ? t.textContent : ""; }); if (!/storniert/.test(hinw)) f.push("Hinweis: " + hinw.slice(0, 60));
+    const hinw = await b.evaluate(() => { const t = document.querySelector(".toast-undo .toast-text"); return t ? t.textContent : ""; }); if (!/Fahrstunde gelöscht/.test(hinw)) f.push("Hinweis: " + hinw.slice(0, 60));
     await top.locator(".nw-details summary:has-text('Papierkorb')").click(); await warte(b, 150);
     const pk = await top.locator(".nw-details", { hasText: "Papierkorb" }).first().innerText();
-    if (!/storniert: „doppelt eingetragen“, bleibt aufbewahrt/.test(pk)) f.push("Nachweis-Papierkorb zeigt kein „storniert“: " + pk.replace(/\s+/g, " ").slice(0, 160));
+    if (/storniert/i.test(pk)) f.push("Nachweis-Papierkorb sagt noch „storniert“: " + pk.replace(/\s+/g, " ").slice(0, 160));
+    // D4: ohne Vermerk des Servers (payload.storno) wird kein Archiv versprochen
+    if (/bleibt im Archiv/.test(pk)) f.push("Archiv-Text ohne Vermerk des Servers: " + pk.replace(/\s+/g, " ").slice(0, 160));
+    // Der Server-Auslöser vermerkt gelaufene Stunden automatisch (grund „ohne Grund“): Archiv-Text, aber der Grund wird nicht gezeigt (D5)
+    await b.evaluate((id) => { const t = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === id); t.payload = Object.assign({}, t.payload, { storno: { am: new Date().toISOString(), grund: "ohne Grund", automatisch: true } }); nachweisDialog(t.schueler_id); }, id);
+    await warte(b, 700);
+    const top2 = b.locator("dialog[open]").last();
+    await top2.locator(".nw-details summary:has-text('Papierkorb')").click(); await warte(b, 150);
+    const pk2 = await top2.locator(".nw-details", { hasText: "Papierkorb" }).first().innerText();
+    if (!/Gelöscht, bleibt im Archiv \(Aufbewahrungspflicht\)/.test(pk2)) f.push("Nachweis-Papierkorb ohne Archiv-Text: " + pk2.replace(/\s+/g, " ").slice(0, 160));
+    if (/ohne Grund|Grund:/.test(pk2)) f.push("„ohne Grund“ wird als Grund gezeigt: " + pk2.replace(/\s+/g, " ").slice(0, 160));
     return f;
   });
   await pruefe("L8c", "Büro: keine JS-Fehler, kein Dialog", () => js);

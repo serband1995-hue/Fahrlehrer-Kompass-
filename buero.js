@@ -193,6 +193,8 @@ const BEREICHE = [
   { id: "heute", titel: "Heute", render: renderHeute, nachher: bindeHeute, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
   { id: "kalender", titel: "Kalender", render: renderKalender, nachher: bindeKalender },
   { id: "schueler", titel: "Schüler", render: renderSchueler, nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
+  // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
+  { id: "akte", titel: "Schüler-Akte", leiste: false, eltern: "schueler", render: renderAkte, nachher: bindeAkte },
   { id: "pruefungen", titel: "Prüfungen", render: renderPruefungen, nachher: bindePruefungen, zahl: () => zaehlePruefungen().handeln || "" },
   { id: "fristen", titel: "Fristen", render: renderFristen, nachher: bindeFristen, zahl: () => zaehleFristen().handeln || "" },
   { id: "zahlungen", titel: "Zahlungen", render: () => { const r = zahlungenReiter(); return r === "verkaeufe" ? zahlungsReiter("verkaeufe") + renderVerkaeufe() : zahlungsReiter(r) + renderPreisSeite(); }, nachher: (...a) => zahlungenReiter() === "verkaeufe" ? bindeVerkaeufe(...a) : bindePreisSeite(...a), zahl: () => offeneVerkaeufe() || "" },
@@ -316,6 +318,9 @@ function zeichne() {
   let pers = ""; try { pers = (PIN && PIN.person && PIN.person.id) || ""; } catch (e) {}
   const kontext = [b.id, location.hash, S.fsId || "", pers].join("|");
   const gleich = ziel.dataset.kontext === kontext;
+  // Schüler-Akte: Steht dort ein angefangener Text (oder der Cursor in einem Feld), baut das Neuladen die Seite nicht neu auf; sie wird nachgeholt (focusout, Fenster zu)
+  if (b.id === "akte" && gleich && akteEntwurfOffen(ziel)) { akteNachholen = true; return; }
+  akteNachholen = false;
   const klapp = gleich ? klappZustand(ziel) : null, y = window.scrollY;
   ziel.innerHTML = b.render ? b.render() : renderBald(b);
   ziel.dataset.kontext = kontext;
@@ -1972,13 +1977,13 @@ function renderSchueler() {
     const b197 = x.klasse === "B197";
     const testfahrt = b197 ? (x.b197_testfahrt_am ? `<span class="marke-pill gruen">Testfahrt ✓ ${esc(datumDE(x.b197_testfahrt_am).slice(0, 6))}</span>` : `<span class="marke-pill gelb">Testfahrt offen</span>`) : "";
     return `<tr${istAktiv(x) ? "" : ' class="inaktivzeile"'}>
-      <td><div class="name-zeile">${farbPunkt(a)}<b>${esc(x.name)}</b></div>${kundennummerAnzeige(x) ? `<div class="unter kundennr">${esc(kundennummerAnzeige(x))}</div>` : ""}<div class="unter">${istAktiv(x) ? "" : `im Archiv seit ${esc(datumDE(x.inaktiv_seit))}, `}${ausgeblendetAm(x) ? `<span class="hinweis-ausgeblendet-klein">vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausgeblendetAm(x).slice(0, 10)))}</span>, ` : ""}${wartetArt(x) ? `<span class="marke-pill gelb">${esc(WARTE_TEXT[wartetArt(x)])}</span> ` : ""}${istAktiv(x) && bueroGesperrt(x) ? zahlungPill(x) + " " : ""}${esc(x.telefon || "")}${x.email ? ", " + esc(x.email) : ""}</div><div class="unter nur-unter">${esc(klasseVon(x))}, ${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}</div></td>
+      <td><div class="name-zeile">${farbPunkt(a)}<a class="name-link" href="${akteLink(x.id)}"><b>${esc(x.name)}</b></a></div>${kundennummerAnzeige(x) ? `<div class="unter kundennr">${esc(kundennummerAnzeige(x))}</div>` : ""}<div class="unter">${istAktiv(x) ? "" : `im Archiv seit ${esc(datumDE(x.inaktiv_seit))}, `}${ausgeblendetAm(x) ? `<span class="hinweis-ausgeblendet-klein">vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausgeblendetAm(x).slice(0, 10)))}</span>, ` : ""}${wartetArt(x) ? `<span class="marke-pill gelb">${esc(WARTE_TEXT[wartetArt(x)])}</span> ` : ""}${istAktiv(x) && bueroGesperrt(x) ? zahlungPill(x) + " " : ""}${esc(x.telefon || "")}${x.email ? ", " + esc(x.email) : ""}</div><div class="unter nur-unter">${esc(klasseVon(x))}, ${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}</div></td>
       <td>${x.fahrlehrer_id ? esc(lehrerName(x.fahrlehrer_id)) : '<span class="marke-pill rot">ohne Fahrlehrer</span>'}</td>
       <td class="nur-sehr-breit">${esc(klasseVon(x))}<div class="unter">${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}${a.beginn ? `, seit <span class="datum">${esc(datumDE(a.beginn))}</span>` : ""}</div></td>
       <td>${standHTML(a, x)}<div class="unter">Theorie ${esc(theo)}</div></td>
       <td class="nur-sehr-breit">${naechster[x.id] ? esc(datumDE(naechster[x.id])) : '<span class="leise">–</span>'}</td>
       <td>${istAktiv(x) ? `<span class="marke-pill ${rf}">${rt}</span>` : '<span class="leise">–</span>'}${testfahrt ? `<div class="unter">${testfahrt}</div>` : ""}${notizPill(x.id)}${aufgabePill(x.id)}</td>
-      <td class="aktionen"><div class="aktionen-box">${b197 && !x.b197_testfahrt_am && istAktiv(x) ? `<button class="knopf klein" data-testfahrt="${esc(x.id)}" type="button">Testfahrt ✓</button>` : ""}${zahlungKnoepfe(x, { kurz: true })}${typeof belegDarf === "function" && belegDarf() ? `<button class="knopf klein" data-sbeleg="${esc(x.id)}" type="button" title="Zahlungsbeleg (Quittung) erstellen">Beleg</button>` : ""}${typeof punkteAn === "function" && punkteDarf() && punkteAn() ? `<button class="knopf klein" data-spunkte="${esc(x.id)}" type="button" title="Punktekonto des Schülers">Punkte</button>` : ""}${typeof nachweisDialog === "function" ? `<button class="knopf klein" data-snachweis="${esc(x.id)}" type="button" title="Ausbildungsnachweis: Fahrstunden, Unterschriften, Druck">Nachweis</button>` : ""}<button class="knopf klein" data-sbearb="${esc(x.id)}" type="button">Bearbeiten</button></div></td>
+      <td class="aktionen"><div class="aktionen-box">${b197 && !x.b197_testfahrt_am && istAktiv(x) ? `<button class="knopf klein" data-testfahrt="${esc(x.id)}" type="button">Testfahrt ✓</button>` : ""}${zahlungKnoepfe(x, { kurz: true })}${typeof belegDarf === "function" && belegDarf() ? `<button class="knopf klein" data-sbeleg="${esc(x.id)}" type="button" title="Zahlungsbeleg (Quittung) erstellen">Beleg</button>` : ""}${typeof punkteAn === "function" && punkteDarf() && punkteAn() ? `<button class="knopf klein" data-spunkte="${esc(x.id)}" type="button" title="Punktekonto des Schülers">Punkte</button>` : ""}<a class="knopf klein" data-snachweis="${esc(x.id)}" href="${akteLink(x.id, "nachweis")}" title="Ausbildungsnachweis: Fahrstunden, Unterschriften, Druck">Nachweis</a><button class="knopf klein" data-sbearb="${esc(x.id)}" type="button">Bearbeiten</button></div></td>
     </tr>`;
   }).join("");
   const lehrerOpt = `<option value="">Alle Fahrlehrer</option><option value="ohne"${lehrerFilter === "ohne" ? " selected" : ""}>Ohne Fahrlehrer</option>` +
@@ -2044,10 +2049,286 @@ function bindeSchueler(ziel) {
   });
   bindeZahlKnoepfe(ziel);
   ziel.querySelectorAll("[data-sbearb]").forEach((b) => b.addEventListener("click", () => schuelerDialog(b.dataset.sbearb)));
-  ziel.querySelectorAll("[data-snachweis]").forEach((b) => b.addEventListener("click", () => nachweisDialog(b.dataset.snachweis))); // 🗣 18.12.2026: Nachweis direkt aus der Liste
   ziel.querySelectorAll("[data-sbeleg]").forEach((b) => b.addEventListener("click", () => belegDialog(b.dataset.sbeleg))); // W19 Teil 2
   ziel.querySelectorAll("[data-spunkte]").forEach((b) => b.addEventListener("click", () => punkteDialog(b.dataset.spunkte))); // W19 Teil 3
 }
+/* ---------- Schüler-Akte als eigene Seite (🗣 Serband 18.12.2026) ----------
+   „Wenn ich auf den Schüler drücke, öffnet sich eine neue Seite mit allem, was zu ihm gehört.“
+   Adresse: #akte?id=<Schüler>&reiter=uebersicht|nachweis|pruefungen|zahlungen|notizen. Oben Kopf mit Name und Eckdaten, darunter die Reiter.
+   Ein Reiterwechsel ersetzt nur die Adresse (kein neuer Verlaufseintrag): Zurück führt zur Liste, nicht durch jeden Reiter.
+   Bearbeiten öffnet weiter das Fenster (schuelerDialog); die Seite zeigt danach den neuen Stand. */
+const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["notizen", "Notizen"]];
+let akteNachholen = false, akteBelegLaedt = false;
+function akteId() { return fristenParam("id"); }
+function akteReiter() { const r = fristenParam("reiter"); return AKTE_REITER.some((t) => t[0] === r) ? r : "uebersicht"; }
+function akteLink(id, reiter) { return "#akte?id=" + encodeURIComponent(id) + (reiter && reiter !== "uebersicht" ? "&reiter=" + reiter : ""); }
+// Paar = [Bezeichnung, Wert, roh?, wichtig?]. Leere Zusatzfelder entfallen; leere wichtige Felder zeigen „nicht eingetragen“ (nie „undefined“)
+function akteDl(paare) {
+  return `<dl class="akte-dl">${paare.filter(Boolean).map(([k, v, roh, wichtig]) => {
+    const leer = v == null || String(v).trim() === "";
+    if (leer && !wichtig) return "";
+    return `<div><dt>${esc(k)}</dt><dd>${leer ? '<span class="leise">nicht eingetragen</span>' : roh ? v : esc(String(v))}</dd></div>`;
+  }).join("")}</dl>`;
+}
+function aktePunkt(farbe, text) { return `<span class="status-punkt${farbe ? " " + farbe : ""}" aria-hidden="true"></span>${esc(text)}`; }
+function akteStatus(x) {
+  const l = [];
+  if (!istAktiv(x)) l.push(["", "Im Archiv seit " + datumDE(x.inaktiv_seit)]);
+  else { const w = wartetArt(x); l.push(w ? ["gelb", WARTE_TEXT[w]] : ["gruen", "Aktiv"]); }
+  if (istAktiv(x) && !x.fahrlehrer_id) l.push(["rot", "Ohne Fahrlehrer"]);
+  if (istAktiv(x) && bueroGesperrt(x)) l.push(["rot", "Zahlung ausstehend"]);
+  return `<ul class="akte-status" aria-label="Status">${l.map(([f, t]) => `<li>${aktePunkt(f, t)}</li>`).join("")}</ul>`;
+}
+function akteKopf(x, reiter) {
+  const kn = kundennummerAnzeige(x);
+  const eck = [kn && "Kundennummer " + kn, klasseVon(x) && "Klasse " + klasseVon(x), x.ausbildungsart && artName(x.ausbildungsart), x.fahrlehrer_id && "Fahrlehrer " + lehrerName(x.fahrlehrer_id), x.vertrag_am && "Vertrag seit " + datumDE(x.vertrag_am)].filter(Boolean);
+  const offeneN = offeneNotizen(x.id).length + S.aufgaben.filter((a) => a.schueler_id === x.id && !a.erledigt_am).length;
+  const tabs = AKTE_REITER.map(([k, t]) => `<a class="tab" href="${akteLink(x.id, k)}" data-akte-reiter="${k}"${k === reiter ? ' aria-current="page"' : ""}>${esc(t)}${k === "notizen" && offeneN ? ` <span class="zahl">${offeneN}</span>` : ""}</a>`).join("");
+  const ausg = ausgeblendetAm(x);
+  return `<header class="akte-kopf">
+      <div class="akte-wer">
+        <div class="akte-titelzeile"><h2 class="akte-name">${esc(x.name || "Ohne Namen")}</h2>${akteStatus(x)}</div>
+        <p class="akte-eck">${esc(eck.join(", "))}</p>
+        ${ausg ? `<p class="hinweis-ausgeblendet">Vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausg.slice(0, 10)))}. Im Büro bleibt der Schüler ganz normal.</p>` : ""}
+      </div>
+      <div class="akte-aktionen"><button type="button" class="knopf" id="akteBearb">Bearbeiten</button><a class="knopf haupt" href="${akteLink(x.id, "nachweis")}" data-akte-reiter="nachweis">Ausbildungsnachweis</a></div>
+    </header>
+    <nav class="tabs akte-tabs" aria-label="Bereiche der Schüler-Akte">${tabs}</nav>`;
+}
+function akteNaechsteTermine(sid) {
+  const heute = KR.todayISO(), jetzt = new Date().getHours() * 60 + new Date().getMinutes();
+  return S.termine.filter((t) => t.schueler_id === sid && !t.geloescht && t.datum && (t.datum > heute || (t.datum === heute && (!t.bis || KR.hm2min(t.bis) > jetzt))))
+    .sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || ""))).slice(0, 3);
+}
+// Rechts auf der Übersicht und im Reiter „Zahlungen“: Zahlungsstand mit den Knöpfen (wie im Fenster, gleiche Funktionen)
+function akteZahlStand(x) {
+  const reakt = akteReaktZeile(x);
+  return `<div class="akte-zahlstand">${bueroGesperrt(x) ? "" : `<p class="akte-ok">${aktePunkt("gruen", "Keine Zahlung ausstehend")}</p>`}${reakt ? `<p class="akte-reakt">Reaktivierung: ${reakt[1]}</p>` : ""}<div id="zahlBlock">${zahlBlockHTML(x)}</div></div>`;
+}
+function akteReaktZeile(x) {
+  if (!istAktiv(x)) return null;
+  const r = KR.reaktInfo(x), [f, t] = reaktText(x, r);
+  return ["Reaktivierung", `<span class="marke-pill ${f}">${t}</span>${r.faellig && r.stufe !== "ok" ? ` <span class="leise klein">fällig ${esc(datumDE(r.faellig))}</span>` : ""}`, true];
+}
+function aktePaketKurz(x) {
+  const v = typeof bkAktivesPaket === "function" ? bkAktivesPaket(x.id) : null;
+  if (v) {
+    const p = typeof bkPosten === "function" ? bkPosten(v) : [];
+    const preis = v.gesamt_cent != null && typeof prEuro === "function" ? prEuro(v.gesamt_cent) : "";
+    return `<div class="akte-paket"><div class="akte-paket-kopf"><b>${esc(v.name)}</b>${preis ? `<span class="akte-preis">${esc(preis)}</span>` : ""}</div>${p.length ? `<p class="leise klein">${esc(bkKurz(p))}</p>` : ""}</div>`;
+  }
+  return x.paket_id && paketName(x.paket_id) ? `<div class="akte-paket"><div class="akte-paket-kopf"><b>${esc(paketName(x.paket_id))}</b></div><p class="leise klein">Zugeordnet, ohne verkauften Preis</p></div>` : "";
+}
+// Belege laden (einmal), danach die Seite neu zeichnen; ein Fehler löst keine Schleife aus
+function akteBelegeHolen() {
+  if (typeof belegeLaden !== "function" || typeof belegDarf !== "function" || !belegDarf() || akteBelegLaedt) return;
+  if (S.belege && S.belegeFs === S.fsId) return;
+  if (S.belegeFehlt || (S.belegeFehler && Date.now() - (S.belegeFehlerAm || 0) < 30000)) return;
+  akteBelegLaedt = true;
+  belegeLaden().finally(() => { akteBelegLaedt = false; if (document.body.dataset.bereich === "akte") zeichne(); });
+}
+function akteBelegeVon(sid) { return (S.belege || []).filter((b) => b.schueler_id === sid).sort((a, b) => Number(b.nummer) - Number(a.nummer)); }
+function akteBelegZeile(b) {
+  const storno = typeof belegStorniert === "function" ? belegStorniert(b) : null;
+  return `<li><span><b>Nr. ${esc(String(b.nummer))}</b>, ${esc(datumDE(b.datum))}, ${esc(b.zweck || "")}</span><span class="akte-betrag${Number(b.betrag) < 0 ? " minus" : ""}">${esc(belegEuro(b.betrag))}</span>${b.storno_von ? ` <span class="marke-pill rot">Storno</span>` : storno ? ` <span class="marke-pill">storniert</span>` : ""}</li>`;
+}
+function akteZahlPanel(x) {
+  const darf = typeof belegDarf === "function" && belegDarf();
+  let belege = "";
+  if (darf) {
+    akteBelegeHolen();
+    const l = akteBelegeVon(x.id);
+    belege = `<h4>Letzte Belege</h4>` + (!S.belege ? (S.belegeFehlt ? `<p class="leise klein">Belege sind noch nicht eingerichtet.</p>` : S.belegeFehler ? `<p class="leise klein">Belege gerade nicht abrufbar.</p>` : `<p class="leise klein">Belege werden geladen …</p>`)
+      : l.length ? `<ul class="akte-belege">${l.slice(0, 3).map(akteBelegZeile).join("")}</ul>` : `<p class="leise klein">Noch kein Beleg für diesen Schüler.</p>`);
+  }
+  return `<aside class="akte-zahlung" aria-label="Zahlungen">
+      <h3>Zahlungen</h3>
+      ${akteZahlStand(x)}
+      ${aktePaketKurz(x) ? `<h4>Paket</h4>${aktePaketKurz(x)}` : ""}
+      ${belege}
+      <div class="knopfreihe akte-zahl-knoepfe">${darf && typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}<a class="knopf" href="${akteLink(x.id, "zahlungen")}" data-akte-reiter="zahlungen">Alle Zahlungen</a></div>
+    </aside>`;
+}
+// Ausbildungsstand: die Kennzahlen des Ausbildungsnachweises als Kacheln (aus dem gemerkten Stand, sonst ruhig „lädt …“), dazu was noch offen ist
+let akteNwFehler = {}, akteNwLaeuft = {};
+function akteStandKarte(x) {
+  const a = x.ausbildung || {}, id = x.id;
+  let kennzahlen = "";
+  if (typeof nwStand === "function" && typeof nwKachelnHTML === "function") {
+    if (typeof nwPruefeSchluessel === "function") nwPruefeSchluessel();
+    const d = NW.stand[id];
+    // Stand älter als das letzte Laden der Seite: sofort zeigen, still neu laden, danach einmal neu zeichnen (neuer Stand ist jünger: keine Schleife)
+    // Richter R3 (18.12.2026): nach einem Fehler 30 s Pause und nicht neu zeichnen (die alten Kacheln bleiben stehen), sonst Endlosschleife
+    if (d && d.geladenAm < (S.geladenAm ? S.geladenAm.getTime() : 0) && !akteNwLaeuft[id] && !(akteNwFehler[id] && Date.now() - akteNwFehler[id] < 30000)) {
+      akteNwLaeuft[id] = true;
+      nwLadenGeteilt(id).then((r) => { akteNwLaeuft[id] = false; if (r.fehler) { akteNwFehler[id] = Date.now(); return; } if (document.body.dataset.bereich === "akte" && akteId() === id) zeichne(); });
+    }
+    if (d) {
+      const st = nwStand(x, d);
+      kennzahlen = nwKachelnHTML(x, st) + (st.fehlt.length ? `<div class="nw-fehlt"><b>Noch offen</b><ul>${st.fehlt.slice(0, 4).map((f) => `<li${f.dringend ? ' class="dringend"' : ""}>${esc(f.t)}</li>`).join("")}${st.fehlt.length > 4 ? `<li>und ${st.fehlt.length - 4} weitere</li>` : ""}</ul></div>` : `<p class="nw-fehlt gut"><b>Alles da.</b></p>`);
+    } else if (akteNwFehler[id] && Date.now() - akteNwFehler[id] < 30000) kennzahlen = `<p class="leise klein">Die Fahrstunden konnten gerade nicht geladen werden.</p>`;
+    else {
+      kennzahlen = `<p class="leise klein">Fahrstunden werden geladen …</p>`;
+      nwLadenGeteilt(id).then((r) => { if (r.fehler) akteNwFehler[id] = Date.now(); if (document.body.dataset.bereich === "akte" && akteId() === id) zeichne(); });
+    }
+  }
+  const tt = akteNaechsteTermine(id);
+  const stand = akteDl([typeof a.standPct === "number" && ["Ausbildungsstand Fahrlehrer-App", standHTML(a, x), true], typeof a.theoriePct === "number" && ["Theorie (App)", Math.round(a.theoriePct) + " %"],
+    ["Nächste Termine", tt.length ? `<ul class="akte-termine">${tt.map((t) => `<li>${esc(datumDE(t.datum))}, ${esc(t.von || "")}${t.bis ? "–" + esc(t.bis) : ""}, ${esc(ARTEN[t.art] || t.art || "Termin")}${t.fahrlehrer_id ? ", " + esc(lehrerName(t.fahrlehrer_id)) : ""}</li>`).join("")}</ul>` : "Keine kommenden Termine", true, true]]);
+  return `<section class="karte akte-karte"><div class="karte-kopf"><h3>Ausbildungsstand</h3><a class="knopf klein" href="${akteLink(id, "nachweis")}" data-akte-reiter="nachweis">Zum Ausbildungsnachweis</a></div>${kennzahlen}${stand}${fcBueroHTML(x)}${sonderZaehlerHTML(x)}</section>`;
+}
+function akteUebersicht(x) {
+  const a = x.ausbildung || {}, id = x.id;
+  const adr = schuelerSpalteDa("strasse") ? KR.adresseZeilen({ strasse: x.strasse, plz: x.plz, ort: x.ort }).join(", ") : undefined;
+  const tel = x.telefon ? `<a href="tel:${esc(String(x.telefon).replace(/[^+\d]/g, ""))}">${esc(x.telefon)}</a>` : "";
+  const mail = x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : "";
+  const elternMail = S.eltern ? ((S.eltern[id] || {}).email || "") : undefined;
+  const persoenlich = akteDl([["Name", x.name, false, true], adr !== undefined && ["Anschrift", adr, false, true], ["Telefon", tel, true, true], ["E-Mail", mail, true, true],
+    elternMail !== undefined && ["E-Mail Eltern", elternMail], kundennummerSpalteDa() && ["Kundennummer", kundennummerAnzeige(x)], ["Bewerbernummer (Rücklaufnummer)", x.bewerbernummer]]);
+  const sh = sehhilfeVon(x), vb = Array.isArray(x.vorbesitz) ? x.vorbesitz : [];
+  const paket = (typeof bkAktivesPaket === "function" && bkAktivesPaket(id)) || null;
+  const afs = Array.isArray(x.auslands_fs) ? x.auslands_fs.filter((f) => f && (f.land || f.klasse)).map((f) => [f.land, f.klasse].filter(Boolean).join(" ")).join(", ") : "";
+  const turbo = typeof luIstTurbo === "function" && typeof luSerienDialog === "function" && luIstTurbo(x);
+  const vertrag = akteDl([["Klasse", klasseVon(x), false, true], ["Ausbildungsart", x.ausbildungsart ? artName(x.ausbildungsart) : ""],
+    ["Fahrlehrer", x.fahrlehrer_id ? lehrerName(x.fahrlehrer_id) : '<span class="marke-pill rot">ohne Fahrlehrer</span>', !x.fahrlehrer_id],
+    ["Paket", paket ? paket.name : x.paket_id ? paketName(x.paket_id) : ""], ["Vertrag am", datumDE(x.vertrag_am), false, true], ["Beginn der Ausbildung", datumDE(a.beginn)],
+    ["Status", !istAktiv(x) ? "Im Archiv seit " + datumDE(x.inaktiv_seit) : "Aktiv"],
+    klasseVon(x) === "B197" && ["B197-Testfahrt", x.b197_testfahrt_am ? "abgegeben am " + datumDE(x.b197_testfahrt_am) : "offen"],
+    ["Theorie-Frist bis (Behörde)", datumDE(x.theorie_frist_bis), false, true], ["Sehhilfe", sh == null ? "" : sh ? "ja" : "nein"], ["Vorbesitz", vb.join(", ")],
+    istUmschreiber(x) && ["Wohnsitz in Deutschland seit", datumDE(x.wohnsitz_de_seit)], istUmschreiber(x) && ["Ausländischer Führerschein", afs]]);
+  const ak = `<section class="karte akte-karte akte-akademie" id="akteAk">${akademieZugangHTML()}<div hidden><input name="name" value="${esc(x.name || "")}"><input name="telefon" value="${esc(x.telefon || "")}"><input name="email" value="${esc(x.email || "")}"><input name="klasse" value="${esc(klasseVon(x) || "")}"></div></section>`;
+  return `<div class="akte-zwei">
+      <div class="akte-haupt">
+        <section class="karte akte-karte"><h3>Persönliche Angaben</h3>${persoenlich}</section>
+        <section class="karte akte-karte"><h3>Vertrag und Ausbildung</h3>${vertrag}${turbo ? `<div class="knopfreihe akte-serie"><button type="button" class="knopf klein" data-akte-serie>Serientermine anlegen</button><span class="leise klein">Turboboost: mehrere Termine auf einmal</span></div>` : ""}</section>
+        ${akteStandKarte(x)}
+        ${ak}
+      </div>
+      ${akteZahlPanel(x)}
+    </div>`;
+}
+function aktePruefungen(x) {
+  return `<div class="akte-spalte"><section class="karte akte-karte">${pruefungenAkteHTML(x.id)}</section><section class="karte akte-karte">${theorieAkteHTML(x.id)}</section></div>`;
+}
+function akteZahlungen(x) {
+  const id = x.id, darf = typeof belegDarf === "function" && belegDarf();
+  const v = typeof bkAktivesPaket === "function" ? bkAktivesPaket(id) : null;
+  let paket = "";
+  if (v) {
+    const p = typeof bkPosten === "function" ? bkPosten(v) : [];
+    const zeilen = p.map((e) => { const c = e.preis_cent != null ? e.preis_cent : (typeof bkEinzelCent === "function" ? bkEinzelCent(e, v.klasse) : null); const n = Number(e.anzahl) || 0;
+      return `<tr><td class="r">${n}</td><td>${esc(e.bezeichnung || "")}</td><td class="r">${c == null ? '<span class="leise">–</span>' : esc(prEuro(c))}</td><td class="r">${c == null ? '<span class="leise">–</span>' : esc(prEuro(c * n))}</td></tr>`; }).join("");
+    paket = `<section class="karte akte-karte"><h3>Paket</h3>
+      <p class="akte-paket-kopf"><b>${esc(v.name)}</b>${v.klasse ? `, Klasse ${esc(v.klasse)}` : ""}${v.verkauft_am ? `, verkauft am ${esc(datumDE(String(v.verkauft_am).slice(0, 10)))}` : ""}</p>
+      ${zeilen ? `<div class="tabellen-kasten"><table class="tabelle akte-tab"><thead><tr><th class="r">Anzahl</th><th>Posten</th><th class="r">Einzelpreis</th><th class="r">Summe</th></tr></thead><tbody>${zeilen}</tbody><tfoot><tr><td colspan="3"><b>Gesamtpreis</b></td><td class="r"><b>${v.gesamt_cent != null ? esc(prEuro(v.gesamt_cent)) : "–"}</b></td></tr></tfoot></table></div>` : `<p class="leise klein">Noch keine Posten.</p>`}</section>`;
+  } else if (x.paket_id && paketName(x.paket_id)) paket = `<section class="karte akte-karte"><h3>Paket</h3><p>${esc(paketName(x.paket_id))}</p><p class="leise klein">Zugeordnet, ohne verkauften Preis.</p></section>`;
+  else paket = `<section class="karte akte-karte"><h3>Paket</h3><p class="leise">Kein Paket verkauft.</p></section>`;
+  let belege = "";
+  if (darf) {
+    akteBelegeHolen();
+    const l = akteBelegeVon(id);
+    belege = `<section class="karte akte-karte"><div class="karte-kopf"><h3>Belege</h3>${typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}</div>` +
+      (!S.belege ? `<p class="leise">${S.belegeFehlt ? "Belege sind noch nicht eingerichtet." : S.belegeFehler ? "Belege gerade nicht abrufbar." : "Belege werden geladen …"}</p>`
+        : l.length ? `<div class="tabellen-kasten"><table class="tabelle akte-tab"><thead><tr><th>Nr.</th><th>Datum</th><th>Wofür</th><th class="r">Betrag</th><th></th></tr></thead><tbody>${l.map((b) => `<tr><td>${esc(String(b.nummer))}</td><td>${esc(datumDE(b.datum))}</td><td>${esc(b.zweck || "")}${b.storno_von ? ` <span class="marke-pill rot">Storno</span>` : typeof belegStorniert === "function" && belegStorniert(b) ? ` <span class="marke-pill">storniert</span>` : ""}</td><td class="r">${esc(belegEuro(b.betrag))}</td><td class="r"><button type="button" class="knopf klein" data-akte-belegdruck="${esc(b.id)}">Drucken</button></td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="leise">Noch kein Beleg für diesen Schüler.</p>`) + `</section>`;
+  }
+  // Die Mail-Blöcke gibt es nur einmal im Dokument (sie werden über die Schüler-Nummer gefunden): ist ein Fenster offen (z. B. „Bearbeiten“), zeigt es sie
+  const fensterOffen = !!document.querySelector("dialog[open]");
+  const mails = !fensterOffen ? `${typeof zmBlockHTML === "function" ? zmBlockHTML(id) : ""}${typeof emBlockHTML === "function" ? emBlockHTML(id) : ""}` : "";
+  return `<div class="akte-zwei">
+      <div class="akte-haupt">${paket}${belege}</div>
+      <aside class="akte-zahlung" aria-label="Zahlungsstand"><h3>Zahlungsstand</h3>${akteZahlStand(x)}${mails ? `<div class="formular akte-mails">${mails}</div>` : document.querySelector("dialog[open] #zmBlock:not([hidden]), dialog[open] #emBlock") ? `<p class="leise klein">Die Mail-Knöpfe stehen im offenen Fenster.</p>` : ""}</aside>
+    </div>`;
+}
+function akteNotizen(x) {
+  const todo = schuelerSpalteDa("buero_todo") ? x.buero_todo : undefined;
+  return `<div class="akte-zwei">
+      <div class="akte-haupt">
+        <section class="karte akte-karte"><div class="formular akte-block"><div class="voll" id="notizBlock" data-entwurf>${notizBlockHTML(x.id, x.fahrlehrer_id)}</div></div></section>
+        <section class="karte akte-karte"><div class="formular akte-block"><div class="voll" id="aufgabenBlock" data-entwurf>${aufgabenBlockHTML(x.id)}</div></div></section>
+      </div>
+      <aside class="akte-zahlung akte-intern" aria-label="Interne Angaben"><h3>Nur fürs Büro</h3>
+        ${akteDl([["Interne Notiz", x.buero_notiz], todo !== undefined && ["To-do, aktueller Stand", todo]])}
+        <p class="leise klein">Der Fahrlehrer sieht diese Angaben nicht. Ändern geht über „Bearbeiten“.</p>
+      </aside>
+    </div>`;
+}
+function renderAkte() {
+  const x = S.schueler.find((y) => y.id === akteId());
+  if (!x) return `<div class="karte"><p class="leer">Schüler nicht gefunden. Er gehört vielleicht zu einer anderen Fahrschule oder wurde entfernt.</p><p><a class="knopf haupt" href="#schueler">Zur Schülerliste</a></p></div>`;
+  const r = akteReiter();
+  const inhalt = r === "nachweis" ? `<section class="karte akte-karte akte-nachweis"><div class="karte-kopf"><h3>Ausbildungsnachweis</h3><div class="akte-nw-aktion"><span id="akteTeil"></span><button type="button" class="knopf haupt" id="akteNwDruck">Nachweis erstellen</button></div></div><div id="akteNachweis" data-entwurf></div></section>`
+    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
+  return akteKopf(x, r) + `<div class="akte-reiter" id="akteReiter" role="region" aria-label="${esc(AKTE_REITER.find((t) => t[0] === r)[1])}">${inhalt}</div>`;
+}
+function bindeAkte(ziel) {
+  const x = S.schueler.find((y) => y.id === akteId());
+  if (!x) return;
+  const id = x.id, r = akteReiter();
+  document.title = `${x.name || "Schüler"} – Schüler-Akte – Kompass Büro`;
+  // Reiterwechsel: Adresse nur ersetzen (Zurück-Taste = Liste), mittlerer Klick und Strg-Klick öffnen normal in einem neuen Tab
+  ziel.querySelectorAll("[data-akte-reiter]").forEach((a) => a.addEventListener("click", (e) => {
+    if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const h = a.getAttribute("href");
+    if (h === location.hash) return;
+    history.replaceState(null, "", h); zeichne();
+    const t = ziel.querySelector(".akte-tabs"); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: "start" });
+    const neuTab = ziel.querySelector('.akte-tabs [aria-current="page"]'); if (neuTab && e.detail === 0) neuTab.focus({ preventScroll: true }); // Tastatur: Fokus bleibt in der Reiterleiste
+  }));
+  // Fenster aus der Akte: die Mail-Blöcke der Seite zuerst entfernen (es gibt sie nur einmal im Dokument; im Fenster stehen sie auch)
+  const vorFenster = () => ziel.querySelectorAll("#zmBlock, #emBlock").forEach((e) => e.remove());
+  const b = ziel.querySelector("#akteBearb"); if (b) b.addEventListener("click", () => { vorFenster(); schuelerDialog(id); });
+  ziel.querySelectorAll("[data-akte-serie]").forEach((k) => k.addEventListener("click", () => luSerienDialog(id)));
+  if (ziel.querySelector("#akteAk")) bindeAkademieZugang(ziel.querySelector("#akteAk"), x);
+  const zb = ziel.querySelector("#zahlBlock"); if (zb) bindeZahlBlock(ziel, id);
+  ziel.querySelectorAll("[data-akte-beleg]").forEach((k) => k.addEventListener("click", () => { vorFenster(); belegDialog(id); }));
+  ziel.querySelectorAll("[data-akte-belegdruck]").forEach((k) => k.addEventListener("click", () => { const bl = (S.belege || []).find((y) => y.id === k.dataset.akteBelegdruck); if (bl) belegDrucken(bl); }));
+  if (r === "nachweis" && typeof nwInhalt === "function") {
+    const nw = nwInhalt(ziel.querySelector("#akteNachweis"), id, { teilZiel: ziel.querySelector("#akteTeil"), knopf: ziel.querySelector("#akteNwDruck") });
+    ziel.querySelector("#akteNwDruck").addEventListener("click", () => nw.drucken());
+  } else if (r === "nachweis") ziel.querySelector("#akteNachweis").innerHTML = `<p class="leise">Der Ausbildungsnachweis wird noch geladen. Bitte die Seite neu laden.</p>`;
+  if (r === "zahlungen") { if (typeof zmBindeBlock === "function") zmBindeBlock(ziel, id); if (typeof emBindeBlock === "function") emBindeBlock(ziel, id); }
+  if (r === "notizen") {
+    bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
+    const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
+    if (m) { delete AKTE_ENTWURF[id]; if (typeof nwSchluessel === "function" && m.wer !== nwSchluessel()) m.nz = m.ag = ""; // andere Person: fremder Text wird verworfen
+     if (m.nz || m.ag) { const nz = ziel.querySelector("#nzText"), ag = ziel.querySelector("#agText"); if (nz && m.nz) nz.value = m.nz; if (ag && m.ag) ag.value = m.ag; toast("Dein angefangener Text ist wieder da."); } }
+  }
+}
+// Angefangener Text (Notiz, Aufgabe) auf der Akte-Seite: Reiter, „‹ Zurück“, Menü und Links fragen erst („Eingaben verwerfen?“), wie bei Fenstern.
+// Browser-Zurück lässt sich nicht aufhalten: dann wird der Text gerettet und kommt beim nächsten Öffnen der Notizen wieder.
+const AKTE_ENTWURF = {};
+function akteEntwurfText() { return document.body.dataset.bereich === "akte" && [...$("ansicht").querySelectorAll("textarea")].some((t) => t.value.trim()); }
+function akteEntwurfRetten() {
+  const z = $("ansicht"), m = /[?&]id=([^&]*)/.exec(z.dataset.kontext || ""), nz = z.querySelector("#nzText"), ag = z.querySelector("#agText");
+  if (!m || !String(z.dataset.kontext).startsWith("akte|")) return;
+  const sid = decodeURIComponent(m[1]), e = { nz: nz ? nz.value.trim() : "", ag: ag ? ag.value.trim() : "", wer: typeof nwSchluessel === "function" ? nwSchluessel() : "" };
+  if (e.nz || e.ag) AKTE_ENTWURF[sid] = e;
+}
+document.addEventListener("click", (e) => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !akteEntwurfText()) return;
+  const a = e.target.closest && e.target.closest("#kopfZurueck, #nav a, #ansicht a[href^='#']");
+  if (!a) return;
+  const h = a.getAttribute("href");
+  if (h === "#" || (h && h === location.hash)) return;
+  e.preventDefault(); e.stopPropagation(); // erst fragen, dann den Klick wiederholen
+  bestaetige("Eingaben verwerfen?", "Was du eingegeben hast, ist noch nicht gespeichert und geht verloren.", "Ja, verwerfen", "Weiter bearbeiten", true).then((ok) => {
+    if (!ok) return;
+    $("ansicht").querySelectorAll("textarea").forEach((t) => { t.value = ""; });
+    a.click();
+  });
+}, true);
+for (const ev of ["popstate", "hashchange"]) window.addEventListener(ev, () => { if (document.body.dataset.bereich === "akte") akteEntwurfRetten(); }, true); // popstate kommt vor hashchange: dann steht der Text noch im Feld
+// Angefangene Eingabe oder Cursor in einem Feld: die Seite wird dann nicht neu aufgebaut (das 2-Minuten-Laden darf nichts wegnehmen)
+function akteEntwurfOffen(ziel) {
+  const ae = document.activeElement;
+  if (ae && ziel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+  return [...ziel.querySelectorAll("textarea")].some((t) => t.value.trim());
+}
+// Nach dem Schließen eines Fensters (Bearbeiten, Beleg, Fahrstunde …) und wenn der Cursor ein Feld verlässt: nachholen, was übersprungen wurde
+document.addEventListener("close", (e) => { if (e.target && e.target.tagName === "DIALOG" && document.body.dataset.bereich === "akte") setTimeout(() => { if (document.body.dataset.bereich === "akte") zeichne(); }, 0); }, true);
+document.addEventListener("focusout", () => { if (akteNachholen) setTimeout(() => { if (akteNachholen && document.body.dataset.bereich === "akte") zeichne(); }, 150); });
 /* ---------- Notizen ans Team (Fahrlehrer bekommt sie als Popup, bis er „Gelesen“ tippt) ---------- */
 function offeneNotizen(sid) { return S.notizen.filter((n) => n.schueler_id === sid && !n.erledigt_am); }
 function notizGelesenText(n) {
@@ -5289,7 +5570,7 @@ function hatEingabe(d) {
   return !!d.dataset.geaendert || [...d.querySelectorAll("[data-entwurf] textarea")].some((t) => t.value.trim());
 }
 function hatEingaben() {
-  return FENSTER.concat(GEPARKT.map((g) => g.dlg)).some((d) => hatEingabe(d) && !d.dataset.festhalten);
+  return (typeof akteEntwurfText === "function" && akteEntwurfText()) || FENSTER.concat(GEPARKT.map((g) => g.dlg)).some((d) => hatEingabe(d) && !d.dataset.festhalten);
 }
 // Nutzer will ein Fenster schließen (✕, Abbrechen, Esc, Zurück-Taste): bei Eingaben erst fragen
 async function versucheSchliessen(dlg) {
