@@ -130,15 +130,43 @@ const top = (page) => page.locator("dialog[open]").last();
   await top(page).locator("button[value=ok]").click(); await page.waitForTimeout(400);
   to = await page.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id), ohneId);
   pruef(to.art === "fahrstunde" && "sonderArt" in to.payload && to.payload.sonderArt === null, "sonderArt nicht auf null gesetzt: " + JSON.stringify(to.payload));
-  // Löschen in den Papierkorb, zurückholen
+  // Löschen (🗣 18.12.2026: nie „Stornieren“, keine Grund-Abfrage): nicht unterschriebene Stunde sofort weg, „Rückgängig“ wirkt
   const vorher = await top(page).locator(".nw-liste").first().locator(".nw-zeile").count();
-  await top(page).locator("[data-nwloeschen]").first().click();
-  await page.waitForTimeout(150);
-  await top(page).locator("input[name=grund]").fill("doppelt eingetragen");
-  await top(page).locator("button[value=ok]").click();
+  const stornoWort = await top(page).locator(".nw-liste").first().evaluate((l) => /stornier/i.test(l.textContent + [...l.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")).join(" ")));
+  pruef(!stornoWort, "„Stornieren“ steht noch im Nachweis");
+  const knoepfe = await top(page).locator("[data-nwloeschen]").evaluateAll((a) => a.map((b) => b.textContent.trim() + "|" + b.getAttribute("aria-label")));
+  pruef(knoepfe.length && knoepfe.every((k) => /^Löschen\|Fahrstunde vom .* löschen$/.test(k)), "Löschen-Knöpfe falsch beschriftet: " + knoepfe.slice(0, 2).join(" ; "));
+  const offeneId = await top(page).locator(".nw-liste").first().locator(".nw-zeile:has(.marke-pill.gelb:has-text('offen')) [data-nwloeschen]").first().getAttribute("data-nwloeschen");
+  const offenVor = await page.evaluate((id) => !!(window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id).payload || {}).signed, offeneId);
+  pruef(!offenVor, "Testdaten: Stunde ist unterschrieben");
+  await page.evaluate(() => { window.__FAKE.log.length = 0; });
+  const dlgVor = await page.locator("dialog[open]").count();
+  await top(page).locator(`[data-nwloeschen="${offeneId}"]`).click();
   await page.waitForTimeout(400);
+  pruef(await page.locator("dialog[open] input[name=grund]").count() === 0 && await page.locator("dialog[open]").count() === dlgVor, "nicht unterschriebene Stunde: Rückfrage oder Grund-Abfrage erscheint");
   pruef(await top(page).locator(".nw-liste").first().locator(".nw-zeile").count() === vorher - 1, "Stunde nicht aus der Liste gelöscht");
   pruef(await top(page).locator(".nw-details summary:has-text('Papierkorb (1)')").count() === 1, "Papierkorb zeigt nicht 1");
+  pruef(await page.locator(".toast-undo .toast-text:has-text('Fahrstunde gelöscht')").count() === 1, "Hinweis „Fahrstunde gelöscht“ fehlt");
+  const schreib = await page.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "update").map((l) => Object.keys(l.werte).sort().join(",")));
+  pruef(schreib.length === 1 && schreib[0] === "aktualisiert_am,geloescht", "Löschen schreibt mehr als geloescht: " + JSON.stringify(schreib));
+  // Rückgängig
+  await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(500);
+  pruef(await top(page).locator(".nw-liste").first().locator(".nw-zeile").count() === vorher, "Rückgängig bringt die Stunde nicht zurück");
+  // unterschriebene Stunde: Rückfrage, Abbrechen lässt sie stehen, „Löschen“ löscht
+  const signId = await top(page).locator(".nw-zeile:has(.marke-pill.gruen:has-text('unterschrieben')) [data-nwloeschen]").first().getAttribute("data-nwloeschen");
+  await top(page).locator(`[data-nwloeschen="${signId}"]`).click(); await page.waitForTimeout(250);
+  pruef(await top(page).locator("h2:has-text('Unterschriebene Stunde löschen?')").count() === 1 && /aus dem Nachweis und aus der Zählung/.test(await top(page).innerText()), "unterschrieben: Rückfrage fehlt");
+  await top(page).locator("footer button:has-text('Abbrechen')").click(); await page.waitForTimeout(250);
+  pruef(await page.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id).geloescht === false, signId), "unterschrieben: Abbrechen hat trotzdem gelöscht");
+  await top(page).locator(`[data-nwloeschen="${signId}"]`).click(); await page.waitForTimeout(250);
+  await top(page).locator("footer button:has-text('Löschen')").click(); await page.waitForTimeout(500);
+  const sig = await page.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id), signId);
+  pruef(sig.geloescht === true && sig.payload.signed === true && !!sig.payload.signatureSnap, "unterschrieben: nicht gelöscht oder Unterschrift verändert");
+  pruef(await top(page).locator(".nw-liste").first().locator(".nw-zeile").count() === vorher - 1, "unterschrieben: Stunde nicht aus der Liste");
+  await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(500);
+  pruef(await top(page).locator(".nw-liste").first().locator(".nw-zeile").count() === vorher, "unterschrieben: Rückgängig wirkt nicht");
+  // Papierkorb: Löschen noch einmal, dann Wiederherstellen
+  await top(page).locator(`[data-nwloeschen="${offeneId}"]`).click(); await page.waitForTimeout(500);
   const hart = await page.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "delete").length);
   pruef(hart === 0, "hart gelöscht");
   await top(page).locator(".nw-details summary:has-text('Papierkorb')").click();
@@ -192,10 +220,9 @@ for (const breite of [1280, 1024, 412]) {
     pruef(r.seite <= r.fenster, breite + " px: Seite wischt seitlich " + JSON.stringify(r));
     if (FOTOS && breite !== 1024) await page.screenshot({ path: join(FOTOS, `liste-${breite}.png`), fullPage: false });
     await knopf.click();
-    await page.waitForSelector(".nw-kacheln", { timeout: 5000 }).catch(() => null);
-    pruef(await page.locator(".nw-kacheln").count() > 0, breite + " px: Knopf „Nachweis“ öffnet den Nachweis nicht");
-    const titel = await page.evaluate(() => { const d = [...document.querySelectorAll("dialog[open]")].pop(); return d ? d.textContent.slice(0, 200) : ""; });
-    pruef(/Ausbildungsnachweis/.test(titel), breite + " px: falsches Fenster: " + titel.slice(0, 60));
+    await page.waitForSelector("#akteNachweis .nw-kacheln", { timeout: 5000 }).catch(() => null);
+    pruef(await page.locator("#akteNachweis .nw-kacheln").count() > 0, breite + " px: Knopf „Nachweis“ öffnet den Nachweis nicht (jetzt als Reiter der Akte)");
+    pruef((await page.evaluate(() => location.hash)).includes("reiter=nachweis"), breite + " px: falsche Seite " + await page.evaluate(() => location.hash));
     if (FOTOS && breite !== 1024) await page.screenshot({ path: join(FOTOS, `nachweis-aus-liste-${breite}.png`), fullPage: false });
   }
   pruef(!konsole.length, "Konsole Liste " + breite + ": " + konsole.join(" | "));
