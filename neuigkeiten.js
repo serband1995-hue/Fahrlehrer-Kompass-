@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.18.3", datum: "2026-12-18", kurz: "Büro: Jeder Schüler hat jetzt eine eigene Seite.",
+    punkte: ["Ein Tipp auf den Namen in der Schülerliste öffnet die Akte als eigene Seite mit Reitern: Übersicht, Ausbildungsnachweis, Prüfungen, Zahlungen, Notizen.",
+             "Auf der Übersicht stehen alle Angaben zur Person und zum Vertrag, rechts getrennt die Zahlungen.",
+             "Im Ausbildungsnachweis heißt es jetzt „Löschen“ statt „Stornieren“. Eine Fahrstunde, die nicht stattgefunden hat, ist mit einem Tipp weg."] },
   { version: "2026.12.18.2", datum: "2026-12-18", kurz: "Zurück-Taste zwischen App und Büro repariert.",
     punkte: ["Mit der Zurück-Taste des Browsers kommst du von der Büro-Seite wieder dorthin, wo du in der App warst.",
              "Von der App aus führt Zurück zur zuletzt gezeigten Büro-Seite, nicht mehr zu einer älteren.",
