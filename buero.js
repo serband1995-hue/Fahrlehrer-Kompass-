@@ -2150,13 +2150,18 @@ function akteZahlPanel(x) {
     </aside>`;
 }
 // Ausbildungsstand: die Kennzahlen des Ausbildungsnachweises als Kacheln (aus dem gemerkten Stand, sonst ruhig „lädt …“), dazu was noch offen ist
-let akteNwFehler = {};
+let akteNwFehler = {}, akteNwLaeuft = {};
 function akteStandKarte(x) {
   const a = x.ausbildung || {}, id = x.id;
   let kennzahlen = "";
   if (typeof nwStand === "function" && typeof nwKachelnHTML === "function") {
     if (typeof nwPruefeSchluessel === "function") nwPruefeSchluessel();
     const d = NW.stand[id];
+    // Stand älter als das letzte Laden der Seite: sofort zeigen, still neu laden, danach einmal neu zeichnen (neuer Stand ist jünger: keine Schleife)
+    if (d && d.geladenAm < (S.geladenAm ? S.geladenAm.getTime() : 0) && !akteNwLaeuft[id]) {
+      akteNwLaeuft[id] = true;
+      nwLadenGeteilt(id).then((r) => { akteNwLaeuft[id] = false; if (r.fehler) akteNwFehler[id] = Date.now(); if (document.body.dataset.bereich === "akte" && akteId() === id) zeichne(); });
+    }
     if (d) {
       const st = nwStand(x, d);
       kennzahlen = nwKachelnHTML(x, st) + (st.fehlt.length ? `<div class="nw-fehlt"><b>Noch offen</b><ul>${st.fehlt.slice(0, 4).map((f) => `<li${f.dringend ? ' class="dringend"' : ""}>${esc(f.t)}</li>`).join("")}${st.fehlt.length > 4 ? `<li>und ${st.fehlt.length - 4} weitere</li>` : ""}</ul></div>` : `<p class="nw-fehlt gut"><b>Alles da.</b></p>`);
@@ -2286,7 +2291,8 @@ function bindeAkte(ziel) {
   if (r === "notizen") {
     bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
     const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
-    if (m) { delete AKTE_ENTWURF[id]; const nz = ziel.querySelector("#nzText"), ag = ziel.querySelector("#agText"); if (nz && m.nz) nz.value = m.nz; if (ag && m.ag) ag.value = m.ag; toast("Dein angefangener Text ist wieder da."); }
+    if (m) { delete AKTE_ENTWURF[id]; if (typeof nwSchluessel === "function" && m.wer !== nwSchluessel()) m.nz = m.ag = ""; // andere Person: fremder Text wird verworfen
+     if (m.nz || m.ag) { const nz = ziel.querySelector("#nzText"), ag = ziel.querySelector("#agText"); if (nz && m.nz) nz.value = m.nz; if (ag && m.ag) ag.value = m.ag; toast("Dein angefangener Text ist wieder da."); } }
   }
 }
 // Angefangener Text (Notiz, Aufgabe) auf der Akte-Seite: Reiter, „‹ Zurück“, Menü und Links fragen erst („Eingaben verwerfen?“), wie bei Fenstern.
@@ -2296,7 +2302,7 @@ function akteEntwurfText() { return document.body.dataset.bereich === "akte" && 
 function akteEntwurfRetten() {
   const z = $("ansicht"), m = /[?&]id=([^&]*)/.exec(z.dataset.kontext || ""), nz = z.querySelector("#nzText"), ag = z.querySelector("#agText");
   if (!m || !String(z.dataset.kontext).startsWith("akte|")) return;
-  const sid = decodeURIComponent(m[1]), e = { nz: nz ? nz.value.trim() : "", ag: ag ? ag.value.trim() : "" };
+  const sid = decodeURIComponent(m[1]), e = { nz: nz ? nz.value.trim() : "", ag: ag ? ag.value.trim() : "", wer: typeof nwSchluessel === "function" ? nwSchluessel() : "" };
   if (e.nz || e.ag) AKTE_ENTWURF[sid] = e;
 }
 document.addEventListener("click", (e) => {

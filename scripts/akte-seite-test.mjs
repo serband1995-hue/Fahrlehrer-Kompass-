@@ -218,6 +218,32 @@ const sid = testSchueler();
   pruef(!dts.includes("Sehhilfe") && !dts.includes("Vorbesitz") && !dts.includes("Bewerbernummer (Rücklaufnummer)"), "M2: leere Zusatzfelder stehen noch da: " + dts.join(", "));
   pruef(await page.locator(".akte-dl dd:has-text('nicht eingetragen')").count() >= 1 && await page.locator(".akte-weg").count() === 0, "M2/M4: „nicht eingetragen“ fehlt oder Brotkrume noch da");
   pruef(await page.locator("#akteAk #akZugangKnopf").count() === 1, "K2: Akademie-Zugang fehlt");
+  // R1: Haken Teil-Nachweis genau einmal im Dokument, auch nach Löschen und Rückgängig (Seite und Fenster)
+  await gehe(`akte?id=${sid}&reiter=nachweis`); await page.waitForSelector("#akteNachweis .nw-zeile"); await page.waitForTimeout(500);
+  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await page.waitForTimeout(1200);
+  pruef(await page.locator("#nwTeil").count() === 1, "R1: nach Löschen " + await page.locator("#nwTeil").count() + " × Haken Teil-Nachweis");
+  await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(1200);
+  pruef(await page.locator("#nwTeil").count() === 1, "R1: nach Rückgängig " + await page.locator("#nwTeil").count() + " × Haken Teil-Nachweis");
+  await page.evaluate((s) => nachweisDialog(s), sid); await page.waitForSelector("dialog[open] .nw-kacheln");
+  await page.locator("dialog[open] .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await page.waitForTimeout(1200);
+  pruef(await page.locator("dialog[open] #nwTeil").count() === 1, "R1: im Fenster nach Löschen nicht genau ein Haken");
+  await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(1000);
+  await page.click("dialog[open] [data-schliessen] >> nth=0"); await page.waitForTimeout(500);
+  // R2: neue unterschriebene Stunden von außen, ladeDaten(): Übersicht zeigt dieselben Zahlen wie der Nachweis
+  await gehe(`akte?id=${sid}`); await page.waitForSelector(".akte-karte .nw-kacheln");
+  const unterschr = () => page.locator(".akte-karte .nw-kachel:has-text('Unterschriften') b").innerText();
+  const vorher = await unterschr();
+  await page.evaluate((s) => { const t = window.__FAKE.tabellen.kalender_termine, q = t.find((x) => x.schueler_id === s && x.payload && x.payload.signed); for (let i = 0; i < 3; i++) t.push(Object.assign(JSON.parse(JSON.stringify(q)), { id: "r2-" + i, datum: KR.addDaysISO(KR.todayISO(), -60 - i) })); }, sid);
+  await page.evaluate(() => ladeDaten()); await page.waitForTimeout(500);
+  await gehe("schueler"); await gehe(`akte?id=${sid}`); await page.waitForTimeout(1500);
+  const nachher = await unterschr();
+  pruef(vorher !== nachher && Number(nachher.split("/")[0]) === Number(vorher.split("/")[0]) + 3, "R2: Übersicht zeigt alte Zahlen " + vorher + " → " + nachher);
+  await gehe(`akte?id=${sid}&reiter=nachweis`); await page.waitForSelector("#akteNachweis .nw-kacheln");
+  pruef((await page.locator("#akteNachweis .nw-kachel:has-text('Unterschriften') b").innerText()) === nachher, "R2: Übersicht und Nachweis-Reiter zeigen verschiedene Zahlen");
+  // Entwurf gehört der Person: anderer Schlüssel verwirft ihn
+  await page.evaluate((s) => { AKTE_ENTWURF[s] = { nz: "fremd", ag: "", wer: "andere|person" }; }, sid);
+  await gehe(`akte?id=${sid}&reiter=notizen`);
+  pruef(await page.inputValue("#nzText") === "", "Entwurf einer anderen Person wird gezeigt");
   pruef(!konsole.length, "Konsole 2b: " + konsole.join(" | "));
   await ctx.close();
 }

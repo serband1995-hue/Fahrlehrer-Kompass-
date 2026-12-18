@@ -211,7 +211,7 @@ function nwLadenGeteilt(sid) {
   if (l && l.start > NW.merk) return l.p;
   const e = { start: Date.now() };
   const k = NW.key;
-  e.p = nwLaden(sid).then((d) => { if (NW.lauf[sid] === e) delete NW.lauf[sid]; if (!d.fehler && NW.key === k) NW.stand[sid] = d; return d; });
+  e.p = nwLaden(sid).then((d) => { if (NW.lauf[sid] === e) delete NW.lauf[sid]; if (!d.fehler && NW.key === k) { d.geladenAm = Date.now(); NW.stand[sid] = d; } return d; });
   NW.lauf[sid] = e;
   return e.p;
 }
@@ -224,7 +224,9 @@ function nwInhalt(ziel, sid, opt) {
   if (opt.knopf) opt.knopf.disabled = true; // „Nachweis erstellen“ erst mit frisch geladenen Stunden
   // Wurde die Seite inzwischen neu gezeichnet: ins neue Element, aber nur, wenn es zu demselben Schüler gehört (sonst nichts zeichnen)
   const hier = () => (ziel.isConnected ? ziel : (() => { const e = ziel.id && document.getElementById(ziel.id); return e && e.dataset.sid === sid ? e : null; })());
-  const teilBox = () => { const z = hier(); if (!z) return null; return ((opt.teilZiel && opt.teilZiel.isConnected ? opt.teilZiel : null) || z).querySelector("#nwTeil"); };
+  // Haken-Platz und Knopf: nach einem Neuzeichnen der Seite im neuen Abschnitt über die id neu suchen (sonst stünde der Haken zweimal im Dokument)
+  const nah = (el) => { if (!el) return null; if (el.isConnected) return el; const z = hier(), sec = z && z.closest("section"); return (el.id && sec && sec.querySelector("#" + el.id)) || null; };
+  const teilBox = () => { const z = hier(); if (!z) return null; return (nah(opt.teilZiel) || z).querySelector("#nwTeil"); };
   const zeichneNw = (daten) => {
     const z = hier(); if (!z) return;
     const offen = [...z.querySelectorAll("details")].map((e) => e.open);
@@ -232,7 +234,7 @@ function nwInhalt(ziel, sid, opt) {
     st = nwStand(x, d);
     z.innerHTML = nwUebersichtHTML(x, d, st);
     z.querySelectorAll("details").forEach((e, i) => { if (offen[i]) e.open = true; });
-    if (opt.teilZiel) { const l = z.querySelector(".nw-teil"); const t = opt.teilZiel.isConnected ? opt.teilZiel : null; if (l && t) { t.replaceChildren(l); } }
+    if (opt.teilZiel) { const l = z.querySelector(".nw-teil"); const t = nah(opt.teilZiel); if (l && t) { t.replaceChildren(l); } }
     const box = teilBox();
     if (box) { box.checked = !!NW.teil[sid]; box.addEventListener("change", () => { NW.teil[sid] = box.checked; }); } // Haken je Schüler merken
     z.querySelector("#nwNeu").addEventListener("click", () => nwStundeDialog(x, null, neu));
@@ -248,7 +250,7 @@ function nwInhalt(ziel, sid, opt) {
     if (!z) return;
     if (daten.fehler) { z.innerHTML = `<p class="fl-warnung">Fahrstunden konnten nicht geladen werden: ${esc(window.KMELD ? KMELD.inText(daten.fehler) : daten.fehler)}</p>`; d = null; return; }
     zeichneNw(daten);
-    frisch = true; if (opt.knopf && opt.knopf.isConnected) opt.knopf.disabled = false;
+    frisch = true; const kn = nah(opt.knopf); if (kn) kn.disabled = false;
   };
   if (!x) return { bereit: Promise.resolve(), neu, drucken: () => false };
   if (NW.stand[sid]) zeichneNw(NW.stand[sid]); // sofort der letzte Stand, danach frisch laden
