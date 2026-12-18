@@ -16685,6 +16685,9 @@ function showCalStudentDetail(sid){
 // 🗣 18.12.2026 („kaum noch zurück“ von der Büro-Seite): Die Zurück-Sperre der App trägt eine Marke. Kommt man per Zurück auf
 // einen Eintrag, der schon die Sperre ist (z. B. von der Büro-Seite zurück), wird keine zweite angelegt. Sonst wuchs der Verlauf bei
 // jedem Wechsel, das erste Zurück zeigte nur „Nochmal zurück zum Beenden“, und „Vor“ zur Büro-Seite war gelöscht.
+// Liegt direkt vor dieser App-Seite im Verlauf die Büro-Seite (per Knopf gewechselt)? Nur mit der Navigation-API sicher erkennbar;
+// eine automatische Weiterleitung (replace) hinterlässt keinen Büro-Eintrag davor. Ohne API: false (wie bisher, Hinweis „Beenden“).
+function _vonBueroSeite(){ try{ if(!window.navigation||!navigation.currentEntry||typeof navigation.entries!=="function")return false; const i=navigation.currentEntry.index; const v=i>0?navigation.entries()[i-1]:null; if(!v||!v.url)return false; const u=new URL(v.url); return u.origin===location.origin&&/\/buero(\.html)?$/.test(u.pathname); }catch(e){ return false; } }
 function _zurueckSperreSetzen(){ try{history.pushState({ksSperre:1},"",location.href);}catch(e){} }
 function _zurueckSperreNachholen(){ if(window._zurueckOffen){ window._zurueckOffen=false; window._zurueckEnde=0; _zurueckSperreSetzen(); } }
 /* ===== Fenster-Stapel (Paket 2, 🗣 Serband: „Fenster schließen immer nur bis zur nächsten Seite“) =====
@@ -20256,6 +20259,9 @@ function _seite2Markieren(name){
     if(_navStack.length>1){ navZurueck(); sperre(); return; }
     // Auf der ersten Seite: einmal Zurück zeigt einen Hinweis, ein zweites Zurück innerhalb von 2 s beendet die App
     // (dann ist keine Sperre mehr da - Android schließt selbst). Danach oder bei jeder anderen Aktion kommt die Sperre zurück.
+    // 🗣 18.12.2026 (Bedienungs-Prüfer): Per Knopf von der Büro-Seite gekommen? Dann liegt sie im Verlauf davor: Zurück führt
+    // gleich dorthin (ein Tipp), statt „Nochmal zurück zum Beenden“ zu zeigen und beim zweiten Tipp doch zur Büro-Seite zu gehen.
+    if(_vonBueroSeite()){ try{history.back();}catch(e){} return; }
     window._zurueckEnde=Date.now(); window._zurueckOffen=true; toast("Nochmal zurück zum Beenden");
     setTimeout(()=>{ if(window._zurueckOffen&&Date.now()-window._zurueckEnde>=1900) sperre(); },2000);
   });

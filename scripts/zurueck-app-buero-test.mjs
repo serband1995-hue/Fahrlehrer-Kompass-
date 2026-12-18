@@ -6,9 +6,10 @@
 // Prüft am PC (1280×800) mit Attrappe, für Super-Admin (eigene Ansicht, Knopf auf „Heute“) und Leitung fährt selbst (Gesamtansicht, #fsBueroLink):
 //   Z1 hin zur Büro-Seite, sofort Zurück → App, bleibt dort, keine Anmeldung
 //   Z2 danach „Vor“ → wieder die Büro-Seite (Verlauf nicht gelöscht)
-//   Z3 drei Runden App → Büro (2 Bereiche) → „Zur Fahrlehrer-Ansicht“: Zurück aus der App führt auf den zuletzt gezeigten Büro-Bereich
+//   Z3 drei Runden App → Büro (2 Bereiche) → „Zur Fahrlehrer-Ansicht“: EIN Zurück aus der App führt auf den zuletzt gezeigten Büro-Bereich
 //   Z4 der Verlauf wächst je Runde nur um die besuchten Seiten (keine doppelten Sperren)
 //   Z5 keine JS-Fehler
+//   Z6 Fahrlehrer, den buero.html automatisch zur App schickt: Zurück auf der ersten Seite fragt weiter („Nochmal zurück zum Beenden“)
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs      Gegenprobe: KOMPASS_ROOT=/pfad/alter/stand
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -100,16 +101,31 @@ for (const F of FAELLE) {
     // Zurück aus der App: höchstens ein Tipp mit dem Hinweis „Nochmal zurück“ (erste Seite der App), dann der zuletzt gezeigte Büro-Bereich
     if (r === 3) {
       await zurueck(page);
-      if (!aufBuero(page)) await zurueck(page);
+      // ein einziger Tipp (Bedienungs-Prüfer 18.12.: vorher erst „Nochmal zurück zum Beenden“, dann doch zur Büro-Seite)
       if (!aufBuero(page) || !/#kalender/.test(page.url())) falsch = page.url();
     }
   }
-  await pruefe("Z3", `${P} „Zur Fahrlehrer-Ansicht“, dann Zurück → der zuletzt gezeigte Büro-Bereich (Kalender), höchstens 2 Tipps`, () => (falsch ? "landet auf " + falsch.replace(basis, "") : null));
+  await pruefe("Z3", `${P} „Zur Fahrlehrer-Ansicht“, dann Zurück → mit EINEM Tipp der zuletzt gezeigte Büro-Bereich (Kalender)`, () => (falsch ? "landet auf " + falsch.replace(basis, "") : null));
   await pruefe("Z4", `${P} Verlauf wächst je Runde gleich (keine zusätzliche Sperre): ${groesse.join(" → ")}`, () => {
     const d = groesse.slice(1).map((g, i) => g - groesse[i]);
     return d.every((x) => x === d[0]) && d[0] <= 5 ? null : "Zuwachs je Runde: " + d.join(", ");
   });
   await pruefe("Z5", `${P} keine JS-Fehler`, () => fehler);
+  await ctx.close();
+}
+
+// Z6: Fahrlehrer öffnet buero.html → automatisch zur App (replace, kein Büro-Eintrag davor) → erstes Zurück auf der ersten Seite
+// zeigt weiter „Nochmal zurück zum Beenden“ und bleibt in der App (die Abkürzung zur Büro-Seite gilt nur nach einem Wechsel per Knopf)
+{
+  const { ctx, page, fehler } = await neueSeite({ id: "fl-9", rolle: "fahrlehrer", startseite: null });
+  await page.goto(basis + "vorher.html"); await page.goto(basis + "buero.html", { waitUntil: "load" });
+  const inApp = await page.waitForURL(/index\.html/, { timeout: 15000 }).then(() => true).catch(() => false);
+  await warte(page, 1500);
+  await page.evaluate(() => { try { _navStack.length = 0; routeDashboard(); } catch (e) {} });
+  await zurueck(page); await warte(page, 300);
+  const r = await page.evaluate(() => ({ url: location.pathname, toast: (document.getElementById("toast") || {}).textContent || "" })).catch(() => ({}));
+  await pruefe("Z6", "[Fahrlehrer, von buero.html zur App geschickt] erstes Zurück bleibt in der App mit „Nochmal zurück zum Beenden“", () => (!inApp ? "nicht zur App weitergeleitet: " + page.url() : /index\.html/.test(r.url || "") && /Nochmal zurück/.test(r.toast) ? null : JSON.stringify(r)));
+  await pruefe("Z5", "[Fahrlehrer] keine JS-Fehler", () => fehler);
   await ctx.close();
 }
 
