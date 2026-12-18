@@ -65,6 +65,11 @@ const top = (page) => page.locator("dialog[open]").last();
   await page.click(`[data-sbearb="${sid}"]`);
   await page.waitForSelector("#nwOeffnen");
   pruef(await page.locator("#nwOeffnen").isVisible(), "Knopf Ausbildungsnachweis in der Akte nicht sichtbar");
+  // 🗣 18.12.2026 „Ausbildungsnachweis sichtbarer“: steht als Erstes in der Akte, ohne Scrollen sichtbar
+  const oben = await page.evaluate(() => { const k = document.getElementById("nwOeffnen"); const f = k.closest(".formular"); const d = k.closest("dialog"); const i = d.querySelector(".dialog-inhalt") || d;
+    return { erstes: !!f && f.firstElementChild === k.closest(".nw-akte"), imBild: k.getBoundingClientRect().bottom <= i.getBoundingClientRect().bottom && k.getBoundingClientRect().top >= i.getBoundingClientRect().top }; });
+  pruef(oben.erstes && oben.imBild, "Nachweis-Knopf nicht ganz oben in der Akte: " + JSON.stringify(oben));
+  if (FOTOS) { await page.waitForTimeout(400); await page.screenshot({ path: join(FOTOS, "akte-oben-1366.png") }); }
   await page.click("#nwOeffnen");
   await page.waitForSelector(".nw-kacheln");
   const zeilen = await top(page).locator(".nw-liste").first().locator(".nw-zeile").count();
@@ -171,6 +176,29 @@ const top = (page) => page.locator("dialog[open]").last();
   pruef(breit, "Druckbild breiter als die Seite");
   await popup.close();
   pruef(!konsole.length, "Konsole: " + konsole.join(" | "));
+  await ctx.close();
+}
+
+// ---------- 1b. Knopf „Nachweis“ direkt in der Schülerliste (🗣 18.12.2026) ----------
+for (const breite of [1280, 1024, 412]) {
+  const sid = testSchueler();
+  const { page, ctx, konsole } = await oeffne({ breite, hoehe: breite > 500 ? 800 : 915 });
+  const knopf = page.locator(`[data-snachweis="${sid}"]`);
+  pruef(await knopf.count() === 1, breite + " px: Knopf „Nachweis“ fehlt in der Zeile");
+  if (await knopf.count()) {
+    await knopf.scrollIntoViewIfNeeded();
+    const r = await knopf.evaluate((k) => { const b = k.getBoundingClientRect(); const z = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { sichtbar: b.width > 0 && b.height > 0, frei: z === k || k.contains(z), h: Math.round(b.height), seite: document.documentElement.scrollWidth, fenster: innerWidth }; });
+    pruef(r.sichtbar && r.frei, breite + " px: Knopf „Nachweis“ verdeckt oder unsichtbar " + JSON.stringify(r));
+    pruef(r.seite <= r.fenster, breite + " px: Seite wischt seitlich " + JSON.stringify(r));
+    if (FOTOS && breite !== 1024) await page.screenshot({ path: join(FOTOS, `liste-${breite}.png`), fullPage: false });
+    await knopf.click();
+    await page.waitForSelector(".nw-kacheln", { timeout: 5000 }).catch(() => null);
+    pruef(await page.locator(".nw-kacheln").count() > 0, breite + " px: Knopf „Nachweis“ öffnet den Nachweis nicht");
+    const titel = await page.evaluate(() => { const d = [...document.querySelectorAll("dialog[open]")].pop(); return d ? d.textContent.slice(0, 200) : ""; });
+    pruef(/Ausbildungsnachweis/.test(titel), breite + " px: falsches Fenster: " + titel.slice(0, 60));
+    if (FOTOS && breite !== 1024) await page.screenshot({ path: join(FOTOS, `nachweis-aus-liste-${breite}.png`), fullPage: false });
+  }
+  pruef(!konsole.length, "Konsole Liste " + breite + ": " + konsole.join(" | "));
   await ctx.close();
 }
 

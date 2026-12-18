@@ -767,6 +767,8 @@ body.kiosk .rollen-streifen{display:none;}
 /* Ausbildungsnachweis (buero-nachweis.js) */
 .nw-akte{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 .nw-knoepfe .knopf,.nw-kopf .knopf,.nw-akte .knopf{min-height:44px;}
+/* 🗣 18.12.2026: Nachweis ganz oben in der Schüler-Akte, als ruhige Zeile mit Rahmen */
+.nw-akte-oben{padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);}
 .nw-nb{white-space:nowrap;}
 .dialog.dialog-breit{width:min(940px,96vw);}
 .nw-kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px;}
