@@ -20,13 +20,13 @@ function speicher(kaputt) {
 }
 // Neue Umgebung: pfad = aktuelle Seite; gibt KS_START und die Liste der Weiterleitungen zurück
 function umgebung(pfad = "/Fahrlehrer-Kompass-/index.html", { kaputt = false, jetzt, zurueck = false } = {}) {
-  const ziele = [];
-  const g = { localStorage: speicher(kaputt), sessionStorage: speicher(kaputt), location: { pathname: pfad, replace: (u) => ziele.push(u) }, document: null,
+  const ziele = [], arten = []; // arten: „replace“ (ersetzt den Verlaufseintrag) oder „assign“ (neuer Eintrag)
+  const g = { localStorage: speicher(kaputt), sessionStorage: speicher(kaputt), location: { pathname: pfad, replace: (u) => { ziele.push(u); arten.push("replace"); }, assign: (u) => { ziele.push(u); arten.push("assign"); } }, document: null,
     performance: { getEntriesByType: (t) => (t === "navigation" ? [{ type: zurueck ? "back_forward" : "navigate" }] : []) } };
   g.window = g;
   const ctx = vm.createContext(Object.assign(g, { Date: jetzt ? class extends Date { static now() { return jetzt(); } } : Date, JSON, Math, String, Object, Array }));
   vm.runInContext(CODE, ctx);
-  return { KS: g.KS_START, ziele, g };
+  return { KS: g.KS_START, ziele, arten, g };
 }
 const P = {
   fahrlehrer: { id: "f1", rolle: "fahrlehrer", fahrschule_id: "s1", aktiv: true },
@@ -70,7 +70,7 @@ const P = {
 // 3) Weiterleitung und Schleifenschutz
 {
   let t = 1_000_000;
-  const { KS, ziele, g } = umgebung("/Fahrlehrer-Kompass-/index.html", { jetzt: () => t });
+  const { KS, ziele, arten, g } = umgebung("/Fahrlehrer-Kompass-/index.html", { jetzt: () => t });
   pruefe("S3", "in der App: „app“ leitet nicht weiter (schon da)", KS.weiter("app") === false && !ziele.length || "weitergeleitet");
   pruefe("S3", "in der App: „buero“ leitet zu buero.html weiter", KS.weiter("buero") === true && ziele[0] === "buero.html" || ziele.join());
   // Büro-Seite schickt eben zurück → in der App: nicht wieder weg, auch nicht beim zweiten Start-Lauf
@@ -86,6 +86,9 @@ const P = {
   g.sessionStorage.setItem(KS.WEITER_KEY, JSON.stringify({ nach: "app", t }));
   KS.gehe("buero");
   pruefe("S3", "bewusster Wechsel (Einstellungen) geht immer", ziele[0] === "buero.html" && JSON.parse(g.sessionStorage.getItem(KS.WEITER_KEY)).nach === "buero" || ziele.join());
+  // 🗣 18.12.2026 (Zurück-Taste): bewusster Wechsel = neuer Verlaufseintrag, damit Zurück dorthin führt, wo man war;
+  // die automatische Weiterleitung beim Start ersetzt dagegen (sonst Schleife mit Zurück)
+  pruefe("S3", "bewusster Wechsel legt einen neuen Verlaufseintrag an (assign), Weiterleitung beim Start ersetzt (replace)", arten[arten.length - 1] === "assign" && arten.slice(0, -1).length > 0 && arten.slice(0, -1).every((a) => a === "replace") || arten.join());
 }
 {
   const { KS, ziele } = umgebung("/Fahrlehrer-Kompass-/buero.html");

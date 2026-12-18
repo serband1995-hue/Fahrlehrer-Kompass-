@@ -8941,7 +8941,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.18.1";
+const APP_VERSION="2026.12.18.2";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -16682,7 +16682,11 @@ function showCalStudentDetail(sid){
     _calDate=b.dataset.date; _calView="tag"; closeSheet(); routeKalender();
   }));
 }
-function _zurueckSperreNachholen(){ if(window._zurueckOffen){ window._zurueckOffen=false; window._zurueckEnde=0; try{history.pushState(null,"",location.href);}catch(e){} } }
+// 🗣 18.12.2026 („kaum noch zurück“ von der Büro-Seite): Die Zurück-Sperre der App trägt eine Marke. Kommt man per Zurück auf
+// einen Eintrag, der schon die Sperre ist (z. B. von der Büro-Seite zurück), wird keine zweite angelegt. Sonst wuchs der Verlauf bei
+// jedem Wechsel, das erste Zurück zeigte nur „Nochmal zurück zum Beenden“, und „Vor“ zur Büro-Seite war gelöscht.
+function _zurueckSperreSetzen(){ try{history.pushState({ksSperre:1},"",location.href);}catch(e){} }
+function _zurueckSperreNachholen(){ if(window._zurueckOffen){ window._zurueckOffen=false; window._zurueckEnde=0; _zurueckSperreSetzen(); } }
 /* ===== Fenster-Stapel (Paket 2, 🗣 Serband: „Fenster schließen immer nur bis zur nächsten Seite“) =====
    Öffnet ein Fenster ein weiteres (z. B. Termin → Bearbeiten, Fahrstunde → Fahrzeug), bleibt das vorige samt
    Eingaben im Stapel. Zurück-Taste, ✕, Tippen daneben, Wischen und Esc schließen genau EINE Ebene (sheetZurueck).
@@ -20238,7 +20242,7 @@ function _seite2Markieren(name){
   // Android-Zuruecktaste ebenfalls bedienen
   window.addEventListener("popstate",()=>{
     // Erst offenes Fenster bzw. Menü schließen, dann eine Seite zurück (wie bei Android-Apps üblich).
-    const sperre=()=>{ window._zurueckEnde=0; window._zurueckOffen=false; try{history.pushState(null,"",location.href);}catch(e){} };
+    const sperre=()=>{ window._zurueckEnde=0; window._zurueckOffen=false; _zurueckSperreSetzen(); };
     const sh=document.getElementById("sheet"), dr=document.getElementById("drawer"), ap=document.getElementById("adminPanel"), ff=document.getElementById("fsFilterDrawer");
     if(document.getElementById("bueroNotizPopup")){ sperre(); return; } // Büro-Nachricht muss bewusst bestätigt werden
     if(sh&&sh.classList.contains("open")){ sheetZurueck(); sperre(); return; } // genau eine Fenster-Ebene
@@ -20255,7 +20259,7 @@ function _seite2Markieren(name){
     window._zurueckEnde=Date.now(); window._zurueckOffen=true; toast("Nochmal zurück zum Beenden");
     setTimeout(()=>{ if(window._zurueckOffen&&Date.now()-window._zurueckEnde>=1900) sperre(); },2000);
   });
-  try{ history.pushState(null,"",location.href); }catch(e){}
+  if(!(history.state&&history.state.ksSperre)) _zurueckSperreSetzen(); // schon auf der Sperre (per Zurück gekommen): keine zweite
 })();
 
 setSplashQuote();
