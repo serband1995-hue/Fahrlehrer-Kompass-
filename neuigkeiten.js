@@ -4,6 +4,8 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.19.1", datum: "2026-12-19", kurz: "Kalender-Woche am Handy: Feiertage passen wieder.",
+    punkte: ["Lange Feiertagsnamen wie „Weihnachtsfeiertag“ brechen in der Wochenansicht um, statt die Seite seitlich zu verschieben."] },
   { version: "2026.12.18.3", datum: "2026-12-18", kurz: "Büro: Jeder Schüler hat jetzt eine eigene Seite.",
     punkte: ["Ein Tipp auf den Namen in der Schülerliste öffnet die Akte als eigene Seite mit Reitern: Übersicht, Ausbildungsnachweis, Prüfungen, Zahlungen, Notizen.",
              "Auf der Übersicht stehen alle Angaben zur Person und zum Vertrag, rechts getrennt die Zahlungen.",

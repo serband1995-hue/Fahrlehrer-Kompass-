@@ -1673,7 +1673,7 @@ body.light:has(#view[data-seite2]) .cal-wrap.cal-tag>.cal-nav{background:var(--k
 .cm-hol{width:5px;height:5px;border-radius:50%;background:#e0986a;margin-top:3px;}
 .cw-col.holiday .cw-dayhead{background:rgba(224,152,106,.14);border-color:rgba(224,152,106,.3);}
 .cw-col.holiday .cw-dnum{color:#e0986a;}
-.cw-holiday{font-size:10.5px;font-weight:800;color:#e0986a;background:rgba(224,152,106,.12);border:1px solid rgba(224,152,106,.25);border-radius:7px;padding:4px 5px;margin-bottom:5px;line-height:1.25;text-align:center;}
+.cw-holiday{font-size:10.5px;font-weight:800;color:#e0986a;background:rgba(224,152,106,.12);border:1px solid rgba(224,152,106,.25);border-radius:7px;padding:4px 5px;margin-bottom:5px;line-height:1.25;text-align:center;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;min-width:0;} /* 18.12.2026: lange Feiertagsnamen (z. B. Weihnachtsfeiertag) brechen um, statt die Woche am Handy zu verbreitern */
 .cd-holiday{background:rgba(224,152,106,.12);border:1px solid rgba(224,152,106,.3);border-radius:11px;padding:11px 14px;margin-bottom:12px;font-size:13.5px;font-weight:800;color:#e0a679;text-align:center;}
 /* View-Sheet */
 .cal-viewopts{display:flex;flex-direction:column;gap:8px;}
@@ -8941,7 +8941,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.18.3";
+const APP_VERSION="2026.12.19.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
