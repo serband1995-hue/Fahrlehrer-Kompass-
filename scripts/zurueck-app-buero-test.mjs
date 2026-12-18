@@ -9,6 +9,7 @@
 //   Z3 drei Runden App → Büro (2 Bereiche) → „Zur Fahrlehrer-Ansicht“: EIN Zurück aus der App führt auf den zuletzt gezeigten Büro-Bereich
 //   Z4 der Verlauf wächst je Runde nur um die besuchten Seiten (keine doppelten Sperren)
 //   Z5 keine JS-Fehler
+//   Z7 Büro-Seite aus dem Zwischenspeicher (pageshow persisted): Knopf „Zur …-Ansicht“ wieder frei
 //   Z6 Fahrlehrer, den buero.html automatisch zur App schickt: Zurück auf der ersten Seite fragt weiter („Nochmal zurück zum Beenden“)
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs      Gegenprobe: KOMPASS_ROOT=/pfad/alter/stand
 import { createRequire } from "node:module";
@@ -111,6 +112,27 @@ for (const F of FAELLE) {
     return d.every((x) => x === d[0]) && d[0] <= 5 ? null : "Zuwachs je Runde: " + d.join(", ");
   });
   await pruefe("Z5", `${P} keine JS-Fehler`, () => fehler);
+  await ctx.close();
+}
+
+// Z7 (Richter B1): Büro-Seite kommt per Zurück aus dem Zwischenspeicher des Browsers (pageshow persisted) → Knopf „Zur …-Ansicht“
+// steht nicht mehr auf „Wechsle …“ und wirkt wieder. Der echte Zwischenspeicher lässt sich hier nicht einschalten: nachgestellt.
+{
+  const { ctx, page, fehler } = await neueSeite({ id: "sa-1", rolle: "super_admin", startseite: "eigen" });
+  await page.goto(basis + "buero.html", { waitUntil: "load" }); await page.waitForSelector("#zurApp:not([hidden])", { timeout: 10000 }).catch(() => {});
+  const r = await page.evaluate(async () => {
+    const echt = KS_START.zurApp; let aufrufe = 0;
+    KS_START.zurApp = () => { aufrufe++; return true; }; // Wechsel „gelingt“, die Seite bleibt aber stehen (wie eingefroren)
+    const b = document.getElementById("zurApp"); b.click();
+    const eingefroren = { text: document.getElementById("zurAppText").textContent, busy: b.getAttribute("aria-busy") };
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    const danach = { text: document.getElementById("zurAppText").textContent, busy: b.getAttribute("aria-busy") };
+    b.click(); const wirkt = aufrufe === 2;
+    KS_START.zurApp = echt;
+    return { eingefroren, danach, wirkt };
+  }).catch((e) => ({ fehler: String(e) }));
+  await pruefe("Z7", "[Super-Admin] Büro-Seite aus dem Zwischenspeicher: Knopf „Zur Fahrlehrer-Ansicht“ wieder frei und wirksam", () => (r.eingefroren && /Wechsle/.test(r.eingefroren.text) && r.danach.busy !== "true" && /Zur /.test(r.danach.text) && r.wirkt ? null : JSON.stringify(r)));
+  await pruefe("Z5", "[Z7] keine JS-Fehler", () => fehler);
   await ctx.close();
 }
 
