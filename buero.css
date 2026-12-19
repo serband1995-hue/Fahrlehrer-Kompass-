@@ -1516,3 +1516,36 @@ body.kiosk .zur-app{display:none !important;}
 }
 @media print{.akte-aktionen,.akte-tabs,.akte-weg{display:none !important;}}
 .akte-karte #notizBlock{border:0;padding:0;background:transparent;}
+
+/* Zahlenspalten: Kopf und Zahl stehen bündig (🗣 19.12.2026). „.tabelle th“ (links) war stärker als „.zahlspalte“ (rechts): Kopf links, Zahl rechts, die Zahl stand nicht unter ihrer Überschrift. */
+.tabelle th.zahlspalte{text-align:right;}
+/* Schülerliste kompakt (🗣 19.12.2026: „zu dick, zu viel Platz, weißer Rand“): weniger Innenabstand, Knöpfe in einer Reihe, Kundennummer und Telefon in einer Zeile */
+.schueler-karte{padding:14px 16px;}
+.schueler-karte .karte-kopf{margin-bottom:8px;}
+.sl-oben{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:10px;}
+.sl-oben .tabs{gap:6px;}
+.schueler-karte .karte-kopf .knopfreihe{gap:8px;flex:1 1 auto;}
+.schueler-karte .suche{min-width:0;}
+.schueler-karte #sSuche{flex:1 1 200px;max-width:340px;}
+.schueler-karte>.leise.klein{margin:0 0 6px;}
+.schuelertab th{padding:6px 10px;}
+.schuelertab td{padding:6px 10px;}
+.schuelertab .kundennr::after{content:" ·";}
+.schuelertab .unter{margin-top:0;line-height:1.35;}
+.schuelertab .name-zeile{line-height:1.3;}
+.schuelertab .marke-pill{padding-top:2px;padding-bottom:2px;}
+@media screen and (min-width:1201px){ .schuelertab .aktionen-box{flex-direction:row;flex-wrap:nowrap;max-width:none;min-width:0;gap:6px;align-items:center;} }
+.schuelertab td.aktionen{width:auto;}
+.schuelertab .aktionen-box .knopf.klein{padding:0 10px;}
+@media screen and (min-width:1201px) and (max-width:1500px){ .schuelertab td.aktionen{min-width:292px;} .schuelertab .aktionen-box{flex-wrap:wrap;max-width:292px;} }
+@media screen and (max-width:900px){
+  .schueler-karte{padding:12px;}
+  .schueler-karte .karte-kopf .knopfreihe{display:grid;grid-template-columns:1fr 1fr;width:100%;}
+  .schueler-karte .karte-kopf .knopfreihe .suche{width:100%;max-width:none;}
+  .schueler-karte .karte-kopf .knopfreihe #sSuche{grid-column:1 / -1;}
+  .sl-oben>.knopf{width:100%;}
+  .schuelertab td{padding:6px 8px;}
+  .schuelertab .kundennr{display:block;} .schuelertab .kundennr::after{content:none;}
+  .schuelertab td.aktionen{min-width:228px;}
+  .schuelertab .aktionen-box{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:228px;min-width:0;}
+}
