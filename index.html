@@ -2721,16 +2721,16 @@ body.light:has(#view .schueler2)::before,body.light:has(#view .schueler2)::after
 .sl-kopf{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px;}
 .schueler2 .sl-titel{margin:0;font-size:30px;font-weight:700;color:var(--h-tinte);}
 .sl-zahl{font-size:13px;font-weight:700;color:var(--h-text2);white-space:nowrap;}
-.sl-sorten{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px;padding:0 0 2px;} /* W20: 2×2-Raster, alle vier Sortierungen gleich breit sichtbar */
+.sl-sorten{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px;padding:0 0 2px;} /* W20: 2×2-Raster, alle vier Sortierungen gleich breit sichtbar */
 .sl-sorten::-webkit-scrollbar{display:none;}
 .sl-sort{width:100%;min-width:0;min-height:44px;padding:0 10px;border-radius:999px;font-size:13.5px;font-weight:700;background:var(--h-karte);color:var(--h-tinte);border:1px solid var(--h-rand);}
 .sl-sort.on{background:var(--k-tinte);color:#fff;border-color:var(--k-tinte);}
-.sl-gruppe{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:18px 2px 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--h-text2,var(--muted));}
+.sl-gruppe{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 2px 6px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--h-text2,var(--muted));}
 .sl-gruppe:first-child{padding-top:4px;}
 .sl-gruppe-n{font-size:12px;font-weight:700;letter-spacing:0;color:var(--h-text2,var(--muted));font-variant-numeric:tabular-nums;}
 body:not(.light) .sl-sort.on{background:#2f3846;border-color:var(--k-mint);}
 .schueler2 #studentGrid{display:flex;flex-direction:column;gap:8px;}
-.s-row{min-height:68px;width:100%;background:var(--h-karte);border:1px solid var(--h-rand);border-radius:18px;padding:10px 14px;display:flex;align-items:center;gap:12px;text-align:left;color:var(--h-tinte);}
+.s-row{min-height:64px;width:100%;background:var(--h-karte);border:1px solid var(--h-rand);border-radius:18px;padding:8px 12px;display:flex;align-items:center;gap:10px;text-align:left;color:var(--h-tinte);}
 .sr-ring{flex:0 0 auto;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
 .sr-pct{width:36px;height:36px;border-radius:50%;background:var(--h-karte);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;font-variant-numeric:lining-nums;}
 .sr-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
@@ -8941,7 +8941,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.19.1";
+const APP_VERSION="2026.12.19.2";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
