@@ -1537,12 +1537,12 @@ body.kiosk .zur-app{display:none !important;}
 @media screen and (min-width:1201px){ .schuelertab .aktionen-box{flex-direction:row;flex-wrap:nowrap;max-width:none;min-width:0;gap:6px;align-items:center;} }
 .schuelertab td.aktionen{width:auto;}
 .schuelertab .aktionen-box .knopf.klein{padding:0 10px;}
-@media screen and (min-width:1201px) and (max-width:1500px){ .schuelertab td.aktionen{min-width:292px;} .schuelertab .aktionen-box{flex-wrap:wrap;max-width:292px;} }
+@media screen and (min-width:1201px) and (max-width:1799px){ .schuelertab td.aktionen{min-width:0;} .schuelertab .aktionen-box{flex-wrap:wrap;max-width:292px;min-width:150px;} }
 @media screen and (max-width:900px){
   .schueler-karte{padding:12px;}
   .schueler-karte .karte-kopf .knopfreihe{display:grid;grid-template-columns:1fr 1fr;width:100%;}
   .schueler-karte .karte-kopf .knopfreihe .suche{width:100%;max-width:none;}
-  .schueler-karte .karte-kopf .knopfreihe #sSuche{grid-column:1 / -1;}
+  .schueler-karte .karte-kopf .knopfreihe #sSuche{grid-column:1 / -1;max-width:none;}
   .sl-oben>.knopf{width:100%;}
   .schuelertab td{padding:6px 8px;}
   .schuelertab .kundennr{display:block;} .schuelertab .kundennr::after{content:none;}
