@@ -232,7 +232,9 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
   await dateiWaehlen(page, DATEI5);
   await page.click("dialog[open] footer button[value=ok]");
   await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
-  await pruefe("I5c", "Schüler mit Termin und Schüler mit Fahrlehrer bleiben aktiv (mit Grund), die anderen kommen ins Archiv", async () => {
+  await pruefe("I5c", "Schüler mit Termin und Schüler mit nachträglich geändertem Fahrlehrer bleiben aktiv (mit Grund), die anderen kommen ins Archiv", async () => {
+    // Zoë hat Berta aus der Datei (gehört zum Import); dann ändert jemand den Fahrlehrer → bleibt aktiv
+    await page.evaluate(() => { const z = window.__FAKE.tabellen.schueler.find((y) => y.name === "Zoë Muster" && !y.inaktiv_seit); z.fahrlehrer_id = "fl-3"; });
     await page.evaluate(() => { const x = S.schueler.find((y) => y.name === "Jörg Muster" && !y.inaktiv_seit); S.termine.push({ id: "t-imp-1", schueler_id: x.id, datum: "2026-12-21", von: "09:00", bis: "10:30", art: "fahrstunde", fahrlehrer_id: "fl-1", fahrschule_id: x.fahrschule_id }); });
     await page.click("dialog[open] [data-imp-rueckgaengig]");
     await page.waitForSelector("dialog[open]:has-text('Import rückgängig machen?') button[value=ok]");
@@ -241,7 +243,7 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     await page.locator("dialog[open]").last().locator("button[value=ok]").click();
     await page.waitForSelector("[data-imp-rueckmeldung]", { timeout: 6000 });
     const m = await page.$eval("[data-imp-rueckmeldung]", (e) => e.textContent);
-    if (!/1 Schüler ins Archiv gelegt/.test(m) || !/2 bleiben aktiv/.test(m) || !/Jörg Muster: Termine, Zahlungen/.test(m) || !/Zoë Muster: hat einen Fahrlehrer/.test(m)) f.push("Meldung: " + m);
+    if (!/1 Schüler ins Archiv gelegt/.test(m) || !/2 bleiben aktiv/.test(m) || !/Jörg Muster: Termine, Zahlungen/.test(m) || !/Zoë Muster: Fahrlehrer wurde geändert/.test(m)) f.push("Meldung: " + m);
     const aktiv = await page.evaluate(() => S.schueler.filter((x) => /^CSV-Import #/.test(x.buero_notiz || "") && !x.inaktiv_seit).map((x) => x.name).sort().join());
     if (aktiv !== "Jörg Muster,Zoë Muster") f.push("aktiv geblieben: " + aktiv);
     return f;
@@ -276,6 +278,22 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
   });
 
   // Dubletten innerhalb der Datei, Namen in einer Spalte, Komma-Datei mit BOM (UTF-8), Anschrift in einer Spalte
+  await pruefe("I5g", "Lauf mit Fahrlehrer-Spalte (Fahrlehrer aus der Datei) lässt sich vollständig zurücknehmen", async () => {
+    await dateiWaehlen(page, datei("mitlehrer.csv", csv([["Name", "Telefon", "Fahrlehrer"], ["Lehrer Eins Muster", "0154 4000001", "Berta Muster"], ["Lehrer Zwei Muster", "0154 4000002", "Anton Muster"]])));
+    await page.click("dialog[open] footer button[value=ok]");
+    await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
+    const f = [];
+    const fl = await page.evaluate(() => S.schueler.filter((x) => /^Lehrer (Eins|Zwei) Muster$/.test(x.name)).map((x) => x.fahrlehrer_id).sort().join());
+    if (fl !== "fl-1,fl-2") f.push("Fahrlehrer nicht gespeichert: " + fl);
+    await page.click("dialog[open] [data-imp-rueckgaengig]");
+    await page.waitForSelector("dialog[open]:has-text('Import rückgängig machen?') button[value=ok]");
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click();
+    await page.waitForSelector("[data-imp-rueckmeldung]", { timeout: 6000 });
+    const m = await page.$eval("[data-imp-rueckmeldung]", (e) => e.textContent);
+    if (!/2 Schüler ins Archiv gelegt/.test(m) || /bleib/.test(m)) f.push("Meldung: " + m);
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
+    return f;
+  });
   await pruefe("I2c", "UTF-8 mit BOM, Komma, „Name“ in einer Spalte, Anschrift in einer Spalte, Dublette innerhalb der Datei", async () => {
     const t = '\ufeffName,Handy,Geburtstag,Adresse,Klasse\n"Muster, Lena",0172 5550001,07.08.2002,"Musterweg 5, 12345 Musterstadt",b\nLena Muster,0172 5550001,07.08.2002,,B\nUte Muster,0172 5550003,2003-09-10,Hauptstr. 1,Z99\n';
     await dateiWaehlen(page, datei("utf8.csv", t, "utf8"));

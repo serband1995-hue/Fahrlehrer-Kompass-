@@ -178,8 +178,13 @@
   }
   const FELD_FEHLT = /does not exist|schema cache|relation|column|Could not find/i;
   // Hängt etwas dran? Frisch aus der Datenbank, in 100er-Blöcken. Fehlt eine Tabelle oder Spalte, zählt sie nicht; jeder andere Fehler bricht ab.
-  const DRAN_TABELLEN = ["kalender_termine", "kalender_pruefungen", "pruefungstermine", "provisionen", "schueler_punkte", "schueler_verschiebungen", "public_bookings", "fc_abgaben",
-    "zahlungsbelege", "schueler_pakete", "schueler_notizen", "schueler_aufgaben", "schueler_eltern", "theorie_teilnahme"];
+  // Nur Tabellen mit Spalte schueler_id (live geprüft); der Import selbst legt in keiner davon etwas an
+  const DRAN_TABELLEN = ["kalender_termine", "kalender_pruefungen", "pruefungstermine", "provisionen", "schueler_punkte", "schueler_verschiebungen", "zahlungsbelege", "zahlungs_mails", "erinnerungs_mails",
+    "schueler_pakete", "schueler_notizen", "schueler_aufgaben", "schueler_eltern", "schueler_privat", "fahrschule_empfehlungen", "theorie_teilnahme"];
+  // Stand beim Import (Fahrlehrer je Schüler): im Speicher und je Gerät gemerkt; ohne Merkzettel zählt ein Fahrlehrer als Änderung
+  const IMPORT_STAND = new Map();
+  function standMerken(id, stand) { IMPORT_STAND.set(id, stand); try { localStorage.setItem("kompass-import-" + id, JSON.stringify(stand)); } catch (e) { /* ohne Speicher: nur dieser Lauf im Fenster */ } }
+  function standLesen(id) { if (IMPORT_STAND.has(id)) return IMPORT_STAND.get(id); try { const t = localStorage.getItem("kompass-import-" + id); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
   async function haengtDran(ids) {
     const dran = new Set();
     const lokal = ["termine", "pruefungen", "pruefungstermine", "verkaeufe", "aufgaben", "notizen", "theorie", "provisionen"];
@@ -194,10 +199,10 @@
     return dran;
   }
   // Seit dem Import verändert? Frische Zeile aus der Datenbank gegen den Stand beim Anlegen (kein Fahrlehrer, keine Ergebnisse, kein Paket …)
-  function veraendert(f, marke) {
+  function veraendert(f, marke, stand) {
     if (!f) return "";
     if (String(f.buero_notiz || "") !== marke) return "Büro-Notiz geändert";
-    if (f.fahrlehrer_id) return "hat einen Fahrlehrer";
+    if ((f.fahrlehrer_id || null) !== ((stand && stand[f.id]) || null)) return stand ? "Fahrlehrer wurde geändert" : "hat einen Fahrlehrer";
     if (f.inaktiv_seit) return "liegt schon im Archiv";
     if (f.paket_id || f.theorie_bestanden_am || f.theorie_abgeschlossen_am || f.praxis_bestanden_am || f.zahlung_gesperrt_seit || f.b197_testfahrt_am) return "wurde schon bearbeitet";
     if (f.aktualisiert_am && f.erstellt_am && Math.abs(Date.parse(f.aktualisiert_am) - Date.parse(f.erstellt_am)) > 5000) return "seit dem Import geändert";
@@ -216,11 +221,12 @@
       (r.data || []).forEach((z) => frisch.set(z.id, z));
     }
     const dran = await haengtDran(liste.map((x) => x.id));
+    const stand = standLesen(id);
     const frei = [], bleiben = [];
     for (const x of liste) {
       const f = frisch.get(x.id);
       if (!f) continue; // schon weg
-      const g = veraendert(f, x.buero_notiz) || (dran.has(x.id) ? "Termine, Zahlungen, Prüfungen oder Notizen hängen daran" : "");
+      const g = veraendert(f, x.buero_notiz, stand) || (dran.has(x.id) ? "Termine, Zahlungen, Prüfungen oder Notizen hängen daran" : "");
       if (g) bleiben.push({ x, grund: g }); else frei.push(x);
     }
     return { frei, bleiben, gesperrt: "", notiz: liste[0].buero_notiz };
@@ -231,7 +237,7 @@
     const fertig = [], offen = [];
     for (const teil of bloecke(vp.frei.map((x) => x.id))) {
       // Bedingungen in der Abfrage: nur, was noch genau so dasteht (zwischen Prüfung und Schreiben kann jemand etwas ändern)
-      const up = await supa.from("schueler").update({ inaktiv_seit: heute, buero_notiz: neuNotiz }).in("id", teil).eq("buero_notiz", vp.notiz).is("fahrlehrer_id", null).is("inaktiv_seit", null).select("*");
+      const up = await supa.from("schueler").update({ inaktiv_seit: heute, buero_notiz: neuNotiz }).in("id", teil).eq("buero_notiz", vp.notiz).is("inaktiv_seit", null).select("*");
       if (up.error) throw new Error(dbFehlerText(up.error));
       (up.data || []).forEach((z) => { const i = S.schueler.findIndex((y) => y.id === z.id); if (i >= 0) S.schueler[i] = z; fertig.push(z.id); });
       teil.forEach((i) => { if (!fertig.includes(i)) offen.push(i); });
@@ -417,6 +423,7 @@
       try { erg = await anlegen(a.gueltig, marke, (n, m) => { s2.querySelector("[data-imp-summe]").textContent = `Wird angelegt … ${n} von ${m}`; }); }
       catch (e) { sperre(false); toast("Import abgebrochen: " + (e.message || e), true); knopf.disabled = false; vorschau(); return; }
       sperre(false);
+      standMerken(ST.laufId, Object.fromEntries(erg.ok.map((z) => [z.id, z.fahrlehrer_id || null]))); // Fahrlehrer aus der Datei gehört zum Import, ist keine spätere Änderung
       zeichne();
       delete dlg.dataset.geaendert; // nichts mehr, was verloren ginge
       s3.innerHTML = `<h3>Fertig</h3><p data-imp-ergebnis><b>${erg.ok.length}</b> ${erg.ok.length === 1 ? "Schüler" : "Schüler"} angelegt${a.dub.length && ST.dubletten === "weg" ? `, <b>${a.dub.length}</b> Dubletten übersprungen` : ""}${a.fehler.length ? `, <b>${a.fehler.length}</b> Zeilen mit Fehler nicht importiert` : ""}${erg.fehl.length ? `, <b>${erg.fehl.length}</b> von der Datenbank abgelehnt` : ""}.</p>
