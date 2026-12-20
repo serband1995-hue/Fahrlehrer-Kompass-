@@ -29,6 +29,7 @@
 
   const meineRolle = () => ROLLEN_KURZ[S.profil && S.profil.rolle] || "";
   const darfSeite = () => !!meineRolle();
+  /* ACHTUNG: Es gibt einen zweiten Schalter RECHTSTEXTE_FUER_ALLE in index.html; bei der Freigabe beide umstellen. */
   const RECHTSTEXTE_FUER_ALLE = false;
   const istSuper = () => !!(S.profil && S.profil.rolle === "super_admin");
   const schmal = () => W.matchMedia && W.matchMedia("(max-width:900px)").matches;
