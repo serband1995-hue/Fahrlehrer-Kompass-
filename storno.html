@@ -31,7 +31,7 @@ function fehler(){ zeige("Fehler", "", ["Etwas ist schiefgelaufen. Bitte melde d
 function ergebnis(data){
   if(data.error === "not_found"){ zeige("Nicht gefunden", "", ["Diesen Termin konnten wir nicht finden."]); return; }
   if(data.status === "already_cancelled"){ zeige("Bereits storniert", "", ["Dieser Termin ("+fmt(data.datum,data.von)+") wurde bereits storniert."]); return; }
-  if(data.status === "too_late"){ zeige("Zu kurzfristig", "warn", ["Dein Termin am "+fmt(data.datum,data.von)+" ist weniger als 24 Stunden entfernt.", "Eine Online-Stornierung ist jetzt nicht mehr möglich. Bitte melde dich direkt bei deinem Fahrlehrer."]); return; }
+  if(data.status === "too_late"){ const std = (typeof data.absage_std === "number") ? data.absage_std : 24; zeige("Zu kurzfristig", "warn", ["Dein Termin am "+fmt(data.datum,data.von)+" ist "+(std > 0 ? "weniger als "+(std === 1 ? "1 Stunde" : std+" Stunden")+" entfernt." : "schon vorbei oder hat begonnen."), "Eine Online-Stornierung ist jetzt nicht mehr möglich. Bitte melde dich direkt bei deinem Fahrlehrer."]); return; }
   if(data.status === "cancelled"){ zeige("Storniert ✓", "ok", ["Dein Termin am "+fmt(data.datum,data.von)+" wurde storniert.", "Der Platz ist jetzt wieder frei für andere."]); return; }
   if(data.status === "cancellable"){
     // Erst auf Knopfdruck stornieren: Link-Vorschauen und E-Mail-Scanner öffnen Links sonst unbemerkt.

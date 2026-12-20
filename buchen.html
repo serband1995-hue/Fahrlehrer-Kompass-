@@ -47,6 +47,7 @@
     <div class="cal-grid" id="calGrid"></div>
     <div class="netz" id="monthErr" style="display:none;" role="alert"></div>
     <div class="hint" id="hintFrei">Grün markierte Tage haben freie Termine.</div>
+    <div class="hint" id="regelZeiten" style="display:none;"></div>
   </div>
   <div id="step2" style="display:none;">
     <button class="back" id="backToCal">‹ Anderen Tag wählen</button>
@@ -73,6 +74,9 @@
         <option value="uebung">Übungsfahrt</option>
         <option value="sonder">Sonderfahrt (Überland/Autobahn)</option>
       </select>
+      <div class="hint" id="regelAbsage" style="margin:2px 0 0;"></div>
+      <!-- Datenschutz (T3): Hinweis statt Pflicht-Häkchen, die Angaben dienen nur der Terminverwaltung -->
+      <div class="hint" id="datenschutzHinweis" style="margin:2px 0 0;">Wir speichern deine Angaben nur, um deinen Termin zu verwalten. Mehr dazu in der <a href="datenschutz.html" style="color:#8fc98a;">Datenschutzerklärung</a>.</div>
       <button class="btn" id="bookBtn">Termin buchen</button>
       <div class="err" id="bookErr"></div>
     </div>
@@ -80,7 +84,7 @@
   <div id="step4" style="display:none;text-align:center;">
     <h2>Termin gebucht ✓</h2>
     <p id="doneText" style="color:#c9d6cf;"></p>
-    <p class="hint">Diesen Link aufheben, um bis 24 Std. vorher zu stornieren:</p>
+    <p class="hint" id="stornoHinweis">Diesen Link aufheben, um bis 24 Stunden vorher zu stornieren:</p>
     <p><a id="stornoLink" href="#" style="color:#8fc98a;word-break:break-all;font-size:13px;"></a></p>
   </div>
   <div id="stepErr" style="display:none;text-align:center;">
@@ -109,6 +113,38 @@ function nameAusAntwort(d){
   const n = d && (d.fahrlehrer_name || d.fahrlehrer || d.name);
   if (n && typeof n === "string") document.getElementById("meta").textContent = "Fahrlehrer " + n + " · 1,5 Std. (90 Min.) · Europe/Berlin";
 }
+// Terminregeln der Fahrschule (kommen mit den Tagen und Zeiten vom Server; fehlen sie, gilt wie bisher: Absage bis 24 Stunden vorher)
+let REGELN = null;
+const WT = ["so","mo","di","mi","do","fr","sa"], WT_NAME = {mo:"Mo",di:"Di",mi:"Mi",do:"Do",fr:"Fr",sa:"Sa",so:"So"};
+function stundenText(n){ return n === 1 ? "1 Stunde" : n + " Stunden"; }
+function uhr(z){ return z.replace(/^0/,"").replace(/:00$/,""); }
+// „Mo–Fr 7–20 Uhr, Sa 8–14 Uhr“: gleiche Zeiten an aufeinanderfolgenden Tagen werden zusammengefasst
+function fensterText(f){
+  if(!f) return "";
+  const reihe = ["mo","di","mi","do","fr","sa","so"], teile = [];
+  let i = 0;
+  while(i < reihe.length){
+    const e = f[reihe[i]];
+    if(!e){ i++; continue; }
+    let j = i; while(j+1 < reihe.length && f[reihe[j+1]] && f[reihe[j+1]].von === e.von && f[reihe[j+1]].bis === e.bis) j++;
+    teile.push((j > i ? WT_NAME[reihe[i]]+"–"+WT_NAME[reihe[j]] : WT_NAME[reihe[i]]) + " " + uhr(e.von) + "–" + uhr(e.bis) + " Uhr");
+    i = j + 1;
+  }
+  return teile.join(", ");
+}
+function zeigeRegeln(){
+  const r = REGELN; if(!r) return;
+  const a = (typeof r.absage_std === "number") ? r.absage_std : 24;
+  const abs = document.getElementById("regelAbsage"), sh = document.getElementById("stornoHinweis"), z = document.getElementById("regelZeiten");
+  if(abs) abs.textContent = a > 0 ? "Absage bis " + stundenText(a) + " vorher kostenlos möglich." : "Absage ist bis zum Beginn des Termins möglich.";
+  if(sh) sh.textContent = a > 0 ? "Diesen Link aufheben, um bis " + stundenText(a) + " vorher zu stornieren:" : "Diesen Link aufheben, um den Termin bis zum Beginn zu stornieren:";
+  const teile = [];
+  const ft = fensterText(r.fenster); if(ft) teile.push("Online buchbar: " + ft + ".");
+  if(r.vorlauf_min_std > 0) teile.push("Frühestens " + stundenText(r.vorlauf_min_std) + " vor dem Termin.");
+  if(r.vorlauf_max_tage > 0) teile.push("Höchstens " + r.vorlauf_max_tage + (r.vorlauf_max_tage === 1 ? " Tag" : " Tage") + " im Voraus.");
+  if(z){ z.textContent = teile.join(" "); z.style.display = teile.length ? "" : "none"; }
+}
+function regelnAusAntwort(d){ if(d && d.regeln && typeof d.regeln === "object"){ REGELN = d.regeln; zeigeRegeln(); } }
 // Holt JSON; wirft bei Netz- oder Serverfehler. Unbekannter Fahrlehrer: "link"
 async function holeJson(url, opt){
   let res;
@@ -226,7 +262,7 @@ async function loadMonth(){
   document.getElementById("calWd").innerHTML = WD.map(w=>'<div class="cal-wd">'+w+'</div>').join("");
   const errBox = document.getElementById("monthErr"); errBox.style.display = "none";
   let days = null;
-  try { const d = await holeJson(API+"?action=availability&typ="+TYP+"&month="+monthKey(curMonth)+LQ+AQ); nameAusAntwort(d); days = d.days; }
+  try { const d = await holeJson(API+"?action=availability&typ="+TYP+"&month="+monthKey(curMonth)+LQ+AQ); nameAusAntwort(d); regelnAusAntwort(d); days = d.days; }
   catch (e) {
     if (e.message === "link") { linkFalsch(); return; }
     netzMeldung(errBox, e.message === "netz" ? "Keine Verbindung – bitte prüfe dein Internet und versuche es nochmal." : "Die freien Termine konnten gerade nicht geladen werden. Bitte versuche es gleich nochmal.", loadMonth);
@@ -254,7 +290,7 @@ async function openDay(iso){
   const d = new Date(iso+"T00:00:00");
   document.getElementById("dayLabel").textContent = d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
   let slots;
-  try { const d = await holeJson(API+"?action=slots&typ="+TYP+"&date="+iso+LQ+AQ); nameAusAntwort(d); slots = d.slots; }
+  try { const d = await holeJson(API+"?action=slots&typ="+TYP+"&date="+iso+LQ+AQ); nameAusAntwort(d); regelnAusAntwort(d); slots = d.slots; }
   catch (e) {
     if (e.message === "link") { linkFalsch(); return; }
     const box = document.getElementById("slotList"); box.innerHTML = '<div class="netz" role="alert"></div>';
