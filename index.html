@@ -8941,7 +8941,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.19.2";
+const APP_VERSION="2026.12.20.2";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -13404,6 +13404,7 @@ function routeSettings(){
           <h4>Nutzungsbedingungen</h4>
           <p style="font-size:13px;color:var(--muted);">Zuletzt bestätigt: ${(_authProfile&&_authProfile.agb_akzeptiert_am)?isoDE((_authProfile.agb_akzeptiert_am||"").slice(0,10))+", Version "+esc(_authProfile.agb_akzeptiert_version||"–"):"noch nicht"}</p>
           <div class="btn-row"><button class="btn btn-ghost" onclick="openAgbSheet()">Ansehen</button><button class="btn btn-ghost" onclick="printAgb()">Als PDF</button></div>
+          <p id="rechtsLinks" style="font-size:12.5px;color:var(--muted);margin:10px 0 0;"><a href="datenschutz.html" style="color:inherit;">Datenschutz</a> · <a href="impressum.html" style="color:inherit;">Impressum</a> · <a href="avv.html" style="color:inherit;">Auftragsverarbeitung</a> · <a href="unterauftragnehmer.html" style="color:inherit;">Unterauftragnehmer</a></p>
         </div>
       </div></div>
     </div>
