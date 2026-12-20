@@ -162,7 +162,7 @@ begin
   maxd := least(maxd, (now() at time zone 'Europe/Berlin')::date); -- nie ein Archiv-Datum in der Zukunft
   -- Wird genau die Prüfung zurückgenommen, auf die der Merker zeigt, ist der Schüler wieder aktiv (auch mit einer älteren bestandenen Prüfung)
   if fertig and p_ausloeser is not null and s.archiv_auto_pt = p_ausloeser
-     and not exists (select 1 from public.pruefungstermine q where q.id = p_ausloeser and q.status = 'bestanden' and coalesce(q.art, 'praxis') = 'praxis') then
+     and not exists (select 1 from public.pruefungstermine q where q.id = p_ausloeser and q.schueler_id::text = p_schueler and q.status = 'bestanden' and coalesce(q.art, 'praxis') = 'praxis') then
     fertig := false;
   end if;
   perform set_config('kompass.archiv_auto', '1', true);

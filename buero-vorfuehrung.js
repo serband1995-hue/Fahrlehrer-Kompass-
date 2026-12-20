@@ -744,7 +744,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     const SS = tabelle("schueler"), T = tabelle("pruefungstermine");
     Array.from(new Set((sids || []).filter(Boolean))).forEach((sid) => {
       const s = SS.find((x) => x.id === sid); if (!s) return;
-      const st = KR.archivStand(s, T.filter((p) => p.schueler_id === sid));
+      const st = KR.archivStand(s, T.filter((p) => p.schueler_id === sid)); // berücksichtigt s.archiv_auto_pt: Merker-Prüfung zurück = aktiv
       if (st.ok) { if (!s.inaktiv_seit || (s.archiv_auto_pt && (s.archiv_auto_pt !== st.ptId || s.inaktiv_seit !== st.datum))) { s.inaktiv_seit = st.datum; s.archiv_auto_pt = st.ptId; } }
       else if (s.archiv_auto_pt && s.inaktiv_seit) { s.inaktiv_seit = null; s.archiv_auto_pt = null; }
     });

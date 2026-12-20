@@ -305,6 +305,11 @@ const pw2 = await ptNeu("w1", "BE", "geplant", plus(-3)); await status(pw2, "bes
 ok("Weiterlerner: alte bestandene Prüfung, neue bestanden → archiviert, Merker auf der neuen", (await sz("w1")).m === pw2, await sz("w1"));
 await status(pw2, "geplant");
 ok("Weiterlerner: genau die Merker-Prüfung zurück auf geplant → aktiv (trotz alter bestandener)", (await sz("w1")).d === null && (await sz("w1")).m === null, await sz("w1"));
+// Merker-Prüfung auf einen anderen Schüler umgehängt: der alte Schüler wird aktiv
+await seed("u1"); const pu = await ptNeu("u1", "B", "bestanden", plus(-3)); await seed("u2");
+ok("Umhängen: u1 archiviert", (await sz("u1")).m === pu);
+await als(db, U.buero, `update public.pruefungstermine set schueler_id = 'u2' where id = $1`, [pu]);
+ok("Merker-Prüfung auf anderen Schüler umgehängt: u1 aktiv, u2 archiviert", (await sz("u1")).d === null && (await sz("u2")).d === plus(-3), [await sz("u1"), await sz("u2")]);
 // ---------- 6b. Reine Bearbeitung ohne Änderung, Zukunftsdatum ----------
 await seed("h1"); const ph = await ptNeu("h1", "B", "bestanden", plus(-3));
 await als(db, U.buero, `update public.schueler set inaktiv_seit = null where id = 'h1'`);
@@ -328,7 +333,7 @@ const KR = require("../kompass-rechnen.js");
 ok("KR.archivStand ist da", typeof KR.archivStand === "function");
 // Die Datenbank hat den Stand vor dem „Fehler im Auto-Archiv“-Fall; k*/c*/g*/e1/f1 sind nach den Fällen oben unverändert
 for (const id of ["e1", "f1", "k1", "k2", "k3", "k4", "k5", "k6", "k7", "k7b", "k7c", "k8", "k9", "k10", "c1", "c2", "g1", "g2", "g3"]) {
-  const s = await eins(db, `select id, klasse, ausbildung, vorbesitz, b197_testfahrt_am::text b197_testfahrt_am, inaktiv_seit::text d from public.schueler where id = $1`, [id]);
+  const s = await eins(db, `select id, klasse, ausbildung, vorbesitz, b197_testfahrt_am::text b197_testfahrt_am, inaktiv_seit::text d, archiv_auto_pt::text archiv_auto_pt from public.schueler where id = $1`, [id]);
   const pts = (await alle(db, `select id::text id, art, klasse, status, datum::text datum from public.pruefungstermine where schueler_id = $1`, [id]));
   const st = KR.archivStand(s, pts);
   ok(`Parität KR.archivStand ↔ Datenbank: ${id} (${s.klasse || "-"})`, st.ok === (s.d !== null) && (!st.ok || st.datum === s.d), [st, s.d]);
