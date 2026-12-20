@@ -5,11 +5,13 @@
 <link rel="stylesheet" href="rechtstexte.css">
 </head><body><div class="seite">
 <div class="entwurf" role="note">Entwurf – vor Veröffentlichung von einem Anwalt prüfen lassen</div>
+<p class="zurueck"><a href="index.html" id="zurueckLink">‹ Zurück</a></p>
 <nav class="rnav" aria-label="Rechtstexte"><a href="datenschutz.html">Datenschutz</a> <a href="impressum.html">Impressum</a> <a href="avv.html">Auftragsverarbeitung (AVV)</a> <a href="unterauftragnehmer.html" aria-current="page">Unterauftragnehmer</a></nav>
 <h1>Unterauftragnehmer</h1>
 <p class="stand">Fahrlehrer-Kompass · Stand: 20.12.2026 (Entwurf)</p>
 
 <p>Diese Dienste setzt der Anbieter ein oder können je nach Funktion berührt werden. Stand: 20.12.2026. Änderungen werden nach <a href="avv.html">§ 6 des Vertrags zur Auftragsverarbeitung</a> angekündigt.</p>
+<p class="wischen">Am Handy: Tabelle seitlich wischen.</p>
 <div class="tabelle"><table>
 <tr><th>Dienst</th><th>Wofür</th><th>Daten</th><th>Sitz / Region</th></tr>
 <tr><td>Supabase</td><td>Datenbank, Anmeldung, Edge Functions (Buchung, Erinnerungs- und Zahlungsmails, Abgleiche)</td><td>Alle Daten der App: Schüler- und Ausbildungsdaten, Unterschriften, Termine, Konten</td><td>Region Frankfurt (eu-central-1). <span class="platz">[Vertrag/AVV mit Supabase und Sitz des Unternehmens prüfen]</span></td></tr>
@@ -19,7 +21,8 @@
 <tr><td>OpenStreetMap Nominatim</td><td>Ortssuche, nur wenn ein eigener Wetter-Ort eingegeben wird</td><td>Eingegebener Ortsname, IP-Adresse; keine Personendaten</td><td>Betrieb durch die OpenStreetMap Foundation (Großbritannien). <b>Zu prüfen.</b></td></tr>
 <tr><td>LeadConnector / Google Kalender (iCal-Feed)</td><td>Abgleich externer Buchungen und Sperrzeiten (nur wenn die Fahrschule diese Anbindung nutzt)</td><td>Termin-Einträge des verknüpften Kalenders, evtl. Name und Kontaktdaten der Buchenden</td><td>USA/EU. <span class="platz">[Nur aufführen, wenn im Einsatz; Rolle prüfen]</span></td></tr>
 <tr><td>Push-Dienste der Browser (Web Push)</td><td>Benachrichtigungen aufs Gerät, nur nach Zustimmung des Nutzers</td><td>Technische Geräte-Kennung, kurzer Nachrichtentext</td><td>Je nach Browser (Google, Apple, Mozilla). <b>Zu prüfen.</b></td></tr>
-<tr><td>Fahr-Akademie (eigenes, getrenntes Projekt des Anbieters)</td><td>Übergabe von Lern- und Fortschrittsdaten zur Theorie-App, nur wenn die Schule diese Verbindung nutzt</td><td>Name/Kennung und Lernstand; <span class="platz">[genauen Umfang vom Betreiber bestätigen]</span></td><td><span class="platz">[Region und Rolle (eigener Verantwortlicher oder Unterauftragnehmer) prüfen]</span></td></tr>
+<tr><td>Fahr-Akademie (eigenes, getrenntes Projekt des Anbieters)</td><td>Datenabgleich in beide Richtungen mit der Theorie-App (Schüler- und Termin-Export an die Akademie, Fortschritt und Push-Auslöser zurück), nur wenn die Schule diese Verbindung nutzt</td><td>Name, Telefon, E-Mail, Klasse, Kennung, Termin- und Prüfungsdaten, Lernaufträge</td><td><span class="platz">[Region und Rolle (eigener Verantwortlicher oder Unterauftragnehmer) prüfen]</span></td></tr>
+
 </table></div>
 <h2>Links, die der Nutzer selbst öffnet (keine Unterauftragnehmer)</h2>
 <p>Karten-Apps (Google Maps, Apple Karten, OpenStreetMap), WhatsApp-Links und PayPal.me-Links werden nur geöffnet, wenn der Nutzer sie antippt. Dann übermittelt das Gerät die im Link stehenden Angaben (z. B. Strecken-Punkte, Telefonnummer, Betrag) an den jeweiligen Dienst, der dann selbst verantwortlich ist.</p>
@@ -28,4 +31,6 @@
 <p class="pruefen"><b>Rechtlich zu prüfen:</b> Ob die Liste vollständig ist, ob der Betreiber weitere Dienste einsetzt (z. B. Domain, Mail-Postfach), und ob Tabelle 1:1 in den AVV-Anhang übernommen werden soll.</p>
 
 <p class="fuss">Gelb markierte Stellen sind Platzhalter, die der Betreiber vor der Veröffentlichung ausfüllen muss. Markierte Hinweise „rechtlich zu prüfen“ sind offene Rechtsfragen.</p>
-</div></body></html>
+</div>
+<script>document.getElementById("zurueckLink").addEventListener("click",function(e){if(history.length>1&&document.referrer){e.preventDefault();history.back();}});</script>
+</body></html>

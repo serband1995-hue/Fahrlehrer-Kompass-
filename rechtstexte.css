@@ -23,3 +23,7 @@ table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px;}
 th,td{border:1px solid var(--linie);padding:7px 8px;text-align:left;vertical-align:top;}
 th{background:var(--karte);}
 .fuss{margin-top:30px;padding-top:12px;border-top:1px solid var(--linie);font-size:13px;color:var(--leise);}
+.zurueck{margin:0 0 8px;font-size:15px;}
+.zurueck a{display:inline-block;padding:8px 0;min-height:44px;}
+.wischen{display:none;font-size:13px;color:var(--leise);margin:8px 0 0;}
+@media (max-width:640px){.wischen{display:block;}}

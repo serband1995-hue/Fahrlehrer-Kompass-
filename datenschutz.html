@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="rechtstexte.css">
 </head><body><div class="seite">
 <div class="entwurf" role="note">Entwurf – vor Veröffentlichung von einem Anwalt prüfen lassen</div>
+<p class="zurueck"><a href="index.html" id="zurueckLink">‹ Zurück</a></p>
 <nav class="rnav" aria-label="Rechtstexte"><a href="datenschutz.html" aria-current="page">Datenschutz</a> <a href="impressum.html">Impressum</a> <a href="avv.html">Auftragsverarbeitung (AVV)</a> <a href="unterauftragnehmer.html">Unterauftragnehmer</a></nav>
 <h1>Datenschutzerklärung</h1>
 <p class="stand">Fahrlehrer-Kompass · Stand: 20.12.2026 (Entwurf)</p>
@@ -16,19 +17,28 @@
 <p><b>Für die Konten der Fahrlehrer und Büro-Mitarbeiter, die Auslieferung der Seiten und den Betrieb der Software</b> ist der Anbieter verantwortlich: <span class="platz">[Name/Firma]</span>, <span class="platz">[Anschrift]</span>, E-Mail <span class="platz">[E-Mail]</span>, Telefon <span class="platz">[Telefon]</span>.</p>
 <p>Datenschutzbeauftragter, falls bestellt: <span class="platz">[Name und Kontakt oder „nicht bestellt“]</span>.</p>
 
+<p class="pruefen"><b>Rechtlich zu prüfen:</b> § 14 der Nutzungsbedingungen (index.html ~8977: keine eigene Datenschutzerklärung, keine Weitergabe an Dritte) widerspricht dieser Erklärung; einer von beiden Texten muss angepasst werden.</p>
+
 <h2>2. Welche Daten für welchen Zweck?</h2>
 <h3>a) App für Fahrlehrer und Büro</h3>
 <p>Verarbeitet werden Schüler-Stammdaten (Name, Anschrift, Kontakt, Geburtsdatum), Ausbildungsdaten (Klasse, Fahrstunden, Prüfungen, Notizen), Unterschriften unter Fahrstunden, Termine und der Zahlungsstatus. Zweck: Durchführung und Dokumentation der Fahrausbildung, Terminplanung, Abrechnung. Außerdem Anmeldedaten der Nutzer (E-Mail, Rolle, Zeitpunkt der Zustimmung zu den Nutzungsbedingungen).</p>
 <p>Rechtsgrundlage: Vertragserfüllung mit dem Schüler (Art. 6 Abs. 1 lit. b DSGVO), rechtliche Pflichten der Fahrschule zur Ausbildungsdokumentation (Art. 6 Abs. 1 lit. c DSGVO) und berechtigtes Interesse an einer geordneten Verwaltung (Art. 6 Abs. 1 lit. f DSGVO). Für die Nutzer-Konten: Vertrag bzw. Beschäftigungsverhältnis.</p>
 <h3>b) Online-Buchung (buchen.html)</h3>
-<p>Wer online eine Fahrstunde bucht, gibt Name, E-Mail und gegebenenfalls Telefonnummer sowie den gewünschten Termin ein. Zweck: Termin anlegen, bestätigen und bei Bedarf absagen (Link zum Stornieren). Rechtsgrundlage: Durchführung vorvertraglicher Maßnahmen und des Vertrags (Art. 6 Abs. 1 lit. b DSGVO).</p>
+<p>Wer online eine Fahrstunde bucht, gibt an: Name, freiwillig E-Mail und Telefon, Art der Fahrstunde, Wunschtermin. Zweck: Termin anlegen, bestätigen und bei Bedarf absagen (Link zum Stornieren). Rechtsgrundlage: Durchführung vorvertraglicher Maßnahmen und des Vertrags (Art. 6 Abs. 1 lit. b DSGVO). Zum Schutz vor Missbrauch wird ein verschlüsselter Kurzwert (Hash) der IP-Adresse gespeichert und nach 30 Tagen gelöscht (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <h3>c) E-Mails: Bestätigung, Erinnerung, Zahlung</h3>
 <p>Für Buchungsbestätigungen, Terminerinnerungen und Zahlungsmails wird die E-Mail-Adresse und der Inhalt der Nachricht (Termin, Betrag, Zahlungslink) an den E-Mail-Dienst übergeben. Rechtsgrundlage: Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO). Werbemails werden nicht versendet.</p>
 <h3>d) Wetteranzeige und Karten</h3>
 <p>Für die Wetteranzeige wird nur ein Ort (keine Personendaten) abgefragt. Dabei sieht der Wetterdienst die IP-Adresse des Geräts. Die Anzeige lässt sich in den Einstellungen ausschalten. Karten-Apps erhalten Strecken-Punkte nur, wenn der Nutzer selbst auf „In Karten-App öffnen“ tippt.</p>
 
+<h3>e) Strecken-Aufnahme und Gerätestandort</h3>
+<p>Fahrlehrer können Übungsstrecken per GPS aufnehmen. Gespeichert werden die Linie, der Streckenname und der Vorname des Verfassers; die Punkte liegen während der Aufnahme nur im Gerät. Für die Einstellung Hell/Dunkel („automatisch“) fragt die App einmal den Gerätestandort ab und speichert ihn <b>nur lokal</b> auf dem Gerät. Rechtsgrundlage: Vertrag bzw. Beschäftigungsverhältnis, Einwilligung durch die Standort-Freigabe des Geräts (Art. 6 Abs. 1 lit. a DSGVO).</p>
+<h3>f) Push-Benachrichtigungen</h3>
+<p>Wer Benachrichtigungen aktiviert, dessen Geräte-Abo (technische Kennung des Browser-Push-Dienstes) wird in der Datenbank (Tabelle push_subscriptions) gespeichert, bis es abgemeldet wird. Rechtsgrundlage: Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), jederzeit widerrufbar.</p>
+<h3>g) Live-Quiz</h3>
+<p>Beim Live-Quiz (Lernzielkontrolle) werden der gewählte Spielername und die Antworten in der Datenbank (Tabelle quiz_spieler) gespeichert. Es sollte kein Klarname verwendet werden. Rechtsgrundlage: berechtigtes Interesse am Unterricht (Art. 6 Abs. 1 lit. f DSGVO).</p>
+
 <h2>3. Empfänger und Auftragsverarbeiter</h2>
-<p>Die Daten werden nicht verkauft. Empfänger sind die technischen Dienstleister, die in der <a href="unterauftragnehmer.html">Liste der Unterauftragnehmer</a> stehen (u. a. Datenbank-Hosting in Frankfurt, E-Mail-Versand, Auslieferung der Seiten). Innerhalb einer Fahrschule sehen Fahrlehrer, Leitung und Büro nur, was ihre Rolle erlaubt.</p>
+<p>Die Daten werden nicht verkauft. Datenbank-Anbieter ist Supabase, ein US-Unternehmen; die Server stehen in Frankfurt (Deutschland). Empfänger sind die technischen Dienstleister, die in der <a href="unterauftragnehmer.html">Liste der Unterauftragnehmer</a> stehen (u. a. Datenbank-Hosting in Frankfurt, E-Mail-Versand, Auslieferung der Seiten). Innerhalb einer Fahrschule sehen Fahrlehrer, Leitung und Büro nur, was ihre Rolle erlaubt.</p>
 <p class="pruefen"><b>Rechtlich zu prüfen:</b> Übermittlung in die USA (E-Mail-Dienst, Auslieferung der Seiten): Grundlage (z. B. EU-US Data Privacy Framework oder Standardvertragsklauseln) und Informationspflichten prüfen.</p>
 
 <h2>4. Speicherdauer</h2>
@@ -41,7 +51,7 @@
 <p class="pruefen"><b>Rechtlich zu prüfen:</b> Aufbewahrungsfrist für Ausbildungsunterlagen nach § 31 FahrlG (Dauer, Beginn, welche Unterlagen) und die Frage, wann danach gelöscht werden muss. Die Software setzt noch keine feste Frist um.</p>
 
 <h2>5. Daten auf dem Handy und im Browser</h2>
-<p>Die App speichert Daten lokal auf dem Gerät (Browser-Speicher), damit sie auch ohne Netz funktioniert. Beim Abmelden werden diese lokalen Daten gelöscht. Die App benutzt nur technisch notwendigen Speicher (Anmeldung, Einstellungen, Zwischenspeicher für den Offline-Betrieb). Es gibt <b>keine Cookies zu Werbezwecken, kein Tracking und keine Analyse-Dienste</b>. Die Schriften liegen auf dem eigenen Server und werden nicht von Dritten geladen.</p>
+<p>Die App speichert Daten lokal auf dem Gerät (Browser-Speicher), damit sie auch ohne Netz funktioniert. Beim Abmelden in der Fahrlehrer-App werden diese lokalen Daten gelöscht. Die Büro-Seite speichert nur kurze Merker im Browser (z. B. eine Vorbelegung von Eingaben für etwa 5 Minuten, gemerkte Hinweise). Die App benutzt nur technisch notwendigen Speicher (Anmeldung, Einstellungen, Zwischenspeicher für den Offline-Betrieb). Es gibt <b>keine Cookies zu Werbezwecken, kein Tracking und keine Analyse-Dienste</b>. Die Schriften liegen auf dem eigenen Server und werden nicht von Dritten geladen.</p>
 <p class="pruefen"><b>Rechtlich zu prüfen:</b> Ob für den technisch notwendigen Speicher eine Einwilligung nach § 25 TDDDG nötig ist (Einschätzung: nein, da unbedingt erforderlich).</p>
 
 <h2>6. Server-Protokolle</h2>
@@ -55,4 +65,6 @@
 <p>Daten werden verschlüsselt übertragen. Zugriffe sind je Rolle geregelt. Einzelheiten stehen in der Anlage zum <a href="avv.html">Auftragsverarbeitungsvertrag</a>.</p>
 
 <p class="fuss">Gelb markierte Stellen sind Platzhalter, die der Betreiber vor der Veröffentlichung ausfüllen muss. Markierte Hinweise „rechtlich zu prüfen“ sind offene Rechtsfragen.</p>
-</div></body></html>
+</div>
+<script>document.getElementById("zurueckLink").addEventListener("click",function(e){if(history.length>1&&document.referrer){e.preventDefault();history.back();}});</script>
+</body></html>

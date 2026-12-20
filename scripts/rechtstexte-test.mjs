@@ -63,12 +63,16 @@ for (const w of [360, 1366]) {
     const P = `[${s} @${w}]`;
     await pruefe("R1", `${P} lädt ohne Fehler, kein seitliches Wischen`, () => [...(antwort.status() === 200 ? [] : ["HTTP " + antwort.status()]), ...fehler, ...(info.breit > 0 ? ["seitlich wischbar um " + info.breit + " px"] : [])]);
     await pruefe("R2", `${P} „Entwurf“ oben und Platzhalter sichtbar`, () => [...(info.erster === "entwurf" && /Entwurf – vor Veröffentlichung von einem Anwalt prüfen lassen/.test(info.text) ? [] : ["Entwurf-Hinweis fehlt oder nicht oben"]), ...(info.platz > 0 && info.platzSichtbar ? [] : ["keine sichtbaren Platzhalter"])]);
+    await pruefe("R7", `${P} Link „Zurück“ oben`, async () => (await page.locator("#zurueckLink").isVisible() ? null : "Zurück-Link fehlt"));
     await pruefe("R6", `${P} Querverweise zu allen vier Seiten`, () => SEITEN.filter((x) => !info.links.includes(x)).map((x) => "fehlt " + x));
     if (s === "datenschutz.html" && w === 360) {
       await pruefe("R3", `${P} Papierkorb 7 bis 90 Tage, § 31 FahrlG „rechtlich zu prüfen“, kein Tracking`, () => [
         ...(/7 bis 90 Tage/.test(info.text) ? [] : ["Papierkorb-Frist fehlt"]),
         ...(/§ 31 FahrlG/.test(info.text) && /Rechtlich zu prüfen/.test(info.text) ? [] : ["§ 31 FahrlG nicht als zu prüfen markiert"]),
         ...(/kein Tracking/.test(info.text) ? [] : ["Tracking-Hinweis fehlt"]),
+        ...(/Kurzwert \(Hash\) der IP-Adresse gespeichert und nach 30 Tagen gelöscht/.test(info.text) ? [] : ["IP-Hash-Satz fehlt"]),
+        ...(/§ 14 der Nutzungsbedingungen[^]*widerspricht dieser Erklärung/.test(info.text) ? [] : ["§ 14-Hinweis fehlt"]),
+        ...(/Strecken-Aufnahme/.test(info.text) && /Push-Benachrichtigungen/.test(info.text) && /Live-Quiz/.test(info.text) ? [] : ["Unterpunkte e) bis g) fehlen"]),
       ]);
     }
     if (s === "impressum.html" && w === 360) {
@@ -104,21 +108,25 @@ async function neueSeite({ id, rolle }) {
 }
 
 { // Büro
-  const { ctx, page, fehler } = await neueSeite({ id: "ad-5", rolle: "fahrschule_admin" });
+  const { ctx, page, fehler } = await neueSeite({ id: "sa-1", rolle: "super_admin" });
   await page.goto(basis + "vorher.html"); await page.goto(basis + "buero.html", { waitUntil: "load" });
   await page.waitForSelector("#nav a", { timeout: 12000 }).catch(() => {}); await warte(page, 600);
-  const vorher = page.url();
-  await pruefe("R4", "[Büro] Link „Datenschutz“ sichtbar", async () => ((await page.locator("#rechtsLinks a[href='datenschutz.html']").isVisible()) ? null : "Link nicht sichtbar"));
-  await page.click("#rechtsLinks a[href='datenschutz.html']");
+  await page.evaluate(() => { location.hash = "#einstellungen?thema=rechtliches"; }); await warte(page, 1000);
+  await pruefe("R4", "[Büro, Super-Admin] Einstellungen › Rechtliches: Link „Datenschutz“ sichtbar", async () => ((await page.locator("#ansicht a[href='datenschutz.html']").isVisible()) ? null : "Link nicht sichtbar"));
+  await page.click("#ansicht a[href='datenschutz.html']");
   await page.waitForURL(/datenschutz\.html/, { timeout: 8000 }).catch(() => {});
   const da = /datenschutz\.html/.test(page.url()) && /Entwurf/.test(await page.evaluate(() => document.body.innerText));
   await page.goBack({ timeout: 6000, waitUntil: "load" }).catch(() => {}); await warte(page, 1200);
   await pruefe("R4", "[Büro] Link führt zur Datenschutzseite, Zurück-Taste zur Büro-Seite", () => (!da ? "Datenschutzseite nicht erreicht" : /buero\.html/.test(page.url()) ? null : "Zurück landet auf " + page.url().replace(basis, "")));
+  // Zurück-Link auf der Seite selbst führt zur Büro-Seite zurück
+  await page.waitForSelector("#ansicht a[href='datenschutz.html']", { timeout: 10000 }).catch(() => {}); await page.click("#ansicht a[href='datenschutz.html']"); await page.waitForURL(/datenschutz\.html/, { timeout: 8000 }).catch(() => {});
+  await page.click("#zurueckLink"); await warte(page, 1200);
+  await pruefe("R7", "[Büro] „Zurück“ auf der Rechtsseite führt zur Büro-Seite", () => (/buero\.html/.test(page.url()) ? null : "landet auf " + page.url().replace(basis, "")));
   await pruefe("R4", "[Büro] keine JS-Fehler", () => fehler);
   await ctx.close();
 }
 { // App
-  const { ctx, page, fehler } = await neueSeite({ id: "fl-6", rolle: "fahrlehrer" });
+  const { ctx, page, fehler } = await neueSeite({ id: "sa-1", rolle: "super_admin" });
   await page.goto(basis + "vorher.html"); await page.goto(basis + "index.html", { waitUntil: "load" }); await warte(page, 1600);
   await page.evaluate(() => routeSettings()); await warte(page, 600);
   await page.evaluate(() => { const e = document.getElementById("rechtsLinks"); if (e) e.scrollIntoView(); });

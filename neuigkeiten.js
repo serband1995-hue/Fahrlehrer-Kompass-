@@ -4,8 +4,8 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.12.20.2", datum: "2026-12-20", kurz: "Neu: Datenschutz, Impressum und Vertragsvorlagen.",
-    punkte: ["Unter den Nutzungsbedingungen (App) und am Rand der Büro-Seite stehen jetzt Links zu Datenschutz, Impressum, Auftragsverarbeitung und Unterauftragnehmern.", "Die Texte sind noch Entwürfe und müssen vor der Veröffentlichung geprüft und ausgefüllt werden."] },
+  { version: "2026.12.20.2", datum: "2026-12-20", kurz: "Vorbereitung: Entwürfe für Datenschutz und Impressum.",
+    punkte: ["Vorbereitung: Entwürfe für Datenschutz und Impressum wurden angelegt (noch nicht freigegeben)."] },
   { version: "2026.12.19.2", datum: "2026-12-19", kurz: "Büro: Schülerliste kompakter, Statistik-Zahlen bündig.",
     punkte: ["Die Schülerliste im Büro braucht weniger Platz: weniger Rand, Knöpfe näher beieinander, mehr Schüler auf einen Blick.",
              "In den Tabellen der Statistik stehen die Zahlen jetzt genau unter ihrer Überschrift (bestanden, nicht bestanden, Quote).",
