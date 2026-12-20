@@ -519,6 +519,58 @@ function lcAbgleichZeile(jetztMs = Date.now()) {
 }
 
 /* ---------- Heute ---------- */
+/* ---------- Kennzahlen oben auf „Heute“ (Runde 1, Richtung B; Bausteine: buero-diagramm.js) ---------- */
+const KZ_WOCHEN = 12;
+function kzFahrt(t) { return KR.FAHR_ARTEN.includes(t.art) && !["abgebrochen", "nicht erschienen", "abgesagt"].includes(t.status); }
+function kzSchuelerAm(tag) { return S.schueler.filter((x) => String(x.erstellt_am || "").slice(0, 10) <= tag && (!x.inaktiv_seit || String(x.inaktiv_seit).slice(0, 10) > tag)).length; }
+function kzStandTeile() {
+  const d = wartDaten(), z = { theorie: 0, praxis: 0, pruefung: 0, warte: 0 };
+  for (const x of aktiveSchueler()) {
+    if (wartetArt(x)) z.warte++; else if (d.pruef[x.id]) z.pruefung++; else if (x.theorie_bestanden_am) z.praxis++; else z.theorie++;
+  }
+  return z;
+}
+function kalenderwoche(iso) { // ISO-Kalenderwoche
+  const d = KR.parseISO(iso), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), tag = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - tag);
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+}
+function kennzahlenHeute() {
+  const heute = KR.todayISO(), woche0 = montagVon(heute);
+  const wocheN = (i) => KR.addDaysISO(woche0, -7 * i); // i = 0 diese Woche, 1 Vorwoche, ...
+  const jeTag = {}, jeWocheFahrt = {};
+  for (const t of S.termine) if (kzFahrt(t)) { jeTag[t.datum] = (jeTag[t.datum] || 0) + 1; const m = montagVon(t.datum); jeWocheFahrt[m] = (jeWocheFahrt[m] || 0) + 1; }
+  const prWoche = {};
+  for (const p of S.pruefungstermine) if (p.status !== "abgesagt") { const m = montagVon(p.datum); prWoche[m] = (prWoche[m] || 0) + 1; }
+  const reihe = (n, f) => Array.from({ length: n }, (_, k) => f(n - 1 - k)); // älteste zuerst, letzter Wert = jetzt
+  const aktiv = aktiveSchueler().length, aktivVor = kzSchuelerAm(KR.addDaysISO(heute, -7));
+  const fahrHeute = jeTag[heute] || 0, fahrVor = jeTag[KR.addDaysISO(heute, -7)] || 0;
+  const prDiese = prWoche[woche0] || 0, prVor = prWoche[wocheN(1)] || 0;
+  const offen = S.schueler.filter(bueroGesperrt).length;
+  const neuGesperrt = S.schueler.filter((x) => bueroGesperrt(x) && zahlungSperre(x) && zahlungSperre(x).seit > KR.addDaysISO(heute, -7)).length;
+  const sy = {
+    schueler: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3.4 2.7-5 5.5-5s5 1.6 5.5 5"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 14.2c2.4-.3 4 1.2 4.5 4.3"/>',
+    fahrt: '<path d="M4 15.5V12l1.8-4.5h12.4L20 12v3.5"/><path d="M3.5 15.5h17V18h-17z"/>',
+    pruefung: '<path d="M6 21V4"/><path d="M6 5h11l-2.2 3.5L17 12H6"/>',
+    euro: '<path d="M17 7.5A6 6 0 1 0 17 16.5"/><path d="M5 10.5h8M5 13.5h8"/>',
+  };
+  const kacheln = bdKachelReihe(
+    bdKachel({ id: "schueler", href: "#schueler", symbol: sy.schueler, name: "Aktive Schüler", wert: zahlDE(aktiv), wandel: bdWandel(aktiv, aktivVor), spark: bdMini(reihe(8, (i) => kzSchuelerAm(KR.addDaysISO(heute, -7 * i))), { titel: "Aktive Schüler, letzte 8 Wochen" }) }) +
+    bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute", wert: zahlDE(fahrHeute), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => jeTag[KR.addDaysISO(heute, -i)] || 0), { titel: "Fahrstunden je Tag, letzte 14 Tage" }) }) +
+    bdKachel({ id: "pruefungen", href: "#pruefungen?ansicht=kommend", symbol: sy.pruefung, name: "Prüfungen diese Woche", wert: zahlDE(prDiese), wandel: bdWandel(prDiese, prVor), spark: bdMini(reihe(8, (i) => prWoche[wocheN(i)] || 0), { titel: "Prüfungen je Woche, letzte 8 Wochen" }) }) +
+    bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Offene Zahlungen", wert: zahlDE(offen), wandel: bdWandel(offen, offen - neuGesperrt, { schlecht: true }), hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. Der Vergleich zählt, was seit 7 Tagen neu als „Zahlung ausstehend“ eingetragen wurde." })
+  );
+  const wochen = reihe(KZ_WOCHEN, (i) => jeWocheFahrt[wocheN(i)] || 0);
+  const beschr = reihe(KZ_WOCHEN, (i) => "KW " + String(kalenderwoche(wocheN(i))).padStart(2, "0"));
+  const st = kzStandTeile();
+  const diagramme = `<div class="kz-diagramme">
+    <div class="karte"><div class="karte-kopf"><h2>Fahrstunden je Woche</h2><span class="karte-unter">letzte ${KZ_WOCHEN} Wochen</span></div>${bdKurve(wochen, { beschriftung: beschr, titel: "Fahrstunden je Woche, letzte 12 Wochen", einheit: "Fahrstunden" })}</div>
+    <div class="karte"><div class="karte-kopf"><h2>Schüler nach Stand</h2></div>${bdDonut([
+      { name: "Theorie", wert: st.theorie, href: "#schueler" }, { name: "Praxis", wert: st.praxis, href: "#schueler" },
+      { name: "Prüfung geplant", wert: st.pruefung, href: "#pruefungen?ansicht=kommend" }, { name: "Wartet", wert: st.warte, href: "#schueler?sicht=warte" }], { titel: "Aktive Schüler nach Stand", mitte: "Schüler" })}</div>
+  </div>`;
+  return kacheln + diagramme;
+}
 function renderHeute() {
   const heute = KR.todayISO();
   const anzahlAktiv = aktiveSchueler().length;
@@ -598,7 +650,7 @@ function renderHeute() {
     <p class="leise klein legende"><span class="leg-teil"><span class="punkt-rot"></span> rot = überfällig oder dringend</span><span class="leg-teil"><span class="punkt-orange"></span> orange = heute fällig</span><span class="leg-teil"><span class="punkt-grau"></span> grau = später</span></p></div>`;
   if (typeof luHeuteHinweise === "function") aufgaben.push(...luHeuteHinweise()); // W16 Teil 3: Erste Hilfe unbezahlt, lange ohne Fahrstunde
   const todo = `<div class="karte"><div class="karte-kopf"><h2>Fristen und Warnungen</h2></div>${aufgaben.length ? `<div class="aufgaben">${aufgaben.join("")}</div>` : `<p class="leer">Gerade ist nichts offen.</p>`}</div>`;
-  return fuerKarte + todo + (typeof fpHeuteHTML === "function" ? fpHeuteHTML() : "") + liste + kacheln; // W44: fällige Fristen der Autos
+  return kennzahlenHeute() + fuerKarte + todo + (typeof fpHeuteHTML === "function" ? fpHeuteHTML() : "") + liste + kacheln; // W44: fällige Fristen der Autos
 }
 
 /* ---------- Fristen & Reaktivierung ---------- */

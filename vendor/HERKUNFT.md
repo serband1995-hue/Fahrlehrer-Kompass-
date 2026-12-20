@@ -25,6 +25,8 @@ SIL Open Font License 1.1 (`fonts/LICENSE-<name>.txt`). Der Browser lädt nur di
 | Playfair Display | `@fontsource/playfair-display` | 5.3.0 | 400, 500, 600, 700 und kursiv 500, 600 |
 | Manrope | `@fontsource/manrope` | 5.3.0 | 400, 500, 600, 700, 800 |
 | Outfit | `@fontsource/outfit` | 5.3.0 | 400, 500, 600, 700, 800, 900 |
+| Archivo | `@fontsource/archivo` | 5.3.1 | 600, 700, 800 (nur Büro, `fonts/fonts-buero.css`) |
+| Plus Jakarta Sans | `@fontsource/plus-jakarta-sans` | 5.3.1 | 400, 600 (nur Büro, `fonts/fonts-buero.css`) |
 | Source Serif 4 | `@fontsource-variable/source-serif-4` | 5.3.1 | variabel (opsz + wght 200–900), normal und kursiv |
 
 ## SHA-256
@@ -94,4 +96,16 @@ d826ab6583b12c26807d8716a545bdbbb672df04f48608a364ba9efdbe501c30  fonts/LICENSE-
 0e5fcef5d93bfcae273c11c00f0bb453d3b5491860e1ac8b658767b7577c938f  fonts/LICENSE-outfit.txt
 c052aafd2a71e90bcee6e69f475029d430a10d548c08ffcae350171f0e9668b1  fonts/LICENSE-playfair-display.txt
 18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3  fonts/LICENSE-source-serif-4.txt
+c3c8402eec0e31dc9a76851235b1c02a0bb821488b2db8e35bcc2ab60ca8fc2b  fonts/LICENSE-archivo.txt
+e07fd1167c2aaaa6fb965dd66e1e73b13c9c95b76b2d648b6e938780f30b37af  fonts/LICENSE-plus-jakarta-sans.txt
+d9e8c29fdd348edde2a4f9aae438e569dd165bbbdebda78495824a2d9aaa67e8  fonts/archivo-latin-600-normal.woff2
+abada6cd4c92a9a706f6d7ed3189f322ff43dd78b9402c7d1137465b861d2a04  fonts/archivo-latin-700-normal.woff2
+c26cda2400b374eb1adb6e0973c86f455e2df17ca57c6755eb37d7bde47663fb  fonts/archivo-latin-800-normal.woff2
+cd902f80bcf11cc6545648c156415deded5336611928c0fb6b02325ad3af13f0  fonts/archivo-latin-ext-600-normal.woff2
+8affe3b4758ec03c7c1a8b40c119209cbb1815fd836160570f94935ce9a683ec  fonts/archivo-latin-ext-700-normal.woff2
+5aca026bdcb2d06623bcab485c8ed44ecaee07aa39c9b6fdbf855925a1e821b4  fonts/archivo-latin-ext-800-normal.woff2
+221a4135d06a4b33abbd535e9a0da4e565d19545ddd9267c4e678a916d54d9b6  fonts/plus-jakarta-sans-latin-400-normal.woff2
+8872bb5c9111df9bd3162c2394aee6354d782b13408a4dd5bbf65c48207206e6  fonts/plus-jakarta-sans-latin-600-normal.woff2
+65b5680bf2ba9c6c42af74ddd2e8aadde93af7c523454ebb3d4e32fdba3f94db  fonts/plus-jakarta-sans-latin-ext-400-normal.woff2
+080a1fea8589c2bd4fa08750d0d99b3388be63df8c41a649de05cb2dda1ec007  fonts/plus-jakarta-sans-latin-ext-600-normal.woff2
 ```
