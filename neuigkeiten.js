@@ -4,6 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.20.3", datum: "2026-12-20", kurz: "Bestanden: Schüler kommen von selbst ins Archiv.",
+    punkte: ["Wer die Praxisprüfung bestanden hat, liegt jetzt von selbst im Archiv. Bei zwei Klassen (zum Beispiel B und BE) erst, wenn beide Prüfungen bestanden sind.",
+             "Das gilt auch, wenn der Fahrlehrer das Ergebnis in der App einträgt. Wird das Ergebnis zurückgenommen, ist der Schüler wieder aktiv.",
+             "Künftige Termine werden nie von selbst abgesagt. Im Büro unter Prüfungen steht eine Liste, falls ein Archivierter noch Termine hat.",
+             "Schüler, die schon bestanden haben und noch aktiv sind, stehen im Büro unter Prüfungen in einer Liste. Mit einem Knopf lassen sie sich alle archivieren, mit Rückgängig.",
+             "Die App zeigt im Archiv jetzt auch die Schüler, die das Büro archiviert hat.",
+             "Offene Zahlungen von Archivierten bleiben im Büro sichtbar."] },
   { version: "2026.12.19.2", datum: "2026-12-19", kurz: "Büro: Schülerliste kompakter, Statistik-Zahlen bündig.",
     punkte: ["Die Schülerliste im Büro braucht weniger Platz: weniger Rand, Knöpfe näher beieinander, mehr Schüler auf einen Blick.",
              "In den Tabellen der Statistik stehen die Zahlen jetzt genau unter ihrer Überschrift (bestanden, nicht bestanden, Quote).",
