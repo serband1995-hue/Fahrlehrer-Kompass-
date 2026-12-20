@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const { bauDaten } = require("../buero-vorfuehrung.js");
 const { chromium } = require("playwright");
+const KR = require("../kompass-rechnen.js");
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const FOTOS = process.argv[2] || null;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
@@ -151,12 +152,30 @@ const WARTE = (page) => page.waitForTimeout(350);
   // Erwartung aus den Vorführdaten: aktive Schüler (inaktiv_seit leer) und Fahrstunden heute
   const daten = bauDaten(HEUTE).tabellen;
   const aktivErw = daten.schueler.filter((x) => !x.inaktiv_seit).length;
-  const fahrErw = daten.kalender_termine.filter((t) => t.datum === HEUTE && ["fahrstunde", "sonder", "nacht"].includes(t.art) && !["abgebrochen", "nicht erschienen", "abgesagt"].includes(t.status)).length;
+  const ue = (n) => Math.round(n * 10) / 10, zde = (n) => n.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+  const heuteFahrt = daten.kalender_termine.filter((t) => t.datum === HEUTE && ["fahrstunde", "sonder", "nacht"].includes(t.art) && !["abgebrochen", "nicht erschienen", "abgesagt"].includes(t.status));
+  const fahrErw = zde(ue(heuteFahrt.reduce((a, t) => a + KR.ueOf(t.art, t.von, t.bis), 0))); // in UE, wie Statistik und Auslastung
+  const wt = (new Date(HEUTE + "T12:00:00").getDay() + 6) % 7, sonntag = new Date(new Date(HEUTE + "T12:00:00").getTime() + (6 - wt) * 864e5).toISOString().slice(0, 10);
+  const prErw = String(daten.pruefungstermine.filter((p) => p.status !== "abgesagt" && p.datum >= HEUTE && p.datum <= sonntag).length);
   if (!ist.schueler || ist.schueler.zahl !== String(aktivErw)) fehler(`Kachel Aktive Schüler zeigt ${ist.schueler && ist.schueler.zahl}, erwartet ${aktivErw}`);
-  if (!ist.fahrstunden || ist.fahrstunden.zahl !== String(fahrErw)) fehler(`Kachel Fahrstunden heute zeigt ${ist.fahrstunden && ist.fahrstunden.zahl}, erwartet ${fahrErw}`);
+  if (!ist.fahrstunden || ist.fahrstunden.zahl !== fahrErw) fehler(`Kachel Fahrstunden heute zeigt ${ist.fahrstunden && ist.fahrstunden.zahl}, erwartet ${fahrErw}`);
+  if (!ist.pruefungen || ist.pruefungen.zahl !== prErw) fehler(`Kachel Prüfungen bis Sonntag zeigt ${ist.pruefungen && ist.pruefungen.zahl}, erwartet ${prErw}`);
   if (aktivErw < 1) fehler("Vorführdaten ohne aktive Schüler");
   for (const k of kach) { if (!/^\d+$/.test(k.zahl)) fehler(`Kachel ${k.id}: keine Zahl „${k.zahl}“`); if (!k.wandel) fehler(`Kachel ${k.id}: keine Veränderung`); }
   for (const id of ["schueler", "fahrstunden", "pruefungen"]) if (ist[id] && !ist[id].spark) fehler(`Kachel ${id}: keine Mini-Kurve`);
+  // Beschriftungen, offene Zahlungen ohne Vorwochen-Vergleich, alte Zahlenreihe unten weg, Zeile „ohne Fahrlehrer“
+  const namen = await page.$$eval(".kz-kachel .kz-name", (l) => l.map((x) => x.textContent.trim()));
+  if (!namen.includes("Fahrstunden heute (UE)") || !namen.includes("Prüfungen bis Sonntag") || !namen.includes("Zahlung offen / Reaktivierung")) fehler("Kachel-Namen: " + namen.join(" | "));
+  const zText = await page.$eval('.kz-kachel[data-kz="zahlungen"] .kz-fuss', (el) => el.textContent.replace(/\s+/g, " ").trim());
+  if (!/^neu seit 7 Tagen: \d+$/.test(zText) || /Vorwoche|%/.test(zText)) fehler("Offene Zahlungen: Vergleich oder falscher Text: " + zText);
+  if (await page.$(".kacheln, .kachel")) fehler("Heute: alte Kennzahlenreihe (.kachel) noch da");
+  const ohneZeile = await page.$('.aufgaben a.aufgabe.rot[href="#schueler?lehrer=ohne"]');
+  const ohneErw = daten.schueler.filter((x) => !x.inaktiv_seit && !x.fahrlehrer_id).length;
+  if (ohneErw && !ohneZeile) fehler("Zeile „Schüler ohne Fahrlehrer“ fehlt in Fristen und Warnungen");
+  if (ohneZeile) { const n = await ohneZeile.$eval("b", (b) => +b.textContent); if (n !== ohneErw) fehler(`„ohne Fahrlehrer“ zeigt ${n}, erwartet ${ohneErw}`); }
+  // Kurvenachse: nur ganze Zahlen
+  const skala = await page.$$eval(".bk-skala", (l) => l.map((x) => x.textContent.trim()));
+  if (skala.some((t) => !/^\d+$/.test(t))) fehler("Kurvenachse nicht ganzzahlig: " + skala.join(","));
   // Kurve und Ring
   if (!(await page.$(".kz-diagramme svg.bk .bk-flaeche"))) fehler("Heute: keine Kurve Fahrstunden je Woche");
   const nKurve = await page.$$eval(".bk-treffer", (l) => l.length);
@@ -191,11 +210,42 @@ const WARTE = (page) => page.waitForTimeout(350);
     await page.goBack(); await WARTE(page);
     if (!(await page.$(".kz-kachel"))) fehler(`Zurück-Taste nach ${id} führt nicht auf Heute`);
   }
+  if (ohneZeile) { await page.click('.aufgaben a[href="#schueler?lehrer=ohne"]'); await WARTE(page); const n = await page.$$eval("#ansicht table.tabelle tbody tr", (l) => l.length); if (n !== ohneErw) fehler(`Liste „ohne Fahrlehrer“ zeigt ${n} Zeilen, erwartet ${ohneErw}`); await page.goBack(); await WARTE(page); }
   await page.click(".dn-zeile >> nth=-1"); await WARTE(page);
   if (!(await page.url()).includes("#schueler?sicht=warte")) fehler("Ring „Wartet“ führt nach " + await page.url());
   await page.goBack(); await WARTE(page);
   if (konsole.length) fehler("Konsole (Heute): " + konsole.slice(0, 3).join(" | "));
   await ctx.close();
+}
+
+// 1b) Handy: Kopfknöpfe mindestens 44 px; dunkel: Zahlen in Fristen und Warnungen Kontrast ≥ 4,5:1; 1024 px: Veränderung einzeilig
+{
+  const { page, ctx } = await oeffne({ nutzer: "bu-1", breite: 412, dunkel: true, hash: "#heute" });
+  await page.waitForTimeout(500);
+  for (const id of ["drucken", "neuLaden", "kopfWer"]) {
+    const b = await page.$eval("#" + id, (el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, an: r.width > 0 }; });
+    if (b.an && (b.w < 43.5 || b.h < 43.5)) fehler(`412 px: Knopf #${id} nur ${Math.round(b.w)}x${Math.round(b.h)} px`);
+  }
+  const kontraste = await page.evaluate(() => {
+    const rgba = (c) => { const m = c.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m[3] == null ? 1 : m[3] }; };
+    const misch = (f, h) => ({ r: f.r * f.a + h.r * (1 - f.a), g: f.g * f.a + h.g * (1 - f.a), b: f.b * f.a + h.b * (1 - f.a), a: 1 });
+    const lum = (c) => { const k = [c.r, c.g, c.b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; };
+    return [...document.querySelectorAll(".aufgaben .aufgabe b")].map((b) => {
+      let grund = { r: 35, g: 41, b: 51, a: 1 }; const kette = [];
+      for (let e = b.parentElement; e; e = e.parentElement) kette.push(getComputedStyle(e).backgroundColor);
+      for (const c of kette.reverse()) { const x = rgba(c); if (x.a > 0) grund = misch(x, grund); }
+      const f = rgba(getComputedStyle(b).color), a = lum(f), h = lum(grund);
+      return { text: b.parentElement.textContent.trim().slice(0, 30), k: (Math.max(a, h) + 0.05) / (Math.min(a, h) + 0.05) };
+    });
+  });
+  if (!kontraste.length) fehler("Keine Zahlen in Fristen und Warnungen gefunden");
+  for (const k of kontraste) if (k.k < 4.5) fehler(`Dunkel: Kontrast ${k.k.toFixed(2)} < 4,5 bei „${k.text}“`);
+  await ctx.close();
+  const z = await oeffne({ nutzer: "bu-1", breite: 1024, hoehe: 800, hash: "#heute" });
+  await z.page.waitForTimeout(500);
+  const hoehen = await z.page.$$eval(".kz-kachel .wandel", (l) => l.map((x) => x.getBoundingClientRect().height));
+  if (!hoehen.length || hoehen.some((h) => h > 24)) fehler("1024 px: Veränderung bricht um: " + hoehen.join(","));
+  await z.ctx.close();
 }
 
 // 2) Alle Büro-Bereiche: 1366 und 412 px, hell und dunkel

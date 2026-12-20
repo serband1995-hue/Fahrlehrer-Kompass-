@@ -538,14 +538,16 @@ function kalenderwoche(iso) { // ISO-Kalenderwoche
 function kennzahlenHeute() {
   const heute = KR.todayISO(), woche0 = montagVon(heute);
   const wocheN = (i) => KR.addDaysISO(woche0, -7 * i); // i = 0 diese Woche, 1 Vorwoche, ...
-  const jeTag = {}, jeWocheFahrt = {};
-  for (const t of S.termine) if (kzFahrt(t)) { jeTag[t.datum] = (jeTag[t.datum] || 0) + 1; const m = montagVon(t.datum); jeWocheFahrt[m] = (jeWocheFahrt[m] || 0) + 1; }
-  const prWoche = {};
-  for (const p of S.pruefungstermine) if (p.status !== "abgesagt") { const m = montagVon(p.datum); prWoche[m] = (prWoche[m] || 0) + 1; }
+  const jeTag = {}, jeWocheFahrt = {}, ue1 = (n) => Math.round(n * 10) / 10;
+  const ab = wocheN(KZ_WOCHEN - 1), memo = {}, mv = (d) => memo[d] || (memo[d] = montagVon(d)); // nur die letzten 12 Wochen zählen, Montag je Datum nur einmal rechnen
+  for (const t of S.termine) if (t.datum >= ab && kzFahrt(t)) { const u = KR.ueOf(t.art, t.von, t.bis); jeTag[t.datum] = (jeTag[t.datum] || 0) + u; const m = mv(t.datum); jeWocheFahrt[m] = (jeWocheFahrt[m] || 0) + u; }
+  const prWoche = {}, sonntag = KR.addDaysISO(woche0, 6);
+  for (const p of S.pruefungstermine) if (p.datum >= KR.addDaysISO(ab, 0) && p.status !== "abgesagt") { const m = mv(p.datum); prWoche[m] = (prWoche[m] || 0) + 1; }
+  const prBis = (von, bis) => S.pruefungstermine.filter((p) => p.status !== "abgesagt" && p.datum >= von && p.datum <= bis).length; // Kachel = von heute bis Sonntag, nicht abgesagt
   const reihe = (n, f) => Array.from({ length: n }, (_, k) => f(n - 1 - k)); // älteste zuerst, letzter Wert = jetzt
   const aktiv = aktiveSchueler().length, aktivVor = kzSchuelerAm(KR.addDaysISO(heute, -7));
-  const fahrHeute = jeTag[heute] || 0, fahrVor = jeTag[KR.addDaysISO(heute, -7)] || 0;
-  const prDiese = prWoche[woche0] || 0, prVor = prWoche[wocheN(1)] || 0;
+  const fahrHeute = ue1(jeTag[heute] || 0), fahrVor = ue1(jeTag[KR.addDaysISO(heute, -7)] || 0);
+  const prDiese = prBis(heute, sonntag), prVor = prBis(KR.addDaysISO(heute, -7), KR.addDaysISO(sonntag, -7)); // Vorwoche: derselbe Ausschnitt (heute bis Sonntag, eine Woche früher)
   const offen = S.schueler.filter(bueroGesperrt).length;
   const neuGesperrt = S.schueler.filter((x) => bueroGesperrt(x) && zahlungSperre(x) && zahlungSperre(x).seit > KR.addDaysISO(heute, -7)).length;
   const sy = {
@@ -556,15 +558,15 @@ function kennzahlenHeute() {
   };
   const kacheln = bdKachelReihe(
     bdKachel({ id: "schueler", href: "#schueler", symbol: sy.schueler, name: "Aktive Schüler", wert: zahlDE(aktiv), wandel: bdWandel(aktiv, aktivVor), spark: bdMini(reihe(8, (i) => kzSchuelerAm(KR.addDaysISO(heute, -7 * i))), { titel: "Aktive Schüler, letzte 8 Wochen" }) }) +
-    bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute", wert: zahlDE(fahrHeute), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => jeTag[KR.addDaysISO(heute, -i)] || 0), { titel: "Fahrstunden je Tag, letzte 14 Tage" }) }) +
-    bdKachel({ id: "pruefungen", href: "#pruefungen?ansicht=kommend", symbol: sy.pruefung, name: "Prüfungen diese Woche", wert: zahlDE(prDiese), wandel: bdWandel(prDiese, prVor), spark: bdMini(reihe(8, (i) => prWoche[wocheN(i)] || 0), { titel: "Prüfungen je Woche, letzte 8 Wochen" }) }) +
-    bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Offene Zahlungen", wert: zahlDE(offen), wandel: bdWandel(offen, offen - neuGesperrt, { schlecht: true }), hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. Der Vergleich zählt, was seit 7 Tagen neu als „Zahlung ausstehend“ eingetragen wurde." })
+    bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute (UE)", wert: zahlDE(fahrHeute, fahrHeute % 1 ? 1 : 0), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => ue1(jeTag[KR.addDaysISO(heute, -i)] || 0)), { titel: "Fahrstunden (UE) je Tag, letzte 14 Tage" }) }) +
+    bdKachel({ id: "pruefungen", href: "#pruefungen?ansicht=kommend", symbol: sy.pruefung, name: "Prüfungen bis Sonntag", wert: zahlDE(prDiese), wandel: bdWandel(prDiese, prVor), spark: bdMini(reihe(8, (i) => prWoche[wocheN(i)] || 0), { titel: "Prüfungen je Woche, letzte 8 Wochen" }) }) +
+    bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Zahlung offen / Reaktivierung", wert: zahlDE(offen), wandel: `<span class="wandel gleich"><span class="wandel-text">neu seit 7 Tagen: ${neuGesperrt}</span></span>`, hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. „Neu“ zählt, was seit 7 Tagen als „Zahlung ausstehend“ eingetragen wurde." })
   );
-  const wochen = reihe(KZ_WOCHEN, (i) => jeWocheFahrt[wocheN(i)] || 0);
+  const wochen = reihe(KZ_WOCHEN, (i) => ue1(jeWocheFahrt[wocheN(i)] || 0));
   const beschr = reihe(KZ_WOCHEN, (i) => "KW " + String(kalenderwoche(wocheN(i))).padStart(2, "0"));
   const st = kzStandTeile();
   const diagramme = `<div class="kz-diagramme">
-    <div class="karte"><div class="karte-kopf"><h2>Fahrstunden je Woche</h2><span class="karte-unter">letzte ${KZ_WOCHEN} Wochen</span></div>${bdKurve(wochen, { beschriftung: beschr, titel: "Fahrstunden je Woche, letzte 12 Wochen", einheit: "Fahrstunden" })}</div>
+    <div class="karte"><div class="karte-kopf"><h2>Fahrstunden je Woche</h2><span class="karte-unter">UE, letzte ${KZ_WOCHEN} Wochen</span></div>${bdKurve(wochen, { beschriftung: beschr, titel: "Fahrstunden (UE) je Woche, letzte 12 Wochen", einheit: "UE" })}</div>
     <div class="karte"><div class="karte-kopf"><h2>Schüler nach Stand</h2></div>${bdDonut([
       { name: "Theorie", wert: st.theorie, href: "#schueler" }, { name: "Praxis", wert: st.praxis, href: "#schueler" },
       { name: "Prüfung geplant", wert: st.pruefung, href: "#pruefungen?ansicht=kommend" }, { name: "Wartet", wert: st.warte, href: "#schueler?sicht=warte" }], { titel: "Aktive Schüler nach Stand", mitte: "Schüler" })}</div>
@@ -578,12 +580,6 @@ function renderHeute() {
   const termineHeute = S.termine
     .filter((t) => t.datum === heute && t.art !== "block")
     .sort((a, b) => String(a.von || "").localeCompare(String(b.von || "")));
-  const kacheln = `<div class="kacheln">
-    <a class="kachel" href="#schueler"><div class="wert">${zahlDE(anzahlAktiv)}</div><div class="name">aktive Schüler</div></a>
-    <a class="kachel" href="#team"><div class="wert">${zahlDE(S.lehrer.filter((l) => l.aktiv !== false).length)}</div><div class="name">Fahrlehrer</div></a>
-    <a class="kachel" href="#kalender"><div class="wert">${zahlDE(termineHeute.length)}</div><div class="name">Termine heute</div></a>
-    <a class="kachel${ohneLehrer ? " rot" : ""}" href="#schueler"><div class="wert">${zahlDE(ohneLehrer)}</div><div class="name">Schüler ohne Fahrlehrer</div></a>
-  </div>`;
   const zeilen = termineHeute.map((t) => `<tr>
       <td class="zeitspalte">${esc(t.von || "")}${t.bis ? "–" + esc(t.bis) : ""}</td>
       <td>${esc(lehrerName(t.fahrlehrer_id))}</td>
@@ -612,6 +608,7 @@ function renderHeute() {
   if (ungelesen.length) aufgaben.push(`<a class="aufgabe gelb" href="#schueler?notiz=ungelesen"><b>${ungelesen.length}</b> Notiz${ungelesen.length === 1 ? "" : "en"} an Fahrlehrer noch nicht gelesen</a>`);
   const beiGesperrten = aktiveSchueler().filter((x) => x.fahrlehrer_id && (S.lehrer.find((l) => l.id === x.fahrlehrer_id) || {}).aktiv === false).length;
   if (beiGesperrten) aufgaben.push(`<a class="aufgabe rot" href="#schueler"><b>${beiGesperrten}</b> Schüler ${beiGesperrten === 1 ? "gehört" : "gehören"} zu einem gesperrten Fahrlehrer: neu zuweisen (Bereich „Auslastung“ zeigt, wer Platz hat)</a>`);
+  if (ohneLehrer) aufgaben.push(`<a class="aufgabe rot" href="#schueler?lehrer=ohne"><b>${ohneLehrer}</b> ${ohneLehrer === 1 ? "Schüler hat" : "Schüler haben"} noch keinen Fahrlehrer</a>`);
   if (f.antragAb) aufgaben.push(`<a class="aufgabe rot" href="#fristen?ansicht=antrag"><b>${f.antragAb}</b> ${f.antragAb === 1 ? "Führerscheinantrag" : "Führerscheinanträge"} abgelaufen: neu stellen</a>`);
   if (f.antragBald) aufgaben.push(`<a class="aufgabe gelb" href="#fristen?ansicht=antrag"><b>${f.antragBald}</b> ${f.antragBald === 1 ? "Führerscheinantrag läuft" : "Führerscheinanträge laufen"} in den nächsten ${fristWerte().antrag.bald_tage} Tagen ab</a>`);
   if (f.fristAb) aufgaben.push(`<a class="aufgabe rot" href="#fristen?ansicht=antrag"><b>${f.fristAb}</b> ${f.fristAb === 1 ? "Schüler hat" : "Schüler haben"} die Theorie-Frist der Behörde überschritten</a>`);
@@ -650,7 +647,7 @@ function renderHeute() {
     <p class="leise klein legende"><span class="leg-teil"><span class="punkt-rot"></span> rot = überfällig oder dringend</span><span class="leg-teil"><span class="punkt-orange"></span> orange = heute fällig</span><span class="leg-teil"><span class="punkt-grau"></span> grau = später</span></p></div>`;
   if (typeof luHeuteHinweise === "function") aufgaben.push(...luHeuteHinweise()); // W16 Teil 3: Erste Hilfe unbezahlt, lange ohne Fahrstunde
   const todo = `<div class="karte"><div class="karte-kopf"><h2>Fristen und Warnungen</h2></div>${aufgaben.length ? `<div class="aufgaben">${aufgaben.join("")}</div>` : `<p class="leer">Gerade ist nichts offen.</p>`}</div>`;
-  return kennzahlenHeute() + fuerKarte + todo + (typeof fpHeuteHTML === "function" ? fpHeuteHTML() : "") + liste + kacheln; // W44: fällige Fristen der Autos
+  return kennzahlenHeute() + fuerKarte + todo + (typeof fpHeuteHTML === "function" ? fpHeuteHTML() : "") + liste; // W44: fällige Fristen der Autos
 }
 
 /* ---------- Fristen & Reaktivierung ---------- */

@@ -193,8 +193,8 @@ nav{display:flex;flex-direction:column;gap:12px;}
 .aufgabe{display:block;padding:14px 18px;border-radius:12px;background:var(--bg);border:1px solid var(--line-soft);text-decoration:none;color:var(--txt);font-size:18px;}
 .aufgabe:hover{border-color:var(--akzent-line);}
 .aufgabe b{font-size:22px;margin-right:6px;}
-.aufgabe.rot{background:var(--rot-soft);border-color:transparent;} .aufgabe.rot b{color:var(--rot);}
-.aufgabe.gelb{background:var(--gelb-soft);border-color:transparent;} .aufgabe.gelb b{color:var(--gelb);}
+.aufgabe.rot{background:var(--rot-soft);border-color:transparent;} .aufgabe.rot b{color:var(--pill-rot);} /* Zahl in Pill-Farbe: Kontrast ≥ 4,5:1 hell und dunkel */
+.aufgabe.gelb{background:var(--gelb-soft);border-color:transparent;} .aufgabe.gelb b{color:var(--pill-gelb);}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;}
 .tab{padding:8px 14px;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:600;border:1px solid var(--line-soft);}
 .tab:hover{background:var(--surface-2);}
@@ -1296,7 +1296,7 @@ tr:is(.pt-st-gruen,.pt-st-rot,.pt-st-gelb) > td:first-child::before{content:"";d
 .pt-gruppe{font-weight:700;color:var(--muted);margin:10px 0 2px;font-size:15px;}
 .pt-suche{width:100%;}
 .pt-farben{margin-top:2px;}
-/* Ohne KI-Look (17.12.2026): mit Manrope passt die Tafel erst ab 981 px als Tabelle; darunter Zeilen untereinander */
+/* Ohne KI-Look (17.12.2026): mit der Büro-Schrift Plus Jakarta Sans passt die Tafel erst ab 981 px als Tabelle; darunter Zeilen untereinander */
 @media (max-width:980px){
   .pt-tabelle thead{display:none;}
   .pt-tabelle,.pt-tabelle tbody,.pt-tabelle tr,.pt-tabelle td{display:block;width:auto !important;}
@@ -1310,7 +1310,7 @@ tr:is(.pt-st-gruen,.pt-st-rot,.pt-st-gelb) > td:first-child::before{content:"";d
 .pt-tabelle th{padding:8px 6px;}
 .pt-tabelle td:nth-child(2){min-width:150px;}
 .pt-tabelle select.pt-fl{width:100%;min-width:120px;max-width:200px;}
-/* Ohne KI-Look (17.12.2026): Manrope ist breiter als Barlow; bei 901–1150 px etwas kleiner, damit die Tafel in der Karte bleibt */
+/* Ohne KI-Look (17.12.2026): Plus Jakarta Sans (früher Manrope) ist breiter als Barlow; bei 901–1150 px etwas kleiner, damit die Tafel in der Karte bleibt */
 @media (min-width:901px) and (max-width:1150px){ .pt-tabelle{font-size:15px;} .pt-tabelle td:nth-child(2){min-width:130px;} .pt-tabelle select.pt-fl{min-width:104px;} }
 details.pt-hinweis-karte>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;}
 details.pt-hinweis-karte>summary::-webkit-details-marker{display:none;}
@@ -1370,7 +1370,7 @@ body.kiosk .zur-app{display:none !important;}
 }
 /* PC-Leiste: Text auf einer Zeile */
 @media screen and (min-width:901px){ .zur-app{font-size:15px;gap:8px;padding:8px 12px;} }
-@media screen and (min-width:901px) and (max-width:1150px){ .zur-app{font-size:13.5px;gap:6px;padding:8px 10px;} .zur-app svg{width:18px;height:18px;} } /* Ohne KI-Look: Manrope breiter, Knopf bleibt einzeilig */
+@media screen and (min-width:901px) and (max-width:1150px){ .zur-app{font-size:13.5px;gap:6px;padding:8px 10px;} .zur-app svg{width:18px;height:18px;} } /* Ohne KI-Look: Plus Jakarta Sans breiter, Knopf bleibt einzeilig */
 /* W37 (GitHub-Prüfung 1280×720): Mit dem Knopf „Zur …-Ansicht“ passen alle Punkte nur, wenn sie bei wenig Höhe etwas flacher sind */
 @media screen and (min-width:901px) and (max-height:760px) and (pointer:fine){ /* nur mit Maus; Tablet quer mit Finger behält die Höhe (Richter E1) */
   .seite:has(.zur-app:not([hidden])) .nav-punkt{min-height:36px;}
@@ -1568,13 +1568,14 @@ body.kiosk .zur-app{display:none !important;}
 .kz-kopf{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
 .kz-name{color:var(--muted);font-weight:600;font-size:15px;line-height:1.3;}
 .kz-zahl{font-family:var(--f-kopf);font-weight:800;font-size:38px;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
-.kz-fuss{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;min-height:36px;}
-.kz-spark{flex:0 0 46%;min-width:0;}
+.kz-fuss{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 10px;min-height:36px;}
+.kz-spark{flex:1 1 64px;max-width:50%;min-width:56px;}
+@media (max-width:1250px){ .kz-spark{flex-basis:100%;max-width:none;} }
 .mini{display:block;width:100%;height:34px;overflow:visible;}
 .mini-linie{fill:none;stroke:var(--diagramm);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
-.wandel{font-weight:700;font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums;}
+.wandel{font-weight:700;font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .wandel.plus{color:var(--pill-gruen);} .wandel.minus{color:var(--pill-rot);} .wandel.gleich{color:var(--muted);}
-.wandel-text{display:block;font-weight:500;color:var(--muted);font-size:13px;}
+.wandel-text{font-weight:500;color:var(--muted);font-size:13px;}
 .kz-diagramme{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:22px;}
 .kz-diagramme .karte{margin-bottom:0;padding:20px 22px;}
 .kz-diagramme .karte h2{font-size:18px;}
@@ -1603,4 +1604,7 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 .dn-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;color:var(--muted);}
 .dn-wert{font-family:var(--f-kopf);font-variant-numeric:tabular-nums;}
 @media (max-width:1100px){ .kz-reihe{grid-template-columns:repeat(2,minmax(0,1fr));} .kz-diagramme{grid-template-columns:minmax(0,1fr);} }
-@media (max-width:520px){ .bk-skala,.bk-achse{font-size:16px;} .kz-reihe{gap:10px;} .kz-kachel{padding:14px;} .kz-zahl{font-size:30px;} .kz-fuss{flex-direction:column;align-items:stretch;} .kz-spark{flex:0 0 auto;} .mini{height:28px;} .dn{justify-content:center;} }
+@media (max-width:520px){ .bk-skala,.bk-achse{font-size:16px;} .kz-reihe{gap:10px;} .kz-kachel{padding:14px;} .kz-zahl{font-size:30px;} .kz-spark{flex:1 1 100%;max-width:none;} .wandel-text{font-size:12px;} .mini{height:28px;} .dn{justify-content:center;} }
+
+/* Kopfknöpfe am Handy: mindestens 44 px (Drucken, Aktualisieren, Sperren) */
+@media (max-width:900px){ .knopf.klein.kopf-ik,.knopf.klein.kopf-wer,#kopfWer{min-width:44px;min-height:44px;} }

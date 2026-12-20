@@ -26,7 +26,7 @@ SIL Open Font License 1.1 (`fonts/LICENSE-<name>.txt`). Der Browser lädt nur di
 | Manrope | `@fontsource/manrope` | 5.3.0 | 400, 500, 600, 700, 800 |
 | Outfit | `@fontsource/outfit` | 5.3.0 | 400, 500, 600, 700, 800, 900 |
 | Archivo | `@fontsource/archivo` | 5.3.1 | 600, 700, 800 (nur Büro, `fonts/fonts-buero.css`) |
-| Plus Jakarta Sans | `@fontsource/plus-jakarta-sans` | 5.3.1 | 400, 600 (nur Büro, `fonts/fonts-buero.css`) |
+| Plus Jakarta Sans | `@fontsource/plus-jakarta-sans` | 5.3.1 | 400, 600, 700 (nur Büro, `fonts/fonts-buero.css`) |
 | Source Serif 4 | `@fontsource-variable/source-serif-4` | 5.3.1 | variabel (opsz + wght 200–900), normal und kursiv |
 
 ## SHA-256
@@ -108,4 +108,6 @@ cd902f80bcf11cc6545648c156415deded5336611928c0fb6b02325ad3af13f0  fonts/archivo-
 8872bb5c9111df9bd3162c2394aee6354d782b13408a4dd5bbf65c48207206e6  fonts/plus-jakarta-sans-latin-600-normal.woff2
 65b5680bf2ba9c6c42af74ddd2e8aadde93af7c523454ebb3d4e32fdba3f94db  fonts/plus-jakarta-sans-latin-ext-400-normal.woff2
 080a1fea8589c2bd4fa08750d0d99b3388be63df8c41a649de05cb2dda1ec007  fonts/plus-jakarta-sans-latin-ext-600-normal.woff2
+2050755bf475817c96ac7d914c7f07cc3c2d11ff4b3fb4747b8d41de584aad17  fonts/plus-jakarta-sans-latin-700-normal.woff2
+b202ec87899e78825db955e6ab43858b88c0cd444abe2dfac2e763f837b8f234  fonts/plus-jakarta-sans-latin-ext-700-normal.woff2
 ```

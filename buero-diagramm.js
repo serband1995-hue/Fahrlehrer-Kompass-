@@ -75,13 +75,13 @@
     const w = (werte || []).map((v) => Number(v) || 0), beschr = opt.beschriftung || [];
     const B = 520, H = 210, links = 34, rechts = 24, oben = 16, unten = 30;
     if (!w.length) return "";
-    const rohMax = Math.max(...w, 1), schritt = Math.pow(10, Math.floor(Math.log10(rohMax))), max = Math.ceil(rohMax / schritt * 2) / 2 * schritt || 1;
+    const rohMax = Math.max(...w, 1), schr = rohMax > 40 ? 20 : 2, max = Math.ceil(rohMax / schr) * schr; // gerade ganze Zahl: Rasterwerte (0, Hälfte, Ende) sind immer ganz
     const x = (i) => links + (w.length > 1 ? (i / (w.length - 1)) : 0.5) * (B - links - rechts);
     const y = (v) => H - unten - (v / max) * (H - unten - oben);
     const pts = w.map((v, i) => [x(i), y(v)]);
     const l = pfad(pts), grund = H - unten;
     const flaeche = `${l} L${r1(pts[pts.length - 1][0])},${grund} L${r1(pts[0][0])},${grund} Z`;
-    const gitter = [0, 0.5, 1].map((f) => `<line class="d-gitter" x1="${links}" x2="${B - rechts}" y1="${r1(y(max * f))}" y2="${r1(y(max * f))}"/><text class="bk-skala" x="${links - 6}" y="${r1(y(max * f)) + 4}" text-anchor="end">${zDE(max * f, max * f % 1 ? 1 : 0)}</text>`).join("");
+    const gitter = [0, 0.5, 1].map((f) => `<line class="d-gitter" x1="${links}" x2="${B - rechts}" y1="${r1(y(max * f))}" y2="${r1(y(max * f))}"/><text class="bk-skala" x="${links - 6}" y="${r1(y(max * f)) + 4}" text-anchor="end">${zDE(max * f)}</text>`).join("");
     const jede = w.length > 8 ? Math.ceil(w.length / 6) : 1;
     const achse = beschr.map((t, i) => ((w.length - 1 - i) % jede === 0)
       ? `<text class="bk-achse" x="${r1(x(i))}" y="${H - 8}" text-anchor="middle">${e(t)}</text>` : "").join("");
