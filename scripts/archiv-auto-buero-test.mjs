@@ -78,6 +78,8 @@ const VOR = `
   neu("ax3", "Archiv Drei", "B"); pt("p-ax3", "ax3", "B", "${GESTERN}");
   F.tabellen.kalender_termine.push({ id: "t-ax3", fahrschule_id: FSX, fahrlehrer_id: FLX, schueler_id: "ax3", datum: "${PLUS3}", von: "08:00", bis: "09:30", art: "fahrstunde", status: "geplant", geloescht: false, payload: {} });
   neu("ax4", "Archiv Vier", "B"); pt("p-ax4", "ax4", "B", "${VORGESTERN}", "bestanden");
+  neu("ax7", "Archiv Sieben", "B"); pt("p-ax7", "ax7", "B", "${VORGESTERN}", "bestanden");
+  F.tabellen.kalender_termine.push({ id: "t-ax7", fahrschule_id: FSX, fahrlehrer_id: FLX, schueler_id: "ax7", datum: "${PLUS3}", von: "10:00", bis: "11:30", art: "fahrstunde", status: "geplant", geloescht: false, payload: {} });
   neu("ax5", "Archiv Fünf", "B", { inaktiv_seit: "${VORGESTERN}", zahlung_gesperrt_seit: "${VORGESTERN}T10:00:00Z", zahlung_gesperrt_grund: "Rest offen" }); pt("p-ax5", "ax5", "B", "${VORGESTERN}", "bestanden");
 `;
 const ergebnisAnsicht = async (page) => { await page.goto(page.url().split("#")[0] + "#pruefungen?ansicht=ergebnis"); await fertig(page); };
@@ -131,11 +133,13 @@ try {
   await page.waitForSelector("[data-archivalt]", { timeout: 4000 }).catch(() => null);
   const alt = await page.locator("[data-archivalt]").count() ? await page.locator("[data-archivalt]").textContent() : "";
   pruefe("4a Liste „bestanden und noch aktiv“ zeigt Archiv Vier, nicht die schon Archivierten", /Archiv Vier/.test(alt) && !/Archiv Eins|Archiv Fünf/.test(alt), alt.slice(0, 200));
+  pruefe("4a2 Zeile mit künftigem Termin zeigt „hat noch 1 künftigen Termin“", /Archiv Sieben[^]*hat noch 1 künftigen Termin/.test(alt), alt.slice(0, 300));
   pruefe("4b nichts wurde automatisch geändert (Altbestand bleibt aktiv bis zum Knopf)", (await sz("ax4")).d === null);
   if (!(await page.waitForSelector("[data-aaalle]", { timeout: 8000 }).catch(() => null))) console.log("DEBUG Karte weg: box=" + JSON.stringify(await page.evaluate(() => [document.getElementById("archivAltBox") && document.getElementById("archivAltBox").innerHTML.slice(0, 200), ARCHIV_ALT.laedt, ARCHIV_ALT.liste && ARCHIV_ALT.liste.length, location.hash])));
   await page.locator("[data-aaalle]").click(); await page.waitForSelector("dialog[open]"); await dlg(page).locator("footer button[value=ok]").click(); await fertig(page);
   z = await sz("ax4");
   pruefe("4c „Alle archivieren“ mit Bestätigung: Archiv Vier liegt im Archiv", z.d === VORGESTERN, JSON.stringify(z));
+  pruefe("4c2 „Alle archivieren“ lässt den Schüler mit künftigem Termin aus (bleibt aktiv, einzeln archivierbar)", (await sz("ax7")).d === null);
   pruefe("4d Rückgängig-Hinweis da", (await page.locator(".toast-undo").count()) === 1);
   await page.click(".toast-undo [data-undo]"); await fertig(page);
   pruefe("4e Rückgängig: wieder aktiv", (await sz("ax4")).d === null);
@@ -143,8 +147,8 @@ try {
 
   // 5. Zahlung bei Archivierten sichtbar
   const zb = await db(page, () => { const s = S.schueler.find((x) => x.id === "ax5"); return { block: zahlBlockHTML(s), pill: zahlungPill(s), stand: akteZahlStand(s), kopf: akteStatus(s) }; });
-  pruefe("5a Archivierter mit Zahlungsvermerk: Block zeigt den Vermerk und „Bezahlt“", /Zahlung ausstehend/.test(zb.block) && /data-zbezahlt/.test(zb.block), zb.block.slice(0, 200));
-  pruefe("5b Pille „Zahlung offen“ und Status in der Akte; nicht „Keine Zahlung ausstehend“", /Zahlung offen/.test(zb.pill) && /Zahlung ausstehend/.test(zb.kopf) && !/Keine Zahlung ausstehend/.test(zb.stand));
+  pruefe("5a Archivierter mit Zahlungsvermerk: Block zeigt den Vermerk und „Bezahlt“", /Zahlung offen seit/.test(zb.block) && /data-zbezahlt/.test(zb.block), zb.block.slice(0, 200));
+  pruefe("5b Pille „Zahlung offen“ und Status in der Akte; nicht „Keine Zahlung ausstehend“", /Zahlung offen/.test(zb.pill) && /Zahlung offen/.test(zb.kopf) && !/Zahlung ausstehend/.test(zb.kopf) && !/Keine Zahlung ausstehend/.test(zb.stand));
   const zb2 = await db(page, () => zahlungKnoepfe(S.schueler.find((x) => x.id === "ax1")));
   pruefe("5c Archivierter ohne Vermerk: „Zahlung offen“ lässt sich vermerken", /data-zsperre/.test(zb2), zb2);
   // Bearbeiten-Fenster eines Archivierten zeigt den Zahlungsblock

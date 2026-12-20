@@ -460,8 +460,8 @@
     const vb = Array.isArray(s.vorbesitz) ? s.vorbesitz : [];
     let weg = aus.lkwWeg || "";
     if (kl === "B+BE") return ["B", "BE"];
-    if (kl === "CE") { if (weg !== "C" && weg !== "C+CE") weg = vb.includes("C") ? "C" : "C+CE"; return weg === "C+CE" ? ["C", "CE"] : ["CE"]; }
-    if (kl === "C1E") { if (weg !== "C1" && weg !== "C1+C1E") weg = (vb.includes("C1") || vb.includes("C") || vb.includes("CE")) ? "C1" : "C1+C1E"; return weg === "C1+C1E" ? ["C1", "C1E"] : ["C1E"]; }
+    if (kl === "CE") { if (weg !== "C" && weg !== "C+CE") weg = vb.includes("C") ? "C" : (vb.length ? "C+CE" : "C"); return weg === "C+CE" ? ["C", "CE"] : ["CE"]; }
+    if (kl === "C1E") { if (weg !== "C1" && weg !== "C1+C1E") weg = (vb.includes("C1") || vb.includes("C") || vb.includes("CE")) ? "C1" : (vb.length ? "C1+C1E" : "C1"); return weg === "C1+C1E" ? ["C1", "C1E"] : ["C1E"]; }
     return [kl];
   }
   // pts = Prüfungen dieses Schülers (art, status, klasse, datum, id). Ergebnis {ok, datum, ptId, pflicht, klasse}

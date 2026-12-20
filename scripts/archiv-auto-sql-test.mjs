@@ -258,7 +258,11 @@ ok("CE (von C nach CE): CE genügt → archiviert", (await sz("k5")).d === plus(
 await seed("k6", { klasse: "CE", vorbesitz: ["C"] }); await ptNeu("k6", "CE", "bestanden", plus(-3));
 ok("CE ohne gewählten Weg, Vorbesitz C: CE genügt", (await sz("k6")).d === plus(-3));
 await seed("k7", { klasse: "CE" }); await ptNeu("k7", "CE", "bestanden", plus(-3));
-ok("CE ohne Weg und ohne Vorbesitz (= zusammen mit C): nur CE → aktiv", (await sz("k7")).d === null);
+ok("CE ohne Weg und ohne Vorbesitz (Standard wie KR.lkwWegAusVorbesitz: eine Klasse, von C nach CE): CE genügt → archiviert", (await sz("k7")).d === plus(-3));
+await seed("k7b", { klasse: "CE", vorbesitz: ["B"] }); await ptNeu("k7b", "CE", "bestanden", plus(-3));
+ok("CE ohne Weg, Vorbesitz nur B (zusammen mit C): nur CE → aktiv", (await sz("k7b")).d === null);
+await seed("k7c", { klasse: "C1E" }); await ptNeu("k7c", "C1E", "bestanden", plus(-3));
+ok("C1E ohne Weg und ohne Vorbesitz: eine Klasse, archiviert", (await sz("k7c")).d === plus(-3));
 await seed("k8", { klasse: "C1E", ausbildung: { lkwWeg: "C1+C1E" } }); await ptNeu("k8", "C1E", "bestanden", plus(-3));
 ok("C1E (C1 und C1E zusammen): nur C1E → aktiv", (await sz("k8")).d === null);
 await ptNeu("k8", "C1", "bestanden", plus(-8));
@@ -286,7 +290,8 @@ await seed("g3"); await ptNeu("g3", "B", "nicht_bestanden", plus(-1));
 ok("nicht bestanden → nichts", (await sz("g3")).d === null);
 await seed("g4"); const pg4 = await ptNeu("g4", "B", "bestanden", plus(-1)); const pg5 = await ptNeu("g4", "B", "bestanden", plus(-2));
 await status(pg4, "nicht_bestanden");
-ok("zwei bestandene Prüfungen: eine zurückgesetzt, die andere bleibt → weiter archiviert, Merker folgt", (await sz("g4")).d === plus(-2) && (await sz("g4")).m === pg5, await sz("g4"));
+ok("zwei bestandene Prüfungen: die Merker-Prüfung zurückgesetzt → aktiv (bewusst, Rückgängig gilt immer)", (await sz("g4")).d === null && (await sz("g4")).m === null, await sz("g4"));
+void pg5;
 await seed("g6"); await ptNeu("g6", "B", "geplant", plus(10));
 ok("künftiger Termin eines Archivierten bleibt: Termine werden nie automatisch abgesagt",
   (await sz("g6")).d === null && (await eins(db, `select count(*)::int n from public.kalender_termine where schueler_id = 'g6' and status = 'abgesagt'`)).n === 0);
@@ -294,6 +299,12 @@ await seed("g7"); await db.query(`insert into public.kalender_termine (id, fahrs
 await ptNeu("g7", "B", "bestanden", plus(-1));
 ok("Archiviert, künftige Fahrstunde bleibt unangetastet", (await sz("g7")).d === plus(-1) && (await eins(db, `select status from public.kalender_termine where id = 'g7t'`)).status === 'geplant');
 
+// ---------- 6a. Weiterlerner: Merker-Prüfung zurück → aktiv, auch mit alter bestandener Prüfung ----------
+await seed("w1", { klasse: "B" }); const pw1 = await ptNeu("w1", "B", "bestanden", plus(-40)); await als(db, U.buero, `update public.schueler set inaktiv_seit = null where id = 'w1'`);
+const pw2 = await ptNeu("w1", "BE", "geplant", plus(-3)); await status(pw2, "bestanden");
+ok("Weiterlerner: alte bestandene Prüfung, neue bestanden → archiviert, Merker auf der neuen", (await sz("w1")).m === pw2, await sz("w1"));
+await status(pw2, "geplant");
+ok("Weiterlerner: genau die Merker-Prüfung zurück auf geplant → aktiv (trotz alter bestandener)", (await sz("w1")).d === null && (await sz("w1")).m === null, await sz("w1"));
 // ---------- 6b. Reine Bearbeitung ohne Änderung, Zukunftsdatum ----------
 await seed("h1"); const ph = await ptNeu("h1", "B", "bestanden", plus(-3));
 await als(db, U.buero, `update public.schueler set inaktiv_seit = null where id = 'h1'`);
@@ -307,7 +318,7 @@ ok("bestanden mit Datum in der Zukunft: Archiv-Datum höchstens heute", (await s
 // ---------- 7. Fehler blockiert nie das Ergebnis ----------
 await seed("x1");
 const px = await ptNeu("x1", "B", "geplant");
-await db.exec(`create or replace function public.archiv_auto_pruefen(p_schueler text) returns void language plpgsql as $$ begin raise exception 'Absicht'; end $$`);
+await db.exec(`create or replace function public.archiv_auto_pruefen(p_schueler text, p_ausloeser uuid default null) returns void language plpgsql as $$ begin raise exception 'Absicht'; end $$`);
 r = await status(px, "bestanden");
 ok("Fehler im Auto-Archiv: Ergebnis wird trotzdem gespeichert (nur Hinweis)", !r.fehler && (await eins(db, `select status from public.pruefungstermine where id = $1`, [px])).status === "bestanden", r);
 ok("Fehler im Auto-Archiv: Schüler bleibt aktiv", (await sz("x1")).d === null);
@@ -316,7 +327,7 @@ ok("Fehler im Auto-Archiv: Schüler bleibt aktiv", (await sz("x1")).d === null);
 const KR = require("../kompass-rechnen.js");
 ok("KR.archivStand ist da", typeof KR.archivStand === "function");
 // Die Datenbank hat den Stand vor dem „Fehler im Auto-Archiv“-Fall; k*/c*/g*/e1/f1 sind nach den Fällen oben unverändert
-for (const id of ["e1", "f1", "k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8", "k9", "k10", "c1", "c2", "g1", "g2", "g3", "g4"]) {
+for (const id of ["e1", "f1", "k1", "k2", "k3", "k4", "k5", "k6", "k7", "k7b", "k7c", "k8", "k9", "k10", "c1", "c2", "g1", "g2", "g3"]) {
   const s = await eins(db, `select id, klasse, ausbildung, vorbesitz, b197_testfahrt_am::text b197_testfahrt_am, inaktiv_seit::text d from public.schueler where id = $1`, [id]);
   const pts = (await alle(db, `select id::text id, art, klasse, status, datum::text datum from public.pruefungstermine where schueler_id = $1`, [id]));
   const st = KR.archivStand(s, pts);

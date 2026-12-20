@@ -702,7 +702,7 @@ function zahlBlockHTML(x) {
   const z = zahlungSperre(x), r = istAktiv(x) ? KR.reaktInfo(x) : { gesperrt: false };
   let t = "";
   if (z && istAktiv(x)) t += `<p class="fl-warnung abgelaufen" data-zahlungtext>Zahlung ausstehend seit ${esc(datumDE(z.seit))}${z.grund ? ": " + esc(z.grund) : ""}. Keine neuen Termine, bis „Bezahlt“ eingetragen ist.</p>`;
-  else if (z) t += `<p class="fl-warnung" data-zahlungtext>Alter Vermerk „Zahlung ausstehend“ seit ${esc(datumDE(z.seit))}${z.grund ? ": " + esc(z.grund) : ""}. Der Schüler ist im Archiv, der Vermerk sperrt nichts. Mit „Bezahlt“ wird er gelöscht.</p>`;
+  else if (z) t += `<p class="fl-warnung" data-zahlungtext>Zahlung offen seit ${esc(datumDE(z.seit))}${z.grund ? ": " + esc(z.grund) : ""}. Der Schüler ist im Archiv, der Vermerk sperrt nichts. Mit „Bezahlt“ wird er gelöscht.</p>`;
   if (r.gesperrt) t += `<p class="fl-warnung abgelaufen" data-zahlungtext>Zahlung ausstehend: Reaktivierung überfällig seit ${esc(datumDE(r.faellig))}. Keine neuen Termine, bis sie bezahlt ist.</p>`;
   return `${t}<div class="knopfreihe">${zahlungKnoepfe(x)}</div>`;
 }
@@ -1842,11 +1842,12 @@ function archivTermineHinweisHTML() {
     <ul class="pt-liste">${l.map(({ s, n }) => `<li><span><b>${esc(s.name)}</b>, ${n} künftige${n === 1 ? "r Termin" : " Termine"}, seit ${esc(datumDE(s.inaktiv_seit))} im Archiv</span> <span class="knopfreihe"><button class="knopf klein haupt" data-aterm="${esc(s.id)}" type="button">Termine absagen</button><button class="knopf klein" data-alassen="${esc(s.id)}" type="button">So lassen</button></span></li>`).join("")}</ul></details>`;
 }
 let ARCHIV_ALT = { zeit: 0, liste: null, laedt: false };
+function archivAltTermine(s) { return kuenftigeTermineVon(s.id).length + kuenftigePruefungenVon(s.id).length; }
 function archivAltHTML() {
   const l = (ARCHIV_ALT.liste || []).filter((e) => istAktiv(e.s));
   if (!l.length) return "";
   return `<details class="karte pt-hinweis-karte" data-archivalt><summary class="karte-kopf"><h2>${l.length} Schüler ${l.length === 1 ? "hat" : "haben"} bestanden und ${l.length === 1 ? "ist" : "sind"} noch aktiv</h2><button class="knopf klein haupt" data-aaalle type="button">Alle archivieren</button></summary>
-    <ul class="pt-liste">${l.map((e) => `<li><span><b>${esc(e.s.name)}</b>, ${esc(klasseVon(e.s) || "")}, letzte Prüfung am ${esc(datumDE(e.datum))}</span><button class="knopf klein" data-aaein="${esc(e.s.id)}" type="button">Ins Archiv</button></li>`).join("")}</ul>
+    <ul class="pt-liste">${l.map((e) => `<li><span><b>${esc(e.s.name)}</b>, ${esc(klasseVon(e.s) || "")}, letzte Prüfung am ${esc(datumDE(e.datum))}${archivAltTermine(e.s) ? `, <span class="marke-pill gelb" data-aaterm>hat noch ${archivAltTermine(e.s)} künftige${archivAltTermine(e.s) === 1 ? "n Termin" : " Termine"}</span>` : ""}</span><button class="knopf klein" data-aaein="${esc(e.s.id)}" type="button">Ins Archiv</button></li>`).join("")}</ul>
     <p class="leise klein">Nur wenn alle Pflichtklassen bestanden sind (B + BE und C + CE: beide Prüfungen). Neue Prüfungen archivieren selbst, das hier ist der Altbestand.</p></details>`;
 }
 async function archivAltLaden(frisch) {
@@ -1879,10 +1880,11 @@ async function archivAltSetzen(eintraege, wert) {
   ARCHIV_ALT.zeit = 0;
   return getan;
 }
-async function archivAltArchivieren(eintraege) {
-  if (!eintraege.length) return;
+async function archivAltArchivieren(eintraege, alle) {
+  if (!eintraege.length) { if (alle) toast("Alle haben noch künftige Termine, bitte einzeln archivieren."); return; }
+  const uebersprungen = alle ? (ARCHIV_ALT.liste || []).filter((e) => istAktiv(e.s) && archivAltTermine(e.s)).length : 0;
   const text = eintraege.length === 1 ? `${eintraege[0].s.name} ins Archiv legen?` : `${eintraege.length} Schüler ins Archiv legen?`;
-  if (!(await bestaetige(text, "Sie haben die Prüfung bestanden. Archivierte stehen im Reiter „Archiv“, sind überall ausgeblendet und zählen nicht mehr bei Fristen, Reaktivierung und Auslastung. Termine bleiben, wie sie sind. Du kannst das gleich mit „Rückgängig“ zurücknehmen.", eintraege.length === 1 ? "Ja, ins Archiv" : "Ja, alle archivieren"))) return;
+  if (!(await bestaetige(text, (uebersprungen ? `${uebersprungen} mit künftigen Terminen ${uebersprungen === 1 ? "bleibt" : "bleiben"} aktiv, ${uebersprungen === 1 ? "er lässt" : "sie lassen"} sich einzeln archivieren. ` : "") + "Sie haben die Prüfung bestanden. Archivierte stehen im Reiter „Archiv“, sind überall ausgeblendet und zählen nicht mehr bei Fristen, Reaktivierung und Auslastung. Termine bleiben, wie sie sind. Du kannst das gleich mit „Rückgängig“ zurücknehmen.", eintraege.length === 1 ? "Ja, ins Archiv" : "Ja, alle archivieren"))) return;
   const getan = await archivAltSetzen(eintraege, "archiv");
   zeichne();
   if (!getan.length) return;
@@ -1902,7 +1904,7 @@ function bindeArchivHinweise(ziel) {
     const alt = s.archiv_auto_pt;
     if (await speichereSchueler(id, { archiv_auto_pt: null }, `${s.name}: Termine bleiben, Hinweis weg`)) toastUndo(`${s.name}: Termine bleiben, Hinweis weg`, async () => { await speichereSchueler(id, { archiv_auto_pt: alt }, "Zurückgenommen"); });
   }));
-  ziel.querySelectorAll("[data-aaalle]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); archivAltArchivieren((ARCHIV_ALT.liste || []).slice()); }));
+  ziel.querySelectorAll("[data-aaalle]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); archivAltArchivieren((ARCHIV_ALT.liste || []).filter((e) => istAktiv(e.s) && !archivAltTermine(e.s)), true); })); // mit künftigen Terminen: nur einzeln
   ziel.querySelectorAll("[data-aaein]").forEach((b) => b.addEventListener("click", () => archivAltArchivieren((ARCHIV_ALT.liste || []).filter((e) => e.s.id === b.dataset.aaein))));
 }
 function archivAltBinden(ziel) {
@@ -2194,7 +2196,8 @@ function akteStatus(x) {
   if (!istAktiv(x)) l.push(["", "Im Archiv seit " + datumDE(x.inaktiv_seit)]);
   else { const w = wartetArt(x); l.push(w ? ["gelb", WARTE_TEXT[w]] : ["gruen", "Aktiv"]); }
   if (istAktiv(x) && !x.fahrlehrer_id) l.push(["rot", "Ohne Fahrlehrer"]);
-  if ((istAktiv(x) && bueroGesperrt(x)) || (!istAktiv(x) && zahlungSperre(x))) l.push(["rot", "Zahlung ausstehend"]);
+  if (istAktiv(x) && bueroGesperrt(x)) l.push(["rot", "Zahlung ausstehend"]);
+  else if (!istAktiv(x) && zahlungSperre(x)) l.push(["rot", "Zahlung offen"]);
   return `<ul class="akte-status" aria-label="Status">${l.map(([f, t]) => `<li>${aktePunkt(f, t)}</li>`).join("")}</ul>`;
 }
 function akteKopf(x, reiter) {

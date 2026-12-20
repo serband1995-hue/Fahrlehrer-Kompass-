@@ -1,7 +1,7 @@
 -- R1/T2_01 (20.12.2026) · Schüler kommen nach bestandener (letzter) Praxisprüfung automatisch ins Archiv (schueler.inaktiv_seit).
 -- Betreiber-Entscheidung: Archiv erst, wenn ALLE Pflichtklassen des Schülers bestanden sind.
 --   * B + BE (klasse 'B+BE'): Prüfung B und Prüfung BE (pruefungstermine.klasse muss gesetzt sein, sonst nichts automatisch)
---   * CE mit Weg „C und CE zusammen“ (ausbildung.lkwWeg = 'C+CE' oder ohne Vorbesitz C): C und CE; C1E mit „C1 und C1E“: C1 und C1E
+--   * CE mit Weg „C und CE zusammen“ (ausbildung.lkwWeg = 'C+CE' oder Vorbesitz ohne C; ganz ohne Vorbesitz: eine Klasse, wie KR.lkwWegAusVorbesitz): C und CE; C1E mit „C1 und C1E“: C1 und C1E
 --   * B197: Prüfung bestanden UND b197_testfahrt_am gesetzt (Testfahrt-Frage beim Betreiber offen)
 --   * alle anderen Klassen: eine bestandene Praxisprüfung (egal welche Klasse an der Prüfung steht)
 -- Neue Spalte schueler.archiv_auto_pt (uuid) = Merker „automatisch archiviert wegen dieser Prüfung“. Ändert das Büro das Archiv
@@ -117,7 +117,8 @@ create trigger trg_schueler_archiv_merker_leeren before update on public.schuele
   for each row execute function public.schueler_archiv_merker_leeren();
 
 -- ---------- 3. Kern: Stand der Pflichtklassen prüfen und archivieren / zurückholen ----------
-create or replace function public.archiv_auto_pruefen(p_schueler text)
+drop function if exists public.archiv_auto_pruefen(text);
+create or replace function public.archiv_auto_pruefen(p_schueler text, p_ausloeser uuid default null)
  returns void language plpgsql security definer set search_path to 'public'
 as $function$
 declare
@@ -134,10 +135,10 @@ begin
   weg := coalesce(s.lkwweg, '');
   if kl = 'B+BE' then pfl := array['B', 'BE'];
   elsif kl = 'CE' then
-    if weg not in ('C', 'C+CE') then weg := case when vb ? 'C' then 'C' else 'C+CE' end; end if;
+    if weg not in ('C', 'C+CE') then weg := case when vb ? 'C' then 'C' when jsonb_array_length(vb) > 0 then 'C+CE' else 'C' end; end if;
     pfl := case when weg = 'C+CE' then array['C', 'CE'] else array['CE'] end;
   elsif kl = 'C1E' then
-    if weg not in ('C1', 'C1+C1E') then weg := case when vb ? 'C1' or vb ? 'C' or vb ? 'CE' then 'C1' else 'C1+C1E' end; end if;
+    if weg not in ('C1', 'C1+C1E') then weg := case when vb ? 'C1' or vb ? 'C' or vb ? 'CE' then 'C1' when jsonb_array_length(vb) > 0 then 'C1+C1E' else 'C1' end; end if;
     pfl := case when weg = 'C1+C1E' then array['C1', 'C1E'] else array['C1E'] end;
   else pfl := array[coalesce(kl, '')];
   end if;
@@ -159,6 +160,11 @@ begin
   end if;
   if fertig and kl = 'B197' and s.b197_testfahrt_am is null then fertig := false; end if;
   maxd := least(maxd, (now() at time zone 'Europe/Berlin')::date); -- nie ein Archiv-Datum in der Zukunft
+  -- Wird genau die Prüfung zurückgenommen, auf die der Merker zeigt, ist der Schüler wieder aktiv (auch mit einer älteren bestandenen Prüfung)
+  if fertig and p_ausloeser is not null and s.archiv_auto_pt = p_ausloeser
+     and not exists (select 1 from public.pruefungstermine q where q.id = p_ausloeser and q.status = 'bestanden' and coalesce(q.art, 'praxis') = 'praxis') then
+    fertig := false;
+  end if;
   perform set_config('kompass.archiv_auto', '1', true);
   begin
     if fertig then
@@ -176,7 +182,7 @@ begin
   end;
   perform set_config('kompass.archiv_auto', '', true);
 end $function$;
-revoke all on function public.archiv_auto_pruefen(text) from public, anon, authenticated;
+revoke all on function public.archiv_auto_pruefen(text, uuid) from public, anon, authenticated;
 
 -- ---------- 4. Auslöser auf pruefungstermine (Fehler blockieren nie das Ergebnis) ----------
 create or replace function public.pt_archiv_auto()
@@ -185,7 +191,7 @@ as $function$
 begin
   begin
     if tg_op = 'DELETE' then
-      if old.status = 'bestanden' then perform public.archiv_auto_pruefen(old.schueler_id::text); end if;
+      if old.status = 'bestanden' then perform public.archiv_auto_pruefen(old.schueler_id::text, old.id); end if;
       return null;
     end if;
     if tg_op = 'INSERT' then
@@ -198,8 +204,8 @@ begin
       return null;
     end if;
     if new.status = 'bestanden' or old.status = 'bestanden' then
-      perform public.archiv_auto_pruefen(new.schueler_id::text);
-      if old.schueler_id::text is distinct from new.schueler_id::text then perform public.archiv_auto_pruefen(old.schueler_id::text); end if;
+      perform public.archiv_auto_pruefen(new.schueler_id::text, case when old.status = 'bestanden' then old.id end);
+      if old.schueler_id::text is distinct from new.schueler_id::text then perform public.archiv_auto_pruefen(old.schueler_id::text, old.id); end if;
     end if;
   exception when others then
     raise warning 'Auto-Archiv übersprungen: %', sqlerrm;

@@ -9,6 +9,7 @@ drop trigger if exists trg_schueler_archiv_merker_leeren on public.schueler;
 drop function if exists public.pt_archiv_auto();
 drop function if exists public.schueler_archiv_auto_testfahrt();
 drop function if exists public.schueler_archiv_merker_leeren();
+drop function if exists public.archiv_auto_pruefen(text, uuid);
 drop function if exists public.archiv_auto_pruefen(text);
 create or replace function public.schueler_buero_felder_schutz()
  returns trigger

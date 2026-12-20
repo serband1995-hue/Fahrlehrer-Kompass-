@@ -19386,7 +19386,7 @@ function routeArchive(){
     letters.forEach(letter=>{
       const group=list.filter(s=>(s.name||"?")[0].toUpperCase()===letter);
       gridHTML+=`<div class="alpha-anchor" id="alpha-arch-${letter}" style="font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.1em;padding:14px 0 6px;text-transform:uppercase;">${letter}</div>`;
-      gridHTML+=group.map(s=>`<button class="wait-card" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}"><div class="wait-days" style="background:var(--gruen)"><div class="wd-n">✓</div><div class="wd-l">${isoDE(archivDatumVon(s)).slice(0,5)}</div></div>
+      gridHTML+=group.map(s=>`<button class="wait-card" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}"><div class="wait-days" style="background:var(--gruen)"><div class="wd-n">${s.passed?"✓":"–"}</div><div class="wd-l">${isoDE(archivDatumVon(s)).slice(0,5)}</div></div>
         <div class="wait-body"><div class="wait-name">${esc(s.name)}</div><div class="wait-since">${s.passed?"bestanden am":"im Archiv seit"} ${isoDE(archivDatumVon(s))}, ${esc(formLabel(s.form||'B'))}</div></div><span class="na-arrow">${ICN.arrow}</span></button>`).join("");
     });
   }
