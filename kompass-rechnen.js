@@ -477,6 +477,8 @@
       let b = null; m.forEach((p) => { b = neuer(b, p); });
       best = (!best || String(b.datum) >= String(best.datum)) ? b : best;
     });
+    // Merker: wurde die Prüfung, wegen der automatisch archiviert wurde, zurückgenommen, ist der Schüler wieder aktiv (wie archiv_auto_pruefen)
+    if (ok && s && s.archiv_auto_pt && !gut.some((p) => p.id === s.archiv_auto_pt)) ok = false;
     const kl = pflicht[0] === "B197" ? "B197" : "";
     if (ok && kl === "B197" && !(s && s.b197_testfahrt_am)) ok = false;
     return { ok, datum: ok && best ? String(best.datum).slice(0, 10) : null, ptId: ok && best ? best.id : null, pflicht };
