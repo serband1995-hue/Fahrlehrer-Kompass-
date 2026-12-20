@@ -85,7 +85,7 @@ const bisSlot = async (page) => { await page.click(`.cal-day.frei[data-iso="${is
   const { page, ctx, js } = await buchen({ regeln: { vorlauf_min_std: 2, vorlauf_max_tage: 56, absage_std: 48, fenster: { mo: { von: "07:00", bis: "20:00" }, di: { von: "07:00", bis: "20:00" }, mi: { von: "07:00", bis: "20:00" }, do: { von: "07:00", bis: "20:00" }, fr: { von: "07:00", bis: "20:00" }, sa: { von: "08:00", bis: "14:00" }, so: null } } });
   const z = await page.locator("#regelZeiten").innerText();
   pruefe("A1 Buchungszeiten sichtbar: Mo–Fr 7–20 Uhr, Sa 8–14 Uhr", /Mo–Fr 7–20 Uhr, Sa 8–14 Uhr/.test(z), z);
-  pruefe("A2 Vorlauf sichtbar (frühestens 2 Stunden, höchstens 56 Tage)", /Frühestens 2 Stunden/.test(z) && /Höchstens 56 Tage/.test(z), z);
+  pruefe("A2 Vorlauf sichtbar (mindestens 2 Stunden, höchstens 56 Tage)", /Mindestens 2 Stunden/.test(z) && /Höchstens 56 Tage/.test(z), z);
   await bisSlot(page);
   pruefe("A3 vor dem Absenden: „Absage bis 48 Stunden vorher kostenlos möglich.“", (await page.locator("#regelAbsage").innerText()) === "Absage bis 48 Stunden vorher kostenlos möglich.");
   const ds = page.locator("#datenschutzHinweis a");
@@ -108,7 +108,7 @@ const bisSlot = async (page) => { await page.click(`.cal-day.frei[data-iso="${is
   await ctx.close();
 }
 {
-  const { page, ctx } = await buchen({ regeln: { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24, fenster: null }, bookAntwort: { status: 409, contentType: "application/json", body: JSON.stringify({ error: "Dieser Termin ist zu kurzfristig. Online kannst du frühestens 2 Stunden vor dem Termin buchen." }) } });
+  const { page, ctx } = await buchen({ regeln: { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24, fenster: null }, bookAntwort: { status: 409, contentType: "application/json", body: JSON.stringify({ error: "Dieser Termin ist zu kurzfristig. Online kannst du mindestens 2 Stunden vor dem Termin buchen." }) } });
   pruefe("A12 Standardregeln: keine Zeilen-Einschränkung angezeigt", await page.locator("#regelZeiten").isHidden());
   await bisSlot(page); await page.click("#bookBtn"); await page.waitForTimeout(400);
   pruefe("A13 Meldung des Servers (zu kurzfristig) steht in einfachen Worten am Knopf", /zu kurzfristig/.test(await page.locator("#bookErr").innerText()));
@@ -163,6 +163,9 @@ async function oeffne({ breite = 1366, darf = true, schema = "light" } = {}) {
   pruefe("C5 9999 Std. abgelehnt (Fehler sichtbar, Speichern aus)", await page.locator("[data-ob-fehler]").isVisible() && /0 bis 720/.test(await page.locator("[data-ob-fehler]").innerText()) && await page.locator("[data-ob-speichern]").isDisabled());
   await w("absage_std").fill("1.5");
   pruefe("C6 Kommazahl abgelehnt", await page.locator("[data-ob-speichern]").isDisabled());
+  await w("vorlauf_max_tage").fill("1"); await w("vorlauf_min_std").fill("30");
+  pruefe("C6b Mindest-Vorlauf 30 Std. bei höchstens 1 Tag: Fehler, Speichern aus", /länger als/.test(await page.locator("[data-ob-fehler]").innerText()) && await page.locator("[data-ob-speichern]").isDisabled());
+  await w("vorlauf_max_tage").fill("0"); await w("vorlauf_min_std").fill("2");
   await w("absage_std").fill("48");
   await page.locator("[data-ob-speichern]").click(); await page.waitForSelector(".toast-undo");
   let s = await hole(page);

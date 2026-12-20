@@ -1,6 +1,6 @@
 /* Fahrlehrer-Kompass – Büro: Thema „Online-Buchung“ in den Einstellungen (Runde 1, Team T3).
    Terminregeln je Fahrschule, statt fest im Programm:
-     1. Buchungsvorlauf: frühestens X Stunden vor dem Termin, höchstens Y Tage im Voraus
+     1. Buchungsvorlauf: mindestens X Stunden vor dem Termin buchen, höchstens Y Tage im Voraus
      2. Absagefrist für Schüler (bisher fest 24 Stunden)
      3. erlaubte Buchungszeiten je Wochentag (z. B. Mo–Fr 7–20 Uhr, Sa 8–14 Uhr)
    Ablage: fahrschule_einstellungen, Schlüssel „fahrstunden.buchung“ (KE, kompass-einstellungen.js). Lesen: Server-Funktion
@@ -12,7 +12,7 @@
   const W = window, SCHLUESSEL = "fahrstunden.buchung";
   const STD = { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24 };
   const GR = { vorlauf_min_std: [0, 720], vorlauf_max_tage: [0, 730], absage_std: [0, 720] };
-  const NAME = { vorlauf_min_std: "Frühestens vor dem Termin", vorlauf_max_tage: "Höchstens im Voraus", absage_std: "Absage durch Schüler bis" };
+  const NAME = { vorlauf_min_std: "Mindestens vorher buchen", vorlauf_max_tage: "Höchstens im Voraus", absage_std: "Absage durch Schüler bis" };
   const TAGE = [["mo", "Montag"], ["di", "Dienstag"], ["mi", "Mittwoch"], ["do", "Donnerstag"], ["fr", "Freitag"], ["sa", "Samstag"], ["so", "Sonntag"]];
   const STD_FENSTER = { von: "07:00", bis: "20:00" };
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -88,6 +88,7 @@
       const t = String(f[k].value).trim();
       if (!/^[0-9]{1,3}$/.test(t) || Number(t) < GR[k][0] || Number(t) > GR[k][1]) { fehler.push(`${NAME[k]}: bitte eine ganze Zahl von ${GR[k][0]} bis ${GR[k][1]}`); f[k].setAttribute("aria-invalid", "true"); r[k] = STD[k]; } else { f[k].removeAttribute("aria-invalid"); r[k] = Number(t); }
     }
+    if (r.vorlauf_max_tage > 0 && r.vorlauf_min_std > r.vorlauf_max_tage * 24) { fehler.push(`„${NAME.vorlauf_min_std}“ (${r.vorlauf_min_std} Std.) ist länger als „${NAME.vorlauf_max_tage}“ (${r.vorlauf_max_tage} Tage = ${r.vorlauf_max_tage * 24} Std.). So könnte niemand buchen`); f.vorlauf_min_std.setAttribute("aria-invalid", "true"); }
     if (f.fenster_an.checked) {
       const fe = {}; let offen = 0;
       for (const [t, name] of TAGE) {

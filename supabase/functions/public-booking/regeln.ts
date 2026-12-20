@@ -8,7 +8,7 @@ export const SCHLUESSEL = "fahrstunden.buchung";
 export const TAGE = ["so", "mo", "di", "mi", "do", "fr", "sa"] as const; // getUTCDay(): 0 = Sonntag
 export type Fenster = Record<string, { von: string; bis: string } | null>;
 export type Regeln = {
-  vorlauf_min_std: number; // frühestens so viele Stunden vor dem Termin buchbar (0 = bis zum Beginn, wie bisher)
+  vorlauf_min_std: number; // mindestens so viele Stunden vor dem Termin muss gebucht werden (0 = bis zum Beginn, wie bisher)
   vorlauf_max_tage: number; // höchstens so viele Tage im Voraus (0 = keine eigene Grenze)
   absage_std: number; // Schüler dürfen bis so viele Stunden vor dem Termin selbst absagen (Standard 24)
   fenster: Fenster | null; // erlaubte Buchungszeiten je Wochentag; null = keine Einschränkung
@@ -74,7 +74,7 @@ export function filtereSlots<T extends { von: string; bis: string }>(r: Regeln, 
 
 // Satz für die Schüler (einfache Worte)
 export function grundText(g: Grund, r: Regeln): string {
-  if (g === "zu_kurzfristig") return `Dieser Termin ist zu kurzfristig. Online kannst du frühestens ${stundenText(r.vorlauf_min_std)} vor dem Termin buchen. Bitte wähle einen späteren Termin oder ruf kurz in der Fahrschule an.`;
+  if (g === "zu_kurzfristig") return `Dieser Termin ist zu kurzfristig. Online kannst du mindestens ${stundenText(r.vorlauf_min_std)} vor dem Termin buchen. Bitte wähle einen späteren Termin oder ruf kurz in der Fahrschule an.`;
   if (g === "zu_weit") return `Dieser Termin liegt zu weit in der Zukunft. Online kannst du höchstens ${r.vorlauf_max_tage} ${r.vorlauf_max_tage === 1 ? "Tag" : "Tage"} im Voraus buchen. Bitte wähle einen früheren Termin.`;
   return "Zu dieser Uhrzeit kann man online nicht buchen. Bitte wähle eine der angezeigten Zeiten oder ruf kurz in der Fahrschule an.";
 }

@@ -96,8 +96,9 @@ function builder(tab) {
   return b;
 }
 neuStart();
-globalThis.__supa = { createClient: () => ({ from: builder, rpc: async () => ({ data: null, error: null }), auth: { getUser: async () => ({ data: null, error: null }) } }) };
-globalThis.fetch = async (url, opt) => { if (String(url).includes("resend")) return { ok: true, status: 200, text: async () => "" }; throw new Error("kein Netz im Test: " + url); };
+globalThis.__supa = { createClient: () => ({ from: builder, rpc: async (_n, a = {}) => ({ data: a.secret_name === "resend_api_key" ? "re_test" : null, error: null }), auth: { getUser: async () => ({ data: null, error: null }) } }) };
+let mailText = "";
+globalThis.fetch = async (url, opt) => { if (String(url).includes("resend")) { mailText = String(opt && opt.body); return { ok: true, status: 200, text: async () => "" }; } throw new Error("kein Netz im Test: " + url); };
 let handler;
 globalThis.Deno = { env: { get: (k) => (k === "SUPABASE_SERVICE_ROLE_KEY" ? "service-test-schluessel" : "x") }, serve: (fn) => { handler = fn; } };
 console.warn = () => {}; console.error = () => {};
@@ -119,7 +120,7 @@ fehlerTab = null;
 // Vorlauf
 neuStart([REGEL(FS, { vorlauf_min_std: 720 })]);
 ok("Vorlauf: 30 Tage verlangt, Termin in 3–4 Wochen → keine Zeiten, Tag nicht buchbar", [[], false], [await slots(), await tage()]);
-{ const r = await buche("08:00", "09:30"); ok("Buchen zu kurzfristig → 409, einfache Worte, nichts gespeichert", [409, true, 0], [r.status, /zu kurzfristig[\s\S]*frühestens 720 Stunden/.test(r.data.error), T.public_bookings.length]); }
+{ const r = await buche("08:00", "09:30"); ok("Buchen zu kurzfristig → 409, einfache Worte, nichts gespeichert", [409, true, 0], [r.status, /zu kurzfristig[\s\S]*mindestens 720 Stunden/.test(r.data.error), T.public_bookings.length]); }
 neuStart([REGEL(FS, { vorlauf_min_std: 2 })]);
 ok("Vorlauf 2 Std.: Termin in Wochen → alles frei", ALLE, await slots());
 neuStart([REGEL(FS, { vorlauf_max_tage: 7 })]);
@@ -137,6 +138,13 @@ ok("Zeitfenster Mo 09–13: nur Zeiten, die ganz hineinpassen", ["09:30", "11:00
 ok("Buchen 09:30 (im Fenster) → gespeichert", [200, 1], [(await buche("09:30", "11:00")).status, T.public_bookings.length]);
 neuStart([REGEL(FS, { fenster: { ...MO.fenster, mo: null } })]);
 ok("Montag gesperrt → keine Zeiten, Tag nicht buchbar", [[], false], [await slots(), await tage()]);
+
+// Bestätigungsmail nennt die Frist (0 = bis zum Beginn, nie „0 Stunden“)
+for (const [std, soll] of [[48, /bis <b>48 Stunden vorher<\/b>/], [0, /zum Beginn des Termins/]]) {
+  neuStart([REGEL(FS, { absage_std: std })]); mailText = "";
+  await rufe("action=book&lehrer=patrick", { typ: "schalt", subtyp: "uebung", date: TAG, von: "08:00", bis: "09:30", name: "Max Test", email: "max@example.com" });
+  ok(`Mail bei Absagefrist ${std}: Wortlaut passt, kein „0 Stunden“`, [true, false], [soll.test(mailText), /0 Stunden/.test(mailText)]);
+}
 
 // Je Fahrschule
 neuStart([REGEL(FS2, { vorlauf_max_tage: 7 })]);

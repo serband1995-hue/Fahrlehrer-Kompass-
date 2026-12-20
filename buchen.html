@@ -140,7 +140,7 @@ function zeigeRegeln(){
   if(sh) sh.textContent = a > 0 ? "Diesen Link aufheben, um bis " + stundenText(a) + " vorher zu stornieren:" : "Diesen Link aufheben, um den Termin bis zum Beginn zu stornieren:";
   const teile = [];
   const ft = fensterText(r.fenster); if(ft) teile.push("Online buchbar: " + ft + ".");
-  if(r.vorlauf_min_std > 0) teile.push("Frühestens " + stundenText(r.vorlauf_min_std) + " vor dem Termin.");
+  if(r.vorlauf_min_std > 0) teile.push("Mindestens " + stundenText(r.vorlauf_min_std) + " vor dem Termin buchen.");
   if(r.vorlauf_max_tage > 0) teile.push("Höchstens " + r.vorlauf_max_tage + (r.vorlauf_max_tage === 1 ? " Tag" : " Tage") + " im Voraus.");
   if(z){ z.textContent = teile.join(" "); z.style.display = teile.length ? "" : "none"; }
 }

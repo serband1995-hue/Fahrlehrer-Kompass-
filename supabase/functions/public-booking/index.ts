@@ -548,16 +548,17 @@ Deno.serve(async (req: Request) => {
         }
         return json({ error: "Konnte Termin nicht speichern." }, 500);
       }
+      // Bekannt und gewollt: Die Mail nennt die Frist vom Buchungstag; der Storno-Link prüft immer die aktuell eingestellte Frist.
       if (email) {
         const link = esc(stornoLinkFor(inserted.storno_token));
         await sendEmail(email, "Termin bestätigt: " + fmtDatum(date), emailShell("Termin bestätigt ✓", `
           <p>Hey ${esc(String(name).trim().split(" ")[0])},</p>
           <p>deine Fahrstunde ist gebucht:</p>
           <p style="font-size:17px;font-weight:700;">${esc(fmtDatum(date))} · ${esc(von)}–${esc(bis)} Uhr</p>
-          <p>Falls du absagen musst: bis <b>${esc(stundenText(regeln.absage_std))} vorher</b> hier möglich —<br>
+          <p>Falls du absagen musst: ${regeln.absage_std > 0 ? `bis <b>${esc(stundenText(regeln.absage_std))} vorher</b>` : "bis <b>zum Beginn des Termins</b>"} hier möglich —<br>
           <a href="${link}" style="color:#3a7350;">${link}</a></p>
           <p style="font-size:13px;color:#6a6a5f;background:#eee9db;padding:10px 12px;border-radius:8px;margin-top:10px;">
-          Wichtig: Bei einer Absage <b>weniger als ${esc(stundenText(regeln.absage_std))}</b> vor dem Termin ist eine Online-Stornierung nicht mehr möglich. Bitte melde dich dann direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.</p>
+          Wichtig: ${regeln.absage_std > 0 ? `Bei einer Absage <b>weniger als ${esc(stundenText(regeln.absage_std))}</b> vor dem Termin` : "Nach dem Beginn des Termins"} ist eine Online-Stornierung nicht mehr möglich. Bitte melde dich dann direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.</p>
         `));
       }
       await sendPushToFahrlehrer(fahrlehrerId, "🔔 Neue Online-Buchung", `${String(name).trim()} · ${fmtDatum(date)} ${von} Uhr`);
