@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.20.5", datum: "2026-12-20", kurz: "Büro: Schüler aus einer Tabelle holen, Listen als CSV speichern.",
+    punkte: ["In der Schülerliste gibt es den Knopf „CSV importieren“: eine Excel-Tabelle (als CSV gespeichert) wählen, die Spalten prüfen, die Vorschau ansehen und nur die guten Zeilen anlegen. Doppelte Schüler werden erkannt und übersprungen.",
+             "Nach dem Import gibt es „Import rückgängig“. Es nimmt die neuen Schüler wieder weg, solange noch keine Termine oder Zahlungen daran hängen.",
+             "An vielen Tabellen im Büro (Schülerliste, Zahlungen, Prüfungen, Statistik) steht der Knopf „Als CSV“. Die Datei öffnet sich in Excel mit richtigen Umlauten, Zahlen und Daten."] },
   { version: "2026.12.19.2", datum: "2026-12-19", kurz: "Büro: Schülerliste kompakter, Statistik-Zahlen bündig.",
     punkte: ["Die Schülerliste im Büro braucht weniger Platz: weniger Rand, Knöpfe näher beieinander, mehr Schüler auf einen Blick.",
              "In den Tabellen der Statistik stehen die Zahlen jetzt genau unter ihrer Überschrift (bestanden, nicht bestanden, Quote).",

@@ -50,7 +50,7 @@ function renderFehler() {
       <div class="kachel"><div class="wert">${gesamt}</div><div class="name">Gründe genannt</div></div></div>`;
   const zeilen = liste.map(([id, n]) => ({ name: FAULT_LABEL[id] || id, wert: n, text: n + "×", tip: `${FAULT_LABEL[id] || id}: ${n}× genannt (${Math.round(n / (mitAngabe || 1) * 100)} % der Prüfungen mit Gründen)` }));
   const inhalt = zeilen.length
-    ? `<div class="aw-grund">${balkenListe(zeilen)}</div>` + tabelleAus(["Grund", "Anzahl"], liste.map(([id, n]) => [FAULT_LABEL[id] || id, n])) + `<div id="tip" class="tip" hidden></div>`
+    ? `<div class="aw-grund">${balkenListe(zeilen)}</div>` + tabelleAus(["Grund", "Anzahl"], liste.map(([id, n]) => [FAULT_LABEL[id] || id, n]), "Statistik Gruende") + `<div id="tip" class="tip" hidden></div>`
     : `<p class="leer">${durch.length ? "Bei diesen Prüfungen wurde kein Grund eingetragen." : "Noch keine Durchfälle erfasst."}</p>`;
   return awReiter("fehler") + filter + kacheln + `<div class="karte"><h2>Häufigste Durchfallgründe</h2>
     <p class="leise klein">${lehrerId ? esc(lehrerName(lehrerId)) : "Alle Fahrlehrer der Fahrschule"}, ${zeit === "alle" ? "alle geladenen Prüfungen" : "letzte 12 Monate"}. Ein Grund zählt einmal je Prüfung, in der er genannt wurde. Gezählt werden Praxisprüfungen, die die Fahrlehrer in der Kompass-App eingetragen haben.</p>${inhalt}</div>`;

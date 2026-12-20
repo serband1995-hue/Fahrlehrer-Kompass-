@@ -891,7 +891,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
         // wie der Schutz-Trigger der Preisliste (K9): Verfasser und Zeit vom Server
         if (this.name === "fahrschule_preise") { const si = meineSitzung(); const p = si && personen().find((x) => x.id === si.person); daten.forEach((r) => { r.angelegt_von = (F.session && F.session.user && F.session.user.id) || null; r.angelegt_am = new Date().toISOString(); r.bearbeiter = p ? p.name : null; }); }
         // W26: Kundennummer vergibt nur der Server (fortlaufend je Fahrschule, nie vom Client)
-        if (this.name === "schueler") daten.forEach((r) => { r.kundennummer = t.filter((x) => x.fahrschule_id === r.fahrschule_id).reduce((a, x) => Math.max(a, Number(x.kundennummer) || 0), 0) + 1; });
+        if (this.name === "schueler") daten.forEach((r) => { r.kundennummer = t.concat(daten.filter((y) => y !== r && y.kundennummer)).filter((x) => x.fahrschule_id === r.fahrschule_id).reduce((a, x) => Math.max(a, Number(x.kundennummer) || 0), 0) + 1; }); // fortlaufend auch innerhalb eines Mehrfach-Inserts (R1 T4: CSV-Import)
         // wie der Auslöser zahlungsbelege_anlegen (W19 Teil 2): Nummer, Name, Kopf und Storno vom Server, Bargeld nur mit Schalter
         if (this.name === "zahlungsbelege") { const f = belegStempel(daten); if (f) return { data: null, error: { message: f } }; }
         // wie der Auslöser schueler_punkte_anlegen (W19 Teil 3): Schalter, Vorzeichen, Kontostand; die Zeilen werden dort schon gebucht

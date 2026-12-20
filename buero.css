@@ -1543,9 +1543,34 @@ body.kiosk .zur-app{display:none !important;}
   .schueler-karte .karte-kopf .knopfreihe{display:grid;grid-template-columns:1fr 1fr;width:100%;}
   .schueler-karte .karte-kopf .knopfreihe .suche{width:100%;max-width:none;}
   .schueler-karte .karte-kopf .knopfreihe #sSuche{grid-column:1 / -1;max-width:none;}
-  .sl-oben>.knopf{width:100%;}
+  .sl-knoepfe{width:100%;} .sl-knoepfe .knopf{flex:1 1 auto;}
   .schuelertab td{padding:6px 8px;}
   .schuelertab .kundennr{display:block;} .schuelertab .kundennr::after{content:none;}
   .schuelertab td.aktionen{min-width:228px;}
   .schuelertab .aktionen-box{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:228px;min-width:0;}
 }
+
+/* R1 T4: CSV-Import und „Als CSV“ (Büro). Schlicht: Haarlinien, keine Schatten, keine Farbverläufe */
+.sl-knoepfe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.csv-leiste{display:flex;justify-content:flex-end;margin:0 0 6px;}
+.csv-leiste .knopf{min-height:34px;}
+.imp-dialog{width:min(1100px,96vw);}
+.imp-dialog .dialog-inhalt h3{margin:14px 0 6px;font-size:16px;}
+.imp-zuordnung{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;}
+.imp-zuordnung select{width:100%;min-width:0;}
+.imp-spalte{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.imp-spaltenname{font-weight:600;overflow-wrap:anywhere;}
+.imp-spalte .leise{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:1.3em;}
+.imp-dub{border:1px solid var(--line-soft);border-radius:10px;padding:8px 12px;margin:12px 0 0;}
+.imp-dub legend{padding:0 6px;font-size:14px;}
+.imp-dub .wahl{display:flex;align-items:center;gap:8px;margin:4px 0;}
+.imp-kasten{max-height:42vh;overflow:auto;border:1px solid var(--line-soft);border-radius:10px;}
+.imp-tab th{position:sticky;top:0;background:var(--surface);}
+.imp-tab{min-width:760px;}
+.imp-tab td{vertical-align:top;white-space:nowrap;}
+.imp-tab td:last-child{white-space:normal;min-width:200px;}
+.imp-fehler{color:var(--rot,#b3261e);font-weight:600;}
+.imp-warn{color:var(--txt);}
+.imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.imp-liste{margin:6px 0 10px 18px;}
+@media print{.csv-leiste{display:none;}}
