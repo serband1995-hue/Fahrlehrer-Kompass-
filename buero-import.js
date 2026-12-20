@@ -400,17 +400,23 @@
       catch (err) { toast("Rückgängig ging nicht: " + (err.message || err), true); bl.disabled = false; }
     });
 
+    const sperre = (an) => {
+      if (an) dlg.dataset.festhalten = "1"; else delete dlg.dataset.festhalten;
+      dlg.querySelectorAll("[data-schliessen]").forEach((b) => { b.disabled = an; });
+    };
     const importieren = async () => {
       const a = anzahlen();
       if (!a.gueltig.length) return;
       knopf.disabled = true;
+      sperre(true); // während „Wird angelegt …“ nicht schließbar (✕, Abbrechen, Esc, Zurück-Taste), sonst ginge die Ergebnisseite verloren
       const jetzt = new Date();
       ST.laufId = kurzeId();
       const marke = MARKE + "#" + ST.laufId + " " + datumDE(KR.todayISO()) + " " + String(jetzt.getHours()).padStart(2, "0") + ":" + String(jetzt.getMinutes()).padStart(2, "0");
       s2.querySelector("[data-imp-summe]").textContent = "Wird angelegt …";
       let erg;
       try { erg = await anlegen(a.gueltig, marke, (n, m) => { s2.querySelector("[data-imp-summe]").textContent = `Wird angelegt … ${n} von ${m}`; }); }
-      catch (e) { toast("Import abgebrochen: " + (e.message || e), true); knopf.disabled = false; vorschau(); return; }
+      catch (e) { sperre(false); toast("Import abgebrochen: " + (e.message || e), true); knopf.disabled = false; vorschau(); return; }
+      sperre(false);
       zeichne();
       delete dlg.dataset.geaendert; // nichts mehr, was verloren ginge
       s3.innerHTML = `<h3>Fertig</h3><p data-imp-ergebnis><b>${erg.ok.length}</b> ${erg.ok.length === 1 ? "Schüler" : "Schüler"} angelegt${a.dub.length && ST.dubletten === "weg" ? `, <b>${a.dub.length}</b> Dubletten übersprungen` : ""}${a.fehler.length ? `, <b>${a.fehler.length}</b> Zeilen mit Fehler nicht importiert` : ""}${erg.fehl.length ? `, <b>${erg.fehl.length}</b> von der Datenbank abgelehnt` : ""}.</p>

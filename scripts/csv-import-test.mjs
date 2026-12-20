@@ -355,6 +355,29 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     const fr = await page.$("dialog[open]"); if (fr) { await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300); }
     return f;
   });
+  await pruefe("I9", "Während „Wird angelegt …“: ✕, Abbrechen, Esc und Zurück-Taste sind gesperrt, Ergebnisseite kommt, danach wieder schließbar", async () => {
+    const f = [];
+    const viele = csv([["Name", "Telefon"]].concat(Array.from({ length: 300 }, (_, i) => ["Sperr Muster" + i, "0153 " + String(3000000 + i)])));
+    await dateiWaehlen(page, datei("sperre.csv", viele, "utf8")); await warte(page, 600);
+    await page.evaluate(() => { window.__FAKE.verzoegerung = 250; });
+    await page.click("dialog[open] footer button[value=ok]");
+    await warte(page, 300);
+    if (!/Wird angelegt/.test(await summe(page))) f.push("nicht im Zustand „Wird angelegt“: " + await summe(page));
+    const dis = await page.$$eval("dialog[open] [data-schliessen]", (b) => b.map((x) => x.disabled));
+    if (!dis.length || dis.some((x) => !x)) f.push("✕/Abbrechen nicht gesperrt: " + dis.join());
+    await page.keyboard.press("Escape"); await warte(page, 200);
+    await page.goBack().catch(() => {}); await warte(page, 400);
+    if (!(await page.$("dialog[open]"))) f.push("Fenster ließ sich schließen");
+    await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 30000 }).catch(() => f.push("keine Ergebnisseite"));
+    await page.evaluate(() => { window.__FAKE.verzoegerung = 0; });
+    const n = await page.evaluate(() => window.__FAKE.tabellen.schueler.filter((x) => /^Sperr Muster/.test(x.name)).length);
+    if (n !== 300) f.push(n + " von 300 angelegt");
+    const dis2 = await page.$$eval("dialog[open] [data-schliessen]", (b) => b.map((x) => x.disabled && x.offsetParent !== null));
+    if (dis2.some(Boolean)) f.push("nach dem Import noch gesperrt");
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
+    if (await page.$("dialog[open]")) f.push("Fenster nach „Fertig“ noch offen");
+    return f;
+  });
   await pruefe("I8", "2000 Zeilen: alle Schüler-IDs verschieden, alle angelegt; Rückgängig fragt in 100er-Blöcken und archiviert alle", async () => {
     const f = [];
     const viele = csv([["Name", "Telefon"]].concat(Array.from({ length: 2000 }, (_, i) => ["Viel Muster" + i, "0152 " + String(2000000 + i)])));
