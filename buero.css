@@ -1308,6 +1308,7 @@ tr:is(.pt-st-gruen,.pt-st-rot,.pt-st-gelb) > td:first-child::before{content:"";d
 details.pt-hinweis-karte>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;}
 details.pt-hinweis-karte>summary::-webkit-details-marker{display:none;}
 details.pt-hinweis-karte[open]>summary .knopf{display:none;}
+details.pt-hinweis-karte[data-archivalt][open]>summary .knopf{display:inline-flex;} /* R1/T2: „Alle archivieren“ bleibt auch bei geöffneter Liste sichtbar */
 .pt-tabelle .aktionen-box{min-width:0;max-width:none;}
 .pt-tabelle .haken-reihe{gap:4px;}
 .pt-tabelle .pt-status{white-space:normal;} .pt-tabelle .pt-status .marke-pill{font-size:13px;padding:2px 8px;}

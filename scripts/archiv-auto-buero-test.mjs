@@ -114,6 +114,14 @@ try {
   await page.goto(page.url().split("#")[0] + "#pruefungen?ansicht=kommend"); await fertig(page);
   const karte = await page.locator("[data-archivtermine]").count() ? await page.locator("[data-archivtermine]").innerText() : "";
   pruefe("3d Hinweiskarte „1 Archivierter hat noch künftige Termine“ mit Namen", /1 Archivierter hat noch künftige Termine/.test(karte) && /Archiv Drei/.test(karte), karte.slice(0, 200));
+  if (FOTOS) { await page.evaluate(() => { document.querySelectorAll("details.pt-hinweis-karte").forEach((d) => { d.open = true; }); });
+    await page.waitForSelector("[data-archivalt]", { timeout: 4000 }).catch(() => null); await fertig(page);
+    for (const [name, b, h, dunkel] of [["pc-hell", 1366, 900, false], ["pc-dunkel", 1366, 900, true], ["handy-hell", 412, 900, false]]) {
+      await page.setViewportSize({ width: b, height: h }); await page.emulateMedia({ colorScheme: dunkel ? "dark" : "light" }); await page.waitForTimeout(300);
+      await page.evaluate(() => { document.querySelectorAll("details.pt-hinweis-karte").forEach((d) => { d.open = true; }); });
+      await page.screenshot({ path: join(FOTOS, "archiv-" + name + ".png"), fullPage: false });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 }); await page.emulateMedia({ colorScheme: "light" }); }
   await page.locator('[data-aterm="ax3"]').click(); await page.waitForSelector("dialog[open]"); await dlg(page).locator("footer button[value=ok]").click(); await fertig(page);
   pruefe("3e Karte: „Termine absagen“ sagt den Termin ab (mit Rückgängig-Hinweis)", (await db(page, () => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === "t-ax3").geloescht)) === true && (await page.locator(".toast-undo").count()) === 1);
   await page.evaluate(() => undoAblaufen()); await fertig(page);
@@ -124,6 +132,7 @@ try {
   const alt = await page.locator("[data-archivalt]").count() ? await page.locator("[data-archivalt]").textContent() : "";
   pruefe("4a Liste „bestanden und noch aktiv“ zeigt Archiv Vier, nicht die schon Archivierten", /Archiv Vier/.test(alt) && !/Archiv Eins|Archiv Fünf/.test(alt), alt.slice(0, 200));
   pruefe("4b nichts wurde automatisch geändert (Altbestand bleibt aktiv bis zum Knopf)", (await sz("ax4")).d === null);
+  if (!(await page.waitForSelector("[data-aaalle]", { timeout: 8000 }).catch(() => null))) console.log("DEBUG Karte weg: box=" + JSON.stringify(await page.evaluate(() => [document.getElementById("archivAltBox") && document.getElementById("archivAltBox").innerHTML.slice(0, 200), ARCHIV_ALT.laedt, ARCHIV_ALT.liste && ARCHIV_ALT.liste.length, location.hash])));
   await page.locator("[data-aaalle]").click(); await page.waitForSelector("dialog[open]"); await dlg(page).locator("footer button[value=ok]").click(); await fertig(page);
   z = await sz("ax4");
   pruefe("4c „Alle archivieren“ mit Bestätigung: Archiv Vier liegt im Archiv", z.d === VORGESTERN, JSON.stringify(z));
