@@ -5177,6 +5177,9 @@ function showAgbGate(prof) {
   });
 }
 // Nutzungsbedingungen jederzeit ansehen (ohne Zustimmungssperre) - z.B. über Einstellungen
+/* Rechtstexte (Entwürfe): vorläufig nur für den Super-Admin. true = für alle sichtbar. */
+/* ACHTUNG: Es gibt einen zweiten Schalter RECHTSTEXTE_FUER_ALLE in buero-einstellungen.js; bei der Freigabe beide umstellen. */
+const RECHTSTEXTE_FUER_ALLE = false;
 function openAgbSheet() {
   openSheet(`<div class="sheet-h">Nutzungsbedingungen</div>
     <div style="max-height:60vh;overflow-y:auto;font-size:13px;line-height:1.6;color:var(--txt);margin:8px 0 14px;">${AGB_HTML}</div>
@@ -13404,6 +13407,7 @@ function routeSettings(){
           <h4>Nutzungsbedingungen</h4>
           <p style="font-size:13px;color:var(--muted);">Zuletzt bestätigt: ${(_authProfile&&_authProfile.agb_akzeptiert_am)?isoDE((_authProfile.agb_akzeptiert_am||"").slice(0,10))+", Version "+esc(_authProfile.agb_akzeptiert_version||"–"):"noch nicht"}</p>
           <div class="btn-row"><button class="btn btn-ghost" onclick="openAgbSheet()">Ansehen</button><button class="btn btn-ghost" onclick="printAgb()">Als PDF</button></div>
+          ${(RECHTSTEXTE_FUER_ALLE||isSuperAdmin())?`<p id="rechtsLinks" style="font-size:12.5px;color:var(--muted);margin:10px 0 0;"><a href="datenschutz.html" style="color:inherit;">Datenschutz</a> · <a href="impressum.html" style="color:inherit;">Impressum</a> · <a href="avv.html" style="color:inherit;">Auftragsverarbeitung</a> · <a href="unterauftragnehmer.html" style="color:inherit;">Unterauftragnehmer</a></p>`:""}
         </div>
       </div></div>
     </div>

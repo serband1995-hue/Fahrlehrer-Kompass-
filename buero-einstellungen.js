@@ -29,6 +29,8 @@
 
   const meineRolle = () => ROLLEN_KURZ[S.profil && S.profil.rolle] || "";
   const darfSeite = () => !!meineRolle();
+  /* ACHTUNG: Es gibt einen zweiten Schalter RECHTSTEXTE_FUER_ALLE in index.html; bei der Freigabe beide umstellen. */
+  const RECHTSTEXTE_FUER_ALLE = false;
   const istSuper = () => !!(S.profil && S.profil.rolle === "super_admin");
   const schmal = () => W.matchMedia && W.matchMedia("(max-width:900px)").matches;
   const hashThema = () => { const m = location.hash.match(/[?&]thema=([a-z0-9_-]*)/i); return m ? m[1] : ""; };
@@ -259,6 +261,13 @@
           ${linkZeile("#team", "Fahrlehrer & Büro", "Zugänge anlegen, ändern oder sperren.")}
           ${linkZeile("#team", "Büro-Personen und PIN", `Namen und PIN je Person (${aktiv} aktiv). Steht auf der Seite „Fahrlehrer & Büro“ weiter unten.`)}`;
       } },
+    // Rechtstexte (Entwürfe): vorläufig nur für den Super-Admin. Auf true setzen, wenn der Betreiber sie für alle freigibt.
+    Object.assign({ id: "rechtliches", titel: "Rechtliches", reihenfolge: 95,
+      render(el) {
+        el.innerHTML = `${abschnitt("Rechtliches")}
+          ${leer("Entwürfe, vor Veröffentlichung von einem Anwalt prüfen lassen.")}
+          ${linkZeile("datenschutz.html", "Datenschutzerklärung")}${linkZeile("impressum.html", "Impressum")}${linkZeile("avv.html", "Auftragsverarbeitung (AVV)")}${linkZeile("unterauftragnehmer.html", "Unterauftragnehmer")}`;
+      } }, RECHTSTEXTE_FUER_ALLE ? {} : { rollen: ["superadmin"] }),
     { id: "sicherheit", titel: "Sicherheit (PIN)", reihenfolge: 80,
       render(el) {
         const zeile0 = document.getElementById("werZeile"), da = !!(zeile0 && !zeile0.hidden && S.sitzung);
