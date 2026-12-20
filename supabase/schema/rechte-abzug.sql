@@ -8,6 +8,10 @@
 --   my_fahrschule_id() = fahrschule_id des Angemeldeten. Rolle 'entfernt' (gelöschter Zugang) erfüllt keine davon.
 -- W18 (Migration 20261130_w18_01, aus der Datei nachgetragen, nicht live gezogen): 14 Büro-/Leitungsregeln prüfen die Rolle jetzt auch im
 --   WITH CHECK (= USING). Vorher konnte jeder Fahrlehrer Zeilen mit der fahrlehrer_id eines Kollegen anlegen (Einfügen prüft nur WITH CHECK).
+-- R1/T2 (Migration 20261220_r1_t2_01, aus der Datei nachgetragen, nicht live gezogen): keine Zugriffsregeln (RLS) geändert. Neu: Spalte schueler.archiv_auto_pt (uuid, Merker),
+--   Auslöser trg_pt_archiv_auto / trg_pt_archiv_auto_del auf pruefungstermine (security definer, rufen archiv_auto_pruefen), trg_schueler_archiv_auto_testfahrt (B197) und
+--   trg_schueler_archiv_merker_leeren (before update auf schueler). schueler_buero_felder_schutz lässt inaktiv_seit/archiv_auto_pt durch, wenn kompass.archiv_auto = '1'
+--   (nur innerhalb von archiv_auto_pruefen gesetzt, am Ende zurückgenommen); archiv_auto_pt darf ein Fahrlehrer nie selbst ändern. Funktionen ohne EXECUTE für anon/authenticated.
 -- W20 (Migrationen 20261201_w20_01/_02, aus der Datei nachgetragen, nicht live gezogen):
 --   * Tabellenrechte: anon hat auf KEINER Tabelle/Sicht in public mehr Rechte, ausser SELECT auf quiz_raeume/quiz_spieler (Quiz ohne
 --     Konto, Realtime). anon und authenticated haben nirgends TRUNCATE/TRIGGER/REFERENCES. authenticated behaelt SELECT/INSERT/UPDATE/
