@@ -557,8 +557,8 @@ function kennzahlenHeute() {
     euro: '<path d="M17 7.5A6 6 0 1 0 17 16.5"/><path d="M5 10.5h8M5 13.5h8"/>',
   };
   const kacheln = bdKachelReihe(
-    bdKachel({ id: "schueler", href: "#schueler", symbol: sy.schueler, name: "Aktive Schüler", wert: zahlDE(aktiv), wandel: bdWandel(aktiv, aktivVor), spark: bdMini(reihe(8, (i) => kzSchuelerAm(KR.addDaysISO(heute, -7 * i))), { titel: "Aktive Schüler, letzte 8 Wochen" }) }) +
-    bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute (UE)", wert: zahlDE(fahrHeute, fahrHeute % 1 ? 1 : 0), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => ue1(jeTag[KR.addDaysISO(heute, -i)] || 0)), { titel: "Fahrstunden (UE) je Tag, letzte 14 Tage" }) }) +
+    bdKachel({ id: "schueler", href: "#schueler", symbol: sy.schueler, name: "Aktive Schüler", hinweis: "Der Vergleich mit der Vorwoche ist eine Näherung: er rechnet aus Anlegedatum und Archiv-Datum zurück.", wert: zahlDE(aktiv), wandel: bdWandel(aktiv, aktivVor), spark: bdMini(reihe(8, (i) => kzSchuelerAm(KR.addDaysISO(heute, -7 * i))), { titel: "Aktive Schüler, letzte 8 Wochen" }) }) +
+    bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute (UE)", hinweis: "Gefahrene und geplante Fahrstunden, in Unterrichtseinheiten (UE).", wert: zahlDE(fahrHeute, fahrHeute % 1 ? 1 : 0), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => ue1(jeTag[KR.addDaysISO(heute, -i)] || 0)), { titel: "Fahrstunden (UE) je Tag, letzte 14 Tage" }) }) +
     bdKachel({ id: "pruefungen", href: "#pruefungen?ansicht=kommend", symbol: sy.pruefung, name: "Prüfungen bis Sonntag", wert: zahlDE(prDiese), wandel: bdWandel(prDiese, prVor), spark: bdMini(reihe(8, (i) => prWoche[wocheN(i)] || 0), { titel: "Prüfungen je Woche, letzte 8 Wochen" }) }) +
     bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Zahlung offen / Reaktivierung", wert: zahlDE(offen), wandel: `<span class="wandel gleich"><span class="wandel-text">neu seit 7 Tagen: ${neuGesperrt}</span></span>`, hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. „Neu“ zählt, was seit 7 Tagen als „Zahlung ausstehend“ eingetragen wurde." })
   );
@@ -566,10 +566,10 @@ function kennzahlenHeute() {
   const beschr = reihe(KZ_WOCHEN, (i) => "KW " + String(kalenderwoche(wocheN(i))).padStart(2, "0"));
   const st = kzStandTeile();
   const diagramme = `<div class="kz-diagramme">
-    <div class="karte"><div class="karte-kopf"><h2>Fahrstunden je Woche</h2><span class="karte-unter">UE, letzte ${KZ_WOCHEN} Wochen</span></div>${bdKurve(wochen, { beschriftung: beschr, titel: "Fahrstunden (UE) je Woche, letzte 12 Wochen", einheit: "UE" })}</div>
+    <div class="karte"><div class="karte-kopf"><h2>Fahrstunden je Woche</h2><span class="karte-unter" title="Gefahrene und geplante Fahrstunden, in UE">gefahrene und geplante UE, letzte ${KZ_WOCHEN} Wochen</span></div>${bdKurve(wochen, { beschriftung: beschr, hinweise: beschr.map((b, i) => i === KZ_WOCHEN - 1 ? b + " (laufende Woche)" : b), titel: "Fahrstunden (UE) je Woche, letzte 12 Wochen", einheit: "UE" })}</div>
     <div class="karte"><div class="karte-kopf"><h2>Schüler nach Stand</h2></div>${bdDonut([
-      { name: "Theorie", wert: st.theorie, href: "#schueler" }, { name: "Praxis", wert: st.praxis, href: "#schueler" },
-      { name: "Prüfung geplant", wert: st.pruefung, href: "#pruefungen?ansicht=kommend" }, { name: "Wartet", wert: st.warte, href: "#schueler?sicht=warte" }], { titel: "Aktive Schüler nach Stand", mitte: "Schüler" })}</div>
+      { name: "Theorie offen", wert: st.theorie, href: "#schueler" }, { name: "Praxis", wert: st.praxis, href: "#schueler" },
+      { name: "Praxisprüfung geplant", wert: st.pruefung, href: "#pruefungen?ansicht=kommend" }, { name: "Wartet", wert: st.warte, href: "#schueler?sicht=warte" }], { titel: "Aktive Schüler nach Stand", mitte: "Schüler" })}</div>
   </div>`;
   return kacheln + diagramme;
 }

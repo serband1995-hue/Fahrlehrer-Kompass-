@@ -46,7 +46,7 @@
     const d = aktuell - vorher, einheit = opt.einheit || "zur Vorwoche";
     if (d === 0) return `<span class="wandel gleich">±0 <span class="wandel-text">${e(einheit)}</span></span>`;
     const gut = opt.schlecht ? d < 0 : d > 0;
-    const zahl = vorher > 0 ? zDE(Math.abs(d / vorher) * 100) + " %" : zDE(Math.abs(d));
+    const zahl = vorher > 0 ? zDE(Math.abs(d / vorher) * 100) + " %" : zDE(Math.abs(d), Math.abs(d) % 1 ? 1 : 0); // Komma-UE: eine Nachkommastelle (nicht auf ganze Zahlen runden)
     return `<span class="wandel ${gut ? "plus" : "minus"}">${d > 0 ? "+" : "\u2212"}${zahl} <span class="wandel-text">${e(einheit)}</span></span>`;
   }
 
@@ -85,7 +85,7 @@
     const jede = w.length > 8 ? Math.ceil(w.length / 6) : 1;
     const achse = beschr.map((t, i) => ((w.length - 1 - i) % jede === 0)
       ? `<text class="bk-achse" x="${r1(x(i))}" y="${H - 8}" text-anchor="middle">${e(t)}</text>` : "").join("");
-    const treffer = w.map((v, i) => `<g class="bk-treffer" tabindex="0"><title>${e((beschr[i] || "") + ": " + zDE(v, v % 1 ? 1 : 0) + (opt.einheit ? " " + opt.einheit : ""))}</title><rect x="${r1(x(i) - (B - links - rechts) / Math.max(w.length - 1, 1) / 2)}" y="0" width="${r1((B - links - rechts) / Math.max(w.length - 1, 1))}" height="${H}" fill="transparent"/><circle class="bk-punkt" cx="${r1(x(i))}" cy="${r1(y(v))}" r="4"/></g>`).join("");
+    const treffer = w.map((v, i) => `<g class="bk-treffer" tabindex="0"><title>${e(((opt.hinweise || [])[i] || beschr[i] || "") + ": " + zDE(v, v % 1 ? 1 : 0) + (opt.einheit ? " " + opt.einheit : ""))}</title><rect x="${r1(x(i) - (B - links - rechts) / Math.max(w.length - 1, 1) / 2)}" y="0" width="${r1((B - links - rechts) / Math.max(w.length - 1, 1))}" height="${H}" fill="transparent"/><circle class="bk-punkt" cx="${r1(x(i))}" cy="${r1(y(v))}" r="4"/></g>`).join("");
     const letzte = pts[pts.length - 1];
     return `<svg class="bk" viewBox="0 0 ${B} ${H}" role="img" aria-label="${e(opt.titel || "Verlauf")}">${gitter}<path class="bk-flaeche" d="${flaeche}"/><path class="bk-linie" d="${l}"/><circle class="bk-ende" cx="${r1(letzte[0])}" cy="${r1(letzte[1])}" r="4.5"/>${achse}${treffer}</svg>`;
   }

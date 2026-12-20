@@ -173,6 +173,12 @@ const WARTE = (page) => page.waitForTimeout(350);
   const ohneErw = daten.schueler.filter((x) => !x.inaktiv_seit && !x.fahrlehrer_id).length;
   if (ohneErw && !ohneZeile) fehler("Zeile „Schüler ohne Fahrlehrer“ fehlt in Fristen und Warnungen");
   if (ohneZeile) { const n = await ohneZeile.$eval("b", (b) => +b.textContent); if (n !== ohneErw) fehler(`„ohne Fahrlehrer“ zeigt ${n}, erwartet ${ohneErw}`); }
+  // Vergleich bei Komma-UE: nicht auf ganze Zahlen runden (bdWandel, Vorwert 0)
+  const w1 = await page.evaluate(() => [bdWandel(1.3, 0), bdWandel(2, 0), bdWandel(0.5, 2, {})].map((h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()));
+  if (!/^\+1,3 /.test(w1[0])) fehler("bdWandel(1,3 gegen 0) zeigt: " + w1[0]);
+  if (!/^\+2 /.test(w1[1])) fehler("bdWandel(2 gegen 0) zeigt: " + w1[1]);
+  const ringNamen = await page.$$eval(".dn-name", (l) => l.map((x) => x.textContent.trim()));
+  if (ringNamen[0] !== "Theorie offen" || !ringNamen.includes("Praxisprüfung geplant")) fehler("Ring-Namen: " + ringNamen.join(", "));
   // Kurvenachse: nur ganze Zahlen
   const skala = await page.$$eval(".bk-skala", (l) => l.map((x) => x.textContent.trim()));
   if (skala.some((t) => !/^\d+$/.test(t))) fehler("Kurvenachse nicht ganzzahlig: " + skala.join(","));
