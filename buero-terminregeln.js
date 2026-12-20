@@ -165,7 +165,7 @@
         ${zeileHTML("vorlauf_min_std", wert("vorlauf_min_std"), darf, "Stunden", "So viele Stunden vor dem Termin ist die letzte Buchung möglich. 0 = bis zum Beginn des Termins.")}
         ${zeileHTML("vorlauf_max_tage", wert("vorlauf_max_tage"), darf, "Tage", "So weit im Voraus kann man höchstens buchen. 0 = so weit wie bisher (bis zu 24 Monate).")}
         <h3 class="es-abschnitt">Absagen durch Schüler</h3>
-        ${zeileHTML("absage_std", wert("absage_std"), darf, "Stunden", "Bis dahin kann der Schüler mit seinem Link selbst absagen. Danach nur noch telefonisch, die Stunde wird berechnet. Bisher fest 24. 0 = bis zum Beginn.")}
+        ${zeileHTML("absage_std", wert("absage_std"), darf, "Stunden", "Bis dahin kann der Schüler mit seinem Link selbst absagen. Danach nur noch telefonisch, die Stunde wird berechnet. Bisher fest 24. 0 = bis zum Beginn. Gilt auch für schon gebuchte Termine.")}
         <h3 class="es-abschnitt">Erlaubte Buchungszeiten</h3>
         <label class="ob-schalter"><input type="checkbox" name="fenster_an"${r.fenster ? " checked" : ""}${darf ? "" : " disabled"}><span>Buchungszeiten einschränken</span></label>
         <p class="es-hinweis es-satz">Ohne Haken kann zu allen freien Zeiten gebucht werden. Mit Haken nur an den angehakten Tagen und nur, wenn die ganze Fahrstunde in die Zeit passt.</p>
@@ -180,7 +180,13 @@
     } else Z.entwurf = null;
     const merke = () => { const w = {}; for (const i of f.querySelectorAll("input[name]")) w[i.name] = i.type === "checkbox" ? i.checked : i.value; Z.entwurf = geaendert() ? { fs: ctx.fahrschuleId, werte: w } : null; };
     f.addEventListener("input", () => { pruefen(); merke(); });
-    f.addEventListener("change", () => { pruefen(); merke(); });
+    f.addEventListener("change", (ev) => {
+      // Haken zum ersten Mal gesetzt, noch kein Tag gewählt: Mo–Fr 07:00–20:00 vorbelegen (sonst sofort der Fehler „Mindestens ein Tag“)
+      if (ev.target === f.fenster_an && f.fenster_an.checked && !TAGE.some(([t]) => f["tag_" + t].checked)) {
+        for (const [t] of TAGE.slice(0, 5)) { f["tag_" + t].checked = true; f["von_" + t].value = STD_FENSTER.von; f["bis_" + t].value = STD_FENSTER.bis; }
+      }
+      pruefen(); merke();
+    });
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       const { r: neu, fehler } = lesen();
