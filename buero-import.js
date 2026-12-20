@@ -91,7 +91,8 @@
   // Eine Zeile der Datei → geprüfte Werte
   function zeileBauen(zelle, map, nr) {
     const w = {}; // erstes nicht leeres Feld je Zuordnung
-    map.forEach((f, i) => { if (f && !(f in w && w[f] !== "")) w[f] = (zelle[i] || "").trim(); });
+    // Ein ' vor = + - @ hat der Export als Formelschutz gesetzt: beim Einlesen wieder weg (Rundlauf Export → Import)
+    map.forEach((f, i) => { if (f && !(f in w && w[f] !== "")) w[f] = (zelle[i] || "").trim().replace(/^'(?=[=+\-@])/, ""); });
     const fehler = [], hinweise = [], r = { nr, fehler, hinweise };
     const name = (w.name || [w.vorname, w.nachname].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim();
     if (!name) fehler.push("Name fehlt"); else if (name.length > 100) fehler.push("Name zu lang (höchstens 100 Zeichen)");
@@ -149,70 +150,119 @@
   }
 
   // ---------- Rückgängig ----------
+  // Nie endgültig löschen (an Schülern hängen Eltern-Mail, Prüfungen, Provisionen, Punkte …): immer ins Archiv, mit Vermerk.
+  // Erlaubt nur für den eigenen Lauf (erstellt_von), höchstens 24 Stunden alt, und nur für Zeilen, die seit dem Import unverändert sind.
+  const MARKE_RE = /^CSV-Import #([a-z0-9]{4,10}) (\d{2}\.\d{2}\.\d{4} \d{2}:\d{2})$/;
+  const STUNDEN_MAX = 24, BLOCK = 100;
+  const bloecke = (liste) => { const r = []; for (let i = 0; i < liste.length; i += BLOCK) r.push(liste.slice(i, i + BLOCK)); return r; };
+  const laufId = (note) => { const m = MARKE_RE.exec(String(note || "")); return m ? m[1] : null; };
+  const kurzeId = () => Math.random().toString(36).slice(2, 7).padEnd(5, "0");
+  function laufSchueler(id) { return S.schueler.filter((x) => laufId(x.buero_notiz) === id); }
+  // letzter Lauf = Gruppe mit der Kennung, deren Schüler zuletzt angelegt wurden (Kennung steht in der Büro-Notiz)
   function letzterLauf() {
     const gruppen = new Map();
-    for (const x of S.schueler) {
-      const n = String(x.buero_notiz || "");
-      if (!n.startsWith(MARKE) || n.startsWith(MARKE_WEG)) continue;
-      if (!gruppen.has(n)) gruppen.set(n, []);
-      gruppen.get(n).push(x);
-    }
+    for (const x of S.schueler) { const id = laufId(x.buero_notiz); if (id) { if (!gruppen.has(id)) gruppen.set(id, []); gruppen.get(id).push(x); } }
     let best = null;
-    for (const [note, liste] of gruppen) {
+    for (const [id, liste] of gruppen) {
       const t = liste.reduce((m, x) => (String(x.erstellt_am || "") > m ? String(x.erstellt_am || "") : m), "");
-      if (!best || t > best.t || (t === best.t && note > best.note)) best = { note, t, ids: liste.map((x) => x.id) };
+      if (!best || t > best.t) best = { id, t, liste };
     }
-    return best ? { text: best.note.slice(MARKE.length), ids: best.ids } : null;
+    return best ? { id: best.id, text: laufInfo(best.liste), ids: best.liste.map((x) => x.id), grund: laufSperre(best.liste) } : null;
   }
+  const laufInfo = (liste) => (MARKE_RE.exec(liste[0].buero_notiz) || [])[2] || "";
+  // Ganzer Lauf nicht mehr rückgängig machbar? (fremd oder zu alt) → Text, sonst ""
+  function laufSperre(liste) {
+    if (liste.some((x) => x.erstellt_von !== (S.user && S.user.id))) return "Dieser Import stammt von jemand anderem. Nur wer ihn gemacht hat, kann ihn rückgängig machen.";
+    const alt = liste.some((x) => x.erstellt_am && Date.now() - Date.parse(x.erstellt_am) > STUNDEN_MAX * 3600 * 1000);
+    return alt ? `Der Import ist älter als ${STUNDEN_MAX} Stunden. Bitte die Schüler einzeln in der Akte ins Archiv legen.` : "";
+  }
+  const FELD_FEHLT = /does not exist|schema cache|relation|column|Could not find/i;
+  // Hängt etwas dran? Frisch aus der Datenbank, in 100er-Blöcken. Fehlt eine Tabelle oder Spalte, zählt sie nicht; jeder andere Fehler bricht ab.
+  const DRAN_TABELLEN = ["kalender_termine", "kalender_pruefungen", "pruefungstermine", "provisionen", "schueler_punkte", "schueler_verschiebungen", "public_bookings", "fc_abgaben",
+    "zahlungsbelege", "schueler_pakete", "schueler_notizen", "schueler_aufgaben", "schueler_eltern", "theorie_teilnahme"];
   async function haengtDran(ids) {
     const dran = new Set();
-    const lokal = [["termine", "schueler_id"], ["pruefungen", "schueler_id"], ["pruefungstermine", "schueler_id"], ["verkaeufe", "schueler_id"], ["aufgaben", "schueler_id"], ["notizen", "schueler_id"], ["theorie", "schueler_id"]];
-    for (const [liste, feld] of lokal) (S[liste] || []).forEach((e) => { if (e && ids.includes(e[feld])) dran.add(e[feld]); });
-    ids.forEach((id) => { const x = S.schueler.find((y) => y.id === id); if (x && typeof zahlungSperre === "function" && zahlungSperre(x)) dran.add(id); if (x && x.paket_id) dran.add(id); });
-    // Frisch aus der Datenbank (andere Geräte): Termine, Belege, Pakete. Fehlt eine Tabelle, zählt sie nicht.
-    for (const tab of ["kalender_termine", "zahlungsbelege", "schueler_pakete", "schueler_notizen", "schueler_aufgaben"]) {
-      try {
-        const res = await supa.from(tab).select("schueler_id").in("schueler_id", ids);
-        if (res.error) { if (!/does not exist|schema cache|relation/i.test(res.error.message || "")) throw new Error(res.error.message); continue; }
+    const lokal = ["termine", "pruefungen", "pruefungstermine", "verkaeufe", "aufgaben", "notizen", "theorie", "provisionen"];
+    for (const liste of lokal) (S[liste] || []).forEach((e) => { if (e && ids.includes(e.schueler_id)) dran.add(e.schueler_id); });
+    for (const tab of DRAN_TABELLEN) {
+      for (const teil of bloecke(ids)) {
+        const res = await supa.from(tab).select("schueler_id").in("schueler_id", teil);
+        if (res.error) { if (FELD_FEHLT.test(res.error.message || "")) break; throw new Error(`Prüfung (${tab}): ${dbFehlerText(res.error)}`); }
         (res.data || []).forEach((z) => dran.add(z.schueler_id));
-      } catch (e) { throw new Error("Prüfung vor dem Rückgängig ging nicht (" + tab + "): " + (e.message || e)); }
+      }
     }
     return dran;
   }
-  async function rueckgaengig(ids) {
-    const dran = await haengtDran(ids);
-    const frei = ids.filter((id) => !dran.has(id));
-    let geloescht = [], archiviert = [];
-    if (frei.length) {
-      const res = await supa.from("schueler").delete().in("id", frei).select("id");
-      if (res.error) throw new Error(dbFehlerText(res.error));
-      geloescht = (res.data || []).map((x) => x.id);
-      const rest = frei.filter((id) => !geloescht.includes(id));
-      if (rest.length) {
-        const heute = KR.todayISO();
-        const up = await supa.from("schueler").update({ inaktiv_seit: heute, buero_notiz: MARKE_WEG + " " + datumDE(heute) }).in("id", rest).select("*");
-        if (up.error) throw new Error(dbFehlerText(up.error));
-        archiviert = (up.data || []).map((x) => x.id);
-        (up.data || []).forEach((z) => { const i = S.schueler.findIndex((y) => y.id === z.id); if (i >= 0) S.schueler[i] = z; });
-      }
-      S.schueler = S.schueler.filter((x) => !geloescht.includes(x.id));
+  // Seit dem Import verändert? Frische Zeile aus der Datenbank gegen den Stand beim Anlegen (kein Fahrlehrer, keine Ergebnisse, kein Paket …)
+  function veraendert(f, marke) {
+    if (!f) return "";
+    if (String(f.buero_notiz || "") !== marke) return "Büro-Notiz geändert";
+    if (f.fahrlehrer_id) return "hat einen Fahrlehrer";
+    if (f.inaktiv_seit) return "liegt schon im Archiv";
+    if (f.paket_id || f.theorie_bestanden_am || f.theorie_abgeschlossen_am || f.praxis_bestanden_am || f.zahlung_gesperrt_seit || f.b197_testfahrt_am) return "wurde schon bearbeitet";
+    if (f.aktualisiert_am && f.erstellt_am && Math.abs(Date.parse(f.aktualisiert_am) - Date.parse(f.erstellt_am)) > 5000) return "seit dem Import geändert";
+    return "";
+  }
+  // Vorprüfung: wer käme ins Archiv, wer bleibt (mit Grund)?
+  async function vorpruefung(id) {
+    const liste = laufSchueler(id);
+    if (!liste.length) return { frei: [], bleiben: [], gesperrt: "Von diesem Import ist nichts mehr da." };
+    const gesperrt = laufSperre(liste);
+    if (gesperrt) return { frei: [], bleiben: [], gesperrt };
+    const frisch = new Map();
+    for (const teil of bloecke(liste.map((x) => x.id))) {
+      const r = await supa.from("schueler").select("*").in("id", teil);
+      if (r.error) throw new Error(dbFehlerText(r.error));
+      (r.data || []).forEach((z) => frisch.set(z.id, z));
+    }
+    const dran = await haengtDran(liste.map((x) => x.id));
+    const frei = [], bleiben = [];
+    for (const x of liste) {
+      const f = frisch.get(x.id);
+      if (!f) continue; // schon weg
+      const g = veraendert(f, x.buero_notiz) || (dran.has(x.id) ? "Termine, Zahlungen, Prüfungen oder Notizen hängen daran" : "");
+      if (g) bleiben.push({ x, grund: g }); else frei.push(x);
+    }
+    return { frei, bleiben, gesperrt: "", notiz: liste[0].buero_notiz };
+  }
+  async function archivieren(vp) {
+    const heute = KR.todayISO(), id = laufId(vp.notiz);
+    const neuNotiz = `${MARKE_WEG} #${id} ${datumDE(heute)}`;
+    const fertig = [], offen = [];
+    for (const teil of bloecke(vp.frei.map((x) => x.id))) {
+      // Bedingungen in der Abfrage: nur, was noch genau so dasteht (zwischen Prüfung und Schreiben kann jemand etwas ändern)
+      const up = await supa.from("schueler").update({ inaktiv_seit: heute, buero_notiz: neuNotiz }).in("id", teil).eq("buero_notiz", vp.notiz).is("fahrlehrer_id", null).is("inaktiv_seit", null).select("*");
+      if (up.error) throw new Error(dbFehlerText(up.error));
+      (up.data || []).forEach((z) => { const i = S.schueler.findIndex((y) => y.id === z.id); if (i >= 0) S.schueler[i] = z; fertig.push(z.id); });
+      teil.forEach((i) => { if (!fertig.includes(i)) offen.push(i); });
     }
     zeichne();
-    return { geloescht: geloescht.length, archiviert: archiviert.length, bleiben: dran.size, nichtErreicht: frei.length - geloescht.length - archiviert.length };
+    return { archiviert: fertig.length, nichtErreicht: offen.length };
   }
-  function rueckText(e) {
+  const namenText = (liste, n) => { const nn = liste.slice(0, n).map((x) => x.name).join(", "); return liste.length > n ? `${nn} und ${liste.length - n} weitere` : nn; };
+  function rueckText(e, bleiben) {
     const t = [];
-    if (e.geloescht) t.push(e.geloescht + (e.geloescht === 1 ? " Schüler entfernt" : " Schüler entfernt"));
-    if (e.archiviert) t.push(e.archiviert + " ins Archiv gelegt (das Büro darf nicht endgültig löschen; die Leitung kann sie dort löschen)");
-    if (e.bleiben) t.push(e.bleiben + (e.bleiben === 1 ? " bleibt, weil schon Termine, Zahlungen oder Notizen daran hängen" : " bleiben, weil schon Termine, Zahlungen oder Notizen daran hängen"));
-    if (e.nichtErreicht) t.push(e.nichtErreicht + " nicht geändert (Berechtigung)");
-    return t.join(". ") + (t.length ? "." : "Nichts zu tun.");
+    if (e.archiviert) t.push(`${e.archiviert} ${e.archiviert === 1 ? "Schüler" : "Schüler"} ins Archiv gelegt`);
+    if (bleiben.length) t.push(`${bleiben.length} ${bleiben.length === 1 ? "bleibt" : "bleiben"} aktiv (${bleiben.slice(0, 3).map((b) => b.x.name + ": " + b.grund).join("; ")}${bleiben.length > 3 ? "; …" : ""})`);
+    if (e.nichtErreicht) t.push(`${e.nichtErreicht} nicht geändert (zwischendurch bearbeitet oder keine Berechtigung)`);
+    return t.length ? t.join(". ") + "." : "Nichts zu tun.";
+  }
+  // Ablauf für beide Knöpfe: prüfen, bestätigen (Anzahl und erste Namen), archivieren. Gibt den Ergebnistext zurück oder null (abgebrochen).
+  async function laufRueckgaengig(id) {
+    const vp = await vorpruefung(id);
+    if (vp.gesperrt) { toast(vp.gesperrt, true); return vp.gesperrt; }
+    if (!vp.frei.length) { const t = rueckText({ archiviert: 0, nichtErreicht: 0 }, vp.bleiben); toast(t); return t; }
+    const ok = await bestaetige("Import rückgängig machen?", `${vp.frei.length} ${vp.frei.length === 1 ? "Schüler kommt" : "Schüler kommen"} ins Archiv: ${namenText(vp.frei, 5)}.` + (vp.bleiben.length ? `\n${vp.bleiben.length} bleiben aktiv, weil sie schon bearbeitet wurden oder etwas daran hängt.` : "") + "\nNichts wird gelöscht; im Archiv sind sie mit dem Schalter in der Akte wieder aktiv zu setzen.", "Ja, ins Archiv", "Nein", true);
+    if (!ok) return null;
+    const e = await archivieren(vp);
+    const t = rueckText(e, vp.bleiben); toast(t); return t;
   }
 
   // ---------- Anlegen (wie schuelerDialog, Zweig „neu“) ----------
   async function anlegen(rows, marke, fortschritt) {
     const heute = KR.todayISO();
     let adresseGeht = typeof schuelerSpalteDa === "function" ? schuelerSpalteDa("strasse") : true;
+    const benutzt = new Set(S.schueler.map((x) => x.id));
     const zeile = (r) => {
       const werte = {
         name: r.name, telefon: r.telefon || null, email: r.email || null, paket_id: null, ausbildungsart: "ersterwerb", klasse: r.klasse || "B", vertrag_am: heute,
@@ -221,7 +271,10 @@
       if (adresseGeht) Object.assign(werte, KR.adresseNorm({ strasse: r.strasse, plz: r.plz, ort: r.ort }));
       const ausb = { form: formAusKlasse(werte.klasse), umschreiber: false };
       if (r.geburtsdatum) ausb.geburtsdatum = r.geburtsdatum;
-      return Object.assign({ id: neueSchuelerId(), fahrschule_id: S.fsId, fahrlehrer_id: r.fahrlehrer_id || null, status: "aktiv", erstellt_von: S.user.id, ausbildung: ausb }, werte);
+      let id = neueSchuelerId();
+      while (benutzt.has(id)) id = neueSchuelerId() + benutzt.size.toString(36); // 2000 Zeilen in einer Millisekunde: Zähler anhängen
+      benutzt.add(id);
+      return Object.assign({ id, fahrschule_id: S.fsId, fahrlehrer_id: r.fahrlehrer_id || null, status: "aktiv", erstellt_von: S.user.id, ausbildung: ausb }, werte);
     };
     const ok = [], fehl = [];
     const einfuegen = async (liste) => supa.from("schueler").insert(liste.map((x) => x.z)).select("*");
@@ -259,7 +312,7 @@
         <label class="voll">Datei<input type="file" id="impDatei" accept=".csv,.txt,text/csv,text/plain"></label>
         <p class="leise klein">Die erste Zeile muss die Spaltennamen enthalten. Pflicht ist nur der Name (eine Spalte „Name“ oder „Vorname“ und „Nachname“). Die Kundennummer vergibt das System; eine Kundennummer aus der Datei hilft nur beim Erkennen von Dubletten.</p>
         <div data-imp-meldung role="alert"></div>
-        ${lauf ? `<div class="imp-letzter"><p class="leise klein">Letzter Import: ${esc(lauf.text)}, ${lauf.ids.length} Schüler.</p><button type="button" class="knopf klein" data-imp-letzter>Diesen Import rückgängig machen</button></div>` : ""}
+        ${lauf ? `<div class="imp-letzter"><p class="leise klein">Letzter Import: ${esc(lauf.text)}, ${lauf.ids.length} Schüler.${lauf.grund ? " " + esc(lauf.grund) : ""}</p>${lauf.grund ? "" : '<button type="button" class="knopf klein" data-imp-letzter>Diesen Import rückgängig machen</button>'}</div>` : ""}
       </div>
       <div data-imp-schritt2 hidden></div>
       <div data-imp-schritt3 hidden></div>`;
@@ -331,6 +384,7 @@
       try { bytes = new Uint8Array(await datei.arrayBuffer()); } catch (e) { meld("Die Datei lässt sich nicht lesen."); return; }
       const d = BExport.dekodiere(bytes);
       const z = BExport.zerlege(d.text);
+      if (z.offen) { meld(`Anführungszeichen nicht geschlossen ab Zeile ${z.offen}. Die Datei ist so nicht lesbar: bitte das Anführungszeichen in der Datei prüfen.`); return; }
       if (z.zeilen.length < 2) { meld("In der Datei stehen keine Schüler (nur eine Kopfzeile oder leer)."); return; }
       if (z.zeilen.length - 1 > MAX_ZEILEN) { meld(`Die Datei hat ${z.zeilen.length - 1} Zeilen. Es gehen höchstens ${MAX_ZEILEN} auf einmal: bitte in mehrere Dateien teilen.`); return; }
       ST.datei = datei.name; ST.kodierung = d.kodierung; ST.trenner = z.trenner;
@@ -341,9 +395,8 @@
     dlg.querySelector("#impDatei").addEventListener("change", (e) => dateiLesen(e.target.files && e.target.files[0]));
     const bl = dlg.querySelector("[data-imp-letzter]");
     if (bl) bl.addEventListener("click", async () => {
-      if (!(await bestaetige("Letzten Import rückgängig machen?", `${lauf.ids.length} Schüler aus dem Import vom ${lauf.text} werden entfernt, soweit noch nichts daran hängt.`, "Ja, rückgängig", "Nein", true))) return;
       bl.disabled = true;
-      try { const e = await rueckgaengig(lauf.ids); s1.querySelector(".imp-letzter").innerHTML = `<p>${esc(rueckText(e))}</p>`; toast(rueckText(e)); }
+      try { const t = await laufRueckgaengig(lauf.id); if (t == null) { bl.disabled = false; return; } s1.querySelector(".imp-letzter").innerHTML = `<p>${esc(t)}</p>`; }
       catch (err) { toast("Rückgängig ging nicht: " + (err.message || err), true); bl.disabled = false; }
     });
 
@@ -352,25 +405,24 @@
       if (!a.gueltig.length) return;
       knopf.disabled = true;
       const jetzt = new Date();
-      const marke = MARKE + datumDE(KR.todayISO()) + " " + String(jetzt.getHours()).padStart(2, "0") + ":" + String(jetzt.getMinutes()).padStart(2, "0");
+      ST.laufId = kurzeId();
+      const marke = MARKE + "#" + ST.laufId + " " + datumDE(KR.todayISO()) + " " + String(jetzt.getHours()).padStart(2, "0") + ":" + String(jetzt.getMinutes()).padStart(2, "0");
       s2.querySelector("[data-imp-summe]").textContent = "Wird angelegt …";
       let erg;
       try { erg = await anlegen(a.gueltig, marke, (n, m) => { s2.querySelector("[data-imp-summe]").textContent = `Wird angelegt … ${n} von ${m}`; }); }
       catch (e) { toast("Import abgebrochen: " + (e.message || e), true); knopf.disabled = false; vorschau(); return; }
-      ST.lauf = erg.ok.map((x) => x.id);
       zeichne();
       delete dlg.dataset.geaendert; // nichts mehr, was verloren ginge
       s3.innerHTML = `<h3>Fertig</h3><p data-imp-ergebnis><b>${erg.ok.length}</b> ${erg.ok.length === 1 ? "Schüler" : "Schüler"} angelegt${a.dub.length && ST.dubletten === "weg" ? `, <b>${a.dub.length}</b> Dubletten übersprungen` : ""}${a.fehler.length ? `, <b>${a.fehler.length}</b> Zeilen mit Fehler nicht importiert` : ""}${erg.fehl.length ? `, <b>${erg.fehl.length}</b> von der Datenbank abgelehnt` : ""}.</p>
         ${erg.fehl.length ? `<ul class="imp-liste">${erg.fehl.map((f) => `<li>Zeile ${f.nr} (${esc(f.name)}): ${esc(f.grund)}</li>`).join("")}</ul>` : ""}
-        <p class="leise klein">Die Schüler tragen in der Büro-Notiz „${esc(marke)}“. Noch ohne Fahrlehrer? Die Liste „Aktiv“ zeigt sie zum Zuordnen.</p>
+        <p class="leise klein">Die Schüler tragen in der Büro-Notiz „${esc(marke)}“. „Import rückgängig“ legt sie ins Archiv (24 Stunden lang, nichts wird gelöscht). Noch ohne Fahrlehrer? Die Liste „Aktiv“ zeigt sie zum Zuordnen.</p>
         <div data-imp-rueck>${erg.ok.length ? `<button type="button" class="knopf" data-imp-rueckgaengig>Import rückgängig</button>` : ""}</div>`;
       zeigeSchritt(3); knopf.textContent = "Fertig"; knopf.disabled = false;
       toast(`${erg.ok.length} ${erg.ok.length === 1 ? "Schüler" : "Schüler"} importiert`);
       const rk = s3.querySelector("[data-imp-rueckgaengig]");
       if (rk) rk.addEventListener("click", async () => {
-        if (!(await bestaetige("Import rückgängig machen?", `${ST.lauf.length} Schüler dieses Imports werden entfernt, soweit noch nichts daran hängt.`, "Ja, rückgängig", "Nein", true))) return;
         rk.disabled = true;
-        try { const e = await rueckgaengig(ST.lauf); s3.querySelector("[data-imp-rueck]").innerHTML = `<p data-imp-rueckmeldung>${esc(rueckText(e))}</p>`; toast(rueckText(e)); }
+        try { const t = await laufRueckgaengig(ST.laufId); if (t == null) { rk.disabled = false; return; } s3.querySelector("[data-imp-rueck]").innerHTML = `<p data-imp-rueckmeldung>${esc(t)}</p>`; }
         catch (err) { toast("Rückgängig ging nicht: " + (err.message || err), true); rk.disabled = false; }
       });
     };

@@ -12,7 +12,8 @@
   // Zellen, die Excel als Formel läse (= + - @), bekommen ein ' davor (CSV-Einschleusung). Echte Zahlen bleiben Zahlen.
   function sicher(w) {
     let t = w == null ? "" : String(w);
-    if (/^[=+\-@\t\r]/.test(t) && !/^[+-]?\d[\d.,]*(\s?(%|€|EUR))?$/.test(t.trim())) t = "'" + t;
+    // Zahlen und Telefonnummern (+49 171 …) bleiben unverändert
+    if (/^[=+\-@\t\r]/.test(t) && !/^[+-]?\d[\d.,]*(\s?(%|€|EUR))?$/.test(t.trim()) && !/^\+[\d ()/-]+$/.test(t.trim())) t = "'" + t;
     return t;
   }
   function zelle(w) {
@@ -120,7 +121,8 @@
   function zerlege(text, trenner) {
     text = text.replace(/^sep=.\r?\n/i, "");
     const sep = trenner || erkenneTrenner(text);
-    const zeilen = []; let z = [], f = "", q = false, i = 0, istFeld = false;
+    const versatz = /^sep=./i.test(arguments[0]) ? 1 : 0; // eine entfernte sep=-Zeile zählt als Dateizeile
+    const zeilen = []; let z = [], f = "", q = false, i = 0, istFeld = false, qStart = 0;
     const feldEnde = () => { z.push(f); f = ""; istFeld = false; };
     const zeileEnde = () => { feldEnde(); if (z.some((x) => x.trim() !== "")) zeilen.push(z); z = []; };
     while (i < text.length) {
@@ -129,14 +131,16 @@
         if (c === '"') { if (text[i + 1] === '"') { f += '"'; i += 2; continue; } q = false; i++; continue; }
         f += c; i++; continue;
       }
-      if (c === '"' && (f === "" && !istFeld || /^\s*$/.test(f))) { q = true; istFeld = true; f = ""; i++; continue; }
+      if (c === '"' && (f === "" && !istFeld || /^\s*$/.test(f))) { q = true; qStart = i; istFeld = true; f = ""; i++; continue; }
       if (c === sep) { feldEnde(); i++; continue; }
       if (c === "\r") { if (text[i + 1] === "\n") i++; zeileEnde(); i++; continue; }
       if (c === "\n") { zeileEnde(); i++; continue; }
       f += c; i++;
     }
     if (f !== "" || z.length || istFeld) zeileEnde();
-    return { trenner: sep, zeilen: zeilen.map((r) => r.map((x) => x.trim())) };
+    // Anführungszeichen geöffnet und nie geschlossen: der Rest der Datei steckte im letzten Feld
+    const offen = q ? text.slice(0, qStart).split("\n").length + versatz : 0;
+    return { trenner: sep, zeilen: zeilen.map((r) => r.map((x) => x.trim())), offen };
   }
 
   const api = { csvText, zeile, zelle, datumDE, zahlDE, dateiname, herunterladen, tabelleLesen, gruppeLesen, dekoriere, dekodiere, erkenneTrenner, zerlege };
