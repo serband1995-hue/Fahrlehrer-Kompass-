@@ -195,16 +195,17 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     if (nach - vorher !== 3 || dbNach - dbVorher !== 3) f.push(`Liste +${nach - vorher}, Datenbank +${dbNach - dbVorher}`);
     const e = await page.$eval("dialog[open] [data-imp-ergebnis]", (x) => x.textContent.replace(/\s+/g, " "));
     if (!/3 Schüler angelegt, 1 Dubletten übersprungen, 1 Zeilen mit Fehler nicht importiert/.test(e)) f.push("Ergebnis: " + e);
-    const neu = await page.evaluate(() => window.__FAKE.tabellen.schueler.filter((x) => /^CSV-Import /.test(x.buero_notiz || "")).map((x) => ({ n: x.name, k: x.klasse, g: (x.ausbildung || {}).geburtsdatum, f: x.fahrlehrer_id, kn: x.kundennummer, notiz: x.buero_notiz, t: x.telefon, form: x.ausbildung.form, art: x.ausbildungsart, st: x.status, fs: x.fahrschule_id })));
+    const neu = await page.evaluate(() => window.__FAKE.tabellen.schueler.filter((x) => /^CSV-Import /.test(x.buero_notiz || "")).map((x) => ({ n: x.name, k: x.klasse, g: (x.ausbildung || {}).geburtsdatum, f: x.fahrlehrer_id, kn: x.kundennummer, notiz: x.buero_notiz, v: x.vertrag_am, t: x.telefon, form: x.ausbildung.form, art: x.ausbildungsart, st: x.status, fs: x.fahrschule_id })));
     const byName = Object.fromEntries(neu.map((x) => [x.n, x]));
     if (neu.length !== 3) f.push(neu.length + " Schüler mit Marke");
-    if (neu.some((x) => !/^CSV-Import #[a-z0-9]{5} \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(x.notiz))) f.push("Marke ohne Lauf-Kennung: " + neu.map((x) => x.notiz).join(" | "));
-    if (new Set(neu.map((x) => x.notiz)).size !== 1) f.push("Läufe nicht gleich gekennzeichnet");
+    if (neu.some((x) => !/^CSV-Import #[a-z0-9]{5} \d{2}\.\d{2}\.\d{4} \d{2}:\d{2} ~[a-z0-9]{6,7}$/.test(x.notiz))) f.push("Marke ohne Lauf-Kennung: " + neu.map((x) => x.notiz).join(" | "));
+    if (new Set(neu.map((x) => x.notiz.replace(/ ~.*$/, ""))).size !== 1) f.push("Läufe nicht gleich gekennzeichnet");
     const a = byName["Änne Müller-Muster"], j = byName["Jörg Muster"], z = byName["Zoë Muster"];
     if (!a || a.g !== "1999-02-01" || a.k !== "B" || a.t !== "0171 1110001") f.push("Änne: " + JSON.stringify(a));
     if (!j || j.k !== "B78" || j.form !== "Automatik" || j.g !== "2001-07-15") f.push("Jörg: " + JSON.stringify(j));
     if (!z || z.k !== "BE" || z.f) f.push("Zoë: " + JSON.stringify(z));
     if (neu.some((x) => !x.kn || x.art !== "ersterwerb" || x.st !== "aktiv" || x.fs !== "fs-test-1")) f.push("Pflichtfelder: " + JSON.stringify(neu));
+    if (neu.some((x) => x.v !== null)) f.push("vertrag_am gesetzt, obwohl die Datei keine Spalte hat: " + neu.map((x) => x.v).join());
     if (new Set(neu.map((x) => x.kn)).size !== 3) f.push("Kundennummern nicht fortlaufend verschieden");
     if (byName["Doppelt Muster"] || byName["Fehler Muster"]) f.push("Dublette oder Fehlerzeile wurde angelegt");
     return f;
@@ -243,7 +244,7 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     await page.locator("dialog[open]").last().locator("button[value=ok]").click();
     await page.waitForSelector("[data-imp-rueckmeldung]", { timeout: 6000 });
     const m = await page.$eval("[data-imp-rueckmeldung]", (e) => e.textContent);
-    if (!/1 Schüler ins Archiv gelegt/.test(m) || !/2 bleiben aktiv/.test(m) || !/Jörg Muster: Termine, Zahlungen/.test(m) || !/Zoë Muster: Fahrlehrer wurde geändert/.test(m)) f.push("Meldung: " + m);
+    if (!/1 Schüler ins Archiv gelegt/.test(m) || !/2 bleiben aktiv/.test(m) || !/Jörg Muster: Termine, Zahlungen/.test(m) || !/Zoë Muster: seit dem Import geändert/.test(m)) f.push("Meldung: " + m);
     const aktiv = await page.evaluate(() => S.schueler.filter((x) => /^CSV-Import #/.test(x.buero_notiz || "") && !x.inaktiv_seit).map((x) => x.name).sort().join());
     if (aktiv !== "Jörg Muster,Zoë Muster") f.push("aktiv geblieben: " + aktiv);
     return f;
@@ -291,6 +292,51 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     await page.waitForSelector("[data-imp-rueckmeldung]", { timeout: 6000 });
     const m = await page.$eval("[data-imp-rueckmeldung]", (e) => e.textContent);
     if (!/2 Schüler ins Archiv gelegt/.test(m) || /bleib/.test(m)) f.push("Meldung: " + m);
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
+    return f;
+  });
+  await pruefe("V1", "Spalten „Vertrag am“ und „Ausbildungsart“: Vorschau zeigt sie, gespeichert wird genau das (leer = leer, nicht heute); ungültiges Datum und Art sind Fehler", async () => {
+    const f = [];
+    await dateiWaehlen(page, datei("vertrag.csv", csv([["Name", "Vertrag am", "Ausbildungsart"], ["Vertrag Eins Muster", "05.04.2020", "Umschreibung"], ["Vertrag Zwei Muster", "", ""], ["Vertrag Drei Muster", "32.01.2020", ""], ["Vertrag Vier Muster", "", "Quatsch"]]), "utf8"));
+    const m = await page.$$eval("dialog[open] [data-imp-spalte]", (x) => x.map((y) => y.value));
+    if (m.join() !== "name,vertrag_am,ausbildungsart") f.push("Zuordnung: " + m.join());
+    const z = await page.$$eval("dialog[open] [data-imp-tabelle] tr", (t) => t.map((r) => r.textContent.replace(/\s+/g, " ")));
+    if (!/05\.04\.2020/.test(z[0]) || !/Umschreibung/.test(z[0])) f.push("Vorschau Zeile 1: " + z[0]);
+    if (!/Vertrag am ungültig/.test(z[2])) f.push("Datum-Fehler: " + z[2]);
+    if (!/Ausbildungsart unbekannt: Quatsch/.test(z[3])) f.push("Art-Fehler: " + z[3]);
+    await page.click("dialog[open] footer button[value=ok]"); await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
+    const r = await page.evaluate(() => window.__FAKE.tabellen.schueler.filter((x) => /^Vertrag (Eins|Zwei) Muster$/.test(x.name)).map((x) => [x.name, x.vertrag_am, x.ausbildungsart, (x.ausbildung || {}).umschreiber]));
+    const e = r.find((x) => x[0] === "Vertrag Eins Muster"), zw = r.find((x) => x[0] === "Vertrag Zwei Muster");
+    if (!e || e[1] !== "2020-04-05" || e[2] !== "umschreibung" || e[3] !== true) f.push("Zeile 1 gespeichert: " + JSON.stringify(e));
+    if (!zw || zw[1] !== null || zw[2] !== "ersterwerb") f.push("Zeile 2 gespeichert: " + JSON.stringify(zw));
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
+    return f;
+  });
+  await pruefe("I5h", "Fahrlehrerwechsel, während die Bestätigung offen ist: dieser Schüler bleibt aktiv, der andere kommt ins Archiv", async () => {
+    const f = [];
+    await dateiWaehlen(page, datei("wechsel.csv", csv([["Name", "Telefon"], ["Wechsel Eins Muster", "0155 5000001"], ["Wechsel Zwei Muster", "0155 5000002"]]), "utf8"));
+    await page.click("dialog[open] footer button[value=ok]"); await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
+    await page.click("dialog[open] [data-imp-rueckgaengig]");
+    await page.waitForSelector("dialog[open]:has-text('Import rückgängig machen?') button[value=ok]");
+    await page.evaluate(() => { const z = window.__FAKE.tabellen.schueler.find((y) => y.name === "Wechsel Eins Muster"); z.fahrlehrer_id = "fl-3"; });
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click();
+    await page.waitForSelector("[data-imp-rueckmeldung]", { timeout: 6000 });
+    const m = await page.$eval("[data-imp-rueckmeldung]", (e) => e.textContent);
+    if (!/1 Schüler ins Archiv gelegt/.test(m) || !/Wechsel Eins Muster: seit dem Import geändert/.test(m)) f.push("Meldung: " + m);
+    const a = await page.evaluate(() => window.__FAKE.tabellen.schueler.filter((x) => /^Wechsel (Eins|Zwei) Muster$/.test(x.name)).map((x) => x.name + ":" + (x.inaktiv_seit ? "Archiv" : "aktiv")).sort().join());
+    if (a !== "Wechsel Eins Muster:aktiv,Wechsel Zwei Muster:Archiv") f.push("Stand: " + a);
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
+    return f;
+  });
+  await pruefe("I5i", "Alter Lauf ohne Prüfsumme (Stand nicht feststellbar): Schüler bleibt vorsichtshalber aktiv, mit Hinweis", async () => {
+    const f = [];
+    await dateiWaehlen(page, datei("alt.csv", csv([["Name", "Telefon"], ["Ohne Summe Muster", "0155 6000001"]]), "utf8"));
+    await page.click("dialog[open] footer button[value=ok]"); await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
+    await page.evaluate(() => { for (const x of [...S.schueler, ...window.__FAKE.tabellen.schueler]) if (x.name === "Ohne Summe Muster") x.buero_notiz = x.buero_notiz.replace(/ ~.*$/, ""); });
+    await page.click("dialog[open] [data-imp-rueckgaengig]");
+    await page.waitForSelector("[data-imp-rueckmeldung]", { timeout: 6000 });
+    const m = await page.$eval("[data-imp-rueckmeldung]", (e) => e.textContent);
+    if (!/Ohne Summe Muster: Stand nicht feststellbar/.test(m) || /ins Archiv gelegt/.test(m)) f.push("Meldung: " + m);
     await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
     return f;
   });
@@ -353,7 +399,7 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
   await pruefe("R1", "Rundlauf: Telefon +49 171 … im Export ohne ', Export-Datei wieder einlesbar (Apostroph-Formelschutz fällt beim Import weg)", async () => {
     const f = [];
     await page.evaluate(() => { history.replaceState(null, "", "#schueler?sicht=alle"); zeichne(); });
-    await dateiWaehlen(page, datei("plus.csv", csv([["Name", "Telefon", "Geburtsdatum"], ["Plus Muster", "+49 171 5550001", "02.03.1990"]]), "utf8"));
+    await dateiWaehlen(page, datei("plus.csv", csv([["Name", "Telefon", "Geburtsdatum", "Vertrag am", "Ausbildungsart"], ["Plus Muster", "+49 171 5550001", "02.03.1990", "05.04.2020", "Umschreibung"]]), "utf8"));
     await page.click("dialog[open] footer button[value=ok]"); await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
     await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
     const d = await laden(page, () => page.click("#sCsv"));
@@ -364,7 +410,7 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     // dieselbe Datei wieder einlesen: keine Fehlerzeile, Telefon unverändert
     await page.click("#sImport"); await page.waitForSelector("dialog[open] #impDatei");
     await page.setInputFiles("dialog[open] #impDatei", { name: "export.csv", mimeType: "text/csv", buffer: d.bytes }); await warte(page, 1200);
-    const info = await page.evaluate(() => ({ fehler: document.querySelectorAll("dialog[open] [data-imp-tabelle] tr.imp-fehler").length, zeilen: document.querySelectorAll("dialog[open] [data-imp-tabelle] tr").length, plus: [...document.querySelectorAll("dialog[open] [data-imp-tabelle] tr")].some((r) => /\+49 171 5550001/.test(r.textContent)) }));
+    const info = await page.evaluate(() => ({ fehler: document.querySelectorAll("dialog[open] [data-imp-tabelle] tr.imp-fehler").length, zeilen: document.querySelectorAll("dialog[open] [data-imp-tabelle] tr").length, plus: [...document.querySelectorAll("dialog[open] [data-imp-tabelle] tr")].some((r) => /\+49 171 5550001/.test(r.textContent) && /05\.04\.2020/.test(r.textContent) && /Umschreibung/.test(r.textContent)) }));
     if (info.fehler || info.zeilen < 5 || !info.plus) f.push("Wiedereinlesen: " + JSON.stringify(info));
     // Formelschutz-Apostroph am Anfang (alte Dateien) wird beim Einlesen entfernt: Name, Telefon, E-Mail
     const r = await page.evaluate(() => BImport.zeileBauen(["'=Muster", "'+49 171 1", "'@x.example.org"], ["name", "telefon", "email"], 2));
