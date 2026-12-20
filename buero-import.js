@@ -37,6 +37,8 @@
     kundennummer: ["kundennummer", "kundennr", "kdnr", "kundenno", "kundenid"],
     bewerbernummer: ["bewerbernummer", "bewerbernr", "ruecklaufnummer", "ruecklaufnr", "bewerbernummerruecklaufnummer"],
   };
+  // Kurzwörter nur als genauer Treffer („Vertragsnummer“ ist nicht „Vertrag am“, „Ausbildungsbeginn“ nicht „Ausbildungsart“)
+  const NUR_EXAKT = new Set(["art", "ausbildung", "vertrag", "anmeldung", "adresse", "anschrift", "kunde", "schueler"]);
   const norm = (s) => String(s == null ? "" : s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]/g, "");
   const namensSchluessel = (s) => String(s || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
   const ziffern = (s) => String(s || "").replace(/\D/g, "");
@@ -49,7 +51,7 @@
     const finde = (n, exakt) => {
       for (const [feld, liste] of Object.entries(SYN)) {
         if (belegt.has(feld)) continue;
-        if (liste.includes(n) || (!exakt && liste.some((s) => s.length >= 5 && n.startsWith(s)))) return feld;
+        if (liste.includes(n) || (!exakt && liste.some((s) => s.length >= 5 && !NUR_EXAKT.has(s) && n.startsWith(s)))) return feld;
       }
       return "";
     };
@@ -221,6 +223,8 @@
     if (!m) return "Büro-Notiz geändert";
     if (!m[3]) return "Stand nicht feststellbar (Import ohne Prüfsumme)";
     if (summe(f) !== m[3]) return "seit dem Import geändert";
+    // Die App des Fahrlehrers setzt aktualisiert_am selbst: jede spätere Änderung fällt damit auf (eine Minute Spielraum für den Import selbst)
+    if (f.aktualisiert_am && f.erstellt_am && Date.parse(f.aktualisiert_am) - Date.parse(f.erstellt_am) > 60000) return "seit dem Import geändert";
     if (f.inaktiv_seit) return "liegt schon im Archiv";
     if (f.paket_id || f.theorie_bestanden_am || f.theorie_abgeschlossen_am || f.praxis_bestanden_am || f.zahlung_gesperrt_seit || f.b197_testfahrt_am) return "wurde schon bearbeitet";
     return "";
@@ -259,7 +263,7 @@
     vp.frei.forEach((f) => { const k = f.fahrlehrer_id || ""; if (!gruppen.has(k)) gruppen.set(k, []); gruppen.get(k).push(f.id); });
     for (const [fl, ids] of gruppen) {
       for (const teil of bloecke(ids)) {
-        let q = supa.from("schueler").update({ inaktiv_seit: heute, buero_notiz: neuNotiz }).in("id", teil).is("inaktiv_seit", null).is("paket_id", null);
+        let q = supa.from("schueler").update({ inaktiv_seit: heute, buero_notiz: neuNotiz }).in("id", teil).like("buero_notiz", "CSV-Import #" + vp.id + " %").is("inaktiv_seit", null).is("paket_id", null);
         q = fl ? q.eq("fahrlehrer_id", fl) : q.is("fahrlehrer_id", null);
         const up = await q.select("*");
         if (up.error) throw new Error(dbFehlerText(up.error));
@@ -463,7 +467,7 @@
       delete dlg.dataset.geaendert; // nichts mehr, was verloren ginge
       s3.innerHTML = `<h3>Fertig</h3><p data-imp-ergebnis><b>${erg.ok.length}</b> ${erg.ok.length === 1 ? "Schüler" : "Schüler"} angelegt${a.dub.length && ST.dubletten === "weg" ? `, <b>${a.dub.length}</b> Dubletten übersprungen` : ""}${a.fehler.length ? `, <b>${a.fehler.length}</b> Zeilen mit Fehler nicht importiert` : ""}${erg.fehl.length ? `, <b>${erg.fehl.length}</b> von der Datenbank abgelehnt` : ""}.</p>
         ${erg.fehl.length ? `<ul class="imp-liste">${erg.fehl.map((f) => `<li>Zeile ${f.nr} (${esc(f.name)}): ${esc(f.grund)}</li>`).join("")}</ul>` : ""}
-        <p class="leise klein">Die Schüler tragen in der Büro-Notiz „${esc(marke)}“. „Import rückgängig“ legt sie ins Archiv (24 Stunden lang, nichts wird gelöscht). Noch ohne Fahrlehrer? Die Liste „Aktiv“ zeigt sie zum Zuordnen.</p>
+        <p class="leise klein">Die Schüler tragen in der Büro-Notiz „${esc(marke)}“. Die Kennung in der Büro-Notiz bitte stehen lassen, sonst geht „Rückgängig“ für diesen Schüler nicht mehr. „Import rückgängig“ legt sie ins Archiv (24 Stunden lang, nichts wird gelöscht). Noch ohne Fahrlehrer? Die Liste „Aktiv“ zeigt sie zum Zuordnen.</p>
         <div data-imp-rueck>${erg.ok.length ? `<button type="button" class="knopf" data-imp-rueckgaengig>Import rückgängig</button>` : ""}</div>`;
       zeigeSchritt(3); knopf.textContent = "Fertig"; knopf.disabled = false;
       toast(`${erg.ok.length} ${erg.ok.length === 1 ? "Schüler" : "Schüler"} importiert`);

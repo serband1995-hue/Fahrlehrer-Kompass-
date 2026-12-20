@@ -340,6 +340,32 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
     return f;
   });
+  await pruefe("Z1", "Spalten-Erkennung streng: „Vertragsnummer“ und „Ausbildungsbeginn“ werden nicht zugeordnet, „Anmeldung“ und „Art“ nur als genauer Treffer", async () => {
+    const f = [];
+    const m = (k) => page.evaluate((x) => BImport.zuordnen(x), k);
+    const a = await m(["Name", "Vertragsnummer", "Ausbildungsbeginn", "Anmeldungsgrund", "Artikel"]);
+    if (a.slice(1).some((x) => x)) f.push("falsch zugeordnet: " + a.join());
+    const b = await m(["Name", "Anmeldung", "Art"]);
+    if (b.join() !== "name,vertrag_am,ausbildungsart") f.push("genauer Treffer: " + b.join());
+    const c = await m(["Vorname", "Nachname", "Vertrag am", "Ausbildungsart"]);
+    if (c.join() !== "vorname,nachname,vertrag_am,ausbildungsart") f.push("Vertrag am / Ausbildungsart: " + c.join());
+    return f;
+  });
+  await pruefe("I5j", "Von der App geänderter Schüler (aktualisiert_am > erstellt_am + 1 Minute) bleibt aktiv; Satz zur Kennung im Ergebnis", async () => {
+    const f = [];
+    await dateiWaehlen(page, datei("app.csv", csv([["Name", "Telefon"], ["App Eins Muster", "0155 7000001"], ["App Zwei Muster", "0155 7000002"]]), "utf8"));
+    await page.click("dialog[open] footer button[value=ok]"); await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
+    if (!/Kennung in der Büro-Notiz bitte stehen lassen/.test(await page.$eval("dialog[open] [data-imp-schritt3]", (e) => e.textContent))) f.push("Satz zur Kennung fehlt");
+    await page.evaluate(() => { const z = window.__FAKE.tabellen.schueler.find((y) => y.name === "App Eins Muster"); z.aktualisiert_am = new Date(Date.parse(z.erstellt_am) + 5 * 60000).toISOString(); const w = window.__FAKE.tabellen.schueler.find((y) => y.name === "App Zwei Muster"); w.aktualisiert_am = z.erstellt_am; });
+    await page.click("dialog[open] [data-imp-rueckgaengig]");
+    await page.waitForSelector("dialog[open]:has-text('Import rückgängig machen?') button[value=ok]");
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click();
+    await page.waitForSelector("[data-imp-rueckmeldung]", { timeout: 6000 });
+    const m = await page.$eval("[data-imp-rueckmeldung]", (e) => e.textContent);
+    if (!/1 Schüler ins Archiv gelegt/.test(m) || !/App Eins Muster: seit dem Import geändert/.test(m)) f.push("Meldung: " + m);
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
+    return f;
+  });
   await pruefe("I2c", "UTF-8 mit BOM, Komma, „Name“ in einer Spalte, Anschrift in einer Spalte, Dublette innerhalb der Datei", async () => {
     const t = '\ufeffName,Handy,Geburtstag,Adresse,Klasse\n"Muster, Lena",0172 5550001,07.08.2002,"Musterweg 5, 12345 Musterstadt",b\nLena Muster,0172 5550001,07.08.2002,,B\nUte Muster,0172 5550003,2003-09-10,Hauptstr. 1,Z99\n';
     await dateiWaehlen(page, datei("utf8.csv", t, "utf8"));

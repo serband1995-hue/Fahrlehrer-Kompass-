@@ -867,6 +867,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     lte(k, v) { this.filter.push((r) => r[k] != null && r[k] <= v); return this; }
     lt(k, v) { this.filter.push((r) => r[k] != null && r[k] < v); return this; }
     gt(k, v) { this.filter.push((r) => r[k] != null && r[k] > v); return this; }
+    like(k, muster) { const re = new RegExp("^" + String(muster).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*") + "$"); this.filter.push((r) => re.test(String(r[k] == null ? "" : r[k]))); return this; }
     is(k, v) { this.filter.push((r) => (r[k] == null ? null : r[k]) === v); return this; }
     not(k, op, v) { if (op === "is") this.filter.push((r) => (r[k] == null ? null : r[k]) !== v); return this; }
     order(k, o) { this.sort.push([k, !(o && o.ascending === false)]); return this; }
