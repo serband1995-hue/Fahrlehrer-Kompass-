@@ -65,7 +65,7 @@ function pruefe(name, bed, info) { if (bed) { ok++; console.log("ok  " + name); 
 const morgen = new Date(Date.now() + 2 * 86400000), iso = `${morgen.getFullYear()}-${String(morgen.getMonth() + 1).padStart(2, "0")}-${String(morgen.getDate()).padStart(2, "0")}`;
 
 // ---------- A) buchen.html ----------
-async function buchen({ regeln, bookAntwort, breite = 412, schema = "light" } = {}) {
+async function buchen({ regeln, bookAntwort, breite = 412, schema = "light", rechtstexte = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: breite, height: 900 }, colorScheme: schema });
   const page = await ctx.newPage(); const js = [];
   page.on("pageerror", (e) => js.push(String(e)));
@@ -76,6 +76,7 @@ async function buchen({ regeln, bookAntwort, breite = 412, schema = "light" } = 
     if (a === "book") return r.fulfill(bookAntwort || { contentType: "application/json", body: JSON.stringify({ ok: true, storno_token: "00000000-0000-4000-8000-000000000000" }) });
     return r.fulfill({ status: 400, body: "{}" });
   });
+  if (rechtstexte) await page.route(basis + "buchen.html*", async (r) => { const t = (await readFile(join(ROOT, "buchen.html"), "utf8")).replace("const RECHTSTEXTE_FUER_ALLE = false;", "const RECHTSTEXTE_FUER_ALLE = true;"); r.fulfill({ contentType: "text/html", body: t }); });
   await page.goto(basis + "buchen.html?typ=schalt&lehrer=muster");
   await page.waitForSelector(`.cal-day.frei[data-iso="${iso}"]`).catch(async () => { await page.click("#mNext"); await page.waitForSelector(`.cal-day.frei[data-iso="${iso}"]`); });
   return { page, ctx, js };
@@ -88,8 +89,7 @@ const bisSlot = async (page) => { await page.click(`.cal-day.frei[data-iso="${is
   pruefe("A2 Vorlauf sichtbar (mindestens 2 Stunden, höchstens 56 Tage)", /Mindestens 2 Stunden/.test(z) && /Höchstens 56 Tage/.test(z), z);
   await bisSlot(page);
   pruefe("A3 vor dem Absenden: „Absage bis 48 Stunden vorher kostenlos möglich.“", (await page.locator("#regelAbsage").innerText()) === "Absage bis 48 Stunden vorher kostenlos möglich.");
-  const ds = page.locator("#datenschutzHinweis a");
-  pruefe("A4 Datenschutz-Hinweis mit Link auf datenschutz.html", (await ds.getAttribute("href")) === "datenschutz.html" && /Datenschutzerklärung/.test(await ds.innerText()));
+  pruefe("A4 Schalter false (Rechtstexte nur Super-Admin): Satz ohne Link auf datenschutz.html", (await page.locator("#datenschutzHinweis a").count()) === 0 && (await page.locator("#datenschutzHinweis").innerText()) === "Deine Angaben nutzt deine Fahrschule nur für diese Buchung.");
   const knopf = await page.locator("#bookBtn").boundingBox(), hin = await page.locator("#datenschutzHinweis").boundingBox();
   pruefe("A5 Hinweis steht vor dem Knopf „Termin buchen“", hin.y + hin.height <= knopf.y + 1);
   pruefe("A6 kein Pflicht-Häkchen (Hinweis, keine Checkbox im Formular)", (await page.locator(".form input[type=checkbox]").count()) === 0);
@@ -104,7 +104,14 @@ const bisSlot = async (page) => { await page.click(`.cal-day.frei[data-iso="${is
   pruefe("A9 ohne Regeln vom Server: keine Zeilen-Einschränkung, Hinweistext wie bisher (24)", (await page.locator("#regelZeiten").isHidden()));
   await bisSlot(page);
   pruefe("A10 Standard: Hinweis „Absage bis 24 Stunden vorher“", /bis 24 Stunden vorher/.test(await page.locator("#regelAbsage").innerText()) || (await page.locator("#regelAbsage").innerText()) === "");
-  pruefe("A11 Datenschutz-Link auch ohne Regeln da", (await page.locator("#datenschutzHinweis a[href='datenschutz.html']").count()) === 1);
+  pruefe("A11 Schalter false: auch ohne Regeln Satz da, kein Link", (await page.locator("#datenschutzHinweis a").count()) === 0 && /nur für diese Buchung/.test(await page.locator("#datenschutzHinweis").innerText()));
+  await ctx.close();
+}
+{
+  const { page, ctx } = await buchen({ rechtstexte: true });
+  await bisSlot(page);
+  const ds = page.locator("#datenschutzHinweis a");
+  pruefe("A11b Schalter true: Satz mit Link datenschutz.html", (await ds.getAttribute("href")) === "datenschutz.html" && /Datenschutzerklärung/.test(await ds.innerText()));
   await ctx.close();
 }
 {

@@ -76,7 +76,7 @@
       </select>
       <div class="hint" id="regelAbsage" style="margin:2px 0 0;"></div>
       <!-- Datenschutz (T3): Hinweis statt Pflicht-Häkchen, die Angaben dienen nur der Terminverwaltung -->
-      <div class="hint" id="datenschutzHinweis" style="margin:2px 0 0;">Wir speichern deine Angaben nur, um deinen Termin zu verwalten. Mehr dazu in der <a href="datenschutz.html" style="color:#8fc98a;">Datenschutzerklärung</a>.</div>
+      <div class="hint" id="datenschutzHinweis" style="margin:2px 0 0;"></div>
       <button class="btn" id="bookBtn">Termin buchen</button>
       <div class="err" id="bookErr"></div>
     </div>
@@ -92,6 +92,16 @@
   </div>
 </div>
 <script>
+// Dritter Schalter, zusammen mit index.html und buero-einstellungen.js umstellen: false = Rechtstexte nur für den Super-Admin (Satz ohne Link),
+// true = Satz mit Link auf die Datenschutzerklärung.
+const RECHTSTEXTE_FUER_ALLE = false;
+(function(){
+  const el = document.getElementById("datenschutzHinweis"); if(!el) return;
+  if(RECHTSTEXTE_FUER_ALLE){
+    el.append("Wir speichern deine Angaben nur, um deinen Termin zu verwalten. Mehr dazu in der ");
+    const a = document.createElement("a"); a.href = "datenschutz.html"; a.style.color = "#8fc98a"; a.textContent = "Datenschutzerklärung"; el.append(a, ".");
+  } else el.textContent = "Deine Angaben nutzt deine Fahrschule nur für diese Buchung.";
+})();
 const API = "https://oectrvkjunntzsggyhxv.supabase.co/functions/v1/public-booking";
 const params = new URLSearchParams(window.location.search);
 let TYP = params.get("typ");
