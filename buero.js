@@ -1838,7 +1838,7 @@ async function archivNachPruefung(sids, opt) {
 function archivTermineHinweisHTML() {
   const l = S.schueler.filter((s) => !istAktiv(s) && s.archiv_auto_pt).map((s) => ({ s, n: kuenftigeTermineVon(s.id).length + kuenftigePruefungenVon(s.id).length })).filter((e) => e.n);
   if (!l.length) return "";
-  return `<details class="karte pt-hinweis-karte" data-archivtermine open><summary class="karte-kopf"><h2>${l.length} Archivierte ${l.length === 1 ? "hat" : "haben"} noch künftige Termine</h2></summary>
+  return `<details class="karte pt-hinweis-karte" data-archivtermine open><summary class="karte-kopf"><h2>${l.length === 1 ? "1 Archivierter hat" : l.length + " Archivierte haben"} noch künftige Termine</h2></summary>
     <ul class="pt-liste">${l.map(({ s, n }) => `<li><span><b>${esc(s.name)}</b>, ${n} künftige${n === 1 ? "r Termin" : " Termine"}, seit ${esc(datumDE(s.inaktiv_seit))} im Archiv</span> <span class="knopfreihe"><button class="knopf klein haupt" data-aterm="${esc(s.id)}" type="button">Termine absagen</button><button class="knopf klein" data-alassen="${esc(s.id)}" type="button">So lassen</button></span></li>`).join("")}</ul></details>`;
 }
 let ARCHIV_ALT = { zeit: 0, liste: null, laedt: false };
