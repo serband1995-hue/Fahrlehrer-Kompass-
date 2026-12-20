@@ -201,6 +201,18 @@ for (const [breite, hoehe] of [[1920, 1080], [1366, 768], [1024, 768]]) {
   }
 }
 
+// 3b) Schülerliste in Zwischenbreiten (19.12.2026: Knöpfe ragten bei 1536/1680 und 1220 aus der Karte)
+for (const breite of [1220, 1536, 1680, 1800]) {
+  const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", breite, hoehe: 900, hash: "#schueler" });
+  await page.waitForTimeout(150);
+  await pruefeBreite(page, `schueler@${breite}`);
+  await pruefeLayout(page, `schueler@${breite}`);
+  const ueber = await page.evaluate(() => { const k = document.querySelector(".schueler-karte"), t = document.querySelector(".schuelertab"); return k && t ? Math.round(t.getBoundingClientRect().right - k.getBoundingClientRect().right) : 0; });
+  if (ueber > 1) fehler(`schueler@${breite}: Tabelle ragt ${ueber} px über die Karte`);
+  if (konsole.length) fehler(`schueler@${breite}: Konsole: ${konsole.join(" | ")}`);
+  await ctx.close();
+}
+
 // 4) Fristen: Zahlung erfassen, Bearbeiten-Dialog, Prüfungen der Eingaben
 {
   const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", hash: "#fristen" });
