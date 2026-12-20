@@ -83,7 +83,7 @@ function renderBelege() {
         <button class="knopf haupt" type="button" id="belegNeu">Neuer Beleg</button>
       </div>
       ${S.belegeFehler ? `<p class="fl-warnung">${esc(S.belegeFehler)}</p>` : ""}
-      ${liste.length ? `<table class="tabelle"><thead><tr><th class="zahlspalte">Nr.</th><th>Datum</th><th>Schüler und Zweck</th><th class="nur-breit">Zahlart</th><th class="zahlspalte">Betrag</th><th></th></tr></thead><tbody>${zeilen}</tbody></table>`
+      ${liste.length ? `<table class="tabelle" data-csv="Belege"><thead><tr><th class="zahlspalte">Nr.</th><th>Datum</th><th>Schüler und Zweck</th><th class="nur-breit">Zahlart</th><th class="zahlspalte">Betrag</th><th></th></tr></thead><tbody>${zeilen}</tbody></table>`
         : `<p class="leer">${suche ? "Kein Beleg gefunden." : "Noch keine Belege."}</p>`}
       ${liste.length > 300 ? `<p class="leise klein">Angezeigt: die neuesten 300 von ${liste.length}. Bitte oben suchen.</p>` : ""}
       <p class="leise klein">Ein Beleg bekommt die nächste freie Nummer und lässt sich danach nicht mehr ändern oder löschen. Ist etwas falsch, wird er storniert: Dann entsteht ein Gegenbeleg mit eigener Nummer und negativem Betrag. „Drucken“ öffnet den Druck; dort lässt sich der Beleg auch als PDF speichern.${belegBargeldAn() ? "" : " Bargeld-Belege sind ausgeschaltet (Einstellungen › Belege &amp; Quittungen)."}</p>
