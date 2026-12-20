@@ -294,6 +294,16 @@ await seed("g7"); await db.query(`insert into public.kalender_termine (id, fahrs
 await ptNeu("g7", "B", "bestanden", plus(-1));
 ok("Archiviert, künftige Fahrstunde bleibt unangetastet", (await sz("g7")).d === plus(-1) && (await eins(db, `select status from public.kalender_termine where id = 'g7t'`)).status === 'geplant');
 
+// ---------- 6b. Reine Bearbeitung ohne Änderung, Zukunftsdatum ----------
+await seed("h1"); const ph = await ptNeu("h1", "B", "bestanden", plus(-3));
+await als(db, U.buero, `update public.schueler set inaktiv_seit = null where id = 'h1'`);
+r = await als(db, U.buero, `update public.pruefungstermine set pruefer = 'Y', schueler_id = schueler_id, art = art, klasse = klasse, datum = datum, status = status where id = $1`, [ph]);
+ok("Büro holt zurück und bearbeitet nur den Prüfer (SET-Liste mit allen Spalten): bleibt aktiv", !r.fehler && (await sz("h1")).d === null, [r, await sz("h1")]);
+r = await als(db, U.buero, `update public.pruefungstermine set datum = $2 where id = $1`, [ph, plus(-2)]);
+ok("echte Datumsänderung löst weiter aus: archiviert mit neuem Datum", !r.fehler && (await sz("h1")).d === plus(-2), [r, await sz("h1")]);
+await seed("h2"); await ptNeu("h2", "B", "bestanden", plus(5));
+ok("bestanden mit Datum in der Zukunft: Archiv-Datum höchstens heute", (await sz("h2")).d === heute, await sz("h2"));
+
 // ---------- 7. Fehler blockiert nie das Ergebnis ----------
 await seed("x1");
 const px = await ptNeu("x1", "B", "geplant");

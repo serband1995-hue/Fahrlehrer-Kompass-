@@ -158,6 +158,7 @@ begin
     end loop;
   end if;
   if fertig and kl = 'B197' and s.b197_testfahrt_am is null then fertig := false; end if;
+  maxd := least(maxd, (now() at time zone 'Europe/Berlin')::date); -- nie ein Archiv-Datum in der Zukunft
   perform set_config('kompass.archiv_auto', '1', true);
   begin
     if fertig then
@@ -189,6 +190,11 @@ begin
     end if;
     if tg_op = 'INSERT' then
       if new.status = 'bestanden' then perform public.archiv_auto_pruefen(new.schueler_id::text); end if;
+      return null;
+    end if;
+    -- nur bei echter Änderung (das Büro-Formular sendet schueler_id, art, klasse, datum immer mit)
+    if new.status is not distinct from old.status and new.art is not distinct from old.art and new.klasse is not distinct from old.klasse
+       and new.datum is not distinct from old.datum and new.schueler_id::text is not distinct from old.schueler_id::text then
       return null;
     end if;
     if new.status = 'bestanden' or old.status = 'bestanden' then

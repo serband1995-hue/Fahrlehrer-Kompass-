@@ -1822,13 +1822,13 @@ async function archivNachPruefung(sids, opt) {
     if (!absagen || !absagen.length) continue;
     await sageTermineAb(absagen, `${s.name} liegt im Archiv, ${absagen.length === 1 ? "1 Termin" : absagen.length + " Termine"} abgesagt`);
   }
-  if (!serverOk || (opt && opt.altFrage === false)) return;
+  if (opt && opt.altFrage === false) return; // Spalte/Auslöser fehlt (serverOk false) oder hat nicht archiviert: alte Frage unten
   // Server hat nicht archiviert, obwohl alle Pflichtklassen bestanden sind (Auslöser fehlt): alte Frage
   for (const id of ids) {
     const s = S.schueler.find((x) => x.id === id);
     if (!s || !istAktiv(s) || !vorher[id]) continue;
     const st = KR.archivStand(s, S.pruefungstermine.filter((p) => p.schueler_id === id));
-    if (st.ok && !s.archiv_auto_pt && opt && opt.nachBestanden) await insArchiv(id);
+    if (st.ok && !s.archiv_auto_pt && opt && opt.nachBestanden) await insArchiv(id); // R1/T2: ohne Migration gilt die alte Frage
   }
 }
 /* R1/T2: Archiv nach bestandener Prüfung – Hinweise im Bereich „Prüfungen“

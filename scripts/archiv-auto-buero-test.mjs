@@ -163,6 +163,16 @@ try {
   const zahlen = await db(page, () => ({ ergebnisse: pruefErgebnisse("praxis").filter((e) => ["ax1", "ax2", "ax3"].includes(e.schueler_id)).length, anm: S.schueler.filter((s) => ["ax1", "ax2", "ax3"].includes(s.id)).filter((s) => schuelerPasst(s, zahlenFilter())).length }));
   pruefe("7b Statistik/Quote: Prüfungen der Archivierten zählen (ax1 1, ax2 2, ax3 1 = 4) und sie bleiben in der Zählung", zahlen.ergebnisse === 4 && zahlen.anm === 3, JSON.stringify(zahlen));
 
+  // 9. Spalte archiv_auto_pt fehlt (Migration noch nicht da): das select liefert einen Fehler → alte Frage „ins Archiv legen?“
+  await page.goto(page.url().split("#")[0] + "#pruefungen?ansicht=ergebnis"); await fertig(page);
+  await db(page, () => { S.schueler.push(Object.assign({}, S.schueler.find((x) => x.id === "ax4"), { id: "ax6", name: "Archiv Sechs", inaktiv_seit: null })); S.pruefungstermine.push(Object.assign({}, S.pruefungstermine.find((p) => p.id === "p-ax4"), { id: "p-ax6", schueler_id: "ax6", status: "bestanden", datum: KR.todayISO() })); });
+  await db(page, () => { const orig = supa.from.bind(supa); window.__origFrom = orig; supa.from = (n) => { const q = orig(n); if (n === "schueler") { const s0 = q.select.bind(q); q.select = (c) => { if (/archiv_auto_pt/.test(c)) return { in: () => Promise.resolve({ data: null, error: { message: "column schueler.archiv_auto_pt does not exist" } }) }; return s0(c); }; } return q; }; });
+  await db(page, () => { archivNachPruefung(["ax6"], { nachBestanden: true }); }); await page.waitForTimeout(600);
+  const fa9 = (await page.locator("dialog[open]").count()) ? await dlg(page).innerText() : "";
+  pruefe("9 Spalte fehlt → alte Frage „ins Archiv legen?“ kommt", /ins Archiv legen/.test(fa9), fa9.slice(0, 120));
+  await db(page, () => { supa.from = window.__origFrom; });
+  while ((await page.locator("dialog[open]").count()) > 0) { await page.keyboard.press("Escape"); await page.waitForTimeout(200); }
+
   pruefe("8 keine Konsolenfehler", konsole.filter((k) => !/brightsky|Failed to load resource|net::ERR/.test(k)).length === 0, konsole.join(" | ").slice(0, 300));
 } catch (e) { schlecht++; console.log("FEHLER  Abbruch: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" ") : e)); }
 await browser.close(); server.close();

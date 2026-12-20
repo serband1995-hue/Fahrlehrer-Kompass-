@@ -82,6 +82,8 @@ const a = await page.evaluate(() => {
   return { name: s.name, t, imArchiv: imArchivVon(s), datum: archivDatumVon(s) };
 });
 pruefe("C1 App-Archiv zeigt den vom Büro archivierten Schüler („im Archiv seit“)", a.imArchiv && a.datum === "2026-12-10" && a.t.includes(a.name) && /im Archiv seit/.test(a.t), a.t.slice(0, 200));
+const rs = await page.evaluate(() => { const s = DB.students.find((x) => imArchivVon(x) && !x.passed); openReactivateSheet(s, () => {}); const h = document.body.innerText; return { zurueck: /Zurückholen geht im Büro/.test(h), einfach: !!document.getElementById("reactNormal"), inakt: (_schuelerFristen[s.id] || {}).inaktiv_seit || null }; });
+pruefe("C2 App: Büro-Archivierte „Reaktivieren“ zeigt „Zurückholen geht im Büro“, kein „Einfach reaktivieren“", rs.zurueck && !rs.einfach && !!rs.inakt, JSON.stringify(rs));
 pruefe("D keine Seitenfehler", fehler.length === 0, fehler.join(" | ").slice(0, 300));
 await browser.close(); server.close();
 console.log(`\nArchiv-Auto (App): ${ok} ok, ${schlecht} Fehler`);

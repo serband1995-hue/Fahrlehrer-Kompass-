@@ -10462,7 +10462,7 @@ function openErgebnisKorrektur(exId,nachher){
     _ergebnisAnwenden(s,null,alt);
     if(s&&!ex.b197&&alt.result==="fail")s.attempts=Math.max(0,(s.attempts||0)-1);
     if(s)logHist(s,"note","Prüfungseintrag gelöscht");
-    _loeschenMitRueckgaengig(()=>DB.exams,ex,"Prüfungseintrag gelöscht",nachher,null,()=>{ if(s){ if(alt.result==="pass"&&!ex.b197&&!s.passed)s.passed=alt.date; if(!ex.b197&&alt.result==="fail")s.attempts=(s.attempts||0)+1; } });
+    _loeschenMitRueckgaengig(()=>DB.exams,ex,"Prüfungseintrag gelöscht",nachher,null,()=>{ if(s){ if(alt.result==="pass"&&!ex.b197&&!s.passed&&passedFuerAlle(s,ex))s.passed=alt.date; if(!ex.b197&&alt.result==="fail")s.attempts=(s.attempts||0)+1; } });
   });
 }
 function routeWaitlist(){
@@ -16826,6 +16826,11 @@ function bindExamReady(s,rerender){
 /* Reaktivieren – mit optionalem B197-Schaltkompetenz-Nachweis + Prüfer */
 function openReactivateSheet(s,rerender){
   ensureDB();
+  { const f=(typeof _schuelerFristen!=="undefined"&&_schuelerFristen[s.id])||null; // R1/T2: Büro-/Auto-Archiv (inaktiv_seit) kann nur das Büro zurückholen
+    if(f&&f.inaktiv_seit){ openSheet(`<div class="sheet-h">${esc(s.name)} liegt im Archiv</div>
+      <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">Zurückholen geht im Büro.</p>
+      <div class="es-actions"><button class="es-act" id="reactZu">Schließen</button></div>`);
+      $("#reactZu").addEventListener("click",closeSheet); return; } }
   openSheet(`<div class="sheet-h">${esc(s.name)} reaktivieren</div>
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">Warum kommt ${esc(s.name)} zurück?</p>
     <div class="es-actions">
