@@ -1,6 +1,7 @@
 // Fahrlehrer-Kompass — Buchungs-API + E-Mail + Web-Push-Benachrichtigungen
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
+import { absageErlaubt, absageZuSpaetText, buchungsGrund, filtereSlots, grundText, leseRegeln, regelnFuerSeite, SCHLUESSEL as REGEL_SCHLUESSEL, stundenText, type Regeln, STANDARD as REGEL_STANDARD } from "./regeln.ts";
 
 const SUPA_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -38,6 +39,20 @@ async function getFahrlehrerId(slug: string | null): Promise<string> {
     if (fs && fs.aktiv === false) throw new LehrerFehler(404, "Fahrlehrer nicht gefunden");
   }
   return p.id;
+}
+
+// Terminregeln der Fahrschule dieses Fahrlehrers (Büro: Einstellungen, „Online-Buchung“). Wirft nie: bei jedem Fehler
+// (Tabelle fehlt, Datenbank nicht erreichbar, Wert kaputt) gilt wie bisher der Standard (Absage bis 24 Std., keine Einschränkung).
+async function ladeRegeln(fahrlehrerId: string | null): Promise<Regeln> {
+  try {
+    if (!fahrlehrerId) return REGEL_STANDARD;
+    const supa = svc();
+    const { data: p } = await supa.from("profiles").select("fahrschule_id").eq("id", fahrlehrerId).maybeSingle();
+    if (!p || !p.fahrschule_id) return REGEL_STANDARD;
+    const { data, error } = await supa.from("fahrschule_einstellungen").select("wert").eq("fahrschule_id", p.fahrschule_id).eq("schluessel", REGEL_SCHLUESSEL).maybeSingle();
+    if (error || !data) return REGEL_STANDARD;
+    return leseRegeln(data.wert);
+  } catch (_e) { return REGEL_STANDARD; }
 }
 
 async function getSnapshot(fahrlehrerId: string): Promise<any> {
@@ -444,6 +459,7 @@ Deno.serve(async (req: Request) => {
       if (!gueltigerTyp(typ) || !gueltigerMonat(month)) return json({ error: "typ und month erforderlich" }, 400);
       const fahrlehrerId = await getFahrlehrerId(lehrer);
       const dbData = await getSnapshot(fahrlehrerId);
+      const regeln = await ladeRegeln(fahrlehrerId);
       const [y, m] = (month as string).split("-").map(Number);
       const dim = new Date(y, m, 0).getDate();
       const extra = await autoBelegung(autoId, fahrlehrerId, `${month}-01`, `${month}-${String(dim).padStart(2, "0")}`, typ);
@@ -452,9 +468,9 @@ Deno.serve(async (req: Request) => {
       for (let d = 1; d <= dim; d++) {
         const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
         if (iso < today) continue;
-        if (kuenftigeSlots(iso, freeSlotsForDay(iso, dbData, extra)).length) days[iso] = true;
+        if (filtereSlots(regeln, iso, kuenftigeSlots(iso, freeSlotsForDay(iso, dbData, extra)), berlinZeitpunkt, Date.now(), today).length) days[iso] = true;
       }
-      return json({ days });
+      return json({ days, regeln: regelnFuerSeite(regeln) });
     }
 
     if (action === "slots") {
@@ -464,7 +480,8 @@ Deno.serve(async (req: Request) => {
       const fahrlehrerId = await getFahrlehrerId(lehrer);
       const dbData = await getSnapshot(fahrlehrerId);
       const extra = await autoBelegung(autoId, fahrlehrerId, date as string, date as string, typ);
-      return json({ slots: kuenftigeSlots(date as string, freeSlotsForDay(date as string, dbData, extra)) });
+      const regeln = await ladeRegeln(fahrlehrerId);
+      return json({ slots: filtereSlots(regeln, date as string, kuenftigeSlots(date as string, freeSlotsForDay(date as string, dbData, extra)), berlinZeitpunkt, Date.now(), todayISO()), regeln: regelnFuerSeite(regeln) });
     }
 
     if (action === "book" && req.method === "POST") {
@@ -481,6 +498,9 @@ Deno.serve(async (req: Request) => {
       if (email && (String(email).length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email)))) return json({ error: "Bitte eine gültige E-Mail-Adresse eingeben." }, 400);
       if (berlinZeitpunkt(date, von) <= Date.now()) return json({ error: "Dieser Termin liegt in der Vergangenheit. Bitte wähle einen anderen." }, 409);
       const fahrlehrerId = await getFahrlehrerId(lehrer);
+      const regeln = await ladeRegeln(fahrlehrerId);
+      const regelGrund = buchungsGrund(regeln, date, von, bis, berlinZeitpunkt(date, von), Date.now(), todayISO());
+      if (regelGrund) return json({ error: grundText(regelGrund, regeln) }, 409);
       const dbData = await getSnapshot(fahrlehrerId);
       const extra = await autoBelegung(autoId || (typeof body?.auto === "string" ? body.auto : null), fahrlehrerId, date, date, typ);
       const stillFree = freeSlotsForDay(date, dbData, extra).some((s) => s.von === von && s.bis === bis);
@@ -528,16 +548,17 @@ Deno.serve(async (req: Request) => {
         }
         return json({ error: "Konnte Termin nicht speichern." }, 500);
       }
+      // Bekannt und gewollt: Die Mail nennt die Frist vom Buchungstag; der Storno-Link prüft immer die aktuell eingestellte Frist.
       if (email) {
         const link = esc(stornoLinkFor(inserted.storno_token));
         await sendEmail(email, "Termin bestätigt: " + fmtDatum(date), emailShell("Termin bestätigt ✓", `
           <p>Hey ${esc(String(name).trim().split(" ")[0])},</p>
           <p>deine Fahrstunde ist gebucht:</p>
           <p style="font-size:17px;font-weight:700;">${esc(fmtDatum(date))} · ${esc(von)}–${esc(bis)} Uhr</p>
-          <p>Falls du absagen musst: bis <b>24 Std. vorher</b> hier möglich —<br>
+          <p>Falls du absagen musst: ${regeln.absage_std > 0 ? `bis <b>${esc(stundenText(regeln.absage_std))} vorher</b>` : "bis <b>zum Beginn des Termins</b>"} hier möglich —<br>
           <a href="${link}" style="color:#3a7350;">${link}</a></p>
           <p style="font-size:13px;color:#6a6a5f;background:#eee9db;padding:10px 12px;border-radius:8px;margin-top:10px;">
-          Wichtig: Bei einer Absage <b>weniger als 24 Stunden</b> vor dem Termin ist eine Online-Stornierung nicht mehr möglich. Bitte melde dich dann direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.</p>
+          Wichtig: ${regeln.absage_std > 0 ? `Bei einer Absage <b>weniger als ${esc(stundenText(regeln.absage_std))}</b> vor dem Termin` : "Nach dem Beginn des Termins"} ist eine Online-Stornierung nicht mehr möglich. Bitte melde dich dann direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.</p>
         `));
       }
       await sendPushToFahrlehrer(fahrlehrerId, "🔔 Neue Online-Buchung", `${String(name).trim()} · ${fmtDatum(date)} ${von} Uhr`);
@@ -554,15 +575,17 @@ Deno.serve(async (req: Request) => {
       if (!booking) return json({ error: "not_found" }, 404);
       if (booking.status === "storniert") return json({ status: "already_cancelled", datum: booking.datum, von: booking.von });
       const stundenBis = (berlinZeitpunkt(booking.datum, booking.von) - Date.now()) / 3600000;
-      if (stundenBis < 24) {
+      const regeln = await ladeRegeln(booking.fahrlehrer_id);
+      if (!absageErlaubt(regeln, stundenBis)) {
         return json({
           status: "too_late",
           datum: booking.datum,
           von: booking.von,
-          message: "Eine Online-Stornierung ist innerhalb von 24 Stunden vor dem Termin nicht mehr möglich. Bitte melde dich direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.",
+          absage_std: regeln.absage_std,
+          message: absageZuSpaetText(regeln),
         });
       }
-      if (req.method !== "POST") return json({ status: "cancellable", datum: booking.datum, von: booking.von, bis: booking.bis });
+      if (req.method !== "POST") return json({ status: "cancellable", datum: booking.datum, von: booking.von, bis: booking.bis, absage_std: regeln.absage_std });
       const { error: updErr } = await supa.from("public_bookings").update({ status: "storniert", storniert_at: new Date().toISOString(), cancel_synced: false })
         .eq("id", booking.id).eq("status", "bestaetigt");
       if (updErr) return json({ error: "Konnte nicht stornieren." }, 500);
