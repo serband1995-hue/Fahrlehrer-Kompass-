@@ -57,7 +57,7 @@ function testSchueler(heute) {
 const top = (page) => page.locator("dialog[open]").last();
 
 
-const REITER = ["uebersicht", "nachweis", "pruefungen", "zahlungen", "notizen"];
+const REITER = ["uebersicht", "nachweis", "pruefungen", "zahlungen", "dokumente", "notizen"];
 const sid = testSchueler();
 
 // ---------- 1. Liste, Name, Nachweis-Knopf, Reiter ----------

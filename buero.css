@@ -1633,3 +1633,25 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 .imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .imp-liste{margin:6px 0 10px 18px;}
 @media print{.csv-leiste{display:none;}}
+/* R2 T4: Dokumente am Schüler (Reiter in der Akte). Design B: Kennzahlen zuerst, Haarlinien, keine Schatten */
+.dok-seite{display:flex;flex-direction:column;gap:16px;min-width:0;}
+.dok-seite .kz-reihe{grid-template-columns:repeat(4,minmax(0,1fr));margin:0;}
+.dok-form{display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr) auto;gap:12px 16px;align-items:end;}
+.dok-feld{display:flex;flex-direction:column;gap:4px;min-width:0;font-weight:600;font-size:14px;color:var(--muted);}
+.dok-feld select,.dok-feld input[type=file]{width:100%;min-height:44px;font:inherit;color:var(--txt);}
+.dok-form .knopf{min-height:44px;}
+#dokStatus{margin:10px 0 0;min-height:1.3em;}
+.dok-liste{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line-soft);}
+.dok-zeile{display:flex;justify-content:space-between;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line-soft);}
+.dok-info{min-width:0;flex:1 1 260px;}
+.dok-kopf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.dok-name{font-family:var(--f-kopf);font-weight:600;overflow-wrap:anywhere;}
+.dok-meta{margin-top:2px;}
+.dok-knoepfe{display:flex;gap:8px;flex-wrap:wrap;}
+.dok-knoepfe .knopf{min-height:40px;}
+.dok-im-korb .dok-name{color:var(--muted);text-decoration:line-through;}
+.dok-korb>summary{cursor:pointer;font-family:var(--f-kopf);font-weight:600;min-height:32px;display:flex;align-items:center;}
+.dok-korb[open]>summary{margin-bottom:4px;}
+@media (max-width:900px){ .dok-seite .kz-reihe{grid-template-columns:repeat(2,minmax(0,1fr));} .dok-form{grid-template-columns:minmax(0,1fr);} .dok-form .knopf{width:100%;} }
+@media (max-width:520px){ .dok-knoepfe{width:100%;} .dok-knoepfe .knopf{flex:1 1 calc(50% - 8px);min-height:44px;} .dok-seite .akte-karte{padding:16px;} }
+#dokInhalt{display:flex;flex-direction:column;gap:16px;min-width:0;}

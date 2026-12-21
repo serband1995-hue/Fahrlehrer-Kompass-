@@ -12,6 +12,10 @@
 --   Auslöser trg_pt_archiv_auto / trg_pt_archiv_auto_del auf pruefungstermine (security definer, rufen archiv_auto_pruefen), trg_schueler_archiv_auto_testfahrt (B197) und
 --   trg_schueler_archiv_merker_leeren (before update auf schueler). schueler_buero_felder_schutz lässt inaktiv_seit/archiv_auto_pt durch, wenn kompass.archiv_auto = '1'
 --   (nur innerhalb von archiv_auto_pruefen gesetzt, am Ende zurückgenommen); archiv_auto_pt darf ein Fahrlehrer nie selbst ändern. Funktionen ohne EXECUTE für anon/authenticated.
+-- R2 T4 (Migration 20261221_r2_t4_01, NUR als Datei nachgetragen, NICHT live): Dokumente am Schüler. Neu: privater Bucket schueler-dokumente (10 MB, PDF/JPG/PNG/HEIC/WebP),
+--   Tabelle schueler_dokumente (RLS an). Lesen/Anlegen/Ändern = zm_darf(fahrschule_id) (aktives Konto, Büro/Leitung der EIGENEN Fahrschule oder Super-Admin; Fahrlehrer und anon nichts);
+--   Löschen = sd_leitung(fahrschule_id) (nur Leitung/Super-Admin) und nur aus dem Papierkorb (geloescht_am nicht leer). Ändern darf nur Name, Art, Papierkorb (Auslöser sd_nur_name_art_papierkorb).
+--   storage.objects (nur bucket_id = schueler-dokumente): lesen/hochladen = zm_darf(erstes Pfadsegment = Fahrschule), Pfad genau <fahrschule>/<schüler>/<datei>; löschen = sd_leitung; kein UPDATE.
 -- W20 (Migrationen 20261201_w20_01/_02, aus der Datei nachgetragen, nicht live gezogen):
 --   * Tabellenrechte: anon hat auf KEINER Tabelle/Sicht in public mehr Rechte, ausser SELECT auf quiz_raeume/quiz_spieler (Quiz ohne
 --     Konto, Realtime). anon und authenticated haben nirgends TRUNCATE/TRIGGER/REFERENCES. authenticated behaelt SELECT/INSERT/UPDATE/
@@ -484,3 +488,19 @@ create policy "Fuhrpark Verursacher lesen nur Buero und Leitung" on public.fahrz
   using (public.fuhrpark_darf_alles(fahrschule_id) or public.fuhrpark_ist_buero(fahrschule_id));
 create policy "Fuhrpark Verursacher schreiben" on public.fahrzeug_eintrag_verursacher for all to authenticated
   using (public.fuhrpark_darf_alles(fahrschule_id)) with check (public.fuhrpark_darf_alles(fahrschule_id));
+-- R2 T4 (Datei, nicht live): Dokumente am Schüler
+create policy "Dokumente lesen Buero Leitung" on public.schueler_dokumente for select to authenticated
+  using (public.zm_darf(fahrschule_id));
+create policy "Dokumente anlegen Buero Leitung" on public.schueler_dokumente for insert to authenticated
+  with check (public.zm_darf(fahrschule_id) and geloescht_am is null
+    and exists (select 1 from public.schueler s where s.id = schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
+create policy "Dokumente aendern Buero Leitung" on public.schueler_dokumente for update to authenticated
+  using (public.zm_darf(fahrschule_id)) with check (public.zm_darf(fahrschule_id));
+create policy "Dokumente endgueltig loeschen Leitung" on public.schueler_dokumente for delete to authenticated
+  using (public.sd_leitung(fahrschule_id) and geloescht_am is not null);
+create policy "sd Dateien lesen" on storage.objects for select to authenticated
+  using (bucket_id = 'schueler-dokumente' and public.zm_darf(public.sd_pfad_fs(name)));
+create policy "sd Dateien hochladen" on storage.objects for insert to authenticated
+  with check (bucket_id = 'schueler-dokumente' and public.zm_darf(public.sd_pfad_fs(name)) and name ~ '^[^/]+/[^/]+/[^/]+$');
+create policy "sd Dateien loeschen Leitung" on storage.objects for delete to authenticated
+  using (bucket_id = 'schueler-dokumente' and public.sd_leitung(public.sd_pfad_fs(name)));

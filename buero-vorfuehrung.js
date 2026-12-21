@@ -182,6 +182,14 @@ function vorfuehrZusatz(tab, heute) {
     { id: "vn-3", fahrschule_id: FS, schueler_id: "s5", text: "Prüfungstermin bestätigt. Bitte an die Brille erinnern.", art: "info", bearbeiter: "Noah Muster", erstellt_am: vor(0, "08:20"), erledigt_am: null },
     { id: "vn-4", fahrschule_id: FS, schueler_id: "s12", text: "Mutter ruft wegen Ratenzahlung an, bitte kurz Bescheid geben.", art: "info", bearbeiter: "Mia Muster", erstellt_am: vor(6, "11:00"), erledigt_am: vor(3, "17:45"), erledigt_bearbeiter: "Paula Muster" },
   ];
+  // R2 T4: Beispieldokumente (nur Einträge im Speicher, es gibt keine echten Dateien; Ansehen zeigt eine erfundene Probeseite)
+  tab.schueler_dokumente = [
+    { id: "vd-1", fahrschule_id: FS, schueler_id: "s1", art: "sehtest", dateiname: "Sehtest-Beispiel.pdf", mime: "application/pdf", groesse: 182400, pfad: FS + "/s1/vd-1.pdf", erstellt_am: vor(9, "10:15"), erstellt_von: "bu-1", geloescht_am: null },
+    { id: "vd-2", fahrschule_id: FS, schueler_id: "s1", art: "erste_hilfe", dateiname: "Erste-Hilfe-Bescheinigung-Beispiel.jpg", mime: "image/jpeg", groesse: 845000, pfad: FS + "/s1/vd-2.jpg", erstellt_am: vor(8, "09:40"), erstellt_von: "bu-1", geloescht_am: null },
+    { id: "vd-3", fahrschule_id: FS, schueler_id: "s1", art: "vertrag", dateiname: "Ausbildungsvertrag-Beispiel.pdf", mime: "application/pdf", groesse: 412000, pfad: FS + "/s1/vd-3.pdf", erstellt_am: vor(30, "14:00"), erstellt_von: null, geloescht_am: null },
+    { id: "vd-4", fahrschule_id: FS, schueler_id: "s1", art: "sonstiges", dateiname: "Doppelt-hochgeladen-Beispiel.pdf", mime: "application/pdf", groesse: 182400, pfad: FS + "/s1/vd-4.pdf", erstellt_am: vor(9, "10:20"), erstellt_von: "bu-1", geloescht_am: vor(3, "08:00") },
+    { id: "vd-5", fahrschule_id: FS, schueler_id: "s2", art: "ausweis", dateiname: "Ausweis-Beispiel.png", mime: "image/png", groesse: 1250000, pfad: FS + "/s2/vd-5.png", erstellt_am: vor(5, "11:30"), erstellt_von: "ad-1", geloescht_am: null },
+  ];
   tab.schueler_notiz_gelesen = [{ notiz_id: "vn-2", fahrlehrer_id: lehrerVon("s4"), gelesen_am: vor(1, "18:05") }];
   /* Fahrcheck-Quittungen im letzten abgeschlossenen Zeitraum: Anton vollständig, Berta mit einem fehlenden Zettel.
      „Erwartet“ kommt aus derselben Rechnung wie auf der Seite (KR.fcSoll). KR wird erst nach dieser Datei geladen,
@@ -982,6 +990,18 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
             if (!f) return { data: null, error: { message: "function fehlt: " + name } };
             try { return { data: await f(opt && opt.body, F), error: null }; } catch (e) { return { data: null, error: { message: e.message } }; }
           }
+        },
+        // R2 T4: Speicher-Attrappe (nur im Speicher des Browsers, es wird nichts hochgeladen). Ansehen/Herunterladen liefert eine erfundene Probeseite.
+        storage: {
+          from: (bucket) => ({
+            upload: async (pfad, datei) => { F.log.push({ storage: "upload", bucket, groesse: datei && datei.size }); (F.dateien = F.dateien || {})[pfad] = { groesse: datei && datei.size, art: datei && datei.type }; return { data: { path: pfad }, error: null }; },
+            createSignedUrl: async (pfad, sek) => {
+              F.log.push({ storage: "signiert", bucket, sek });
+              const html = "<!doctype html><meta charset=utf-8><title>Beispiel</title><body style='font-family:sans-serif;padding:2em'><h1>Beispiel-Dokument</h1><p>Das ist nur eine Probeseite der Vorführung. Es gibt keine echte Datei.</p>";
+              return { data: { signedUrl: URL.createObjectURL(new Blob([html], { type: "text/html" })) }, error: null }; // blob: (data: darf ein Fenster nicht öffnen)
+            },
+            remove: async (pfade) => { F.log.push({ storage: "remove", bucket, n: (pfade || []).length }); (pfade || []).forEach((p) => { if (F.dateien) delete F.dateien[p]; }); return { data: (pfade || []).map((name) => ({ name })), error: null }; },
+          }),
         },
         auth: {
           getSession: async () => ({ data: { session: F.session }, error: null }),

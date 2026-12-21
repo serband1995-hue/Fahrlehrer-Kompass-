@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.21.3", datum: "2026-12-21", kurz: "Büro: Dokumente beim Schüler ablegen (Sehtest, Ausweis …).",
+    punkte: ["In der Schüler-Akte gibt es den neuen Reiter „Dokumente“. Dort legst du Sehtest, Erste Hilfe, Ausweis, Vertrag und andere Dateien ab (PDF oder Foto, bis 10 MB).",
+             "Du kannst ein Dokument ansehen, herunterladen, umbenennen oder die Art ändern.",
+             "Ein gelöschtes Dokument liegt zuerst im Papierkorb und lässt sich zurückholen. Endgültig löschen darf nur die Leitung.",
+             "Die Dateien sind nur für Büro und Leitung der eigenen Fahrschule sichtbar, nie für Fahrlehrer."] },
   { version: "2026.12.20.5", datum: "2026-12-20", kurz: "Büro: Schüler aus einer Tabelle holen, Listen als CSV speichern.",
     punkte: ["In der Schülerliste gibt es den Knopf „CSV importieren“: eine Excel-Tabelle (als CSV gespeichert) wählen, die Spalten prüfen, die Vorschau ansehen und nur die guten Zeilen anlegen. Doppelte Schüler werden erkannt und übersprungen.",
              "Nach dem Import gibt es „Import rückgängig“. Es legt die neuen Schüler ins Archiv, bis 24 Stunden nach dem Import, solange noch nichts daran hängt und nichts geändert wurde. Gelöscht wird nichts.",

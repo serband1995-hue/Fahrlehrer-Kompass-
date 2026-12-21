@@ -890,6 +890,24 @@ for (const R of ROLLEN) {
       await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 900);
       return (B.id === "sa-1") === (da > 0) ? null : da ? "Links sichtbar, obwohl nicht Super-Admin" : "Links fehlen für den Super-Admin";
     });
+    // R2 T4 Dokumente am Schüler: Büro, Leitung und Super-Admin sehen in der Akte den Reiter und das Upload-Formular; „Endgültig löschen“ nur Leitung/Super-Admin;
+    // ein Fahrlehrer kommt gar nicht auf die Büro-Seite (R13) und hat auch per Rolle kein Formular (Datenbank: siehe scripts/dokumente-sql-test.mjs)
+    await pruefe("R46", `[${B.n}] Büro-Seite: Akte › Dokumente ${B.id === "bu-1" ? "(Büro: ohne endgültig löschen)" : "(mit endgültig löschen)"}`, async () => {
+      const hash0 = await page.evaluate(() => location.hash);
+      const fs0 = await page.evaluate(() => S.fsId);
+      const r = await page.evaluate(async (fs) => {
+        const sid = S.schueler[0].id;
+        window.DOK = window.DOK || {};
+        DOK[sid] = { fs, liste: [{ id: "rt-1", fahrschule_id: fs, schueler_id: sid, art: "sonstiges", dateiname: "Test.pdf", mime: "application/pdf", groesse: 1000, pfad: fs + "/" + sid + "/rt-1.pdf", erstellt_am: new Date().toISOString(), erstellt_von: null, geloescht_am: new Date().toISOString() }], am: Date.now() };
+        location.hash = "#akte?id=" + encodeURIComponent(sid) + "&reiter=dokumente"; await new Promise((ok) => setTimeout(ok, 900));
+        return { tab: !!document.querySelector('.akte-tabs [data-akte-reiter="dokumente"]'), form: !!document.getElementById("dokForm"), endg: document.querySelectorAll("[data-dok-endgueltig]").length, zur: document.querySelectorAll("[data-dok-zurueck]").length };
+      }, fs0);
+      await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 700);
+      const f = [];
+      if (!r.tab) f.push("Reiter fehlt"); if (!r.form) f.push("Upload-Formular fehlt"); if (r.zur !== 1) f.push("Wiederherstellen fehlt");
+      if ((B.id === "bu-1") !== (r.endg === 0)) f.push(B.id === "bu-1" ? "Büro sieht „Endgültig löschen“" : "Leitung/Super-Admin ohne „Endgültig löschen“");
+      return f;
+    });
     // W37: Knopf „Zur Fahrlehrer-Ansicht“ ohne Menü sichtbar, am PC und am Handy (360/412 hoch, quer)
     const knopfMass = () => page.evaluate(() => { const b = document.getElementById("zurApp"); const r = b && b.getBoundingClientRect();
       return r && r.height > 0 && getComputedStyle(b).display !== "none" ? { h: r.height, l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, vh: innerHeight, text: document.getElementById("zurAppText").textContent.trim() } : null; });
