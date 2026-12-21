@@ -223,7 +223,7 @@ nav{display:flex;flex-direction:column;gap:12px;}
 .haken-reihe.gross .haken{width:56px;height:56px;font-size:28px;}
 .legende{display:flex;gap:22px;flex-wrap:wrap;color:var(--muted);font-size:15px;margin:4px 0 6px;}
 .trenner{width:1px;background:var(--line);margin:0 6px;}
-.warnkarte{border-color:var(--rot);background:linear-gradient(0deg,var(--rot-soft),var(--rot-soft)),var(--surface);}
+.warnkarte{border-color:var(--rot);background:var(--surface);} /* R2 T1: flache Fläche, nur dünne rote Linie */
 .warnzeile td{background:var(--rot-soft);}
 /* Prüfungs-Tabellen: gleiche Spalten über alle Tage */
 .ptabelle{table-layout:fixed;}
@@ -1383,7 +1383,7 @@ body.kiosk .zur-app{display:none !important;}
 #kMehr{min-width:44px;min-height:44px;font-size:20px;font-weight:800;line-height:1;padding:0 12px;}
 .ma-menue{position:absolute;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-karte);box-shadow:var(--schatten-auf);padding:6px;min-width:240px;}
 .ma-menue button{display:block;width:100%;min-height:44px;text-align:left;padding:0 14px;border:none;background:none;color:var(--txt);font:inherit;font-weight:600;border-radius:var(--r-feld);cursor:pointer;}
-.ma-menue button:hover,.ma-menue button:focus-visible{background:var(--rot-soft);}
+.ma-menue button:hover,.ma-menue button:focus-visible{background:var(--surface-2);} /* R2 T1: neutral statt rötlich */
 .ma-dialog .ma-filter{margin:10px 0;}
 .ma-schnell{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px;}
 .ma-schnell .knopf,.ma-tag .knopf{min-height:44px;}
@@ -1414,19 +1414,25 @@ body.kiosk .zur-app{display:none !important;}
    Kennzahlen stehen nicht mehr als einzelne Kacheln, sondern als Zellen in EINEM Block mit dünnen Trennlinien.
    PC: nebeneinander (Linien zwischen den Zellen), Handy: Zeilen „Zahl links, Beschriftung rechts“. Druck bleibt wie bisher (eigene Regeln in @media print). */
 @media screen{
-  .kacheln{display:flex;flex-wrap:wrap;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;}
-  .kacheln > .kachel{flex:1 1 210px;min-width:0;border:0;border-radius:0;box-shadow:-1px 0 0 var(--line-soft),0 -1px 0 var(--line-soft);background:transparent;padding:18px 22px;}
-  .kachel .wert{font-size:30px;}
-  a.kachel{transition:background .12s;}
-  a.kachel:hover,a.kachel:focus-visible{background:var(--surface-2);}
-  a.kachel:focus-visible{outline-offset:-3px;} /* Block hat overflow:hidden: Fokus-Ring nach innen, sonst abgeschnitten */
-  .kachel.rot{background:transparent;}
+  /* R2 T1 (Design B): Kennzahlen als einzelne Kacheln wie auf Heute (.kz-kachel): 16 px Rundung, 1 px Linie, Name oben, große Zahl in Archivo 800 */
+  .kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(188px,1fr));gap:16px;margin-bottom:20px;background:none;border:0;border-radius:0;overflow:visible;}
+  .kacheln > .kachel{display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid var(--line);border-radius:var(--kachel-r);box-shadow:none;background:var(--surface);padding:18px 18px 16px;margin:0;}
+  .kacheln > .kachel .name{order:-1;margin:0;font-size:15px;line-height:1.3;}
+  .kachel .wert{font-size:34px;}
+  a.kachel{transition:border-color .12s;}
+  a.kachel:hover,a.kachel:focus-visible{background:var(--surface);border-color:var(--feld);}
+  a.kachel:focus-visible{outline:3px solid var(--akzent-line);outline-offset:2px;}
+  .kachel.rot{background:var(--surface);}
+  .kachel.rot .wert{color:var(--pill-rot);}
 }
+/* R2 T1: Fuhrpark-Hauptknopf im Büro dunkel (ink) wie .knopf.haupt, nicht grün */
+body .fp-k.haupt{background:var(--ink);border-color:var(--ink);color:var(--ink-auf);}
 @media screen and (max-width:640px){
   .kacheln{display:grid;grid-template-columns:minmax(0,1fr) !important;}
+  .kacheln{gap:10px;}
   .kacheln > .kachel{display:grid;grid-template-columns:5.4em minmax(0,1fr);align-items:center;column-gap:12px;min-height:56px;padding:10px 16px;}
-  .kacheln > .kachel .wert{font-size:20px;text-align:left;overflow-wrap:anywhere;}
-  .kacheln > .kachel .name{margin:0;text-align:left;font-size:15px;} /* feste Zahlenspalte, Beschriftung linksbündig dahinter */
+  .kacheln > .kachel .wert{font-size:22px;text-align:left;overflow-wrap:anywhere;}
+  .kacheln > .kachel .name{order:0;margin:0;text-align:left;font-size:15px;} /* feste Zahlenspalte, Beschriftung linksbündig dahinter */
   .kacheln > .kachel > :not(.wert):not(.name){grid-column:1 / -1;}
 }
 /* Heute, „Fristen und Warnungen“: Zeilen mit Trennlinie statt getönter Einzelkästen; die Zahl trägt die Farbe (rot dringend, gelb bald) */

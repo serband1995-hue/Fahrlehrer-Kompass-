@@ -5832,7 +5832,7 @@ function geistMachen(dlg) {
     const r = dlg.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
     const host = document.createElement("div");
     host.setAttribute("aria-hidden", "true"); host.inert = true;
-    host.style.cssText = "position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:16px/1.5 'Manrope',system-ui,sans-serif;color:var(--txt);";
+    host.style.cssText = "position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:16px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--txt);";
     const root = host.attachShadow({ mode: "closed" });
     root.adoptedStyleSheets = [css];
     const kopie = dlg.cloneNode(true);

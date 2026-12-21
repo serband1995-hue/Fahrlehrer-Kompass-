@@ -4,6 +4,8 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.21.1", datum: "2026-12-21", kurz: "Büro: Zahlen jetzt überall als übersichtliche Kacheln.",
+    punkte: ["Im Büro stehen die Zahlen auf allen Seiten (Statistik, Prüfungen, Fristen, Zahlungen, Fahrcheck) als einzelne Kacheln, genau wie auf „Heute“.", "Der Knopf bei den Autos ist jetzt dunkel statt grün, passend zum Rest.", "Die Fahrlehrer-App sieht unverändert aus."] },
   { version: "2026.12.20.5", datum: "2026-12-20", kurz: "Büro: Schüler aus einer Tabelle holen, Listen als CSV speichern.",
     punkte: ["In der Schülerliste gibt es den Knopf „CSV importieren“: eine Excel-Tabelle (als CSV gespeichert) wählen, die Spalten prüfen, die Vorschau ansehen und nur die guten Zeilen anlegen. Doppelte Schüler werden erkannt und übersprungen.",
              "Nach dem Import gibt es „Import rückgängig“. Es legt die neuen Schüler ins Archiv, bis 24 Stunden nach dem Import, solange noch nichts daran hängt und nichts geändert wurde. Gelöscht wird nichts.",
