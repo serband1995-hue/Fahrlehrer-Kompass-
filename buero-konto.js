@@ -183,6 +183,15 @@ function kontoGesamt() {
   const alle = kontoAlle(), s = KR.kontoSumme(alle.map((e) => e.k));
   return { alle, s };
 }
+// Wenige Belege im Kompass: Zahlungen werden dort (noch) kaum erfasst, die Summe ist dann zu hoch. Aktive Schüler mit mindestens einem Beleg < 20 %.
+const KONTO_BELEG_ANTEIL = 0.2;
+function kontoWenigBelege() {
+  const akt = (S.schueler || []).filter(istAktiv);
+  if (akt.length < 5) return false;
+  const mit = new Set(kontoBelege().map((b) => b.schueler_id));
+  return akt.filter((x) => mit.has(x.id)).length / akt.length < KONTO_BELEG_ANTEIL;
+}
+const KONTO_VORSICHT = "Zahlungen werden erst teilweise im Kompass erfasst – Summe vorsichtig lesen.";
 function kontoUnsicher(s) { // kurze Sätze: bei so vielen Schülern ist die Zahl nicht ganz sicher
   const l = [];
   if (s.unvollstaendig) l.push(s.unvollstaendig + " ohne Preis");
@@ -197,7 +206,7 @@ function kontoKachel() {
   const hinweis = "Summe aller offenen Beträge in Euro: Leistungen minus Bezahlt, nur bei Schülern, die noch etwas schulden. Guthaben werden nicht abgezogen. Gerechnet wird mit den Terminen der letzten " + DATEN_TAGE + " Tage; die Schüler-Akte zählt den ganzen Verlauf. Das ist etwas anderes als „Zahlung offen“ (Schüler, bei denen das Büro eine Sperre eingetragen hat).";
   if (stand !== "da") return kontoKachelHTML({ id: "konto", href: "#konto", name: "Offen gesamt", wert: stand === "laedt" ? "…" : "–", text: stand === "laedt" ? "wird geladen" : stand === "fehlt" ? "Belege noch nicht eingerichtet" : stand === "keinefs" ? "keine Fahrschule gewählt" : "gerade nicht abrufbar", hinweis });
   const g = kontoGesamt().s, un = kontoUnsicher(g);
-  return kontoKachelHTML({ id: "konto", href: "#konto", name: "Offen gesamt", wert: kontoEuro(g.offenCent), text: g.anzahl + " Schüler mit offenem Betrag", text2: un ? "Dabei: " + un : "", status: g.offenCent > 0 ? "offen" : "", hinweis });
+  return kontoKachelHTML({ id: "konto", href: "#konto", name: "Offen gesamt", wert: kontoEuro(g.offenCent), text: g.anzahl + " Schüler mit offenem Betrag", text2: [un ? "Dabei: " + un : "", kontoWenigBelege() ? KONTO_VORSICHT : ""].filter(Boolean).join(" "), status: g.offenCent > 0 ? "offen" : "", hinweis });
 }
 
 /* ---------- Seite #konto (Unterseite von Zahlungen) ---------- */
@@ -224,6 +233,7 @@ function renderKonto() {
   const zeilen = liste.map((e) => `<li><a class="kto-zeile" href="${akteLink(e.x.id, "konto")}"><span class="kto-name"><b>${esc(e.x.name || "Ohne Namen")}</b>${marken(e)}</span><span class="kto-zahl nur-breit">${esc(kontoEuro(e.k.leistungCent))}</span><span class="kto-zahl nur-breit">${esc(kontoEuro(e.k.bezahltCent))}</span><b class="kto-zahl kto-betrag">${e.k.status === "unklar" ? "–" : esc(kontoEuro(Math.abs(e.k.offenCent)))}</b></a></li>`).join("");
   const kopfZeile = `<li class="kto-zeile kto-kopfzeile" aria-hidden="true"><span class="kto-name">Schüler</span><span class="kto-zahl nur-breit">Leistungen</span><span class="kto-zahl nur-breit">Bezahlt</span><span class="kto-zahl">${ans === "guthaben" ? "Guthaben" : "Offen"}</span></li>`;
   return `${kopf}<div class="karte kto-seite">
+    ${kontoWenigBelege() ? `<p class="kto-vorsicht" data-konto-vorsicht>${esc(KONTO_VORSICHT)} Weniger als 20 % der aktiven Schüler haben einen Beleg.</p>` : ""}
     ${kacheln}
     <div class="knopfreihe"><div class="tabs klein" role="tablist">${tab("offen", "Offen (" + s.anzahl + ")")}${tab("guthaben", "Guthaben (" + s.guthabenAnzahl + ")")}${tab("alle", "Alle (" + alle.length + ")")}</div></div>
     ${liste.length ? `<ul class="kto-konten">${kopfZeile}${zeilen}</ul>` : `<p class="leer">${ans === "offen" ? "Nichts offen. Sehr gut." : ans === "guthaben" ? "Niemand hat Guthaben." : "Noch keine Konten."}</p>`}

@@ -239,6 +239,35 @@ async function seitlich(page, name) {
   }
 }
 
+// 6b) Große Beträge (123.456.789 €) verbreitern nichts; wenige Belege: ehrlicher Hinweis
+{
+  for (const [breite, hoehe] of [[740, 360], [1024, 768], [1366, 860]]) {
+    for (const hash of ["#akte?id=s1&reiter=konto", "#heute", "#konto"]) {
+      const { page, ctx } = await oeffne({ hash, breite, hoehe, vorbereiten: function () {
+        const p = F.tabellen.schueler_pakete.find((x) => x.schueler_id === "s1"); p.gesamt_cent = 12345678900;
+      } });
+      await warte(page, 800);
+      await seitlich(page, `Großer Betrag ${hash} ${breite}x${hoehe}`);
+      const raus = await page.evaluate(() => [...document.querySelectorAll(".kto-kachel .kz-zahl, .kto-b, .kto-betrag")].filter((e) => { const r = e.getBoundingClientRect(), k = (e.closest(".kz-kachel, .karte") || document.body).getBoundingClientRect(); return r.width > 0 && (r.right > k.right + 1 || r.right > innerWidth + 1); }).map((e) => e.textContent.trim()));
+      pruefe(`Großer Betrag ${hash} ${breite}x${hoehe}: bleibt in der Kachel`, raus.length === 0, raus.join(","));
+      if (hash === "#heute" && breite === 1366) { const z = await page.$eval('.kz-kachel[data-kz="konto"] .kz-zahl', (e) => e.textContent); pruefe("Großer Betrag sichtbar in der Heute-Kachel", /123\.456\.789/.test(z) || /\d{3}\.\d{3}/.test(z), z); }
+      await foto(page, `gross-${hash.replace(/\W/g, "")}-${breite}`);
+      await ctx.close();
+    }
+  }
+  // wenig Belege: Demo hat Belege bei 3 von 20 aktiven Schülern (15 %) → Hinweis
+  const { page, ctx } = await oeffne({ hash: "#heute" });
+  await warte(page, 800);
+  const f = await page.$eval('.kz-kachel[data-kz="konto"] .kz-fuss', (e) => e.textContent.replace(/\s+/g, " ")).catch(() => "");
+  const an = await page.evaluate(() => kontoWenigBelege());
+  pruefe("Wenige Belege: Hinweis auf der Kachel (nur wenn < 20 %)", an === /vorsichtig lesen/.test(f), an + " / " + f);
+  await page.goto(basis + "buero.html#konto"); await warte(page, 800);
+  pruefe("Wenige Belege: Hinweis auf der Konten-Seite passend", an === !!(await page.$("[data-konto-vorsicht]")), String(an));
+  const viele = await page.evaluate(() => { const alt = kontoBelege; window.kontoBelege = () => S.schueler.map((x, i) => ({ id: "t" + i, schueler_id: x.id, betrag: 1, datum: "2026-01-01", zweck: "x", nummer: i })); try { return kontoWenigBelege(); } finally { window.kontoBelege = alt; } });
+  pruefe("Viele Belege: kein Hinweis", viele === false, String(viele));
+  await ctx.close();
+}
+
 // 7) Handy 412 und dunkel: Akte, Konten und Heute ohne seitliches Scrollen, Bilder
 for (const [breite, dunkel, tag] of [[360, false, "360-hell"], [412, false, "412-hell"], [412, true, "412-dunkel"], [1366, true, "1366-dunkel"]]) {
   for (const [hash, name] of [["#akte?id=s1&reiter=konto", "akte-konto"], ["#konto", "konten"], ["#heute", "heute"]]) {
