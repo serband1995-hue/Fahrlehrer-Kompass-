@@ -1558,30 +1558,6 @@ body.kiosk .zur-app{display:none !important;}
   .schuelertab .aktionen-box{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:228px;min-width:0;}
 }
 
-/* R1 T4: CSV-Import und „Als CSV“ (Büro). Schlicht: Haarlinien, keine Schatten, keine Farbverläufe */
-.sl-knoepfe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
-.csv-leiste{display:flex;justify-content:flex-end;margin:0 0 6px;}
-.csv-leiste .knopf{min-height:34px;}
-.imp-dialog{width:min(1100px,96vw);}
-.imp-dialog .dialog-inhalt h3{margin:14px 0 6px;font-size:16px;}
-.imp-zuordnung{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;}
-.imp-zuordnung select{width:100%;min-width:0;}
-.imp-spalte{display:flex;flex-direction:column;gap:2px;min-width:0;}
-.imp-spaltenname{font-weight:600;overflow-wrap:anywhere;}
-.imp-spalte .leise{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:1.3em;}
-.imp-dub{border:1px solid var(--line-soft);border-radius:10px;padding:8px 12px;margin:12px 0 0;}
-.imp-dub legend{padding:0 6px;font-size:14px;}
-.imp-dub .wahl{display:flex;align-items:center;gap:8px;margin:4px 0;}
-.imp-kasten{max-height:42vh;overflow:auto;border:1px solid var(--line-soft);border-radius:10px;}
-.imp-tab th{position:sticky;top:0;background:var(--surface);}
-.imp-tab{min-width:760px;}
-.imp-tab td{vertical-align:top;white-space:nowrap;}
-.imp-tab td:last-child{white-space:normal;min-width:200px;}
-.imp-fehler{color:var(--rot,#b3261e);font-weight:600;}
-.imp-warn{color:var(--txt);}
-.imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
-.imp-liste{margin:6px 0 10px 18px;}
-@media print{.csv-leiste{display:none;}}
 /* ===== Kennzahlen-Bausteine (Runde 1, Richtung B „Kennzahlen zuerst“; Bausteine in buero-diagramm.js) =====
    Karte: 16 px Rundung, 1 px Linie, kein Schatten. Symbol-Quadrat zart grün. Große Zahl in Archivo 800.
    Keine Verläufe, keine Versal-Etiketten, keine Einblend-Animation. */
@@ -1633,3 +1609,27 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 
 /* Kopfknöpfe am Handy: mindestens 44 px (Drucken, Aktualisieren, Sperren) */
 @media (max-width:900px){ .knopf.klein.kopf-ik,.knopf.klein.kopf-wer,#kopfWer{min-width:44px;min-height:44px;} }
+/* R1 T4: CSV-Import und „Als CSV“ (Büro). Schlicht: Haarlinien, keine Schatten, keine Farbverläufe */
+.sl-knoepfe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.csv-leiste{display:flex;justify-content:flex-end;margin:0 0 6px;}
+.csv-leiste .knopf{min-height:34px;}
+.imp-dialog{width:min(1100px,96vw);}
+.imp-dialog .dialog-inhalt h3{margin:14px 0 6px;font-size:16px;}
+.imp-zuordnung{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;}
+.imp-zuordnung select{width:100%;min-width:0;}
+.imp-spalte{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.imp-spaltenname{font-weight:600;overflow-wrap:anywhere;}
+.imp-spalte .leise{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:1.3em;}
+.imp-dub{border:1px solid var(--line-soft);border-radius:10px;padding:8px 12px;margin:12px 0 0;}
+.imp-dub legend{padding:0 6px;font-size:14px;}
+.imp-dub .wahl{display:flex;align-items:center;gap:8px;margin:4px 0;}
+.imp-kasten{max-height:42vh;overflow:auto;border:1px solid var(--line-soft);border-radius:10px;}
+.imp-tab th{position:sticky;top:0;background:var(--surface);}
+.imp-tab{min-width:760px;}
+.imp-tab td{vertical-align:top;white-space:nowrap;}
+.imp-tab td:last-child{white-space:normal;min-width:200px;}
+.imp-fehler{color:var(--rot,#b3261e);font-weight:600;}
+.imp-warn{color:var(--txt);}
+.imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.imp-liste{margin:6px 0 10px 18px;}
+@media print{.csv-leiste{display:none;}}
