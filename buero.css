@@ -1633,3 +1633,29 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 .imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .imp-liste{margin:6px 0 10px 18px;}
 @media print{.csv-leiste{display:none;}}
+
+/* R2 T5: Schülerkonto (Akte › Konto, Heute › „Offen gesamt“, Seite Konten). Design B: Kacheln zuerst, Haarlinien, kein Schatten */
+.kto-reihe{grid-template-columns:repeat(3,minmax(0,1fr));}
+.kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(5,minmax(0,1fr));}
+.kto-kachel.kto-offen .kz-zahl{color:var(--pill-rot);}
+.kto-kachel.kto-guthaben .kz-zahl{color:var(--blau);}
+.kto-kachel.kto-ausgeglichen .kz-zahl{color:var(--pill-gruen);}
+.kto-kachel[data-kz="konto"] .kz-zahl{font-size:32px;}
+.kto-zwei{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;}
+.kto-zwei .karte{margin-bottom:0;}
+.kto-hinweise{padding:12px 18px;}
+.kto-hinweise p{margin:4px 0;}
+.kto-tab td.minus{color:var(--pill-rot);}
+.kto-tab tbody tr:hover{background:var(--surface-2);}
+.kto-seite .kz-reihe{margin-bottom:16px;}
+@media (max-width:1250px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(3,minmax(0,1fr));} .kto-zwei{grid-template-columns:minmax(0,1fr);} }
+@media (max-width:1100px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(2,minmax(0,1fr));} .kz-reihe:has(.kto-kachel[data-kz="konto"]) .kto-kachel[data-kz="konto"]{grid-column:1/-1;} }
+@media (max-width:640px){ .kto-reihe{grid-template-columns:minmax(0,1fr);gap:10px;} .kto-reihe .kz-zahl{font-size:28px;} .kto-tab .nur-breit{display:none;} }
+@media print{.kto-reihe{grid-template-columns:repeat(3,1fr) !important;}}
+.kto-kachel .wandel{white-space:normal;}
+.kto-kachel .wandel-text{overflow-wrap:anywhere;}
+.kto-zwei{grid-template-columns:minmax(0,1fr);}
+.tabellen-kasten .tabelle.kto-tab{min-width:0;width:100%;}
+.kto-tab td.r,.kto-tab th.r{white-space:nowrap;}
+.kto-kachel[data-kz="konto"] .kz-zahl{font-size:26px;}
+@media (max-width:1100px){ .kto-kachel[data-kz="konto"] .kz-zahl{font-size:32px;} }

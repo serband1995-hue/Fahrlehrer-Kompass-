@@ -205,6 +205,28 @@ function vorfuehrZusatz(tab, heute) {
     }
     return liste;
   };
+  /* R2 T5 (Schülerkonto): ein Beispielkonto zum Anschauen. Preisliste, ein verkauftes Paket und ein paar Belege (alles erfunden).
+     s1: Paket, teils bezahlt (offen). s3: ohne Paket, Preise aus der Liste, voll bezahlt. s4: zu viel bezahlt (Guthaben). */
+  if (!tab.fahrschule_preise || !tab.fahrschule_preise.length) {
+    const preis = (id, art, klasse, bez, einheit, cent) => ({ id: "vp-" + klasse + "-" + id, fahrschule_id: FS, art, klasse, bezeichnung: bez, einheit, betrag_cent: cent, gueltig_ab: "2025-01-01", angelegt_von: "ad-1", angelegt_am: "2025-01-01T08:00:00Z", bearbeiter: "Mia Muster" });
+    tab.fahrschule_preise = [];
+    for (const kl of ["B", "B78", "B197", "CE"]) {
+      const zuschlag = kl === "CE" ? 4 : 1; // Lkw ist teurer (erfundene Preise)
+      tab.fahrschule_preise.push(preis(1, "grundbetrag", kl, "Grundbetrag", "pauschal", 39000 * zuschlag), preis(2, "fahrstunde", kl, "Übungsfahrstunde", "45min", 5500 * zuschlag),
+        preis(3, "sonderfahrt", kl, "Überlandfahrt", "45min", 6500), preis(4, "sonderfahrt", kl, "Autobahnfahrt", "45min", 6500),
+        preis(5, "sonderfahrt", kl, "Fahrt bei Dämmerung oder Dunkelheit", "45min", 6500), preis(6, "pruefung_praxis", kl, "Vorstellung zur praktischen Prüfung", "pauschal", 18000 * zuschlag));
+    }
+  }
+  if (!tab.schueler_pakete || !tab.schueler_pakete.length) {
+    tab.schueler_pakete = [{ id: "vsp-1", fahrschule_id: FS, schueler_id: "s1", vorlage_id: "p-1", name: "Boost-Paket 1", klasse: "B", posten: [
+      { art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent: 39000 }, { art: "fahrstunde", bezeichnung: "Übungsstunden", anzahl: 20, preis_cent: 5500 }], gesamt_cent: 149000,
+      verkauft_am: addTage(heute, -60) + "T09:00:00Z", verkauft_von: "bu-1", bearbeiter: "Mia Muster", storniert_am: null, storniert_von: null }];
+  }
+  if (!tab.zahlungsbelege || !tab.zahlungsbelege.length) {
+    const beleg = (n, sid, tage, betrag, zweck, zahlart) => ({ id: "vb-" + n, fahrschule_id: FS, nummer: n, schueler_id: sid, schueler_name: (tab.schueler.find((x) => x.id === sid) || {}).name || "", datum: addTage(heute, -tage), betrag, zweck, zahlart, fahrschule_daten: {}, steuer: null, storno_von: null, erstellt_am: addTage(heute, -tage) + "T10:00:00Z", erstellt_von: "bu-1", bearbeiter: "Mia Muster" });
+    tab.zahlungsbelege = [beleg(1, "s1", 58, 500, "Paket", "ueberweisung"), beleg(2, "s1", 20, 400, "Paket", "ec"), beleg(3, "s3", 30, 390, "Grundbetrag", "ueberweisung"), beleg(4, "s4", 10, 450, "Grundbetrag", "ec")];
+    tab.belege_zaehler_fake = [{ fs: FS, letzte: 4 }];
+  }
   let fcListe = null;
   Object.defineProperty(tab, "fc_abgaben", { configurable: true, enumerable: true,
     get() { if (!fcListe) fcListe = quittungen(); return fcListe || []; }, set(v) { fcListe = v; } });

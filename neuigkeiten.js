@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.21.2", datum: "2026-12-21", kurz: "Büro: Konto je Schüler und „Offen gesamt“ auf Heute.",
+    punkte: ["In der Schüler-Akte gibt es den neuen Reiter „Konto“. Oben stehen drei Kacheln: Leistungen, Bezahlt und Offen. Darunter steht, wofür und wann etwas anfiel und welche Zahlungen schon da sind.",
+             "Auf „Heute“ zeigt die neue Kachel „Offen gesamt“, wie viel Geld noch offen ist und bei wie vielen Schülern. Ein Klick führt zur Liste aller Konten.",
+             "Das Konto zeigt nur an. Es rechnet mit Paketen, Preisliste, abgehakten Fahrstunden und Belegen und ändert nichts. Fehlt ein Preis, steht „Preis fehlt“ dabei."] },
   { version: "2026.12.20.5", datum: "2026-12-20", kurz: "Büro: Schüler aus einer Tabelle holen, Listen als CSV speichern.",
     punkte: ["In der Schülerliste gibt es den Knopf „CSV importieren“: eine Excel-Tabelle (als CSV gespeichert) wählen, die Spalten prüfen, die Vorschau ansehen und nur die guten Zeilen anlegen. Doppelte Schüler werden erkannt und übersprungen.",
              "Nach dem Import gibt es „Import rückgängig“. Es legt die neuen Schüler ins Archiv, bis 24 Stunden nach dem Import, solange noch nichts daran hängt und nichts geändert wurde. Gelöscht wird nichts.",

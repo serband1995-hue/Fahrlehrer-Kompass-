@@ -686,6 +686,110 @@
     const zaehle = (a) => (Array.isArray(a) ? a.filter((o) => !!(o && o.iso) && (!heute || String(o.iso).slice(0, 10) <= heute)).length : 0);
     return { ueberland: zaehle(sd.ueberland), autobahn: zaehle(sd.autobahn), nacht: zaehle(sd.nacht) };
   }
+  /* ----- Schülerkonto (Runde 2, Team 5): Leistungen − Zahlungen = offen. NUR LESEND, rechnet mit dem, was schon da ist.
+     Leistungen:
+       Mit verkauftem Paket: der Paketpreis (gesamt_cent, feste Kopie vom Verkauf). Was über die Stückzahl des Pakets hinaus gefahren
+       wurde (gleiche Zählung wie „noch offen“ im Paket: paketQuelleAusTerminen, Büro-Haken), kommt einzeln nach Preisliste dazu.
+       Ohne Paket: Grundbetrag (Vertragsdatum) plus Fahrstunden, Sonderfahrten, Simulator, Prüfungsvorstellung, je nach Preisliste.
+     Preise: preis(art, bezeichnung, datum) in CENT (undefined = nicht in der Preisliste, null = „entfällt“) – von außen, damit hier
+       keine Preislogik wohnt. Der Tag ist das Vertragsdatum (alte Verträge behalten ihren Preis), sonst der Tag der Leistung.
+     Zahlungen: Belege (Betrag in Euro, Storno-Gegenbeleg negativ, beide stehen in der Liste). Zweck „Reaktivierung“ ist eine eigene
+       Leistung ohne Gegenstück hier und zählt nicht mit (steht extra als reaktCent).
+     Ein fehlender Preis wird NIE als 0 € gerechnet: die Zeile steht mit „Preis fehlt“, das Konto ist dann „unvollständig“. */
+  const KONTO_POSTEN = {
+    fahrstunde: { art: "fahrstunde", bez: "Übungsfahrstunde", text: "Fahrstunde (45 Min.)" },
+    ueberland: { art: "sonderfahrt", bez: "Überlandfahrt", text: "Überlandfahrt (45 Min.)" },
+    autobahn: { art: "sonderfahrt", bez: "Autobahnfahrt", text: "Autobahnfahrt (45 Min.)" },
+    nacht: { art: "sonderfahrt", bez: "Fahrt bei Dämmerung oder Dunkelheit", text: "Fahrt bei Dämmerung/Dunkelheit (45 Min.)" },
+    simulator: { art: "simulator", bez: "Simulator", text: "Simulator" },
+    pruefung_praxis: { art: "pruefung_praxis", bez: "Vorstellung zur praktischen Prüfung", text: "Vorstellung zur praktischen Prüfung" },
+  };
+  function kontoPruefTage(tage) { // wie paketPruefZahl, aber mit den Tagen (Kalendertermin und Ergebnis bis 3 Tage danach = dieselbe Prüfung)
+    const aus = []; let anker = null;
+    for (const d of Array.from(new Set(tage)).sort()) { if (anker && daysBetweenISO(anker, d) <= 3) continue; aus.push(d); anker = d; }
+    return aus;
+  }
+  function kontoRechnen(o) {
+    o = o || {};
+    const heute = o.heute || todayISO(), jetzt = Number(o.jetztMin) || 0, vertrag = o.vertragAm ? String(o.vertragAm).slice(0, 10) : "";
+    const preis = typeof o.preis === "function" ? o.preis : function () { return undefined; };
+    const paket = o.paket && !o.paket.storniert_am ? o.paket : null;
+    const leistungen = [], fehlt = [];
+    const zeile = (datum, art, text, menge, einzel, extra) => {
+      // einzel: Cent je Stück; undefined = Preis fehlt, null = „entfällt“ (0 €)
+      const z = Object.assign({ datum, art, text, menge, einzelCent: null, cent: null, fehlt: false, entfaellt: false }, extra || {});
+      if (einzel === undefined) { z.fehlt = true; fehlt.push(text); }
+      else if (einzel === null) { z.entfaellt = true; z.einzelCent = 0; z.cent = 0; }
+      else { z.einzelCent = einzel; z.cent = Math.round(einzel * menge); }
+      leistungen.push(z);
+    };
+    // 1. Was wurde gefahren: je Termin gezählt (gleiche Regeln wie im Paket), in Datumsreihenfolge
+    const termine = (o.termine || []).filter((t) => t && t.datum).slice().sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")));
+    const einzel = [], pTage = [];
+    for (const t of termine) {
+      const q = paketQuelleAusTerminen([t], heute, jetzt, null);
+      if (q.fahrstunden) einzel.push({ datum: t.datum, k: "fahrstunde", n: q.fahrstunden });
+      for (const a of ["ueberland", "autobahn", "nacht"]) if (q.sonder[a]) einzel.push({ datum: t.datum, k: a, n: q.sonder[a] });
+      if (q.simulator) einzel.push({ datum: t.datum, k: "simulator", n: q.simulator });
+      if (q.pruefungen) pTage.push(t.datum);
+    }
+    for (const d of o.pruefDaten || []) { const dd = d ? String(d).slice(0, 10) : ""; if (dd && dd <= heute) pTage.push(dd); }
+    for (const d of kontoPruefTage(pTage)) einzel.push({ datum: d, k: "pruefung_praxis", n: 1 });
+    einzel.sort((a, b) => a.datum.localeCompare(b.datum));
+    const hinweise = paketHinweise(paketQuelleAusTerminen(termine, heute, jetzt, { pruefDaten: o.pruefDaten })).map((h) => (paket ? h : h.replace(/im Paket/g, "im Konto")));
+    // 2. Leistungen
+    const frei = {}; // im Paket noch enthalten, je Zähler
+    if (paket) {
+      const posten = Array.isArray(paket.posten) ? paket.posten : [];
+      for (const p of posten) { const k = paketSchluessel(p); if (k) frei[k] = (frei[k] || 0) + (Number(p.anzahl) || 0); }
+      const tag = paket.verkauft_am ? String(paket.verkauft_am).slice(0, 10) : (vertrag || heute);
+      const kurz = posten.map((p) => (Number(p.anzahl) || 0) + " × " + (p.bezeichnung || p.art)).join(", ");
+      leistungen.push({ datum: tag, art: "paket", text: "Paket „" + (paket.name || "") + "“", detail: kurz, menge: 1, einzelCent: Number(paket.gesamt_cent) || 0, cent: Number(paket.gesamt_cent) || 0, fehlt: false, entfaellt: false });
+    } else if (vertrag) {
+      const p = preis("grundbetrag", "Grundbetrag", vertrag);
+      // Gibt es in der Preisliste überhaupt einen Grundbetrag (grundbetragPflicht), aber keinen für diese Klasse: Preis fehlt statt still 0 €
+      if (p !== undefined || o.grundbetragPflicht) zeile(vertrag, "grundbetrag", "Grundbetrag", 1, p);
+    }
+    for (const e of einzel) {
+      const m = KONTO_POSTEN[e.k];
+      let n = ueRund(e.n), imPaket = 0;
+      if (paket && frei[e.k] > 0) { imPaket = Math.min(n, frei[e.k]); frei[e.k] = ueRund(frei[e.k] - imPaket); n = ueRund(n - imPaket); }
+      if (n <= 0) continue;
+      const p = preis(m.art, m.bez, vertrag || e.datum);
+      zeile(e.datum, e.k, m.text + (paket ? ", über das Paket hinaus" : ""), n, p, { ueberPaket: !!paket });
+    }
+    // 3. Zahlungen
+    const zahlungen = [];
+    let reaktCent = 0;
+    for (const b of o.belege || []) {
+      if (!b) continue;
+      const c = Math.round((Number(b.betrag) || 0) * 100);
+      const reakt = /^reaktivierung/i.test(String(b.zweck || "").trim());
+      if (reakt) reaktCent += c;
+      zahlungen.push({ id: b.id, nummer: b.nummer, datum: b.datum ? String(b.datum).slice(0, 10) : "", text: String(b.zweck || "Zahlung"), cent: c, storno: !!b.storno_von, reakt });
+    }
+    zahlungen.sort((a, b) => a.datum.localeCompare(b.datum) || (Number(a.nummer) || 0) - (Number(b.nummer) || 0));
+    leistungen.sort((a, b) => a.datum.localeCompare(b.datum));
+    const leistungCent = leistungen.reduce((s, z) => s + (z.cent || 0), 0);
+    const bezahltCent = zahlungen.filter((z) => !z.reakt).reduce((s, z) => s + z.cent, 0);
+    const offenCent = leistungCent - bezahltCent;
+    const leer = !leistungen.length && !zahlungen.length;
+    const status = leer ? "leer" : offenCent > 0 ? "offen" : offenCent < 0 ? "guthaben" : "ausgeglichen";
+    return { leistungen, zahlungen, leistungCent, bezahltCent, offenCent, reaktCent, fehlt, unvollstaendig: fehlt.length > 0, hinweise, status, hatPaket: !!paket };
+  }
+  /* Mehrere Konten zusammen („Offen gesamt“): nur wer wirklich etwas schuldet (offen > 0) zählt zur Summe; Guthaben und Überzahlungen
+     werden nicht dagegen verrechnet, sondern extra gezählt. unvollstaendig = bei so vielen Schülern fehlt ein Preis (Summe kann zu klein sein). */
+  function kontoSumme(konten) {
+    const r = { offenCent: 0, anzahl: 0, guthabenCent: 0, guthabenAnzahl: 0, unvollstaendig: 0 };
+    for (const k of konten || []) {
+      if (!k) continue;
+      if (k.unvollstaendig) r.unvollstaendig++;
+      if (k.offenCent > 0) { r.offenCent += k.offenCent; r.anzahl++; }
+      else if (k.offenCent < 0) { r.guthabenCent += -k.offenCent; r.guthabenAnzahl++; }
+    }
+    return r;
+  }
+
   /* ----- Fahrcheck-Topf (Werkstatt 10.12.2026, 🗣 Serband) -----
      „Übrige Fahrchecks“ in der Schülerakte. Quelle sind die Kästchen im Ausbildungsplan der App (nicht der Kalender, kein Büro-Haken):
      🗣 10.12.: „Ich drücke auf das Plus, dann wird der Slot mit Datum erstellt … neben dem Kalender ein 45-min-Symbol. Dort gedrückt
@@ -836,7 +940,7 @@
     abschliessen();
     return res;
   }
-  const api = { fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
+  const api = { kontoRechnen, kontoSumme, kontoPruefTage, fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
     kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, archivPflicht, archivStand, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };

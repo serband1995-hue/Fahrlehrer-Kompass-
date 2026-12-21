@@ -248,5 +248,67 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   gleich("W45c ohne Vertrag: + Monate wie bisher", "2027-09-30", KR.reaktNachZahlung({ reakt_status: "bezahlt", reakt_bezahlt_bis: "2027-03-30" }, R6));
 }
 
+// R2 T5 Schülerkonto: Leistungen − Zahlungen = offen (KR.kontoRechnen, KR.kontoSumme). Nur Vorführ-/Testwerte.
+{
+  const HEUTE = "2026-12-21";
+  const fs = (d, von, bis, x) => Object.assign({ art: "fahrstunde", datum: d, von, bis, status: "geplant", bueroFc: "abgegeben", bueroFcAnzahl: null, fc: null }, x || {});
+  const preisListe = (art) => ({ grundbetrag: 39000, fahrstunde: 5500, sonderfahrt: 6500, pruefung_praxis: 18000 })[art];
+  const rechne = (o) => KR.kontoRechnen(Object.assign({ heute: HEUTE, jetztMin: 600, preis: preisListe }, o));
+  const beleg = (n, datum, betrag, zweck, x) => Object.assign({ id: "b" + n, nummer: n, datum, betrag, zweck: zweck || "Fahrstunden", storno_von: null }, x || {});
+  // 1. nur Zahlungen, keine Leistung: Guthaben, nichts abgezogen oder erfunden
+  let k = rechne({ belege: [beleg(1, "2026-02-01", 100)] });
+  gleich("Konto nur Zahlung: Leistungen 0", 0, k.leistungCent); gleich("Konto nur Zahlung: bezahlt 10000", 10000, k.bezahltCent);
+  gleich("Konto nur Zahlung: offen -10000", -10000, k.offenCent); gleich("Konto nur Zahlung: Status guthaben", "guthaben", k.status);
+  // 2. gar nichts: leer
+  gleich("Konto leer: Status", "leer", rechne({}).status);
+  // 3. Überzahlung mit Paket (Paketpreis ist feste Kopie, Preisliste ändert nichts)
+  const paket = { name: "Boost", verkauft_am: "2026-01-10T09:00:00Z", gesamt_cent: 100000, posten: [{ art: "fahrstunde", bezeichnung: "Übungsstunden", anzahl: 5, preis_cent: 5500 }, { art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent: 72500 }] };
+  k = rechne({ paket, vertragAm: "2026-01-10", preis: () => 99999, belege: [beleg(1, "2026-01-10", 1200)] });
+  gleich("Konto Paket: Leistung = Paketpreis", 100000, k.leistungCent); gleich("Konto Überzahlung: offen -20000", -20000, k.offenCent);
+  gleich("Konto Überzahlung: Status", "guthaben", k.status); gleich("Konto Paket: eine Zeile, Datum vom Verkauf", "2026-01-10", k.leistungen[0].datum);
+  // 4. Paket, mehr gefahren als im Paket: nur der Rest kommt nach Preisliste dazu (5 im Paket, 7 gefahren = 2 mehr)
+  const sieben = [1, 2, 3, 4, 5, 6, 7].map((i) => fs("2026-02-0" + i, "10:00", "10:45"));
+  k = rechne({ paket, vertragAm: "2026-01-10", termine: sieben, belege: [beleg(1, "2026-01-10", 1000)] });
+  gleich("Konto Paket+Mehr: 2 Stunden über das Paket", 2, k.leistungen.filter((z) => z.ueberPaket).reduce((a, z) => a + z.menge, 0));
+  gleich("Konto Paket+Mehr: Leistung 100000 + 11000", 111000, k.leistungCent); gleich("Konto Paket+Mehr: offen 11000", 11000, k.offenCent);
+  gleich("Konto Paket+Mehr: Status offen", "offen", k.status);
+  // 5. ohne Paket: Grundbetrag + abgehakte Fahrstunden; 90 Minuten = 2 × 45; Preis am Vertragsdatum
+  k = rechne({ vertragAm: "2026-01-05", termine: [fs("2026-02-01", "10:00", "10:45"), fs("2026-02-02", "10:00", "11:30")], belege: [beleg(1, "2026-01-05", 390, "Grundbetrag")] });
+  gleich("Konto ohne Paket: Grundbetrag + 3 × 55", 39000 + 16500, k.leistungCent); gleich("Konto ohne Paket: offen 16500", 16500, k.offenCent);
+  gleich("Konto ohne Paket: Preis gefragt am Vertragstag", "2026-01-05", (() => { let tag = ""; rechne({ vertragAm: "2026-01-05", termine: [fs("2026-02-01", "10:00", "10:45")], preis: (a, b, d) => { tag = d; return 100; } }); return tag; })());
+  // 6. stornierte, abgesagte und noch nicht abgehakte Termine zählen nicht (wie im Paket)
+  k = rechne({ termine: [fs("2026-02-01", "10:00", "10:45", { status: "abgesagt" }), fs("2026-02-02", "10:00", "10:45", { status: "nicht erschienen" }), fs("2026-02-03", "10:00", "10:45", { status: "abgebrochen" }), fs("2026-02-04", "10:00", "10:45", { status: "geplatzt" }), fs("2026-02-05", "10:00", "10:45", { bueroFc: "offen" }), fs("2026-12-30", "10:00", "10:45")] });
+  gleich("Konto Termine ohne Zählung: Leistung 0", 0, k.leistungCent); gleich("Konto Termine ohne Zählung: Status leer", "leer", k.status);
+  gleich("Konto: Hinweis auf fehlenden Haken", 1, k.hinweise.length); gleich("Konto: Hinweis ohne „Paket“-Wort bei Konto ohne Paket", false, /im Paket/.test(k.hinweise[0]));
+  // 7. Storno-Gegenbeleg: beide stehen in der Liste, Summe netto
+  k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 390, "Grundbetrag"), beleg(2, "2026-01-06", -390, "Grundbetrag", { storno_von: "b1" })] });
+  gleich("Konto Storno: 2 Zeilen", 2, k.zahlungen.length); gleich("Konto Storno: bezahlt netto 0", 0, k.bezahltCent); gleich("Konto Storno: Gegenbeleg erkannt", true, k.zahlungen[1].storno);
+  gleich("Konto Storno: offen = Grundbetrag", 39000, k.offenCent);
+  // 8. Preis fehlt: nie als 0 € gerechnet, Konto unvollständig; „entfällt“ (null) zählt 0 €
+  k = rechne({ termine: [fs("2026-02-01", "10:00", "10:45")], preis: () => undefined });
+  gleich("Konto Preis fehlt: unvollständig", true, k.unvollstaendig); gleich("Konto Preis fehlt: Betrag nicht erfunden", null, k.leistungen[0].cent); gleich("Konto Preis fehlt: Summe 0, nicht geraten", 0, k.leistungCent);
+  k = rechne({ termine: [fs("2026-02-01", "10:00", "10:45")], preis: () => null });
+  gleich("Konto Preis entfällt: 0 € und vollständig", "0|false", k.leistungCent + "|" + k.unvollstaendig);
+  // 9. Sonderfahrten nach Art, Prüfung nur einmal (Kalendertermin und Ergebnis liegen bis 3 Tage auseinander)
+  k = rechne({ termine: [fs("2026-02-01", "10:00", "10:45", { art: "sonder", sonderArt: "ueberland" }), fs("2026-03-01", "09:00", "10:30", { art: "pruefung" })], pruefDaten: ["2026-03-02", "2026-04-20"] });
+  gleich("Konto Sonderfahrt + 2 Prüfungen (3-Tage-Regel)", 6500 + 2 * 18000, k.leistungCent);
+  gleich("Konto Prüfungstage wie paketPruefZahl", KR.paketQuelleAusTerminen([fs("2026-03-01", "09:00", "10:30", { art: "pruefung" })], HEUTE, 600, { pruefDaten: ["2026-03-02", "2026-04-20"] }).pruefungen, KR.kontoPruefTage(["2026-03-01", "2026-03-02", "2026-04-20"]).length);
+  // 10. Reaktivierung ist eine eigene Leistung: der Beleg zählt nicht gegen die Ausbildung, steht aber extra
+  k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 390, "Grundbetrag"), beleg(2, "2026-06-01", 50, "Reaktivierung")] });
+  gleich("Konto Reaktivierung: bezahlt ohne Reaktivierung", 39000, k.bezahltCent); gleich("Konto Reaktivierung: extra 5000", 5000, k.reaktCent);
+  // 11. Cent-genau, kein Gleitkomma-Rest (19,90 + 0,10)
+  k = rechne({ belege: [beleg(1, "2026-02-01", 19.9), beleg(2, "2026-02-02", 0.1)] });
+  gleich("Konto Cent genau: 19,90 + 0,10 = 2000", 2000, k.bezahltCent);
+  // 12. Summe: nur wer schuldet, Guthaben extra, fehlende Preise gezählt
+  const ks = [{ offenCent: 1000, unvollstaendig: false }, { offenCent: 2500, unvollstaendig: true }, { offenCent: -700, unvollstaendig: false }, { offenCent: 0, unvollstaendig: false }];
+  const sm = KR.kontoSumme(ks);
+  gleich("Konto Summe: offen 3500 bei 2 Schülern", "3500|2", sm.offenCent + "|" + sm.anzahl); gleich("Konto Summe: Guthaben 700 bei 1", "700|1", sm.guthabenCent + "|" + sm.guthabenAnzahl);
+  gleich("Konto Summe: 1 unvollständig", 1, sm.unvollstaendig); gleich("Konto Summe: leere Liste", "0|0", (() => { const l = KR.kontoSumme([]); return l.offenCent + "|" + l.anzahl; })());
+  // 13. Reihenfolge der Leistungen nach Datum, Eingabe wird nicht verändert
+  const eingabe = [fs("2026-03-01", "10:00", "10:45"), fs("2026-02-01", "10:00", "10:45")];
+  k = rechne({ termine: eingabe });
+  gleich("Konto sortiert nach Datum", "2026-02-01", k.leistungen[0].datum); gleich("Konto ändert die Eingabe nicht", "2026-03-01", eingabe[0].datum);
+}
+
 console.log(fehler ? `Rechen-Test: ${fehler} von ${faelle} Fällen weichen ab.` : `Rechen-Test: alle ${faelle} Fälle gleich.`);
 process.exit(fehler ? 1 : 0);

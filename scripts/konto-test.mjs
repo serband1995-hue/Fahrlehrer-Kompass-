@@ -1,0 +1,218 @@
+// Test Schülerkonto (Runde 2, Team 5): Akte › Konto, Heute › „Offen gesamt“, Seite Konten. Echter Browser, erfundene Vorführdaten.
+// Prüft: Zahlen im Beispielkonto, Kacheln und Listen, Überzahlung, archivierter Schüler, fehlender Preis, nur Anzeige (kein Schreiben),
+// Rollen (Fahrlehrer sieht nichts), Zurück-Taste, 412 und 1366 px hell und dunkel ohne seitliches Scrollen, keine Konsolenfehler.
+// Aufruf:  NODE_PATH=$(npm root -g) node scripts/konto-test.mjs [ordner-fuer-fotos]
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile, mkdir } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { bauDaten, vorfuehrZusatz } = require("../buero-vorfuehrung.js");
+const { chromium } = require("playwright");
+const KR = require("../kompass-rechnen.js");
+globalThis.KR = KR; // vorfuehrZusatz liest KR beim ersten Zugriff
+const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
+const FOTOS = process.argv[2] || null;
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
+const HEUTE = new Date().toISOString().slice(0, 10);
+
+const server = createServer(async (req, res) => {
+  try {
+    const pfad = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
+    const datei = await readFile(join(ROOT, pfad === "/" ? "buero.html" : pfad));
+    res.writeHead(200, { "Content-Type": TYPES[extname(pfad)] || "application/octet-stream" });
+    res.end(datei);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const basis = `http://127.0.0.1:${server.address().port}/`;
+const fake = await readFile(join(ROOT, "buero-vorfuehrung.js"), "utf8");
+if (FOTOS) await mkdir(FOTOS, { recursive: true });
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+let probleme = 0, pruefungen = 0;
+function fehler(text) { probleme++; console.log("FEHLER:", text); }
+function pruefe(name, ok, info) { pruefungen++; if (!ok) fehler(name + (info !== undefined ? " → " + info : "")); }
+const norm = (t) => String(t).replace(/\s+/g, " ").replace(/ /g, " ").trim();
+
+async function oeffne({ nutzer = "ad-1", breite = 1366, hoehe = 860, hash = "", dunkel = false, vorbereiten, wer = "Paula Muster" }) {
+  const d = bauDaten(HEUTE);
+  const tabellen = vorfuehrZusatz(d.tabellen, HEUTE);
+  const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: dunkel ? "dark" : "light" });
+  const page = await ctx.newPage();
+  const konsole = [];
+  page.on("console", (m) => { if (m.type() === "error" && !/\/logos\/[^/]+\.png/.test((m.location() || {}).url || "")) konsole.push(m.text()); });
+  page.on("pageerror", (e) => konsole.push(String(e)));
+  await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake }));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
+  await page.addInitScript(([t, k, s, v]) => {
+    window.__FAKE = { tabellen: t, konten: k, session: s };
+    if (v) (new Function("F", v))(window.__FAKE);
+  }, [tabellen, d.konten, { user: { id: nutzer, email: nutzer + "@example.org" } }, vorbereiten ? vorbereiten.toString().replace(/^[^{]*{/, "").replace(/}\s*$/, "") : ""]);
+  await page.goto(basis + "buero.html" + hash);
+  await page.waitForTimeout(500);
+  if (wer) {
+    const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1200 }).catch(() => null);
+    if (frage) { await page.click(`#werListe button:has-text("${wer}")`); await page.keyboard.type("7352", { delay: 20 }); await page.waitForTimeout(200); }
+  }
+  return { page, ctx, konsole };
+}
+const warte = (page, ms = 500) => page.waitForTimeout(ms);
+async function kacheln(page) {
+  return page.$$eval(".kto-reihe .kz-kachel", (l) => l.map((a) => ({ id: a.dataset.kz, name: a.querySelector(".kz-name").textContent.trim(), zahl: a.querySelector(".kz-zahl").textContent.trim(), fuss: a.querySelector(".kz-fuss").textContent.replace(/\s+/g, " ").trim(), klasse: a.className })));
+}
+async function foto(page, name) { if (FOTOS) await page.screenshot({ path: join(FOTOS, name + ".png"), fullPage: true }); }
+async function seitlich(page, name) {
+  const mehr = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  pruefe(name + ": kein seitliches Scrollen", mehr <= 1, "+" + mehr + "px");
+}
+
+// 1) Beispielkonto in der Akte (s1: Paket 1.490 € + eine Prüfungsvorstellung über das Paket hinaus 180 €, bezahlt 900 €, offen 770 €)
+{
+  const { page, ctx, konsole } = await oeffne({ hash: "#akte?id=s1&reiter=konto" });
+  await page.waitForSelector("[data-konto-kacheln]", { timeout: 5000 }).catch(() => fehler("Akte s1: Konto-Reiter ohne Kacheln"));
+  await warte(page, 700);
+  const tab = await page.$$eval(".akte-tabs .tab", (l) => l.map((a) => a.textContent.trim() + (a.getAttribute("aria-current") ? "*" : "")));
+  pruefe("Akte hat Reiter Konto (aktiv)", tab.includes("Konto*"), tab.join(","));
+  const k = await kacheln(page);
+  pruefe("Akte s1: drei Kacheln Leistungen, Bezahlt, Offen", k.map((x) => x.name).join(",") === "Leistungen,Bezahlt,Offen", k.map((x) => x.name).join(","));
+  pruefe("Akte s1: Leistungen 1.670,00 €", norm(k[0].zahl) === "1.670,00 €", k[0].zahl);
+  pruefe("Akte s1: Bezahlt 900,00 €", norm(k[1].zahl) === "900,00 €", k[1].zahl);
+  pruefe("Akte s1: Offen 770,00 €", norm(k[2].zahl) === "770,00 €", k[2].zahl);
+  pruefe("Akte s1: Offen-Kachel rot markiert", /kto-offen/.test(k[2].klasse));
+  const zeilen = await page.$$eval(".kto-akte .kto-tab tbody tr", (l) => l.map((r) => r.textContent.replace(/\s+/g, " ").trim()));
+  pruefe("Akte s1: Paket, Prüfung über das Paket hinaus, 2 Zahlungen", zeilen.length === 4 && /Paket „Boost-Paket 1“/.test(zeilen[0]) && /über das Paket hinaus/.test(zeilen[1]), zeilen.join(" | "));
+  const gleichwie = await page.evaluate(() => { const x = S.schueler.find((y) => y.id === "s1"); const k = kontoFuer(x, null); return [k.leistungCent, k.bezahltCent, k.offenCent].join("|"); });
+  pruefe("Akte s1: Anzeige = KR.kontoRechnen", gleichwie === "167000|90000|77000", gleichwie);
+  pruefe("Akte s1: Knopf Beleg erstellen", !!(await page.$("[data-akte-beleg]")));
+  await foto(page, "akte-konto-1366-hell");
+  await seitlich(page, "Akte Konto 1366");
+  // Zurück: vom Reiter Übersicht in den Reiter Konto und mit der Zurück-Taste hinaus
+  pruefe("Akte Konto: keine Konsolenfehler", konsole.length === 0, konsole.join(" / "));
+  const log = await page.evaluate(() => window.__FAKE.log.filter((e) => (e.art && e.art !== "select") || (e.rpc && !["reakt_regel", "pruefungstage_belegung"].includes(e.rpc)) || e.function));
+  pruefe("Akte Konto schreibt nichts (kein insert/update/delete/rpc)", log.length === 0, JSON.stringify(log).slice(0, 200));
+  await ctx.close();
+}
+
+// 2) Ohne Paket, voll bezahlt (s3) und Überzahlung (s4)
+{
+  const { page, ctx } = await oeffne({ hash: "#akte?id=s3&reiter=konto" });
+  await page.waitForSelector("[data-konto-kacheln]", { timeout: 5000 }).catch(() => {});
+  await warte(page, 600);
+  let k = await kacheln(page);
+  pruefe("s3 ohne Paket: Leistungen 390,00 € (Grundbetrag)", norm(k[0].zahl) === "390,00 €", k[0].zahl);
+  pruefe("s3: Offen 0,00 € und ausgeglichen", norm(k[2].zahl) === "0,00 €" && /alles bezahlt/.test(k[2].fuss), k[2].zahl + " / " + k[2].fuss);
+  await page.goto(basis + "buero.html#akte?id=s4&reiter=konto"); await warte(page, 700);
+  k = await kacheln(page);
+  pruefe("s4 Überzahlung: Kachel heißt Guthaben", k[2].name === "Guthaben", k[2].name);
+  pruefe("s4 Überzahlung: 60,00 € Guthaben", norm(k[2].zahl) === "60,00 €" && /zu viel bezahlt/.test(k[2].fuss), k[2].zahl + " / " + k[2].fuss);
+  await ctx.close();
+}
+
+// 3) Heute: Kachel „Offen gesamt“, Klick, Seite Konten, Zurück-Taste
+{
+  const { page, ctx, konsole } = await oeffne({ hash: "#heute" });
+  await page.waitForSelector('.kz-kachel[data-kz="konto"]', { timeout: 5000 }).catch(() => fehler("Heute: Kachel Offen gesamt fehlt"));
+  await warte(page, 800);
+  const name = await page.$eval('.kz-kachel[data-kz="konto"] .kz-name', (e) => e.textContent.trim()).catch(() => "");
+  pruefe("Heute: Kachel heißt Offen gesamt", name === "Offen gesamt", name);
+  const andere = await page.$eval('.kz-kachel[data-kz="zahlungen"] .kz-name', (e) => e.textContent.trim());
+  pruefe("Heute: Kachel „Zahlung offen / Reaktivierung“ bleibt", andere === "Zahlung offen / Reaktivierung", andere);
+  const soll = await page.evaluate(() => { const { s } = kontoGesamt(); return { cent: s.offenCent, n: s.anzahl }; });
+  const zeigt = await page.$eval('.kz-kachel[data-kz="konto"] .kz-zahl', (e) => e.textContent.trim());
+  pruefe("Heute: Kachel zeigt die Summe aus KR.kontoSumme", norm(zeigt) === norm((soll.cent / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" })), zeigt + " / " + soll.cent);
+  pruefe("Heute: Summe enthält s1 mit 770 € (mindestens)", soll.cent >= 77000 && soll.n >= 1, JSON.stringify(soll));
+  const fuss = await page.$eval('.kz-kachel[data-kz="konto"] .kz-fuss', (e) => e.textContent.replace(/\s+/g, " ").trim());
+  pruefe("Heute: Kachel nennt die Anzahl der Schüler", new RegExp("^" + soll.n + " Schüler mit offenem Betrag").test(fuss), fuss);
+  await foto(page, "heute-1366-hell");
+  await page.click('.kz-kachel[data-kz="konto"]'); await warte(page, 700);
+  pruefe("Klick führt zu #konto", /#konto/.test(page.url()), page.url());
+  const kk = await kacheln(page);
+  pruefe("Konten: Offen-Kachel = Heute-Kachel", kk[0] && norm(kk[0].zahl) === norm(zeigt), kk[0] && kk[0].zahl);
+  const zeilen = await page.$$eval(".kto-seite .kto-tab tbody tr", (l) => l.map((r) => ({ name: r.querySelector("b").textContent, offen: r.lastElementChild.textContent.trim() })));
+  pruefe("Konten: Zeilenzahl = Anzahl Schüler mit offenem Betrag", zeilen.length === soll.n, zeilen.length + " / " + soll.n);
+  const s1 = await page.evaluate(() => S.schueler.find((y) => y.id === "s1").name);
+  const z1 = zeilen.find((z) => z.name === s1);
+  pruefe("Konten: s1 mit 770,00 €", z1 && norm(z1.offen) === "770,00 €", JSON.stringify(z1));
+  const betraege = zeilen.map((z) => Number(z.offen.replace(/[^\d,]/g, "").replace(",", ".")));
+  pruefe("Konten: größte Summe zuerst", betraege.every((b, i) => i === 0 || betraege[i - 1] >= b), betraege.join(","));
+  const tabs = await page.$$eval(".zahl-reiter .tab", (l) => l.map((a) => a.textContent.trim() + (a.getAttribute("aria-current") ? "*" : "")));
+  pruefe("Zahlungen-Reiter hat Konten (aktiv)", tabs.some((t) => /^Konten\*$/.test(t)), tabs.join(","));
+  await foto(page, "konten-1366-hell");
+  await page.click(`.kto-seite a:has-text("${s1}")`); await warte(page, 600);
+  pruefe("Zeile öffnet die Akte im Reiter Konto", /#akte\?id=s1&reiter=konto/.test(page.url()), page.url());
+  await page.goBack(); await warte(page, 400);
+  pruefe("Zurück-Taste: von der Akte zu den Konten", /#konto/.test(page.url()), page.url());
+  await page.goBack(); await warte(page, 400);
+  pruefe("Zurück-Taste: von den Konten zu Heute", /#heute/.test(page.url()), page.url());
+  await page.click('.kz-kachel[data-kz="konto"]'); await warte(page, 400);
+  await page.click('.kto-seite .tabs a:has-text("Guthaben")'); await warte(page, 400);
+  const g = await page.$$eval(".kto-seite .kto-tab tbody tr", (l) => l.map((r) => r.textContent.replace(/\s+/g, " ").trim()));
+  pruefe("Konten › Guthaben: s4 mit 60,00 €", g.length === 1 && /60,00 €/.test(g[0]), g.join(" | "));
+  pruefe("Konten Heute: keine Konsolenfehler", konsole.length === 0, konsole.join(" / "));
+  const log = await page.evaluate(() => window.__FAKE.log.filter((e) => (e.art && e.art !== "select") || (e.rpc && !["reakt_regel", "pruefungstage_belegung"].includes(e.rpc)) || e.function));
+  pruefe("Heute/Konten schreibt nichts", log.length === 0, JSON.stringify(log).slice(0, 200));
+  await ctx.close();
+}
+
+// 4) Archivierter Schüler (s10, im Archiv): Konto bleibt sichtbar, Offenes zählt weiter, mit Archiv-Hinweis
+{
+  const { page, ctx } = await oeffne({ hash: "#akte?id=s10&reiter=konto" });
+  await page.waitForSelector("[data-konto-kacheln]", { timeout: 5000 }).catch(() => fehler("Archiv s10: Konto fehlt"));
+  await warte(page, 700);
+  const k = await kacheln(page);
+  const hinweis = await page.$eval("[data-konto-hinweise]", (e) => e.textContent).catch(() => "");
+  pruefe("Archiv s10: Hinweis „im Archiv“", /im Archiv/.test(hinweis), hinweis.slice(0, 80));
+  pruefe("Archiv s10: Konto wird gerechnet (Leistungen 390,00 €, offen 390,00 €)", norm(k[0].zahl) === "390,00 €" && norm(k[2].zahl) === "390,00 €", k[0].zahl + " / " + k[2].zahl);
+  await page.goto(basis + "buero.html#konto"); await warte(page, 700);
+  const pill = await page.$$eval(".kto-seite .marke-pill", (l) => l.map((e) => e.textContent.trim()));
+  pruefe("Konten: Archiv-Schüler mit Marke „Archiv“", pill.includes("Archiv"), pill.join(","));
+  await ctx.close();
+}
+
+// 5) Preis fehlt: keine Preisliste → Fahrstunde ohne Betrag, Konto „unvollständig“, nichts erfunden
+{
+  const { page, ctx } = await oeffne({ hash: "#akte?id=s2&reiter=konto", vorbereiten: function () {
+    F.tabellen.fahrschule_preise = [{ id: "x1", fahrschule_id: "fs-test-1", art: "grundbetrag", klasse: "B", bezeichnung: "Grundbetrag", einheit: "pauschal", betrag_cent: 30000, gueltig_ab: "2025-01-01", angelegt_von: "ad-1", angelegt_am: "2025-01-01T08:00:00Z" }];
+    const t = F.tabellen.kalender_termine.find((x) => x.schueler_id === "s2" && x.datum < new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) && x.art === "fahrstunde");
+    if (t) { t.buero_fc_status = "abgegeben"; t.buero_fc_anzahl = null; }
+  } });
+  await page.waitForSelector("[data-konto-kacheln]", { timeout: 5000 }).catch(() => fehler("s2: Konto fehlt"));
+  await warte(page, 700);
+  const text = await page.$eval(".kto-akte", (e) => e.textContent.replace(/\s+/g, " "));
+  pruefe("s2: Marke „Preis fehlt“ in der Leistungsliste", /Preis fehlt/.test(text), text.slice(0, 200));
+  pruefe("s2: Hinweis, dass „Offen“ zu niedrig sein kann", /kein Preis in der Preisliste/.test(text));
+  await foto(page, "akte-konto-preis-fehlt");
+  await ctx.close();
+}
+
+// 6) Rollen: Büro, Leitung sehen das Konto; Fahrlehrer nicht (Fahrlehrer kommen gar nicht ins Büro, darum die Probe an der Funktion)
+{
+  for (const [nutzer, soll] of [["bu-1", true], ["ad-1", true]]) {
+    const { page, ctx } = await oeffne({ hash: "#heute", nutzer });
+    await warte(page, 600);
+    pruefe(`${nutzer}: Konto-Kachel ${soll ? "da" : "weg"}`, !!(await page.$('.kz-kachel[data-kz="konto"]')) === soll);
+    if (nutzer === "bu-1") {
+      const r = await page.evaluate(() => { const alt = S.profil.rolle; S.profil.rolle = "fahrlehrer"; try { return [kontoDa(), kontoKachel(), renderKonto()]; } finally { S.profil.rolle = alt; } });
+      pruefe("Fahrlehrer-Rolle: kontoDa() falsch, Kachel leer, Seite nur Hinweis", r[0] === false && r[1] === "" && /nur Büro und Leitung/.test(r[2]), JSON.stringify(r).slice(0, 120));
+    }
+    await ctx.close();
+  }
+}
+
+// 7) Handy 412 und dunkel: Akte, Konten und Heute ohne seitliches Scrollen, Bilder
+for (const [breite, dunkel, tag] of [[412, false, "412-hell"], [412, true, "412-dunkel"], [1366, true, "1366-dunkel"]]) {
+  for (const [hash, name] of [["#akte?id=s1&reiter=konto", "akte-konto"], ["#konto", "konten"], ["#heute", "heute"]]) {
+    const { page, ctx, konsole } = await oeffne({ hash, breite, dunkel, hoehe: breite < 600 ? 860 : 860 });
+    await warte(page, 800);
+    await seitlich(page, `${name} ${tag}`);
+    pruefe(`${name} ${tag}: keine Konsolenfehler`, konsole.length === 0, konsole.join(" / "));
+    await foto(page, `${name}-${tag}`);
+    await ctx.close();
+  }
+}
+
+await browser.close(); server.close();
+console.log(probleme ? `${probleme} Problem(e) bei ${pruefungen} Prüfpunkten` : `Konto-Test: alle ${pruefungen} Prüfpunkte in Ordnung`);
+process.exit(probleme ? 1 : 0);
