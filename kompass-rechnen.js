@@ -450,6 +450,39 @@
   /* Fahrlehrer-Akte (🗣 Serband 14.10.2026): Fahrlehrerlaubnis → was er ausbilden darf (FahrlG § 1 Abs. 2),
      Fristen: Führerschein C/CE und D (§ 23 FeV, 5 Jahre), Schlüsselzahl 95 (§ 5 BKrFQG), Fortbildung (FahrlG § 53). */
   const FAHRLEHRERLAUBNIS = { BE: ["B", "BE"], A: ["A"], CE: ["C1", "C1E", "C", "CE"], DE: ["D1", "D1E", "D", "DE"] };
+  // R1/T2: Archiv nach bestandener (letzter) Praxisprüfung. Gleiche Regeln wie der Auslöser archiv_auto_pruefen in der Datenbank
+  // (supabase/migrations/20261220_r1_t2_01_archiv_auto.sql); scripts/archiv-auto-sql-test.mjs vergleicht beide.
+  // s = Schüler (Büro-Zeile: klasse, ausbildung{form, lkwWeg}, vorbesitz, b197_testfahrt_am). Ergebnis: Liste der Pflichtklassen.
+  function archivPflicht(s) {
+    s = s || {};
+    const aus = (s.ausbildung && typeof s.ausbildung === "object") ? s.ausbildung : {};
+    const kl = String(s.klasse || "").trim() || (aus.form === "Automatik" ? "B78" : (aus.form || ""));
+    const vb = Array.isArray(s.vorbesitz) ? s.vorbesitz : [];
+    let weg = aus.lkwWeg || "";
+    if (kl === "B+BE") return ["B", "BE"];
+    if (kl === "CE") { if (weg !== "C" && weg !== "C+CE") weg = vb.includes("C") ? "C" : (vb.length ? "C+CE" : "C"); return weg === "C+CE" ? ["C", "CE"] : ["CE"]; }
+    if (kl === "C1E") { if (weg !== "C1" && weg !== "C1+C1E") weg = (vb.includes("C1") || vb.includes("C") || vb.includes("CE")) ? "C1" : (vb.length ? "C1+C1E" : "C1"); return weg === "C1+C1E" ? ["C1", "C1E"] : ["C1E"]; }
+    return [kl];
+  }
+  // pts = Prüfungen dieses Schülers (art, status, klasse, datum, id). Ergebnis {ok, datum, ptId, pflicht, klasse}
+  function archivStand(s, pts) {
+    const pflicht = archivPflicht(s);
+    const gut = (pts || []).filter((p) => (p.art || "praxis") === "praxis" && p.status === "bestanden");
+    const neuer = (a, b) => (!a || String(b.datum) >= String(a.datum)) ? b : a;
+    let ok = true, best = null;
+    if (pflicht.length === 1) { gut.forEach((p) => { best = neuer(best, p); }); ok = gut.length > 0; }
+    else pflicht.forEach((k) => {
+      const m = gut.filter((p) => p.klasse === k || (p.klasse === "B+BE" && (k === "B" || k === "BE")));
+      if (!m.length) { ok = false; return; }
+      let b = null; m.forEach((p) => { b = neuer(b, p); });
+      best = (!best || String(b.datum) >= String(best.datum)) ? b : best;
+    });
+    // Merker: wurde die Prüfung, wegen der automatisch archiviert wurde, zurückgenommen, ist der Schüler wieder aktiv (wie archiv_auto_pruefen)
+    if (ok && s && s.archiv_auto_pt && !gut.some((p) => p.id === s.archiv_auto_pt)) ok = false;
+    const kl = pflicht[0] === "B197" ? "B197" : "";
+    if (ok && kl === "B197" && !(s && s.b197_testfahrt_am)) ok = false;
+    return { ok, datum: ok && best ? String(best.datum).slice(0, 10) : null, ptId: ok && best ? best.id : null, pflicht };
+  }
   function ausbildungsKlassen(fl) { return [...new Set((fl || []).flatMap((k) => FAHRLEHRERLAUBNIS[k] || []))]; }
   // stufe je Frist: abgelaufen | bald (≤90 Tage, fristen.fahrlehrer) | ok
   function fahrlehrerFristen(p, heute, fr) {
@@ -806,7 +839,7 @@
   const api = { fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
-    kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };
+    kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, archivPflicht, archivStand, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.KR = api;
 })(typeof self !== "undefined" ? self : this);

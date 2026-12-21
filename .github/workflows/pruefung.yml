@@ -80,6 +80,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45b-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/fuhrpark-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w46-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/archiv-auto-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
           bash scripts/kunden-parallel-test.sh
 
@@ -219,6 +220,8 @@ jobs:
         run: |
           NODE_PATH=$(npm root -g) node scripts/pruefungsfenster-app-test.mjs
           NODE_PATH=$(npm root -g) node scripts/pruefungstage-buero-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/archiv-auto-buero-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/archiv-auto-app-test.mjs
           NODE_PATH=$(npm root -g) node scripts/pruefung-ueberschneidung-test.mjs
       - name: "W36 Kaltstart ohne Netz (ohne Kundennummer/Anschrift)"
         run: NODE_PATH=$(npm root -g) node scripts/kaltstart-offline-test.mjs

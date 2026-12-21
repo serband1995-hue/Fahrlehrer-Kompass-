@@ -738,6 +738,17 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     if (p.status === "geplant" && r.fahrlehrer_id && r.fahrlehrer_id !== alt.fahrlehrer_id) p.fahrlehrer_id = r.fahrlehrer_id;
     else r.fahrlehrer_id = alt.fahrlehrer_id;
   }
+  // R1/T2: Auto-Archiv wie archiv_auto_pruefen in supabase/migrations/20261220_r1_t2_01_archiv_auto.sql (gleiche Regeln: KR.archivStand).
+  // Nur für die betroffenen Schüler, nie der ganze Bestand (Altbestand „bestanden, noch aktiv“ bleibt, bis das Büro „alle archivieren“ wählt).
+  function archivDemo(sids) {
+    const SS = tabelle("schueler"), T = tabelle("pruefungstermine");
+    Array.from(new Set((sids || []).filter(Boolean))).forEach((sid) => {
+      const s = SS.find((x) => x.id === sid); if (!s) return;
+      const st = KR.archivStand(s, T.filter((p) => p.schueler_id === sid)); // berücksichtigt s.archiv_auto_pt: Merker-Prüfung zurück = aktiv
+      if (st.ok) { if (!s.inaktiv_seit || (s.archiv_auto_pt && (s.archiv_auto_pt !== st.ptId || s.inaktiv_seit !== st.datum))) { s.inaktiv_seit = st.datum; s.archiv_auto_pt = st.ptId; } }
+      else if (s.archiv_auto_pt && s.inaktiv_seit) { s.inaktiv_seit = null; s.archiv_auto_pt = null; }
+    });
+  }
   /* W44 Fuhrpark: Regeln und Auslöser wie in der Datenbank (Migration 20261210_w44_02): wer liest und schreibt was, Stempel vom Server,
      „erledigt → nächste Frist“, Km-Stand am Auto, Ausfall. Ergebnis null = diese Tabelle gehört nicht zum Fuhrpark. */
   const FP_TABELLEN = ["fahrzeug_fristen", "fahrzeug_eintraege", "fahrzeug_eintrag_verursacher"];
@@ -901,6 +912,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
         else if (this.name === "pruefungstage") { daten.forEach((r) => w21TagPruefe(r, null)); t.push(...daten); }
         else t.push(...daten);
         if (this.name === "kalender_pruefungen") daten.forEach((r) => w21KpNachPt(r, null));
+        if (this.name === "pruefungstermine" || this.name === "kalender_pruefungen") archivDemo(daten.map((r) => r.schueler_id)); // R1/T2
         // wie der Schutz-Trigger von fahrzeug_konflikt_gesehen (K18): wer und wann kommen vom Server
         if (this.name === "fahrzeug_konflikt_gesehen") { const si = meineSitzung(); const p = si && personen().find((x) => x.id === si.person); daten.forEach((r) => { r.gesehen_von = (F.session && F.session.user && F.session.user.id) || null; r.gesehen_am = new Date().toISOString(); r.bearbeiter = p ? p.name : null; }); }
         if (this.name === "zahlungs_mails") daten.forEach((r) => { r.angelegt_am = r.angelegt_am || new Date().toISOString(); });
@@ -916,6 +928,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
           const neu = Object.assign(this.name === "fahrschule_zahlungsdaten" ? {} : { id: r.id || ("fake-" + Math.random().toString(36).slice(2, 10)) }, kopie(r)); t.push(neu); return spur(neu);
         });
         if (this.name === "kalender_pruefungen") daten.forEach((r) => w21KpNachPt(r, null));
+        if (this.name === "kalender_pruefungen") archivDemo(daten.map((r) => r.schueler_id)); // R1/T2
       } else if (this.art === "update") {
         daten = t.filter((r) => this.passt(r));
         if (this.name === "pruefungstermine") { const f = w21Aendern(daten, this.werte); if (f) return { data: null, error: { message: f } }; }
@@ -926,11 +939,13 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
             Object.assign(r, n, { aktualisiert_am: new Date().toISOString() });
             const f2 = w21TagNachziehen(r, alt); if (f2) { Object.assign(r, alt); return { data: null, error: { message: f2 } }; }
           }
-        } else daten.forEach((r) => { const alt = kopie(r); Object.assign(r, kopie(this.werte)); if (this.name === "kalender_termine") { w21KalenderSchutz(alt, r); terminSpur(alt, r); } if (this.name === "kalender_pruefungen") w21KpNachPt(r, alt); });
+        } else daten.forEach((r) => { const alt = kopie(r); Object.assign(r, kopie(this.werte)); if (this.name === "kalender_termine") { w21KalenderSchutz(alt, r); terminSpur(alt, r); } if (this.name === "kalender_pruefungen") w21KpNachPt(r, alt); if (this.name === "schueler" && this.werte && "inaktiv_seit" in this.werte) r.archiv_auto_pt = null; });
+        if (this.name === "pruefungstermine" || this.name === "kalender_pruefungen") archivDemo(daten.map((r) => r.schueler_id)); // R1/T2
         if (this.name === "fahrschule_pakete") paketStempel(daten);
       } else if (this.art === "delete") {
         daten = t.filter((r) => this.passt(r));
         F.tabellen[this.name] = t.filter((r) => !this.passt(r));
+        if (this.name === "pruefungstermine") archivDemo(daten.map((r) => r.schueler_id)); // R1/T2
       } else {
         daten = t.filter((r) => this.passt(r));
         for (const [k, auf] of this.sort.slice().reverse()) {

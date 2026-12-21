@@ -288,10 +288,12 @@ for (const breite of [1220, 1536, 1680, 1800]) {
   await page.check("dialog input[value=bestanden]");
   await page.click("dialog button[value=ok]");
   await page.waitForTimeout(700);
-  // Nach „bestanden“ fragt die Seite, ob der Schüler inaktiv werden soll: hier „Nein“
-  if (!(await page.isVisible("dialog[open]"))) fehler("Prüfungstafel: keine Frage „auf inaktiv setzen?“ nach bestandener Praxis");
-  else { await page.click("dialog [data-schliessen]"); await page.waitForTimeout(200); }
+  // R1/T2: Die Frage „auf inaktiv setzen?“ gibt es nicht mehr, der Server archiviert selbst (Attrappe: archivDemo). s8 ist CE ohne Weg und Vorbesitz (Standard: eine
+  // Klasse, wie KR.lkwWegAusVorbesitz) und ist damit archiviert; hat er künftige Termine, kommt nur die Terminfrage (hier „Termine lassen“).
+  { const fa = page.locator("dialog[open]").filter({ hasText: "auch absagen" }); if (await fa.count()) { await fa.last().locator("[data-nein]").click(); await page.waitForTimeout(250); } }
+  if (await page.isVisible("dialog[open]")) { fehler("Prüfungstafel: Frage „ins Archiv?“ erscheint noch, obwohl der Server archiviert"); await page.click("dialog [data-schliessen]"); await page.waitForTimeout(200); }
   const s8 = await page.evaluate(() => window.__FAKE.tabellen.schueler.find((s) => s.id === "s8"));
+  if (!s8.inaktiv_seit) fehler("Prüfungstafel: CE ohne Weg und ohne Vorbesitz (Standard: eine Klasse) wird nach bestandener Prüfung nicht archiviert");
   if (s8.reakt_status !== "befreit") fehler("Prüfungstafel: bestandene Praxis befreit nicht von der Reaktivierung");
   await page.goto(page.url().split("#")[0] + "#pruefungen?gross=1");
   await page.waitForTimeout(300);
@@ -1195,7 +1197,9 @@ for (const breite of [1301, 1366, 1420]) {
   await page.click('[data-eja="pt-4"]'); await page.waitForTimeout(300);
   const s8 = await schueler("s8");
   if (s8.praxis_bestanden_am !== gestern || s8.reakt_status !== "befreit") fehler("Ergebnisse: Praxis bestanden nicht in der Akte " + JSON.stringify([s8.praxis_bestanden_am, s8.reakt_status]));
-  if (!(await page.isVisible('[data-earchiv="s8"]'))) fehler("Ergebnisse: „Ins Archiv“ fehlt");
+  // R1/T2: s8 (CE ohne Weg/Vorbesitz = eine Klasse) liegt nach „bestanden“ von selbst im Archiv; der Knopf „Ins Archiv“ ist nicht mehr nötig
+  if (!(await schueler("s8")).inaktiv_seit) fehler("Ergebnisse: s8 nicht automatisch archiviert");
+  { const fa = page.locator("dialog[open]").filter({ hasText: "auch absagen" }); if (await fa.count()) { await fa.last().locator("[data-nein]").click(); await page.waitForTimeout(250); } }
   // Korrektur über „Bearbeiten“: bestanden → nicht bestanden nimmt das Datum aus der Akte
   await page.goto(page.url().split("#")[0] + "#pruefungen?ansicht=vergangen"); await page.waitForTimeout(300);
   await page.click('[data-pbearb="pt-4"] >> nth=0');
@@ -1377,6 +1381,9 @@ for (const breite of [1301, 1366, 1420]) {
     if (datum) await page.fill("dialog[open] input[name=datum]", datum);
     if (status) await page.selectOption("dialog[open] select[name=status]", status);
     await page.click("dialog[open] button[value=ok]"); await page.waitForTimeout(400);
+    // R1/T2: „bestanden“ archiviert jetzt selbst; hat der Schüler künftige Termine, fragt die Seite danach: hier „Termine lassen“
+    const fa = page.locator("dialog[open]").filter({ hasText: "auch absagen" });
+    if (await fa.count()) { await fa.last().locator("[data-nein]").click(); await page.waitForTimeout(250); }
   };
   await bearbeite("nicht_bestanden");
   let z = await s9();

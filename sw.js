@@ -4,6 +4,11 @@
 
 const CACHE_VERSION = "kompass-v198";
 const CORE_FILES = [
+  "./rechtstexte.css",
+  "./datenschutz.html",
+  "./impressum.html",
+  "./avv.html",
+  "./unterauftragnehmer.html",
   "./index.html",
   "./kompass-rechnen.js",
   "./kompass-pruefungstage.js",
@@ -17,6 +22,20 @@ const CORE_FILES = [
   "./neuigkeiten.js",
   "./lernschleife.js",     // W31: Lernschleife-Kern (Warteschlange für Akademie-Aufträge)
   "./fonts/fonts.css",
+  "./fonts/fonts-buero.css",   // Runde 1: Büro-Schriften Archivo + Plus Jakarta Sans
+  "./fonts/archivo-latin-600-normal.woff2",
+  "./fonts/archivo-latin-700-normal.woff2",
+  "./fonts/archivo-latin-800-normal.woff2",
+  "./fonts/plus-jakarta-sans-latin-400-normal.woff2",
+  "./fonts/plus-jakarta-sans-latin-600-normal.woff2",
+  "./fonts/plus-jakarta-sans-latin-700-normal.woff2",
+  "./fonts/archivo-latin-ext-600-normal.woff2",
+  "./fonts/archivo-latin-ext-700-normal.woff2",
+  "./fonts/archivo-latin-ext-800-normal.woff2",
+  "./fonts/plus-jakarta-sans-latin-ext-400-normal.woff2",
+  "./fonts/plus-jakarta-sans-latin-ext-600-normal.woff2",
+  "./fonts/plus-jakarta-sans-latin-ext-700-normal.woff2",
+  "./buero-diagramm.js",   // Runde 1: Kennzahl- und Diagramm-Bausteine
   "./vendor/supabase-js-2.119.2.js",
   "./fonts/barlow-latin-400-normal.woff2",
   "./fonts/barlow-latin-500-normal.woff2",
