@@ -15,14 +15,17 @@
   --blau:#1d62b0; --blau-soft:rgba(47,125,209,.12);
   --pill-gelb:#7a5410; --pill-gruen:#24693f; --pill-rot:#a03a2b; /* Pill-Text hell: Kontrast ≥ 4,5:1 */
   --schatten:none; /* Ohne KI-Look Teil 2: Karten ohne Schatten, nur 1 px Rand */
-  --r:14px; --r-klein:10px;
+  --r:16px; --r-klein:10px;
   /* W42: feste Design-Werte (Ordnung im Büro). Neue Bausteine benutzen nur diese; der Rest von buero.css folgt in Schritt 2. */
   --a1:4px; --a2:8px; --a3:12px; --a4:16px; --a5:24px; --a6:32px;   /* Abstände */
-  --r-feld:10px; --r-karte:14px; --r-marke:999px;                   /* Rundungen: Feld/Knopf, Karte, Marke */
+  --r-feld:10px; --r-karte:16px; --r-marke:999px;                   /* Rundungen: Feld/Knopf, Karte, Marke */
   --schatten-auf:0 8px 28px rgba(30,30,45,.16);                     /* zweiter Schatten: Aufklappfelder, Filter-Blatt */
   --s-klein:13px; --s-text:15px; --s-basis:17px; --s-titel:22px; --s-seite:28px; /* Schriftgrößen */
   --seite:272px;
   --diagramm:#2e8550;
+  --f-kopf:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif; --f-text:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif; /* Runde 1, Richtung B: Archivo für Überschriften und Zahlen, Plus Jakarta Sans für Text */
+  --k-font-titel:var(--f-kopf); --k-font-text:var(--f-text);
+  --kachel-r:16px; --knopf-r:999px; --ink:#24242a; --ink-auf:#fff; --sym-flaeche:rgba(47,107,71,.13); --sym-farbe:#2f6b47;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
@@ -43,13 +46,14 @@
     --schatten:none;
     --schatten-auf:0 8px 28px rgba(0,0,0,.5);
     --diagramm:#45a96c;
+    --ink:#eceff4; --ink-auf:#1b1f27; --sym-flaeche:rgba(143,202,164,.16); --sym-farbe:#8fcaa4;
     color-scheme:dark;
   }
 }
 *{box-sizing:border-box;}
 html,body{margin:0;}
-body{background:var(--bg);color:var(--txt);font:16px/1.5 'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;}
-h1,h2,h3{font-family:'Manrope',system-ui,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin:0;}
+body{background:var(--bg);color:var(--txt);font:16px/1.5 var(--f-text);-webkit-font-smoothing:antialiased;}
+h1,h2,h3{font-family:var(--f-kopf);font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:0;}
 [hidden]{display:none !important;}
 button,input,select,textarea{font:inherit;color:inherit;}
 a{color:var(--akzent-dark);}
@@ -57,12 +61,12 @@ a{color:var(--akzent-dark);}
 .klein{font-size:15px;}
 
 /* Knöpfe */
-.knopf{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--r-klein);
+.knopf{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--knopf-r);
   border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;transition:background .12s,border-color .12s;}
 .knopf:hover{background:var(--surface-2);}
 .knopf:focus-visible,input:focus-visible,select:focus-visible,.nav-punkt:focus-visible{outline:3px solid var(--akzent-line);outline-offset:2px;}
-.knopf.haupt{background:var(--akzent);border-color:var(--akzent);color:#fff;}
-.knopf.haupt:hover{background:var(--akzent-dark);}
+.knopf.haupt{background:var(--ink);border-color:var(--ink);color:var(--ink-auf);}
+.knopf.haupt:hover{background:var(--ink);opacity:.86;}
 .knopf.klein{min-height:36px;padding:0 12px;font-size:15px;}
 .knopf.gross{min-height:52px;font-size:18px;}
 .knopf:disabled{opacity:.55;cursor:default;}
@@ -86,7 +90,7 @@ a{color:var(--akzent-dark);}
 .seite{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px;padding:22px 16px;background:var(--surface);border-right:1px solid var(--line-soft);overflow-y:auto;}
 .marke{display:flex;align-items:center;gap:12px;padding:0 6px 6px;}
 .marke img{width:44px;height:44px;border-radius:22%;object-fit:cover;flex:0 0 auto;}
-.marke-name{font-family:'Manrope',system-ui,sans-serif;font-weight:800;letter-spacing:-.01em;font-size:19px;}
+.marke-name{font-family:var(--f-kopf);font-weight:800;letter-spacing:-.01em;font-size:19px;}
 .marke-schule{color:var(--muted);font-size:14px;}
 .schulwahl{display:grid;gap:4px;font-size:14px;color:var(--muted);padding:0 6px;}
 .schulwahl select{min-height:40px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);padding:0 8px;}
@@ -158,7 +162,7 @@ nav{display:flex;flex-direction:column;gap:12px;}
 .raster{display:grid;gap:18px;}
 .kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px;margin-bottom:26px;}
 .kachel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px 26px;box-shadow:var(--schatten);}
-.kachel .wert{font-family:'Manrope',system-ui,sans-serif;font-size:36px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums;}
+.kachel .wert{font-family:var(--f-kopf);font-size:36px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums;}
 .kachel .name{color:var(--muted);font-weight:600;margin-top:4px;}
 .kachel.rot .wert{color:var(--rot);} .kachel.gruen .wert{color:var(--txt);} .kachel.gold .wert{color:var(--txt);}
 .karte{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:26px 28px;box-shadow:var(--schatten);margin-bottom:22px;}
@@ -189,8 +193,8 @@ nav{display:flex;flex-direction:column;gap:12px;}
 .aufgabe{display:block;padding:14px 18px;border-radius:12px;background:var(--bg);border:1px solid var(--line-soft);text-decoration:none;color:var(--txt);font-size:18px;}
 .aufgabe:hover{border-color:var(--akzent-line);}
 .aufgabe b{font-size:22px;margin-right:6px;}
-.aufgabe.rot{background:var(--rot-soft);border-color:transparent;} .aufgabe.rot b{color:var(--rot);}
-.aufgabe.gelb{background:var(--gelb-soft);border-color:transparent;} .aufgabe.gelb b{color:var(--gelb);}
+.aufgabe.rot{background:var(--rot-soft);border-color:transparent;} .aufgabe.rot b{color:var(--pill-rot);} /* Zahl in Pill-Farbe: Kontrast ≥ 4,5:1 hell und dunkel */
+.aufgabe.gelb{background:var(--gelb-soft);border-color:transparent;} .aufgabe.gelb b{color:var(--pill-gelb);}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;}
 .tab{padding:8px 14px;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:600;border:1px solid var(--line-soft);}
 .tab:hover{background:var(--surface-2);}
@@ -306,7 +310,7 @@ body.kiosk .tag-titel{font-size:30px;}
 
 /* Fahrcheck-Abgabe */
 .soll-ist{display:grid;grid-template-columns:auto auto 1fr;gap:24px;align-items:end;margin:8px 0 18px;padding:16px 18px;background:var(--bg);border-radius:14px;}
-.gross-zahl{font-family:'Manrope',system-ui,sans-serif;font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.3;} /* W23: Schrift ragt bei 1 über die Zeile (Test „Text überlappt“) */
+.gross-zahl{font-family:var(--f-kopf);font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.3;} /* W23: Schrift ragt bei 1 über die Zeile (Test „Text überlappt“) */
 .gross-eingabe{width:150px;min-height:58px;font-size:32px;font-weight:700;text-align:center;border:2px solid var(--feld);border-radius:12px;background:var(--surface);}
 .fc-ergebnis{font-weight:700;font-size:18px;}
 .fc-ergebnis.gut{color:var(--gruen);} .fc-ergebnis.schlecht{color:var(--rot);}
@@ -323,9 +327,9 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 .d-balken{fill:var(--diagramm);}
 .d-punkt:hover .d-balken,.d-punkt:focus .d-balken{fill:var(--akzent-dark);}
 .d-punkt:focus{outline:none;}
-.d-achse{font-size:13px;fill:var(--muted);text-anchor:middle;font-family:'Manrope',sans-serif;}
-.d-skala{font-size:12px;fill:var(--faint);font-family:'Manrope',sans-serif;}
-.d-wert{font-size:14px;fill:var(--txt);text-anchor:middle;font-weight:700;font-family:'Manrope',sans-serif;}
+.d-achse{font-size:13px;fill:var(--muted);text-anchor:middle;font-family:var(--f-text);}
+.d-skala{font-size:12px;fill:var(--faint);font-family:var(--f-text);}
+.d-wert{font-size:14px;fill:var(--txt);text-anchor:middle;font-weight:700;font-family:var(--f-text);}
 .hbalken{display:grid;gap:10px;}
 .hb-zeile{display:grid;grid-template-columns:minmax(120px,30%) 1fr 70px;align-items:center;gap:12px;}
 .hb-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;}
@@ -549,6 +553,9 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
   --r:16px; --r-klein:10px;
   --seite:272px;
   --diagramm:#2e8550;
+  --f-kopf:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif; --f-text:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif; /* Runde 1, Richtung B: Archivo für Überschriften und Zahlen, Plus Jakarta Sans für Text */
+  --k-font-titel:var(--f-kopf); --k-font-text:var(--f-text);
+  --kachel-r:16px; --knopf-r:999px; --ink:#24242a; --ink-auf:#fff; --sym-flaeche:rgba(47,107,71,.13); --sym-farbe:#2f6b47;
   color-scheme:light;
 }
   html,body{background:#fff !important;color:#111 !important;font-size:11pt;}
@@ -575,6 +582,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
   .kacheln{gap:8pt !important;margin-bottom:8pt !important;grid-template-columns:repeat(4,1fr) !important;}
   .kachel .wert{font-size:16pt !important;}
   .kachel .name{font-size:9pt !important;}
+  .kz-reihe{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:6pt !important;} .kz-kachel{padding:6pt !important;} .kz-zahl{font-size:16pt !important;} .kz-spark,.kz-diagramme{display:none !important;} /* Runde 1: Kennzahlen drucken schmal, Diagramme nicht */
   .tabelle{font-size:9.5pt;}
   .tabelle th,.tabelle td{padding:4pt 6pt !important;}
   .tabelle thead{display:table-header-group;}
@@ -904,7 +912,6 @@ body.kiosk .rollen-streifen{display:none;}
 @media (prefers-color-scheme:dark){
   .aufgabe-zeile .gelesen,.knopf.ergebnis-ja{color:var(--gruen);}
   .haken.blau.an,.haken.gruen.an,.haken.rot.an{color:#14181f;}
-  .knopf.haupt:hover{background:#336a4a;}
   .nav-punkt .zahl,.toast.fehler{background:#b3392b;}
 }
 .knopf.klein.haupt[data-zahlung],.knopf.klein.haupt[data-zreakt],.knopf.klein.haupt[data-zbezahlt]{background:transparent;color:var(--akzent-dark);border-color:var(--akzent);}
@@ -1078,7 +1085,7 @@ body.kiosk .rollen-streifen{display:none;}
 .es-link .es-hinweis{display:block;}
 /* Zahlungsdaten (buero-zahlungsmail.js) im Rahmen der Einstellungen: eine Ebene weniger, Zwischenüberschriften wie bei Fahrschule/Planung */
 .es-inhalt .formular fieldset.zm-modus-wahl{border:0;padding:0;gap:10px;}
-.es-inhalt .formular .zm-modus-wahl legend{padding:0;margin:0 0 6px;font-family:'Manrope',system-ui,sans-serif;font-size:24px;font-weight:700;}
+.es-inhalt .formular .zm-modus-wahl legend{padding:0;margin:0 0 6px;font-family:var(--f-kopf);font-size:24px;font-weight:700;}
 .es-inhalt .zm-aktuell{padding:6px 12px;font-size:15px;font-weight:700;line-height:1.35;}
 .es-inhalt .formular .es-abschnitt{margin-top:14px;}
 .es-inhalt .formular label{font-weight:600;}
@@ -1289,7 +1296,7 @@ tr:is(.pt-st-gruen,.pt-st-rot,.pt-st-gelb) > td:first-child::before{content:"";d
 .pt-gruppe{font-weight:700;color:var(--muted);margin:10px 0 2px;font-size:15px;}
 .pt-suche{width:100%;}
 .pt-farben{margin-top:2px;}
-/* Ohne KI-Look (17.12.2026): mit Manrope passt die Tafel erst ab 981 px als Tabelle; darunter Zeilen untereinander */
+/* Ohne KI-Look (17.12.2026): mit der Büro-Schrift Plus Jakarta Sans passt die Tafel erst ab 981 px als Tabelle; darunter Zeilen untereinander */
 @media (max-width:980px){
   .pt-tabelle thead{display:none;}
   .pt-tabelle,.pt-tabelle tbody,.pt-tabelle tr,.pt-tabelle td{display:block;width:auto !important;}
@@ -1303,11 +1310,12 @@ tr:is(.pt-st-gruen,.pt-st-rot,.pt-st-gelb) > td:first-child::before{content:"";d
 .pt-tabelle th{padding:8px 6px;}
 .pt-tabelle td:nth-child(2){min-width:150px;}
 .pt-tabelle select.pt-fl{width:100%;min-width:120px;max-width:200px;}
-/* Ohne KI-Look (17.12.2026): Manrope ist breiter als Barlow; bei 901–1150 px etwas kleiner, damit die Tafel in der Karte bleibt */
+/* Ohne KI-Look (17.12.2026): Plus Jakarta Sans (früher Manrope) ist breiter als Barlow; bei 901–1150 px etwas kleiner, damit die Tafel in der Karte bleibt */
 @media (min-width:901px) and (max-width:1150px){ .pt-tabelle{font-size:15px;} .pt-tabelle td:nth-child(2){min-width:130px;} .pt-tabelle select.pt-fl{min-width:104px;} }
 details.pt-hinweis-karte>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;}
 details.pt-hinweis-karte>summary::-webkit-details-marker{display:none;}
 details.pt-hinweis-karte[open]>summary .knopf{display:none;}
+details.pt-hinweis-karte[data-archivalt][open]>summary .knopf{display:inline-flex;} /* R1/T2: „Alle archivieren“ bleibt auch bei geöffneter Liste sichtbar */
 .pt-tabelle .aktionen-box{min-width:0;max-width:none;}
 .pt-tabelle .haken-reihe{gap:4px;}
 .pt-tabelle .pt-status{white-space:normal;} .pt-tabelle .pt-status .marke-pill{font-size:13px;padding:2px 8px;}
@@ -1363,7 +1371,7 @@ body.kiosk .zur-app{display:none !important;}
 }
 /* PC-Leiste: Text auf einer Zeile */
 @media screen and (min-width:901px){ .zur-app{font-size:15px;gap:8px;padding:8px 12px;} }
-@media screen and (min-width:901px) and (max-width:1150px){ .zur-app{font-size:13.5px;gap:6px;padding:8px 10px;} .zur-app svg{width:18px;height:18px;} } /* Ohne KI-Look: Manrope breiter, Knopf bleibt einzeilig */
+@media screen and (min-width:901px) and (max-width:1150px){ .zur-app{font-size:13.5px;gap:6px;padding:8px 10px;} .zur-app svg{width:18px;height:18px;} } /* Ohne KI-Look: Plus Jakarta Sans breiter, Knopf bleibt einzeilig */
 /* W37 (GitHub-Prüfung 1280×720): Mit dem Knopf „Zur …-Ansicht“ passen alle Punkte nur, wenn sie bei wenig Höhe etwas flacher sind */
 @media screen and (min-width:901px) and (max-height:760px) and (pointer:fine){ /* nur mit Maus; Tablet quer mit Finger behält die Höhe (Richter E1) */
   .seite:has(.zur-app:not([hidden])) .nav-punkt{min-height:36px;}
@@ -1574,3 +1582,54 @@ body.kiosk .zur-app{display:none !important;}
 .imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .imp-liste{margin:6px 0 10px 18px;}
 @media print{.csv-leiste{display:none;}}
+/* ===== Kennzahlen-Bausteine (Runde 1, Richtung B „Kennzahlen zuerst“; Bausteine in buero-diagramm.js) =====
+   Karte: 16 px Rundung, 1 px Linie, kein Schatten. Symbol-Quadrat zart grün. Große Zahl in Archivo 800.
+   Keine Verläufe, keine Versal-Etiketten, keine Einblend-Animation. */
+.sym{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--sym-flaeche);color:var(--sym-farbe);flex:0 0 auto;}
+.kz-reihe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px;}
+.kz-kachel{display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--kachel-r);padding:18px 18px 14px;color:var(--txt);text-decoration:none;}
+.kz-kachel:hover{border-color:var(--feld);}
+.kz-kachel:focus-visible{outline:3px solid var(--akzent-line);outline-offset:2px;}
+.kz-kopf{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.kz-name{color:var(--muted);font-weight:600;font-size:15px;line-height:1.3;}
+.kz-zahl{font-family:var(--f-kopf);font-weight:800;font-size:38px;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+.kz-fuss{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 10px;min-height:36px;}
+.kz-spark{flex:1 1 64px;max-width:50%;min-width:56px;}
+@media (max-width:1250px){ .kz-spark{flex-basis:100%;max-width:none;} }
+.mini{display:block;width:100%;height:34px;overflow:visible;}
+.mini-linie{fill:none;stroke:var(--diagramm);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.wandel{font-weight:700;font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.wandel.plus{color:var(--pill-gruen);} .wandel.minus{color:var(--pill-rot);} .wandel.gleich{color:var(--muted);}
+.wandel-text{font-weight:500;color:var(--muted);font-size:13px;}
+.kz-diagramme{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:22px;}
+.kz-diagramme .karte{margin-bottom:0;padding:20px 22px;}
+.kz-diagramme .karte h2{font-size:18px;}
+.karte-unter{color:var(--muted);font-size:14px;}
+.bk{display:block;width:100%;height:auto;}
+.bk-linie{fill:none;stroke:var(--diagramm);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;}
+.bk-flaeche{fill:var(--diagramm);fill-opacity:.12;stroke:none;}
+.bk-ende{fill:var(--surface);stroke:var(--diagramm);stroke-width:2.5;}
+.bk-punkt{fill:var(--diagramm);opacity:0;}
+.bk-treffer:hover .bk-punkt,.bk-treffer:focus .bk-punkt{opacity:1;}
+.bk-treffer:focus{outline:none;}
+.bk-skala,.bk-achse{font-size:12px;fill:var(--muted);font-family:var(--f-text);}
+.dn{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+.dn-ring{width:150px;height:150px;flex:0 0 auto;}
+.dn-grund{fill:none;stroke:var(--line-soft);}
+.dn-teil{fill:none;}
+.dn-teil.dn-1{stroke:var(--diagramm);} .dn-teil.dn-2{stroke:var(--blau);} .dn-teil.dn-3{stroke:var(--gelb);} .dn-teil.dn-4{stroke:var(--faint);} .dn-teil.dn-5{stroke:var(--orange);}
+.dn-punkt{width:10px;height:10px;border-radius:50%;flex:0 0 auto;}
+.dn-punkt.dn-1{background:var(--diagramm);} .dn-punkt.dn-2{background:var(--blau);} .dn-punkt.dn-3{background:var(--gelb);} .dn-punkt.dn-4{background:var(--faint);} .dn-punkt.dn-5{background:var(--orange);}
+.dn-mitte{font-family:var(--f-kopf);font-weight:800;font-size:28px;fill:var(--txt);}
+.dn-mitte-klein{font-size:11px;fill:var(--muted);font-family:var(--f-text);}
+.dn-legende{display:grid;gap:2px;flex:1 1 140px;min-width:0;}
+.dn-zeile{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:0 -8px;border-radius:10px;color:var(--txt);text-decoration:none;font-size:15px;}
+a.dn-zeile:hover{background:var(--surface-2);}
+a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px;}
+.dn-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;color:var(--muted);}
+.dn-wert{font-family:var(--f-kopf);font-variant-numeric:tabular-nums;}
+@media (max-width:1100px){ .kz-reihe{grid-template-columns:repeat(2,minmax(0,1fr));} .kz-diagramme{grid-template-columns:minmax(0,1fr);} }
+@media (max-width:520px){ .bk-skala,.bk-achse{font-size:16px;} .kz-reihe{gap:10px;} .kz-kachel{padding:14px;} .kz-zahl{font-size:30px;} .kz-spark{flex:1 1 100%;max-width:none;} .wandel-text{font-size:12px;} .mini{height:28px;} .dn{justify-content:center;} }
+
+/* Kopfknöpfe am Handy: mindestens 44 px (Drucken, Aktualisieren, Sperren) */
+@media (max-width:900px){ .knopf.klein.kopf-ik,.knopf.klein.kopf-wer,#kopfWer{min-width:44px;min-height:44px;} }

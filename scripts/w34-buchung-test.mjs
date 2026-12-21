@@ -13,7 +13,8 @@ const require = createRequire(import.meta.url);
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 let quelle = readFileSync(join(ROOT, "supabase/functions/public-booking/index.ts"), "utf8");
 quelle = quelle.replace(/^import \{ createClient \} from .*$/m, "const { createClient } = globalThis.__supa;")
-  .replace(/^import webpush from .*$/m, "const webpush = { setVapidDetails() {}, async sendNotification() {} };");
+  .replace(/^import webpush from .*$/m, "const webpush = { setVapidDetails() {}, async sendNotification() {} };")
+  .replace('"./regeln.ts"', '"./regeln.mjs"'); // Terminregeln (T3): eigene Datei neben index.ts
 // Typen entfernen: Node (ab 22.13) kann das selbst; sonst TypeScript (global installiert)
 const mod = await import("node:module");
 const js = typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(quelle, { mode: "strip" })
@@ -89,6 +90,9 @@ let handler;
 globalThis.Deno = { env: { get: () => "x" }, serve: (fn) => { handler = fn; } };
 const dir = mkdtempSync(join(tmpdir(), "w34-"));
 writeFileSync(join(dir, "fn.mjs"), js);
+{ const rq = readFileSync(join(ROOT, "supabase/functions/public-booking/regeln.ts"), "utf8");
+  writeFileSync(join(dir, "regeln.mjs"), typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(rq, { mode: "strip" })
+    : require("typescript").transpileModule(rq, { compilerOptions: { module: require("typescript").ModuleKind.ESNext, target: require("typescript").ScriptTarget.ES2022 } }).outputText); }
 await import(pathToFileURL(join(dir, "fn.mjs")).href);
 
 let bad = 0;
@@ -99,7 +103,7 @@ const ALLE = ["08:00", "09:30", "11:00", "13:00", "14:30", "16:00"];
 
 ok("ohne auto: Patrick wie bisher alle Fenster", ALLE, await zeiten("&lehrer=patrick"));
 abfragen = []; await zeiten("&lehrer=patrick");
-ok("ohne auto: keine zusätzliche Abfrage (nur Profil + Fahrschule (W45) + Kalender-Stand)", ["profiles", "fahrschulen", "snapshots"], abfragen);
+ok("ohne auto: keine zusätzliche Abfrage (nur Profil + Fahrschule (W45) + Kalender-Stand + Terminregeln der Fahrschule (T3: Profil, Einstellungen))", ["profiles", "fahrschulen", "snapshots", "profiles", "fahrschule_einstellungen"], abfragen);
 ok("auto=Q2, Patrick: Ramis Q2-Termin, Ramis Termin ohne Auto (Stamm), Ramis offene Online-Buchung belegt", ["11:00", "13:00", "16:00"], await zeiten("&lehrer=patrick&auto=" + Q2));
 ok("auto=Q2, Rami: Patricks Q2-Termin 16:00 belegt (Ramis eigene über seinen Kalender-Stand)", ["08:00", "09:30", "11:00", "13:00", "14:30"], await zeiten("&lehrer=rami&auto=" + Q2));
 ok("auto=A1, Emel (allein): nichts von Kollegen außer Ramis Termin mit A1 13:00", ["08:00", "09:30", "11:00", "14:30", "16:00"], await zeiten("&lehrer=emel&auto=" + A1));

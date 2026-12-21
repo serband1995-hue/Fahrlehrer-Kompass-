@@ -209,6 +209,13 @@ for (const R of ROLLEN) {
         return f;
       }, hbSoll));
     }
+    // T5 Rechtstexte (Entwürfe): Links in den App-Einstellungen vorläufig nur für den Super-Admin
+    await pruefe("R45", `${P} Rechtstexte-Links in den Einstellungen: ${R.prof.rolle === "super_admin" ? "sichtbar" : "nicht sichtbar"}`, () => page.evaluate((super_) => {
+      if (_fsAgg) return null;
+      routeSettings();
+      const da = !!document.querySelector('#rechtsLinks a[href="datenschutz.html"]');
+      return da === super_ ? null : da ? "Links sichtbar, obwohl nicht Super-Admin" : "Links fehlen für den Super-Admin";
+    }, R.prof.rolle === "super_admin"));
     // W16: Startseite in den Einstellungen (in der Gesamtansicht über „Einstellungen“ im Menü)
     const startseite = () => page.evaluate(async () => {
       if (_fsAgg) {
@@ -875,6 +882,14 @@ for (const R of ROLLEN) {
       continue;
     }
     await pinWahl(page, B);
+    // T5 Rechtstexte (Entwürfe): Büro › Einstellungen › Rechtliches nur für den Super-Admin
+    await pruefe("R45", `[${B.n}] Büro › Einstellungen › Rechtliches: ${B.id === "sa-1" ? "sichtbar" : "nicht sichtbar"}`, async () => {
+      const hash0 = await page.evaluate(() => location.hash);
+      await page.evaluate(() => { location.hash = "#einstellungen?thema=rechtliches"; }); await warte(page, 900);
+      const da = await page.evaluate(() => [...document.querySelectorAll('#ansicht a[href="datenschutz.html"], #ansicht a[href="impressum.html"]')].filter((e) => e.getClientRects().length > 0).length);
+      await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 900);
+      return (B.id === "sa-1") === (da > 0) ? null : da ? "Links sichtbar, obwohl nicht Super-Admin" : "Links fehlen für den Super-Admin";
+    });
     // W37: Knopf „Zur Fahrlehrer-Ansicht“ ohne Menü sichtbar, am PC und am Handy (360/412 hoch, quer)
     const knopfMass = () => page.evaluate(() => { const b = document.getElementById("zurApp"); const r = b && b.getBoundingClientRect();
       return r && r.height > 0 && getComputedStyle(b).display !== "none" ? { h: r.height, l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, vh: innerHeight, text: document.getElementById("zurAppText").textContent.trim() } : null; });

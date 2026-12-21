@@ -17,7 +17,8 @@ const require = createRequire(import.meta.url);
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 let quelle = readFileSync(join(ROOT, "supabase/functions/public-booking/index.ts"), "utf8");
 quelle = quelle.replace(/^import \{ createClient \} from .*$/m, "const { createClient } = globalThis.__supa;")
-  .replace(/^import webpush from .*$/m, "const webpush = { setVapidDetails() {}, async sendNotification() {} };");
+  .replace(/^import webpush from .*$/m, "const webpush = { setVapidDetails() {}, async sendNotification() {} };")
+  .replace('"./regeln.ts"', '"./regeln.mjs"'); // Terminregeln (T3): eigene Datei neben index.ts
 const mod = await import("node:module");
 const js = typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(quelle, { mode: "strip" })
   : (() => { const ts = require("typescript"); return ts.transpileModule(quelle, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText; })();
@@ -104,6 +105,9 @@ let handler;
 globalThis.Deno = { env: { get: (k) => (k === "SUPABASE_SERVICE_ROLE_KEY" ? "service-test-schluessel" : "x") }, serve: (fn) => { handler = fn; } };
 const dir = mkdtempSync(join(tmpdir(), "w45-"));
 writeFileSync(join(dir, "fn.mjs"), js);
+{ const rq = readFileSync(join(ROOT, "supabase/functions/public-booking/regeln.ts"), "utf8");
+  writeFileSync(join(dir, "regeln.mjs"), typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(rq, { mode: "strip" })
+    : require("typescript").transpileModule(rq, { compilerOptions: { module: require("typescript").ModuleKind.ESNext, target: require("typescript").ScriptTarget.ES2022 } }).outputText); }
 const warn = console.warn; console.warn = () => {}; console.error = () => {};
 await import(pathToFileURL(join(dir, "fn.mjs")).href);
 
