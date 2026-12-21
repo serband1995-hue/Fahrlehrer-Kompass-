@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.20.4", datum: "2026-12-20", kurz: "Büro: Regeln für die Online-Buchung selbst einstellen.",
+    punkte: ["Im Büro unter Einstellungen gibt es das neue Thema „Online-Buchung“.",
+             "Dort stellst du ein, wie früh und wie weit im Voraus Schüler buchen dürfen und bis wann sie selbst absagen können (bisher immer 24 Stunden).",
+             "Du kannst auch Buchungszeiten festlegen, zum Beispiel Mo–Fr 7 bis 20 Uhr und Sa 8 bis 14 Uhr.",
+             "Die Buchungsseite zeigt den Schülern die Regeln und einen Hinweis zum Datenschutz mit Link."] },
   { version: "2026.12.20.3", datum: "2026-12-20", kurz: "Bestanden: Schüler kommen von selbst ins Archiv.",
     punkte: ["Wer die Praxisprüfung bestanden hat, liegt jetzt von selbst im Archiv. Bei zwei Klassen (zum Beispiel B und BE) erst, wenn beide Prüfungen bestanden sind.",
              "Das gilt auch, wenn der Fahrlehrer das Ergebnis in der App einträgt. Wird das Ergebnis zurückgenommen, ist der Schüler wieder aktiv.",
