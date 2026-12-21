@@ -81,6 +81,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/fuhrpark-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w46-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/archiv-auto-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
           bash scripts/kunden-parallel-test.sh
 
@@ -235,6 +236,10 @@ jobs:
         run: |
           NODE_PATH=$(npm root -g) node scripts/terminregeln-test.mjs
           NODE_PATH=$(npm root -g) node scripts/terminregeln-seite-test.mjs
+      - name: "R2 Nachbesetzung bei Absage: Regeln und Buchungs-Server (Attrappe, nichts wird gesendet), Büro-Seite Angebote"
+        run: |
+          NODE_PATH=$(npm root -g) node scripts/nachbesetzung-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/nachbesetzung-buero-test.mjs
       - name: "W18 Live-Probe als Trockenlauf in PGlite (Rücknahme, Trennung, Migration Rolle im WITH CHECK)"
         run: |
           npm i --silent --no-save --prefix /tmp/w18-pg @electric-sql/pglite@0.2.17

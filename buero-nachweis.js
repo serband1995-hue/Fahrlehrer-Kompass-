@@ -521,7 +521,7 @@ function pkZeile(t) {
   const nein = pkNichtZurueck(t);
   return `<li class="nw-zeile"><span class="nw-wann"><b>${esc(datumDE(t.datum))}</b> ${esc(t.von || "")}–${esc(t.bis || "")}</span>
     <span class="nw-was">${esc(pkArt(t))}, ${esc(schuelerName(t.schueler_id) || "ohne Schüler")}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}</span></span>
-    <span class="nw-knoepfe">${nein ? `<span class="leise klein">${esc(nein)}</span>` : `<button type="button" class="knopf klein" data-pkzurueck="${esc(t.id)}">Wiederherstellen</button>`}</span></li>`;
+    <span class="nw-knoepfe">${nein ? `<span class="leise klein">${esc(nein)}</span>` : `<button type="button" class="knopf klein" data-pkzurueck="${esc(t.id)}">Wiederherstellen</button>`}${typeof nbPapierkorbKnopf === "function" ? nbPapierkorbKnopf(t) : ""}</span></li>`;
 }
 function pkHTML() {
   const alle = PK.daten || [];
@@ -544,6 +544,7 @@ function pkZeigen(ziel) {
     box.innerHTML = pkHTML();
     const k = box.querySelector("#pkKarte"); if (k) k.addEventListener("toggle", () => { PK.offen = k.open; });
     const s = box.querySelector("#pkStorno"); if (s) s.addEventListener("toggle", () => { PK.stornoOffen = s.open; });
+    box.querySelectorAll("[data-nb-pk]").forEach((b) => b.addEventListener("click", () => { const t = (PK.daten || []).find((x) => x.id === b.dataset.nbPk); if (t && typeof nbAnbieten === "function") nbAnbieten(t); })); // R2/T3: Freien Termin anbieten
     box.querySelectorAll("[data-pkzurueck]").forEach((b) => b.addEventListener("click", async () => {
       const t = (PK.daten || []).find((x) => x.id === b.dataset.pkzurueck); if (!t) return;
       b.disabled = true;

@@ -1633,3 +1633,27 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 .imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .imp-liste{margin:6px 0 10px 18px;}
 @media print{.csv-leiste{display:none;}}
+/* R2 T3: Nachbesetzung bei Absage (Seite „Angebote“, Fenster „Freien Termin anbieten“). Haarlinien, keine Schatten, keine Farbverläufe */
+.nb-karte .karte-kopf{margin-bottom:6px;}
+.nb-tab td.aktionen{text-align:right;white-space:nowrap;}
+.nb-tab .unter{font-size:14px;color:var(--muted);}
+.nb-dialog{width:min(640px,96vw);}
+.nb-kopf{margin:0 0 6px;font-size:16px;}
+.nb-felder{display:flex;flex-direction:column;gap:6px;margin:10px 0;}
+.nb-auto{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;}
+.nb-auto select{width:auto;min-width:9em;}
+.nb-haken{display:flex;align-items:flex-start;gap:10px;min-height:44px;font-weight:500;}
+.nb-haken input{width:22px;height:22px;flex:0 0 auto;margin-top:2px;}
+.nb-liste{max-height:42vh;overflow:auto;border:1px solid var(--line-soft);border-radius:10px;margin:8px 0;}
+.nb-zeile{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;border-bottom:1px solid var(--line-soft);cursor:pointer;}
+.nb-zeile:last-child{border-bottom:none;}
+.nb-zeile input{width:22px;height:22px;flex:0 0 auto;}
+.nb-zeile .nb-name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;}
+.nb-zeile .nb-name .leise{font-size:14px;overflow-wrap:anywhere;}
+.nb-zeile .nb-mail{flex:0 0 auto;font-size:14px;color:var(--muted);}
+.nb-zeile.ohne .nb-mail{color:var(--pill-gelb);font-weight:600;}
+.nb-ergebnis{list-style:none;margin:10px 0;padding:0;border:1px solid var(--line-soft);border-radius:10px;}
+.nb-erg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line-soft);min-height:48px;}
+.nb-erg:last-child{border-bottom:none;}
+@media (max-width:600px){.nb-zeile{flex-wrap:wrap;}.nb-zeile .nb-mail{flex:1 1 100%;padding-left:34px;}.nb-tab td.aktionen{white-space:normal;}}
+@media print{.nb-dialog{display:none;}}

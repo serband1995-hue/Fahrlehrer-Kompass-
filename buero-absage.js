@@ -202,7 +202,7 @@ function maMenue(knopf) {
   if (alt) { alt.remove(); knopf.setAttribute("aria-expanded", "false"); return; }
   const m = document.createElement("div");
   m.className = "ma-menue"; m.setAttribute("role", "menu");
-  m.innerHTML = `<button type="button" role="menuitem" data-mamenue="absagen">Mehrere Termine absagen</button>`;
+  m.innerHTML = `<button type="button" role="menuitem" data-mamenue="absagen">Mehrere Termine absagen</button>${typeof nbDarf === "function" && nbDarf() ? `<button type="button" role="menuitem" data-mamenue="angebote">Freie Termine anbieten</button>` : ""}`;
   document.body.appendChild(m);
   const r = knopf.getBoundingClientRect();
   m.style.top = Math.round(r.bottom + 6 + window.scrollY) + "px";
@@ -215,7 +215,9 @@ function maMenue(knopf) {
   const esc_ = (e) => { if (e.key === "Escape") { zu(); knopf.focus(); } };
   setTimeout(() => document.addEventListener("click", aussen, true), 0);
   document.addEventListener("keydown", esc_);
-  m.querySelector("[data-mamenue]").addEventListener("click", () => { zu(); maOeffnen(null); });
+  m.querySelector("[data-mamenue=absagen]").addEventListener("click", () => { zu(); maOeffnen(null); });
+  const ang = m.querySelector("[data-mamenue=angebote]"); // R2/T3: Seite „Angebote“ (Nachbesetzung bei Absage)
+  if (ang) ang.addEventListener("click", () => { zu(); location.hash = "#angebote"; });
   m.querySelector("button").focus();
 }
 document.addEventListener("click", (e) => {

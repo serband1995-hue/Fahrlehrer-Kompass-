@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.21.4", datum: "2026-12-21", kurz: "Büro: Frei gewordene Termine anderen Schülern anbieten.",
+    punkte: ["Sagt jemand einen Fahrstunden-Termin ab, kannst du ihn im Büro mit „Freien Termin anbieten“ passenden Schülern schicken (Kalender, Reiter „Angebote“, oder im Papierkorb).",
+             "Du siehst vorher die Liste der Schüler und kannst einzelne abwählen. Höchstens 10 auf einmal. Wer zuerst bestätigt, bekommt den Termin, alle anderen sehen „schon vergeben“.",
+             "Es wird nie etwas ungefragt gesendet. Eine Automatik gibt es nur, wenn du sie unter Einstellungen, Nachbesetzung, selbst einschaltest. Sie ist ausgeschaltet.",
+             "Unter „Angebote“ siehst du, was offen, vergeben oder abgelaufen ist. Ein Angebot kannst du zurückziehen und wieder öffnen."] },
   { version: "2026.12.20.5", datum: "2026-12-20", kurz: "Büro: Schüler aus einer Tabelle holen, Listen als CSV speichern.",
     punkte: ["In der Schülerliste gibt es den Knopf „CSV importieren“: eine Excel-Tabelle (als CSV gespeichert) wählen, die Spalten prüfen, die Vorschau ansehen und nur die guten Zeilen anlegen. Doppelte Schüler werden erkannt und übersprungen.",
              "Nach dem Import gibt es „Import rückgängig“. Es legt die neuen Schüler ins Archiv, bis 24 Stunden nach dem Import, solange noch nichts daran hängt und nichts geändert wurde. Gelöscht wird nichts.",
