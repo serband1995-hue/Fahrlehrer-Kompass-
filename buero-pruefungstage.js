@@ -133,14 +133,14 @@ function ptTagKarte(tag, ohneFenster) {
     ? `<div class="pt-hinweis" role="status"><span><b>Uhrzeit geändert – Schüler informieren.</b> Alle Zeiten dieses Tages sind jetzt ab ${esc(PT.tagStart(tag))}.</span><button class="knopf klein" data-ptinfo="${esc(tag.id)}" type="button">Erledigt</button></div>` : "";
   const leer = !T.length && !ohneFenster.length;
   const mehr = ohneFenster.length
-    ? `<h4 class="pt-unterkopf">Ohne Fenster (freie Uhrzeit)</h4><table class="tabelle pt-tabelle pt-uhrzeit">${PT_KOPF_SPALTEN}<tbody>${ohneFenster.map(ptFreieUhrzeitZeile).join("")}</tbody></table>` : "";
+    ? `<h4 class="pt-unterkopf">Ohne Fenster (freie Uhrzeit)</h4><table class="tabelle pt-tabelle pt-uhrzeit" data-csv="Pruefungstage" data-csv-tag="${esc(ptTagTitel(tag))} (ohne Fenster)">${PT_KOPF_SPALTEN}<tbody>${ohneFenster.map(ptFreieUhrzeitZeile).join("")}</tbody></table>` : "";
   return `<section class="karte pt-karte${tag.datum === heute ? " heute" : ""}" data-pttagkarte="${esc(tag.id)}" aria-label="Prüfungstag ${esc(ptTagTitel(tag))}">
     <div class="pt-kopf">
       <div><h3>${esc(ptTagTitel(tag))}</h3><div class="pt-kopf-info">${tag.pruefer ? "Prüfer " + esc(tag.pruefer) : "Prüfer nicht eingetragen"}, Start ${esc(PT.tagStart(tag))}, <b class="pt-zahl">${esc(PT.zaehlText(tag, T))}</b></div></div>
       <div class="knopfreihe"><button class="knopf klein" data-ptbearb="${esc(tag.id)}" type="button">Startzeit/Prüfer ändern</button><button class="knopf klein haupt" data-ptmehrere="${esc(tag.id)}" type="button"${z.frei ? "" : " disabled"}>Mehrere einplanen</button>${leer ? `<button class="knopf klein" data-ptloesch="${esc(tag.id)}" type="button">Tag löschen</button>` : ""}</div>
     </div>
     ${hinweisF}
-    <table class="tabelle pt-tabelle" data-pttabelle="${esc(tag.id)}">${PT_KOPF_SPALTEN}<tbody>${zeilen}</tbody></table>
+    <table class="tabelle pt-tabelle" data-pttabelle="${esc(tag.id)}" data-csv="Pruefungstage" data-csv-tag="${esc(ptTagTitel(tag))}">${PT_KOPF_SPALTEN}<tbody>${zeilen}</tbody></table>
     ${mehr}
   </section>`;
 }
@@ -178,7 +178,7 @@ function ptTageHTML(frueher) {
   const karten = tage.map((t) => ptTagKarte(t, frei.filter((p) => naheTag(p) === t)));
   const ohneTag = frei.filter((p) => !datumMitTag.has(p.datum)).sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")));
   const sonst = ohneTag.length ? `<section class="karte pt-karte"><div class="pt-kopf"><div><h3>Prüfungen mit freier Uhrzeit</h3><div class="pt-kopf-info">Ohne Prüfungstag. Zum Einordnen in ein Fenster: Zeile auf ein freies Fenster ziehen.</div></div></div>
-    <table class="tabelle pt-tabelle pt-uhrzeit">${PT_KOPF_SPALTEN.replace("<th>Zeit</th>", "<th>Datum, Zeit</th>")}<tbody>${ohneTag.map((p) => ptFreieUhrzeitZeile(p).replace('<td class="zeitspalte">', `<td class="zeitspalte">${esc(ptWochentag(p.datum))} ${esc(datumDE(p.datum))} `)).join("")}</tbody></table></section>` : "";
+    <table class="tabelle pt-tabelle pt-uhrzeit" data-csv="Pruefungen ohne Prüfungstag">${PT_KOPF_SPALTEN.replace("<th>Zeit</th>", "<th>Datum, Zeit</th>")}<tbody>${ohneTag.map((p) => ptFreieUhrzeitZeile(p).replace('<td class="zeitspalte">', `<td class="zeitspalte">${esc(ptWochentag(p.datum))} ${esc(datumDE(p.datum))} `)).join("")}</tbody></table></section>` : "";
   const frueherLink = `<p class="leise klein"><a href="${pLink({ ansicht: "", frueher: frueher ? "" : "1" })}">${frueher ? "Nur die letzten 2 Wochen zeigen" : "Frühere Tage zeigen"}</a></p>`;
   if (!karten.length && !sonst) return `<p class="leer">Noch kein Prüfungstag. Mit „+ Prüfungstag“ legst du einen an (neun Fenster à 55 Minuten, Start 08:00).</p>${frueherLink}`;
   return `<p class="leise klein pt-tipp">Zeile auf ein freies Fenster ziehen = verschieben, auf ein belegtes Fenster ziehen = tauschen. Ohne Maus: „Bearbeiten“.</p>${karten.join("")}${sonst}${frueherLink}`;

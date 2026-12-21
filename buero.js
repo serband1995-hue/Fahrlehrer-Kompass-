@@ -331,6 +331,7 @@ function zeichne() {
   const seitenKey = b.id + "|" + (b.id === "einstellungen" ? "" : location.hash);
   ziel.dataset.seite = seitenKey;
   if (b.nachher) b.nachher(ziel);
+  if (typeof BExport !== "undefined") BExport.dekoriere(ziel); // R1 T4: „Als CSV“ an Tabellen mit data-csv
   if (gleich) { klappWieder(ziel, klapp); window.scrollTo(0, y); }
 }
 // Schlüssel einer Klapp-Liste: Text der Überschrift ohne Zahlen (die Anzahl in Klammern ändert sich beim Speichern)
@@ -1418,7 +1419,7 @@ function renderErgebnisListe(art, suche) {
   };
   return `<p class="leise">Für jede Prüfung einmal tippen. Das Ergebnis steht danach sofort in der Akte des Schülers und beim Fahrlehrer in der App.</p>` +
     Object.keys(tage).map((d) => `<h3 class="tag-titel${d === heute ? " heute" : ""}">${d === heute ? "Heute" : esc(wochentag(d))}, ${esc(datumDE(d))}</h3>
-    <table class="tabelle ptabelle ergebnis-tabelle"><colgroup><col class="c-zeit"><col class="c-art"><col><col class="c-lehrer"><col class="c-ergebnis"></colgroup>
+    <table class="tabelle ptabelle ergebnis-tabelle" data-csv="Pruefungsergebnisse" data-csv-tag="${esc(wochentag(d))}, ${esc(datumDE(d))}"><colgroup><col class="c-zeit"><col class="c-art"><col><col class="c-lehrer"><col class="c-ergebnis"></colgroup>
     <thead><tr><th>Zeit</th><th>Art</th><th>Schüler</th><th>Fahrlehrer</th><th>Ergebnis</th></tr></thead><tbody>${tage[d].map(zeile).join("")}</tbody></table>`).join("");
 }
 // Link innerhalb der Prüfungstafel; Suche, Datum und Sortierung bleiben beim Wechsel der Reiter erhalten
@@ -1512,7 +1513,7 @@ function renderPruefungen() {
     </tr>`;
   };
   const tabellen = tage.map((d) => `<h3 class="tag-titel${d === heute ? " heute" : ""}">${d === heute ? "Heute" : esc(wochentag(d))}, ${esc(datumDE(d))}</h3>
-    <table class="tabelle ptabelle"><colgroup><col class="c-zeit"><col class="c-art"><col><col class="c-lehrer"><col class="c-haken">${gross ? "" : '<col class="c-akt">'}</colgroup><thead><tr><th>Zeit</th><th>Art</th><th>Schüler</th><th>Fahrlehrer</th><th>Entgelt, TÜV, AS</th>${gross ? "" : "<th></th>"}</tr></thead>
+    <table class="tabelle ptabelle" data-csv="Pruefungen" data-csv-tag="${esc(wochentag(d))}, ${esc(datumDE(d))}"><colgroup><col class="c-zeit"><col class="c-art"><col><col class="c-lehrer"><col class="c-haken">${gross ? "" : '<col class="c-akt">'}</colgroup><thead><tr><th>Zeit</th><th>Art</th><th>Schüler</th><th>Fahrlehrer</th><th>Entgelt, TÜV, AS</th>${gross ? "" : "<th></th>"}</tr></thead>
     <tbody>${nachTag[d].map(zeile).join("")}</tbody></table>`).join("");
   const legende = `<div class="legende">${HAKEN.map(([, f, t]) => `<span><span class="haken ${f} an mini">✓</span> ${t}</span>`).join("")}</div>`;
   if (gross) {
@@ -2119,6 +2120,7 @@ function standHTML(a, x) {
 }
 function paketName(id) { const p = S.pakete.find((x) => x.id === id); return p ? p.name : ""; }
 function neueSchuelerId() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+let slCsvListe = { liste: [], sicht: "aktiv" }; // R1 T4: die gerade gezeigte Liste (mit Filtern) für „Als CSV“
 function renderSchueler() {
   const lehrerFilter = fristenParam("lehrer");
   const suche = (fristenParam("suche") || "").trim().toLowerCase();
@@ -2161,8 +2163,9 @@ function renderSchueler() {
   const sichtTabs = [["aktiv", `Aktiv (${nAktiv})`], ["warte", `Warteliste (${nWarte})`], ["inaktiv", `Archiv (${nInaktiv})`], ["alle", "Alle"]]
     .map(([id, n]) => `<a class="tab" href="${linkMit("schueler", { sicht: id === "aktiv" ? "" : id })}"${id === sicht ? ' aria-current="page"' : ""}>${esc(n)}</a>`).join("");
   const klassenFilter = `<select class="suche" id="sKlasse" aria-label="Klasse filtern"><option value="">Alle Klassen</option>${KLASSEN.map(([k, n]) => `<option value="${k}"${k === klasseF ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+  slCsvListe = { liste, sicht };
   return `<div class="karte schueler-karte">
-    <div class="sl-oben"><div class="tabs">${sichtTabs}</div><button class="knopf haupt" id="sNeu" type="button">+ Schüler anlegen</button></div>
+    <div class="sl-oben"><div class="tabs">${sichtTabs}</div><div class="sl-knoepfe">${typeof BImport !== "undefined" && BImport.darfImport() ? '<button class="knopf" id="sImport" type="button">CSV importieren</button>' : ""}${typeof BExport !== "undefined" ? '<button class="knopf" id="sCsv" type="button">Als CSV</button>' : ""}<button class="knopf haupt" id="sNeu" type="button">+ Schüler anlegen</button></div></div>
     <div class="karte-kopf">
       <div class="knopfreihe">${klassenFilter}<select class="suche" id="sNotiz" aria-label="Notizen filtern"><option value="">Alle Notizen</option><option value="offen"${notizF === "offen" ? " selected" : ""}>Mit offener Notiz</option><option value="ungelesen"${notizF === "ungelesen" ? " selected" : ""}>Notiz noch nicht gelesen</option><option value="theorie"${fristenParam("notiz") === "theorie" ? " selected" : ""}>Theorie noch nicht vollständig</option></select><select class="suche" id="sLehrer" aria-label="Fahrlehrer filtern">${lehrerOpt}</select>
         <input type="search" class="suche" id="sSuche" placeholder="Name, Telefon, Bewerber-/Kundennr." value="${esc(fristenParam("suche"))}" aria-label="Schüler suchen"></div>
@@ -2201,8 +2204,21 @@ function setzeFilter(bereich, werte, neuerEintrag) {
   if (bereich === "kalender") buKalenderZuletzt = q; // beim Wiederkommen über das Menü denselben Tag/Monat zeigen
   zeichne();
 }
+// R1 T4: Schülerliste als CSV (Excel-tauglich), genau die gezeigte Auswahl mit allen Filtern, nur Felder, die das Büro ohnehin sieht
+function schuelerCsv() {
+  const { liste, sicht } = slCsvListe;
+  const mitKn = kundennummerSpalteDa(), mitAdr = schuelerSpalteDa("strasse");
+  const kopf = [mitKn && "Kundennummer", "Name", "Telefon", "E-Mail", "Geburtsdatum", mitAdr && "Straße", mitAdr && "PLZ", mitAdr && "Ort", "Klasse", "Fahrlehrer", "Ausbildungsart", "Bewerbernummer", "Vertrag am", "Stand"].filter(Boolean);
+  const geb = (x) => String((x.ausbildung || {}).geburtsdatum || x.geburtsdatum || "").slice(0, 10);
+  const stand = (x) => (!istAktiv(x) ? "Archiv" : wartetArt(x) ? "Warteliste" : "Aktiv");
+  const zeilen = liste.map((x) => [mitKn && kundennummerAnzeige(x), x.name, x.telefon, x.email, BExport.datumDE(geb(x)), mitAdr && x.strasse, mitAdr && x.plz, mitAdr && x.ort, klasseVon(x), x.fahrlehrer_id ? lehrerName(x.fahrlehrer_id) : "", artName(x.ausbildungsart), x.bewerbernummer, BExport.datumDE(x.vertrag_am), stand(x)]
+    .filter((_, i) => [mitKn, true, true, true, true, mitAdr, mitAdr, mitAdr, true, true, true, true, true, true][i]));
+  BExport.herunterladen("schueler-" + (sicht === "alle" ? "alle" : sicht), BExport.csvText(kopf, zeilen));
+}
 function bindeSchueler(ziel) {
   ziel.querySelector("#sNeu").addEventListener("click", () => schuelerDialog(null));
+  const imp = ziel.querySelector("#sImport"); if (imp) imp.addEventListener("click", () => BImport.importDialog());
+  const csv = ziel.querySelector("#sCsv"); if (csv) csv.addEventListener("click", () => schuelerCsv());
   ziel.querySelector("#sLehrer").addEventListener("change", (e) => setzeFilter("schueler", { lehrer: e.target.value }));
   ziel.querySelector("#sNotiz").addEventListener("change", (e) => setzeFilter("schueler", { notiz: e.target.value }));
   ziel.querySelector("#sKlasse").addEventListener("change", (e) => setzeFilter("schueler", { klasse: e.target.value }));
@@ -4625,11 +4641,11 @@ function renderVerkaeufe() {
         ${sel("vStatus", `<option value="">Alle Stände</option>` + Object.entries(V_STATUS).map(([k, [, n]]) => `<option value="${k}"${k === statusF ? " selected" : ""}>${n}</option>`).join(""))}
       </div><button class="knopf haupt" id="vNeu" type="button">+ Verkauf erfassen</button></div>
       <p class="leise klein">Fahrlehrer empfehlen in ihrer App („Akademie empfehlen“, „Simulator empfehlen“). Hier sieht das Büro, von wem es kam, gibt den Zugang aus und trägt die Zahlung ein. Bei „bezahlt“ wird die Provision des Fahrlehrers automatisch gebucht. Verkäufe durch das Büro bringen keine Provision.</p>
-      ${liste.length ? `<table class="tabelle"><thead><tr><th>Schüler</th><th>Was</th><th>Stand</th><th class="zahlspalte">Betrag</th><th class="zahlspalte nur-breit">Provision</th><th></th></tr></thead><tbody>${zeilen}</tbody></table>` : `<p class="leer">Keine Verkäufe in dieser Auswahl.</p>`}
+      ${liste.length ? `<table class="tabelle" data-csv="Verkaeufe"><thead><tr><th>Schüler</th><th>Was</th><th>Stand</th><th class="zahlspalte">Betrag</th><th class="zahlspalte nur-breit">Provision</th><th></th></tr></thead><tbody>${zeilen}</tbody></table>` : `<p class="leer">Keine Verkäufe in dieser Auswahl.</p>`}
       <p class="leise klein">${esc(splitText)}</p>
     </div>
     <div class="karte"><div class="karte-kopf"><h2>Offene Provisionen der Fahrlehrer</h2>${typeof luProvisionDialog === "function" ? '<button class="knopf" id="pvNeu" type="button">+ Provision von Hand</button>' : ""}</div>
-      ${provZeilen ? `<table class="tabelle"><thead><tr><th>Fahrlehrer</th><th class="zahlspalte">Einträge</th><th class="zahlspalte">Summe</th><th></th></tr></thead><tbody>${provZeilen}</tbody></table>` : `<p class="leer">Keine offenen Provisionen.</p>`}
+      ${provZeilen ? `<table class="tabelle" data-csv="Offene Provisionen"><thead><tr><th>Fahrlehrer</th><th class="zahlspalte">Einträge</th><th class="zahlspalte">Summe</th><th></th></tr></thead><tbody>${provZeilen}</tbody></table>` : `<p class="leer">Keine offenen Provisionen.</p>`}
     </div>`;
 }
 function bindeVerkaeufe(ziel) {
@@ -4820,8 +4836,8 @@ function balkenListe(zeilen, max) {
   return `<div class="hbalken">${zeilen.map((z) => `<div class="hb-zeile${z.link ? " klickbar" : ""}" data-tip="${esc(z.tip)}" tabindex="0"${z.link ? ` data-link="${esc(z.link)}" role="link"` : ""}>
     <span class="hb-name">${esc(z.name)}</span><span class="hb-spur"><span class="hb-balken" style="width:${(z.wert / max) * 100}%"></span></span><span class="hb-wert">${esc(z.text)}</span></div>`).join("")}</div>`;
 }
-function tabelleAus(kopf, zeilen) {
-  return `<details class="als-tabelle"><summary>Als Tabelle</summary><table class="tabelle"><thead><tr>${kopf.map((k, i) => `<th${i ? ' class="zahlspalte"' : ""}>${esc(k)}</th>`).join("")}</tr></thead><tbody>${zeilen.map((z) => `<tr>${z.map((v, i) => `<td${i ? ' class="zahlspalte"' : ""}>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></details>`;
+function tabelleAus(kopf, zeilen, csvName) {
+  return `<details class="als-tabelle"><summary>Als Tabelle</summary><table class="tabelle"${csvName ? ` data-csv="${esc(csvName)}"` : ""}><thead><tr>${kopf.map((k, i) => `<th${i ? ' class="zahlspalte"' : ""}>${esc(k)}</th>`).join("")}</tr></thead><tbody>${zeilen.map((z) => `<tr>${z.map((v, i) => `<td${i ? ' class="zahlspalte"' : ""}>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></details>`;
 }
 /* Zahlen: jeder Balken und jede Kachel ist anklickbar und führt zu einer Detailseite
    (🗣 Serband 13.10.2026: „wer hat bestanden, wer nicht, in welchem Zeitraum“). Filter: Zeitraum, Klasse, Fahrlehrer. */
@@ -4935,13 +4951,13 @@ function renderZahlen() {
   return filterZeile + kacheln + `<div class="raster zwei">
     <div class="karte"><h2>Anmeldungen je Monat</h2>${saeulenSVG(anmPunkte, { titel: "Anmeldungen je Monat" })}
       ${ohneDatum ? `<p class="leise klein">${ohneDatum} Schüler ohne Vertragsdatum oder Ausbildungsbeginn sind nicht mitgezählt.</p>` : ""}
-      ${tabelleAus(["Monat", "Anmeldungen"], monate.map((m) => [monatKurz(m) + " " + m.slice(0, 4), anm[m] || 0]))}</div>
+      ${tabelleAus(["Monat", "Anmeldungen"], monate.map((m) => [monatKurz(m) + " " + m.slice(0, 4), anm[m] || 0]), "Statistik Anmeldungen")}</div>
     <div class="karte"><h2>Bestehensquote Praxis</h2>${saeulenSVG(qp(quote, "praxis"), { titel: "Bestehensquote Praxisprüfung je Monat in Prozent", max: 100 })}
-      ${tabelleAus(["Monat", "Bestanden", "Prüfungen", "Quote"], monate.map((m) => { const v = quote[m] || { ok: 0, n: 0 }; return [monatKurz(m) + " " + m.slice(0, 4), v.ok, v.n, v.n ? Math.round(v.ok / v.n * 100) + " %" : "–"]; }))}</div>
+      ${tabelleAus(["Monat", "Bestanden", "Prüfungen", "Quote"], monate.map((m) => { const v = quote[m] || { ok: 0, n: 0 }; return [monatKurz(m) + " " + m.slice(0, 4), v.ok, v.n, v.n ? Math.round(v.ok / v.n * 100) + " %" : "–"]; }), "Statistik Praxispruefungen")}</div>
   </div>
   <div class="raster zwei">
     <div class="karte"><h2>Bestehensquote Theorie</h2>${saeulenSVG(qp(quoteT, "theorie"), { titel: "Bestehensquote Theorieprüfung je Monat in Prozent", max: 100 })}
-      ${tabelleAus(["Monat", "Bestanden", "Prüfungen", "Quote"], monate.map((m) => { const v = quoteT[m] || { ok: 0, n: 0 }; return [monatKurz(m) + " " + m.slice(0, 4), v.ok, v.n, v.n ? Math.round(v.ok / v.n * 100) + " %" : "–"]; }))}
+      ${tabelleAus(["Monat", "Bestanden", "Prüfungen", "Quote"], monate.map((m) => { const v = quoteT[m] || { ok: 0, n: 0 }; return [monatKurz(m) + " " + m.slice(0, 4), v.ok, v.n, v.n ? Math.round(v.ok / v.n * 100) + " %" : "–"]; }), "Statistik Theoriepruefungen")}
       <p class="leise klein">Theorie zählt nur, was auf der Prüfungstafel ein Ergebnis hat.</p></div>
     <div class="karte"><h2>Auslastung der Fahrlehrer im ${esc(monatKurz(dieser))}</h2>${balkenListe(lehrerZeilen)}${hinweis}</div>
   </div>
@@ -4973,7 +4989,7 @@ function renderZahlenListe() {
     const nachArt = {};
     for (const x of l) nachArt[artName(x.ausbildungsart)] = (nachArt[artName(x.ausbildungsart)] || 0) + 1;
     return kopf(`Anmeldungen (${l.length})`, `<p>${Object.entries(nachArt).map(([k, v]) => `<span class="marke-pill">${esc(k)}: ${v}</span>`).join(" ")}</p>`) +
-      (l.length ? `<table class="tabelle"><thead><tr><th>Datum</th><th>Schüler</th><th>Klasse</th><th>Ausbildungsart</th><th>Fahrlehrer</th><th>Paket</th><th>Stand</th></tr></thead><tbody>${l.map((x) => `<tr>
+      (l.length ? `<table class="tabelle" data-csv="Anmeldungen"><thead><tr><th>Datum</th><th>Schüler</th><th>Klasse</th><th>Ausbildungsart</th><th>Fahrlehrer</th><th>Paket</th><th>Stand</th></tr></thead><tbody>${l.map((x) => `<tr>
         <td class="zeitspalte">${esc(datumDE(anmeldeDatum(x)))}</td><td>${name(x.id)}</td><td>${esc(klasseVon(x))}</td><td>${esc(artName(x.ausbildungsart))}</td>
         <td>${esc(x.fahrlehrer_id ? lehrerName(x.fahrlehrer_id) : "–")}</td><td>${esc((bkAktivesPaket(x.id) || {}).name || (x.paket_id ? paketName(x.paket_id) : "–"))}</td>
         <td>${istAktiv(x) ? (x.praxis_bestanden_am ? '<span class="marke-pill gruen">bestanden</span>' : '<span class="marke-pill">aktiv</span>') : '<span class="marke-pill">Archiv</span>'}</td></tr>`).join("")}</tbody></table>` : `<p class="leer">Keine Anmeldungen in diesem Zeitraum.</p>`) + "</div>";
@@ -4986,10 +5002,10 @@ function renderZahlenListe() {
     const lehrerTab = Object.entries(jeLehrer).map(([k, v]) => [k ? lehrerName(k) : "ohne Fahrlehrer", v.ok, v.n - v.ok, v.n ? Math.round(v.ok / v.n * 100) + " %" : "–"]);
     return kopf(`${liste === "praxis" ? "Praxisprüfungen" : "Theorieprüfungen"} (${l.length})`,
       `<div class="kacheln"><div class="kachel gruen"><div class="wert">${ok}</div><div class="name">bestanden</div></div><div class="kachel${nein ? " rot" : ""}"><div class="wert">${nein}</div><div class="name">nicht bestanden</div></div><div class="kachel"><div class="wert">${l.length ? Math.round(ok / l.length * 100) + " %" : "–"}</div><div class="name">Bestehensquote</div></div></div>`) +
-      (l.length ? `<table class="tabelle"><thead><tr><th>Datum</th><th>Schüler</th><th>Klasse</th><th>Fahrlehrer</th><th>Prüfer</th><th>Ergebnis</th></tr></thead><tbody>${l.map((e) => { const x = S.schueler.find((y) => y.id === e.schueler_id) || {}; return `<tr>
+      (l.length ? `<table class="tabelle" data-csv="${liste === "praxis" ? "Praxispruefungen" : "Theoriepruefungen"}"><thead><tr><th>Datum</th><th>Schüler</th><th>Klasse</th><th>Fahrlehrer</th><th>Prüfer</th><th>Ergebnis</th></tr></thead><tbody>${l.map((e) => { const x = S.schueler.find((y) => y.id === e.schueler_id) || {}; return `<tr>
         <td class="zeitspalte">${esc(datumDE(e.datum))}</td><td>${name(e.schueler_id)}</td><td>${esc(e.klasse || klasseVon(x))}</td><td>${esc((e.fahrlehrer_id || x.fahrlehrer_id) ? lehrerName(e.fahrlehrer_id || x.fahrlehrer_id) : "–")}</td>
         <td>${esc(initialen(e.pruefer) || "–")}</td><td>${e.ok ? '<span class="marke-pill gruen">✓ bestanden</span>' : '<span class="marke-pill rot">✗ nicht bestanden</span>'}</td></tr>`; }).join("")}</tbody></table>
-        <h3 class="abstand-oben">Je Fahrlehrer</h3><table class="tabelle"><thead><tr><th>Fahrlehrer</th><th class="zahlspalte">bestanden</th><th class="zahlspalte">nicht bestanden</th><th class="zahlspalte">Quote</th></tr></thead><tbody>${lehrerTab.map((z) => `<tr><td>${esc(z[0])}</td><td class="zahlspalte">${z[1]}</td><td class="zahlspalte">${z[2]}</td><td class="zahlspalte">${z[3]}</td></tr>`).join("")}</tbody></table>` : `<p class="leer">Keine Prüfungen mit Ergebnis in diesem Zeitraum.</p>`) + "</div>";
+        <h3 class="abstand-oben">Je Fahrlehrer</h3><table class="tabelle" data-csv="Pruefungen je Fahrlehrer"><thead><tr><th>Fahrlehrer</th><th class="zahlspalte">bestanden</th><th class="zahlspalte">nicht bestanden</th><th class="zahlspalte">Quote</th></tr></thead><tbody>${lehrerTab.map((z) => `<tr><td>${esc(z[0])}</td><td class="zahlspalte">${z[1]}</td><td class="zahlspalte">${z[2]}</td><td class="zahlspalte">${z[3]}</td></tr>`).join("")}</tbody></table>` : `<p class="leer">Keine Prüfungen mit Ergebnis in diesem Zeitraum.</p>`) + "</div>";
   }
   if (liste === "ue") {
     const heute = KR.todayISO();
@@ -5005,7 +5021,7 @@ function renderZahlenListe() {
       <td class="zeitspalte">${esc(datumDE(t.datum))} ${esc(t.von || "")}</td><td>${esc(lehrerName(t.fahrlehrer_id))}</td><td>${t.schueler_id ? name(t.schueler_id) : esc(t.interessent_name || "")}</td>
       <td><span class="marke-pill">${esc(ARTEN[t.art] || t.art || "")}</span></td><td class="zahlspalte">${zahlDE(u, 1)}${doppelt ? ' <span class="leise klein">(zählt nicht doppelt)</span>' : ""}</td></tr>`; }).join("");
     return kopf(`Unterrichtseinheiten (${zahlDE(summe, 1)} UE)`, `<p class="leise klein">Gefahren bis heute, ohne Blocker und abgebrochene Termine. Jede Prüfung zählt einmal je Schüler und Tag.</p>`) +
-      (l.length ? `<table class="tabelle"><thead><tr><th>Datum</th><th>Fahrlehrer</th><th>Schüler</th><th>Art</th><th class="zahlspalte">UE</th></tr></thead><tbody>${zeilen}</tbody></table>` : `<p class="leer">Keine Termine in diesem Zeitraum.</p>`) + "</div>";
+      (l.length ? `<table class="tabelle" data-csv="Unterrichtseinheiten"><thead><tr><th>Datum</th><th>Fahrlehrer</th><th>Schüler</th><th>Art</th><th class="zahlspalte">UE</th></tr></thead><tbody>${zeilen}</tbody></table>` : `<p class="leer">Keine Termine in diesem Zeitraum.</p>`) + "</div>";
   }
   return kopf("Unbekannte Liste") + "</div>";
 }
