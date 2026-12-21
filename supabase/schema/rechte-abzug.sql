@@ -12,6 +12,14 @@
 --   Auslöser trg_pt_archiv_auto / trg_pt_archiv_auto_del auf pruefungstermine (security definer, rufen archiv_auto_pruefen), trg_schueler_archiv_auto_testfahrt (B197) und
 --   trg_schueler_archiv_merker_leeren (before update auf schueler). schueler_buero_felder_schutz lässt inaktiv_seit/archiv_auto_pt durch, wenn kompass.archiv_auto = '1'
 --   (nur innerhalb von archiv_auto_pruefen gesetzt, am Ende zurückgenommen); archiv_auto_pt darf ein Fahrlehrer nie selbst ändern. Funktionen ohne EXECUTE für anon/authenticated.
+-- R2/T2 (Migration 20261221_r2_t2_01, aus der Datei nachgetragen, nicht live gezogen): Online-Anmeldung. Drei neue Tabellen, RLS an, anon KEIN Zugriff (revoke all).
+--   * anmelde_links (ein Link je Fahrschule, standardmäßig aus): SELECT nur zm_darf(fahrschule_id) (Büro/Leitung der eigenen Fahrschule, Super-Admin); Schreiben nur über
+--     die Funktionen anmeldung_link_holen/_schalten/_erneuern (security definer, prüfen zm_darf). Kein INSERT/UPDATE/DELETE-Recht für Clients.
+--   * anmeldungen: SELECT und UPDATE für zm_darf(fahrschule_id) (USING und WITH CHECK, Rolle also auch beim Schreiben geprüft); KEIN INSERT (nur Edge Function public-anmeldung mit
+--     Service-Rolle), KEIN DELETE (Papierkorb: status 'abgelehnt' + geloescht_am). Auslöser trg_anmeldungen_schutz hält fahrschule_id, eingegangen_am, ip_hash, datenschutz_am fest.
+--   * anmelde_vertraege: SELECT für zm_darf; Anlegen nur über anmeldung_vertrag_vorbereiten (security definer; solange vertrag_fuer_alle() = false nur Super-Admin),
+--     Unterschriften schreibt nur die Edge Function. Links bestehen aus Zufalls-Schlüsseln, gespeichert wird nur der SHA-256-Hash.
+--   * anmeldung_ip_aufraeumen(): ohne EXECUTE für anon/authenticated (nur Service-Rolle).
 -- W20 (Migrationen 20261201_w20_01/_02, aus der Datei nachgetragen, nicht live gezogen):
 --   * Tabellenrechte: anon hat auf KEINER Tabelle/Sicht in public mehr Rechte, ausser SELECT auf quiz_raeume/quiz_spieler (Quiz ohne
 --     Konto, Realtime). anon und authenticated haben nirgends TRUNCATE/TRIGGER/REFERENCES. authenticated behaelt SELECT/INSERT/UPDATE/

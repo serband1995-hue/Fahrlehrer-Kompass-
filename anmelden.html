@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f1f1f4">
+<title>Online-Anmeldung</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts/fonts-buero.css">
+<style>
+  /* Runde 2 / T2: Design B wie im Büro (Archivo + Plus Jakarta Sans, Karten mit 1-px-Rand, ruhige Farben, Tinte als Hauptknopf). Eigene Seite ohne Login. */
+  :root{
+    --bg:#f1f1f4; --surface:#ffffff; --surface-2:#e9e9ee; --line:#cdcdd5; --line-soft:#dcdce2; --feld:#85858f;
+    --txt:#24242a; --muted:#5a5a65; --akzent:#2f6b47; --fokus:#2f6b47; --rot:#a03a2b; --rot-soft:rgba(192,80,63,.10);
+    --gelb-soft:rgba(207,154,62,.16); --pill-gelb:#7a5410; --ink:#24242a; --ink-auf:#fff; --gruen:#24693f; --gruen-soft:rgba(76,175,114,.14);
+    --f-kopf:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif; --f-text:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#1b1f27; --surface:#232933; --surface-2:#2b323e; --line:#38414f; --line-soft:#2e3643; --feld:#7a8598; --txt:#eceff4; --muted:#b2bac7;
+      --akzent:#8fcaa4; --fokus:#8fcaa4; --rot:#f5a094; --rot-soft:rgba(207,90,72,.18); --gelb-soft:rgba(207,154,62,.2); --pill-gelb:#d9a64a;
+      --ink:#eceff4; --ink-auf:#1b1f27; --gruen:#8fd6a9; --gruen-soft:rgba(76,175,114,.18); color-scheme:dark; }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{background:var(--bg);color:var(--txt);font:16px/1.5 var(--f-text);-webkit-font-smoothing:antialiased;min-height:100vh;}
+  h1,h2{font-family:var(--f-kopf);font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:0;}
+  [hidden]{display:none !important;}
+  .seite{max-width:520px;margin:0 auto;padding:20px 16px 48px;}
+  .kopf{margin-bottom:14px;}
+  .kopf .fs{font-size:14px;color:var(--muted);font-weight:600;margin:0 0 4px;overflow-wrap:anywhere;}
+  .kopf h1{font-size:26px;}
+  .schritt{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin:0 0 12px;}
+  .schritt .zahl{font-family:var(--f-kopf);font-weight:800;font-size:28px;line-height:1;font-variant-numeric:tabular-nums;}
+  .schritt .zahl small{font-size:15px;color:var(--muted);font-weight:700;}
+  .schritt .name{font-weight:600;overflow-wrap:anywhere;}
+  .balken{flex:1;display:flex;gap:4px;min-width:40px;}
+  .balken i{flex:1;height:5px;border-radius:3px;background:var(--line);}
+  .balken i.da{background:var(--akzent);}
+  .karte{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;}
+  .feld{display:block;margin:0 0 14px;}
+  .feld > span{display:block;font-size:14px;font-weight:600;margin:0 0 4px;}
+  .feld .opt{font-weight:400;color:var(--muted);}
+  input[type=text],input[type=tel],input[type=email],input[type=date],select,textarea{width:100%;min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid var(--feld);background:var(--surface);color:var(--txt);font:inherit;font-size:16px;}
+  textarea{min-height:96px;resize:vertical;}
+  input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,.wahl input:focus-visible+span{outline:3px solid var(--fokus);outline-offset:2px;}
+  [aria-invalid=true]{border-color:var(--rot);border-width:2px;}
+  .fehler{color:var(--rot);font-size:14px;font-weight:600;margin:4px 0 0;}
+  .zwei{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;}
+  .hinweis{font-size:14px;color:var(--muted);margin:0 0 14px;}
+  .meldung{border-radius:12px;padding:12px 14px;margin:0 0 14px;font-weight:600;background:var(--rot-soft);color:var(--rot);border:1px solid var(--rot);}
+  .meldung.info{background:var(--gelb-soft);color:var(--txt);border-color:var(--line);}
+  .knoepfe{display:flex;gap:10px;margin-top:6px;}
+  .knopf{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font:inherit;font-weight:700;cursor:pointer;text-decoration:none;}
+  .knopf.haupt{background:var(--ink);border-color:var(--ink);color:var(--ink-auf);}
+  .knopf.zurueck{flex:0 0 auto;}
+  .knopf:disabled{opacity:.5;cursor:default;}
+  .vb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px;}
+  .wahl{position:relative;display:block;}
+  .wahl input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;}
+  .wahl span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;border:1px solid var(--feld);background:var(--surface);font-weight:600;}
+  .wahl input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--ink-auf);}
+  .haken{display:flex;gap:12px;align-items:flex-start;margin:0 0 14px;}
+  .haken input{width:24px;height:24px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--akzent);}
+  .haken label{font-size:15px;}
+  .honig{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;}
+  .fertig{text-align:center;padding:28px 16px;}
+  .fertig .haken-gross{width:56px;height:56px;border-radius:50%;background:var(--gruen-soft);color:var(--gruen);display:inline-flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;margin:0 0 12px;}
+  .fertig h2{font-size:22px;margin:0 0 8px;}
+  .fertig p{margin:0 0 8px;color:var(--muted);}
+  /* Vertrag */
+  .entwurf{background:var(--gelb-soft);border:1px solid var(--pill-gelb);border-radius:12px;padding:10px 14px;font-weight:700;margin:0 0 12px;}
+  .vertrag h3{font-family:var(--f-kopf);font-size:16px;margin:16px 0 4px;}
+  .vertrag h2{font-size:22px;margin:0 0 10px;}
+  .vertrag p{margin:0 0 8px;font-size:15px;}
+  .vertrag dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:2px 10px;margin:0 0 8px;font-size:15px;}
+  .vertrag dt{font-weight:700;} .vertrag dd{margin:0;overflow-wrap:anywhere;}
+  .unterschrift-feld{width:100%;height:180px;border:1px solid var(--feld);border-radius:12px;background:#fff;touch-action:none;display:block;}
+  .unterschrift-hinweis{font-size:14px;color:var(--muted);margin:6px 0 10px;}
+  .klein{font-size:14px;color:var(--muted);}
+  noscript p{padding:16px;}
+  @media (max-width:380px){ .vb{grid-template-columns:repeat(3,minmax(0,1fr));} .zwei{grid-template-columns:96px minmax(0,1fr);} }
+</style>
+</head>
+<body>
+<noscript><p>Diese Seite braucht JavaScript.</p></noscript>
+<main class="seite" id="seite" aria-live="polite"><p class="klein">Einen Moment …</p></main>
+<script>
+// Schalter (an allen Stellen gleich umstellen: anmelden.html, buero-anmeldung.js, supabase/functions/public-anmeldung/regeln.ts, SQL-Funktion vertrag_fuer_alle()):
+// false = Ausbildungsvertrag nur für den Super-Admin zum Testen; die Anmeldung selbst läuft ohne Vertrag.
+const VERTRAG_FUER_ALLE = false;
+// Wie in buchen.html, index.html und buero-einstellungen.js: false = Kurzsatz ohne Link, true = Link auf die Datenschutzerklärung.
+const RECHTSTEXTE_FUER_ALLE = false;
+const API = "https://oectrvkjunntzsggyhxv.supabase.co/functions/v1/public-anmeldung";
+const KLASSEN = [["B", "B (Schaltwagen)"], ["B78", "B78 (Automatik)"], ["B197", "B197 (Schaltkompetenz)"], ["BE", "BE"], ["B+BE", "B und BE"], ["C1", "C1"], ["C1E", "C1E"], ["C", "C"], ["CE", "CE"], ["BKF", "BKF (Berufskraftfahrer)"]];
+const VORBESITZ = ["AM", "A1", "A2", "A", "B", "BE", "C1", "C1E", "C", "CE", "D1", "D1E", "D", "DE", "L", "T"];
+const params = new URLSearchParams(location.search);
+const LINK = (params.get("t") || "").trim(), VERTRAG = (params.get("v") || "").trim();
+const seite = document.getElementById("seite");
+const heute = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+function el(tag, attr, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attr || {})) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v); }
+  for (const c of kinder.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+async function api(body) {
+  let res;
+  try { res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch (e) { const f = new Error("Keine Verbindung. Bitte prüfe dein Netz und versuche es noch einmal."); f.netz = true; throw f; }
+  let data = null; try { data = await res.json(); } catch (e) {}
+  if (!res.ok) { const f = new Error((data && data.error) || "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal."); f.status = res.status; f.data = data; throw f; }
+  return data || {};
+}
+function fehlerSeite(text, titel) {
+  seite.replaceChildren(el("div", { class: "kopf" }, el("h1", { text: titel || "Anmeldung" })), el("div", { class: "karte" }, el("p", { class: "meldung", role: "alert", text })));
+}
+
+/* ---------------------------------------------------------------- Anmeldeformular (?t=<Link>) ---------------------------------------------------------------- */
+const SCHRITTE = ["Zu dir", "Wohnort und Klasse", "Abschicken"];
+const F = { vorname: "", nachname: "", geburtsdatum: "", telefon: "", email: "", strasse: "", plz: "", ort: "", klasse: "", vorbesitz: [], nachricht: "", datenschutz: false, webseite: "" };
+let FS_NAME = "", ZEIT = null, schritt = 1, gesendet = false, laeuft = false;
+
+function pruefeSchritt(n) {
+  const f = {};
+  if (n === 1) {
+    if (!F.vorname.trim()) f.vorname = "Bitte den Vornamen eintragen.";
+    if (!F.nachname.trim()) f.nachname = "Bitte den Nachnamen eintragen.";
+    const g = F.geburtsdatum;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(g) || g > heute() || g < "1900-01-01" || isNaN(Date.parse(g))) f.geburtsdatum = "Bitte das Geburtsdatum eintragen.";
+    else { const j = parseInt(heute().slice(0, 4), 10) - parseInt(g.slice(0, 4), 10) - (heute().slice(5) < g.slice(5) ? 1 : 0); if (j < 14) f.geburtsdatum = "Dafür bist du noch zu jung. Bitte melde dich direkt in der Fahrschule."; }
+    if (!/^[+\d][\d\s()/.\-+]*$/.test(F.telefon.trim()) || F.telefon.replace(/\D/g, "").length < 6) f.telefon = "Bitte eine gültige Telefonnummer eintragen.";
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(F.email.trim())) f.email = "Bitte eine gültige E-Mail-Adresse eintragen.";
+  } else if (n === 2) {
+    if (!F.strasse.trim()) f.strasse = "Bitte Straße und Hausnummer eintragen.";
+    if (!/^\d{5}$/.test(F.plz.trim())) f.plz = "Die Postleitzahl hat 5 Ziffern.";
+    if (!F.ort.trim()) f.ort = "Bitte den Ort eintragen.";
+    if (!KLASSEN.some(([k]) => k === F.klasse)) f.klasse = "Bitte die gewünschte Klasse wählen.";
+  } else if (n === 3) {
+    if (!F.datenschutz) f.datenschutz = "Bitte bestätige, dass du den Datenschutzhinweis gelesen hast.";
+    if (F.nachricht.length > 1000) f.nachricht = "Die Nachricht darf höchstens 1000 Zeichen haben.";
+  }
+  return f;
+}
+function feld(name, label, opts = {}, fehler = {}) {
+  const typ = opts.typ || "text";
+  const i = opts.select ? el("select", { id: "f_" + name, name }) : opts.area ? el("textarea", { id: "f_" + name, name, maxlength: opts.max || 1000, rows: 4 }) : el("input", { id: "f_" + name, name, type: typ, autocomplete: opts.ac || "off", maxlength: opts.max, inputmode: opts.mode, enterkeyhint: "next" });
+  if (opts.select) { i.append(el("option", { value: "", text: "– bitte wählen –" }), ...opts.select.map(([k, t]) => el("option", { value: k, text: t }))); }
+  if (opts.min) i.setAttribute("min", opts.min); if (opts.maxd) i.setAttribute("max", opts.maxd);
+  i.value = F[name];
+  i.addEventListener("input", () => { F[name] = i.value; });
+  const msg = el("p", { class: "fehler", id: "e_" + name, role: "alert", text: fehler[name] || "", hidden: !fehler[name] });
+  if (fehler[name]) { i.setAttribute("aria-invalid", "true"); i.setAttribute("aria-describedby", "e_" + name); }
+  return { box: el("label", { class: "feld", for: "f_" + name }, el("span", {}, label, opts.opt ? el("span", { class: "opt", text: " (freiwillig)" }) : null), i, msg), i };
+}
+function zeichneFormular(fehler = {}, kopfFehler = "") {
+  const kopf = el("div", { class: "kopf" }, el("p", { class: "fs", text: FS_NAME }), el("h1", { text: "Online-Anmeldung" }));
+  const stand = el("div", { class: "schritt" }, el("div", { class: "zahl" }, String(schritt), el("small", { text: "/3" })), el("div", { class: "name", text: SCHRITTE[schritt - 1] }), el("div", { class: "balken", "aria-hidden": "true" }, [1, 2, 3].map((n) => el("i", { class: n <= schritt ? "da" : "" }))));
+  const karte = el("form", { class: "karte", novalidate: true, autocomplete: "on" });
+  if (kopfFehler) karte.append(el("p", { class: "meldung", role: "alert", text: kopfFehler }));
+  let erstes = null;
+  const add = (x) => { karte.append(x.box); if (!erstes && fehler[x.i.name]) erstes = x.i; };
+  if (schritt === 1) {
+    karte.append(el("p", { class: "hinweis", text: "Nur die Angaben, die deine Fahrschule für die Anmeldung braucht." }));
+    add(feld("vorname", "Vorname", { ac: "given-name", max: 60 }, fehler)); add(feld("nachname", "Nachname", { ac: "family-name", max: 60 }, fehler));
+    add(feld("geburtsdatum", "Geburtsdatum", { typ: "date", ac: "bday", min: "1900-01-01", maxd: heute() }, fehler));
+    add(feld("telefon", "Handynummer", { typ: "tel", ac: "tel", max: 40, mode: "tel" }, fehler)); add(feld("email", "E-Mail", { typ: "email", ac: "email", max: 200, mode: "email" }, fehler));
+  } else if (schritt === 2) {
+    add(feld("strasse", "Straße und Hausnummer", { ac: "street-address", max: 120 }, fehler));
+    const p = feld("plz", "PLZ", { ac: "postal-code", max: 5, mode: "numeric" }, fehler), o = feld("ort", "Ort", { ac: "address-level2", max: 80 }, fehler);
+    karte.append(el("div", { class: "zwei" }, p.box, o.box)); if (!erstes && (fehler.plz || fehler.ort)) erstes = fehler.plz ? p.i : o.i;
+    add(feld("klasse", "Gewünschte Klasse", { select: KLASSEN }, fehler));
+    const vb = el("div", { class: "vb", role: "group", "aria-label": "Führerscheinklassen, die du schon hast" });
+    for (const k of VORBESITZ) { const c = el("input", { type: "checkbox", value: k }); c.checked = F.vorbesitz.includes(k); c.addEventListener("change", () => { F.vorbesitz = VORBESITZ.filter((x) => (x === k ? c.checked : F.vorbesitz.includes(x))); }); vb.append(el("label", { class: "wahl" }, c, el("span", { text: k }))); }
+    karte.append(el("p", { class: "feld" }, el("span", {}, "Diese Klassen hast du schon ", el("span", { class: "opt", text: "(freiwillig)" }))), vb);
+  } else {
+    karte.append(el("p", { class: "hinweis", text: "Fast fertig. Danach meldet sich deine Fahrschule bei dir." }));
+    add(feld("nachricht", "Nachricht an die Fahrschule", { area: true, opt: true, max: 1000 }, fehler));
+    // Honigtopf: für Menschen unsichtbar und nicht erreichbar (kein Tab, kein Vorlesen), bleibt leer; Bots füllen ihn oft aus.
+    karte.append(el("div", { class: "honig", "aria-hidden": "true" }, el("label", { for: "f_webseite", text: "Bitte leer lassen" }), el("input", { id: "f_webseite", name: "kmp-feld-x", type: "text", tabindex: "-1", autocomplete: "off", value: "" })));
+    const dsText = RECHTSTEXTE_FUER_ALLE
+      ? [el("span", { text: "Ich habe die " }), el("a", { href: "datenschutz.html", target: "_blank", rel: "noopener", text: "Datenschutzerklärung" }), el("span", { text: " gelesen. Meine Angaben nutzt die Fahrschule für meine Anmeldung." })]
+      : [el("span", { text: "Ich habe den Datenschutzhinweis gelesen: Meine Angaben nutzt die Fahrschule nur für meine Anmeldung." })];
+    const hk = el("input", { type: "checkbox", id: "f_datenschutz", name: "datenschutz" }); hk.checked = F.datenschutz;
+    hk.addEventListener("change", () => { F.datenschutz = hk.checked; });
+    karte.append(el("div", { class: "haken" }, hk, el("label", { for: "f_datenschutz" }, dsText)), el("p", { class: "fehler", id: "e_datenschutz", role: "alert", text: fehler.datenschutz || "", hidden: !fehler.datenschutz }));
+    if (fehler.datenschutz) { hk.setAttribute("aria-invalid", "true"); erstes = erstes || hk; }
+  }
+  const weiter = el("button", { class: "knopf haupt", type: "submit", id: "weiter", text: schritt === 3 ? (laeuft ? "Wird gesendet …" : "Anmeldung abschicken") : "Weiter", disabled: laeuft });
+  const knoepfe = el("div", { class: "knoepfe" });
+  if (schritt > 1) knoepfe.append(el("button", { class: "knopf zurueck", type: "button", id: "zurueck", text: "‹ Zurück" }));
+  knoepfe.append(weiter); karte.append(knoepfe);
+  karte.addEventListener("submit", (e) => { e.preventDefault(); weiterKlick(); });
+  const zb = karte.querySelector("#zurueck"); if (zb) zb.addEventListener("click", () => history.back());
+  seite.replaceChildren(kopf, stand, karte);
+  if (erstes) erstes.focus();
+}
+async function weiterKlick() {
+  const f = pruefeSchritt(schritt);
+  if (Object.keys(f).length) { zeichneFormular(f); return; }
+  if (schritt < 3) { schritt++; history.pushState({ s: schritt }, ""); zeichneFormular(); window.scrollTo(0, 0); return; }
+  if (laeuft) return;
+  laeuft = true; zeichneFormular();
+  try {
+    const honig = document.getElementById("f_webseite");
+    await api({ action: "senden", t: LINK, ts: ZEIT.ts, sig: ZEIT.sig, webseite: honig ? honig.value : "", vorname: F.vorname, nachname: F.nachname, geburtsdatum: F.geburtsdatum, telefon: F.telefon, email: F.email,
+      strasse: F.strasse, plz: F.plz, ort: F.ort, klasse: F.klasse, vorbesitz: F.vorbesitz, nachricht: F.nachricht, datenschutz: F.datenschutz });
+    gesendet = true; laeuft = false;
+    for (const k of Object.keys(F)) F[k] = Array.isArray(F[k]) ? [] : typeof F[k] === "boolean" ? false : ""; // nichts bleibt im Speicher der Seite
+    history.replaceState({ s: "fertig" }, ""); zeichneDanke();
+  } catch (e) {
+    laeuft = false;
+    if (e.data && e.data.zeit && e.data.zeit !== "zu_schnell") { fehlerSeite(e.message, "Online-Anmeldung"); seite.querySelector(".karte").append(el("div", { class: "knoepfe" }, el("a", { class: "knopf haupt", href: location.href, text: "Seite neu laden" }))); return; }
+    if (e.data && e.data.feld) { const s = { vorname: 1, nachname: 1, geburtsdatum: 1, telefon: 1, email: 1, strasse: 2, plz: 2, ort: 2, klasse: 2, vorbesitz: 2, nachricht: 3, datenschutz: 3 }[e.data.feld] || 3; schritt = s; zeichneFormular({ [e.data.feld]: e.message }); return; }
+    zeichneFormular({}, e.message);
+  }
+}
+function zeichneDanke() {
+  seite.replaceChildren(el("div", { class: "kopf" }, el("p", { class: "fs", text: FS_NAME }), el("h1", { text: "Online-Anmeldung" })),
+    el("div", { class: "karte fertig" }, el("div", { class: "haken-gross", "aria-hidden": "true", text: "✓" }), el("h2", { text: "Danke, deine Anmeldung ist da" }),
+      el("p", { text: "Deine Fahrschule meldet sich bei dir." }),
+      VERTRAG_FUER_ALLE ? el("p", { text: "Den Ausbildungsvertrag bekommst du als Link von deiner Fahrschule." }) : null,
+      el("p", { class: "klein", text: "Du kannst diese Seite jetzt schließen." })));
+  window.scrollTo(0, 0);
+}
+window.addEventListener("popstate", (e) => {
+  if (VERTRAG) return vertragPop(e);
+  if (gesendet) { zeichneDanke(); return; }
+  const s = e.state && Number(e.state.s);
+  schritt = s >= 1 && s <= 3 ? s : 1; zeichneFormular(); window.scrollTo(0, 0);
+});
+async function startFormular() {
+  try {
+    const d = await api({ action: "info", t: LINK });
+    FS_NAME = d.fahrschule || ""; ZEIT = { ts: d.ts, sig: d.sig };
+    document.title = "Online-Anmeldung – " + FS_NAME;
+    history.replaceState({ s: 1 }, ""); zeichneFormular();
+  } catch (e) {
+    fehlerSeite(e.status === 404 ? "Diesen Anmeldelink gibt es nicht oder er ist gerade ausgeschaltet. Bitte frag deine Fahrschule nach dem richtigen Link." : e.message);
+  }
+}
+
+/* ---------------------------------------------------------------- Ausbildungsvertrag (?v=<Link>) ---------------------------------------------------------------- */
+const V = { d: null, schritt: 1, name: "", haken: false, gefertigt: null };
+function vertragKarte(d) {
+  const k = el("div", { class: "karte vertrag" });
+  const dl = [];
+  for (const b of d.bloecke) {
+    if (b.art === "titel") k.append(el("h2", { text: b.text }));
+    else if (b.art === "hinweis") k.append(el("div", { class: "entwurf", text: b.text }));
+    else if (b.art === "ueberschrift") { if (dl.length) { k.append(el("dl", {}, dl.splice(0))); } k.append(el("h3", { text: b.text })); }
+    else if (b.art === "zeile") dl.push(el("dt", { text: b.label }), el("dd", { text: b.wert }));
+    else if (b.art === "absatz") { if (dl.length) k.append(el("dl", {}, dl.splice(0))); k.append(el("p", { text: b.text })); }
+  }
+  if (dl.length) k.append(el("dl", {}, dl.splice(0)));
+  return k;
+}
+function vertragKopf(d, titel) { return el("div", { class: "kopf" }, el("p", { class: "fs", text: d.fahrschule }), el("h1", { text: titel })); }
+function zeichneVertrag() {
+  const d = V.d, eltern = d.rolle === "eltern";
+  if (d.fertig || d.schon) { // schon unterschrieben (oder alles fertig)
+    seite.replaceChildren(vertragKopf(d, "Ausbildungsvertrag"), el("div", { class: "karte fertig" }, el("div", { class: "haken-gross", "aria-hidden": "true", text: "✓" }),
+      el("h2", { text: d.fertig ? "Der Vertrag ist unterschrieben" : "Danke, deine Unterschrift ist gespeichert" }),
+      el("p", { text: d.fertig ? "Die Fahrschule hat den Vertrag und legt ihn ab." : (eltern ? "Jetzt fehlt noch die Unterschrift des Schülers." : (d.eltern_noetig ? "Jetzt fehlt noch die Unterschrift eines Elternteils. Deine Fahrschule gibt dir dafür einen Link." : "Die Fahrschule meldet sich bei dir.")) }),
+      el("p", { class: "klein", text: "Du kannst diese Seite schließen." })));
+    return;
+  }
+  if (d.abgelaufen) { seite.replaceChildren(vertragKopf(d, "Ausbildungsvertrag"), el("div", { class: "karte" }, el("p", { class: "meldung", role: "alert", text: "Dieser Link ist abgelaufen. Bitte die Fahrschule um einen neuen Link." }))); return; }
+  const kopf = vertragKopf(d, "Ausbildungsvertrag");
+  const stand = el("div", { class: "schritt" }, el("div", { class: "zahl" }, String(V.schritt), el("small", { text: "/2" })), el("div", { class: "name", text: V.schritt === 1 ? "Vertrag lesen" : "Unterschreiben" }), el("div", { class: "balken", "aria-hidden": "true" }, [1, 2].map((n) => el("i", { class: n <= V.schritt ? "da" : "" }))));
+  if (V.schritt === 1) {
+    const wer = eltern ? `Du unterschreibst als gesetzlicher Vertreter von ${d.name}. Der Link gilt bis ${new Date(d.eltern_bis).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}.` : `Du unterschreibst als ${d.name}.` + (d.eltern_noetig ? " Weil du unter 18 bist, unterschreibt danach auch ein Elternteil." : "");
+    seite.replaceChildren(kopf, stand, el("p", { class: "hinweis", text: wer }), vertragKarte(d), el("div", { class: "knoepfe" }, el("button", { class: "knopf haupt", type: "button", id: "zurUnterschrift", text: "Weiter zur Unterschrift" })));
+    document.getElementById("zurUnterschrift").addEventListener("click", () => { V.schritt = 2; history.pushState({ v: 2 }, ""); zeichneVertrag(); window.scrollTo(0, 0); });
+    return;
+  }
+  const karte = el("form", { class: "karte", novalidate: true });
+  const meld = el("p", { class: "meldung", role: "alert", id: "vMeld", hidden: true });
+  karte.append(meld);
+  let nameFeld = null;
+  if (eltern) { nameFeld = el("input", { type: "text", id: "elternName", maxlength: 100, autocomplete: "name", value: V.name }); nameFeld.addEventListener("input", () => { V.name = nameFeld.value; }); karte.append(el("label", { class: "feld", for: "elternName" }, el("span", { text: "Dein Name (Elternteil)" }), nameFeld)); }
+  const canvas = el("canvas", { class: "unterschrift-feld", id: "unterschrift", role: "img", "aria-label": "Feld für die Unterschrift. Mit dem Finger oder der Maus unterschreiben." });
+  karte.append(el("span", { class: "feld" }, el("span", { text: "Unterschrift" })), canvas, el("p", { class: "unterschrift-hinweis", text: "Mit dem Finger im Feld unterschreiben." }));
+  const loesch = el("button", { class: "knopf", type: "button", id: "vLoeschen", text: "Neu unterschreiben" });
+  const hk = el("input", { type: "checkbox", id: "vGelesen" }); hk.checked = V.haken; hk.addEventListener("change", () => { V.haken = hk.checked; });
+  karte.append(el("div", { class: "knoepfe" }, loesch), el("div", { class: "haken", style: "margin-top:14px" }, hk, el("label", { for: "vGelesen", text: "Ich habe den Vertrag gelesen und unterschreibe ihn." })));
+  const ab = el("button", { class: "knopf haupt", type: "submit", id: "vAbsenden", text: "Unterschreiben" });
+  karte.append(el("div", { class: "knoepfe" }, el("button", { class: "knopf zurueck", type: "button", id: "vZurueck", text: "‹ Zurück" }), ab));
+  seite.replaceChildren(kopf, stand, karte);
+  const zeichner = unterschriftFeld(canvas);
+  loesch.addEventListener("click", () => zeichner.leeren());
+  karte.querySelector("#vZurueck").addEventListener("click", () => history.back());
+  const zeigeFehler = (t) => { meld.textContent = t; meld.hidden = false; meld.scrollIntoView({ block: "nearest" }); };
+  karte.addEventListener("submit", async (e) => {
+    e.preventDefault(); meld.hidden = true;
+    if (eltern && V.name.trim().length < 2) return zeigeFehler("Bitte deinen Namen eintragen.");
+    if (!zeichner.hatInhalt()) return zeigeFehler("Bitte im Feld unterschreiben.");
+    if (!hk.checked) return zeigeFehler("Bitte bestätige, dass du den Vertrag gelesen hast.");
+    ab.disabled = true; ab.textContent = "Wird gespeichert …";
+    try {
+      const r = await api({ action: "vertrag_unterschreiben", v: VERTRAG, unterschrift: zeichner.jpeg(), name: eltern ? V.name.trim() : undefined, bestaetigt: true });
+      V.d.schon = true; V.d.fertig = !!r.fertig; history.replaceState({ v: "fertig" }, ""); V.fertig = true; zeichneVertrag(); window.scrollTo(0, 0);
+    } catch (err) { ab.disabled = false; ab.textContent = "Unterschreiben"; zeigeFehler(err.message); }
+  });
+}
+// Unterschrift auf einem Canvas (Finger, Stift, Maus). Gibt ein JPEG mit weißem Grund aus (klein, gut fürs PDF).
+function unterschriftFeld(c) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
+  c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+  const x = c.getContext("2d"); x.scale(dpr, dpr); x.lineWidth = 2.6; x.lineCap = "round"; x.lineJoin = "round"; x.strokeStyle = "#14143c";
+  let malt = false, last = null, punkte = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  const pos = (e) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  const merke = (p) => { punkte++; minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); };
+  c.addEventListener("pointerdown", (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); malt = true; last = pos(e); merke(last); x.beginPath(); x.arc(last.x, last.y, 1.2, 0, 7); x.fillStyle = "#14143c"; x.fill(); });
+  c.addEventListener("pointermove", (e) => { if (!malt) return; e.preventDefault(); const p = pos(e); x.beginPath(); x.moveTo(last.x, last.y); x.lineTo(p.x, p.y); x.stroke(); last = p; merke(p); });
+  const ende = () => { malt = false; };
+  c.addEventListener("pointerup", ende); c.addEventListener("pointercancel", ende);
+  return {
+    leeren() { x.clearRect(0, 0, c.width, c.height); punkte = 0; minX = minY = 1e9; maxX = maxY = -1e9; },
+    hatInhalt() { return punkte >= 12 && (maxX - minX) > 40; },
+    jpeg() {
+      const o = document.createElement("canvas"); o.width = 600; o.height = 200; const ox = o.getContext("2d");
+      ox.fillStyle = "#fff"; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, 0, 0, o.width, o.height);
+      return o.toDataURL("image/jpeg", 0.82);
+    },
+  };
+}
+function vertragPop(e) {
+  if (V.fertig) { zeichneVertrag(); return; }
+  const s = e.state && Number(e.state.v); V.schritt = s === 2 ? 2 : 1; if (V.d) zeichneVertrag(); window.scrollTo(0, 0);
+}
+async function startVertrag() {
+  try {
+    const d = await api({ action: "vertrag_laden", v: VERTRAG });
+    V.d = d; document.title = "Ausbildungsvertrag – " + d.fahrschule;
+    history.replaceState({ v: 1 }, ""); zeichneVertrag();
+  } catch (e) { fehlerSeite(e.status === 404 ? "Diesen Vertragslink gibt es nicht oder er ist nicht mehr gültig. Bitte die Fahrschule um einen neuen Link." : e.message, "Ausbildungsvertrag"); }
+}
+
+if (VERTRAG) startVertrag();
+else if (LINK) startFormular();
+else fehlerSeite("Hier fehlt der Link deiner Fahrschule. Bitte öffne den Link oder scanne den QR-Code noch einmal.");
+</script>
+</body>
+</html>

@@ -860,6 +860,9 @@ for (const R of ROLLEN) {
       // Werkstatt 13: eine Vorlage mit festem Preis, damit „Schüler anlegen mit Paket“ ohne Preisliste geht
       d.tabellen.fahrschule_pakete.push({ id: "p-rolle", fahrschule_id: d.tabellen.fahrschulen[0].id, name: "Rollen-Paket", reihenfolge: 9, aktiv: true, klasse: "B", posten: [{ art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent_fest: 30000 }] });
       d.tabellen.schueler_pakete = [];
+      // R2 T2: eine neue Online-Anmeldung (Büro › Anmeldungen)
+      d.tabellen.anmeldungen = [{ id: "an-r1", fahrschule_id: d.tabellen.fahrschulen[0].id, status: "neu", vorname: "Rolle", nachname: "Anmeldung", geburtsdatum: "2001-02-03", telefon: "0151 7770001", email: "rolle@example.org", strasse: "Weg 9", plz: "12345", ort: "Musterstadt", klasse: "B", vorbesitz: [], nachricht: null, datenschutz_am: "2026-12-20T08:00:00Z", eingegangen_am: "2026-12-20T08:00:00Z", geaendert_am: "2026-12-20T08:00:00Z", geloescht_am: null, schueler_id: null, uebernommen_am: null }];
+      d.tabellen.anmelde_links = []; d.tabellen.anmelde_vertraege = [];
       if (schleife) try { sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "buero", t: Date.now() })); } catch (e) {}
       d.tabellen.profiles.push({ id: "ad-2", name: "Leitung Fährt Muster", email: "ad-2@example.org", rolle: "fahrschule_admin", faehrt_selbst: true, fahrschule_id: d.tabellen.fahrschulen[0].id, aktiv: true, agb_akzeptiert_version: "1.0" });
     }, [daten, { user: { id: B.id, email: B.id + "@example.org" } }, !!B.schleife]);
@@ -889,6 +892,23 @@ for (const R of ROLLEN) {
       const da = await page.evaluate(() => [...document.querySelectorAll('#ansicht a[href="datenschutz.html"], #ansicht a[href="impressum.html"]')].filter((e) => e.getClientRects().length > 0).length);
       await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 900);
       return (B.id === "sa-1") === (da > 0) ? null : da ? "Links sichtbar, obwohl nicht Super-Admin" : "Links fehlen für den Super-Admin";
+    });
+    // R2 T2: Online-Anmeldung. Büro, Leitung und Super-Admin sehen „Anmeldungen“ (Zähler 1) und übernehmen mit einem Klick; der Vertrags-Teil (Entwurf) nur der Super-Admin
+    await pruefe("R46", `[${B.n}] Büro › Anmeldungen: Leistenpunkt mit Zähler, Übernehmen mit einem Klick legt den Schüler an, Vertrag ${B.id === "sa-1" ? "sichtbar (nur Super-Admin)" : "nicht sichtbar"}`, async () => {
+      const hash0 = await page.evaluate(() => location.hash);
+      await page.evaluate(() => { location.hash = "#anmeldungen"; }); await warte(page, 1200);
+      const nav = await page.evaluate(() => { const a = document.querySelector('#nav a[href="#anmeldungen"]'); return a ? (a.querySelector(".zahl") || {}).textContent || "" : null; });
+      const f = []; if (nav !== "1") f.push("Leistenpunkt/Zähler: " + nav);
+      await page.click('[data-an-ansehen="an-r1"]'); await page.waitForSelector("dialog[open]"); await warte(page, 200);
+      const vertrag = await page.locator("dialog[open] #anVertrag").count(); if ((vertrag === 1) !== (B.id === "sa-1")) f.push("Vertrag-Teil: " + vertrag);
+      await page.keyboard.press("Escape"); await warte(page, 200); if (await page.locator("dialog[open]").count()) await page.click("dialog[open] [data-schliessen]");
+      const vorher = (await page.evaluate(() => window.__FAKE.tabellen.schueler.length));
+      await page.click('[data-an-uebernehmen="an-r1"]'); await warte(page, 1400);
+      const nach = await page.evaluate(() => ({ n: window.__FAKE.tabellen.schueler.length, s: window.__FAKE.tabellen.schueler.find((x) => x.name === "Rolle Anmeldung"), a: window.__FAKE.tabellen.anmeldungen[0].status }));
+      if (nach.n !== vorher + 1 || !nach.s || nach.a !== "uebernommen") f.push(`Übernahme: ${nach.n}/${vorher + 1}, ${nach.a}, Dialog offen: ${await page.locator("dialog[open]").count()}`);
+      else if (!nach.s.fahrschule_id || (nach.s.ausbildung || {}).geburtsdatum !== "2001-02-03") f.push("Schüler unvollständig");
+      await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 700);
+      return f;
     });
     // W37: Knopf „Zur Fahrlehrer-Ansicht“ ohne Menü sichtbar, am PC und am Handy (360/412 hoch, quer)
     const knopfMass = () => page.evaluate(() => { const b = document.getElementById("zurApp"); const r = b && b.getBoundingClientRect();

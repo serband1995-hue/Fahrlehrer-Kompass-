@@ -187,6 +187,7 @@ const ICONS = {
   backups: NAV_ICON('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><path d="M12 8.5V12l2.5 1.5"/>'),
   einstellungen: NAV_ICON('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   strecken: NAV_ICON('<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>'),
+  anmeldungen: NAV_ICON('<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6"/><path d="M9.5 16.5l1.8 1.8 3.4-3.4"/>'),
   neuigkeiten: NAV_ICON('<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/>'), // Ohne KI-Look: Blatt mit Zeilen statt Funkel-Stern
 };
 const BEREICHE = [
@@ -194,6 +195,8 @@ const BEREICHE = [
   { id: "kalender", titel: "Kalender", render: renderKalender, nachher: bindeKalender },
   { id: "schueler", titel: "Schüler", render: renderSchueler, nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
   // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
+  // R2 T2: Online-Anmeldung (buero-anmeldung.js): neue Anmeldungen ansehen, ändern, ablehnen, in die Schülerliste übernehmen
+  { id: "anmeldungen", titel: "Anmeldungen", wenn: () => !!window.BAnmeldung && BAnmeldung.sichtbar(), render: (...a) => BAnmeldung.render(...a), nachher: (...a) => BAnmeldung.binde(...a), zahl: () => (window.BAnmeldung ? BAnmeldung.zaehler() : "") },
   { id: "akte", titel: "Schüler-Akte", leiste: false, eltern: "schueler", render: renderAkte, nachher: bindeAkte },
   { id: "pruefungen", titel: "Prüfungen", render: renderPruefungen, nachher: bindePruefungen, zahl: () => zaehlePruefungen().handeln || "" },
   { id: "fristen", titel: "Fristen", render: renderFristen, nachher: bindeFristen, zahl: () => zaehleFristen().handeln || "" },
@@ -3177,8 +3180,9 @@ function kundennummerFeld(x, id) {
   const k = kundennummerAnzeige(x);
   return `<p class="kundennr-kopf" data-kundennummer>Kundennummer: <b>${k ? esc(k) : "wird vergeben"}</b></p>`;
 }
-function schuelerDialog(id) {
-  const x = id ? S.schueler.find((y) => y.id === id) : { ausbildungsart: "ersterwerb", klasse: "B", vertrag_am: KR.todayISO() };
+// vorgabe (nur beim Anlegen, R2 T2 „Neue Anmeldung übernehmen“): { werte: Vorbelegung der Felder, geburtsdatum, nachAnlegen(zeile) }. Gespeichert wird genauso wie sonst.
+function schuelerDialog(id, vorgabe) {
+  const x = id ? S.schueler.find((y) => y.id === id) : Object.assign({ ausbildungsart: "ersterwerb", klasse: "B", vertrag_am: KR.todayISO() }, vorgabe && vorgabe.werte);
   if (!x) return;
   // Werkstatt 13: „Normale Anmeldung“ oder Paket verkaufen (buero-pakete.js). Ohne neue Datenbank: die alte Paket-Auswahl
   const mitVerkauf = typeof bkVerkaufDa === "function" && bkVerkaufDa();
@@ -3235,7 +3239,7 @@ function schuelerDialog(id) {
     const offenerText = form.querySelector("#nzText");
     if (offenerText && offenerText.value.trim()) { toast("Die Notiz ist noch nicht gesendet. Bitte „An Fahrlehrer senden“ tippen oder den Text löschen.", true); return false; }
     const doppelt = d.telefon && S.schueler.find((y) => y.id !== id && y.telefon && y.telefon.replace(/\D/g, "").slice(-9) === d.telefon.replace(/\D/g, "").slice(-9));
-    if (doppelt && !id && !(await bestaetige("Telefonnummer gibt es schon", `${doppelt.name} hat dieselbe Telefonnummer. Trotzdem neu anlegen?`, "Ja, anlegen"))) return false;
+    if (doppelt && !id && !(vorgabe && vorgabe.dublettenGefragt) && !(await bestaetige("Telefonnummer gibt es schon", `${doppelt.name} hat dieselbe Telefonnummer. Trotzdem neu anlegen?`, "Ja, anlegen"))) return false;
     if (!KR.plzOk(d.plz)) { const pf = form.querySelector("[name=plz]"); if (pf) { pf.setCustomValidity("Bitte 5 Ziffern eintragen."); pf.reportValidity(); pf.focus(); pf.addEventListener("input", () => pf.setCustomValidity(""), { once: true }); } toast("Die PLZ hat 5 Ziffern.", true); return false; }
     const werte = {
       name, telefon: (d.telefon || "").trim() || null, email: (d.email || "").trim() || null,
@@ -3263,6 +3267,7 @@ function schuelerDialog(id) {
       const zeile = Object.assign({ id: neueId, fahrschule_id: S.fsId, fahrlehrer_id: neuerLehrer, status: "aktiv", erstellt_von: S.user.id,
         ausbildung: Object.assign({ form: formAusKlasse(werte.klasse), umschreiber: werte.ausbildungsart === "umschreibung" },
           werte.ausbildungsart === "umschreibung" ? { umschreiberVomBuero: { am: new Date().toISOString(), vorherApp: false } } : {}) }, werte);
+      if (vorgabe && vorgabe.geburtsdatum) zeile.ausbildung.geburtsdatum = vorgabe.geburtsdatum; // wie im CSV-Import (Schülerliste liest ausbildung.geburtsdatum)
       let res = await supa.from("schueler").insert(zeile).select("*");
       if (res.error && adresseSpalteFehlt(res.error) && ADRESS_FELDER.some((k) => k in zeile)) {
         ADRESS_FELDER.forEach((k) => { delete zeile[k]; });
@@ -3271,6 +3276,7 @@ function schuelerDialog(id) {
       }
       if (res.error || !res.data || !res.data.length) { toast("Nicht angelegt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       S.schueler.push(res.data[0]);
+      if (vorgabe && typeof vorgabe.nachAnlegen === "function") { try { await vorgabe.nachAnlegen(res.data[0]); } catch (e) { toast("Der Schüler ist angelegt, aber die Anmeldung konnte nicht abgehakt werden. Bitte in „Anmeldungen“ prüfen.", true); } }
       const elt = elternBasis ? await speichereElternSicher(neueId, elternBasis, elternNeu) : { ok: true };
       if (!elt.ok) toast(`${name} ist angelegt, aber die E-Mail der Eltern ist nicht gespeichert. Bitte in der Akte nachtragen.`, true); // Fenster zu: sonst legte ein zweites Speichern den Schüler doppelt an
       else toast(`${name} angelegt${neuerLehrer ? " und " + lehrerName(neuerLehrer) + " zugeordnet" : " (noch ohne Fahrlehrer)"}`);
@@ -3336,6 +3342,7 @@ function schuelerDialog(id) {
   if (aktivBox) aktivBox.addEventListener("change", () => { dlg.querySelector("#aktivText").textContent = aktivBox.checked ? "Aktiv" : "Im Archiv"; });
   if (id) bindeAkademieZugang(dlg, x);
   bindeElternFelder(dlg);
+  return dlg;
 }
 // Wie schuelerVerschieben in index.html: erst künftige Termine (auf Wunsch), dann Schüler, dann Übergabe-Eintrag
 async function verschiebeSchueler(x, neuerLehrer) {
