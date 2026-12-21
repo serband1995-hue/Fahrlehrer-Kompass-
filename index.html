@@ -8944,7 +8944,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.20.2";
+const APP_VERSION="2026.12.20.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -10421,7 +10421,7 @@ function _ergebnisAnwenden(s,ex,alt){
   if(!s)return;
   if(alt.b197||(ex&&ex.b197))return; // Schaltkompetenz B197 ist keine Prüfung: Archiv und Versuche bleiben
   if(alt.result==="pass"&&s.passed===alt.date){ if(ex&&ex.result==="pass")s.passed=ex.date; else delete s.passed; }
-  else if(ex&&ex.result==="pass"&&alt.result!=="pass"&&!ex.b197){ s.passed=ex.date; delete s.ready; delete s.waitOrder; }
+  else if(ex&&ex.result==="pass"&&alt.result!=="pass"&&!ex.b197&&passedFuerAlle(s,ex)){ s.passed=ex.date; delete s.ready; delete s.waitOrder; }
   if(!ex||ex.b197||alt.b197)return;
   if(alt.result==="fail"&&ex.result!=="fail")s.attempts=Math.max(0,(s.attempts||0)-1);
   if(alt.result!=="fail"&&ex.result==="fail")s.attempts=(s.attempts||0)+1;
@@ -10465,7 +10465,7 @@ function openErgebnisKorrektur(exId,nachher){
     _ergebnisAnwenden(s,null,alt);
     if(s&&!ex.b197&&alt.result==="fail")s.attempts=Math.max(0,(s.attempts||0)-1);
     if(s)logHist(s,"note","Prüfungseintrag gelöscht");
-    _loeschenMitRueckgaengig(()=>DB.exams,ex,"Prüfungseintrag gelöscht",nachher,null,()=>{ if(s){ if(alt.result==="pass"&&!ex.b197&&!s.passed)s.passed=alt.date; if(!ex.b197&&alt.result==="fail")s.attempts=(s.attempts||0)+1; } });
+    _loeschenMitRueckgaengig(()=>DB.exams,ex,"Prüfungseintrag gelöscht",nachher,null,()=>{ if(s){ if(alt.result==="pass"&&!ex.b197&&!s.passed&&passedFuerAlle(s,ex))s.passed=alt.date; if(!ex.b197&&alt.result==="fail")s.attempts=(s.attempts||0)+1; } });
   });
 }
 function routeWaitlist(){
@@ -16082,6 +16082,18 @@ function pruneEmptyTermine(){
   });
   return removed;
 }
+// R1/T2: „bestanden“ (s.passed, Archiv) erst bei der LETZTEN Pflichtklasse. Eine Klasse (die allermeisten): wie immer.
+// B + BE, C + CE (gemeinsame Ausbildung), C1 + C1E: jede Pflichtklasse braucht ihre bestandene Prüfung mit gesetzter Klasse
+// (ex.klasse kommt aus der Prüfungstafel). Gleiche Regeln wie der Server (KR.archivPflicht, Migration 20261220_r1_t2_01).
+function passedFuerAlle(s,ex){
+  try{
+    const pfl=KR.archivPflicht({klasse:s.klasseBuero||s.form||"B",ausbildung:{form:s.form,lkwWeg:lkwWegVon(s)},vorbesitz:(((_schuelerFristen||{})[s.id])||{}).vorbesitz||s.vorbesitzBuero||[]});
+    if(pfl.length<2)return true;
+    const gut=DB.exams.filter(e=>e.sid===s.id&&e.result==="pass"&&istPruefung(e)&&!e.b197);
+    if(ex&&!gut.includes(ex))gut.push(ex);
+    return pfl.every(k=>gut.some(e=>e.klasse===k||(e.klasse==="B+BE"&&(k==="B"||k==="BE"))));
+  }catch(e){ return true; }
+}
 // Zentrale Ergebnis-Eintragung: setzt earnAt (Verdienst-Timing), entfernt leere Termine,
 // schreibt Historie, behandelt bestanden/durchgefallen, bietet Undo.
 function commitExamResult(s,opts){
@@ -16100,17 +16112,19 @@ function commitExamResult(s,opts){
   const snap={ exLen:DB.exams.length, exId:ex.id, termine:JSON.parse(JSON.stringify(DB.termine||[])),
     passed:s.passed, ready:s.ready, waitOrder:s.waitOrder, attempts:s.attempts, histLen:Array.isArray(s.hist)?s.hist.length:0 };
   const ptRow=_ptRowFuer(id,date); snap.ptId=ptRow?ptRow.id:null;
+  if(ptRow&&ptRow.klasse)ex.klasse=ptRow.klasse; // R1/T2: Klasse der Prüfung (für B + BE, C + CE)
   DB.exams.push(ex);
   clearSlot(id);
   pruneEmptyTermine();
   if(ptRow)_ptErgebnis(ptRow,opts.result==='pass'?'bestanden':'nicht_bestanden');
   const eur=Math.round(ueOf("pruefung")*DB.verdienst.proUE);
   if(opts.result==='pass'){
-    s.passed=date; delete s.ready; delete s.waitOrder;
-    logHist(s,"pruefung",`Praktische Prüfung bestanden${opts.pruefer?` · ${opts.pruefer}`:""}`,{eur});
+    const letzte=passedFuerAlle(s,ex); // R1/T2: bei zwei Pflichtklassen erst nach der letzten ins Archiv
+    if(letzte){ s.passed=date; delete s.ready; delete s.waitOrder; }
+    logHist(s,"pruefung",`Praktische Prüfung bestanden${ex.klasse&&!letzte?` (Klasse ${ex.klasse})`:""}${opts.pruefer?` · ${opts.pruefer}`:""}`,{eur});
     save();
-    toastUndo("Bestanden – ins Archiv ✓",()=>undoExam(s,snap,()=>routePruefungen()));
-    celebrate(); routeArchive();
+    toastUndo(letzte?"Bestanden – ins Archiv ✓":"Bestanden ✓ – die weitere Klasse ist noch offen",()=>undoExam(s,snap,()=>routePruefungen()));
+    celebrate(); if(letzte)routeArchive(); else routePruefungen();
   } else {
     s.attempts=(s.attempts||0)+1;
     bumpBehindScheduled(s);
@@ -16546,11 +16560,12 @@ async function _ptBueroErgebnisse(){
     const attempt=DB.exams.filter(e=>e.sid===s.id&&istPruefung(e)).length+pruefungenUebernommen(s).length+1;
     const zeile=(_pt.eigene||[]).find(x=>x.id===p.pruefungstermin_id)||(_pt.eigene||[]).find(x=>x.schueler_id===s.id&&x.datum===z.datum);
     const ex={id:z.id,sid:s.id,name:s.name,date:z.datum,result:z.result,pruefer:z.pruefer||"",note:"",attempt,earnAt:z.datum,faults:[],eingriff:false,quelle:"buero"};
+    if(zeile&&zeile.klasse)ex.klasse=zeile.klasse; // R1/T2
     if(zeile&&zeile.von)ex.von=PT.hm(zeile.von);
     if(p.pruefungstermin_id||zeile)ex.pruefungstermin_id=p.pruefungstermin_id||zeile.id;
     DB.exams.push(ex);
     const eur=Math.round(ueOf("pruefung")*DB.verdienst.proUE);
-    if(z.result==="pass"){ s.passed=z.datum; delete s.ready; delete s.waitOrder; logHist(s,"pruefung",`Praktische Prüfung bestanden (vom Büro eingetragen)${ex.pruefer?` · ${ex.pruefer}`:""}`,{eur}); }
+    if(z.result==="pass"){ if(passedFuerAlle(s,ex)){ s.passed=z.datum; delete s.ready; delete s.waitOrder; } logHist(s,"pruefung",`Praktische Prüfung bestanden (vom Büro eingetragen)${ex.pruefer?` · ${ex.pruefer}`:""}`,{eur}); }
     else { s.attempts=(s.attempts||0)+1; bumpBehindScheduled(s); logHist(s,"pruefung",`Praktische Prüfung nicht bestanden (vom Büro eingetragen)${ex.pruefer?` · ${ex.pruefer}`:""}`,{eur}); }
     neu=true;
   });
@@ -16815,6 +16830,11 @@ function bindExamReady(s,rerender){
 /* Reaktivieren – mit optionalem B197-Schaltkompetenz-Nachweis + Prüfer */
 function openReactivateSheet(s,rerender){
   ensureDB();
+  { const f=(typeof _schuelerFristen!=="undefined"&&_schuelerFristen[s.id])||null; // R1/T2: Büro-/Auto-Archiv (inaktiv_seit) kann nur das Büro zurückholen
+    if(f&&f.inaktiv_seit){ openSheet(`<div class="sheet-h">${esc(s.name)} liegt im Archiv</div>
+      <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">Zurückholen geht im Büro.</p>
+      <div class="es-actions"><button class="es-act" id="reactZu">Schließen</button></div>`);
+      $("#reactZu").addEventListener("click",closeSheet); return; } }
   openSheet(`<div class="sheet-h">${esc(s.name)} reaktivieren</div>
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">Warum kommt ${esc(s.name)} zurück?</p>
     <div class="es-actions">
@@ -19351,12 +19371,15 @@ function routeNeuigkeiten(){
     ${liste.length?`<ol class="nz-zs">${punkte}</ol>`:'<p class="muted-p">Noch keine Einträge.</p>'}
   </div>`;
 }
+// R1/T2: Das Archiv zeigt bestandene Schüler UND vom Büro archivierte (inaktiv_seit, zum Beispiel automatisch nach der letzten Prüfung)
+function archivDatumVon(s){ const f=(typeof _schuelerFristen!=="undefined"&&_schuelerFristen[s.id])||null; return (typeof s.passed==="string"&&s.passed)||(f&&f.inaktiv_seit?String(f.inaktiv_seit).slice(0,10):""); }
+function imArchivVon(s){ return !s.ausgeblendetAm&&!!archivDatumVon(s); }
 function routeArchive(){
   $("#tbTitle").textContent="Archiv"; setFab(false); view.scrollTop=0;
-  let list=DB.students.filter(s=>s.passed&&!s.ausgeblendetAm).sort((a,b)=>(a.name||"").localeCompare(b.name||"","de"));
+  let list=DB.students.filter(s=>imArchivVon(s)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","de"));
   if(_archFormFilter.length) list=list.filter(s=>_archFormFilter.includes(s.form||"B"));
   if(_archColorFilter.length) list=list.filter(s=>_archColorFilter.includes(s.profil));
-  const alle=DB.students.filter(s=>s.passed&&!s.ausgeblendetAm);
+  const alle=DB.students.filter(s=>imArchivVon(s));
   const formChips=FORMS.map(f=>`<button class="pday${_archFormFilter.includes(f)?' on':''}" data-archform="${f}" style="width:auto;padding:0 12px;">${formLabel(f)}</button>`).join("");
   const colorChips=["rot","gelb","gruen","blau"].map(c=>`<button class="pday${_archColorFilter.includes(c)?' on':''}" data-archcolor="${c}" style="width:auto;padding:0 12px;"><span class="pc-dot" style="background:${PROFILE[c].hex};display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;"></span>${PROFILE[c].word}</button>`).join("");
   const letters=[...new Set(list.map(s=>(s.name||"?")[0].toUpperCase()))].sort((a,b)=>a.localeCompare(b,"de"));
@@ -19367,8 +19390,8 @@ function routeArchive(){
     letters.forEach(letter=>{
       const group=list.filter(s=>(s.name||"?")[0].toUpperCase()===letter);
       gridHTML+=`<div class="alpha-anchor" id="alpha-arch-${letter}" style="font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.1em;padding:14px 0 6px;text-transform:uppercase;">${letter}</div>`;
-      gridHTML+=group.map(s=>`<button class="wait-card" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}"><div class="wait-days" style="background:var(--gruen)"><div class="wd-n">✓</div><div class="wd-l">${isoDE(s.passed).slice(0,5)}</div></div>
-        <div class="wait-body"><div class="wait-name">${esc(s.name)}</div><div class="wait-since">bestanden am ${isoDE(s.passed)}, ${esc(formLabel(s.form||'B'))}</div></div><span class="na-arrow">${ICN.arrow}</span></button>`).join("");
+      gridHTML+=group.map(s=>`<button class="wait-card" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}"><div class="wait-days" style="background:var(--gruen)"><div class="wd-n">${s.passed?"✓":"–"}</div><div class="wd-l">${isoDE(archivDatumVon(s)).slice(0,5)}</div></div>
+        <div class="wait-body"><div class="wait-name">${esc(s.name)}</div><div class="wait-since">${s.passed?"bestanden am":"im Archiv seit"} ${isoDE(archivDatumVon(s))}, ${esc(formLabel(s.form||'B'))}</div></div><span class="na-arrow">${ICN.arrow}</span></button>`).join("");
     });
   }
   const letterNav=letters.map(l=>`<button class="alpha-nav-btn" data-letter="${l}" style="display:block;font-size:11px;font-weight:800;color:var(--muted);padding:3px 0;background:none;border:none;cursor:pointer;line-height:1.4;">${l}</button>`).join("");

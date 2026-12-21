@@ -698,7 +698,7 @@ function dbFehlerText(err) {
 }
 function zahlungPill(s) {
   const z = zahlungSperre(s);
-  if (z && !istAktiv(s)) return "";
+  if (z && !istAktiv(s)) return `<span class="marke-pill rot" data-zahlungpill title="Zahlung offen seit ${esc(datumDE(z.seit))}${z.grund ? ": " + esc(z.grund) : ""} (Schüler im Archiv)">Zahlung offen</span>`; // R1/T2: auch im Archiv zeigen
   if (z) return `<span class="marke-pill rot" data-zahlungpill title="Zahlung ausstehend seit ${esc(datumDE(z.seit))}${z.grund ? ": " + esc(z.grund) : ""}">Zahlung ausstehend</span>`;
   return s && istAktiv(s) && KR.reaktInfo(s).gesperrt ? `<span class="marke-pill rot" data-zahlungpill title="Reaktivierung überfällig, Zahlung ausstehend">Reaktivierung offen</span>` : "";
 }
@@ -740,7 +740,7 @@ async function zahlungBezahlt(id, nachher) {
 function zahlungKnoepfe(s, o) {
   if (!s) return "";
   const z = zahlungSperre(s), bezahlt = `<button class="knopf klein haupt" data-zbezahlt="${esc(s.id)}" type="button">Bezahlt</button>`;
-  if (!istAktiv(s)) return z ? bezahlt : ""; // Archiv: alten Vermerk löschen können
+  if (!istAktiv(s)) return z ? bezahlt : `<button class="knopf klein" data-zsperre="${esc(s.id)}" type="button">Zahlung offen</button>`; // Archiv: Vermerk setzen und löschen können (R1/T2: Geld geht nicht verloren)
   const r = KR.reaktInfo(s);
   const reakt = r.gesperrt && !(o && o.ohneReakt) ? `<button class="knopf klein haupt" data-zreakt="${esc(s.id)}" type="button">Reaktivierung bezahlt${o && o.kurz ? "" : ` (${esc(euro(reaktBetragFuer(s)))})`}</button>` : "";
   if (z) return bezahlt + reakt;
@@ -751,7 +751,7 @@ function zahlBlockHTML(x) {
   const z = zahlungSperre(x), r = istAktiv(x) ? KR.reaktInfo(x) : { gesperrt: false };
   let t = "";
   if (z && istAktiv(x)) t += `<p class="fl-warnung abgelaufen" data-zahlungtext>Zahlung ausstehend seit ${esc(datumDE(z.seit))}${z.grund ? ": " + esc(z.grund) : ""}. Keine neuen Termine, bis „Bezahlt“ eingetragen ist.</p>`;
-  else if (z) t += `<p class="fl-warnung" data-zahlungtext>Alter Vermerk „Zahlung ausstehend“ seit ${esc(datumDE(z.seit))}${z.grund ? ": " + esc(z.grund) : ""}. Der Schüler ist im Archiv, der Vermerk sperrt nichts. Mit „Bezahlt“ wird er gelöscht.</p>`;
+  else if (z) t += `<p class="fl-warnung" data-zahlungtext>Zahlung offen seit ${esc(datumDE(z.seit))}${z.grund ? ": " + esc(z.grund) : ""}. Der Schüler ist im Archiv, der Vermerk sperrt nichts. Mit „Bezahlt“ wird er gelöscht.</p>`;
   if (r.gesperrt) t += `<p class="fl-warnung abgelaufen" data-zahlungtext>Zahlung ausstehend: Reaktivierung überfällig seit ${esc(datumDE(r.faellig))}. Keine neuen Termine, bis sie bezahlt ist.</p>`;
   return `${t}<div class="knopfreihe">${zahlungKnoepfe(x)}</div>`;
 }
@@ -1458,12 +1458,11 @@ async function uebernimmAppErgebnisse(ids, einzeln) {
     const g = await uebernimmAppErgebnis(id);
     if (!g) continue;
     n++;
-    const s = p && S.schueler.find((x) => x.id === p.schueler_id);
-    if (p && s && g.status === "bestanden" && g.art === "praxis" && istAktiv(s)) archiv.push(s.id);
+    if (p && g.art === "praxis") archiv.push(p.schueler_id);
   }
   if (n) toast(n === 1 ? "Ergebnis in die Akte übernommen" : `${n} Ergebnisse in die Akte übernommen`);
   zeichne();
-  for (const sid of archiv) await insArchiv(sid); // wie beim Eintragen im Büro: bei bestandener Praxis nach dem Archiv fragen
+  await archivNachPruefung(archiv, { nachBestanden: true }); // R1/T2: Server archiviert selbst; nur bei neuem Archiv nach künftigen Terminen fragen
 }
 function renderPruefungen() {
   const heute = KR.todayISO();
@@ -1540,7 +1539,7 @@ function renderPruefungen() {
       <div class="kachel"><div class="wert">${z.woche}</div><div class="name">Prüfungen in den nächsten 7 Tagen</div></div>
       <div class="kachel${z.offeneHaken ? " gold" : ""}"><div class="wert">${z.offeneHaken}</div><div class="name">mit offenen Haken (14 Tage)</div></div>
       <div class="kachel${z.ohneErgebnis ? " rot" : ""}"><div class="wert">${z.ohneErgebnis}</div><div class="name">ohne Ergebnis</div></div>
-    </div>${appHinweis}${zahlHinweis}${warn}
+    </div>${appHinweis}${archivTermineHinweisHTML()}<div id="archivAltBox">${archivAltHTML()}</div>${zahlHinweis}${warn}
     <div class="karte">
       <div class="karte-kopf"><div class="tabs">${tabs}${tageAnsicht ? "" : `<span class="trenner"></span>${arten}`}</div>
         <div class="knopfreihe"><a class="knopf" href="#pruefungen?gross=1">Großansicht für die Küche</a>${ptAktiv() ? `<button class="knopf" id="ptNeu" type="button">+ Prüfungstag</button>` : ""}<button class="knopf haupt" id="pNeu" type="button">+ Prüfung planen</button></div></div>
@@ -1574,6 +1573,8 @@ function bindePruefungen(ziel) {
     const erg = await setzeErgebnis(id, neu);
     if (erg) toast(neu === "bestanden" ? "✓ Bestanden eingetragen" : "✗ Nicht bestanden eingetragen" + (erg.aufgabeNeu ? ", Aufgabe „Neuen Termin planen“ angelegt" : ""));
     zeichne();
+    const pr0 = S.pruefungstermine.find((x) => x.id === id);
+    if (erg && pr0 && pr0.art === "praxis") await archivNachPruefung([pr0.schueler_id], { nachBestanden: neu === "bestanden" });
   };
   ziel.querySelectorAll("[data-eja]").forEach((b) => b.addEventListener("click", () => tippe(b, b.dataset.eja, "bestanden")));
   ziel.querySelectorAll("[data-enein]").forEach((b) => b.addEventListener("click", () => tippe(b, b.dataset.enein, "nicht_bestanden")));
@@ -1581,6 +1582,8 @@ function bindePruefungen(ziel) {
   ziel.querySelectorAll("[data-eueball]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); b.disabled = true; uebernimmAppErgebnisse(S.pruefungstermine.filter(ergAppOffen).map((p) => p.id)); }));
   ziel.querySelectorAll("[data-erueck]").forEach((b) => b.addEventListener("click", () => { b.disabled = true; ergebnisRueckgaengig(b.dataset.erueck); }));
   ziel.querySelectorAll("[data-earchiv]").forEach((b) => b.addEventListener("click", () => insArchiv(b.dataset.earchiv)));
+  bindeArchivHinweise(ziel); // R1/T2 (Archivierte mit künftigen Terminen)
+  archivAltBinden(ziel);     // R1/T2 (Altbestand „bestanden, noch aktiv“)
   if (typeof ptBinde === "function") ptBinde(ziel); // W21: Prüfungstage (Ziehen, Fenster, Mehrere einplanen …)
 }
 window.addEventListener("hashchange", () => { if (aktuellerBereich().id !== "pruefungen") document.body.classList.remove("kiosk"); });
@@ -1754,6 +1757,8 @@ function pruefungDialog(id) {
     // W15c: neue Prüfung → Karte mit „Zahlungsaufforderung senden“ (ein Tipp, nie automatisch); sonst wie bisher
     const karte = !id && !d.absagen && typeof zmNachPruefung === "function" && zmNachPruefung(gespeichert, kalenderOk ? "" : window.buKalenderFehler);
     if (kalenderOk && !karte) toast(d.absagen ? "Prüfung abgesagt" : "Prüfung gespeichert");
+    // R1/T2: Status, Klasse oder Schüler geändert: Archiv-Stand frisch holen (nach der Karte/dem Schließen)
+    if (gespeichert.art === "praxis" || (id && p.art === "praxis")) setTimeout(() => archivNachPruefung([gespeichert.schueler_id, id ? p.schueler_id : null], { nachBestanden: gespeichert.status === "bestanden" && !!(werte.status || !id) }), 150);
     return true;
   });
   // Theorieprüfung: Hinweis, wenn der Theorieunterricht laut Anwesenheit noch nicht vollständig ist
@@ -1839,6 +1844,122 @@ async function ergebnisRueckgaengig(id) {
   delete ERGEBNIS_RUECK[id];
   toast("Rückgängig gemacht");
   zeichne();
+  if (p.art === "praxis") await archivNachPruefung([p.schueler_id]); // R1/T2: der Server holt den Schüler aus dem Archiv zurück, wenn er wegen dieser Prüfung drin war
+}
+// R1/T2: Nach bestandener (letzter) Praxisprüfung legt der Server den Schüler selbst ins Archiv (Auslöser archiv_auto_pruefen, Merker
+// schueler.archiv_auto_pt). Hier: Stand der betroffenen Schüler frisch holen (auch bei „zurück auf geplant“) und, wenn der Schüler gerade
+// archiviert wurde und noch künftige Termine hat, die Frage „auch absagen?“ stellen. Termine werden nie automatisch abgesagt.
+// Läuft der Auslöser noch nicht (Migration fehlt), gilt die alte Frage „ins Archiv legen?“.
+async function archivNachPruefung(sids, opt) {
+  const ids = Array.from(new Set((sids || []).filter(Boolean)));
+  if (!ids.length) return;
+  const vorher = {};
+  ids.forEach((id) => { const s = S.schueler.find((x) => x.id === id); if (s) vorher[id] = istAktiv(s); });
+  let res = null;
+  try { res = await supa.from("schueler").select("id, inaktiv_seit, archiv_auto_pt").in("id", ids); } catch (e) { res = null; }
+  const serverOk = !!res && !res.error && Array.isArray(res.data);
+  const neu = [];
+  if (serverOk) for (const z of res.data) {
+    const s = S.schueler.find((x) => x.id === z.id);
+    if (!s) continue;
+    s.inaktiv_seit = z.inaktiv_seit || null; s.archiv_auto_pt = z.archiv_auto_pt || null;
+    if (vorher[z.id] && !istAktiv(s)) neu.push(s);
+  }
+  zeichne();
+  for (const s of neu) {
+    const absagen = await frageKuenftigeTermine(s, { bereitsArchiviert: true });
+    if (!absagen || !absagen.length) continue;
+    await sageTermineAb(absagen, `${s.name} liegt im Archiv, ${absagen.length === 1 ? "1 Termin" : absagen.length + " Termine"} abgesagt`);
+  }
+  if (opt && opt.altFrage === false) return; // Spalte/Auslöser fehlt (serverOk false) oder hat nicht archiviert: alte Frage unten
+  // Server hat nicht archiviert, obwohl alle Pflichtklassen bestanden sind (Auslöser fehlt): alte Frage
+  for (const id of ids) {
+    const s = S.schueler.find((x) => x.id === id);
+    if (!s || !istAktiv(s) || !vorher[id]) continue;
+    const st = KR.archivStand(s, S.pruefungstermine.filter((p) => p.schueler_id === id));
+    if (st.ok && !s.archiv_auto_pt && opt && opt.nachBestanden) await insArchiv(id); // R1/T2: ohne Migration gilt die alte Frage
+  }
+}
+/* R1/T2: Archiv nach bestandener Prüfung – Hinweise im Bereich „Prüfungen“
+   (1) Archivierte (vom Server automatisch, zum Beispiel nach einem Ergebnis aus der App) mit noch künftigen Terminen: Liste, absagen oder so lassen.
+   (2) Altbestand: noch aktive Schüler, die schon alle Pflichtklassen bestanden haben: Liste mit „Alle archivieren“ (mit Bestätigung und Rückgängig).
+   Es wird nichts automatisch abgesagt und nichts automatisch im Altbestand geändert. */
+function archivTermineHinweisHTML() {
+  const l = S.schueler.filter((s) => !istAktiv(s) && s.archiv_auto_pt).map((s) => ({ s, n: kuenftigeTermineVon(s.id).length + kuenftigePruefungenVon(s.id).length })).filter((e) => e.n);
+  if (!l.length) return "";
+  return `<details class="karte pt-hinweis-karte" data-archivtermine open><summary class="karte-kopf"><h2>${l.length === 1 ? "1 Archivierter hat" : l.length + " Archivierte haben"} noch künftige Termine</h2></summary>
+    <ul class="pt-liste">${l.map(({ s, n }) => `<li><span><b>${esc(s.name)}</b>, ${n} künftige${n === 1 ? "r Termin" : " Termine"}, seit ${esc(datumDE(s.inaktiv_seit))} im Archiv</span> <span class="knopfreihe"><button class="knopf klein haupt" data-aterm="${esc(s.id)}" type="button">Termine absagen</button><button class="knopf klein" data-alassen="${esc(s.id)}" type="button">So lassen</button></span></li>`).join("")}</ul></details>`;
+}
+let ARCHIV_ALT = { zeit: 0, liste: null, laedt: false };
+function archivAltTermine(s) { return kuenftigeTermineVon(s.id).length + kuenftigePruefungenVon(s.id).length; }
+function archivAltHTML() {
+  const l = (ARCHIV_ALT.liste || []).filter((e) => istAktiv(e.s));
+  if (!l.length) return "";
+  return `<details class="karte pt-hinweis-karte" data-archivalt><summary class="karte-kopf"><h2>${l.length} Schüler ${l.length === 1 ? "hat" : "haben"} bestanden und ${l.length === 1 ? "ist" : "sind"} noch aktiv</h2><button class="knopf klein haupt" data-aaalle type="button">Alle archivieren</button></summary>
+    <ul class="pt-liste">${l.map((e) => `<li><span><b>${esc(e.s.name)}</b>, ${esc(klasseVon(e.s) || "")}, letzte Prüfung am ${esc(datumDE(e.datum))}${archivAltTermine(e.s) ? `, <span class="marke-pill gelb" data-aaterm>hat noch ${archivAltTermine(e.s)} künftige${archivAltTermine(e.s) === 1 ? "n Termin" : " Termine"}</span>` : ""}</span><button class="knopf klein" data-aaein="${esc(e.s.id)}" type="button">Ins Archiv</button></li>`).join("")}</ul>
+    <p class="leise klein">Nur wenn alle Pflichtklassen bestanden sind (B + BE und C + CE: beide Prüfungen). Neue Prüfungen archivieren selbst, das hier ist der Altbestand.</p></details>`;
+}
+async function archivAltLaden(frisch) {
+  if (ARCHIV_ALT.laedt || (!frisch && ARCHIV_ALT.liste && Date.now() - ARCHIV_ALT.zeit < 60000)) return false;
+  ARCHIV_ALT.laedt = true;
+  try {
+    const res = await alleSeiten(() => supa.from("pruefungstermine").select("id, schueler_id, art, klasse, status, datum").eq("fahrschule_id", S.fsId).eq("art", "praxis").eq("status", "bestanden").order("datum").order("id"));
+    if (!res || res.error || !res.data) return false;
+    const nach = {};
+    res.data.forEach((p) => { (nach[p.schueler_id] = nach[p.schueler_id] || []).push(p); });
+    const heute = KR.todayISO(), l = [];
+    for (const s of S.schueler) {
+      if (!istAktiv(s) || !nach[s.id]) continue;
+      const st = KR.archivStand(s, nach[s.id]);
+      if (st.ok) l.push({ s, datum: st.datum > heute ? heute : st.datum });
+    }
+    l.sort((a, b) => String(a.s.name).localeCompare(String(b.s.name), "de"));
+    ARCHIV_ALT.liste = l; ARCHIV_ALT.zeit = Date.now();
+    return true;
+  } catch (e) { return false; } finally { ARCHIV_ALT.laedt = false; }
+}
+async function archivAltSetzen(eintraege, wert) {
+  const getan = [];
+  for (const e of eintraege) {
+    const res = await supa.from("schueler").update({ inaktiv_seit: wert === null ? null : e.datum }).eq("id", e.s.id).select("id");
+    if (res.error || !res.data || !res.data.length) { toast("Nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung für diesen Schüler"), true); continue; }
+    e.s.inaktiv_seit = wert === null ? null : e.datum; e.s.archiv_auto_pt = null;
+    getan.push(e);
+  }
+  ARCHIV_ALT.zeit = 0;
+  return getan;
+}
+async function archivAltArchivieren(eintraege, alle) {
+  if (!eintraege.length) { if (alle) toast("Alle haben noch künftige Termine, bitte einzeln archivieren."); return; }
+  const uebersprungen = alle ? (ARCHIV_ALT.liste || []).filter((e) => istAktiv(e.s) && archivAltTermine(e.s)).length : 0;
+  const text = eintraege.length === 1 ? `${eintraege[0].s.name} ins Archiv legen?` : `${eintraege.length} Schüler ins Archiv legen?`;
+  if (!(await bestaetige(text, (uebersprungen ? `${uebersprungen} mit künftigen Terminen ${uebersprungen === 1 ? "bleibt" : "bleiben"} aktiv, ${uebersprungen === 1 ? "er lässt" : "sie lassen"} sich einzeln archivieren. ` : "") + "Sie haben die Prüfung bestanden. Archivierte stehen im Reiter „Archiv“, sind überall ausgeblendet und zählen nicht mehr bei Fristen, Reaktivierung und Auslastung. Termine bleiben, wie sie sind. Du kannst das gleich mit „Rückgängig“ zurücknehmen.", eintraege.length === 1 ? "Ja, ins Archiv" : "Ja, alle archivieren"))) return;
+  const getan = await archivAltSetzen(eintraege, "archiv");
+  zeichne();
+  if (!getan.length) return;
+  toastUndo(getan.length === 1 ? `${getan[0].s.name} liegt jetzt im Archiv.` : `${getan.length} Schüler liegen jetzt im Archiv.`, async () => { await archivAltSetzen(getan, null); zeichne(); toast("Zurückgenommen"); }, { ms: undoMsFuer(getan.length) });
+}
+function bindeArchivHinweise(ziel) {
+  ziel.querySelectorAll("[data-aterm]").forEach((b) => b.addEventListener("click", async () => {
+    const s = S.schueler.find((x) => x.id === b.dataset.aterm);
+    if (!s) return;
+    const absagen = await frageKuenftigeTermine(s, { bereitsArchiviert: true });
+    if (absagen && absagen.length) await sageTermineAb(absagen, `${s.name} liegt im Archiv, ${absagen.length === 1 ? "1 Termin" : absagen.length + " Termine"} abgesagt`);
+    else if (absagen) { /* „Termine lassen“ gewählt: Hinweis bleibt, bis „So lassen“ gedrückt wird */ }
+  }));
+  ziel.querySelectorAll("[data-alassen]").forEach((b) => b.addEventListener("click", async () => {
+    const id = b.dataset.alassen, s = S.schueler.find((x) => x.id === id);
+    if (!s) return;
+    const alt = s.archiv_auto_pt;
+    if (await speichereSchueler(id, { archiv_auto_pt: null }, `${s.name}: Termine bleiben, Hinweis weg`)) toastUndo(`${s.name}: Termine bleiben, Hinweis weg`, async () => { await speichereSchueler(id, { archiv_auto_pt: alt }, "Zurückgenommen"); });
+  }));
+  ziel.querySelectorAll("[data-aaalle]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); archivAltArchivieren((ARCHIV_ALT.liste || []).filter((e) => istAktiv(e.s) && !archivAltTermine(e.s)), true); })); // mit künftigen Terminen: nur einzeln
+  ziel.querySelectorAll("[data-aaein]").forEach((b) => b.addEventListener("click", () => archivAltArchivieren((ARCHIV_ALT.liste || []).filter((e) => e.s.id === b.dataset.aaein))));
+}
+function archivAltBinden(ziel) {
+  const box = ziel.querySelector("#archivAltBox");
+  if (!box) return;
+  archivAltLaden().then((neu) => { const b = document.getElementById("archivAltBox"); if (neu && b) { b.innerHTML = archivAltHTML(); bindeArchivHinweise(b); } });
 }
 async function insArchiv(sid) {
   const s = S.schueler.find((x) => x.id === sid);
@@ -1893,7 +2014,7 @@ function ergebnisDialog(id) {
     if (!(await setzeErgebnis(id, e))) return false;
     toast(e === "bestanden" ? "Glückwunsch! Ergebnis gespeichert." : "Ergebnis gespeichert");
     zeichne();
-    if (e === "bestanden" && p.art === "praxis" && istAktiv(s)) setTimeout(() => insArchiv(s.id), 150); // nach dem Schließen fragen
+    if (p.art === "praxis") setTimeout(() => archivNachPruefung([p.schueler_id], { nachBestanden: e === "bestanden" }), 150); // nach dem Schließen fragen
     return true;
   }, "Speichern");
 }
@@ -2026,7 +2147,7 @@ function renderSchueler() {
     const b197 = x.klasse === "B197";
     const testfahrt = b197 ? (x.b197_testfahrt_am ? `<span class="marke-pill gruen">Testfahrt ✓ ${esc(datumDE(x.b197_testfahrt_am).slice(0, 6))}</span>` : `<span class="marke-pill gelb">Testfahrt offen</span>`) : "";
     return `<tr${istAktiv(x) ? "" : ' class="inaktivzeile"'}>
-      <td><div class="name-zeile">${farbPunkt(a)}<a class="name-link" href="${akteLink(x.id)}"><b>${esc(x.name)}</b></a></div><div class="unter">${kundennummerAnzeige(x) ? `<span class="kundennr">${esc(kundennummerAnzeige(x))}</span> ` : ""}${istAktiv(x) ? "" : `im Archiv seit ${esc(datumDE(x.inaktiv_seit))}, `}${ausgeblendetAm(x) ? `<span class="hinweis-ausgeblendet-klein">vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausgeblendetAm(x).slice(0, 10)))}</span>, ` : ""}${wartetArt(x) ? `<span class="marke-pill gelb">${esc(WARTE_TEXT[wartetArt(x)])}</span> ` : ""}${istAktiv(x) && bueroGesperrt(x) ? zahlungPill(x) + " " : ""}${esc(x.telefon || "")}${x.email ? ", " + esc(x.email) : ""}</div><div class="unter nur-unter">${esc(klasseVon(x))}, ${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}</div></td>
+      <td><div class="name-zeile">${farbPunkt(a)}<a class="name-link" href="${akteLink(x.id)}"><b>${esc(x.name)}</b></a></div><div class="unter">${kundennummerAnzeige(x) ? `<span class="kundennr">${esc(kundennummerAnzeige(x))}</span> ` : ""}${istAktiv(x) ? "" : `im Archiv seit ${esc(datumDE(x.inaktiv_seit))}, `}${ausgeblendetAm(x) ? `<span class="hinweis-ausgeblendet-klein">vom Fahrlehrer ausgeblendet am ${esc(datumDE(ausgeblendetAm(x).slice(0, 10)))}</span>, ` : ""}${wartetArt(x) ? `<span class="marke-pill gelb">${esc(WARTE_TEXT[wartetArt(x)])}</span> ` : ""}${(istAktiv(x) && bueroGesperrt(x)) || zahlungSperre(x) ? zahlungPill(x) + " " : ""}${esc(x.telefon || "")}${x.email ? ", " + esc(x.email) : ""}</div><div class="unter nur-unter">${esc(klasseVon(x))}, ${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}</div></td>
       <td>${x.fahrlehrer_id ? esc(lehrerName(x.fahrlehrer_id)) : '<span class="marke-pill rot">ohne Fahrlehrer</span>'}</td>
       <td class="nur-sehr-breit">${esc(klasseVon(x))}<div class="unter">${esc(artName(x.ausbildungsart))}${bkListenPaket(x)}${a.beginn ? `, seit <span class="datum">${esc(datumDE(a.beginn))}</span>` : ""}</div></td>
       <td>${standHTML(a, x)}<div class="unter">Theorie ${esc(theo)}</div></td>
@@ -2125,6 +2246,7 @@ function akteStatus(x) {
   else { const w = wartetArt(x); l.push(w ? ["gelb", WARTE_TEXT[w]] : ["gruen", "Aktiv"]); }
   if (istAktiv(x) && !x.fahrlehrer_id) l.push(["rot", "Ohne Fahrlehrer"]);
   if (istAktiv(x) && bueroGesperrt(x)) l.push(["rot", "Zahlung ausstehend"]);
+  else if (!istAktiv(x) && zahlungSperre(x)) l.push(["rot", "Zahlung offen"]);
   return `<ul class="akte-status" aria-label="Status">${l.map(([f, t]) => `<li>${aktePunkt(f, t)}</li>`).join("")}</ul>`;
 }
 function akteKopf(x, reiter) {
@@ -2151,7 +2273,7 @@ function akteNaechsteTermine(sid) {
 // Rechts auf der Übersicht und im Reiter „Zahlungen“: Zahlungsstand mit den Knöpfen (wie im Fenster, gleiche Funktionen)
 function akteZahlStand(x) {
   const reakt = akteReaktZeile(x);
-  return `<div class="akte-zahlstand">${bueroGesperrt(x) ? "" : `<p class="akte-ok">${aktePunkt("gruen", "Keine Zahlung ausstehend")}</p>`}${reakt ? `<p class="akte-reakt">Reaktivierung: ${reakt[1]}</p>` : ""}<div id="zahlBlock">${zahlBlockHTML(x)}</div></div>`;
+  return `<div class="akte-zahlstand">${bueroGesperrt(x) || zahlungSperre(x) ? "" : `<p class="akte-ok">${aktePunkt("gruen", "Keine Zahlung ausstehend")}</p>`}${reakt ? `<p class="akte-reakt">Reaktivierung: ${reakt[1]}</p>` : ""}<div id="zahlBlock">${zahlBlockHTML(x)}</div></div>`;
 }
 function akteReaktZeile(x) {
   if (!istAktiv(x)) return null;
@@ -3069,7 +3191,7 @@ function schuelerDialog(id) {
         <label class="datum-klein">am<input type="date" name="testfahrt_am" value="${esc(x.b197_testfahrt_am || "")}"></label>
       </div>
       ${id ? `<div class="voll schalter-zeile"><label class="schalter"><input type="checkbox" name="aktiv" role="switch"${istAktiv(x) ? " checked" : ""}><span class="schalter-bahn" aria-hidden="true"></span><span class="schalter-text"><b id="aktivText">${istAktiv(x) ? "Aktiv" : "Im Archiv"}</b><span class="leise klein"> Archiv heißt: bestanden oder nicht mehr dabei. Der Schüler verschwindet überall (auch aus der Fahrlehrer-App) und zählt nicht bei Fristen, Reaktivierung und Auslastung. Jederzeit zurückholbar.</span></span></label></div>` : ""}
-      ${id && istAktiv(x) ? `<div class="voll zahl-block" id="zahlBlock">${zahlBlockHTML(x)}</div>` : ""}
+      ${id ? `<div class="voll zahl-block" id="zahlBlock">${zahlBlockHTML(x)}</div>` : ""}
       ${id ? akademieZugangHTML() : ""}
       ${id && typeof luIstTurbo === "function" && luIstTurbo(x) ? `<div class="voll nw-akte"><button type="button" class="knopf klein" data-luserie="${esc(id)}">Serientermine anlegen</button><span class="leise klein">Turboboost: mehrere Termine auf einmal</span></div>` : ""}
       ${id ? `<div class="voll">${pruefungenAkteHTML(id)}</div>` : ""}
@@ -3974,15 +4096,15 @@ function kuenftigePruefungenVon(sid) {
   return S.pruefungstermine.filter((p) => p.schueler_id === sid && p.status === "geplant" && (p.datum > heute || (p.datum === heute && (!p.von || String(p.von).slice(0, 5) > jetzt))))
     .map((p) => Object.assign({}, p, { _pruefung: true }));
 }
-async function frageKuenftigeTermine(x) {
+async function frageKuenftigeTermine(x, opt) {
   const pr = kuenftigePruefungenVon(x.id);
   const l = kuenftigeTermineVon(x.id).concat(pr);
   if (!l.length) return [];
   const nT = l.length - pr.length;
   const zahlText = (nT ? (nT === 1 ? "1 künftigen Termin" : nT + " künftige Termine") : "") + (nT && pr.length ? " und " : "") + (pr.length ? (pr.length === 1 ? "1 Prüfung" : pr.length + " Prüfungen") : "");
   const w = await frageDrei(`${zahlText} auch absagen?`,
-    `${x.name} hat noch ${zahlText} (der nächste am ${datumDE(l.map((t) => t.datum).sort()[0])}). Wenn du sie absagst, verschwinden sie beim Fahrlehrer, und online gebuchte Schüler bekommen eine E-Mail. Du kannst die Absage ${Math.round(undoMsFuer(l.length) / 1000)} Sekunden lang rückgängig machen.`,
-    l.length === 1 ? "Ja, Termin absagen" : "Ja, alle absagen", "Nein, nur archivieren", "Abbrechen");
+    `${opt && opt.bereitsArchiviert ? `${x.name} liegt jetzt im Archiv (bestanden). ` : ""}${x.name} hat noch ${zahlText} (der nächste am ${datumDE(l.map((t) => t.datum).sort()[0])}). Wenn du sie absagst, verschwinden sie beim Fahrlehrer, und online gebuchte Schüler bekommen eine E-Mail. Du kannst die Absage ${Math.round(undoMsFuer(l.length) / 1000)} Sekunden lang rückgängig machen.`,
+    l.length === 1 ? "Ja, Termin absagen" : "Ja, alle absagen", opt && opt.bereitsArchiviert ? "Nein, Termine lassen" : "Nein, nur archivieren", opt && opt.bereitsArchiviert ? "Später" : "Abbrechen");
   if (w === null) return null;
   return w === "ja" ? l : [];
 }

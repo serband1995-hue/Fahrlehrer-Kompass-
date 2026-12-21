@@ -250,6 +250,8 @@ async function tagAnlegen(page, datum, pruefer, start) {
       pruefe("L3 Hinweis „2 neue Prüfungen aus der App – Zahlungsaufforderung offen“", /2 neue Prüfungen aus der App – Zahlungsaufforderung offen/.test(t), t.slice(0, 400));
       // Ergebnis direkt: bestanden / nicht bestanden
       await page.locator('[data-eja="h1"]').click(); await fertig(page);
+      // R1/T2: „bestanden“ archiviert jetzt selbst; hat der Schüler künftige Termine, fragt die Seite danach: hier „Termine lassen“
+      { const fa = page.locator("dialog[open]").filter({ hasText: "auch absagen" }); if (await fa.count()) { await fa.last().locator("[data-nein]").click(); await fertig(page); } }
       await page.locator('[data-enein="h2"]').click(); await fertig(page);
       const st = await db(page, () => Object.fromEntries(window.__FAKE.tabellen.pruefungstermine.map((p) => [p.id, p.status])));
       pruefe("E1 ✓ = bestanden, ✗ = nicht bestanden", st.h1 === "bestanden" && st.h2 === "nicht_bestanden", JSON.stringify(st));
