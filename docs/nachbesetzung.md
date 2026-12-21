@@ -26,3 +26,7 @@ Angebot **zurückziehen** (Link zeigt „nicht mehr verfügbar“), mit „Rück
 - Migration `supabase/migrations/20261221_r2_t3_01_nachbesetzung.sql` (Rückweg `supabase/rueckweg/20261221_r2_t3_01_rueckweg.sql`), Test `scripts/nachbesetzung-sql-test.mjs` (PGlite).
 - Edge Function `public-booking`: neue Aktionen `offer_info` (GET), `offer_accept` (POST), `offer_create` (POST, angemeldet); `send_reminders` ruft zusätzlich `nachbesetzung_aufraeumen`. Alte Aktionen unverändert.
 - Reihenfolge beim Einspielen: erst Migration, dann Edge Function.
+
+## Bekannte Lücke
+- **Geteiltes Auto (W34, `?auto=`)**: Das Angebot prüft die Zeit im Kalender des Fahrlehrers, Online-Buchungen und die Theorie-Woche der Arbeitszeiten, aber NICHT, ob ein Kollege dasselbe geteilte Auto fährt. Der Termin hat im Angebot kein festes Auto. Das Büro sieht Doppelbelegungen eines Autos wie bisher in „Autos“. Grund: dafür bräuchte das Angebot ein festes Auto (`fahrzeug_id`), das die Buchungsseite nicht kennt.
+- Die Seite „Angebote“ steht nicht in der Reiterzeile „Wer hat Platz / Urlaub / Schichtplan“ (die bleibt dreiteilig). Zugang: Kalender „⋯“ › Freie Termine anbieten, Papierkorb, und „‹ Zurück zum Kalender“ auf der Seite.

@@ -480,13 +480,16 @@ async function ladeProfil(id: string): Promise<any | null> {
 }
 
 // Zeiten, die an diesem Tag schon belegt sind: Kalender der Fahrschule (kalender_termine, sonst der Stand der App) plus Online-Buchungen.
-async function belegtAm(lehrer: any, datum: string): Promise<Zeitraum[]> {
+async function belegtAm(lehrer: any, datum: string, ausser: string | null = null): Promise<Zeitraum[]> {
   const supa = svc();
   let belegt: Zeitraum[];
   if (lehrer.fahrschule_id) {
-    const { data, error } = await supa.from("kalender_termine").select("von, bis, status, geloescht, admin_entfernt_am").eq("fahrlehrer_id", lehrer.id).eq("datum", datum).eq("geloescht", false);
+    const { data, error } = await supa.from("kalender_termine").select("id, von, bis, status, geloescht, admin_entfernt_am").eq("fahrlehrer_id", lehrer.id).eq("datum", datum).eq("geloescht", false);
     if (error) throw new Error("Kalender nicht lesbar");
-    belegt = belegtAusTerminen(data || []);
+    // der gerade abgesagte Termin (ausser) steht evtl. noch aktiv im Kalender: nicht mitzählen
+    belegt = belegtAusTerminen((data || []).filter((t: any) => !ausser || String(t.id) !== String(ausser)));
+    // Theorie-Woche der Arbeitszeiten (Fahrlehrer-Stand der App), wie beim normalen Buchen
+    try { const snap = await getSnapshot(lehrer.id); belegt = belegt.concat(occupiedIntervals(datum, { workCfg: snap.workCfg, lessons: [], termine: [] }).map((o) => ({ von: o.von, bis: o.bis }))); } catch (_e) { /* ohne Stand: wie bisher */ }
   } else {
     belegt = occupiedIntervals(datum, await getSnapshot(lehrer.id));
   }
@@ -495,10 +498,17 @@ async function belegtAm(lehrer: any, datum: string): Promise<Zeitraum[]> {
   return belegt.concat(belegtAusBuchungen(bu || []));
 }
 
+// Läuft für diese Zeit schon ein anderes offenes Angebot (auch überlappend)?
+async function angebotUeberlappt(lehrerId: string, datum: string, von: string, bis: string): Promise<boolean> {
+  const { data, error } = await svc().from("nachbesetzung_angebote").select("von, bis, status").eq("fahrlehrer_id", lehrerId).eq("datum", datum).in("status", ["offen", "reserviert"]);
+  if (error) return false; // fehlt die Tabelle, meldet anlegen den Fehler
+  return (data || []).some((a: any) => minutenVon(von) < minutenVon(String(a.bis)) && minutenVon(bis) > minutenVon(String(a.von)));
+}
 // Angebot anlegen und (wenn mail) die Mails senden. Wirft nie bei Mail-Fehlern; Ergebnis je Empfänger.
 async function legeAngebotAn(o: { lehrer: any; datum: string; von: string; bis: string; typ: string; subtyp: string; quelle: string | null; regeln: Regeln; vonWem: string | null; automatisch: boolean; mail: boolean; empfaenger: Treffer[] }): Promise<{ status: number; body: any }> {
   const beginn = berlinZeitpunkt(o.datum, o.von);
   const ablauf = new Date(ablaufMs(o.regeln, beginn)).toISOString();
+  if (await angebotUeberlappt(o.lehrer.id, o.datum, o.von, o.bis)) return { status: 409, body: { error: "Diese Zeit wird schon angeboten. Bitte zieh das alte Angebot zurück oder warte, bis es abläuft.", code: "schon_angeboten" } };
   const { data, error } = await svc().rpc("nachbesetzung_anlegen", {
     p_fahrschule: o.lehrer.fahrschule_id, p_fahrlehrer: o.lehrer.id, p_datum: o.datum, p_von: o.von, p_bis: o.bis, p_typ: o.typ, p_subtyp: o.subtyp,
     p_quelle: o.quelle, p_ablauf: ablauf, p_von_wem: o.vonWem, p_auto: o.automatisch,
@@ -536,16 +546,21 @@ async function autoNachbesetzung(booking: any): Promise<void> {
     if (!leseEinstellung(await ladeFahrschulEinstellung(lehrer.fahrschule_id, NB_SCHLUESSEL)).automatik) return;
     const regeln = await ladeRegeln(lehrer.id);
     const datum = String(booking.datum).slice(0, 10), von = String(booking.von).slice(0, 5), bis = String(booking.bis).slice(0, 5);
-    const belegt = await belegtAm(lehrer, datum);
+    const belegt = await belegtAm(lehrer, datum, booking.merged_lesson_id ? String(booking.merged_lesson_id) : null);
     if (angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt)) return;
     const supa = svc();
-    const { data: sch } = await supa.from("schueler").select("id, name, email, telefon, fahrlehrer_id, ausbildung, theorie_bestanden_am, inaktiv_seit")
-      .eq("fahrschule_id", lehrer.fahrschule_id).eq("fahrlehrer_id", lehrer.id).is("inaktiv_seit", null).not("email", "is", null).limit(300);
+    const { data: sch } = await supa.from("schueler").select("id, name, email, telefon, fahrlehrer_id, ausbildung, theorie_bestanden_am, inaktiv_seit, zahlung_gesperrt_seit")
+      .eq("fahrschule_id", lehrer.fahrschule_id).eq("fahrlehrer_id", lehrer.id).is("inaktiv_seit", null).not("email", "is", null).is("zahlung_gesperrt_seit", null).limit(300);
     const liste = (sch || []).filter((s: any) => s.email && String(s.email).trim().toLowerCase() !== String(booking.schueler_email || "").trim().toLowerCase());
     if (!liste.length) return;
     const heute = todayISO(), bisTag = new Date(Date.now() + BEDARF_TAGE * 86400000).toISOString().slice(0, 10);
-    const { data: tz } = await supa.from("kalender_termine").select("schueler_id, art, status, geloescht").in("schueler_id", liste.map((s: any) => s.id)).gte("datum", heute).lte("datum", bisTag).eq("geloescht", false);
-    const anz = zaehleFahrstunden(tz || []);
+    let tz: any[] = [];
+    for (let i = 0; i < liste.length; i += 50) { // in Blöcken; ein Lesefehler = lieber nichts senden als an Falsche
+      const { data: blk, error: tErr } = await supa.from("kalender_termine").select("schueler_id, art, status, geloescht").in("schueler_id", liste.slice(i, i + 50).map((s: any) => s.id)).gte("datum", heute).lte("datum", bisTag).eq("geloescht", false);
+      if (tErr) return;
+      tz = tz.concat(blk || []);
+    }
+    const anz = zaehleFahrstunden(tz);
     const treffer = waehleKandidaten(liste.map((s: any): Kandidat => ({ id: s.id, name: s.name || "", email: s.email, telefon: s.telefon, aktiv: true, fahrlehrer_id: s.fahrlehrer_id,
       wartet: wartetTheorie(s.ausbildung, s.theorie_bestanden_am) ? "theorie" : "", kuenftig: anz[s.id] || 0 })), lehrer.id, { max: MAX_EMPFAENGER, nurMitMail: true });
     if (!treffer.length) return;
@@ -584,7 +599,7 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
     if (!lehrer || !darfOnlineGebuchtWerden(lehrer)) { await freigeben("zurueckgezogen", "belegt"); return json({ status: "zurueckgezogen", ...ergebnisText("zurueckgezogen") }); }
     const regeln = await ladeRegeln(lehrer.id);
     const datum = String(r.datum).slice(0, 10), von = String(r.von).slice(0, 5), bis = String(r.bis).slice(0, 5);
-    const belegt = await belegtAm(lehrer, datum);
+    const belegt = await belegtAm(lehrer, datum, r.quelle ? String(r.quelle) : null);
     const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
     if (g) {
       if (g.code === "belegt") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben") }); }
@@ -600,6 +615,7 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
     if (iErr && spalteFehlt(iErr)) ({ data: ins, error: iErr } = await supa.from("public_bookings").insert(zeile).select("id, storno_token, created_at").single());
     if (iErr) {
       if ((iErr as any).code === "23505") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben") }); }
+      if ((iErr as any).code === "P0001") { await freigeben("offen", null); return json({ status: "gesperrt", titel: "Gerade nicht möglich", text: "Online buchen geht gerade nicht. Bitte melde dich bei deiner Fahrschule." }); } // Zahlungssperre (Datenbank-Auslöser)
       await freigeben("offen", null);
       return json({ error: "Konnte den Termin nicht speichern. Bitte versuche es gleich noch einmal." }, 500);
     }
@@ -637,12 +653,14 @@ async function angebotAnlegen(req: Request): Promise<Response> {
   if (!darf) return json({ error: "Keine Berechtigung" }, 403);
   if (!darfOnlineGebuchtWerden(lehrer)) return json({ error: "Bei diesem Fahrlehrer ist keine Online-Buchung möglich." }, 409);
   const regeln = await ladeRegeln(lehrer.id);
-  const belegt = await belegtAm(lehrer, datum);
+  const belegt = await belegtAm(lehrer, datum, typeof quelle_termin_id === "string" ? quelle_termin_id : null);
   const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
   if (g) return json({ error: g.text, code: g.code }, 409);
-  const { data: sch, error: sErr } = await supa.from("schueler").select("id, name, email, telefon, fahrschule_id, inaktiv_seit").in("id", [...new Set(schueler_ids as string[])]).eq("fahrschule_id", lehrer.fahrschule_id);
+  let sq = supa.from("schueler").select("id, name, email, telefon, fahrschule_id, fahrlehrer_id, inaktiv_seit, zahlung_gesperrt_seit").in("id", [...new Set(schueler_ids as string[])]).eq("fahrschule_id", lehrer.fahrschule_id);
+  if (caller.rolle === "fahrlehrer") sq = sq.eq("fahrlehrer_id", caller.id); // ein Fahrlehrer kann nur eigene Schüler anschreiben
+  const { data: sch, error: sErr } = await sq;
   if (sErr) return json({ error: "Schüler nicht geladen, bitte später nochmal." }, 503);
-  const empfaenger: Treffer[] = (sch || []).filter((s: any) => !s.inaktiv_seit).map((s: any) => ({ id: s.id, name: s.name || "Schüler", email: s.email && String(s.email).trim() ? String(s.email).trim() : null, telefon: s.telefon || null, grund: "", gleicherLehrer: true, rang: 0 }));
+  const empfaenger: Treffer[] = (sch || []).filter((s: any) => !s.inaktiv_seit && !s.zahlung_gesperrt_seit).map((s: any) => ({ id: s.id, name: s.name || "Schüler", email: s.email && String(s.email).trim() ? String(s.email).trim() : null, telefon: s.telefon || null, grund: "", gleicherLehrer: true, rang: 0 }));
   if (!empfaenger.length) return json({ error: "Diese Schüler sind nicht (mehr) aktiv." }, 409);
   const erg = await legeAngebotAn({ lehrer, datum, von, bis, typ, subtyp: subtyp === "sonder" ? "sonder" : "uebung", quelle: typeof quelle_termin_id === "string" ? quelle_termin_id.slice(0, 64) : null,
     regeln, vonWem: caller.id, automatisch: false, mail: body.mail !== false, empfaenger });

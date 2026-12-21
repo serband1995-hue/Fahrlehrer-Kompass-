@@ -275,8 +275,8 @@ function zeichneNav() {
 function planReiter(aktiv) {
   const da = (id) => { const x = BEREICHE.find((y) => y.id === id); return !!x && (!x.wenn || x.wenn()); };
   const tab = (id, t) => da(id) ? `<a class="tab" href="#${id}"${aktiv === id ? ' aria-current="page"' : ""}>${t}</a>` : "";
-  const t = tab("auslastung", "Wer hat Platz?") + tab("urlaub", "Urlaub") + tab("schichtplan", "Schichtplan") + tab("angebote", "Angebote");
-  return (da("urlaub") || da("schichtplan") || da("angebote")) ? `<div class="tabs zahl-reiter plan-reiter" role="tablist" aria-label="Planung">${t}</div>` : "";
+  const t = tab("auslastung", "Wer hat Platz?") + tab("urlaub", "Urlaub") + tab("schichtplan", "Schichtplan");
+  return (da("urlaub") || da("schichtplan")) ? `<div class="tabs zahl-reiter plan-reiter" role="tablist" aria-label="Planung">${t}</div>` : "";
 }
 // Kalender-Knöpfe im Seitenkopf: „Wer hat Platz?“ und „+ Termin“ (Fahrlehrer, Tag und nächste volle Stunde vorbelegt)
 function kopfAktionenZeichnen(b) {

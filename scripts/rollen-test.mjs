@@ -950,7 +950,7 @@ for (const R of ROLLEN) {
         if (location.hash !== "#angebote") return "Adresse: " + location.hash;
         const t = document.getElementById("titel").textContent; if (t !== "Angebote") return "Titel: " + t;
         if (document.querySelectorAll("#ansicht .kz-kachel").length !== 4) return "Kennzahlen: " + document.querySelectorAll("#ansicht .kz-kachel").length;
-        if (!document.querySelector('#ansicht a.tab[aria-current="page"]')) return "Reiter „Angebote“ nicht markiert";
+        if (document.querySelectorAll("#ansicht .plan-reiter a.tab").length > 3) return "„Angebote“ steht in der Plan-Reiterzeile";
         const kern = window.BUERO_NACHBESETZUNG && window.BUERO_NACHBESETZUNG.lesen(); if (!kern || kern.automatik !== false) return "Automatik nicht aus";
         location.hash = "#schueler"; await new Promise((x) => setTimeout(x, 400));
         return null;

@@ -163,7 +163,9 @@ function builder(tab) {
     single() { einzel = "s"; return b; }, maybeSingle() { einzel = "m"; return b; }, insert(z) { ins = z; return b; }, update(z) { upd = z; return b; }, delete() { return b; },
     then(okF, nein) {
       const fertig = (x) => Promise.resolve(x).then(okF, nein);
+      if (T.__fehler === tab && !ins && !upd) return fertig({ data: null, error: { code: "42P01", message: "kaputt" } });
       if (ins) {
+        if (tab === "public_bookings" && T.__sperre === ins.schueler_email) return fertig({ data: null, error: { code: "P0001", message: "Zahlung ausstehend" } });
         if (tab === "public_bookings" && T.public_bookings.some((r) => r.status === "bestaetigt" && r.fahrlehrer_id === ins.fahrlehrer_id && r.datum === ins.datum && r.von === ins.von)) return fertig({ data: null, error: { code: "23505", message: "duplicate key" } });
         const z = Object.assign({ id: uuid(), storno_token: uuid(), created_at: new Date().toISOString(), status: "bestaetigt", reminder_sent: false }, ins); T[tab].push(z); return fertig({ data: z, error: null });
       }
@@ -190,7 +192,7 @@ globalThis.fetch = async (url, opt) => {
 };
 let handler;
 globalThis.Deno = { env: { get: (k) => (k === "SUPABASE_SERVICE_ROLE_KEY" ? "service-test-schluessel" : "x") }, serve: (fn) => { handler = fn; } };
-console.warn = () => {}; console.error = () => {};
+console.warn = () => {}; console.error = (...a) => { if (process.env.NB_DEBUG) process.stderr.write(a.join(" ") + "\n"); };
 await import(pathToFileURL(join(dir, "fn.mjs")).href);
 const rufe = async (q, body, jwt) => { const h = jwt ? { Authorization: "Bearer " + jwt } : {}; const r = await handler(new Request("https://x/public-booking?" + q, body !== undefined ? { method: "POST", body: JSON.stringify(body), headers: h } : { headers: h })); return { status: r.status, data: await r.json() }; };
 const anlegen = (o = {}, jwt = "jwt-buero") => rufe("action=offer_create", { fahrlehrer_id: PA, datum: TAG, von: "09:30", bis: "11:00", typ: "schalt", schueler_ids: ["s1", "s2", "s3"], ...o }, jwt);
@@ -351,8 +353,47 @@ T.public_bookings.push(bTag("09:30", "11:00", { merged_lesson_id: "L-1" }));
 // Fehler in der Automatik ändern die Absage nicht
 neuStart([AUTO_AN(FS)]);
 T.public_bookings.push(bTag("09:30", "11:00"));
-RPC.nachbesetzung_anlegen = () => { throw new Error("Datenbank weg"); };
+const anlegenOrig = RPC.nachbesetzung_anlegen; RPC.nachbesetzung_anlegen = () => { throw new Error("Datenbank weg"); };
 { const r = await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {}); ok("Fehler in der Automatik (Migration fehlt o. Ä.): Absage klappt trotzdem", ["cancelled", "storniert"], [r.data.status, T.public_bookings[0].status]); }
+RPC.nachbesetzung_anlegen = anlegenOrig;
+
+// --- Reparaturen aus der Prüfung (PR #219) ---
+// Fund 2: Die gerade abgesagte Stunde steht noch aktiv im Kalender – sie darf die Zeit nicht blockieren
+neuStart([AUTO_AN(FS)]);
+T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", geloescht: false });
+T.public_bookings.push(bTag("09:30", "11:00", { merged_lesson_id: "L-9" }));
+{ await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {}); ok("Automatik: abgesagte Stunde noch aktiv im Kalender blockiert nicht (Fund 2)", 1, T.nachbesetzung_angebote.length); }
+neuStart(); T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", geloescht: false });
+ok("offer_create mit quelle_termin_id = noch aktive Stunde geht, ohne quelle ist belegt", [200, 409], await (async () => { const a = await anlegen({ quelle_termin_id: "L-9" }); T.nachbesetzung_angebote.length = 0; T.nachbesetzung_empfaenger.length = 0; const b = await anlegen(); return [a.status, b.status]; })());
+neuStart(); T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", geloescht: false });
+{ await anlegen({ quelle_termin_id: "L-9" }); const t = tokenVon("s1"); T.nachbesetzung_angebote[0].quelle_termin_id = "L-9"; const e = T.nachbesetzung_empfaenger.find((x) => x.token === t); void e;
+  const orig = RPC.nachbesetzung_annehmen; RPC.nachbesetzung_annehmen = (a) => ({ ...orig(a), quelle: "L-9" });
+  const r = await rufe("action=offer_accept&token=" + t, {}); RPC.nachbesetzung_annehmen = orig; ok("Bestätigen: quelle wird beim Belegt-Check ausgenommen (Fund 2)", "gebucht", r.data.status); }
+// Fund 3: Theorie-Woche der Arbeitszeiten
+neuStart(); T.snapshots.find((x) => x.user_id === PA).data.workCfg = { ...workCfg, theorieWoche: { von: "09:00", bis: "12:00" } };
+ok("Theorie-Woche (Mo–Fr 09–12) blockiert das Anbieten (Fund 3)", [409, "belegt"], await (async () => { const r = await anlegen(); return [r.status, r.data.code]; })());
+// Fund 4: Zahlungssperre
+neuStart(); T.schueler.find((x) => x.id === "s1").zahlung_gesperrt_seit = "2026-12-01";
+ok("Gesperrter Schüler (Zahlung ausstehend) wird nicht angeschrieben (Fund 4)", [200, 2], await (async () => { const r = await anlegen(); return [r.status, r.data.empfaenger.length]; })());
+neuStart([AUTO_AN(FS)]); T.schueler.forEach((x) => { if (x.id === "s1" || x.id === "s2") x.zahlung_gesperrt_seit = "2026-12-01"; });
+T.public_bookings.push(bTag("09:30", "11:00"));
+{ await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {}); ok("Automatik lässt gesperrte Schüler aus (Fund 4)", false, mails.some((m) => /^s[12]@/.test(m.to))); }
+neuStart(); await anlegen(); T.__sperre = "s1@example.org";
+{ const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("Bestätigen mit Datenbank-Sperre (P0001): eigener Text, Platz wird wieder frei (Fund 4)", ["gesperrt", "offen", 0], [r.data.status, T.nachbesetzung_angebote[0].status, T.public_bookings.length]); }
+// Fund 5: Fahrlehrer darf nur eigene Schüler anschreiben
+neuStart();
+ok("Fahrlehrer gibt fremden Schüler an (s_kollege): nichts angelegt (Fund 5)", [409, 0, 0], await (async () => { const r = await anlegen({ schueler_ids: ["s_kollege"] }, "jwt-patrick"); return [r.status, mails.length, T.nachbesetzung_angebote.length]; })());
+ok("… eigene und fremde gemischt: nur der eigene", [200, 1], await (async () => { const r = await anlegen({ schueler_ids: ["s1", "s_kollege"] }, "jwt-patrick"); return [r.status, r.data.empfaenger.length]; })());
+neuStart();
+ok("Büro darf Schüler eines anderen Fahrlehrers derselben Fahrschule", [200, 1], await (async () => { const r = await anlegen({ schueler_ids: ["s_kollege"] }); return [r.status, r.data.empfaenger.length]; })());
+// Fund 7: überlappende Angebote, Lesefehler
+neuStart(); await anlegen({ von: "10:00", bis: "11:30" });
+ok("Überlappendes zweites Angebot (09:30–11:00 gegen 10:00–11:30) wird abgelehnt (Fund 7)", [409, "schon_angeboten"], await (async () => { const r = await anlegen(); return [r.status, r.data.code]; })());
+neuStart([AUTO_AN(FS)]); T.public_bookings.push(bTag("09:30", "11:00")); T.__fehler = "kalender_termine";
+{ await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {}); ok("Automatik: Lesefehler bei den Terminen → nichts gesendet (Fund 7)", [0, 0], [mails.length, T.nachbesetzung_angebote.length]); }
+neuStart([AUTO_AN(FS)]); T.public_bookings.push(bTag("09:30", "11:00"));
+for (let i = 0; i < 70; i++) T.schueler.push(sch("z" + i));
+{ await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {}); ok("Automatik mit über 50 Schülern (Blöcke): höchstens 10 Mails (Fund 7)", 10, mails.length); }
 
 // --- Alte Aktionen unverändert erreichbar ---
 neuStart();

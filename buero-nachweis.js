@@ -544,7 +544,7 @@ function pkZeigen(ziel) {
     box.innerHTML = pkHTML();
     const k = box.querySelector("#pkKarte"); if (k) k.addEventListener("toggle", () => { PK.offen = k.open; });
     const s = box.querySelector("#pkStorno"); if (s) s.addEventListener("toggle", () => { PK.stornoOffen = s.open; });
-    box.querySelectorAll("[data-nb-pk]").forEach((b) => b.addEventListener("click", () => { const t = (PK.daten || []).find((x) => x.id === b.dataset.nbPk); if (t && typeof nbAnbieten === "function") nbAnbieten(t); })); // R2/T3: Freien Termin anbieten
+    box.querySelectorAll("[data-nb-pk]").forEach((b) => b.addEventListener("click", () => { const t = (PK.daten || []).find((x) => x.id === b.dataset.nbPk); if (t && typeof nbAnbietenSicher === "function") nbAnbietenSicher(t); })); // R2/T3: Freien Termin anbieten
     box.querySelectorAll("[data-pkzurueck]").forEach((b) => b.addEventListener("click", async () => {
       const t = (PK.daten || []).find((x) => x.id === b.dataset.pkzurueck); if (!t) return;
       b.disabled = true;

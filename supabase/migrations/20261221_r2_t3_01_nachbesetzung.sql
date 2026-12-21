@@ -164,7 +164,7 @@ begin
   select * into a from public.nachbesetzung_angebote where id = e.angebot_id for update; -- hier warten alle anderen Bestätiger
   select * into e from public.nachbesetzung_empfaenger where id = e.id;
   basis := jsonb_build_object('angebot_id', a.id, 'empfaenger_id', e.id, 'datum', a.datum, 'von', a.von, 'bis', a.bis, 'fahrzeug_typ', a.fahrzeug_typ,
-    'subtyp', a.subtyp, 'fahrlehrer_id', a.fahrlehrer_id, 'fahrschule_id', a.fahrschule_id, 'ablauf_am', a.ablauf_am,
+    'subtyp', a.subtyp, 'quelle', a.quelle_termin_id, 'fahrlehrer_id', a.fahrlehrer_id, 'fahrschule_id', a.fahrschule_id, 'ablauf_am', a.ablauf_am,
     'name', e.name, 'email', e.email, 'telefon', e.telefon);
   if a.status = 'reserviert' and a.reserviert_am < now() - interval '2 minutes' then
     -- die Reservierung wurde nie abgeschlossen (Edge Function abgebrochen): Platz wieder offen
@@ -239,6 +239,11 @@ declare a public.nachbesetzung_angebote; darf boolean;
 begin
   select * into a from public.nachbesetzung_angebote where id = p_angebot for update;
   if not found then return 'nichts'; end if;
+  if a.status = 'reserviert' and a.reserviert_am < now() - interval '2 minutes' then -- hängende Reservierung: wieder offen
+    update public.nachbesetzung_empfaenger set status = 'gesendet' where id = a.gewinner_id and status = 'reserviert';
+    update public.nachbesetzung_angebote set status = 'offen', gewinner_id = null, reserviert_am = null, aktualisiert_am = now() where id = a.id;
+    a.status := 'offen';
+  end if;
   darf := auth.uid() is null -- Service-Rolle / SQL-Editor
     or is_super_admin(auth.uid())
     or ((is_buero(auth.uid()) or is_fahrschule_admin(auth.uid())) and a.fahrschule_id = my_fahrschule_id())
@@ -273,6 +278,9 @@ create or replace function public.nachbesetzung_aufraeumen()
 as $function$
 declare n int; m int;
 begin
+  -- hängende Reservierungen (Edge Function abgebrochen) zurück auf offen, sonst blockieren sie Index, Zurückziehen und Aufräumen
+  update public.nachbesetzung_empfaenger set status = 'gesendet' where status = 'reserviert' and angebot_id in (select id from public.nachbesetzung_angebote where status = 'reserviert' and reserviert_am < now() - interval '2 minutes');
+  update public.nachbesetzung_angebote set status = 'offen', gewinner_id = null, reserviert_am = null, aktualisiert_am = now() where status = 'reserviert' and reserviert_am < now() - interval '2 minutes';
   update public.nachbesetzung_angebote set status = 'abgelaufen', grund = 'abgelaufen', aktualisiert_am = now() where status = 'offen' and ablauf_am <= now();
   get diagnostics n = row_count;
   delete from public.nachbesetzung_angebote where erstellt_am < now() - interval '90 days' and status <> 'reserviert';

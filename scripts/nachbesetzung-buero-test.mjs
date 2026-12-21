@@ -52,6 +52,7 @@ async function oeffne({ breite = 1366, hoehe = 860, dunkel = false, hash = "#ang
   // Der Server-Aufruf wird nachgebaut. Alles andere außerhalb der Test-Seite wird abgewiesen.
   await page.route(/functions\/v1\/public-booking/, async (r) => {
     const body = JSON.parse(r.request().postData() || "{}"); anfragen.push({ url: r.request().url(), body });
+    if (page.__verzoegerung) await new Promise((x) => setTimeout(x, page.__verzoegerung));
     if (page.__antwort) return r.fulfill(page.__antwort(body));
     return r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, angebot_id: "neu-1", ablauf_am: new Date(Date.now() + 5 * 86400000).toISOString(), empfaenger: body.schueler_ids.map((id) => ({ schueler_id: id, name: "Name " + id, link: "https://example.test/angebot.html?token=" + id, mail: body.mail ? "gesendet" : "nicht_gesendet" })) }) });
   });
@@ -105,7 +106,7 @@ await pruefe("N1", "Seite „Angebote“: 4 Kennzahlen, Reiter, freier Termin (n
   if (!(await q.locator('[data-nb-wieder="ag-4"]').count())) f.push("„Wieder öffnen“ fehlt bei zurückgezogen");
   if (await q.locator('[data-nb-wieder="ag-6"]').count()) f.push("„Wieder öffnen“ bei „Zeit war nicht mehr frei“");
   if (!(await q.locator('[data-nb-zurueck="ag-1"]').count()) || await q.locator('[data-nb-zurueck="ag-3"]').count()) f.push("Zurückziehen nur bei offen");
-  if (!(await q.locator(".plan-reiter a.tab[aria-current=page]").count())) f.push("Reiter nicht markiert");
+  if (!(await q.locator('.nb-zurueck a[href="#kalender"]').count())) f.push("Link zurück zum Kalender fehlt");
   await bild(q, "buero-angebote-pc-hell");
   return f;
 });
@@ -118,12 +119,12 @@ await pruefe("N2", "„Freien Termin anbieten“: Liste VOR dem Senden, nichts g
   if (n !== 12) f.push(`Liste: ${n} statt 12 eigene Schüler`);
   if (an !== 10) f.push(`vorgewählt ${an} statt 10`);
   if (await oben().locator("[data-nb-s]:not(:checked):not(:disabled)").count()) f.push("weitere Schüler nicht gesperrt bei 10");
-  const knopf = (await oben().locator("footer button[value=ok]").textContent()).trim(); if (knopf !== "An 10 Schüler senden") f.push("Knopf: " + knopf);
+  const knopf = (await oben().locator("footer button[value=ok]").textContent()).trim(); if (knopf !== "An 10 Schüler mailen") f.push("Knopf: " + knopf);
   if ((await oben().textContent()).includes("Fremd")) f.push("fremder Fahrlehrer ohne Haken in der Liste");
   if (!/keine E-Mail/.test(await oben().locator(".nb-liste").textContent())) f.push("„keine E-Mail“ fehlt");
   await bild(q, "buero-anbieten-pc-hell");
   await oben().locator("[data-nb-s]:checked").first().uncheck(); await warte(q, 150);
-  if ((await oben().locator("footer button[value=ok]").textContent()).trim() !== "An 9 Schüler senden") f.push("nach Abwählen: " + (await oben().locator("footer button[value=ok]").textContent()));
+  if ((await oben().locator("footer button[value=ok]").textContent()).trim() !== "An 9 Schüler mailen") f.push("nach Abwählen: " + (await oben().locator("footer button[value=ok]").textContent()));
   if (await oben().locator("[data-nb-s]:disabled").count()) f.push("nach Abwählen sollen wieder alle wählbar sein");
   if (B.anfragen.length) f.push("es wurde schon gesendet");
   const l = (await log()).filter((x) => /offer|nachbesetzung_anlegen/.test(x)); if (l.length) f.push("Datenbank angefasst: " + l);
@@ -179,6 +180,19 @@ await pruefe("N4b", "Fehler vom Server (Termin nicht mehr frei) bleibt im Fenste
   return f;
 });
 
+await pruefe("N4c", "Senden dauert: Knopf gesperrt mit „Wird gesendet …“, Abbrechen/✕ gesperrt, danach Seite neu geladen (Angebot sichtbar)", async () => {
+  const f = [];
+  q.__verzoegerung = 1200;
+  await q.click("[data-nb-anbieten]"); await warte(q, 400);
+  await oben().locator("footer button[value=ok]").click(); await warte(q, 300);
+  const k = await q.evaluate(() => { const d = [...document.querySelectorAll("dialog[open]")].pop(); return [d.querySelector("footer button[value=ok]").disabled, d.querySelector("footer button[value=ok]").textContent, [...d.querySelectorAll("[data-schliessen]")].every((b) => b.disabled)]; });
+  if (!k[0] || k[1] !== "Wird gesendet …" || !k[2]) f.push("während des Sendens: " + k);
+  await warte(q, 1800); q.__verzoegerung = 0;
+  if ((await oben().locator("h2").textContent()) !== "Angebot ist raus") f.push("kein Ergebnis");
+  await oben().locator("footer button[value=ok]").click(); await warte(q, 600);
+  if (await q.evaluate(() => NB.angebote === null && !document.querySelector("tr[data-nb-angebot]"))) f.push("Seite lädt nicht neu");
+  return f;
+});
 await pruefe("N5", "Zurückziehen mit Rückgängig (wieder öffnen); Stand „abgelaufen“ und hängende Reservierung stimmen", async () => {
   const f = [];
   await q.click('[data-nb-zurueck="ag-1"]'); await warte(q, 700);
@@ -240,8 +254,31 @@ await pruefe("N8", "Papierkorb-Knopf nur bei freiem künftigem Termin; Seite zei
   const r = await q.evaluate(() => ({ ja: nbPapierkorbKnopf((PK.daten || []).find((t) => t.id === "tx-1")), nein: nbPapierkorbKnopf((PK.daten || []).find((t) => t.id === "tx-2")) || "" }));
   if (!/data-nb-pk="tx-1"/.test(r.ja)) f.push("Knopf fehlt beim freien Termin");
   if (r.nein) f.push("Knopf bei vergangenem Termin");
+  const v = await q.evaluate((morgen) => { // Fund 6: vergeben blockiert nur, solange die Buchung gilt
+    const alt = NB.angebote, altB = NB.buch;
+    const ang = { id: "ag-x", fahrlehrer_id: "fl-1", datum: morgen, von: "09:15", bis: "10:45", status: "vergeben", buchung_id: "b1", ablauf_am: new Date(Date.now() + 1e8).toISOString() };
+    NB.angebote = [ang]; NB.buch = { b1: "bestaetigt" }; const a1 = nbFreieTermine().some((t) => t.id === "tx-1");
+    NB.buch = { b1: "storniert" }; const a2 = nbFreieTermine().some((t) => t.id === "tx-1");
+    NB.angebote = alt; NB.buch = altB; return [a1, a2];
+  }, MORGEN);
+  if (v.join() !== "false,true") f.push("vergeben/storniert: " + v);
   const lehrerRolle = await q.evaluate(() => { const alt = S.profil.rolle; S.profil.rolle = "fahrlehrer"; const h = renderAngebote(); S.profil.rolle = alt; return /darfst du nicht/.test(h); });
   if (!lehrerRolle) f.push("Fahrlehrer-Rolle sieht die Seite");
+  return f;
+});
+
+await pruefe("N8b", "Papierkorb-Knopf: wartet auf die Angebote, meldet schon Angebotenes statt ein zweites Fenster zu öffnen", async () => {
+  const f = [];
+  const r = await q.evaluate(async (morgen) => {
+    NB.angebote = null; // wie im Papierkorb ohne besuchte Angebote-Seite
+    NB.angebote = []; NB.zeit = Date.now(); NB.fs = S.fsId;
+    NB.angebote = [{ id: "ag-p", fahrlehrer_id: "fl-1", datum: morgen, von: "09:15", bis: "10:45", status: "offen", ablauf_am: new Date(Date.now() + 1e8).toISOString() }];
+    const t = PK.daten.find((x) => x.id === "tx-1");
+    await nbAnbietenSicher(t); await new Promise((x) => setTimeout(x, 300));
+    return [document.querySelectorAll("dialog[open]").length, document.getElementById("toast").textContent];
+  }, MORGEN);
+  if (r[0] !== 0 || !/schon angeboten/.test(r[1])) f.push("Fenster/Hinweis: " + r);
+  await q.evaluate(() => { NB.angebote = null; NB.zeit = 0; });
   return f;
 });
 
@@ -255,6 +292,10 @@ for (const [name, opt] of [["handy-hell", { breite: 412, hoehe: 860 }], ["handy-
     const f = [];
     const breit = () => H.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if ((await breit()) > 1) f.push("Seite zu breit: " + (await breit()));
+    if (opt.breite === 412) { // Handy: Tabellen als Zeilen untereinander, Knöpfe ganz im Bild und mindestens 44 px
+      const m = await H.page.evaluate(() => ({ kopf: getComputedStyle(document.querySelector(".nb-tab thead")).display, aus: [...document.querySelectorAll(".nb-tab .knopf, [data-nb-neu]")].filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > window.innerWidth + 1 || r.height < 43.5; }).length, sw: [...document.querySelectorAll(".nb-tab")].some((t) => t.scrollWidth > t.clientWidth + 1) }));
+      if (m.kopf !== "none") f.push("Tabellenkopf sichtbar"); if (m.aus) f.push(m.aus + " Knöpfe außerhalb oder unter 44 px"); if (m.sw) f.push("Tabelle wischt");
+    }
     await bild(H.page, "buero-angebote-" + name);
     await H.page.click("[data-nb-anbieten]"); await warte(H.page, 500);
     const d = await H.page.evaluate(() => { const e = [...document.querySelectorAll("dialog[open]")].pop(); const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), window.innerWidth, e.scrollWidth - e.clientWidth]; });
@@ -268,6 +309,14 @@ for (const [name, opt] of [["handy-hell", { breite: 412, hoehe: 860 }], ["handy-
   await H.ctx.close();
 }
 
+await pruefe("N10", "angebot.html ohne Netz: Meldung mit Knopf „Nochmal versuchen“", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 800 } }); const p = await ctx.newPage();
+  await p.route(/functions\/v1/, (r) => r.abort("internetdisconnected"));
+  await p.goto(basis + "angebot.html?token=00000000-0000-4000-8000-000000000001"); await warte(p, 700);
+  const t = await p.textContent("#card"); const k = await p.locator("#knopf").textContent().catch(() => "");
+  await ctx.close();
+  return /Netzwerkfehler/.test(t) && k === "Nochmal versuchen" ? null : "Karte: " + t.slice(0, 80) + " / " + k;
+});
 await browser.close(); server.close();
 console.log(`\nNachbesetzung-Büro-Test: ${fehler ? fehler + " FEHLER, " : ""}${ok} ok`);
 process.exit(fehler ? 1 : 0);

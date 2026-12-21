@@ -201,6 +201,22 @@ for (const f of ["nachbesetzung_annehmen($1)", "nachbesetzung_ansehen($1)"]) {
 ok("anon kann nicht zurückziehen", !!(await als("anon", null, "select public.nachbesetzung_zurueckziehen($1)", [A1.angebot_id])).fehler);
 ok("Angemeldete können kein Angebot anlegen", !!(await als("authenticated", U.buero, "select public.nachbesetzung_anlegen($1,$2,$3,'01:00','02:30','schalt','uebung',null,now(),null,false,'[{\"schueler_id\":\"a\",\"name\":\"B\"}]'::jsonb)", [FS, U.fl1, DATUM])).fehler);
 
+// ---------- Hängende Reservierung blockiert nichts (Fund 1) ----------
+const H1 = await neu({ von: "03:00", bis: "04:30" });
+const wh = await annehmen(H1.empfaenger[0].token);
+ok("annehmen nennt den abgesagten Termin (quelle)", wh.quelle === "t-1");
+await dienst("update public.nachbesetzung_angebote set reserviert_am = now() - interval '3 minutes' where id = $1", [H1.angebot_id]);
+ok("Zurückziehen einer hängenden Reservierung geht (wird erst offen)", (await als("authenticated", U.buero, "select public.nachbesetzung_zurueckziehen($1) as r", [H1.angebot_id])).rows[0].r === "ok" && (await angebot(H1.angebot_id)).status === "zurueckgezogen");
+const H2 = await neu({ von: "02:00", bis: "03:00", ablauf: frist(-1) });
+await dienst("update public.nachbesetzung_angebote set status = 'reserviert', gewinner_id = $2, reserviert_am = now() - interval '5 minutes', ablauf_am = now() + interval '1 hour' where id = $1", [H2.angebot_id, H2.empfaenger[0].id]);
+await dienst("update public.nachbesetzung_empfaenger set status = 'reserviert' where id = $1", [H2.empfaenger[0].id]);
+await dienst("select public.nachbesetzung_aufraeumen()");
+const h2 = await angebot(H2.angebot_id);
+ok("Aufräumen heilt hängende Reservierung (nicht mehr reserviert), Index und Aufräumen bleiben frei", h2 && h2.status === "offen" && h2.gewinner_id === null);
+await dienst("update public.nachbesetzung_angebote set ablauf_am = now() - interval '1 minute' where id = $1", [H2.angebot_id]);
+await dienst("select public.nachbesetzung_aufraeumen()");
+ok("… danach schließt das Aufräumen es als abgelaufen", (await angebot(H2.angebot_id)).status === "abgelaufen");
+
 // ---------- Aufräumen ----------
 const A11 = await neu({ von: "05:00", bis: "06:30" });
 await dienst("update public.nachbesetzung_angebote set ablauf_am = now() - interval '1 hour' where id = $1", [A11.angebot_id]);
