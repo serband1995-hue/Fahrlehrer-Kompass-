@@ -1432,7 +1432,7 @@ body .fp-k.haupt{background:var(--ink);border-color:var(--ink);color:var(--ink-a
   .kacheln{display:grid;grid-template-columns:minmax(0,1fr) !important;}
   .kacheln{gap:10px;}
   .kacheln > .kachel{display:grid;grid-template-columns:5.4em minmax(0,1fr);align-items:center;column-gap:12px;min-height:56px;padding:10px 16px;}
-  .kacheln > .kachel .wert{font-size:22px;text-align:left;overflow-wrap:anywhere;}
+  .kacheln > .kachel .wert{font-size:22px;text-align:left;overflow-wrap:anywhere;margin-top:0;}
   .kacheln > .kachel .name{order:0;margin:0;text-align:left;font-size:15px;} /* feste Zahlenspalte, Beschriftung linksbündig dahinter */
   .kacheln > .kachel > :not(.wert):not(.name){grid-column:1 / -1;}
 }
