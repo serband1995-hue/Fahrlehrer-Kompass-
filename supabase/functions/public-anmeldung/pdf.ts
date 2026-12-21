@@ -161,7 +161,7 @@ export function baueDokument(d: Dok): Uint8Array {
   };
   const bildNr = (i: number) => 5 + i;
   const ersteSeiteNr = 5 + bilder.length;
-  add("%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n");
+  add("%PDF-1.4\n%" + String.fromCharCode(0xE2, 0xE3, 0xCF, 0xD3) + "\n");
   obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
   obj(2, `<< /Type /Pages /Count ${seiten.length} /Kids [${seiten.map((_, i) => `${ersteSeiteNr + 2 * i + 1} 0 R`).join(" ")}] >>`);
   obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");

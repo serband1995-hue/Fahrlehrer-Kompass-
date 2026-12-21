@@ -26,7 +26,7 @@ export type Pruefung = { ok: true; daten: Daten } | { ok: false; status: number;
 export function sauber(v: unknown, mehrzeilig = false): string {
   if (typeof v !== "string") return "";
   let t = v.normalize("NFC").replace(/\r\n?/g, "\n");
-  t = t.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, "");
+  t = Array.from(t).filter((ch) => !istVerbotenesZeichen(ch.codePointAt(0) ?? 0)).join("");
   if (mehrzeilig) t = t.split("\n").map((z) => z.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n");
   else t = t.replace(/[\n\t]/g, " ").replace(/ {2,}/g, " ");
   return t.trim();
@@ -155,4 +155,10 @@ export function vertragFertig(v: VertragZeile): boolean {
 }
 export function elternLinkAbgelaufen(v: { eltern_bis: string | null }, jetztMs: number): boolean {
   return !v.eltern_bis || Date.parse(v.eltern_bis) <= jetztMs;
+}
+
+// Steuer- und unsichtbare Zeichen (ohne Tab, Zeilenumbruch, Wagenrücklauf). Als Zahlen geschrieben, weil Edge-Dateien keine Backslash-u-Schreibweise enthalten dürfen (vorlagen-test).
+function istVerbotenesZeichen(c: number): boolean {
+  return (c <= 0x08) || c === 0x0B || c === 0x0C || (c >= 0x0E && c <= 0x1F) || (c >= 0x7F && c <= 0x9F) ||
+    (c >= 0x200B && c <= 0x200F) || (c >= 0x202A && c <= 0x202E) || (c >= 0x2060 && c <= 0x2064) || c === 0xFEFF;
 }
