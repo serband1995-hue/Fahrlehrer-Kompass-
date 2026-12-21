@@ -242,7 +242,7 @@ function zahlungenFestlegen() {
 function zahlungsReiter(aktiv) {
   const pakete = typeof bkDa === "function" && bkDa();
   const tab = (h, id, t) => `<a class="tab" href="${h}"${aktiv === id ? ' aria-current="page"' : ""}>${t}</a>`;
-  return `<div class="tabs zahl-reiter" role="tablist" aria-label="Zahlungen">${tab("#preise", "preise", "Preise")}${pakete ? tab("#preise?reiter=pakete", "pakete", "Pakete") : ""}${typeof belegDarf === "function" && belegDarf() ? tab("#belege", "belege", "Belege") : ""}${typeof kontoDa === "function" && kontoDa() ? tab("#konto", "konto", "Konten") : ""}${tab("#verkaeufe", "verkaeufe", "Verkäufe &amp; Provision" + (offeneVerkaeufe() ? ` <span class="zahl">${offeneVerkaeufe()}</span>` : ""))}</div>`;
+  return `<div class="tabs zahl-reiter" role="tablist" aria-label="Zahlungen">${tab("#preise", "preise", "Preise")}${pakete ? tab("#preise?reiter=pakete", "pakete", "Pakete") : ""}${typeof belegDarf === "function" && belegDarf() ? tab("#belege", "belege", "Belege") : ""}${tab("#verkaeufe", "verkaeufe", "Verkäufe &amp; Provision" + (offeneVerkaeufe() ? ` <span class="zahl">${offeneVerkaeufe()}</span>` : ""))}</div>`;
 }
 function preisReiter() { return typeof bkReiter === "function" ? bkReiter() : "preise"; }
 function aktuellerBereich() {
@@ -2467,6 +2467,7 @@ function bindeAkte(ziel) {
   }));
   // Fenster aus der Akte: die Mail-Blöcke der Seite zuerst entfernen (es gibt sie nur einmal im Dokument; im Fenster stehen sie auch)
   const vorFenster = () => ziel.querySelectorAll("#zmBlock, #emBlock").forEach((e) => e.remove());
+  { const nav = ziel.querySelector(".akte-tabs"), akt = nav && nav.querySelector('[aria-current="page"]'); if (akt) nav.scrollLeft = Math.max(0, akt.offsetLeft - (nav.clientWidth - akt.offsetWidth) / 2); } // Handy: aktiven Reiter in die Mitte der Leiste
   const b = ziel.querySelector("#akteBearb"); if (b) b.addEventListener("click", () => { vorFenster(); schuelerDialog(id); });
   ziel.querySelectorAll("[data-akte-serie]").forEach((k) => k.addEventListener("click", () => luSerienDialog(id)));
   if (ziel.querySelector("#akteAk")) bindeAkademieZugang(ziel.querySelector("#akteAk"), x);
