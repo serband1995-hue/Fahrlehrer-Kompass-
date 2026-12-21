@@ -1411,14 +1411,15 @@ body.kiosk .zur-app{display:none !important;}
 .fc-buero.fc-leer b{color:#b0392b;}
 
 /* ===== Ohne KI-Look, Teil 2 (17.12.2026): weniger Kästen =====
-   Kennzahlen stehen nicht mehr als einzelne Kacheln, sondern als Zellen in EINEM Block mit dünnen Trennlinien.
-   PC: nebeneinander (Linien zwischen den Zellen), Handy: Zeilen „Zahl links, Beschriftung rechts“. Druck bleibt wie bisher (eigene Regeln in @media print). */
+   Seit R2 T1 (21.12.2026): Kennzahlen wieder als einzelne Kacheln im Design B (siehe unten).
+   PC: nebeneinander, Handy: Zeilen „Zahl links, Beschriftung rechts“. Druck bleibt wie bisher (eigene Regeln in @media print). */
 @media screen{
   /* R2 T1 (Design B): Kennzahlen als einzelne Kacheln wie auf Heute (.kz-kachel): 16 px Rundung, 1 px Linie, Name oben, große Zahl in Archivo 800 */
   .kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(188px,1fr));gap:16px;margin-bottom:20px;background:none;border:0;border-radius:0;overflow:visible;}
   .kacheln > .kachel{display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid var(--line);border-radius:var(--kachel-r);box-shadow:none;background:var(--surface);padding:18px 18px 16px;margin:0;}
   .kacheln > .kachel .name{order:-1;margin:0;font-size:15px;line-height:1.3;}
   .kachel .wert{font-size:34px;}
+  .kacheln > .kachel .wert{overflow-wrap:anywhere;font-size:clamp(26px,2.5vw,34px);margin-top:auto;} /* lange Namen/Beträge bleiben in der Kachel; Zahlen einer Reihe unten bündig */
   a.kachel{transition:border-color .12s;}
   a.kachel:hover,a.kachel:focus-visible{background:var(--surface);border-color:var(--feld);}
   a.kachel:focus-visible{outline:3px solid var(--akzent-line);outline-offset:2px;}
