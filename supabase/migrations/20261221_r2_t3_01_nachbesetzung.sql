@@ -9,7 +9,7 @@
 -- Das Buchen selbst (Eintrag in public_bookings, Mail) macht die Edge Function public-booking NACH der Reservierung; geht es schief,
 -- gibt nachbesetzung_freigeben() den Platz wieder frei. Eine Reservierung, die nicht abgeschlossen wird, gilt nach 2 Minuten nicht mehr.
 -- Rechte: anon/authenticated haben KEINEN Zugriff auf die Funktionen annehmen/anlegen/… (nur die Service-Rolle = Edge Function).
--- Lesen: Büro und Leitung der Fahrschule, der Fahrlehrer des Termins, Super-Admin; Schreiben nur über nachbesetzung_zurueckziehen().
+-- Lesen: Angebote: Büro und Leitung der Fahrschule, der Fahrlehrer des Termins, Super-Admin; Empfänger (Namen, E-Mail) nur Büro, Leitung, Super-Admin; Schreiben nur über nachbesetzung_zurueckziehen().
 -- Automatik und alle Mails sind NICHT Teil dieser Migration (Einstellung „fahrstunden.nachbesetzung“ in fahrschule_einstellungen, Standard aus).
 -- Reihenfolge: ERST diese Migration, DANN die Edge Function public-booking neu deployen. Die alte Edge Function läuft ohne diese Migration weiter.
 -- Einmal ausführbar und wiederholbar. Rückweg: supabase/rueckweg/20261221_r2_t3_01_rueckweg.sql
@@ -78,8 +78,7 @@ create policy "Nachbesetzung Angebote lesen" on public.nachbesetzung_angebote as
 drop policy if exists "Nachbesetzung Empfaenger lesen" on public.nachbesetzung_empfaenger;
 create policy "Nachbesetzung Empfaenger lesen" on public.nachbesetzung_empfaenger as permissive for select to authenticated
   using (is_super_admin(auth.uid())
-    or ((is_buero(auth.uid()) or is_fahrschule_admin(auth.uid())) and fahrschule_id = my_fahrschule_id())
-    or fahrlehrer_id = auth.uid());
+    or ((is_buero(auth.uid()) or is_fahrschule_admin(auth.uid())) and fahrschule_id = my_fahrschule_id()));
 
 -- ---------- Funktionen ----------
 -- Angebot mit Empfängern anlegen (nur Edge Function). Höchstens 10 Empfänger. ok=false mit grund, wenn dieser Termin schon angeboten wird.
@@ -164,7 +163,7 @@ begin
   select * into a from public.nachbesetzung_angebote where id = e.angebot_id for update; -- hier warten alle anderen Bestätiger
   select * into e from public.nachbesetzung_empfaenger where id = e.id;
   basis := jsonb_build_object('angebot_id', a.id, 'empfaenger_id', e.id, 'datum', a.datum, 'von', a.von, 'bis', a.bis, 'fahrzeug_typ', a.fahrzeug_typ,
-    'subtyp', a.subtyp, 'quelle', a.quelle_termin_id, 'fahrlehrer_id', a.fahrlehrer_id, 'fahrschule_id', a.fahrschule_id, 'ablauf_am', a.ablauf_am,
+    'subtyp', a.subtyp, 'quelle', a.quelle_termin_id, 'automatisch', a.automatisch, 'fahrlehrer_id', a.fahrlehrer_id, 'fahrschule_id', a.fahrschule_id, 'ablauf_am', a.ablauf_am,
     'name', e.name, 'email', e.email, 'telefon', e.telefon);
   if a.status = 'reserviert' and a.reserviert_am < now() - interval '2 minutes' then
     -- die Reservierung wurde nie abgeschlossen (Edge Function abgebrochen): Platz wieder offen
@@ -239,16 +238,16 @@ declare a public.nachbesetzung_angebote; darf boolean;
 begin
   select * into a from public.nachbesetzung_angebote where id = p_angebot for update;
   if not found then return 'nichts'; end if;
-  if a.status = 'reserviert' and a.reserviert_am < now() - interval '2 minutes' then -- hängende Reservierung: wieder offen
-    update public.nachbesetzung_empfaenger set status = 'gesendet' where id = a.gewinner_id and status = 'reserviert';
-    update public.nachbesetzung_angebote set status = 'offen', gewinner_id = null, reserviert_am = null, aktualisiert_am = now() where id = a.id;
-    a.status := 'offen';
-  end if;
   darf := auth.uid() is null -- Service-Rolle / SQL-Editor
     or is_super_admin(auth.uid())
     or ((is_buero(auth.uid()) or is_fahrschule_admin(auth.uid())) and a.fahrschule_id = my_fahrschule_id())
     or a.fahrlehrer_id = auth.uid();
   if not darf then return 'keine_rechte'; end if;
+  if a.status = 'reserviert' and a.reserviert_am < now() - interval '2 minutes' then -- hängende Reservierung: wieder offen
+    update public.nachbesetzung_empfaenger set status = 'gesendet' where id = a.gewinner_id and status = 'reserviert';
+    update public.nachbesetzung_angebote set status = 'offen', gewinner_id = null, reserviert_am = null, aktualisiert_am = now() where id = a.id;
+    a.status := 'offen';
+  end if;
   if not p_wieder then
     if a.status = 'offen' then
       update public.nachbesetzung_angebote set status = 'zurueckgezogen', grund = 'buero', aktualisiert_am = now() where id = a.id;

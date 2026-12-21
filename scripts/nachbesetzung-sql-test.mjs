@@ -182,6 +182,7 @@ ok("Büro der Fahrschule liest die Angebote", (await liste(U.buero)).rows[0].n >
 ok("Leitung liest die Angebote", (await liste(U.leitung)).rows[0].n > 5);
 ok("Super-Admin liest die Angebote", (await liste(U.super)).rows[0].n > 5);
 ok("Fahrlehrer liest seine Angebote", (await liste(U.fl1)).rows[0].n > 5);
+ok("Fahrlehrer des Termins liest KEINE Empfänger (Name, E-Mail)", (await als("authenticated", U.fl1, "select count(*)::int as n from public.nachbesetzung_empfaenger")).rows[0].n === 0);
 ok("Anderer Fahrlehrer der Fahrschule sieht keine fremden Angebote", (await liste(U.fl2)).rows[0].n === 0);
 ok("Büro einer anderen Fahrschule sieht nichts", (await liste(U.fremd)).rows[0].n === 0);
 const mitToken = await als("authenticated", U.buero, "select token from public.nachbesetzung_empfaenger limit 1");
@@ -207,6 +208,8 @@ const wh = await annehmen(H1.empfaenger[0].token);
 ok("annehmen nennt den abgesagten Termin (quelle)", wh.quelle === "t-1");
 await dienst("update public.nachbesetzung_angebote set reserviert_am = now() - interval '3 minutes' where id = $1", [H1.angebot_id]);
 ok("Zurückziehen einer hängenden Reservierung geht (wird erst offen)", (await als("authenticated", U.buero, "select public.nachbesetzung_zurueckziehen($1) as r", [H1.angebot_id])).rows[0].r === "ok" && (await angebot(H1.angebot_id)).status === "zurueckgezogen");
+ok("Zurückziehen ohne Recht ändert auch eine hängende Reservierung nicht", await (async () => { const X = await neu({ von: "01:00", bis: "01:45" }); await annehmen(X.empfaenger[0].token); await dienst("update public.nachbesetzung_angebote set reserviert_am = now() - interval '3 minutes' where id = $1", [X.angebot_id]);
+  const r = (await als("authenticated", U.fremd, "select public.nachbesetzung_zurueckziehen($1) as r", [X.angebot_id])).rows[0].r; return r === "keine_rechte" && (await angebot(X.angebot_id)).status === "reserviert"; })());
 const H2 = await neu({ von: "02:00", bis: "03:00", ablauf: frist(-1) });
 await dienst("update public.nachbesetzung_angebote set status = 'reserviert', gewinner_id = $2, reserviert_am = now() - interval '5 minutes', ablauf_am = now() + interval '1 hour' where id = $1", [H2.angebot_id, H2.empfaenger[0].id]);
 await dienst("update public.nachbesetzung_empfaenger set status = 'reserviert' where id = $1", [H2.empfaenger[0].id]);

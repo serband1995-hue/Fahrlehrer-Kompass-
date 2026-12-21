@@ -599,10 +599,17 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
     if (!lehrer || !darfOnlineGebuchtWerden(lehrer)) { await freigeben("zurueckgezogen", "belegt"); return json({ status: "zurueckgezogen", ...ergebnisText("zurueckgezogen") }); }
     const regeln = await ladeRegeln(lehrer.id);
     const datum = String(r.datum).slice(0, 10), von = String(r.von).slice(0, 5), bis = String(r.bis).slice(0, 5);
-    const belegt = await belegtAm(lehrer, datum, r.quelle ? String(r.quelle) : null);
+    // Ausnahme „abgesagte Stunde“ nur für automatische Angebote, und nur solange die auslösende Buchung wirklich storniert ist.
+    // Beim Angebot per Knopf gilt sie nie: wurde der Termin aus dem Papierkorb wiederhergestellt, ist die Zeit belegt.
+    let ausser: string | null = null;
+    if (r.automatisch === true && r.quelle) {
+      const { data: st } = await supa.from("public_bookings").select("id").eq("merged_lesson_id", String(r.quelle)).eq("status", "storniert").limit(1);
+      if (st && st.length) ausser = String(r.quelle);
+    }
+    const belegt = await belegtAm(lehrer, datum, ausser);
     const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
     if (g) {
-      if (g.code === "belegt") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben") }); }
+      if (g.code === "belegt") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben"), text: "Dieser Termin ist leider nicht mehr frei: Die Zeit ist inzwischen anderweitig belegt." }); }
       await freigeben("abgelaufen", "abgelaufen");
       return json({ status: "abgelaufen", ...ergebnisText("abgelaufen"), hinweis: g.text });
     }
@@ -653,11 +660,11 @@ async function angebotAnlegen(req: Request): Promise<Response> {
   if (!darf) return json({ error: "Keine Berechtigung" }, 403);
   if (!darfOnlineGebuchtWerden(lehrer)) return json({ error: "Bei diesem Fahrlehrer ist keine Online-Buchung möglich." }, 409);
   const regeln = await ladeRegeln(lehrer.id);
-  const belegt = await belegtAm(lehrer, datum, typeof quelle_termin_id === "string" ? quelle_termin_id : null);
+  const belegt = await belegtAm(lehrer, datum, null); // die Zeit muss im Kalender wirklich frei sein (ein wiederhergestellter Termin blockiert)
   const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
   if (g) return json({ error: g.text, code: g.code }, 409);
   let sq = supa.from("schueler").select("id, name, email, telefon, fahrschule_id, fahrlehrer_id, inaktiv_seit, zahlung_gesperrt_seit").in("id", [...new Set(schueler_ids as string[])]).eq("fahrschule_id", lehrer.fahrschule_id);
-  if (caller.rolle === "fahrlehrer") sq = sq.eq("fahrlehrer_id", caller.id); // ein Fahrlehrer kann nur eigene Schüler anschreiben
+  if (!["buero", "fahrschule_admin", "super_admin"].includes(caller.rolle)) sq = sq.eq("fahrlehrer_id", caller.id); // nur Büro, Leitung, Super-Admin dürfen fremde Schüler anschreiben
   const { data: sch, error: sErr } = await sq;
   if (sErr) return json({ error: "Schüler nicht geladen, bitte später nochmal." }, 503);
   const empfaenger: Treffer[] = (sch || []).filter((s: any) => !s.inaktiv_seit && !s.zahlung_gesperrt_seit).map((s: any) => ({ id: s.id, name: s.name || "Schüler", email: s.email && String(s.email).trim() ? String(s.email).trim() : null, telefon: s.telefon || null, grund: "", gleicherLehrer: true, rang: 0 }));
@@ -855,7 +862,6 @@ Deno.serve(async (req: Request) => {
           if (mailOk) await supa.from("public_bookings").update({ absage_mail_offen: false }).eq("id", booking.id); // Fehler hier: nur eine Mail zu viel beim Nachholen, kein Verlust
           else console.warn("Absage-Mail nicht gesendet, wird nachgeholt:", booking.id);
         }
-        await nachAbsage(booking); // R2/T3: nur wenn die Fahrschule die Automatik eingeschaltet hat (Standard aus)
       } else {
         await supa.from("public_bookings").update({ datum, von, bis }).eq("id", booking.id);
         if (booking.schueler_email) {

@@ -142,7 +142,7 @@ const RPC = {
   nachbesetzung_annehmen(a) {
     const E = T.nachbesetzung_empfaenger.find((x) => x.token === a.p_token); if (!E) return { ergebnis: "unbekannt" };
     const A = T.nachbesetzung_angebote.find((x) => x.id === E.angebot_id);
-    const basis = { angebot_id: A.id, empfaenger_id: E.id, datum: A.datum, von: A.von, bis: A.bis, fahrzeug_typ: A.fahrzeug_typ, subtyp: A.subtyp, fahrlehrer_id: A.fahrlehrer_id, fahrschule_id: A.fahrschule_id, ablauf_am: A.ablauf_am, name: E.name, email: E.email, telefon: E.telefon };
+    const basis = { angebot_id: A.id, empfaenger_id: E.id, datum: A.datum, von: A.von, bis: A.bis, fahrzeug_typ: A.fahrzeug_typ, subtyp: A.subtyp, fahrlehrer_id: A.fahrlehrer_id, fahrschule_id: A.fahrschule_id, ablauf_am: A.ablauf_am, quelle: A.quelle_termin_id, automatisch: A.automatisch, name: E.name, email: E.email, telefon: E.telefon };
     if (["vergeben", "reserviert"].includes(A.status)) return { ...basis, ergebnis: A.gewinner_id === E.id ? "deins" : "vergeben" };
     if (["zurueckgezogen", "abgelaufen"].includes(A.status)) return { ...basis, ergebnis: A.status };
     if (Date.parse(A.ablauf_am) <= Date.now()) { A.status = "abgelaufen"; return { ...basis, ergebnis: "abgelaufen" }; }
@@ -346,7 +346,7 @@ T.public_bookings.push(bTag("09:30", "11:00", { merged_lesson_id: "L-1" }));
 { const r = await rufe("action=teacher_update", { merged_lesson_id: "L-1", type: "cancelled" }, "jwt-buero"); ok("teacher_update (Büro sagt ab) ohne Einstellung: Absage-Mail an den Schüler wie bisher, KEIN Angebot", [200, 1, 0], [r.status, mails.filter((m) => /abgesagt/.test(m.subject)).length, T.nachbesetzung_angebote.length]); }
 neuStart([AUTO_AN(FS)]);
 T.public_bookings.push(bTag("09:30", "11:00", { merged_lesson_id: "L-1" }));
-{ const r = await rufe("action=teacher_update", { merged_lesson_id: "L-1", type: "cancelled" }, "jwt-buero"); ok("teacher_update mit Automatik an: Absage-Mail wie bisher plus Angebot", [200, 1, 1], [r.status, mails.filter((m) => /abgesagt/.test(m.subject)).length, T.nachbesetzung_angebote.length]); }
+{ const r = await rufe("action=teacher_update", { merged_lesson_id: "L-1", type: "cancelled" }, "jwt-buero"); ok("Absage durch Büro/Fahrlehrer löst auch bei Automatik an NIE ein Angebot aus, Absage-Mail wie bisher", [200, 1, 0], [r.status, mails.filter((m) => /abgesagt/.test(m.subject)).length, T.nachbesetzung_angebote.length]); }
 neuStart([AUTO_AN(FS)]);
 T.public_bookings.push(bTag("09:30", "11:00", { merged_lesson_id: "L-1" }));
 { const r = await rufe("action=teacher_update", { merged_lesson_id: "L-1", type: "changed", new_von: "10:00", new_bis: "11:30", new_date: TAG }, "jwt-buero"); ok("Verschieben löst nie ein Angebot aus", [200, 0], [r.status, T.nachbesetzung_angebote.length]); }
@@ -364,11 +364,25 @@ T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum:
 T.public_bookings.push(bTag("09:30", "11:00", { merged_lesson_id: "L-9" }));
 { await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {}); ok("Automatik: abgesagte Stunde noch aktiv im Kalender blockiert nicht (Fund 2)", 1, T.nachbesetzung_angebote.length); }
 neuStart(); T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", geloescht: false });
-ok("offer_create mit quelle_termin_id = noch aktive Stunde geht, ohne quelle ist belegt", [200, 409], await (async () => { const a = await anlegen({ quelle_termin_id: "L-9" }); T.nachbesetzung_angebote.length = 0; T.nachbesetzung_empfaenger.length = 0; const b = await anlegen(); return [a.status, b.status]; })());
-neuStart(); T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", geloescht: false });
-{ await anlegen({ quelle_termin_id: "L-9" }); const t = tokenVon("s1"); T.nachbesetzung_angebote[0].quelle_termin_id = "L-9"; const e = T.nachbesetzung_empfaenger.find((x) => x.token === t); void e;
-  const orig = RPC.nachbesetzung_annehmen; RPC.nachbesetzung_annehmen = (a) => ({ ...orig(a), quelle: "L-9" });
-  const r = await rufe("action=offer_accept&token=" + t, {}); RPC.nachbesetzung_annehmen = orig; ok("Bestätigen: quelle wird beim Belegt-Check ausgenommen (Fund 2)", "gebucht", r.data.status); }
+ok("offer_create: eine noch aktive Stunde blockiert die Zeit, auch wenn sie als quelle genannt wird", [409, 409], await (async () => { const a = await anlegen({ quelle_termin_id: "L-9" }); T.nachbesetzung_angebote.length = 0; T.nachbesetzung_empfaenger.length = 0; const b = await anlegen(); return [a.status, b.status]; })());
+// B1: Termin aus dem Papierkorb angeboten und dann wiederhergestellt (gleiche ID, wieder aktiv): Bestätigen darf NICHT buchen
+neuStart(); T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", geloescht: true });
+{ await anlegen({ quelle_termin_id: "L-9" }); T.kalender_termine.find((x) => x.id === "L-9").geloescht = false; // Büro stellt wieder her
+  const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {});
+  ok("Wiederherstellen nach dem Anbieten: Annahme ergibt „vergeben“ mit Erklärung, Angebot zurückgezogen/belegt, keine Buchung (B1)", ["vergeben", true, "zurueckgezogen", 0], [r.data.status, /anderweitig belegt/.test(r.data.text), T.nachbesetzung_angebote[0].status, T.public_bookings.length]); }
+// B1 automatisch: Ausnahme nur, solange die auslösende Buchung wirklich storniert ist
+neuStart([AUTO_AN(FS)]);
+T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", geloescht: false });
+T.public_bookings.push(bTag("09:30", "11:00", { merged_lesson_id: "L-9" }));
+{ await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {});
+  const t = T.nachbesetzung_empfaenger[0].token;
+  const r = await rufe("action=offer_accept&token=" + t, {}); ok("Automatisches Angebot, Buchung storniert, Stunde im Kalender noch nicht abgeglichen: Annahme klappt (B1)", ["gebucht", 2], [r.data.status, T.public_bookings.length]); }
+neuStart([AUTO_AN(FS)]);
+T.kalender_termine.push({ id: "L-9", fahrlehrer_id: PA, schueler_id: "x", datum: TAG, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", geloescht: false });
+T.public_bookings.push(bTag("09:30", "11:00", { merged_lesson_id: "L-9" }));
+{ await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {});
+  T.public_bookings[0].status = "bestaetigt"; // Absage wurde zurückgenommen
+  const r = await rufe("action=offer_accept&token=" + T.nachbesetzung_empfaenger[0].token, {}); ok("Automatisch, aber Buchung nicht mehr storniert: keine Ausnahme → vergeben (B1)", ["vergeben", 1], [r.data.status, T.public_bookings.length]); }
 // Fund 3: Theorie-Woche der Arbeitszeiten
 neuStart(); T.snapshots.find((x) => x.user_id === PA).data.workCfg = { ...workCfg, theorieWoche: { von: "09:00", bis: "12:00" } };
 ok("Theorie-Woche (Mo–Fr 09–12) blockiert das Anbieten (Fund 3)", [409, "belegt"], await (async () => { const r = await anlegen(); return [r.status, r.data.code]; })());

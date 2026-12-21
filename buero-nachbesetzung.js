@@ -181,6 +181,8 @@ async function nbAnbietenSicher(t) {
   if (!nbFreieTermine().some((x) => x.id === t.id)) { toast("Dieser Termin wird schon angeboten oder ist nicht mehr frei.", true); return; }
   nbAnbieten(t);
 }
+// Ist das Auto des Termins mehreren Fahrlehrern zugeordnet? (Belegung durch Kollegen prüft das Angebot nicht)
+function nbGeteilt(t) { const f = typeof terminAuto === "function" ? terminAuto(t) : null; return !!(f && Array.isArray(f.fahrlehrer_ids) && f.fahrlehrer_ids.length > 1); }
 function nbAnbieten(t) {
   if (document.querySelector("dialog[open] .nb-liste")) return; // Doppelklick: nur ein Fenster
   const l = S.lehrer.find((x) => x.id === t.fahrlehrer_id);
@@ -194,6 +196,7 @@ function nbAnbieten(t) {
     </div>
     <div class="nb-mailbox"><label class="nb-haken"><input type="checkbox" name="mail" checked><span><b>E-Mail an die Schüler senden</b><br><span class="leise">Ohne Haken wird nichts gesendet. Du bekommst nur die Links zum Weitergeben, z. B. per WhatsApp.</span></span></label></div>
     <p class="nb-alle"><button type="button" class="knopf klein" data-nb-alle>Alle abwählen</button></p>
+    ${nbGeteilt(t) ? `<p class="fl-warnung bald">Dieses Auto fahren mehrere Fahrlehrer. Ob es zu der Zeit frei ist, wird nicht geprüft. Bitte schau selbst im Kalender.</p>` : ""}
     <div class="nb-liste" aria-live="polite"></div>
     <p class="leise klein nb-zaehler" role="status"></p>
     <p class="leise klein">Eine gesendete E-Mail kann man nicht zurückholen. Du kannst das Angebot danach aber zurückziehen, dann zeigt der Link „nicht mehr verfügbar“.</p>
@@ -208,7 +211,7 @@ function nbAnbieten(t) {
     try {
       const mail = dlg.querySelector("[name=mail]").checked;
       const r = await nbSenden({ fahrlehrer_id: t.fahrlehrer_id, datum: t.datum, von: String(t.von).slice(0, 5), bis: String(t.bis).slice(0, 5), typ: dlg.querySelector("[name=typ]").value, quelle_termin_id: t.id, schueler_ids: ids, mail });
-      if (!r.ok) { box.hidden = false; box.textContent = r.fehler; return false; }
+      if (!r.ok) { if (!dlg.isConnected || !dlg.open) toast(r.fehler, true); box.hidden = false; box.textContent = r.fehler; return false; } // Fenster schon zu: Hinweis als Meldung
       NB.zeit = 0; NB.angebote = null; // neu laden: der Termin ist jetzt „angeboten“
       setTimeout(() => nbErgebnis(t, r.daten, mail), 300);
       return true;
@@ -260,7 +263,7 @@ function nbErgebnis(t, d, mail) {
   const n = (d.empfaenger || []).length, ok = (d.empfaenger || []).filter((e) => e.mail === "gesendet").length;
   const zeilen = (d.empfaenger || []).map((e, i) => `<li class="nb-erg"><span><b>${esc(e.name)}</b></span><span class="nb-st leise">${esc(NB_MAIL_TEXT[e.mail] || "")}</span><button type="button" class="knopf klein" data-nb-kopie="${i}">Link kopieren</button></li>`).join("");
   const dlg = typeof luInfoFenster === "function" ? luInfoFenster("Angebot ist raus", `<p>${mail ? `<b>Angebot an ${ok} von ${n} Schülern per E-Mail gesendet.</b>` : `<b>Es wurde keine E-Mail gesendet.</b> ${n === 1 ? "Der Link ist" : "Die " + n + " Links sind"} unten zum Kopieren.`} Wer zuerst bestätigt, bekommt den Termin am ${esc(datumDE(t.datum))} um ${esc(String(t.von).slice(0, 5))} Uhr. Der Link gilt bis ${esc(nbZeitText(d.ablauf_am))}.</p>
-    <ul class="nb-ergebnis">${zeilen}</ul><p class="leise klein">Die Links sind persönlich und gelten nur einmal. Unter „Angebote“ siehst du, wer bestätigt hat, und kannst das Angebot zurückziehen.</p>`) : null;
+    <ul class="nb-ergebnis">${zeilen}</ul><p class="leise klein">Die Links sind persönlich und gelten nur einmal. Du siehst sie nur jetzt: Kopiere sie, bevor du dieses Fenster schließt, später sind sie nicht mehr abrufbar. Unter „Angebote“ siehst du, wer bestätigt hat, und kannst das Angebot zurückziehen.</p>`) : null;
   if (!dlg) return;
   dlg.addEventListener("click", (e) => { const k = e.target.closest("[data-nb-kopie]"); if (k) { const x = d.empfaenger[Number(k.dataset.nbKopie)]; if (x) luKopieren(x.link); } });
   if (typeof zeichne === "function") zeichne();

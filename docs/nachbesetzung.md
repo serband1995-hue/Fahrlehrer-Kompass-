@@ -5,7 +5,7 @@ Wird ein Fahrstunden-Termin frei, kann das Büro ihn per Knopf passenden Schüle
 ## Ablauf
 1. Termin wird abgesagt (Schüler über den Storno-Link, Büro oder Fahrlehrer). Er liegt im Papierkorb.
 2. Büro: Kalender, „⋯“, **Freie Termine anbieten** (Seite `#angebote`, Reiter „Angebote“) oder im Papierkorb **Freien Termin anbieten**.
-3. Das Fenster zeigt die passenden Schüler. Einzelne abwählen, höchstens 10. Erst „An N Schüler senden“ schickt etwas.
+3. Das Fenster zeigt die passenden Schüler. Einzelne abwählen, höchstens 10. Erst „An N Schüler mailen“ schickt etwas (ohne Mail-Haken: „Links für N Schüler erzeugen“, die Links stehen nur einmal im Ergebnis-Fenster).
 4. Jeder Schüler bekommt einen persönlichen Link (`angebot.html?token=…`). Beim Öffnen wird nichts gebucht; erst der Knopf „Ja, diesen Termin nehmen“ bucht.
 5. Der Server entscheidet „wer zuerst“ (Datenbank-Funktion `nachbesetzung_annehmen` sperrt das Angebot). Alle anderen sehen „Schon vergeben“.
 6. Der Gewinner bekommt die normale Buchungs-Mail mit Storno-Link. Die Buchung steht in `public_bookings` und kommt wie jede Online-Buchung in den Kalender.
@@ -17,7 +17,7 @@ Aktiv, wartet nicht auf die Theorie, und weniger als 2 Fahrstunden in den nächs
 Vorlauf, „höchstens im Voraus“ und erlaubte Zeiten (Einstellungen › Online-Buchung) gelten beim Anbieten UND beim Bestätigen. Das Angebot läuft ab bei Terminbeginn minus Vorlauf. Die Absagefrist der neuen Buchung ist die eingestellte (Storno-Link in der Bestätigungs-Mail).
 
 ## Automatik (Standard AUS)
-Einstellungen › **Nachbesetzung**. Wenn an, bekommen nach der Absage einer **online gebuchten** Stunde bis zu 10 passende Schüler des Fahrlehrers (aktiv, mit E-Mail) ohne Rückfrage die Angebots-Mail. Alle anderen Absagen bietet das Büro selbst per Knopf an. Aus = es wird nie ungefragt gesendet.
+Einstellungen › **Nachbesetzung**. Wenn an, bekommen nach der Absage einer **online gebuchten** Stunde **durch den Schüler** (nie bei Absage durch Büro oder Fahrlehrer) bis zu 10 passende Schüler des Fahrlehrers (aktiv, mit E-Mail) ohne Rückfrage die Angebots-Mail. Alle anderen Absagen bietet das Büro selbst per Knopf an. Aus = es wird nie ungefragt gesendet.
 
 ## Zurücknehmen
 Angebot **zurückziehen** (Link zeigt „nicht mehr verfügbar“), mit „Rückgängig“ oder **Wieder öffnen**, solange die Frist läuft. Eine gesendete Mail lässt sich nicht zurückholen.

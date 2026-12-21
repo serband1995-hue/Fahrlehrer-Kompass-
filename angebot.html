@@ -50,6 +50,7 @@ async function nehmen(){
   const b = document.getElementById("knopf"); if(b){ b.disabled = true; b.textContent = "Wird gebucht …"; }
   try{
     const res = await fetch(API+"?action=offer_accept&token="+encodeURIComponent(token), { method: "POST" });
+    if(res.status >= 500) throw new Error("Server");
     ergebnis(await res.json());
   }catch(e){ zeige("Netzwerkfehler", "", ["Bitte nochmal versuchen oder direkt bei deiner Fahrschule melden."], { text: "Nochmal versuchen", klick: nehmen }); }
 }
@@ -57,6 +58,7 @@ async function run(){
   if(!token){ zeige("Ungültiger Link", "", ["Dieser Link ist nicht vollständig."]); return; }
   try{
     const res = await fetch(API+"?action=offer_info&token="+encodeURIComponent(token));
+    if(res.status >= 500) throw new Error("Server");
     ergebnis(await res.json());
   }catch(e){ zeige("Netzwerkfehler", "", ["Bitte nochmal versuchen oder direkt bei deiner Fahrschule melden."], { text: "Nochmal versuchen", klick: run }); }
 }

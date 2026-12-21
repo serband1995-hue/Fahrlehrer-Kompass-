@@ -14,7 +14,7 @@
 --   (nur innerhalb von archiv_auto_pruefen gesetzt, am Ende zurückgenommen); archiv_auto_pt darf ein Fahrlehrer nie selbst ändern. Funktionen ohne EXECUTE für anon/authenticated.
 -- R2/T3 (Migration 20261221_r2_t3_01, aus der Datei nachgetragen, nicht live gezogen): Nachbesetzung bei Absage. Neu: Tabellen nachbesetzung_angebote und
 --   nachbesetzung_empfaenger (RLS an). anon: kein Recht. authenticated: nur SELECT (Büro und Leitung der Fahrschule, Fahrlehrer des Termins, Super-Admin);
---   die Spalte token der Empfänger ist für authenticated NICHT lesbar (Spaltenrecht). Schreiben nur über Funktionen: nachbesetzung_anlegen/ansehen/annehmen/
+--   die Empfänger-Zeilen (Name, E-Mail) lesen nur Büro, Leitung, Super-Admin, nicht der Fahrlehrer; die Spalte token ist für authenticated NICHT lesbar (Spaltenrecht). Schreiben nur über Funktionen: nachbesetzung_anlegen/ansehen/annehmen/
 --   abschliessen/freigeben/aufraeumen nur für die Service-Rolle (Edge Function public-booking); nachbesetzung_zurueckziehen zusätzlich für authenticated
 --   (prüft Rolle und Fahrschule selbst). „Wer zuerst“: nachbesetzung_annehmen sperrt die Zeile des Angebots (FOR UPDATE), dazu ein eindeutiger Index
 --   „höchstens ein Gewinner je Angebot“.
@@ -307,7 +307,7 @@ create policy "Buero Admin lesen Buchungen der Fahrschule" on public.public_book
 create policy "Nachbesetzung Angebote lesen" on public.nachbesetzung_angebote as PERMISSIVE for SELECT to authenticated
   using ((is_super_admin(auth.uid()) OR ((is_buero(auth.uid()) OR is_fahrschule_admin(auth.uid())) AND (fahrschule_id = my_fahrschule_id())) OR (fahrlehrer_id = auth.uid())));
 create policy "Nachbesetzung Empfaenger lesen" on public.nachbesetzung_empfaenger as PERMISSIVE for SELECT to authenticated
-  using ((is_super_admin(auth.uid()) OR ((is_buero(auth.uid()) OR is_fahrschule_admin(auth.uid())) AND (fahrschule_id = my_fahrschule_id())) OR (fahrlehrer_id = auth.uid())));
+  using ((is_super_admin(auth.uid()) OR ((is_buero(auth.uid()) OR is_fahrschule_admin(auth.uid())) AND (fahrschule_id = my_fahrschule_id()))));
 create policy fahrlehrer_liest_eigene_bookings on public.public_bookings as PERMISSIVE for SELECT to public
   using ((auth.uid() = fahrlehrer_id));
 create policy fahrlehrer_updated_eigene_bookings on public.public_bookings as PERMISSIVE for UPDATE to public
