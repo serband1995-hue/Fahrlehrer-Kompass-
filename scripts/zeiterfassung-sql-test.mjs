@@ -102,6 +102,8 @@ ok("Fahrlehrer sieht nur eigene", [2, 2], [(await als(FL, () => q("select * from
 ok("Kollege sieht nichts", [0, 0], [(await als(FL2, () => q("select * from public.arbeitszeiten"))).length, (await als(FL2, () => q("select * from public.arbeitszeit_protokoll"))).length]);
 ok("Kollege ändert nichts", 0, (await als(FL2, () => up(z.id, "grund = 'x'"))).length);
 ok("Kollege legt nichts für andere an", "42501", await fehler(() => als(FL2, () => neu("profil", FL, { beginn: min(-3000), ende: min(-2900) }))));
+{ const fl = (await als(LA, () => q(`select beginn from public.arbeitszeiten where person_id = '${FL}' order by beginn limit 1`)))[0];
+  ok("Kollege erfährt nichts über fremde Zeiten (Überschneidung)", "42501", fl ? await fehler(() => als(FL2, () => neu("profil", FL, { beginn: new Date(fl.beginn).toISOString(), ende: min(5) }))) : "kein FL-Eintrag"); }
 ok("Büro liest alle", 2, (await als(BU, () => q("select * from public.arbeitszeiten"))).length);
 ok("Büro ändert fremde nicht", 0, (await als(BU, () => up(z.id, "grund = 'x'"), P1)).length);
 ok("Büro ohne PIN kann nicht stempeln", "42501", await fehler(() => als(BU, () => neu("buero", P1))));

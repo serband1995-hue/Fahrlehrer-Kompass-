@@ -116,6 +116,10 @@ declare
   neu_punkte text[] := '{}';
   neu_alt boolean;
 begin
+  -- Rechte zuerst prüfen: sonst verrät der Überschneidungs-Fehler fremde Zeiten.
+  if auth.uid() is not null and not public.az_darf_schreiben(new.fahrschule_id, new.person_art, new.person_id) then
+    raise exception 'Dafür fehlt die Berechtigung' using errcode = '42501';
+  end if;
   if tg_op = 'UPDATE' then
     if new.id is distinct from old.id or new.fahrschule_id is distinct from old.fahrschule_id
        or new.person_art is distinct from old.person_art or new.person_id is distinct from old.person_id then
