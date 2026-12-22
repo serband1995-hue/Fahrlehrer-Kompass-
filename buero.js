@@ -188,10 +188,11 @@ const ICONS = {
   einstellungen: NAV_ICON('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   strecken: NAV_ICON('<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>'),
   anmeldungen: NAV_ICON('<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6"/><path d="M9.5 16.5l1.8 1.8 3.4-3.4"/>'),
+  arbeitszeit: NAV_ICON('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'),
   neuigkeiten: NAV_ICON('<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/>'), // Ohne KI-Look: Blatt mit Zeilen statt Funkel-Stern
 };
 const BEREICHE = [
-  { id: "heute", titel: "Heute", render: () => (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderHeute(), nachher: bindeHeute, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
+  { id: "heute", titel: "Heute", render: () => (window.BZeit ? BZeit.karte() : "") + (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderHeute(), nachher: (z) => { bindeHeute(z); if (window.BZeit) BZeit.binde(z); }, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
   { id: "kalender", titel: "Kalender", render: renderKalender, nachher: bindeKalender },
   { id: "schueler", titel: "Schüler", render: () => (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderSchueler(), nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
   // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
@@ -213,6 +214,8 @@ const BEREICHE = [
   { id: "schichtplan", titel: "Schichtplan", leiste: false, eltern: "kalender", wenn: () => typeof renderSchichtplan === "function", render: (...a) => planReiter("schichtplan") + renderSchichtplan(...a), nachher: (...a) => typeof bindeSchichtplan === "function" && bindeSchichtplan(...a) },
   // R2/T3 (buero-nachbesetzung.js): frei gewordene Termine anbieten, Angebote verfolgen. Nur Büro, Leitung, Super-Admin.
   { id: "angebote", titel: "Angebote", leiste: false, eltern: "kalender", wenn: () => typeof renderAngebote === "function" && nbDarf(), render: (...a) => renderAngebote(...a), nachher: (...a) => bindeAngebote(...a) },
+  // R3 T3 (buero-zeit.js): Arbeitszeit je Person, nur wenn die Leitung sie eingeschaltet hat
+  { id: "arbeitszeit", titel: "Arbeitszeit", neben: true, wenn: () => !!window.BZeit && BZeit.sichtbar(), render: () => BZeit.render(), nachher: (z) => BZeit.nachher(z) },
   // W16 Teil 2 (mit W11 abgestimmt): Backups auch für das Büro, wie in der App und laut Datenbank (is_buero darf sichern und lesen)
   { id: "backups", titel: "Backups", leiste: false, eltern: "einstellungen", wenn: () => typeof renderBackups === "function", render: (...a) => renderBackups(...a), nachher: (...a) => typeof bindeBackups === "function" && bindeBackups(...a) },
   // W35: Strecken per GPS (buero-strecken.js): lesen, Google Maps, löschen (Büro/Leitung). Aufnehmen nur in der App.
@@ -6064,6 +6067,7 @@ async function ladeDaten() {
     if (gekappt) setStatus("warn", "Stand " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + ", nicht alles geladen"), $("status").classList.add("gekappt"); // W36 (E3): sichtbar, nicht nur im Tooltip
     $("status").title = "Daten von " + S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Wird alle 2 Minuten neu geladen." + (gekappt ? " " + gekappt : "");
     if (typeof fpLaden === "function") await fpLaden(); // W44: Fristen, Verlauf, Mängel der Autos (Zusatz, Fehler bleiben still)
+    if (window.BZeit) await BZeit.laden(); // R3 T3: Zeiterfassung (an? eigene laufende Zeit)
     await lcAbgleichLaden(); // W47: Stand des Termin-Abgleichs mit dem Buchungskalender (Zusatz, Fehler bleiben still)
     zeichne();
     if (typeof bkPruefeSpalten === "function") bkPruefeSpalten(); // Werkstatt 13: alte Datenbank ohne Vorlagen erkennen
