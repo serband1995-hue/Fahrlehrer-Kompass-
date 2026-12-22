@@ -714,7 +714,8 @@
   function kontoFremdZweck(zweck, paketArten, hatSim) {
     // nur der genaue Vorschlagswert zählt als „eigene Leistung“; freier Text („Grundbetrag und Lernapp“) zählt gegen die Ausbildung
     const z = String(zweck || "").trim().toLowerCase();
-    if (/^reaktivierung/.test(z)) return "Reaktivierung"; // auch „Reaktivierung 2026“
+    // auch „Reaktivierung 2026“ oder mit Datum dahinter; „Reaktivierung und Fahrstunden“ ist freier Text und zählt
+    if (/^reaktivierung(\s*[-–,]?\s*\(?\s*(\d{4}|\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.(\d{4}|\d{2})?)\s*\)?)?$/.test(z)) return "Reaktivierung";
     if (z === "lernapp" || z === "fahr-akademie lernapp") return paketArten.lernapp ? "" : "Lernapp";
     if (z === "simulator") return paketArten.simulator || hatSim ? "" : "Simulator";
     if (z === "vorstellung zur theoretischen prüfung") return paketArten.pruefung_theorie ? "" : "Theorieprüfung";

@@ -569,6 +569,45 @@ await pruefe("B12", "niedriges Fenster (Handy quer 915×412): Doppelklick auf �
 await pruefe("B11", "Büro: keine Fehler in der Konsole, kein Browser-Dialog", () => B.konsole);
 await B.ctx.close();
 
+// ---------- R2n M2/M3: Übernahme von Online-Buchungen in der App (echte pullPublicBookings) ----------
+const C = await starteApp({ rolle: "fahrlehrer" }, { public_bookings: [] });
+const pull = (termine, buchung, schueler) => C.page.evaluate(async ({ termine, buchung, schueler }) => {
+  const d = new Date(Date.now() + 2 * 864e5), tag = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  DB.students = schueler; DB.lessons = termine.map((t) => Object.assign({ date: tag, von: "09:30", bis: "11:00", art: "fahrstunde", status: "geplant", name: "", note: "" }, t));
+  window.__T.public_bookings = [Object.assign({ id: "r2n-b", fahrlehrer_id: "u-ich", status: "bestaetigt", merged: false, art: null, subtyp: "uebung", fahrzeug_typ: "schalt", datum: tag, von: "09:30", bis: "11:00", schueler_name: "Gina Gewinner", schueler_telefon: null, created_at: new Date().toISOString() }, buchung)];
+  await pullPublicBookings();
+  return { tag, vermerk: window.__T.public_bookings[0].merged_lesson_id, termine: DB.lessons.map((l) => ({ id: l.id, sid: l.sid || null, name: l.name || "", bid: l.onlineBookingId || null })) };
+}, { termine, buchung, schueler });
+const GINA = { id: "g", name: "Gina Gewinner", telefon: "" }, OTTO = { id: "o", name: "Otto Original", telefon: "" };
+await pruefe("R1", "M2: Zur selben Zeit steht die Stunde eines ANDEREN Schülers → die Buchung bekommt einen eigenen Termin", async () => {
+  const r = await pull([{ id: "alt", sid: "o" }], {}, [GINA, OTTO]);
+  const alt = r.termine.find((t) => t.id === "alt"), neu = r.termine.filter((t) => t.id !== "alt");
+  return !alt.bid && neu.length === 1 && neu[0].sid === "g" && neu[0].bid === "r2n-b" && r.vermerk === neu[0].id ? null : JSON.stringify(r);
+});
+await pruefe("R2", "M2: Termin desselben Schülers oder ohne Schüler → wird verknüpft, kein zweiter Termin", async () => {
+  const f = [];
+  for (const sid of ["g", null]) { const r = await pull([{ id: "alt", sid }], {}, [GINA, OTTO]); if (r.termine.length !== 1 || r.termine[0].bid !== "r2n-b" || r.vermerk !== "alt") f.push(sid + ": " + JSON.stringify(r)); }
+  return f;
+});
+await pruefe("R3", "M3: schueler_id der Buchung gilt, auch wenn der Schüler einem Kollegen gehört (Name bleibt sichtbar)", async () => {
+  const r = await pull([], { schueler_id: "fremd-1" }, [OTTO]);
+  return r.termine.length === 1 && r.termine[0].sid === "fremd-1" && r.termine[0].name === "Gina Gewinner" ? null : JSON.stringify(r);
+});
+await pruefe("R4", "M3: Kalender, Termin-Fenster, Start und Statistik zeigen den Termin mit fremdem Schüler ohne Absturz", async () => {
+  const f = [];
+  const r = await pull([], { schueler_id: "fremd-1" }, [OTTO]);
+  await C.page.evaluate((tag) => routeKalender("tag", tag), r.tag); await warte(C.page, 400);
+  if (!/Gina Gewinner/.test(await C.page.textContent("#view"))) f.push("Name fehlt im Kalender");
+  await C.page.evaluate((id) => openEventSheet("lesson", id, "fremd-1"), r.termine[0].id); await warte(C.page, 400);
+  const kopf = await C.page.textContent("#sheet .sheet-h"); if (kopf !== "Gina Gewinner") f.push("Fenster-Titel " + kopf);
+  await C.page.evaluate(() => { closeSheet(); routeKalender("woche"); }); await warte(C.page, 300);
+  await C.page.evaluate(() => routeKalender("monat")); await warte(C.page, 300);
+  await C.page.evaluate(() => { routeHome(); }); await warte(C.page, 300);
+  await C.page.evaluate(() => { routeStats("cur"); }); await warte(C.page, 300);
+  return f.concat(C.js);
+});
+await C.ctx.close();
+
 await browser.close(); server.close();
 console.log(`\n${ok} ok, ${fehler} Fehler`);
 process.exit(fehler ? 1 : 0);

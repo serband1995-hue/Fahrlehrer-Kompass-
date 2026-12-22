@@ -157,7 +157,7 @@ function builder(tab) {
   const f = []; let einzel = null, ins = null, upd = null, mitSelect = false;
   const b = {
     select() { if (upd || ins) mitSelect = true; return b; },
-    eq(k, v) { f.push((r) => (r[k] ?? null) === v); return b; }, neq(k, v) { f.push((r) => r[k] !== v); return b; },
+    eq(k, v) { f.push((r) => (r[k] ?? null) === v); return b; }, neq(k, v) { if (tab === "public_bookings" && k === "status" && T.__vorEintrag) { T.public_bookings.push(T.__vorEintrag); T.__vorEintrag = null; } f.push((r) => r[k] !== v); return b; },
     gte(k, v) { f.push((r) => String(r[k]) >= String(v)); return b; }, lte(k, v) { f.push((r) => String(r[k]) <= String(v)); return b; }, lt(k, v) { f.push((r) => r[k] == null || String(r[k]) < String(v)); return b; },
     in(k, v) { f.push((r) => v.includes(r[k])); return b; }, is(k, v) { f.push((r) => (r[k] ?? null) === v); return b; }, not(k, op, v) { if (op === "is") f.push((r) => (r[k] ?? null) !== v); return b; }, order() { return b; }, limit() { return b; },
     single() { einzel = "s"; return b; }, maybeSingle() { einzel = "m"; return b; }, insert(z) { ins = z; return b; }, update(z) { upd = z; return b; }, delete() { return b; },
@@ -165,6 +165,7 @@ function builder(tab) {
       const fertig = (x) => Promise.resolve(x).then(okF, nein);
       if (T.__fehler === tab && !ins && !upd) return fertig({ data: null, error: { code: "42P01", message: "kaputt" } });
       if (ins) {
+        if (tab === "public_bookings" && T.__kb) return fertig({ data: null, error: { code: "KB001", message: "Termin ist nicht mehr frei" } });
         if (tab === "public_bookings" && T.__sperre === ins.schueler_email) return fertig({ data: null, error: { code: "P0001", message: "Zahlung ausstehend" } });
         if (tab === "public_bookings" && T.public_bookings.some((r) => r.status === "bestaetigt" && r.fahrlehrer_id === ins.fahrlehrer_id && r.datum === ins.datum && r.von === ins.von)) return fertig({ data: null, error: { code: "23505", message: "duplicate key" } });
         const z = Object.assign({ id: uuid(), storno_token: uuid(), created_at: new Date().toISOString(), status: "bestaetigt", reminder_sent: false }, ins); T[tab].push(z); return fertig({ data: z, error: null });
@@ -413,6 +414,54 @@ for (let i = 0; i < 70; i++) T.schueler.push(sch("z" + i));
 neuStart();
 ok("Unbekannte Aktion bleibt 400", 400, (await rufe("action=gibtsnicht")).status);
 ok("Aktion slots läuft weiter", 200, (await rufe("action=slots&typ=schalt&date=" + TAG + "&lehrer=patrick")).status);
+
+// --- R2n M1: eine bestätigte, noch nicht in die App übernommene Buchung belegt die Zeit auch für die normale Online-Buchung ---
+const normal = (von, bis, extra = {}) => rufe("action=book&lehrer=patrick", { typ: "schalt", subtyp: "uebung", date: TAG, von, bis, name: "Andere Person", telefon: "01711234567", email: "andere@example.org", ...extra });
+neuStart(); await anlegen({ von: "09:15", bis: "10:45" }); await rufe("action=offer_accept&token=" + tokenVon("s1"), {});
+{ const sl = await rufe("action=slots&lehrer=patrick&typ=schalt&date=" + TAG);
+  ok("M1 slots: überlappende Zeiten (08:00 und 09:30) sind nach der Annahme 09:15–10:45 weg", [false, false, true], ["08:00", "09:30", "11:00"].map((v) => sl.data.slots.some((s) => s.von === v)));
+  const b = await normal("09:30", "11:00");
+  ok("M1 book: überlappende Zeit → 409 „nicht mehr frei“, keine zweite Buchung", [409, true, 1], [b.status, /nicht mehr frei/.test(b.data.error), T.public_bookings.length]); }
+neuStart(); // ganzer Tag bis auf 09:30 im Kalender voll, 09:30 durch eine Buchung mit anderer Anfangszeit
+for (const [i, [von, bis]] of [["08:00", "09:30"], ["11:00", "12:30"], ["13:00", "17:30"]].entries()) T.snapshots.find((x) => x.user_id === PA).data = { workCfg, termine: [], lessons: [...T.snapshots.find((x) => x.user_id === PA).data.lessons, { id: "m" + i, date: TAG, von, bis }] };
+T.public_bookings.push({ id: "pb-m1", fahrlehrer_id: PA, datum: TAG, von: "09:45", bis: "10:30", status: "bestaetigt" });
+{ const r = await rufe("action=availability&lehrer=patrick&typ=schalt&month=" + TAG.slice(0, 7)); ok("M1 availability: Tag ohne freie Zeit wird nicht angeboten", false, !!r.data.days[TAG]); }
+neuStart(); T.public_bookings.push({ id: "pb-st", fahrlehrer_id: PA, datum: TAG, von: "09:45", bis: "10:30", status: "storniert" });
+ok("M1 stornierte Buchung belegt nichts", 200, (await normal("09:30", "11:00")).status);
+neuStart(); T.__vorEintrag = { id: "pb-r", fahrlehrer_id: PA, datum: TAG, von: "10:00", bis: "11:30", status: "bestaetigt" };
+{ const r = await normal("09:30", "11:00"); ok("M1 book: direkt vor dem Eintragen noch einmal geprüft (Buchung kam dazwischen) → 409", [409, true, 1], [r.status, /nicht mehr frei/.test(r.data.error || ""), T.public_bookings.length]); }
+neuStart(); T.__kb = true;
+{ const r = await normal("09:30", "11:00"); ok("M1 book: Datenbank-Sperre KB001 wird als „nicht mehr frei“ gemeldet (409)", [409, true], [r.status, /nicht mehr frei/.test(r.data.error)]); }
+neuStart(); await anlegen(); T.__kb = true;
+{ const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("M1 Angebot: KB001 beim Eintragen → „vergeben“, Angebot geschlossen", ["vergeben", "zurueckgezogen"], [r.data.status, T.nachbesetzung_angebote[0].status]); }
+
+// --- R2n M3: die Buchung aus einem Angebot merkt sich den Schüler ---
+neuStart(); await anlegen({ schueler_ids: ["s_kollege"] }); await rufe("action=offer_accept&token=" + tokenVon("s_kollege"), {});
+ok("M3: public_bookings.schueler_id = der angenommen hat (auch Schüler eines Kollegen)", "s_kollege", (T.public_bookings[0] || {}).schueler_id);
+
+// --- R2n K1: nach der Absage nicht mehr „Der Termin ist deiner“ ---
+neuStart(); await anlegen();
+{ const tk = tokenVon("s1"); await rufe("action=offer_accept&token=" + tk, {});
+  ok("K1: vor der Absage „deins“", "deins", (await rufe("action=offer_info&token=" + tk)).data.status);
+  await rufe("action=cancel&token=" + T.public_bookings[0].storno_token, {});
+  const i = await rufe("action=offer_info&token=" + tk);
+  ok("K1: nach der Absage „Termin wurde abgesagt“ (ansehen)", ["abgesagt", "Termin wurde abgesagt"], [i.data.status, i.data.titel]);
+  const a = await rufe("action=offer_accept&token=" + tk, {});
+  ok("K1: auch beim erneuten Annehmen, nichts wird neu gebucht", ["abgesagt", 1], [a.data.status, T.public_bookings.length]); }
+ok("K1: angebot.html zeigt den Stand „abgesagt“", true, /s === "abgesagt"/.test(readFileSync(join(ROOT, "angebot.html"), "utf8")));
+
+// --- R2n K2: beim Annehmen noch aktiv und selbst frei ---
+neuStart(); await anlegen({ schueler_ids: ["s1", "s2"] }); T.schueler.find((x) => x.id === "s1").inaktiv_seit = "2026-12-22";
+{ const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("K2: inzwischen archiviert → verständliche Absage, nichts gebucht, Angebot bleibt für die anderen offen", ["gesperrt", true, 0, "offen"], [r.data.status, /Fahrschule/.test(r.data.text || ""), T.public_bookings.length, T.nachbesetzung_angebote[0].status]); }
+neuStart(); T.kalender_termine.push({ id: "kX", fahrlehrer_id: FL2, schueler_id: "s_kollege", datum: TAG, von: "10:00", bis: "11:30", art: "fahrstunde", status: "geplant", geloescht: false });
+await anlegen({ schueler_ids: ["s_kollege"] });
+{ const r = await rufe("action=offer_accept&token=" + tokenVon("s_kollege"), {}); ok("K2: eigener Termin beim Kollegen zur selben Zeit → Absage, nichts gebucht, Angebot offen", ["gesperrt", "Du hast schon einen Termin", 0, "offen"], [r.data.status, r.data.titel, T.public_bookings.length, T.nachbesetzung_angebote[0].status]); }
+neuStart(); T.public_bookings.push({ id: "pb-own", fahrlehrer_id: FL2, datum: TAG, von: "09:00", bis: "10:00", status: "bestaetigt", kontakt_email: "s1@example.org", schueler_name: "Schüler s1" });
+await anlegen();
+{ const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("K2: selbst schon online bei einem Kollegen gebucht → Absage", ["gesperrt", 1], [r.data.status, T.public_bookings.length]); }
+neuStart(); T.public_bookings.push({ id: "pb-geschw", fahrlehrer_id: FL2, datum: TAG, von: "09:00", bis: "10:00", status: "bestaetigt", kontakt_email: "s1@example.org", schueler_name: "Geschwister Test" });
+await anlegen();
+{ const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("K2: Geschwister mit gleicher E-Mail sperren nicht", "gebucht", r.data.status); }
 
 console.log(`\nNachbesetzung-Test: ${bad ? bad + " Abweichung(en) von " + n : "alle " + n + " ok"}`);
 process.exit(bad ? 1 : 0);

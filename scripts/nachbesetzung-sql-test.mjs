@@ -238,5 +238,48 @@ ok("Rückweg ist wiederholbar", nochmal);
 await db.exec(MIG);
 ok("Nach dem Rückweg lässt sich die Migration wieder einspielen", (await db.query("select count(*)::int as n from pg_proc where proname like 'nachbesetzung%'")).rows[0].n === 7);
 
+// ---------- R2n M1: Sperre gegen überlappende Online-Buchungen (Migration 20261222_r2n_01), mit Rückweg ----------
+const MIG2 = lies("supabase/migrations/20261222_r2n_01_buchung_ueberlappung.sql"), RUECK2 = lies("supabase/rueckweg/20261222_r2n_01_rueckweg.sql");
+await db.exec(`
+  create table public.public_bookings (id uuid primary key default gen_random_uuid(), fahrlehrer_id uuid not null, datum date not null, von text not null, bis text not null,
+    status text not null default 'bestaetigt', lc_termin_id text, art text, schueler_name text);
+  alter table public.public_bookings enable row level security;
+`);
+const buche = (von, bis, o = {}) => dienst("insert into public.public_bookings (fahrlehrer_id, datum, von, bis, status, lc_termin_id, art) values ($1,$2,$3,$4,$5,$6,$7) returning id",
+  [o.lehrer || U.fl1, o.datum || DATUM, von, bis, o.status || "bestaetigt", o.lc || null, o.art || null]);
+ok("Vorher (ohne Sperre): überlappende Buchung wird angenommen", !(await buche("09:00", "10:30")).fehler && !(await buche("09:15", "10:45")).fehler);
+await dienst("delete from public.public_bookings");
+await db.exec(MIG2);
+let mig2 = true; try { await db.exec(MIG2); } catch (e) { mig2 = false; console.log(e.message); }
+ok("R2n-Migration ist wiederholbar", mig2);
+ok("Erste Buchung geht", !(await buche("09:30", "11:00")).fehler);
+for (const [n, v, b] of [["später angefangen", "10:00", "11:30"], ["früher angefangen", "09:15", "10:45"], ["ganz innen", "09:45", "10:15"], ["außen herum", "09:00", "12:00"], ["genau gleich", "09:30", "11:00"]]) {
+  const r = await buche(v, b); ok("Überlappung abgewiesen: " + n, /nicht mehr frei/.test(r.fehler || ""), r.fehler || "angenommen");
+}
+const code = await db.query("insert into public.public_bookings (fahrlehrer_id, datum, von, bis) values ($1,$2,'10:00','11:00')", [U.fl1, DATUM]).then(() => "angenommen", (e) => e.code);
+ok("Eigener Fehlercode KB001", code === "KB001", code);
+ok("Direkt davor und danach geht", !(await buche("08:00", "09:30")).fehler && !(await buche("11:00", "12:30")).fehler);
+ok("Anderer Fahrlehrer und anderer Tag gehen", !(await buche("09:30", "11:00", { lehrer: U.fl2 })).fehler && !(await buche("09:30", "11:00", { datum: `${jahr}-03-11` })).fehler);
+ok("LeadConnector-Übernahme wird nie abgewiesen", !(await buche("09:45", "10:45", { lc: "lc-1" })).fehler);
+ok("Sperrzeit wird nie abgewiesen", !(await buche("09:00", "12:00", { art: "block" })).fehler);
+ok("Nicht bestätigte Zeile wird nie abgewiesen", !(await buche("09:30", "11:00", { status: "storniert" })).fehler);
+await buche("14:00", "15:00", { lc: "lc-2" });
+ok("LeadConnector-Zeile belegt die Zeit für die Online-Buchung danach", /nicht mehr frei/.test((await buche("14:30", "16:00")).fehler || ""));
+await buche("16:00", "17:00", { status: "storniert" });
+ok("Stornierte Zeile belegt nichts", !(await buche("16:00", "17:00")).fehler);
+await db.exec("begin");
+await db.query("insert into public.public_bookings (fahrlehrer_id, datum, von, bis) values ($1,$2,'18:00','19:00')", [U.fl1, DATUM]);
+const sperre = (await db.query("select count(*)::int as n from pg_locks where locktype = 'advisory'")).rows[0].n;
+await db.exec("commit");
+ok("Wettlauf: beim Buchen wird je Fahrlehrer und Tag eine Transaktions-Sperre gehalten", sperre === 1, sperre);
+ok("Spalte schueler_id ist da und darf leer sein", !(await dienst("update public.public_bookings set schueler_id = 's1' where von = '08:00'")).fehler);
+const sa = await als("authenticated", U.super, "select count(*)::int as n from public.public_bookings");
+ok("Super-Admin darf Buchungen lesen", sa.rows && sa.rows[0].n > 0, sa);
+ok("Fahrlehrer bekommt dadurch kein zusätzliches Leserecht", (await als("authenticated", U.fl2, "select count(*)::int as n from public.public_bookings")).rows[0].n === 0);
+await db.exec(RUECK2);
+let rueck2 = true; try { await db.exec(RUECK2); } catch (e) { rueck2 = false; }
+ok("R2n-Rückweg: Auslöser, Funktion, Spalte weg und wiederholbar", rueck2 && (await db.query("select (select count(*) from pg_proc where proname = 'buchung_ueberlappung_sperre')::int + (select count(*) from information_schema.columns where table_name = 'public_bookings' and column_name = 'schueler_id')::int as n")).rows[0].n === 0);
+ok("Nach dem Rückweg wie vorher: Überlappung wieder möglich", !(await buche("09:45", "10:15")).fehler);
+
 console.log(`\n${faelle - fehler} von ${faelle} Prüfpunkten grün`);
 process.exit(fehler ? 1 : 0);
