@@ -138,7 +138,7 @@ function nbInhalt() {
     : `<p class="leer">Noch kein Angebot gesendet.</p>`;
   return `${kacheln}
     <section class="karte nb-karte"><div class="karte-kopf"><h2>Frei geworden</h2><button type="button" class="knopf klein" data-nb-neu>Neu laden</button></div>
-      <p class="leise klein">Hier stehen abgesagte Fahrstunden, die noch frei sind. Mit „Freien Termin anbieten“ siehst du zuerst, wer passt. Es wird nichts gesendet, bevor du es bestätigst.</p>${freiHtml}</section>
+      <p class="leise klein">Hier stehen abgesagte Fahrstunden, die noch frei sind. Mit „Freien Termin anbieten“ siehst du zuerst, wer passt. Es wird nichts gesendet, bevor du es bestätigst. Sagt ein Schüler online ab, erscheint die Stunde hier, sobald die App des Fahrlehrers das nächste Mal offen war.</p>${freiHtml}</section>
     <section class="karte nb-karte"><h2>Angebote</h2>${NB.fehler ? `<p class="leise klein">Nicht alles konnte geladen werden: ${esc(NB.fehler)}</p>` : ""}${angHtml}</section>`;
 }
 function bindeAngebote(ziel) {
