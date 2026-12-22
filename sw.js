@@ -10,6 +10,7 @@ const CORE_FILES = [
   "./avv.html",
   "./unterauftragnehmer.html",
   "./index.html",
+  "./theorie-qr.js",
   "./kompass-rechnen.js",
   "./kompass-pruefungstage.js",
   "./buero-pruefungstage.js",
