@@ -87,8 +87,10 @@ ok("Handy fremde Fahrschule: nur eigene", "b8", await wegAuskunft(FB, ["a6", "b8
 await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload,art) values ('a6','${A}','{}','fahrstunde'),('ganz_neu','${A}','{}','fahrstunde') on conflict (id) do update set payload = excluded.payload`);
 ok("a6 bleibt weg, neuer Termin geht", [false, true], [(await rest()).split(",").includes("a6"), (await rest()).includes("ganz_neu")]);
 await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload,art,geloescht) values ('pt-1','${A}','{}','pruefung',true)`); await hand(BU, ["pt-1"]);
-ok("Prüfung: gilt nicht als gesperrt", "", await wegAuskunft(FL, ["pt-1"]));
-await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload,art) values ('pt-1','${A}','{}','pruefung')`); ok("Prüfung neu geplant: gleiche Kennung geht", true, (await rest()).includes("pt-1"));
+ok("Prüfung: das Handy erfährt, dass sie weg ist", "pt-1", await wegAuskunft(FL, ["pt-1"]));
+await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload,art) values ('pt-1','${A}','{}','pruefung')`); ok("Prüfung vom Handy: bleibt weg", false, (await rest()).includes("pt-1"));
+await db.exec(`set kompass.w21_spiegel = '1'; insert into public.kalender_termine (id,fahrschule_id,payload,art) values ('pt-1','${A}','{}','pruefung'); reset kompass.w21_spiegel;`); ok("Prüfung auf der Tafel neu geplant: gleiche Kennung geht", true, (await rest()).includes("pt-1"));
+ok("neu geplante Prüfung gilt nicht mehr als weg", "", await wegAuskunft(FL, ["pt-1"]));
 // Uhr des Büro-PCs zählt nicht
 await db.exec(`insert into public.schueler_dokumente (id,fahrschule_id,schueler_id,art,dateiname,mime,groesse,pfad) values ('00000000-0000-4000-8000-0000000000aa','${A}','s1','ausweis','u.pdf','application/pdf',10,'${A}/s1/u.pdf')`);
 const uhr = async (z) => { await als(BU, () => q(`update public.schueler_dokumente set geloescht_am=$1 where dateiname='u.pdf'`, [z])); return (await q(`select (geloescht_am between now()-interval '1 minute' and now()+interval '1 minute') x from public.schueler_dokumente where dateiname='u.pdf'`))[0].x; };

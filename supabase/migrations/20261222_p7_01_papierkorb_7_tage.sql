@@ -78,8 +78,9 @@ end $function$;
 revoke all on function public.termine_endgueltig_loeschen(text[]) from public, anon;
 grant execute on function public.termine_endgueltig_loeschen(text[]) to authenticated;
 
--- Die Spur (feld = 'endgueltig_geloescht', neu = Art) ist zugleich die Sperre: so ein Termin entsteht nie wieder, außer Prüfungen
--- (deren Spiegel im Kalender benutzt beim Neuplanen dieselbe Kennung). Steht die Zeile schon da, gilt sie.
+-- Die Spur (feld = 'endgueltig_geloescht', neu = Art) ist zugleich die Sperre: so ein Termin entsteht nie wieder. Nur die Prüfungstafel darf
+-- beim Neuplanen dieselbe Kennung wieder benutzen. Steht die Zeile schon da, gilt sie. Diese Funktion filtert Sicherungen; Prüfungen lässt sie
+-- durch, weil sonst bei „komplett“ eine wieder geplante Prüfung im Kalender fehlte.
 create or replace function public.termin_ist_endgueltig_weg(p_id text)
  returns boolean language sql stable security definer set search_path to 'public'
 as $function$
@@ -94,7 +95,10 @@ create or replace function public.termin_weg_bleibt_weg() returns trigger
  language plpgsql security definer set search_path to 'public'
 as $function$
 begin
-  if coalesce(new.art, '') <> 'pruefung' and public.termin_ist_endgueltig_weg(new.id) then return null; end if;
+  -- Prüfungen: nur der Server-Spiegel der Prüfungstafel (Merker kompass.w21_spiegel) darf dieselbe Kennung neu anlegen, ein Handy nicht
+  if coalesce(new.art, '') = 'pruefung' and coalesce(current_setting('kompass.w21_spiegel', true), '') = '1' then return new; end if;
+  if exists (select 1 from public.aenderungsprotokoll a where a.tabelle = 'kalender_termine' and a.datensatz_id = new.id and a.feld = 'endgueltig_geloescht')
+     and not exists (select 1 from public.kalender_termine t where t.id = new.id) then return null; end if;
   return new;
 end $function$;
 revoke all on function public.termin_weg_bleibt_weg() from public, anon, authenticated;
@@ -106,7 +110,7 @@ create or replace function public.termine_endgueltig_weg(p_ids text[])
 as $function$
   select coalesce(array_agg(distinct a.datensatz_id), '{}')
     from public.aenderungsprotokoll a
-   where a.tabelle = 'kalender_termine' and a.feld = 'endgueltig_geloescht' and a.neu is distinct from 'pruefung' and a.datensatz_id = any(p_ids)
+   where a.tabelle = 'kalender_termine' and a.feld = 'endgueltig_geloescht' and a.datensatz_id = any(p_ids)
      and a.fahrschule_id = public.my_fahrschule_id() and auth.uid() is not null
      and not exists (select 1 from public.kalender_termine t where t.id = a.datensatz_id);
 $function$;
