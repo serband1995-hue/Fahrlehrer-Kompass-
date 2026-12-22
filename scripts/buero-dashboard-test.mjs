@@ -147,7 +147,7 @@ const WARTE = (page) => page.waitForTimeout(350);
   const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", hash: "#heute" });
   await page.waitForSelector(".kz-kachel", { timeout: 4000 }).catch(() => fehler("Heute: keine Kennzahl-Kacheln"));
   const kach = await page.$$eval(".kz-kachel", (l) => l.map((a) => ({ id: a.dataset.kz, href: a.getAttribute("href"), zahl: a.querySelector(".kz-zahl").textContent.trim(), wandel: !!a.querySelector(".wandel"), spark: !!a.querySelector(".mini") })));
-  if (kach.length !== 5) fehler(`Heute: ${kach.length} statt 5 Kacheln`); // R2 T5: dazu „Offen gesamt“ (Euro)
+  if (kach.length !== 6) fehler(`Heute: ${kach.length} statt 6 Kacheln`); // R2 T5: dazu „Offen gesamt“ (Euro); R3 T2: „Aufgaben offen“
   const ist = Object.fromEntries(kach.map((k) => [k.id, k]));
   // Erwartung aus den Vorführdaten: aktive Schüler (inaktiv_seit leer) und Fahrstunden heute
   const daten = bauDaten(HEUTE).tabellen;

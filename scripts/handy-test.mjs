@@ -15,7 +15,7 @@ const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
 const SEITEN = process.argv.length > 2
   ? process.argv.slice(2)
-  : ["index.html", "buchen.html", "anmelden.html", "storno.html", "check.html", "reaktion.html", "quiz.html", "quiz-lehrer.html", "quiz-tafel.html", "quiz-loesungen.html", "datenschutz.html", "impressum.html", "avv.html", "unterauftragnehmer.html"];
+  : ["index.html", "buchen.html", "anmelden.html", "anwesenheit.html", "storno.html", "check.html", "reaktion.html", "quiz.html", "quiz-lehrer.html", "quiz-tafel.html", "quiz-loesungen.html", "datenschutz.html", "impressum.html", "avv.html", "unterauftragnehmer.html"];
 const GROESSEN = [
   { name: "360 hoch", width: 360, height: 740 },
   { name: "412 hoch", width: 412, height: 915 },

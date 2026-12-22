@@ -10,6 +10,7 @@ const CORE_FILES = [
   "./avv.html",
   "./unterauftragnehmer.html",
   "./index.html",
+  "./theorie-qr.js",
   "./kompass-rechnen.js",
   "./kompass-pruefungstage.js",
   "./buero-pruefungstage.js",
@@ -36,9 +37,12 @@ const CORE_FILES = [
   "./fonts/plus-jakarta-sans-latin-ext-600-normal.woff2",
   "./fonts/plus-jakarta-sans-latin-ext-700-normal.woff2",
   "./buero-anmeldung.js",   // R2 T2: Online-Anmeldung (Büro)
+  "./buero-aufgaben.js",   // R3 T2: Aufgaben (Büro)
   "./buero-diagramm.js",   // Runde 1: Kennzahl- und Diagramm-Bausteine
   "./buero-papierkorb.js",
   "./buero-dokumente.js",   // R2 T4: Dokumente am Schüler
+  "./rechnung-kern.js",   // R3 T1: Rechnungen (Rechnen, DATEV)
+  "./buero-rechnungen.js",   // R3 T1: Rechnungen (Büro)
   "./vendor/supabase-js-2.119.2.js",
   "./fonts/barlow-latin-400-normal.woff2",
   "./fonts/barlow-latin-500-normal.woff2",
@@ -69,6 +73,10 @@ const CORE_FILES = [
   "./fuhrpark-app.js",    // W44: Anschluss an die App
   "./fuhrpark.css",
   "./schueler-ueberblick.js",
+  "./buero-export.js",
+  "./zeit-kern.js",   // R3 T3: Zeiterfassung
+  "./zeit-app.js",    // R3 T3: Stempel-Knopf (App)
+  "./buero-zeit.js",  // R3 T3: Zeiterfassung (Büro)
   "./verkehrstafel.js",        // W39: Verkehrstafel (aus index.html ausgelagert)
   "./verkehrstafel-format.js", // W39: Datenformat der Tafelbilder (Version 2)
   "./verkehrstafel-strassen.js",  // W40: bildfüllende Straßen-Vorlagen

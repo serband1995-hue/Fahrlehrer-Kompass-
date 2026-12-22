@@ -30,6 +30,8 @@ jobs:
           node-version: 22
       - name: Release-Check (Versionen, Geheimnisse, Hinweis auf fremde E-Mails)
         run: bash scripts/release-check.sh
+      - name: "R3 T4: Kalender-Abo (ICS-Ausgabe, nur eigene Termine, falscher Schlüssel)"
+        run: node --experimental-strip-types scripts/kalender-abo-test.mjs
       - name: Rechen-Test
         run: node scripts/rechnen-test.mjs && node scripts/konflikt-test.mjs && node scripts/komma-test.mjs
       - name: "Übrige Fahrchecks: Rechnung (Werkstatt 10.12.)"
@@ -84,13 +86,19 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w44-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45b-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/fuhrpark-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/zeiterfassung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w46-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/archiv-auto-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/dokumente-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/kalender-abo-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/theorie-qr-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/rechnungen-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/aufgaben-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
           bash scripts/kunden-parallel-test.sh
+          bash scripts/rechnungen-parallel-test.sh
 
   # 🗣 Serband 21.11.2026: „sorge dafür, dass solche Fehler nicht nochmal vorkommen“ (Jelena: Leitung, die selbst fährt,
   # fand keinen Weg, Schüler anzulegen). Jede Rolle wird vom Start bis zum gespeicherten Schüler durchgespielt.
@@ -111,6 +119,8 @@ jobs:
           npx -y playwright@1.63.0 install --with-deps chromium
       - name: "Rollen-Test (jede Rolle: Startansicht, Schüler anlegen, gespeichert)"
         run: NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs
+      - name: "R3 T4: Kalender-Abo in den Einstellungen"
+        run: NODE_PATH=$(npm root -g) node scripts/kalender-abo-app-test.mjs
       - name: "Zurück-Taste zwischen App und Büro-Seite (18.12.2026: Vor/Zurück, kein Aufblähen des Verlaufs)"
         run: NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs
       - name: "R2 T2: Online-Anmeldung (öffentliche Seite am Handy, Büro-Seite je Rolle, Übernahme, Vertrag)"
@@ -123,6 +133,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/verkauf-test.mjs
       - name: "Zugang-Test (Fahrlehrer bearbeiten und löschen, Rechte je Rolle)"
         run: NODE_PATH=$(npm root -g) node scripts/zugang-test.mjs
+      - name: "R3 T2: Aufgaben im Büro (Kachel, Filter, Fahrlehrer, Papierkorb, Frist zu Aufgabe, alte Datenbank)"
+        run: NODE_PATH=$(npm root -g) node scripts/aufgaben-test.mjs
       - name: "Ausbildungsnachweis (Büro: Übersicht, Ändern mit Spur, Papierkorb, Druck)"
         run: NODE_PATH=$(npm root -g) node scripts/nachweis-test.mjs
       - name: "Neuigkeiten (Zeitstrahl, Hinweis nach Update ohne Knopf)"
@@ -155,6 +167,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/schuelerliste-test.mjs
       - name: "Kalender: Termine erst nach 0,8 s Halten ziehen (W17)"
         run: NODE_PATH=$(npm root -g) node scripts/kalender-halten-test.mjs && NODE_PATH=$(npm root -g) node scripts/konflikt-browser-test.mjs
+      - name: "R3 T5: Theorie-Anwesenheit per QR-Code (Fahrlehrer und Schüler-Seite)"
+        run: NODE_PATH=$(npm root -g) node scripts/theorie-qr-test.mjs
       - name: "Wartet auf Theorie: grüner Knopf (K14)"
         run: NODE_PATH=$(npm root -g) node scripts/theorie-wartet-test.mjs
       - name: Umschreiber vom Büro (W22)
@@ -177,6 +191,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/mehrfach-absage-test.mjs
       - name: "Fuhrpark (W44): Termin kennt sein Auto fest, Büro speichert Verbindung und Name"
         run: NODE_PATH=$(npm root -g) node scripts/fuhrpark-test.mjs
+      - name: "Zeiterfassung (R3 T3): stempeln, nachtragen, Protokoll, Export, Büro und App"
+        run: NODE_PATH=$(npm root -g) node scripts/zeiterfassung-test.mjs
       - name: "Preisliste im Büro (K9: gültig ab, Verlauf, Herunterladen)"
         run: NODE_PATH=$(npm root -g) node scripts/preisliste-test.mjs
       - name: "W15 Reaktivierung entfällt laut Preisliste = keine Sperre (Büro und App)"
@@ -255,6 +271,7 @@ jobs:
         run: |
           NODE_PATH=$(npm root -g) node scripts/dokumente-test.mjs
           NODE_PATH=$(npm root -g) node scripts/konto-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/rechnungen-test.mjs
       - name: "W18 Live-Probe als Trockenlauf in PGlite (Rücknahme, Trennung, Migration Rolle im WITH CHECK)"
         run: |
           npm i --silent --no-save --prefix /tmp/w18-pg @electric-sql/pglite@0.2.17

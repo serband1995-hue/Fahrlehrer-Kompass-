@@ -898,9 +898,27 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     }
     return null;
   }
+  // R3 T3: wie die Auslöser auf arbeitszeiten (20261222_r3_t3_01), vereinfacht: Name, Tag, Stand und Protokoll
+  function azSpur(alt, r) {
+    const jetzt = new Date().toISOString(), si = meineSitzung(), per = si && personen().find((x) => x.id === si.person);
+    const d = new Date(r.beginn); r.datum = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    r.geaendert_am = new Date(Date.now() + tabelle("arbeitszeit_protokoll").length).toISOString();
+    if (!alt) {
+      const p = r.person_art === "buero" ? personen().find((x) => x.id === r.person_id) : (F.tabellen.profiles || []).find((x) => x.id === r.person_id);
+      Object.assign(r, { ende: r.ende || null, geloescht_am: null, grund: r.grund || null, person_name: p ? p.name : null, nachtraeglich: !!r.ende });
+    }
+    const stand = (x) => ({ beginn: x.beginn, ende: x.ende, pausen: x.pausen });
+    // wie in der Datenbank: ein normaler Stempel fügt nur neue, frische Zeitpunkte hinzu; alles andere ist eine Korrektur
+    const frisch = (x) => !x || Date.now() - new Date(x).getTime() < 15 * 60000;
+    const stempel = () => alt.beginn === r.beginn && (alt.ende === r.ende || (!alt.ende && frisch(r.ende))) && (r.pausen || []).length >= (alt.pausen || []).length
+      && (r.pausen || []).every((p, i) => { const a = (alt.pausen || [])[i]; return a ? a.von === p.von && (a.bis === p.bis || (!a.bis && frisch(p.bis))) : frisch(p.von) && frisch(p.bis); });
+    const aktion = !alt ? (r.ende ? "nachtrag" : "stempel") : !alt.geloescht_am && r.geloescht_am ? "geloescht" : alt.geloescht_am && !r.geloescht_am ? "wiederhergestellt" : stempel() ? "stempel" : "korrektur";
+    if (aktion === "korrektur") r.nachtraeglich = true;
+    tabelle("arbeitszeit_protokoll").push({ id: tabelle("arbeitszeit_protokoll").length + 1, fahrschule_id: r.fahrschule_id, zeit_id: r.id, person_art: r.person_art, person_id: r.person_id, aktion, alt: alt ? stand(alt) : null, neu: stand(r), grund: r.grund || null, geaendert_von_name: per ? per.name : meinProfil().name, geaendert_am: jetzt });
+  }
   class Abfrage {
     constructor(name) { this.name = name; this.filter = []; this.art = "select"; this.einzeln = null; this.sort = []; this.grenze = null; this.nachher = false; }
-    select() { if (this.art !== "select") this.nachher = true; return this; }
+    select(spalten) { if (this.art !== "select") this.nachher = true; this.spalten = spalten; return this; }
     eq(k, v) { this.filter.push((r) => r[k] === v); return this; }
     neq(k, v) { this.filter.push((r) => r[k] !== v); return this; }
     in(k, l) { this.filter.push((r) => l.includes(r[k])); return this; }
@@ -924,6 +942,9 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     ausfuehren() {
       const t = tabelle(this.name);
       if (F.fehler && F.fehler[this.name]) return { data: null, error: { message: F.fehler[this.name] } };
+      // Tests: Datenbank ohne neue Spalten (F.spaltenFehlen = { tabelle: ["spalte"] })
+      { const weg = F.spaltenFehlen && F.spaltenFehlen[this.name]; const w = weg && weg.find((c) => String(this.spalten || "").includes(c));
+        if (w) return { data: null, error: { code: "42703", message: `column ${this.name}.${w} does not exist` } }; }
       { const fp = fuhrparkRegel(this); if (fp) return fp; } // W44
       let daten;
       if (this.art === "insert") {
@@ -931,6 +952,8 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
         // wie der Trigger in der Datenbank: wer die Aufgabe anlegt, kommt aus der PIN-Sitzung
         if (this.name === "schueler_aufgaben") { const si = meineSitzung(); const p = si && personen().find((x) => x.id === si.person); daten.forEach((r) => { r.von_person_id = si ? si.person : null; r.bearbeiter = p ? p.name : null; }); }
         // wie der Schutz-Trigger der Preisliste (K9): Verfasser und Zeit vom Server
+        // wie die Vorgaben der Tabelle rechnungen (R3 T1): ein neuer Datensatz ist immer ein Entwurf
+        if (this.name === "rechnungen") daten.forEach((r) => Object.assign(r, { status: "entwurf", art: "rechnung", nummer: null, lfd: null, geloescht_am: null, storno_von: null }));
         if (this.name === "fahrschule_preise") { const si = meineSitzung(); const p = si && personen().find((x) => x.id === si.person); daten.forEach((r) => { r.angelegt_von = (F.session && F.session.user && F.session.user.id) || null; r.angelegt_am = new Date().toISOString(); r.bearbeiter = p ? p.name : null; }); }
         // W26: Kundennummer vergibt nur der Server (fortlaufend je Fahrschule, nie vom Client)
         if (this.name === "schueler") daten.forEach((r) => { r.kundennummer = t.concat(daten.filter((y) => y !== r && y.kundennummer)).filter((x) => x.fahrschule_id === r.fahrschule_id).reduce((a, x) => Math.max(a, Number(x.kundennummer) || 0), 0) + 1; }); // fortlaufend auch innerhalb eines Mehrfach-Inserts (R1 T4: CSV-Import)
@@ -949,6 +972,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
         if (this.name === "zahlungs_mails") daten.forEach((r) => { r.angelegt_am = r.angelegt_am || new Date().toISOString(); });
         if (this.name === "fahrschule_pakete") paketStempel(daten);
         if (this.name === "kalender_termine") daten.forEach((r) => terminSpur(null, r));
+        if (this.name === "arbeitszeiten") daten.forEach((r) => azSpur(null, r));
       } else if (this.art === "upsert") {
         const k = this.konflikt.split(",");
         daten = this.daten.map((r) => {
@@ -970,7 +994,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
             Object.assign(r, n, { aktualisiert_am: new Date().toISOString() });
             const f2 = w21TagNachziehen(r, alt); if (f2) { Object.assign(r, alt); return { data: null, error: { message: f2 } }; }
           }
-        } else daten.forEach((r) => { const alt = kopie(r); Object.assign(r, kopie(this.werte)); if (this.name === "kalender_termine") { w21KalenderSchutz(alt, r); terminSpur(alt, r); } if (this.name === "kalender_pruefungen") w21KpNachPt(r, alt); if (this.name === "schueler" && this.werte && "inaktiv_seit" in this.werte) r.archiv_auto_pt = null; });
+        } else daten.forEach((r) => { const alt = kopie(r); Object.assign(r, kopie(this.werte)); if (this.name === "kalender_termine") { w21KalenderSchutz(alt, r); terminSpur(alt, r); } if (this.name === "arbeitszeiten") azSpur(alt, r); if (this.name === "kalender_pruefungen") w21KpNachPt(r, alt); if (this.name === "schueler" && this.werte && "inaktiv_seit" in this.werte) r.archiv_auto_pt = null; });
         if (this.name === "pruefungstermine" || this.name === "kalender_pruefungen") archivDemo(daten.map((r) => r.schueler_id)); // R1/T2
         if (this.name === "fahrschule_pakete") paketStempel(daten);
       } else if (this.art === "delete") {

@@ -1,0 +1,104 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Theorie-Anwesenheit</title>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0c1410;color:#eaf1ec;margin:0;padding:0 0 40px;}
+  .wrap{max-width:480px;margin:0 auto;padding:28px 16px;text-align:center;}
+  h1{font-size:20px;margin:0 0 18px;}
+  .karte{background:#182b25;border:1px solid rgba(150,200,165,.18);border-radius:12px;padding:22px 16px;}
+  .karte.gut{background:rgba(74,139,69,.22);border-color:rgba(120,170,140,.5);}
+  .karte.schlecht{background:rgba(224,138,122,.12);border-color:rgba(224,138,122,.45);}
+  #titel{font-size:19px;font-weight:700;margin:0 0 8px;}
+  #text{font-size:15px;line-height:1.5;margin:0;color:#cfdcd4;}
+  button{font-family:inherit;min-height:44px;padding:12px 18px;border-radius:12px;border:none;font-size:15px;font-weight:700;cursor:pointer;margin-top:14px;}
+  #nochmal{background:#4a8b45;color:#fff;width:100%;}
+  #vergessen{background:none;color:#9db3a8;text-decoration:underline;font-weight:400;font-size:13.5px;}
+  .klein{font-size:12.5px;color:#9db3a8;line-height:1.5;margin-top:18px;}
+  .klein a{color:#9db3a8;display:inline-block;padding:13px 10px;min-height:44px;}
+</style></head><body><div class="wrap">
+  <h1>Theorie-Anwesenheit</h1>
+  <div class="karte" id="karte" role="status" aria-live="polite"><p id="titel">Einen Moment …</p><p id="text"></p><button type="button" id="nochmal" hidden>Nochmal versuchen</button></div>
+  <button type="button" id="vergessen" hidden>Nicht dein Ausweis? Von diesem Handy entfernen</button>
+  <p class="klein">Gespeichert werden deine Anwesenheit (Lektion und Datum) und eine zufällige Kennung dieses Handys. <a href="datenschutz.html">Datenschutz</a></p>
+  <noscript><p>Bitte JavaScript einschalten.</p></noscript>
+</div>
+<script>
+"use strict";
+const API = "https://oectrvkjunntzsggyhxv.supabase.co/rest/v1/rpc/theorie_qr_einchecken";
+const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9lY3RydmtqdW5udHpzZ2d5aHh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1ODkyMjYsImV4cCI6MjA5ODE2NTIyNn0.8zmIzvyKh9x_WvykSO9LJczhff_eztl3rSycqmlPHPY"; // öffentlicher Schlüssel, derselbe wie in der App
+const el = (id) => document.getElementById(id);
+const merke = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+const lies = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+let auftrag = null;
+function zeige(art, titel, text, nochmal) {
+  el("karte").className = "karte" + (art ? " " + art : "");
+  el("titel").textContent = titel; el("text").textContent = text || "";
+  el("nochmal").hidden = !nochmal;
+  el("vergessen").hidden = !lies("tq-ausweis");
+}
+function geraet() {
+  let g = lies("tq-geraet");
+  if (!/^[0-9a-f]{32}$/.test(g)) { g = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); merke("tq-geraet", g); }
+  return g;
+}
+const NEU_SCANNEN = "Bitte den Code auf dem Bildschirm im Theorieraum noch einmal scannen.";
+const FEHLER = {
+  code: ["Dieser Code gilt nicht", NEU_SCANNEN],
+  code_alt: ["Der Code ist abgelaufen", "Er wechselt alle 30 Sekunden. " + NEU_SCANNEN],
+  ausweis: ["Dein Ausweis gilt nicht", "Bitte sag deinem Fahrlehrer Bescheid. Du bekommst einen neuen Theorie-Ausweis."],
+  vorbei: ["Zu spät zum Scannen", "Das Zeitfenster ist vorbei. Bitte sag deinem Fahrlehrer Bescheid."],
+  zu_frueh: ["Noch zu früh", "Bitte kurz vor Beginn noch einmal scannen."],
+  entfernt: ["Nicht eingetragen", "Bitte sag deinem Fahrlehrer Bescheid."],
+  handy: ["Nicht eingetragen", "Mit diesem Handy wurde schon jemand anderes eingetragen. Bitte sag deinem Fahrlehrer Bescheid."],
+  voll: ["Nicht eingetragen", "Der Unterricht ist voll. Bitte sag deinem Fahrlehrer Bescheid."],
+  zu_oft: ["Zu viele Versuche", "Bitte eine Minute warten und neu scannen."]
+};
+let laeuft = false;
+async function einchecken() {
+  const schluessel = lies("tq-ausweis");
+  if (!schluessel) { zeige("schlecht", "Dein Handy ist noch nicht eingerichtet", "Frag deinen Fahrlehrer nach deinem persönlichen Theorie-Ausweis. Danach den Code im Raum noch einmal scannen."); return; }
+  if (laeuft) return; laeuft = true;
+  zeige("", "Einen Moment …", "");
+  try {
+    const ac = new AbortController(), zeit = setTimeout(() => ac.abort(), 12000);
+    const res = await fetch(API, { method: "POST", signal: ac.signal, headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_sitzung: auftrag.s, p_code: auftrag.c, p_schluessel: schluessel, p_geraet: geraet() }) });
+    clearTimeout(zeit);
+    const r = await res.json();
+    if (!res.ok || !r) throw new Error("Antwort");
+    if (r.ok) {
+      const wo = (r.lektionen || []).map((k) => "Lektion " + k).join(" + ");
+      zeige("gut", r.schon ? "Du bist schon eingetragen" : "Du bist eingetragen", (r.vorname ? r.vorname + ", " : "") + wo + ". Du kannst die Seite schließen.");
+    } else { const f = FEHLER[r.fehler] || FEHLER.code; zeige("schlecht", f[0], f[1]); }
+  } catch (e) { zeige("schlecht", "Keine Verbindung", "Bitte Internet prüfen und gleich nochmal versuchen.", true); }
+  finally { laeuft = false; }
+}
+function start() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const k = p.get("k"), s = p.get("s"), c = p.get("c");
+  // Der Ausweis und der Code verschwinden gleich aus der Adresszeile (Verlauf, Bildschirmfoto)
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  if (k !== null) {
+    const alt = lies("tq-ausweis");
+    // ein fremder Link darf den gespeicherten Ausweis nicht unbemerkt ersetzen
+    if (/^[0-9a-f]{64}$/.test(k) && alt && alt !== k && !confirm("Auf diesem Handy ist schon ein Ausweis gespeichert. Durch den neuen ersetzen?\nNur bestätigen, wenn der neue Link für dich ist.")) zeige("", "Nichts geändert", "Dein bisheriger Ausweis bleibt auf diesem Handy gespeichert.");
+    else if (/^[0-9a-f]{64}$/.test(k) && merke("tq-ausweis", k)) zeige("gut", "Dein Handy ist eingerichtet", "Dein Ausweis ist auf diesem Handy gespeichert. Nicht weitergeben. Jetzt den Code auf dem Bildschirm im Theorieraum scannen.");
+    else zeige("schlecht", "Einrichten ging nicht", "Bitte öffne den Link in Safari oder Chrome, nicht im privaten Fenster.");
+    return;
+  }
+  if (s && c) { auftrag = { s, c }; einchecken(); return; }
+  if (auftrag) return;
+  zeige("", lies("tq-ausweis") ? "Dein Handy ist eingerichtet" : "So geht es", lies("tq-ausweis") ? "Zum Eintragen den Code auf dem Bildschirm im Theorieraum scannen." : "Zuerst deinen persönlichen Theorie-Ausweis vom Fahrlehrer öffnen, dann im Unterricht den Code auf dem Bildschirm scannen.");
+}
+el("nochmal").addEventListener("click", einchecken);
+el("vergessen").addEventListener("click", () => {
+  if (!confirm("Ausweis von diesem Handy entfernen?")) return;
+  merke("tq-ausweis", null); auftrag = null; zeige("", "Ausweis entfernt", "Für die Anwesenheit brauchst du wieder deinen persönlichen Theorie-Ausweis.");
+});
+window.addEventListener("hashchange", start);
+start();
+</script>
+</body></html>

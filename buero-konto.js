@@ -176,10 +176,11 @@ function kontoAkte(x) {
     ${hinweise.length ? `<div class="karte kto-hinweise" data-konto-hinweise>${hinweise.map((h) => `<p class="leise klein">${esc(h)}</p>`).join("")}</div>` : ""}
     <section class="karte akte-karte"><div class="karte-kopf"><h3>Leistungen</h3></div>${kontoLeistungenHTML(k)}</section>
     <section class="karte akte-karte"><div class="karte-kopf"><h3>Zahlungen</h3>${typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}</div>${zahlenDa ? kontoZahlungenHTML(k) : `<p class="leise">${stand === "laedt" ? "Wird geladen …" : "Gerade nicht verfügbar."}</p>`}</section>
+    ${typeof reAkteKarte === "function" ? reAkteKarte(x) : ""}
     <p class="leise klein">Gerechnet wird nur aus dem, was schon im Kompass steht: verkauftes Paket oder Preisliste, abgehakte Fahrstunden und die Belege. Hier wird nichts geändert.</p>
   </div>`;
 }
-function kontoBinde(ziel, x) { /* nur Anzeige: die Knöpfe („Beleg erstellen“) bindet bindeAkte über data-akte-beleg */ }
+function kontoBinde(ziel, x) { if (typeof reAkteBinde === "function") reAkteBinde(ziel, x); /* „Beleg erstellen“ bindet bindeAkte über data-akte-beleg */ }
 
 /* ---------- Büro › Heute: Kachel „Offen gesamt“ ---------- */
 function kontoGesamt() {
