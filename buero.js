@@ -2511,6 +2511,7 @@ for (const ev of ["popstate", "hashchange"]) window.addEventListener(ev, () => {
 function akteEntwurfOffen(ziel) {
   const ae = document.activeElement;
   if (ae && ziel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+  if (typeof dokEntwurfOffen === "function" && dokEntwurfOffen(ziel)) return true; // R2 T4: gewählte Dateien oder laufender Upload gehen nicht verloren
   return [...ziel.querySelectorAll("textarea")].some((t) => t.value.trim());
 }
 // Nach dem Schließen eines Fensters (Bearbeiten, Beleg, Fahrstunde …) und wenn der Cursor ein Feld verlässt: nachholen, was übersprungen wurde

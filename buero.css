@@ -1648,10 +1648,37 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 .dok-name{font-family:var(--f-kopf);font-weight:600;overflow-wrap:anywhere;}
 .dok-meta{margin-top:2px;}
 .dok-knoepfe{display:flex;gap:8px;flex-wrap:wrap;}
-.dok-knoepfe .knopf{min-height:40px;}
+.dok-knoepfe .knopf{min-height:44px;}
 .dok-im-korb .dok-name{color:var(--muted);text-decoration:line-through;}
-.dok-korb>summary{cursor:pointer;font-family:var(--f-kopf);font-weight:600;min-height:32px;display:flex;align-items:center;}
+.dok-korb>summary{cursor:pointer;font-family:var(--f-kopf);font-weight:600;min-height:44px;display:flex;align-items:center;}
 .dok-korb[open]>summary{margin-bottom:4px;}
 @media (max-width:900px){ .dok-seite .kz-reihe{grid-template-columns:repeat(2,minmax(0,1fr));} .dok-form{grid-template-columns:minmax(0,1fr);} .dok-form .knopf{width:100%;} }
 @media (max-width:520px){ .dok-knoepfe{width:100%;} .dok-knoepfe .knopf{flex:1 1 calc(50% - 8px);min-height:44px;} .dok-seite .akte-karte{padding:16px;} }
 #dokInhalt{display:flex;flex-direction:column;gap:16px;min-width:0;}
+/* R2 T4 (Nachbesserung): Pflicht-Status zuerst, eigener Dateiknopf, Aktionen hinter „⋯“ */
+.dok-stand{padding:16px 20px;}
+.dok-status-text{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-family:var(--f-kopf);font-weight:700;font-size:18px;}
+.dok-pfliste{list-style:none;margin:0;padding:0;}
+.dok-pf{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--line-soft);}
+.dok-pf-name{flex:1 1 auto;font-weight:600;min-width:0;}
+.dok-pf-stand{color:var(--muted);white-space:nowrap;}
+.dok-pf.fehlt .dok-pf-stand{color:var(--txt);font-weight:700;}
+.dok-haken{color:var(--akzent-dark);font-weight:800;}
+.dok-pf .knopf{min-height:44px;}
+.dok-neu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;width:fit-content;padding:0 18px;}
+.dok-neu>summary::-webkit-details-marker{display:none;}
+.dok-neu[open]>summary{margin-bottom:14px;}
+.dok-wahl{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);color:var(--txt);font:inherit;}
+.dok-dateizeile{display:flex;align-items:center;gap:12px;min-width:0;}
+.dok-dateiknopf{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;flex:0 0 auto;}
+.dok-dateiname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;}
+.dok-versteckt{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden;pointer-events:none;}
+.dok-datei:focus-within .dok-dateiknopf{outline:2px solid var(--fokus,var(--akzent));outline-offset:2px;}
+.dok-knoepfe{align-items:center;}
+.dok-mehr{position:relative;}
+.dok-mehr>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;font-weight:800;}
+.dok-mehr>summary::-webkit-details-marker{display:none;}
+.dok-menue{position:absolute;right:0;top:100%;z-index:5;margin-top:4px;display:flex;flex-direction:column;gap:4px;padding:6px;min-width:190px;background:var(--surface);border:1px solid var(--line);border-radius:10px;}
+.dok-menue .knopf{justify-content:flex-start;text-align:left;min-height:44px;}
+@media (max-width:520px){ .dok-knoepfe{width:auto;margin-left:auto;} .dok-knoepfe .knopf{flex:0 0 auto;min-height:44px;} .dok-neu>summary{width:100%;} .dok-mehr>summary{min-height:44px;} .dok-stand{padding:14px 16px;} .dok-pf-stand{font-size:14px;} }
+.dok-datei{position:relative;} .dok-versteckt{left:0;top:0;}

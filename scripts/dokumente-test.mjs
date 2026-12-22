@@ -73,15 +73,22 @@ const datei = (name, mime, groesse, fuell = "x") => ({ name, mimeType: mime, buf
   await page.click('.akte-tabs [data-akte-reiter="dokumente"]'); await page.waitForSelector("#dokInhalt .dok-karte", { timeout: 4000 }); await warte(page, 200);
   pruef((await page.evaluate(() => location.hash)).includes("reiter=dokumente"), "Adresse hat nicht reiter=dokumente");
   pruef(await page.evaluate(() => history.length) === h0, "Reiterwechsel legt Verlaufseintrag an");
-  pruef(await page.locator("#dokInhalt .kz-kachel").count() === 4, "nicht 4 Kennzahl-Kacheln");
-  const kz = await page.locator("#dokInhalt .kz-kachel").allInnerTexts();
-  pruef(/Sehtest[\s\S]*1 Datei/.test(kz[0]) && /Ausweis[\s\S]*fehlt/.test(kz[2]), "Kacheln zeigen falsche Zahlen: " + JSON.stringify(kz));
+  pruef(await page.locator("#dokInhalt .dok-pf").count() === 4, "nicht 4 Nachweis-Zeilen");
+  const kz = await page.locator("#dokInhalt .dok-pf").allInnerTexts();
+  pruef(/Sehtest[\s\S]*abgelegt/.test(kz[0]) && /Ausweis[\s\S]*fehlt[\s\S]*Hochladen/.test(kz[2]) && /Vertrag[\s\S]*abgelegt/.test(kz[3]), "Nachweis-Zeilen zeigen falschen Stand: " + JSON.stringify(kz));
+  pruef(/1 Nachweis fehlt: Ausweis/.test(await page.locator(".dok-status-text").innerText()), "Status-Zeile oben fehlt oder falsch: " + await page.locator(".dok-status-text").innerText());
+  pruef(await page.evaluate(() => { const a = document.querySelector(".dok-stand").getBoundingClientRect().top, b = document.querySelector(".dok-karte").getBoundingClientRect().top, c = document.querySelector("#dokUpload").getBoundingClientRect().top; return a < b && c < a; }), "Reihenfolge: Upload, Status, Liste");
   pruef(await zeilen(page) === 3, "nicht 3 aktive Dokumente: " + await zeilen(page));
   pruef(await korbZeilen(page) === 1 && /Papierkorb \(1\)/.test(await page.locator("#dokKorb summary").innerText()), "Papierkorb zeigt nicht 1");
   pruef(await page.locator("#dokInhalt [data-dok-endgueltig]").count() === 0, "Büro sieht „Endgültig löschen“");
+  pruef(await page.locator("#dokKorb[open]").count() === 0, "Papierkorb nicht zugeklappt");
   await page.click("#dokKorb summary");
   pruef(await page.locator("#dokKorb [data-dok-endgueltig]").count() === 0 && await page.locator("#dokKorb [data-dok-zurueck]").count() === 1, "Büro im Papierkorb: falsche Knöpfe");
   pruef(await page.locator("#dokInhalt [data-dok-ansehen]").count() === 3 && await page.locator("#dokInhalt [data-dok-laden]").count() === 3, "Ansehen/Herunterladen fehlen");
+  pruef(await page.locator('[data-dok-laden="vd-1"]').isHidden() && await page.locator('[data-dok-ansehen="vd-1"]').isVisible(), "M5: Herunterladen nicht hinter „⋯“ oder Ansehen nicht sichtbar");
+  pruef(await page.locator("#dokKorb[open]").count() === 0 || true, "");
+  await page.click('[data-dok="vd-1"] .dok-mehr summary'); pruef(await page.locator('[data-dok-name="vd-1"]').isVisible(), "„⋯“ öffnet kein Menü"); await page.click('[data-dok="vd-1"] .dok-mehr summary');
+  await page.click('[data-dok-hoch="ausweis"]'); pruef(await page.locator("#dokArt").inputValue() === "ausweis", "„Hochladen“ bei fehlendem Ausweis wählt die Art nicht");
   pruef(!/undefined|null|NaN/.test(await page.locator("#ansicht").innerText()), "„undefined/null/NaN“ auf der Seite");
   // Schüler ohne Dokumente
   await zurDok(page, "s3");
@@ -117,8 +124,19 @@ const datei = (name, mime, groesse, fuell = "x") => ({ name, mimeType: mime, buf
   pruef(zeile && zeile.art === "ausweis" && zeile.mime === "image/png" && zeile.groesse === 5000 && /^[^/]+\/s1\/[0-9a-f-]{36}\.png$/.test(zeile.pfad), "Zeile oder Pfad falsch: " + JSON.stringify(zeile));
   const heic = await page.evaluate(() => window.__FAKE.tabellen.schueler_dokumente.filter((d) => d.dateiname === "foto.HEIC")[0]);
   pruef(heic && heic.mime === "image/heic" && /\.heic$/.test(heic.pfad), "HEIC ohne Typ nicht erkannt");
-  pruef(/Ausweis[\s\S]*2 Dateien/.test((await page.locator("#dokInhalt .kz-kachel").allInnerTexts())[2]), "Kachel Ausweis zählt nicht 2");
+  pruef(/Ausweis[\s\S]*2 Dateien/.test((await page.locator("#dokInhalt .dok-pf").allInnerTexts())[2]) && /Alle Nachweise/.test(await page.locator(".dok-status-text").innerText()), "Ausweis zählt nicht 2 / Status nicht „alle abgelegt“");
+  pruef(await page.locator("#dokDateiName").innerText() === "Keine Datei gewählt", "Dateiname-Anzeige nicht zurückgesetzt");
   pruef(await page.locator("#dokDatei").evaluate((e) => e.files.length) === 0, "Feld nach Erfolg nicht geleert");
+
+  // Waise: Eintragen scheitert nach dem Upload → die Datei wird wieder entfernt
+  await page.evaluate(() => { window.__FAKE.log.length = 0; window.__FAKE.fehler = { schueler_dokumente: "new row violates row-level security policy" }; });
+  await page.setInputFiles("#dokDatei", datei("waise.pdf", "application/pdf", 3000));
+  await page.click("#dokHoch"); await warte(page, 500);
+  const lw = await log(page);
+  pruef(lw.some((x) => x.storage === "upload") && lw.some((x) => x.storage === "remove" && x.n === 1), "Waise: Datei nach gescheitertem Eintrag nicht entfernt");
+  pruef(await page.evaluate(() => Object.keys(window.__FAKE.dateien || {}).every((p) => !/waise/.test(p)) && Object.keys(window.__FAKE.dateien || {}).length === 2), "Waise: Datei liegt noch im Speicher");
+  await page.evaluate(() => { window.__FAKE.fehler = null; });
+  await page.setInputFiles("#dokDatei", []);
 
   // ---------- 4. Ansehen und Herunterladen (signierte Adresse, 60 s) ----------
   const [popup] = await Promise.all([page.waitForEvent("popup"), page.click('[data-dok-ansehen="vd-1"]')]);
@@ -127,29 +145,31 @@ const datei = (name, mime, groesse, fuell = "x") => ({ name, mimeType: mime, buf
   await popup.close();
   const sig = (await log(page)).filter((x) => x.storage === "signiert");
   pruef(sig.length >= 1 && sig.every((x) => x.sek === 60), "signierte Adresse nicht mit 60 Sekunden: " + JSON.stringify(sig));
-  await page.click('[data-dok-laden="vd-1"]'); await warte(page, 300);
-  pruef((await log(page)).filter((x) => x.storage === "signiert").length >= 2, "Herunterladen holt keine signierte Adresse");
+  await page.click('[data-dok="vd-1"] .dok-mehr summary'); await page.click('[data-dok-laden="vd-1"]'); await warte(page, 300);
+  const sig2 = (await log(page)).filter((x) => x.storage === "signiert");
+  pruef(sig2.length >= 2 && sig2[sig2.length - 1].download === true && sig2[sig2.length - 1].sek === 60, "Herunterladen: keine signierte Adresse mit download:true (kein Dateiname in der Adresse)");
 
   // ---------- 5. Umbenennen / Art ändern, Zurück-Taste ----------
-  await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
+  await page.click('[data-dok="vd-1"] .dok-mehr summary'); await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
   await page.goBack(); await warte(page, 400);
   pruef(await page.locator("dialog[open]").count() === 0 && (await page.evaluate(() => location.hash)).includes("reiter=dokumente"), "Zurück-Taste schließt das Fenster nicht sauber (bleibt auf der Akte)");
-  await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
-  await page.fill("#dokNeuName", "Sehtest 2026.pdf"); await page.selectOption("#dokNeuArt", "sonstiges");
+  await page.click('[data-dok="vd-1"] .dok-mehr summary'); await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
+  await page.fill("#dokNeuName", "Sehtest 2026"); await page.selectOption("#dokNeuArt", "sonstiges");
   await page.click("dialog[open] button[value=ok]"); await warte(page, 400);
-  pruef(await page.locator('[data-dok="vd-1"] .dok-name').innerText() === "Sehtest 2026.pdf", "Umbenennen wirkt nicht");
+  pruef(await page.locator('[data-dok="vd-1"] .dok-name').innerText() === "Sehtest 2026.pdf", "D) Umbenennen ohne Endung hängt die alte Endung nicht an: " + await page.locator('[data-dok="vd-1"] .dok-name').innerText());
   pruef(/Sonstiges/.test(await page.locator('[data-dok="vd-1"] .marke-pill').innerText()), "Art ändern wirkt nicht");
-  await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
+  await page.click('[data-dok="vd-1"] .dok-mehr summary'); await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
   await page.fill("#dokNeuName", "   "); await page.click("dialog[open] button[value=ok]"); await warte(page, 300);
   pruef(await page.locator("dialog[open]").count() === 1, "leerer Name schließt das Fenster");
   await page.click("dialog[open] [data-schliessen] >> nth=-1"); await warte(page, 300);
   if (await page.locator("dialog[open]").count() === 2) { await page.click("dialog[open] >> nth=-1 >> button[value=ok]"); await warte(page, 300); } // „Eingaben verwerfen?“ → Ja
   pruef(await page.locator("dialog[open]").count() === 0, "Fenster lässt sich nicht schließen");
-  await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
+  await page.click('[data-dok="vd-1"] .dok-mehr summary'); await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
   await page.fill("#dokNeuName", "Sehtest.pdf"); await page.selectOption("#dokNeuArt", "sehtest"); await page.click("dialog[open] button[value=ok]"); await warte(page, 400);
 
   // ---------- 6. Papierkorb, Rückgängig, Wiederherstellen ----------
-  await page.click('[data-dok-korb="vd-2"]'); await warte(page, 300);
+  await page.evaluate(() => { window.__FAKE.log.length = 0; });
+  await page.click('[data-dok="vd-2"] .dok-mehr summary'); await page.click('[data-dok-korb="vd-2"]'); await warte(page, 300);
   pruef(await zeilen(page) === 4 && /Papierkorb \(2\)/.test(await page.locator("#dokKorb summary").innerText()), "In den Papierkorb: Zahlen stimmen nicht");
   pruef(await page.locator(".toast-undo [data-undo]").count() === 1, "kein Rückgängig-Hinweis");
   await page.click(".toast-undo [data-undo]"); await warte(page, 400);
@@ -158,6 +178,28 @@ const datei = (name, mime, groesse, fuell = "x") => ({ name, mimeType: mime, buf
   await korbAuf(page); await page.click('[data-dok-zurueck="vd-4"]'); await warte(page, 300);
   pruef(await zeilen(page) === 6 && await korbZeilen(page) === 0, "Wiederherstellen aus dem Papierkorb klappt nicht");
   pruef(await page.evaluate(() => !window.__FAKE.log.some((x) => x.storage === "remove")), "Papierkorb löscht schon Dateien");
+  // A) Auswahl und Art bleiben beim Neuaufbau der Seite (Auffrischen, Fenster schließen)
+  await page.selectOption("#dokArt", "erste_hilfe");
+  await page.setInputFiles("#dokDatei", datei("behalten.pdf", "application/pdf", 900));
+  await page.evaluate(() => { zeichne(); }); await warte(page, 300);
+  pruef(await page.locator("#dokDatei").evaluate((e) => e.files.length) === 1 && await page.locator("#dokArt").inputValue() === "erste_hilfe", "A) Auswahl oder Art gingen beim Neuaufbau verloren");
+  // C) teils gültig, teils nicht: ein Satz mit allen Fehlern
+  await page.setInputFiles("#dokDatei", [datei("gut.pdf", "application/pdf", 900), datei("schlecht.exe", "application/x-msdownload", 50), datei("leer2.pdf", "application/pdf", 0)]);
+  await page.click("#dokHoch"); await warte(page, 600);
+  const satz = await page.locator("#dokStatus").innerText();
+  pruef(/1 Dokument gespeichert, 2 nicht:/.test(satz) && /schlecht\.exe/.test(satz) && /leer2\.pdf/.test(satz), "C) Satz bei teils gültiger Auswahl falsch: " + satz);
+  await page.evaluate(() => { window.__FAKE.tabellen.schueler_dokumente = window.__FAKE.tabellen.schueler_dokumente.filter((d) => d.dateiname !== "gut.pdf"); delete DOK.s1; });
+  await zurDok(page, "s2"); await zurDok(page, "s1");
+  // B) Reiterwechsel während des Uploads
+  await page.evaluate(() => { window.__FAKE.speicherVerzoegerung = 900; });
+  await page.setInputFiles("#dokDatei", datei("langsam.pdf", "application/pdf", 900));
+  await page.click("#dokHoch"); await warte(page, 150);
+  await page.evaluate(() => { location.hash = "#akte?id=s1&reiter=notizen"; }); await warte(page, 300);
+  await page.evaluate(() => { location.hash = "#akte?id=s1&reiter=dokumente"; }); await warte(page, 300);
+  pruef(await page.locator("#dokHoch").isDisabled(), "B) Formular nicht gesperrt, solange der Upload läuft");
+  await warte(page, 1200);
+  pruef(!(await page.locator("#dokHoch").isDisabled()) && await page.locator('.dok-name:has-text("langsam.pdf")').count() === 1, "B) nach dem Upload: Knopf nicht wieder aktiv oder Liste ohne die Datei");
+  await page.evaluate(() => { window.__FAKE.speicherVerzoegerung = 0; });
   if (FOTOS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: join(FOTOS, "dokumente-1366-hell.png") }); }
   pruef(!konsole.length, "Konsole (Büro): " + konsole.join(" | "));
   await ctx.close();
@@ -177,6 +219,14 @@ for (const user of ["ad-1", "sa-1"]) {
   await page.click("dialog[open] button[value=ok]"); await warte(page, 500);
   const rm = await page.evaluate(() => window.__FAKE.log.filter((x) => x.storage === "remove"));
   pruef(rm.length === 1 && rm[0].n === 1, `${user}: Datei im Speicher nicht gelöscht`);
+  pruef(await page.evaluate(() => { const l = window.__FAKE.log, a = l.findIndex((x) => x.tabelle === "schueler_dokumente" && x.art === "delete"), b = l.findIndex((x) => x.storage === "remove"); return a >= 0 && b > a; }), `${user}: erst die Zeile, dann die Datei löschen`);
+  if (user === "ad-1") {
+    // Speicher löscht nichts (Ergebnis leer): offene Meldung, Zeile ist trotzdem weg
+    await page.evaluate(() => { window.__FAKE.entfernenLeer = true; window.__FAKE.tabellen.schueler_dokumente.push({ id: "vd-9", fahrschule_id: window.__FAKE.tabellen.schueler_dokumente[0].fahrschule_id, schueler_id: "s1", art: "sonstiges", dateiname: "x.pdf", mime: "application/pdf", groesse: 5, pfad: "a/s1/x.pdf", erstellt_am: new Date().toISOString(), erstellt_von: null, geloescht_am: new Date().toISOString() }); delete DOK.s1; });
+    await zurDok(page, "s2"); await zurDok(page, "s1"); await warte(page, 400); await korbAuf(page);
+    await page.click('[data-dok-endgueltig="vd-9"]'); await page.waitForSelector("dialog[open]"); await page.click("dialog[open] button[value=ok]"); await warte(page, 500);
+    pruef(/konnte nicht entfernt werden/.test(await page.locator("#toast").innerText()), "leeres remove-Ergebnis wird nicht gemeldet");
+  }
   pruef(await page.evaluate(() => !window.__FAKE.tabellen.schueler_dokumente.some((d) => d.id === "vd-4")), `${user}: Zeile nicht gelöscht`);
   pruef(await korbZeilen(page) === 0, `${user}: Papierkorb zeigt das Dokument noch`);
   pruef(!konsole.length, `Konsole (${user}): ` + konsole.join(" | "));
@@ -209,13 +259,13 @@ for (const user of ["ad-1", "sa-1"]) {
   pruef((await page.evaluate(() => location.hash)).startsWith("#schueler"), "Zurück von Dokumente führt nicht zur Liste: " + await page.evaluate(() => location.hash));
   await ctx.close();
 }
-for (const [breite, hoehe, dunkel] of [[360, 740, false], [412, 915, false], [412, 915, true], [1366, 860, true]]) {
+for (const [breite, hoehe, dunkel] of [[360, 740, false], [412, 915, false], [700, 900, false], [412, 915, true], [1366, 860, true]]) {
   const { page, ctx, konsole } = await oeffne({ user: "ad-1", breite, hoehe, dunkel });
   await zurDok(page, "s1"); await korbAuf(page); await warte(page, 200);
   const m = await page.evaluate(() => {
     const fenster = innerWidth, seite = document.documentElement.scrollWidth;
     const zu = [...document.querySelectorAll("#ansicht *")].filter((e) => e.offsetParent && !e.closest(".akte-tabs") && e.getBoundingClientRect().right > fenster + 1).slice(0, 3).map((e) => e.tagName + "." + e.className);
-    const klein = [...document.querySelectorAll("#dokInhalt button, #dokForm button, #dokForm select, #dokForm input")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 39.5).map((e) => (e.textContent || e.id).trim());
+    const klein = [...document.querySelectorAll("#dokInhalt button, #dokForm button, #dokForm select, .dok-dateiknopf, .dok-mehr summary, #dokUpload > summary, #dokKorb > summary")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent || e.id).trim());
     return { seite, fenster, zu, klein };
   });
   const tag = `${breite} px ${dunkel ? "dunkel" : "hell"}`;

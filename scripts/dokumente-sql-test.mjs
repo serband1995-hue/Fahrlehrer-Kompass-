@@ -62,7 +62,7 @@ ok("zweimal einspielbar", 4, res[res.length - 1].rows[0].policies);
 ok("Bucket: privat, 10 MB, 6 Typen", { oe: false, gr: 10485760, n: 6 }, (await q(`select public oe, file_size_limit gr, array_length(allowed_mime_types,1) n from storage.buckets where id='schueler-dokumente'`))[0]);
 
 const neu = (fs, sid, art = "sehtest", name = "sehtest.pdf", mime = "application/pdf", gr = 1000, pfad) =>
-  q(`insert into public.schueler_dokumente (fahrschule_id, schueler_id, art, dateiname, mime, groesse, pfad) values ($1,$2,$3,$4,$5,$6,$7) returning *`,
+  q(`insert into public.schueler_dokumente (fahrschule_id, schueler_id, art, dateiname, mime, groesse, pfad, erstellt_von) values ($1,$2,$3,$4,$5,$6,$7, auth.uid()) returning *`,
     [fs, sid, art, name, mime, gr, pfad || `${fs}/${sid}/${crypto.randomUUID()}.pdf`]);
 const obj = (uid, pfad) => als(uid, () => q(`insert into storage.objects (bucket_id, name) values ('schueler-dokumente', $1) returning id`, [pfad]));
 
@@ -130,22 +130,42 @@ ok("Büro A sieht seine Datei, nicht die fremde (1)", 1, (await als(BU, () => q(
 ok("Fahrlehrer sieht keine Datei", 0, (await als(FL, () => q(`select count(*)::int n from storage.objects where bucket_id='schueler-dokumente'`)))[0].n);
 ok("Büro B sieht nur die eigene Datei (1)", 1, (await als(BUB, () => q(`select count(*)::int n from storage.objects where bucket_id='schueler-dokumente'`)))[0].n);
 ok("anon sieht keine Datei", 0, await (async () => { await db.exec(`set role anon`); try { return (await q(`select count(*)::int n from storage.objects where bucket_id='schueler-dokumente'`))[0].n; } finally { await db.exec(`reset role`); } })());
-ok("Büro löscht keine Datei (0)", 0, (await als(BU, () => q(`delete from storage.objects where name=$1 returning id`, [pf]))).length);
-ok("Leitung A löscht keine Datei von B (0)", 0, (await als(LA, () => q(`delete from storage.objects where name=$1 returning id`, [`${B}/s2/fremd.pdf`]))).length);
-ok("Leitung löscht die eigene Datei", 1, (await als(LA, () => q(`delete from storage.objects where name=$1 returning id`, [pf]))).length);
+// Löschen von Dateien: Waise (ohne Zeile) Büro/Leitung ja; mit Zeile nur Leitung und nur im Papierkorb
+ok("Waise: Büro darf die Datei löschen", 1, (await als(BU, () => q(`delete from storage.objects where name=$1 returning id`, [pf]))).length);
+const pf2 = `${A}/s1/${crypto.randomUUID()}.pdf`;
+await q(`insert into storage.objects (bucket_id, name) values ('schueler-dokumente', $1)`, [pf2]);
+const dz = (await als(BU, () => neu(A, "s1", "sonstiges", "mit-zeile.pdf", "application/pdf", 5, pf2)))[0];
+ok("Datei mit aktiver Zeile: Büro darf nicht löschen", 0, (await als(BU, () => q(`delete from storage.objects where name=$1 returning id`, [pf2]))).length);
+ok("Datei mit aktiver Zeile: Leitung darf nicht löschen (Zeile erst in den Papierkorb)", 0, (await als(LA, () => q(`delete from storage.objects where name=$1 returning id`, [pf2]))).length);
+await als(BU, () => q(`update public.schueler_dokumente set geloescht_am=now() where id=$1`, [dz.id]));
+ok("Datei mit Papierkorb-Zeile: Büro darf nicht löschen", 0, (await als(BU, () => q(`delete from storage.objects where name=$1 returning id`, [pf2]))).length);
+ok("Datei mit Papierkorb-Zeile: Leitung B darf nicht löschen (fremde Fahrschule)", 0, (await als(BUB, () => q(`delete from storage.objects where name=$1 returning id`, [pf2]))).length);
+ok("Datei mit Papierkorb-Zeile: Fahrlehrer darf nicht löschen", 0, (await als(FL, () => q(`delete from storage.objects where name=$1 returning id`, [pf2]))).length);
+ok("Datei mit Papierkorb-Zeile: Leitung darf löschen", 1, (await als(LA, () => q(`delete from storage.objects where name=$1 returning id`, [pf2]))).length);
+await als(LA, () => q(`delete from public.schueler_dokumente where id=$1`, [dz.id]));
+ok("Waise der fremden Fahrschule: Leitung A darf nicht löschen", 0, (await als(LA, () => q(`delete from storage.objects where name=$1 returning id`, [`${B}/s2/fremd.pdf`]))).length);
+ok("Waise im falschen Pfad (kein uuid): Super-Admin darf nicht löschen/lesen", 0, await (async () => { await q(`insert into storage.objects (bucket_id, name) values ('schueler-dokumente','egal/s1/x.pdf')`); return (await als(SA, () => q(`select id from storage.objects where name='egal/s1/x.pdf'`))).length; })());
+ok("Super-Admin lädt nicht in Pfad ohne gültige Fahrschule hoch", true, /row-level security/.test(await fehler(() => obj(SA, `egal/s1/y.pdf`))));
+await q(`delete from storage.objects where name='egal/s1/x.pdf'`);
+// erstellt_von = auth.uid()
+ok("erstellt_von einer anderen Person abgelehnt", true, /row-level security/.test(await fehler(() => als(BU, () => q(`insert into public.schueler_dokumente (fahrschule_id, schueler_id, art, dateiname, mime, groesse, pfad, erstellt_von) values ($1,'s1','sonstiges','x.pdf','application/pdf',5,$2,$3)`, [A, `${A}/s1/${crypto.randomUUID()}.pdf`, LA])))));
+ok("erstellt_von leer (null) vom Büro abgelehnt", true, /row-level security/.test(await fehler(() => als(BU, () => q(`insert into public.schueler_dokumente (fahrschule_id, schueler_id, art, dateiname, mime, groesse, pfad, erstellt_von) values ($1,'s1','sonstiges','x.pdf','application/pdf',5,$2,null)`, [A, `${A}/s1/${crypto.randomUUID()}.pdf`])))));
+ok("Dienst-Rolle (Edge Function, umgeht RLS) darf erstellt_von = null (T2: Vertrag)", null, (await q(`insert into public.schueler_dokumente (fahrschule_id, schueler_id, art, dateiname, mime, groesse, pfad, erstellt_von) values ($1,'s1','vertrag','v.pdf','application/pdf',5,$2,null) returning erstellt_von`, [A, `${A}/s1/${crypto.randomUUID()}.pdf`]))[0].erstellt_von);
+await q(`delete from public.schueler_dokumente where erstellt_von is null`);
 ok("sd_schueler_hat_dokumente: Büro sieht Ja für s1", true, (await als(BU, () => q(`select public.sd_schueler_hat_dokumente($1,'s1') b`, [A])))[0].b);
 ok("sd_schueler_hat_dokumente: Fahrlehrer immer Nein", false, (await als(FL, () => q(`select public.sd_schueler_hat_dokumente($1,'s1') b`, [A])))[0].b);
 
 // Rückweg
+const nVor = (await q(`select count(*)::int n from public.schueler_dokumente`))[0].n;
 let e = await fehler(() => db.exec(sql("rueckweg/20261221_r2_t4_01_rueckweg.sql")));
 ok("Rückweg bricht ab, solange es Dokumente gibt", true, /Erst sichern/.test(e));
-ok("nach Abbruch alles noch da", 2, (await q(`select count(*)::int n from public.schueler_dokumente`))[0].n);
+ok("nach Abbruch alles noch da (und nicht leer)", true, nVor > 0 && nVor === (await q(`select count(*)::int n from public.schueler_dokumente`))[0].n);
 await db.exec(`delete from public.schueler_dokumente; insert into storage.objects (bucket_id, name) values ('schueler-dokumente','${A}/s1/rest.pdf')`);
 e = await fehler(() => db.exec(sql("rueckweg/20261221_r2_t4_01_rueckweg.sql").replace("p_trotzdem boolean := false", "p_trotzdem boolean := true")));
 ok("Rückweg bricht ab, solange noch Dateien im Bucket liegen", true, /noch 2 Datei/.test(e));
 await db.exec(`delete from storage.objects where bucket_id='schueler-dokumente'`);
 res = await db.exec(sql("rueckweg/20261221_r2_t4_01_rueckweg.sql"));
-ok("Rückweg ohne Daten: alles weg", { tabelle_weg: true, bucket: 0 }, res[res.length - 1].rows[0]);
+ok("Rückweg ohne Daten: Tabelle weg, Bucket bleibt (im Dashboard löschen)", { tabelle_weg: true, bucket_noch_da: 1 }, res[res.length - 1].rows[0]);
 res = await db.exec(sql("migrations/20261221_r2_t4_01_dokumente.sql"));
 ok("nach Rückweg wieder einspielbar", 1, res[res.length - 1].rows[0].tabellen);
 

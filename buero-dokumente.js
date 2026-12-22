@@ -14,8 +14,15 @@ const DOK_ARTEN = [["sehtest", "Sehtest"], ["erste_hilfe", "Erste Hilfe"], ["aus
 const DOK_TYPEN = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/heic": "heic", "image/heif": "heif", "image/webp": "webp" };
 const DOK_ENDUNG = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", heic: "image/heic", heif: "image/heif", webp: "image/webp" };
 const DOK_TYP_NAME = { "application/pdf": "PDF", "image/jpeg": "JPG", "image/png": "PNG", "image/heic": "HEIC", "image/heif": "HEIF", "image/webp": "WebP" };
+const DOK_LAEUFT = {}; // Schüler-ID → Upload läuft gerade
+const DOK_ART_MERK = {}; // zuletzt gewählte Art je Schüler (bleibt beim Neuaufbau)
 const DOK = {}; // je Schüler: { fs, liste, am, fehlt, fehler }
 
+// Für buero.js (akteEntwurfOffen): Dateien gewählt oder Upload läuft → die Akte wird nicht neu aufgebaut
+function dokEntwurfOffen(ziel) {
+  const f = ziel.querySelector("#dokDatei"), k = ziel.querySelector("#dokInhalt");
+  return !!((f && f.files && f.files.length) || (k && DOK_LAEUFT[k.dataset.sid]));
+}
 function dokDarf() { return !!(S.profil && ["buero", "fahrschule_admin", "super_admin"].includes(S.profil.rolle)); }
 function dokLeitung() { return !!(S.profil && ["fahrschule_admin", "super_admin"].includes(S.profil.rolle)); }
 function dokArtName(a) { const x = DOK_ARTEN.find((y) => y[0] === a); return x ? x[1] : "Sonstiges"; }
@@ -75,24 +82,33 @@ async function dokLaden(sid, erzwingen) {
 }
 
 /* ---------- Anzeige ---------- */
+const DOK_PFLICHT = [["sehtest", "Sehtest"], ["erste_hilfe", "Erste Hilfe"], ["ausweis", "Ausweis"]];
 function dokZeileHTML(d, korb) {
-  const von = d.erstellt_von ? lehrerName(d.erstellt_von) : "automatisch (Online-Anmeldung)";
+  const von = d.erstellt_von ? lehrerName(d.erstellt_von) : "Online-Anmeldung";
   const wann = d.erstellt_am ? datumDE(String(d.erstellt_am).slice(0, 10)) : "";
-  const info = [DOK_TYP_NAME[d.mime] || "", dokGroesseText(d.groesse), wann && "hochgeladen " + wann, "von " + von].filter(Boolean).join(" · ");
+  const info = [DOK_TYP_NAME[d.mime] || "", dokGroesseText(d.groesse), wann, von].filter(Boolean).join(" · ");
   const knoepfe = korb
     ? `<button type="button" class="knopf klein" data-dok-zurueck="${esc(d.id)}">Wiederherstellen</button>${dokLeitung() ? `<button type="button" class="knopf klein gefahr" data-dok-endgueltig="${esc(d.id)}">Endgültig löschen</button>` : ""}`
-    : `<button type="button" class="knopf klein" data-dok-ansehen="${esc(d.id)}">Ansehen</button><button type="button" class="knopf klein" data-dok-laden="${esc(d.id)}">Herunterladen</button><button type="button" class="knopf klein" data-dok-name="${esc(d.id)}">Umbenennen</button><button type="button" class="knopf klein" data-dok-korb="${esc(d.id)}">In den Papierkorb</button>`;
+    : `<button type="button" class="knopf klein haupt" data-dok-ansehen="${esc(d.id)}">Ansehen</button>
+       <details class="dok-mehr"><summary class="knopf klein" aria-label="Weitere Aktionen für dieses Dokument" title="Weitere Aktionen">⋯</summary><div class="dok-menue">
+         <button type="button" class="knopf klein" data-dok-laden="${esc(d.id)}">Herunterladen</button><button type="button" class="knopf klein" data-dok-name="${esc(d.id)}">Umbenennen</button><button type="button" class="knopf klein" data-dok-korb="${esc(d.id)}">In den Papierkorb</button></div></details>`;
   return `<li class="dok-zeile${korb ? " dok-im-korb" : ""}" data-dok="${esc(d.id)}">
       <div class="dok-info"><div class="dok-kopf"><span class="marke-pill">${esc(dokArtName(d.art))}</span><strong class="dok-name">${esc(d.dateiname)}</strong></div><div class="leise klein dok-meta">${esc(info)}</div></div>
       <div class="dok-knoepfe">${knoepfe}</div></li>`;
 }
-function dokKacheln(aktiv) {
-  if (typeof bdKachel !== "function") return "";
-  const kachel = ([k, t]) => {
-    const n = aktiv.filter((d) => d.art === k).length;
-    return bdKachel({ id: "dok-" + k, name: t, wert: n ? (n === 1 ? "1 Datei" : n + " Dateien") : "fehlt", hinweis: n ? t + ": " + n + " Datei(en) abgelegt" : t + ": noch nichts abgelegt" });
+// Pflichtnachweise: Status zuerst (Farbe UND Text), fehlende mit „Hochladen“
+function dokStatusHTML(aktiv) {
+  const n = (k) => aktiv.filter((d) => d.art === k).length;
+  const fehlen = DOK_PFLICHT.filter(([k]) => !n(k));
+  const kopf = fehlen.length ? `<p class="dok-status-text"><span class="status-punkt gelb" aria-hidden="true"></span>${fehlen.length === 1 ? "1 Nachweis fehlt" : fehlen.length + " Nachweise fehlen"}: ${esc(fehlen.map((f) => f[1]).join(", "))}</p>`
+    : `<p class="dok-status-text"><span class="status-punkt gruen" aria-hidden="true"></span>Alle Nachweise sind abgelegt</p>`;
+  const zeile = ([k, t], pflicht) => {
+    const z = n(k);
+    return `<li class="dok-pf${z ? " da" : " fehlt"}" data-dok-pf="${k}"><span class="dok-pf-name">${esc(t)}${pflicht ? "" : ' <span class="leise klein">(freiwillig)</span>'}</span>
+      <span class="dok-pf-stand">${z ? `<span class="dok-haken" aria-hidden="true">✓</span> ${z === 1 ? "abgelegt" : z + " Dateien"}` : "fehlt"}</span>
+      ${z ? "" : `<button type="button" class="knopf klein" data-dok-hoch="${k}" aria-label="${esc(t)} hochladen">Hochladen</button>`}</li>`;
   };
-  return bdKachelReihe(DOK_ARTEN.filter((a) => a[0] !== "sonstiges").map(kachel).join(""));
+  return `<section class="karte akte-karte dok-stand" aria-label="Nachweise">${kopf}<ul class="dok-pfliste">${DOK_PFLICHT.map((a) => zeile(a, true)).join("")}${zeile(["vertrag", "Vertrag"], false)}</ul></section>`;
 }
 function dokInhaltHTML(sid) {
   const c = DOK[sid];
@@ -100,9 +116,9 @@ function dokInhaltHTML(sid) {
   if (c.fehlt) return `<div class="karte"><p class="leer">Datenbank noch nicht bereit (Dokumente). Sobald sie eingespielt ist, kannst du hier Dateien ablegen.</p></div>`;
   const aktiv = c.liste.filter((d) => !d.geloescht_am), korb = c.liste.filter((d) => d.geloescht_am);
   const fehler = c.fehler ? `<p class="fl-warnung" role="alert">Dokumente gerade nicht abrufbar: ${esc(c.fehler)} <button type="button" class="knopf klein" data-dok-nochmal>Erneut laden</button></p>` : "";
-  return `${fehler}${dokKacheln(aktiv)}
+  return `${fehler}${dokStatusHTML(aktiv)}
     <section class="karte akte-karte dok-karte"><div class="karte-kopf"><h3>Abgelegte Dokumente</h3><span class="leise klein">${aktiv.length} ${aktiv.length === 1 ? "Datei" : "Dateien"}</span></div>
-      ${aktiv.length ? `<ul class="dok-liste">${aktiv.map((d) => dokZeileHTML(d, false)).join("")}</ul>` : `<p class="leer">Noch keine Dokumente. Oben eine Datei auswählen und „Hochladen“ tippen.</p>`}
+      ${aktiv.length ? `<ul class="dok-liste">${aktiv.map((d) => dokZeileHTML(d, false)).join("")}</ul>` : `<p class="leer">Noch keine Dokumente. Oben „Dokument hochladen“ öffnen und eine Datei wählen.</p>`}
     </section>
     <details class="karte akte-karte dok-korb" id="dokKorb"${korb.length && c.korbOffen ? " open" : ""}><summary>Papierkorb (${korb.length})</summary>
       ${korb.length ? `<ul class="dok-liste">${korb.map((d) => dokZeileHTML(d, true)).join("")}</ul><p class="leise klein">${dokLeitung() ? "Aus dem Papierkorb kannst du Dokumente wiederherstellen oder endgültig löschen. Endgültig gelöscht ist nicht rückgängig zu machen." : "Aus dem Papierkorb kannst du Dokumente wiederherstellen. Endgültig löschen darf nur die Leitung."}</p>` : `<p class="leer">Der Papierkorb ist leer.</p>`}
@@ -112,20 +128,22 @@ function dokInhaltHTML(sid) {
 function akteDokumente(x) {
   if (!dokDarf()) return `<div class="karte"><p class="leer">Dokumente sehen nur Büro und Leitung.</p></div>`;
   return `<div class="dok-seite">
-    <section class="karte akte-karte dok-neu"><div class="karte-kopf"><h3>Dokument hochladen</h3></div>
+    <details class="karte akte-karte dok-neu" id="dokUpload"><summary class="knopf haupt dok-auf">Dokument hochladen</summary>
       <form class="dok-form" id="dokForm" novalidate>
-        <label class="dok-feld"><span>Art</span><select id="dokArt">${DOK_ARTEN.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select></label>
-        <label class="dok-feld dok-datei"><span>Datei (PDF, JPG, PNG, HEIC, WebP, höchstens 10 MB)</span><input type="file" id="dokDatei" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,application/pdf,image/jpeg,image/png,image/heic,image/heif,image/webp"></label>
+        <label class="dok-feld"><span>Art</span><select id="dokArt" class="dok-wahl">${DOK_ARTEN.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select></label>
+        <div class="dok-feld dok-datei"><span id="dokDateiLabel">Datei (PDF, JPG, PNG, HEIC, WebP, höchstens 10 MB)</span>
+          <div class="dok-dateizeile"><label class="knopf dok-dateiknopf" for="dokDatei">Datei wählen</label><span class="leise dok-dateiname" id="dokDateiName">Keine Datei gewählt</span></div>
+          <input type="file" class="dok-versteckt" id="dokDatei" aria-labelledby="dokDateiLabel" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,application/pdf,image/jpeg,image/png,image/heic,image/heif,image/webp"></div>
         <button type="submit" class="knopf haupt" id="dokHoch">Hochladen</button>
       </form>
       <p class="leise klein" id="dokStatus" role="status" aria-live="polite"></p>
-    </section>
+    </details>
     <div id="dokInhalt" data-sid="${esc(x.id)}">${dokInhaltHTML(x.id)}</div></div>`;
 }
 
 /* ---------- Aktionen ---------- */
 async function dokUrl(d, herunterladen) {
-  const res = await supa.storage.from(DOK_BUCKET).createSignedUrl(d.pfad, 60, herunterladen ? { download: d.dateiname } : undefined);
+  const res = await supa.storage.from(DOK_BUCKET).createSignedUrl(d.pfad, 60, herunterladen ? { download: true } : undefined) // download: true = fester Name der Datei, kein Dateiname (Schülername) in der Adresse;
   if (res.error || !res.data || !res.data.signedUrl) throw new Error(res.error ? dokFehlerText(res.error) : "Die Datei konnte nicht geöffnet werden.");
   return res.data.signedUrl;
 }
@@ -161,7 +179,8 @@ async function dokHochladen(x, art, dateien, status) {
     if (up.error) { fehler.push("Die Datei „" + f.name + "“ konnte nicht hochgeladen werden: " + dokFehlerText(up.error)); continue; }
     const ins = await supa.from("schueler_dokumente").insert({ id, fahrschule_id: fs, schueler_id: sid, art, dateiname: dokName(f.name), mime, groesse: f.size, pfad }).select("*");
     if (ins.error || !ins.data || !ins.data[0]) {
-      await supa.storage.from(DOK_BUCKET).remove([pfad]); // keine Datei ohne Eintrag zurücklassen
+      const weg = await supa.storage.from(DOK_BUCKET).remove([pfad]); // keine Datei ohne Eintrag zurücklassen (Büro darf Dateien ohne Eintrag löschen)
+      if (weg.error || !weg.data || !weg.data.length) console.warn("[Kompass] Dokument: Datei ohne Eintrag konnte nicht entfernt werden");
       fehler.push("Die Datei „" + f.name + "“ konnte nicht gespeichert werden: " + (ins.error ? dokFehlerText(ins.error) : "keine Antwort"));
       continue;
     }
@@ -181,7 +200,10 @@ async function dokAendern(sid, id, werte) {
 function dokUmbenennenDialog(x, d, neuZeichnen) {
   const dlg = oeffneDialog("Dokument umbenennen", `<div class="formular"><label class="voll"><span>Name</span><input id="dokNeuName" type="text" maxlength="200" value="${esc(d.dateiname)}"></label>
     <label class="voll"><span>Art</span><select id="dokNeuArt">${DOK_ARTEN.map(([k, t]) => `<option value="${k}"${k === d.art ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>`, async () => {
-    const name = dokName(dlg.querySelector("#dokNeuName").value), art = dlg.querySelector("#dokNeuArt").value;
+    let name = dokName(dlg.querySelector("#dokNeuName").value);
+    const endung = /\.[A-Za-z0-9]{1,5}$/, alt = endung.exec(d.dateiname);
+    if (alt && !endung.test(name)) name += alt[0]; // ohne Endung getippt: die alte bleibt, damit die Datei sich öffnen lässt
+    const art = dlg.querySelector("#dokNeuArt").value;
     if (!dlg.querySelector("#dokNeuName").value.trim()) { toast("Bitte einen Namen eingeben.", true); return false; }
     if (name === d.dateiname && art === d.art) return true;
     try { await dokAendern(x.id, d.id, { dateiname: name, art }); toast("Gespeichert."); neuZeichnen(); } catch (e) { toast(e.message, true); return false; }
@@ -196,19 +218,21 @@ async function dokInKorb(x, d, neuZeichnen) {
 async function dokWiederherstellen(x, d, neuZeichnen) {
   try { await dokAendern(x.id, d.id, { geloescht_am: null }); toast("Dokument ist wieder da."); neuZeichnen(); } catch (e) { toast(e.message, true); }
 }
-// Endgültig: erst die Datei im Speicher, dann die Zeile. Bleibt die Zeile übrig, kann man es erneut versuchen.
+// Endgültig: erst die Zeile (Papierkorb-Regel der Datenbank), dann die Datei. So kann ein zweiter Büro-PC, der gerade wiederherstellt, nie ein
+// Dokument ohne Datei zurückbekommen. Scheitert das Löschen der Datei danach, sagt die Seite es offen.
 async function dokEndgueltig(x, d, neuZeichnen) {
   if (!dokLeitung()) { toast("Endgültig löschen darf nur die Leitung.", true); return; }
   const ja = await bestaetige("Dokument endgültig löschen?", `„${d.dateiname}“ wird jetzt für immer gelöscht, die Datei und der Eintrag. Das lässt sich nicht rückgängig machen.`, "Ja, endgültig löschen", "Nein, behalten", true);
   if (!ja) return;
   try {
-    const rm = await supa.storage.from(DOK_BUCKET).remove([d.pfad]);
-    if (rm.error) throw new Error(dokFehlerText(rm.error));
     const del = await supa.from("schueler_dokumente").delete().eq("id", d.id).select("id");
     if (del.error) throw new Error(dokFehlerText(del.error));
-    if (!del.data || !del.data.length) throw new Error("Der Eintrag konnte nicht gelöscht werden (keine Berechtigung, oder nicht im Papierkorb).");
+    if (!del.data || !del.data.length) throw new Error("Der Eintrag konnte nicht gelöscht werden (keine Berechtigung, nicht mehr im Papierkorb, oder schon weg).");
     const c = DOK[x.id]; if (c) { c.liste = c.liste.filter((y) => y.id !== d.id); c.korbOffen = true; }
-    toast("Dokument endgültig gelöscht."); neuZeichnen();
+    neuZeichnen();
+    const rm = await supa.storage.from(DOK_BUCKET).remove([d.pfad]);
+    if (rm.error || !rm.data || !rm.data.length) { toast("Der Eintrag ist gelöscht, aber die Datei im Speicher konnte nicht entfernt werden. Bitte der Leitung oder dem Betreiber melden.", true); return; }
+    toast("Dokument endgültig gelöscht.");
   } catch (e) { toast(e.message, true); }
 }
 
@@ -217,16 +241,22 @@ function bindeAkteDokumente(ziel, x) {
   const kasten = ziel.querySelector("#dokInhalt"), form = ziel.querySelector("#dokForm");
   if (!kasten || !form) return;
   const sid = x.id;
-  const neuZeichnen = () => { if (!kasten.isConnected) return; const k = ziel.querySelector("#dokInhalt"); if (k && k.dataset.sid === sid) { const offen = k.querySelector("#dokKorb"); if (offen && DOK[sid]) DOK[sid].korbOffen = offen.open; k.innerHTML = dokInhaltHTML(sid); } };
+  const neuZeichnen = () => { const k = document.querySelector("#dokInhalt"); if (k && k.dataset.sid === sid) { const offen = k.querySelector("#dokKorb"); if (offen && DOK[sid]) DOK[sid].korbOffen = offen.open; k.innerHTML = dokInhaltHTML(sid); } };
   const finde = (id) => ((DOK[sid] && DOK[sid].liste) || []).find((d) => d.id === id);
   const laden = (erz) => dokLaden(sid, erz).then(() => { if (document.body.dataset.bereich === "akte" && kasten.isConnected) neuZeichnen(); });
   laden(false);
+  const up = ziel.querySelector("#dokUpload"); if (up && window.innerWidth >= 900) up.open = true; // am PC gleich offen, am Handy erst nach Tipp
+  const tab = ziel.querySelector('.akte-tabs [aria-current="page"]'); if (tab && tab.scrollIntoView) tab.scrollIntoView({ block: "nearest", inline: "center" });
+  document.addEventListener("click", (e) => { if (!kasten.isConnected) return; kasten.querySelectorAll("details.dok-mehr[open]").forEach((m) => { if (!m.contains(e.target)) m.open = false; }); });
+  ziel.querySelector("#dokDatei").addEventListener("change", (e) => { const f = e.target.files; ziel.querySelector("#dokDateiName").textContent = !f || !f.length ? "Keine Datei gewählt" : f.length === 1 ? f[0].name : f.length + " Dateien gewählt"; });
   kasten.addEventListener("toggle", (e) => { if (e.target.id === "dokKorb" && DOK[sid]) DOK[sid].korbOffen = e.target.open; }, true);
   kasten.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     const d = (a) => finde(b.dataset[a]);
     if (b.hasAttribute("data-dok-nochmal")) { laden(true); return; }
+    if (b.dataset.dokHoch) { const up = ziel.querySelector("#dokUpload"); up.open = true; ziel.querySelector("#dokArt").value = b.dataset.dokHoch; up.scrollIntoView({ block: "nearest" }); ziel.querySelector("#dokDatei").focus(); return; }
+    const mehr = b.closest("details.dok-mehr"); if (mehr) mehr.open = false;
     if (b.dataset.dokAnsehen) { const z = d("dokAnsehen"); if (z) dokAnsehen(z); }
     else if (b.dataset.dokLaden) { const z = d("dokLaden"); if (z) dokHerunterladen(z); }
     else if (b.dataset.dokName) { const z = d("dokName"); if (z) dokUmbenennenDialog(x, z, neuZeichnen); }
@@ -234,22 +264,32 @@ function bindeAkteDokumente(ziel, x) {
     else if (b.dataset.dokZurueck) { const z = d("dokZurueck"); if (z) dokWiederherstellen(x, z, neuZeichnen); }
     else if (b.dataset.dokEndgueltig) { const z = d("dokEndgueltig"); if (z) dokEndgueltig(x, z, neuZeichnen); }
   });
-  const status = ziel.querySelector("#dokStatus"), knopf = ziel.querySelector("#dokHoch"), feld = ziel.querySelector("#dokDatei");
+  const status = ziel.querySelector("#dokStatus"), knopf = ziel.querySelector("#dokHoch"), feld = ziel.querySelector("#dokDatei"), artFeld = ziel.querySelector("#dokArt");
+  if (DOK_ART_MERK[sid]) artFeld.value = DOK_ART_MERK[sid];
+  artFeld.addEventListener("change", () => { DOK_ART_MERK[sid] = artFeld.value; });
+  if (DOK_LAEUFT[sid]) { knopf.disabled = true; status.textContent = "Der Upload läuft noch …"; } // Reiter gewechselt und zurück: Formular gesperrt, bis er fertig ist
+  // aktuelle Elemente suchen (die Seite kann sich währenddessen neu aufgebaut haben)
+  const jetzt = (idn) => { const k = document.querySelector("#dokInhalt"); return k && k.dataset.sid === sid ? document.querySelector(idn) : null; };
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (knopf.disabled) return;
+    if (DOK_LAEUFT[sid]) return;
     if (!feld.files || !feld.files.length) { status.textContent = "Bitte zuerst eine Datei auswählen."; toast("Bitte zuerst eine Datei auswählen.", true); return; }
-    const dateien = [...feld.files];
-    knopf.disabled = true; status.textContent = "";
+    const dateien = [...feld.files], art = artFeld.value;
+    DOK_LAEUFT[sid] = true; knopf.disabled = true; status.textContent = "";
+    const st = () => jetzt("#dokStatus") || { textContent: "" };
     try {
       if (!DOK[sid] || DOK[sid].fehlt || DOK[sid].fs !== S.fsId) await dokLaden(sid, true);
-      if (DOK[sid] && DOK[sid].fehlt) { status.textContent = "Datenbank noch nicht bereit (Dokumente)."; toast("Datenbank noch nicht bereit (Dokumente).", true); return; }
-      const r = await dokHochladen(x, ziel.querySelector("#dokArt").value, dateien, status);
-      if (r.geschafft) { feld.value = ""; toast(r.geschafft === 1 ? "Dokument gespeichert." : r.geschafft + " Dokumente gespeichert."); }
-      status.textContent = r.fehler.join(" ");
-      if (r.fehler.length) toast(r.fehler[0], true);
+      if (DOK[sid] && DOK[sid].fehlt) { st().textContent = "Datenbank noch nicht bereit (Dokumente)."; toast("Datenbank noch nicht bereit (Dokumente).", true); return; }
+      const r = await dokHochladen(x, art, dateien, { set textContent(t) { st().textContent = t; } });
+      const f2 = jetzt("#dokDatei");
+      if (r.geschafft && f2) { f2.value = ""; const n = jetzt("#dokDateiName"); if (n) n.textContent = "Keine Datei gewählt"; }
+      const satz = r.geschafft ? (r.geschafft === 1 ? "1 Dokument gespeichert" : r.geschafft + " Dokumente gespeichert") : "";
+      if (r.fehler.length) {
+        const text = (satz ? satz + ", " + r.fehler.length + " nicht: " : "") + r.fehler.join(" ");
+        st().textContent = text; toast(text, true);
+      } else { st().textContent = ""; if (satz) toast(satz.replace("gespeichert", "gespeichert") + "."); }
       neuZeichnen();
-    } catch (err) { status.textContent = dokFehlerText(err); toast(dokFehlerText(err), true); }
-    finally { knopf.disabled = false; }
+    } catch (err) { st().textContent = dokFehlerText(err); toast(dokFehlerText(err), true); }
+    finally { DOK_LAEUFT[sid] = false; const k2 = jetzt("#dokHoch"); if (k2) k2.disabled = false; }
   });
 }

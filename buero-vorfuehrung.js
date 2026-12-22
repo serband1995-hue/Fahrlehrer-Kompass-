@@ -994,13 +994,13 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
         // R2 T4: Speicher-Attrappe (nur im Speicher des Browsers, es wird nichts hochgeladen). Ansehen/Herunterladen liefert eine erfundene Probeseite.
         storage: {
           from: (bucket) => ({
-            upload: async (pfad, datei) => { F.log.push({ storage: "upload", bucket, groesse: datei && datei.size }); (F.dateien = F.dateien || {})[pfad] = { groesse: datei && datei.size, art: datei && datei.type }; return { data: { path: pfad }, error: null }; },
-            createSignedUrl: async (pfad, sek) => {
-              F.log.push({ storage: "signiert", bucket, sek });
+            upload: async (pfad, datei) => { if (F.speicherVerzoegerung) await new Promise((r) => setTimeout(r, F.speicherVerzoegerung)); F.log.push({ storage: "upload", bucket, groesse: datei && datei.size }); (F.dateien = F.dateien || {})[pfad] = { groesse: datei && datei.size, art: datei && datei.type }; return { data: { path: pfad }, error: null }; },
+            createSignedUrl: async (pfad, sek, opt) => {
+              F.log.push({ storage: "signiert", bucket, sek, download: opt && opt.download });
               const html = "<!doctype html><meta charset=utf-8><title>Beispiel</title><body style='font-family:sans-serif;padding:2em'><h1>Beispiel-Dokument</h1><p>Das ist nur eine Probeseite der Vorführung. Es gibt keine echte Datei.</p>";
               return { data: { signedUrl: URL.createObjectURL(new Blob([html], { type: "text/html" })) }, error: null }; // blob: (data: darf ein Fenster nicht öffnen)
             },
-            remove: async (pfade) => { F.log.push({ storage: "remove", bucket, n: (pfade || []).length }); (pfade || []).forEach((p) => { if (F.dateien) delete F.dateien[p]; }); return { data: (pfade || []).map((name) => ({ name })), error: null }; },
+            remove: async (pfade) => { F.log.push({ storage: "remove", bucket, n: (pfade || []).length }); (pfade || []).forEach((p) => { if (F.dateien) delete F.dateien[p]; }); return { data: F.entfernenLeer ? [] : (pfade || []).map((name) => ({ name })), error: null }; }, // entfernenLeer: wie ein Speicher, der die Datei nicht löschen darf
           }),
         },
         auth: {

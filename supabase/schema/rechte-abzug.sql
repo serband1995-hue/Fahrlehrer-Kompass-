@@ -492,15 +492,15 @@ create policy "Fuhrpark Verursacher schreiben" on public.fahrzeug_eintrag_verurs
 create policy "Dokumente lesen Buero Leitung" on public.schueler_dokumente for select to authenticated
   using (public.zm_darf(fahrschule_id));
 create policy "Dokumente anlegen Buero Leitung" on public.schueler_dokumente for insert to authenticated
-  with check (public.zm_darf(fahrschule_id) and geloescht_am is null
+  with check (public.zm_darf(fahrschule_id) and geloescht_am is null and erstellt_von = auth.uid()
     and exists (select 1 from public.schueler s where s.id = schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
 create policy "Dokumente aendern Buero Leitung" on public.schueler_dokumente for update to authenticated
   using (public.zm_darf(fahrschule_id)) with check (public.zm_darf(fahrschule_id));
 create policy "Dokumente endgueltig loeschen Leitung" on public.schueler_dokumente for delete to authenticated
   using (public.sd_leitung(fahrschule_id) and geloescht_am is not null);
 create policy "sd Dateien lesen" on storage.objects for select to authenticated
-  using (bucket_id = 'schueler-dokumente' and public.zm_darf(public.sd_pfad_fs(name)));
+  using (bucket_id = 'schueler-dokumente' and public.sd_pfad_fs(name) is not null and public.zm_darf(public.sd_pfad_fs(name)));
 create policy "sd Dateien hochladen" on storage.objects for insert to authenticated
-  with check (bucket_id = 'schueler-dokumente' and public.zm_darf(public.sd_pfad_fs(name)) and name ~ '^[^/]+/[^/]+/[^/]+$');
-create policy "sd Dateien loeschen Leitung" on storage.objects for delete to authenticated
-  using (bucket_id = 'schueler-dokumente' and public.sd_leitung(public.sd_pfad_fs(name)));
+  with check (bucket_id = 'schueler-dokumente' and public.sd_pfad_fs(name) is not null and public.zm_darf(public.sd_pfad_fs(name)) and name ~ '^[^/]+/[^/]+/[^/]+$');
+create policy "sd Dateien loeschen" on storage.objects for delete to authenticated
+  using (bucket_id = 'schueler-dokumente' and public.sd_datei_loeschbar(name));  -- Waise: Büro/Leitung; mit Zeile: Leitung, nur Papierkorb

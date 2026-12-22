@@ -62,7 +62,7 @@ create policy "Dokumente lesen Buero Leitung" on public.schueler_dokumente for s
   using (public.zm_darf(fahrschule_id));
 drop policy if exists "Dokumente anlegen Buero Leitung" on public.schueler_dokumente;
 create policy "Dokumente anlegen Buero Leitung" on public.schueler_dokumente for insert to authenticated
-  with check (public.zm_darf(fahrschule_id) and geloescht_am is null
+  with check (public.zm_darf(fahrschule_id) and geloescht_am is null and erstellt_von = auth.uid()
     and exists (select 1 from public.schueler s where s.id = schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
 drop policy if exists "Dokumente aendern Buero Leitung" on public.schueler_dokumente;
 create policy "Dokumente aendern Buero Leitung" on public.schueler_dokumente for update to authenticated
@@ -95,13 +95,25 @@ $function$;
 -- ===== 4. Dateien (storage.objects), nur dieser Bucket =====
 drop policy if exists "sd Dateien lesen" on storage.objects;
 create policy "sd Dateien lesen" on storage.objects for select to authenticated
-  using (bucket_id = 'schueler-dokumente' and public.zm_darf(public.sd_pfad_fs(name)));
+  using (bucket_id = 'schueler-dokumente' and public.sd_pfad_fs(name) is not null and public.zm_darf(public.sd_pfad_fs(name)));
 drop policy if exists "sd Dateien hochladen" on storage.objects;
 create policy "sd Dateien hochladen" on storage.objects for insert to authenticated
-  with check (bucket_id = 'schueler-dokumente' and public.zm_darf(public.sd_pfad_fs(name)) and name ~ '^[^/]+/[^/]+/[^/]+$');
+  with check (bucket_id = 'schueler-dokumente' and public.sd_pfad_fs(name) is not null and public.zm_darf(public.sd_pfad_fs(name)) and name ~ '^[^/]+/[^/]+/[^/]+$');
+-- Löschen einer Datei: (a) Waise (keine Tabellenzeile zum Pfad, z. B. nach gescheitertem Eintragen): Büro, Leitung, Super-Admin;
+-- (b) Datei mit Zeile: nur Leitung/Super-Admin und nur, wenn die Zeile im Papierkorb liegt. Der Client löscht erst die Zeile, dann die Datei.
+create or replace function public.sd_datei_loeschbar(p text) returns boolean
+ language sql stable security definer set search_path to 'public'
+as $function$
+  select public.sd_pfad_fs(p) is not null and public.zm_darf(public.sd_pfad_fs(p))
+    and (not exists (select 1 from public.schueler_dokumente d where d.pfad = p)
+         or (public.sd_leitung(public.sd_pfad_fs(p)) and exists (select 1 from public.schueler_dokumente d where d.pfad = p and d.geloescht_am is not null)));
+$function$;
+revoke all on function public.sd_datei_loeschbar(text) from public, anon;
+grant execute on function public.sd_datei_loeschbar(text) to authenticated;
 drop policy if exists "sd Dateien loeschen Leitung" on storage.objects;
-create policy "sd Dateien loeschen Leitung" on storage.objects for delete to authenticated
-  using (bucket_id = 'schueler-dokumente' and public.sd_leitung(public.sd_pfad_fs(name)));
+drop policy if exists "sd Dateien loeschen" on storage.objects;
+create policy "sd Dateien loeschen" on storage.objects for delete to authenticated
+  using (bucket_id = 'schueler-dokumente' and public.sd_datei_loeschbar(name));
 -- keine UPDATE-Regel: eine hochgeladene Datei wird nie überschrieben (neuer Upload = neue uuid im Pfad)
 
 -- ===== 5. Rechte =====
