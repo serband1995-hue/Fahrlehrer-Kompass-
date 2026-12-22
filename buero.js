@@ -228,6 +228,8 @@ const BEREICHE = [
   // W19 Teil 2: Zahlungsbelege (buero-belege.js), nur Büro, Leitung, Super-Admin
   // R2 T5: Schülerkonten (buero-konto.js): wer schuldet noch etwas; nur Büro, Leitung, Super-Admin
   { id: "konto", titel: "Konten", leiste: false, eltern: "zahlungen", wenn: () => typeof renderKonto === "function" && typeof kontoDa === "function" && kontoDa(), render: () => renderKonto(), nachher: (...a) => bindeKonto(...a) },
+  // R3 T1: Rechnungen (buero-rechnungen.js), Schalter RECHNUNGEN_LIVE; nur Büro, Leitung, Super-Admin
+  { id: "rechnungen", titel: "Rechnungen", leiste: false, eltern: "zahlungen", wenn: () => typeof reDa === "function" && reDa(), render: () => renderRechnungen(), nachher: (...a) => bindeRechnungen(...a) },
   { id: "belege", titel: "Belege", leiste: false, eltern: "zahlungen", wenn: () => typeof renderBelege === "function" && typeof belegDarf === "function" && belegDarf(), render: () => zahlungsReiter("belege") + renderBelege(), nachher: (...a) => bindeBelege(...a) },
 ];
 // Reiterzeile der Seite „Zahlungen“ (auch auf #preise und #verkaeufe): EINE Zeile „Preise · Pakete · Verkäufe & Provision“.
@@ -247,7 +249,7 @@ function zahlungenFestlegen() {
 function zahlungsReiter(aktiv) {
   const pakete = typeof bkDa === "function" && bkDa();
   const tab = (h, id, t) => `<a class="tab" href="${h}"${aktiv === id ? ' aria-current="page"' : ""}>${t}</a>`;
-  return `<div class="tabs zahl-reiter" role="tablist" aria-label="Zahlungen">${tab("#preise", "preise", "Preise")}${pakete ? tab("#preise?reiter=pakete", "pakete", "Pakete") : ""}${typeof belegDarf === "function" && belegDarf() ? tab("#belege", "belege", "Belege") : ""}${tab("#verkaeufe", "verkaeufe", "Verkäufe &amp; Provision" + (offeneVerkaeufe() ? ` <span class="zahl">${offeneVerkaeufe()}</span>` : ""))}</div>`;
+  return `<div class="tabs zahl-reiter" role="tablist" aria-label="Zahlungen">${tab("#preise", "preise", "Preise")}${pakete ? tab("#preise?reiter=pakete", "pakete", "Pakete") : ""}${typeof belegDarf === "function" && belegDarf() ? tab("#belege", "belege", "Belege") : ""}${typeof reDa === "function" && reDa() ? tab("#rechnungen", "rechnungen", "Rechnungen") : ""}${tab("#verkaeufe", "verkaeufe", "Verkäufe &amp; Provision" + (offeneVerkaeufe() ? ` <span class="zahl">${offeneVerkaeufe()}</span>` : ""))}</div>`;
 }
 function preisReiter() { return typeof bkReiter === "function" ? bkReiter() : "preise"; }
 function aktuellerBereich() {

@@ -2,7 +2,7 @@
    Cached nur die App-Hülle (HTML, Icons, Manifest) plus Schriften und die Supabase-Bibliothek (alles lokal im Repo, W20).
    Antworten von Supabase (Schülerdaten) und anderen Diensten werden NIE gespeichert. */
 
-const CACHE_VERSION = "kompass-v204";
+const CACHE_VERSION = "kompass-v206";
 const CORE_FILES = [
   "./rechtstexte.css",
   "./datenschutz.html",
@@ -38,6 +38,8 @@ const CORE_FILES = [
   "./buero-anmeldung.js",   // R2 T2: Online-Anmeldung (Büro)
   "./buero-diagramm.js",   // Runde 1: Kennzahl- und Diagramm-Bausteine
   "./buero-dokumente.js",   // R2 T4: Dokumente am Schüler
+  "./rechnung-kern.js",   // R3 T1: Rechnungen (Rechnen, DATEV)
+  "./buero-rechnungen.js",   // R3 T1: Rechnungen (Büro)
   "./vendor/supabase-js-2.119.2.js",
   "./fonts/barlow-latin-400-normal.woff2",
   "./fonts/barlow-latin-500-normal.woff2",

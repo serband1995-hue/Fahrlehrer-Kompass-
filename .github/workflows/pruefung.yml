@@ -88,8 +88,10 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/dokumente-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/rechnungen-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
           bash scripts/kunden-parallel-test.sh
+          bash scripts/rechnungen-parallel-test.sh
 
   # 🗣 Serband 21.11.2026: „sorge dafür, dass solche Fehler nicht nochmal vorkommen“ (Jelena: Leitung, die selbst fährt,
   # fand keinen Weg, Schüler anzulegen). Jede Rolle wird vom Start bis zum gespeicherten Schüler durchgespielt.
@@ -254,6 +256,7 @@ jobs:
         run: |
           NODE_PATH=$(npm root -g) node scripts/dokumente-test.mjs
           NODE_PATH=$(npm root -g) node scripts/konto-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/rechnungen-test.mjs
       - name: "W18 Live-Probe als Trockenlauf in PGlite (Rücknahme, Trennung, Migration Rolle im WITH CHECK)"
         run: |
           npm i --silent --no-save --prefix /tmp/w18-pg @electric-sql/pglite@0.2.17
