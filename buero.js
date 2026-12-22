@@ -643,8 +643,8 @@ function renderHeute() {
   const spaeter = fuer.length - zeigen.length;
   const vonMir = S.sitzung ? sortiereAufgaben(offeneAufgabenAlle().filter((a) => a.von_person_id === S.sitzung.id && (a.fuer_profil_id || (a.fuer_person_id && a.fuer_person_id !== S.sitzung.id)))) : [];
   const hallo = S.sitzung ? `Hallo ${esc(S.sitzung.name)}` : "Aufgaben";
-  const grenze7 = KR.addDaysISO(heute, -7), aktiveIds = new Set(aktiveSchueler().map((x) => x.id));
-  const kuerzlich = S.aufgaben.filter((a) => a.erledigt_am && String(a.erledigt_am).slice(0, 10) >= grenze7 && (!a.schueler_id || aktiveIds.has(a.schueler_id))
+  const grenze7 = KR.addDaysISO(heute, -7), sichtbar = aufgabeSichtbar();
+  const kuerzlich = S.aufgaben.filter((a) => a.erledigt_am && String(a.erledigt_am).slice(0, 10) >= grenze7 && sichtbar(a)
     && (alleZeigen || !S.sitzung || (!a.fuer_person_id && !a.fuer_profil_id) || a.fuer_person_id === S.sitzung.id || a.von_person_id === S.sitzung.id))
     .sort((a, b) => String(b.erledigt_am).localeCompare(String(a.erledigt_am))).slice(0, 15);
   const fuerKarte = `<div class="karte fuer-dich"><div class="karte-kopf"><h2>${hallo}${S.sitzung ? " – für dich" : ""} (${zeigen.length})</h2>
@@ -907,7 +907,7 @@ function laeuftBaldListe(heute) {
     if (u.stufe === "bald") dazu(Object.assign(wer(), { art: "umschreiber", was: "Ausländischer Führerschein gilt nur noch bis", datum: u.bis, tage: u.tage }));
   }
   for (const l of S.lehrer.filter((y) => y.aktiv !== false)) {
-    for (const x of KR.fahrlehrerFristen(l, heute)) if (x.stufe === "bald") dazu({ wer: "fahrlehrer", id: l.id, name: l.name || l.email, unter: "Fahrlehrer", art: "fahrlehrer", was: x.titel + " läuft ab", datum: x.bis, tage: x.tage });
+    for (const x of KR.fahrlehrerFristen(l, heute)) if (x.stufe === "bald") dazu({ wer: "fahrlehrer", id: l.id, name: l.name || l.email, unter: "Fahrlehrer", art: "fahrlehrer", frist: x.key, was: x.titel + " läuft ab", datum: x.bis, tage: x.tage });
   }
   return liste.sort((x, y) => x.datum.localeCompare(y.datum) || String(x.name || "").localeCompare(String(y.name || ""), "de") || x.art.localeCompare(y.art));
 }
@@ -982,7 +982,7 @@ function renderFristen() {
       <td class="bald-was">${esc(x.was)}${baldErinnert(x)}</td>
       <td class="zeitspalte bald-am">${esc(datumDE(x.datum))}</td>
       <td class="bald-noch"><span class="marke-pill ${x.stufe === "bald" ? "gelb" : "blau"}">${esc(noch(x.tage))}</span></td>
-      <td class="aktionen bald-akte"><div class="aktionen-box">${baldErinnernKnopf(x)}<button class="knopf klein" type="button" data-baldakte="${esc(x.id)}" data-baldwer="${esc(x.wer)}">Akte öffnen</button>${typeof agFristKnopf === "function" ? agFristKnopf(x.art, x.wer, x.id, x.datum, x.was) : ""}</div></td>
+      <td class="aktionen bald-akte"><div class="aktionen-box">${baldErinnernKnopf(x)}<button class="knopf klein" type="button" data-baldakte="${esc(x.id)}" data-baldwer="${esc(x.wer)}">Akte öffnen</button>${typeof agFristKnopf === "function" ? agFristKnopf(x.frist ? x.art + "." + x.frist : x.art, x.wer, x.id, x.datum, x.was) : ""}</div></td>
     </tr>`).join("");
   const umschreibZeilen = ansicht !== "umschreiber" ? "" : liste.map(({ s, u }) => {
     const [uf, ut] = UMSCHREIB_TEXT[u.stufe];
@@ -2493,8 +2493,10 @@ function bindeAkte(ziel) {
   if (r === "notizen") {
     bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
     const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
-    if (m) { delete AKTE_ENTWURF[id]; if (typeof nwSchluessel === "function" && m.wer !== nwSchluessel()) m.nz = m.ag = ""; // andere Person: fremder Text wird verworfen
-     if (m.nz || m.ag) { const nz = ziel.querySelector("#nzText"), ag = ziel.querySelector("#agText"); if (nz && m.nz) nz.value = m.nz; if (ag && m.ag) ag.value = m.ag; toast("Dein angefangener Text ist wieder da."); } }
+    if (m) { delete AKTE_ENTWURF[id]; // Text einer anderen Person wird verworfen
+     let da = false;
+     for (const [feld, wert] of [["#nzText", m.nz], ["#agText", m.ag], ["#agNotiz", m.agn], ["#agDatum", m.agd], ["#agUhr", m.agu]]) { const f = ziel.querySelector(feld); if (f && wert && m.wer === (typeof nwSchluessel === "function" ? nwSchluessel() : "")) { f.value = wert; da = true; } }
+     if (da) toast("Dein angefangener Text ist wieder da."); }
   }
 }
 // Angefangener Text (Notiz, Aufgabe) auf der Akte-Seite: Reiter, „‹ Zurück“, Menü und Links fragen erst („Eingaben verwerfen?“), wie bei Fenstern.
@@ -2502,10 +2504,11 @@ function bindeAkte(ziel) {
 const AKTE_ENTWURF = {};
 function akteEntwurfText() { return document.body.dataset.bereich === "akte" && [...$("ansicht").querySelectorAll("textarea")].some((t) => t.value.trim()); }
 function akteEntwurfRetten() {
-  const z = $("ansicht"), m = /[?&]id=([^&]*)/.exec(z.dataset.kontext || ""), nz = z.querySelector("#nzText"), ag = z.querySelector("#agText");
+  const z = $("ansicht"), m = /[?&]id=([^&]*)/.exec(z.dataset.kontext || "");
   if (!m || !String(z.dataset.kontext).startsWith("akte|")) return;
-  const sid = decodeURIComponent(m[1]), e = { nz: nz ? nz.value.trim() : "", ag: ag ? ag.value.trim() : "", wer: typeof nwSchluessel === "function" ? nwSchluessel() : "" };
-  if (e.nz || e.ag) AKTE_ENTWURF[sid] = e;
+  const wert = (id) => { const f = z.querySelector(id); return f ? f.value.trim() : ""; };
+  const sid = decodeURIComponent(m[1]), e = { nz: wert("#nzText"), ag: wert("#agText"), agn: wert("#agNotiz"), agd: wert("#agDatum"), agu: wert("#agUhr") };
+  if (Object.values(e).some(Boolean)) AKTE_ENTWURF[sid] = Object.assign(e, { wer: typeof nwSchluessel === "function" ? nwSchluessel() : "" });
 }
 document.addEventListener("click", (e) => {
   if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !akteEntwurfText()) return;
@@ -2526,7 +2529,7 @@ function akteEntwurfOffen(ziel) {
   const ae = document.activeElement;
   if (ae && ziel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
   if (typeof dokEntwurfOffen === "function" && dokEntwurfOffen(ziel)) return true; // R2 T4: gewählte Dateien oder laufender Upload gehen nicht verloren
-  return [...ziel.querySelectorAll("textarea")].some((t) => t.value.trim());
+  return [...ziel.querySelectorAll("textarea, #agUhr, #agDatum")].some((t) => t.value.trim());
 }
 // Nach dem Schließen eines Fensters (Bearbeiten, Beleg, Fahrstunde …) und wenn der Cursor ein Feld verlässt: nachholen, was übersprungen wurde
 document.addEventListener("close", (e) => { if (e.target && e.target.tagName === "DIALOG" && document.body.dataset.bereich === "akte") setTimeout(() => { if (document.body.dataset.bereich === "akte") zeichne(); }, 0); }, true);
@@ -2658,10 +2661,15 @@ function offeneAufgaben(sid) { return S.aufgaben.filter((a) => a.schueler_id ===
 function heuteAufgaben() {
   return offeneAufgabenAlle().filter((a) => aufgabeStufe(a) !== "spaeter");
 }
-// Offene Aufgaben: ohne Schüler (Büro untereinander) oder zu einem aktiven Schüler
+// Offene Aufgaben: ohne Schüler (Büro untereinander) oder zu einem aktiven Schüler; Fahrlehrer-Aufgaben auch bei archiviertem Schüler
+// (der Fahrlehrer sieht sie weiter in der App, also muss das Büro sie auch sehen)
+function aufgabeSichtbar() {
+  const aktive = new Set(aktiveSchueler().map((x) => x.id)), alle = new Set(S.schueler.map((x) => x.id));
+  return (a) => !a.schueler_id || aktive.has(a.schueler_id) || (!!a.fuer_profil_id && alle.has(a.schueler_id));
+}
 function offeneAufgabenAlle() {
-  const aktive = new Set(aktiveSchueler().map((x) => x.id));
-  return S.aufgaben.filter((a) => !a.erledigt_am && (!a.schueler_id || aktive.has(a.schueler_id)));
+  const sichtbar = aufgabeSichtbar();
+  return S.aufgaben.filter((a) => !a.erledigt_am && sichtbar(a));
 }
 // Farbe = Dringlichkeit: rot = überfällig oder dringend, orange = heute, grau = später (🗣 Serband 13.10.2026: rot nur dafür)
 function aufgabeStufe(a) {
@@ -2688,17 +2696,21 @@ function aufgabeWerAn(a) {
   const an = a.fuer_profil_id ? lehrerName(a.fuer_profil_id) : a.fuer_person_id ? personName(a.fuer_person_id) || "?" : "alle";
   return `${von} → ${an}`;
 }
-function aufgabeZeile(a, mitSchueler) {
-  const st = aufgabeStufe(a), h = KR.todayISO();
+function aufgabeFaellig(a) {
+  const h = KR.todayISO();
   const um = a.faellig_um ? `, ${String(a.faellig_um).slice(0, 5)} Uhr` : "";
   const faellig = a.faellig_am ? (a.faellig_am < h ? `überfällig seit ${datumDE(a.faellig_am)}` : a.faellig_am === h ? (typeof agUeberfaellig === "function" && agUeberfaellig(a) ? "überfällig seit heute" : "heute fällig") : `fällig ${datumDE(a.faellig_am)}`) + um : (a.heute ? "heute" : "");
+  return faellig;
+}
+function aufgabeZeile(a, mitSchueler) {
+  const st = aufgabeStufe(a), faellig = aufgabeFaellig(a);
   const gelesen = a.fuer_person_id && S.sitzung && a.von_person_id === S.sitzung.id && a.fuer_person_id !== S.sitzung.id
     ? (a.gelesen_am ? ', <span class="gelesen">✓ gelesen</span>' : ", noch nicht gelesen") : "";
   return `<li class="notiz aufgabe-zeile ${st}">
       <div>${a.dringend ? '<span class="marke-pill rot">dringend</span> ' : ""}${mitSchueler === "text" && a.schueler_id ? `<b>${esc(schuelerName(a.schueler_id) || "Schüler")}:</b> ` : mitSchueler && a.schueler_id ? `<button type="button" class="knopf klein" data-hagschueler="${esc(a.schueler_id)}">${esc(schuelerName(a.schueler_id) || "Schüler")}</button> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>${a.notiz ? `
       <div class="unter">${esc(a.notiz)}</div>` : ""}
-      <div class="unter">${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${faellig ? `, <b class="faellig">${esc(faellig)}</b>` : ""}${gelesen}</div>
-      <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-hagweg="${esc(a.id)}">Löschen</button><button type="button" class="knopf klein" data-hagerledigt="${esc(a.id)}">Erledigt</button></div></li>`;
+      <div class="unter">${faellig ? `<b class="faellig">${esc(faellig)}</b>, ` : ""}${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${gelesen}</div>
+      <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagerledigt="${esc(a.id)}">Erledigt</button><button type="button" class="knopf klein" data-hagbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein ag-loesch" data-hagweg="${esc(a.id)}">Löschen</button></div></li>`;
 }
 // Neue Aufgabe (auch ohne Schüler, an eine Kollegin oder an alle)
 function aufgabeDialog(vorgabe) {
@@ -2710,7 +2722,7 @@ function aufgabeDialog(vorgabe) {
     .map((x) => `<option value="${esc(x.id)}"${x.id === v.schueler_id ? " selected" : ""}>${esc(x.name)}</option>`).join("");
   oeffneDialog("Neue Aufgabe", `<div class="formular">
       <label class="voll">Was ist zu tun?<textarea name="text" rows="3" maxlength="500" required placeholder="z. B. Rechnung Werkstatt anrufen, Unterlagen von … nachfordern">${esc(v.text || "")}</textarea></label>
-      <label>Für wen?<select name="fuer"><option value="">alle im Büro</option>${ich}${zusatz ? agFuerOptionen({}, personen) : personen.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
+      <label>Für wen?<select name="fuer"><option value="">alle im Büro</option>${ich}${zusatz ? agFuerOptionen(v, personen) : personen.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
       <label>Fällig am (optional)<input type="date" name="faellig" value="${esc(v.faellig_am || "")}"></label>
       ${zusatz ? agZusatzFelder({}) : ""}
       <label class="voll">Schüler (optional)<select name="schueler">${schuelerOpt}</select></label>
@@ -2759,8 +2771,8 @@ function aufgabenBlockHTML(sid) {
     const st = a.erledigt_am ? "" : aufgabeStufe(a);
     return `<li class="notiz aufgabe-zeile ${st}">
       <div>${a.dringend && !a.erledigt_am ? '<span class="marke-pill rot">dringend</span> ' : ""}${st === "heute" ? `<span class="marke-pill orange">Heute zu tun</span> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>
-      ${a.notiz ? `<div class="unter">${esc(a.notiz)}</div>` : ""}<div class="unter">${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${a.faellig_am && !a.erledigt_am ? `, fällig ${esc(datumDE(a.faellig_am))}${a.faellig_um ? ", " + esc(String(a.faellig_um).slice(0, 5)) + " Uhr" : ""}` : ""}${a.erledigt_am ? `, erledigt ${esc(datumDE(String(a.erledigt_am).slice(0, 10)))}${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}` : ""}</div>
-      ${a.erledigt_am ? `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-agweg="${esc(a.id)}">Löschen</button><button type="button" class="knopf klein" data-agoeffnen="${esc(a.id)}">Wieder öffnen</button></div>` : `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-agweg="${esc(a.id)}">Löschen</button>${a.heute || aufgabeStufe(a) === "spaeter" ? `<button type="button" class="knopf klein" data-agheute="${esc(a.id)}">${a.heute ? "Nicht mehr heute" : "Heute zu tun"}</button>` : ""}<button type="button" class="knopf klein" data-agerledigt="${esc(a.id)}">Erledigt</button></div>`}</li>`;
+      ${a.notiz ? `<div class="unter">${esc(a.notiz)}</div>` : ""}<div class="unter">${!a.erledigt_am && aufgabeFaellig(a) ? `<b class="faellig">${esc(aufgabeFaellig(a))}</b>, ` : ""}${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${a.erledigt_am ? `, erledigt ${esc(datumDE(String(a.erledigt_am).slice(0, 10)))}${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}` : ""}</div>
+      ${a.erledigt_am ? `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agoeffnen="${esc(a.id)}">Wieder öffnen</button><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein ag-loesch" data-agweg="${esc(a.id)}">Löschen</button></div>` : `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agerledigt="${esc(a.id)}">Erledigt</button><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button>${a.heute || aufgabeStufe(a) === "spaeter" ? `<button type="button" class="knopf klein" data-agheute="${esc(a.id)}">${a.heute ? "Nicht mehr heute" : "Heute zu tun"}</button>` : ""}<button type="button" class="knopf klein ag-loesch" data-agweg="${esc(a.id)}">Löschen</button></div>`}</li>`;
   };
   return `<h3>${S.aufgabenNeu ? "Aufgaben (Büro und Fahrlehrer)" : "Interne Aufgaben (nur Büro)"}</h3>
     <div class="notiz-neu">
@@ -2798,7 +2810,8 @@ async function erledigeAufgabe(id, nachher) {
 async function loescheAufgabe(id, nachher) {
   const a = S.aufgaben.find((x) => x.id === id);
   if (!a) return false; // K7: ohne Rückfrage, mit Rückgängig
-  if (typeof agInKorb === "function" && agAn()) { // R3 T2: in den Papierkorb (7 Tage) statt sofort weg
+  // hat die Zeile die Spalte, gibt es den Papierkorb, auch wenn die Prüfung beim Laden (kurzer Fehler) noch offen ist
+  if (typeof agInKorb === "function" && (agAn() || "geloescht_am" in a)) { // R3 T2: in den Papierkorb (7 Tage) statt sofort weg
     if (!(await agInKorb(id))) return false;
     nachher();
     toastUndo("Aufgabe gelöscht", async () => { if (await agWiederherstellen(id)) nachher(); });
@@ -6070,6 +6083,7 @@ async function ladeDaten() {
     // fehlen die Spalten (alte Datenbank): false; ein anderer Ladefehler behält den letzten Stand
     if (aufgabenSpalten && !aufgabenSpalten.error) S.aufgabenNeu = true;
     else if (aufgabenSpalten && /geloescht_am|fuer_profil_id|42703|does not exist/i.test(String(aufgabenSpalten.error.message || "") + aufgabenSpalten.error.code)) S.aufgabenNeu = false;
+    else if (agAlle.length && "geloescht_am" in agAlle[0]) S.aufgabenNeu = true; // Prüfung kurz fehlgeschlagen: die Zeilen zeigen es selbst
     if (personen && !personen.error) S.personen = personen.data || [];
     S.theorie = theorie && !theorie.error ? (theorie.data || []) : null;   // null = nicht geladen: dann „Stand unbekannt“ statt 0/14
     // K9: null = Preisliste (noch) nicht da → alter Reaktivierungsbetrag. Ein kurzer Ladefehler behält den letzten Stand (Prüf-Team).

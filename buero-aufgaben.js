@@ -2,7 +2,7 @@
    Baut auf den vorhandenen Aufgaben (Tabelle schueler_aufgaben, Karte auf „Heute“, Block in der Akte) auf:
    Notiz, Uhrzeit, Fahrlehrer als Zuständige, Kachel und Seite #aufgaben mit Filtern, Papierkorb (7 Tage), Aufgabe aus einer Frist.
    Fristen bleiben Fristen: sie werden aus den Schülerdaten gerechnet und nie als Aufgabe gezählt. Eine Aufgabe merkt sich nur
-   in frist_schluessel, aus welcher Frist sie stammt (art:id:Datum), damit dieselbe Frist nicht zweimal eine Aufgabe bekommt.
+   in frist_schluessel, aus welcher Frist sie stammt (art:id:Datum, bei Fahrlehrern art = „fahrlehrer.<Feld>“), damit dieselbe Frist nicht zweimal eine Aufgabe bekommt.
    Alles hier ist aus, solange die Datenbank die neuen Spalten nicht hat (S.aufgabenNeu, Migration 20261222_r3_t2_01_aufgaben.sql).
    Geladen vor buero.js: beim Laden wird nichts ausgeführt, was Büro-Daten braucht. */
 "use strict";
@@ -62,7 +62,7 @@ function agKachel() {
   const z = agZaehle();
   return bdKachel({ id: "aufgaben", href: "#aufgaben?f=alle", name: "Aufgaben offen", wert: zahlDE(z.offen),
     symbol: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
-    wandel: `<span class="wandel ${z.ueber ? "minus" : "gleich"}"><span class="wandel-text">heute fällig: ${z.heute} · überfällig: ${z.ueber}</span></span>`,
+    wandel: `<span class="wandel ${z.ueber ? "minus" : "gleich"}"><span class="wandel-text">heute fällig: ${z.heute} · <span${z.ueber ? ' class="ag-ueber"' : ""}>überfällig: ${z.ueber}</span></span></span>`,
     hinweis: "Offene Aufgaben von Büro und Fahrlehrern. Antippen öffnet die Liste." });
 }
 
@@ -77,7 +77,7 @@ function agErledigtZeile(a) {
   return `<li class="notiz aufgabe-zeile erledigt"><div>${a.schueler_id ? `<b>${esc(schuelerName(a.schueler_id) || "Schüler")}:</b> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>
     ${a.notiz ? `<div class="unter">${esc(a.notiz)}</div>` : ""}
     <div class="unter">${esc(aufgabeWerAn(a))}, erledigt ${esc(datumDE(String(a.erledigt_am).slice(0, 10)))}${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}</div>
-    <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-hagweg="${esc(a.id)}">Löschen</button><button type="button" class="knopf klein" data-hagoeffnen="${esc(a.id)}">Wieder öffnen</button></div></li>`;
+    <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagoeffnen="${esc(a.id)}">Wieder öffnen</button><button type="button" class="knopf klein" data-hagbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein ag-loesch" data-hagweg="${esc(a.id)}">Löschen</button></div></li>`;
 }
 function renderAufgaben() {
   if (!agAn()) return `<div class="karte"><p class="leer">Die Aufgaben-Seite ist noch nicht eingerichtet.</p></div>`;
@@ -174,6 +174,7 @@ function agBindeFristen(ziel) {
     aufgabeDialog({
       text: `${d.agwas}: ${name}`.slice(0, 500),
       schueler_id: fahrlehrer ? null : d.agid,
+      fuer_profil_id: fahrlehrer ? d.agid : null,
       faellig_am: d.agdatum && d.agdatum > h ? d.agdatum : h, // schon vorbei: heute erledigen
       frist_schluessel: d.agfrist,
     });

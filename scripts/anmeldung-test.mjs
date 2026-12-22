@@ -68,8 +68,8 @@ ok("Link-Schlüssel nur Hex 32–64", [true, false, false, false], [R.linkSchlue
 const z0 = await R.zeitMarke("geheim", 1000000, "a".repeat(64));
 ok("Zeitsperre: nach 2 s zu schnell, nach 4 s ok, nach 7 h zu alt", ["zu_schnell", null, "zu_alt"], [await R.zeitPruefen("geheim", 1002000, "a".repeat(64), z0.ts, z0.sig), await R.zeitPruefen("geheim", 1004000, "a".repeat(64), z0.ts, z0.sig), await R.zeitPruefen("geheim", 1000000 + 7 * 3600000, "a".repeat(64), z0.ts, z0.sig)]);
 ok("Zeitsperre: Zeit verändert, fremder Link, falsches Geheimnis, fehlt", ["gefaelscht", "gefaelscht", "gefaelscht", "fehlt"], [await R.zeitPruefen("geheim", 1900000, "a".repeat(64), 500000, z0.sig), await R.zeitPruefen("geheim", 1900000, "b".repeat(64), z0.ts, z0.sig), await R.zeitPruefen("anders", 1900000, "a".repeat(64), z0.ts, z0.sig), await R.zeitPruefen("geheim", 1900000, "a".repeat(64), undefined, undefined)]);
-ok("Raten: Grenzen", [null, "ip", "ip", "fs", "mail"], [R.ratenGrund({ ip_stunde: 4, ip_tag: 14, fahrschule_stunde: 39, gleiche_mail_tag: 2 }),
-  /Gerät/.test(R.ratenGrund({ ip_stunde: 5, ip_tag: 0, fahrschule_stunde: 0, gleiche_mail_tag: 0 })) ? "ip" : "?", /Gerät/.test(R.ratenGrund({ ip_stunde: 0, ip_tag: 15, fahrschule_stunde: 0, gleiche_mail_tag: 0 })) ? "ip" : "?",
+ok("Raten: Grenzen", [null, "ip", "ip", "fs", "mail"], [R.ratenGrund({ ip_stunde: 19, ip_tag: 39, fahrschule_stunde: 39, gleiche_mail_tag: 2 }),
+  /Gerät/.test(R.ratenGrund({ ip_stunde: 20, ip_tag: 0, fahrschule_stunde: 0, gleiche_mail_tag: 0 })) ? "ip" : "?", /Gerät/.test(R.ratenGrund({ ip_stunde: 0, ip_tag: 40, fahrschule_stunde: 0, gleiche_mail_tag: 0 })) ? "ip" : "?",
   /Gerade sind sehr viele/.test(R.ratenGrund({ ip_stunde: 0, ip_tag: 0, fahrschule_stunde: 40, gleiche_mail_tag: 0 })) ? "fs" : "?", /E-Mail-Adresse/.test(R.ratenGrund({ ip_stunde: 0, ip_tag: 0, fahrschule_stunde: 0, gleiche_mail_tag: 3 })) ? "mail" : "?"]);
 ok("Schalter VERTRAG_FUER_ALLE ist aus", false, R.VERTRAG_FUER_ALLE);
 ok("Unterschrift: echtes JPEG ok, Text/PNG/Müll nicht", [true, false, false, false], [!!R.jpegAusDataUrl(SIG), !!R.jpegAusDataUrl("data:image/png;base64,AAAA"), !!R.jpegAusDataUrl("data:image/jpeg;base64," + "A".repeat(200)), !!R.jpegAusDataUrl("data:image/jpeg;base64," + "A".repeat(400000))]);
@@ -189,9 +189,9 @@ ok("Prüffehler → 400 mit Feld, nichts gespeichert", [400, "plz", 0], await (a
 ok("Datenschutz-Haken fehlt → 400", [400, "datenschutz"], await (async () => { const r = await senden({ datenschutz: false }); return [r.status, r.data.feld]; })());
 // Ratenbegrenzung: gleiche IP, verschiedene Personen
 neu();
-{ const st = []; for (let i = 0; i < 7; i++) st.push((await senden({ vorname: "P" + i, email: `p${i}@example.org` })).status);
-  ok("Rate je Gerät: 5 Anmeldungen je Stunde, die 6. und 7. → 429", [200, 200, 200, 200, 200, 429, 429], st);
-  ok("… gespeichert sind nur 5", 5, T.anmeldungen.length);
+{ const st = []; for (let i = 0; i < 22; i++) st.push((await senden({ vorname: "P" + i, email: `p${i}@example.org` })).status);
+  ok("Rate je Gerät (M5): 20 Anmeldungen je Stunde aus einem WLAN, die 21. und 22. → 429", [...Array(20).fill(200), 429, 429], st);
+  ok("… gespeichert sind nur 20", 20, T.anmeldungen.length);
   ok("… ein anderes Gerät darf weiter", 200, (await senden({ vorname: "Anderer", email: "x@example.org" }, 5000, TOK, { "cf-connecting-ip": "198.51.100.9" })).status); }
 neu();
 ok("Rate je Fahrschule: ab 40 pro Stunde → 429", 429, await (async () => { for (let i = 0; i < 40; i++) T.anmeldungen.push({ id: "x" + i, fahrschule_id: FS, email: "q" + i + "@e.de", eingegangen_am: new Date().toISOString(), status: "neu" }); return (await senden({}, 5000, TOK, {})).status; })());
@@ -266,8 +266,8 @@ ok("Schüler schon übernommen, dann Unterschrift (Erwachsener): PDF wird gleich
 // ---------- 5) Nachbesserungen (Prüfer-Funde) ----------
 ok("PDF-Schrift: Ł, ę, ś werden L, e, s statt ?; Š/ž bleiben; Kyrillisch bleibt ?", ["Lukasz Walesa s \u008A\u009E", "?"], [P.winAnsi("Łukasz Wałęsa ś Šž"), P.winAnsi("Ж")]);
 neu();
-ok("Wettlauf: gleichzeitige Anfragen von einem Gerät: die eigene Zeile wird zurückgenommen, 429", [429, 5], await (async () => {
-  storage.nachInsert = (z) => { for (let i = 0; i < 5; i++) T.anmeldungen.push({ id: "w" + i, fahrschule_id: FS, ip_hash: z.ip_hash, email: "w" + i + "@e.de", eingegangen_am: new Date().toISOString(), status: "neu" }); };
+ok("Wettlauf: gleichzeitige Anfragen von einem Gerät: die eigene Zeile wird zurückgenommen, 429", [429, 20], await (async () => {
+  storage.nachInsert = (z) => { for (let i = 0; i < 20; i++) T.anmeldungen.push({ id: "w" + i, fahrschule_id: FS, ip_hash: z.ip_hash, email: "w" + i + "@e.de", eingegangen_am: new Date().toISOString(), status: "neu" }); };
   const r = await senden(); storage.nachInsert = null; return [r.status, T.anmeldungen.length]; })());
 neu();
 ok("Ohne erkennbare IP: strengere Grenze je Fahrschule (10 je Stunde), mit IP weiter möglich", [429, 200], await (async () => {

@@ -641,6 +641,16 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 .aufgabe-zeile:is(.rot,.heute) .faellig::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--punkt);}
 .aufgabe-zeile.rot .faellig{color:var(--rot);} .aufgabe-zeile.heute .faellig{color:var(--orange);}
 .aufgabe-zeile .gelesen{color:var(--pill-gruen);font-weight:600;}
+.aufgabe-zeile .unter{overflow-wrap:anywhere;} /* lange Notiz oder Link: kein seitliches Wischen */
+.aufgabe-zeile .notiz-aktion{justify-content:flex-start;}
+.aufgabe-zeile .knopf.ag-loesch{margin-left:auto;background:transparent;border-color:transparent;color:var(--muted);}
+.wandel-text .ag-ueber{color:var(--pill-rot);font-weight:700;}
+/* Aufgaben am Handy und Tablet: Tippflächen mindestens 44 px */
+@media screen and (max-width:900px), screen and (pointer:coarse){
+  .aufgabe-zeile .knopf.klein,[data-agfrist],[data-agfristda],#agKorb .knopf,#agNeu{min-height:44px;}
+  [data-agfristda],.fuer-dich .tab{display:inline-flex;align-items:center;min-height:44px;}
+  #agKorb summary,.von-mir summary{min-height:44px;line-height:44px;}
+}
 .marke-pill.orange{background:var(--orange-soft);color:var(--orange);}
 .fuer-dich .karte-kopf{flex-wrap:wrap;gap:10px;}
 .fuer-dich .tabs{margin:0;}

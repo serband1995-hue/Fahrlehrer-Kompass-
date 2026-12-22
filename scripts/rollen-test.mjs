@@ -98,7 +98,7 @@ async function starteApp(page, prof, { behalte = false, vorher = "" } = {}) {
         if (tab === "profiles" && einzeln) return { data: Object.assign({ id: "u-ich", name: "Ich Muster", email: user.email, fahrschule_id: FS, aktiv: true, agb_akzeptiert_version: typeof AGB_VERSION !== "undefined" ? AGB_VERSION : "1.0" }, prof), error: null };
         if (tab === "profiles") return { data: [{ id: "u-ich", name: "Ich Muster", fahrschule_id: FS, aktiv: true, ...prof }, { id: "u-anna", name: "Anna Muster", rolle: "fahrlehrer", fahrschule_id: FS, aktiv: true }], error: null };
         // R3 T2: eine Büro-Aufgabe für mich, eine für die Kollegin (R46)
-        if (tab === "schueler_aufgaben" && !einzeln) return { data: [{ id: "ag-ich", fahrschule_id: FS, text: "Auto tanken Muster", fuer_profil_id: "u-ich", faellig_am: "2099-01-05", faellig_um: "09:30:00", notiz: "Super" }, { id: "ag-anna", fahrschule_id: FS, text: "Nur fuer Anna Muster", fuer_profil_id: "u-anna" }], error: null };
+        if (tab === "schueler_aufgaben" && !einzeln) return { data: [{ id: "ag-ich", fahrschule_id: FS, text: "Auto tanken Muster", fuer_profil_id: "u-ich", faellig_am: "2099-01-05", faellig_um: "09:30:00", notiz: "https://example.org/" + "x".repeat(200) }, { id: "ag-alt", fahrschule_id: FS, text: "y".repeat(120), fuer_profil_id: "u-ich", faellig_am: "2020-01-05", dringend: true }, { id: "ag-anna", fahrschule_id: FS, text: "Nur fuer Anna Muster", fuer_profil_id: "u-anna" }], error: null };
         // W34: ein geteiltes Auto der Fahrschule (für R28)
         if (tab === "fahrschule_fahrzeuge" && !einzeln) return { data: [{ id: "fz-q2", fahrschule_id: FS, name: "Q2 Muster", typ: "schalt", aktiv: true, fahrlehrer_ids: ["u-ich", "u-anna"] }], error: null };
         return { data: einzeln ? null : [], error: null, count: 0 };
@@ -337,11 +337,24 @@ for (const R of ROLLEN) {
       const f = [];
       if (!/Vom Büro/.test(d.t) || !/Auto tanken Muster/.test(d.t) || !/05\.01\.2099, 09:30 Uhr/.test(d.t)) f.push("Aufgabe fehlt");
       if (/Nur fuer Anna/.test(d.t)) f.push("fremde Aufgabe sichtbar");
+      if (!/dringend · überfällig seit 05\.01\.2020/.test(d.t)) f.push("Überfällig/dringend fehlt");
+      const m = await page.evaluate(() => {
+        const b = document.querySelector("[data-bacheck='ag-ich']"); b.scrollIntoView({ block: "center" });
+        const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return { breit: view.scrollWidth <= view.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth,
+          tipp: [[-21, 0], [21, 0], [0, -21], [0, 21]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === b),
+          zaehler: document.querySelector("[data-tt='global'] .pt-cnt").textContent };
+      });
+      if (!m.breit) f.push("seitliches Wischen bei langer Notiz");
+      if (!m.tipp) f.push("Haken kleiner als 44 px Tippfläche");
+      if (m.zaehler !== "2") f.push("Zähler Allgemein: " + m.zaehler);
       if (d.n !== 1) f.push("Verlauf: " + d.n + "× To-Dos");
       await page.click("[data-bacheck='ag-ich']"); await warte(page, 400);
       const w = await page.evaluate(() => ({ s: window.__schreib.filter((x) => x.tab === "schueler_aufgaben" && x.art === "update").map((x) => Object.keys(x.werte).sort().join()), an: !!document.querySelector("[data-bacheck='ag-ich'].on"), n: _navStack.filter((x) => x.name === "routeTodos").length }));
       if (w.s.join("|") !== "erledigt_am,erledigt_von" || !w.an) f.push("Abhaken: " + JSON.stringify(w));
       if (w.n !== 1) f.push("Abhaken legt Zurück-Schritte an");
+      const k = await page.evaluate(() => { routeDashboard(); const e = document.querySelector("[data-k='todos'] .h2-k-w"); const w = e ? e.textContent : null; routeTodos(); return w; });
+      if (k !== null && k !== "1") f.push("Kachel To-dos: " + k);
       return f;
     });
     await page.evaluate(() => { try { _bueroAufgaben = []; routeDashboard(); } catch (e) {} });

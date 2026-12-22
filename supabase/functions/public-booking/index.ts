@@ -332,6 +332,21 @@ async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: st
   return out;
 }
 
+// Bestätigte Online-Buchungen DIESES Fahrlehrers belegen die Zeit, auch wenn die App sie noch nicht in den Kalender übernommen hat
+// (Überlappung zählt, nicht nur gleiche Anfangszeit). Kommt zu den Zeiten aus extra dazu. Lesefehler → nichts als frei zeigen.
+async function mitBuchungen(fahrlehrerId: string, von: string, bis: string, extra: AutoBelegung | null): Promise<AutoBelegung> {
+  const { data, error } = await svc().from("public_bookings").select("datum, von, bis").eq("fahrlehrer_id", fahrlehrerId).eq("status", "bestaetigt").gte("datum", von).lte("datum", bis);
+  if (error) throw new Error("Buchungen nicht lesbar");
+  const out: AutoBelegung = {};
+  for (const [tag, liste] of Object.entries(extra || {})) out[tag] = liste.slice();
+  for (const b of data || []) {
+    const tag = String(b.datum).slice(0, 10), v = String(b.von || "").slice(0, 5).padStart(5, "0"), e = String(b.bis || "").slice(0, 5).padStart(5, "0"); // „9:00“ ist in der Tabelle erlaubt
+    if (gueltigeZeit(v) && gueltigeZeit(e)) (out[tag] = out[tag] || []).push({ von: hm2min(v), bis: hm2min(e) });
+  }
+  return out;
+}
+const ZEIT_WEG = "Dieser Termin ist leider nicht mehr frei. Bitte wähle einen anderen.";
+
 // Die Funktion läuft in UTC, Termine gelten aber in deutscher Ortszeit (Sommer-/Winterzeit).
 const BERLIN_FMT = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
@@ -576,14 +591,48 @@ function nachAbsage(booking: any): Promise<void> {
   return p;
 }
 
+// K1: Wurde die Buchung, die aus diesem Angebot entstanden ist, inzwischen abgesagt? Lesefehler → nein (Anzeige wie bisher).
+async function angebotsBuchungAbgesagt(angebotId: string | null): Promise<boolean> {
+  if (!angebotId) return false;
+  const supa = svc();
+  const { data: a } = await supa.from("nachbesetzung_angebote").select("buchung_id").eq("id", angebotId).maybeSingle();
+  if (!a || !a.buchung_id) return false;
+  const { data: b } = await supa.from("public_bookings").select("status").eq("id", a.buchung_id).maybeSingle();
+  return !!b && b.status === "storniert";
+}
+
 // Angebot ansehen (GET): ändert nichts
 async function angebotInfo(token: string | null): Promise<Response> {
   if (!token || !RE_UUID.test(token)) return json({ status: "unbekannt", ...ergebnisText("unbekannt") }, 400);
   const { data, error } = await svc().rpc("nachbesetzung_ansehen", { p_token: token });
   if (error || !data) return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 503);
   const lehrer = data.fahrlehrer_id ? await ladeProfil(data.fahrlehrer_id) : null;
-  const t = ergebnisText(data.ergebnis);
-  return json({ status: data.ergebnis, datum: data.datum, von: data.von, bis: data.bis, ablauf_am: data.ablauf_am, name: vorname(data.name || ""), lehrer: vorname(lehrer ? lehrer.name || "" : ""), titel: t.titel, text: t.text });
+  let stand: string = data.ergebnis;
+  if (stand === "deins") {
+    const { data: e } = await svc().from("nachbesetzung_empfaenger").select("angebot_id").eq("token", token).maybeSingle();
+    if (await angebotsBuchungAbgesagt(e ? e.angebot_id : null)) stand = "abgesagt";
+  }
+  const t = ergebnisText(stand);
+  return json({ status: stand, datum: data.datum, von: data.von, bis: data.bis, ablauf_am: data.ablauf_am, name: vorname(data.name || ""), lehrer: vorname(lehrer ? lehrer.name || "" : ""), titel: t.titel, text: t.text });
+}
+
+async function schuelerHatTermin(schuelerId: string, name: string, email: unknown, datum: string, von: string, bis: string, ausser: string | null): Promise<boolean> {
+  const supa = svc();
+  const { data: termine, error } = await supa.from("kalender_termine").select("id, von, bis, status, geloescht, admin_entfernt_am").eq("schueler_id", schuelerId).eq("datum", datum).eq("geloescht", false);
+  if (error) throw new Error("Kalender nicht lesbar");
+  let belegt = belegtAusTerminen((termine || []).filter((t: any) => !ausser || String(t.id) !== ausser));
+  const spalten = "von, bis, status, schueler_name";
+  const perId = await supa.from("public_bookings").select(spalten).eq("schueler_id", schuelerId).eq("datum", datum).eq("status", "bestaetigt");
+  if (perId.error && !spalteFehlt(perId.error)) throw new Error("Buchungen nicht lesbar");
+  belegt = belegt.concat(belegtAusBuchungen(perId.data || []));
+  const mail = normEmail(email);
+  if (mail) { // selbst über den Buchungslink gebucht (ohne schueler_id): gleiche E-Mail UND gleicher Name (Geschwister teilen sich Adressen)
+    const perMail = await supa.from("public_bookings").select(spalten).eq("kontakt_email", mail).eq("datum", datum).eq("status", "bestaetigt");
+    if (perMail.error && !spalteFehlt(perMail.error)) throw new Error("Buchungen nicht lesbar");
+    const wer = name.trim().toLowerCase();
+    belegt = belegt.concat(belegtAusBuchungen((perMail.data || []).filter((b: any) => String(b.schueler_name || "").trim().toLowerCase() === wer)));
+  }
+  return belegt.some((o) => minutenVon(von) < o.bis && minutenVon(bis) > o.von);
 }
 
 // Angebot bestätigen (POST): wer zuerst kommt. Reservieren (Datenbank, gesperrt) → Terminregeln und Belegung prüfen → Buchung eintragen → abschließen.
@@ -592,6 +641,7 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
   const supa = svc();
   const { data: r, error } = await supa.rpc("nachbesetzung_annehmen", { p_token: token });
   if (error || !r) return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 503);
+  if (r.ergebnis === "deins" && await angebotsBuchungAbgesagt(r.angebot_id)) return json({ status: "abgesagt", datum: r.datum, von: r.von, bis: r.bis, ...ergebnisText("abgesagt") });
   if (r.ergebnis !== "ok") return json({ status: r.ergebnis, datum: r.datum, von: r.von, bis: r.bis, ...ergebnisText(r.ergebnis) });
   const freigeben = async (neu: string, grund: string | null) => { try { await supa.rpc("nachbesetzung_freigeben", { p_angebot: r.angebot_id, p_empfaenger: r.empfaenger_id, p_neu: neu, p_grund: grund }); } catch (_e) { /* die Reservierung läuft nach 2 Minuten von selbst ab */ } };
   try {
@@ -606,6 +656,16 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
       const { data: st } = await supa.from("public_bookings").select("id").eq("merged_lesson_id", String(r.quelle)).eq("status", "storniert").limit(1);
       if (st && st.length) ausser = String(r.quelle);
     }
+    // K2: Wer annimmt, muss noch aktiv sein (Stand jetzt, nicht beim Anlegen des Angebots)
+    const { data: emp, error: empErr } = await supa.from("nachbesetzung_empfaenger").select("schueler_id").eq("id", r.empfaenger_id).maybeSingle();
+    if (empErr || !emp) throw new Error("Empfänger nicht geladen");
+    const schuelerId = String(emp.schueler_id);
+    const { data: schueler, error: schErr } = await supa.from("schueler").select("id, inaktiv_seit, zahlung_gesperrt_seit").eq("id", schuelerId).maybeSingle();
+    if (schErr) throw new Error("Schüler nicht geladen");
+    if (!schueler || schueler.inaktiv_seit || schueler.zahlung_gesperrt_seit) {
+      await freigeben("offen", null); // die anderen Angeschriebenen können ihn weiter nehmen
+      return json({ status: "gesperrt", titel: "Gerade nicht möglich", text: "Du kannst diesen Termin nicht mehr online annehmen. Bitte melde dich bei deiner Fahrschule." });
+    }
     const belegt = await belegtAm(lehrer, datum, ausser);
     const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
     if (g) {
@@ -613,15 +673,22 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
       await freigeben("abgelaufen", "abgelaufen");
       return json({ status: "abgelaufen", ...ergebnisText("abgelaufen"), hinweis: g.text });
     }
+    // K2: Hat der Schüler selbst zu der Zeit schon einen anderen Termin (Kalender oder Online-Buchung, auch bei einem Kollegen)?
+    if (await schuelerHatTermin(schuelerId, String(r.name || ""), r.email, datum, von, bis, ausser)) {
+      await freigeben("offen", null);
+      return json({ status: "gesperrt", titel: "Du hast schon einen Termin", text: "Zu dieser Zeit hast du schon einen anderen Termin. Deshalb können wir dir diesen nicht geben. Fragen? Melde dich bei deiner Fahrschule." });
+    }
     const zeile: Record<string, unknown> = {
       fahrlehrer_id: lehrer.id, fahrzeug_typ: r.fahrzeug_typ, subtyp: r.subtyp, datum, von, bis,
       schueler_name: String(r.name).trim(), schueler_telefon: r.telefon ? String(r.telefon).trim() : null, schueler_email: r.email ? String(r.email).trim() : null,
     };
     const schutz = { kontakt_email: normEmail(r.email), kontakt_telefon: normTelefon(r.telefon), ip_hash: null };
-    let { data: ins, error: iErr } = await supa.from("public_bookings").insert({ ...zeile, ...schutz }).select("id, storno_token, created_at").single();
+    // M3: schueler_id mitspeichern, damit die App den richtigen Schüler nimmt (auch den eines Kollegen)
+    let { data: ins, error: iErr } = await supa.from("public_bookings").insert({ ...zeile, ...schutz, schueler_id: schuelerId }).select("id, storno_token, created_at").single();
+    if (iErr && spalteFehlt(iErr)) ({ data: ins, error: iErr } = await supa.from("public_bookings").insert({ ...zeile, ...schutz }).select("id, storno_token, created_at").single());
     if (iErr && spalteFehlt(iErr)) ({ data: ins, error: iErr } = await supa.from("public_bookings").insert(zeile).select("id, storno_token, created_at").single());
     if (iErr) {
-      if ((iErr as any).code === "23505") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben") }); }
+      if ((iErr as any).code === "23505" || (iErr as any).code === "KB001") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben") }); }
       if ((iErr as any).code === "P0001") { await freigeben("offen", null); return json({ status: "gesperrt", titel: "Gerade nicht möglich", text: "Online buchen geht gerade nicht. Bitte melde dich bei deiner Fahrschule." }); } // Zahlungssperre (Datenbank-Auslöser)
       await freigeben("offen", null);
       return json({ error: "Konnte den Termin nicht speichern. Bitte versuche es gleich noch einmal." }, 500);
@@ -693,7 +760,8 @@ Deno.serve(async (req: Request) => {
       const regeln = await ladeRegeln(fahrlehrerId);
       const [y, m] = (month as string).split("-").map(Number);
       const dim = new Date(y, m, 0).getDate();
-      const extra = await autoBelegung(autoId, fahrlehrerId, `${month}-01`, `${month}-${String(dim).padStart(2, "0")}`, typ);
+      const monatsEnde = `${month}-${String(dim).padStart(2, "0")}`;
+      const extra = await mitBuchungen(fahrlehrerId, `${month}-01`, monatsEnde, await autoBelegung(autoId, fahrlehrerId, `${month}-01`, monatsEnde, typ));
       const today = todayISO();
       const days: Record<string, boolean> = {};
       for (let d = 1; d <= dim; d++) {
@@ -710,7 +778,7 @@ Deno.serve(async (req: Request) => {
       if (!gueltigerTyp(typ) || !gueltigesDatum(date) || !imBuchungsfenster(date as string)) return json({ error: "typ und date erforderlich" }, 400);
       const fahrlehrerId = await getFahrlehrerId(lehrer);
       const dbData = await getSnapshot(fahrlehrerId);
-      const extra = await autoBelegung(autoId, fahrlehrerId, date as string, date as string, typ);
+      const extra = await mitBuchungen(fahrlehrerId, date as string, date as string, await autoBelegung(autoId, fahrlehrerId, date as string, date as string, typ));
       const regeln = await ladeRegeln(fahrlehrerId);
       return json({ slots: filtereSlots(regeln, date as string, kuenftigeSlots(date as string, freeSlotsForDay(date as string, dbData, extra)), berlinZeitpunkt, Date.now(), todayISO()), regeln: regelnFuerSeite(regeln) });
     }
@@ -733,9 +801,9 @@ Deno.serve(async (req: Request) => {
       const regelGrund = buchungsGrund(regeln, date, von, bis, berlinZeitpunkt(date, von), Date.now(), todayISO());
       if (regelGrund) return json({ error: grundText(regelGrund, regeln) }, 409);
       const dbData = await getSnapshot(fahrlehrerId);
-      const extra = await autoBelegung(autoId || (typeof body?.auto === "string" ? body.auto : null), fahrlehrerId, date, date, typ);
+      const extra = await mitBuchungen(fahrlehrerId, date, date, await autoBelegung(autoId || (typeof body?.auto === "string" ? body.auto : null), fahrlehrerId, date, date, typ));
       const stillFree = freeSlotsForDay(date, dbData, extra).some((s) => s.von === von && s.bis === bis);
-      if (!stillFree) return json({ error: "Dieser Termin ist leider nicht mehr frei. Bitte wähle einen anderen." }, 409);
+      if (!stillFree) return json({ error: ZEIT_WEG }, 409);
       const supa = svc();
       // Schutz gegen Massenbuchungen (W45 erweitert, Ablauf für Schüler unverändert):
       //  * je E-Mail und je Telefon höchstens 3 offene Online-Termine – jetzt über ALLE Fahrlehrer (vorher je Fahrlehrer),
@@ -770,10 +838,15 @@ Deno.serve(async (req: Request) => {
         schueler_name: String(name).trim(), schueler_telefon: telefon ? String(telefon).trim() : null, schueler_email: email ? String(email).trim() : null,
       };
       const schutz = { kontakt_email: emailNorm, kontakt_telefon: telNorm, ip_hash: ipHash };
+      // Direkt vor dem Eintragen noch einmal frisch: inzwischen kann jemand eine überlappende Zeit gebucht haben.
+      // Den letzten Rest (zwei Anfragen im selben Augenblick) fängt die Datenbank-Sperre ab (Migration 20261222_r2n_01, Code KB001).
+      const frisch = (await mitBuchungen(fahrlehrerId, date, date, null))[date] || [];
+      if (frisch.some((o) => hm2min(von) < o.bis && hm2min(bis) > o.von)) return json({ error: ZEIT_WEG }, 409);
       let { data: inserted, error } = await supa.from("public_bookings").insert({ ...zeile, ...schutz }).select("id, storno_token, created_at").single();
       // Datenbank noch ohne die W45-Spalten (Migration 20261211_w45_01 nicht eingespielt): wie vorher speichern
       if (error && spalteFehlt(error)) ({ data: inserted, error } = await supa.from("public_bookings").insert(zeile).select("id, storno_token, created_at").single());
       if (error) {
+        if ((error as any).code === "KB001") return json({ error: ZEIT_WEG }, 409);
         if ((error as any).code === "23505") {
           return json({ error: "Dieser Termin wurde gerade eben von jemand anderem gebucht. Bitte wähle einen anderen." }, 409);
         }
