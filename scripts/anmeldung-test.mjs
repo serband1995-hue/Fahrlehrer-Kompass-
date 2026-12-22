@@ -100,26 +100,28 @@ function neu() {
   T = {
     anmelde_links: [{ fahrschule_id: FS, aktiv: true, token: TOK }, { fahrschule_id: FS2, aktiv: false, token: TOK_AUS }],
     fahrschulen: [{ id: FS, name: "Fahrschule Muster", aktiv: true }, { id: FS2, name: "Fahrschule Aus", aktiv: true }],
-    anmeldungen: [], anmelde_vertraege: [], schueler_dokumente: [],
+    anmeldungen: [], anmelde_vertraege: [], schueler_dokumente: [], schueler: [{ id: "s-test-1", fahrschule_id: FS }, { id: "s-fertig", fahrschule_id: FS }, { id: "s-fremd", fahrschule_id: FS2 }, { id: "s-neu", fahrschule_id: FS }],
     profiles: [{ id: BU, rolle: "buero", aktiv: true, fahrschule_id: FS }, { id: FL, rolle: "fahrlehrer", aktiv: true, fahrschule_id: FS }, { id: SA, rolle: "super_admin", aktiv: true, fahrschule_id: null }, { id: BUB, rolle: "buero", aktiv: true, fahrschule_id: FS2 }],
   };
   storage = { dateien: {}, fehler: false };
 }
 function builder(tab) {
-  const f = []; let einzel = null, kopf = false, ins = null, upd = null, mitSelect = false, grenze = Infinity;
+  const f = []; let einzel = null, kopf = false, ins = null, upd = null, mitSelect = false, grenze = Infinity, del = false;
   const b = {
     select(c, o) { if (o && o.head) kopf = true; if (upd || ins) mitSelect = true; return b; },
     eq(k, v) { f.push((r) => (r[k] ?? null) === v); return b; },
     is(k, v) { f.push((r) => (r[k] ?? null) === v); return b; },
     gte(k, v) { f.push((r) => String(r[k]) >= String(v)); return b; },
     limit(n) { grenze = n; return b; }, single() { einzel = "s"; return b; }, maybeSingle() { einzel = "m"; return b; },
-    insert(z) { ins = z; return b; }, update(z) { upd = z; return b; },
+    insert(z) { ins = z; return b; }, update(z) { upd = z; return b; }, delete() { del = true; return b; },
     then(okF, nein) {
       const fertig = (x) => Promise.resolve(x).then(okF, nein);
       if (ins) {
-        if (tab === "anmeldungen") T[tab].push({ id: "an" + (T[tab].length + 1), eingegangen_am: new Date().toISOString(), ...ins }); else T[tab].push({ ...ins });
-        return fertig({ data: null, error: storage.dbFehler === tab ? { code: "23514", message: "x" } : null });
+        let z; if (tab === "anmeldungen") T[tab].push(z = { id: "an" + (T[tab].length + 1), eingegangen_am: new Date().toISOString(), ...ins }); else T[tab].push(z = { ...ins });
+        if (storage.nachInsert && tab === "anmeldungen") storage.nachInsert(z); // Wettlauf: andere Anfragen kommen gleichzeitig dazu
+        return fertig({ data: mitSelect ? (einzel ? z : [z]) : null, error: storage.dbFehler === tab ? { code: "23514", message: "x" } : null });
       }
+      if (del) { T[tab] = T[tab].filter((r) => !f.every((g) => g(r))); return fertig({ data: null, error: null }); }
       let rows = (T[tab] || []).filter((r) => f.every((g) => g(r))).slice(0, grenze);
       if (upd) { rows.forEach((r) => Object.assign(r, upd)); return fertig({ data: mitSelect ? rows.map((r) => ({ id: r.id })) : null, error: null }); }
       if (kopf) return fertig({ count: rows.length, error: null });
@@ -167,10 +169,11 @@ ok("info: Fahrschule gesperrt → 404", 404, await (async () => { T.fahrschulen[
   ok("gespeicherte Felder: nur die erlaubten, Fahrschule vom Link, E-Mail klein, Status neu", { fs: FS, status: "neu", email: "mia@example.org", keys: ["datenschutz_am", "email", "fahrschule_id", "geburtsdatum", "ip_hash", "klasse", "nachname", "nachricht", "ort", "plz", "status", "strasse", "telefon", "vorbesitz", "vorname"] },
     { fs: a.fahrschule_id, status: a.status, email: a.email, keys: Object.keys(a).filter((k) => k !== "id" && k !== "eingegangen_am").sort() });
   ok("IP wird nie im Klartext gespeichert (nur 32 Zeichen Hash)", true, /^[0-9a-f]{32}$/.test(a.ip_hash) && !JSON.stringify(a).includes("203.0.113.7")); }
-ok("Dublette (gleiche Person nochmal, noch neu) → ok, aber kein zweiter Eintrag", [200, true, 1], await (async () => { const r = await senden(); return [r.status, r.data.doppelt === true, T.anmeldungen.length]; })());
+ok("Dublette (gleiche Person nochmal, noch neu): gleiche Antwort wie sonst, kein zweiter Eintrag, die NEUEN Angaben gelten, Antwort verrät nichts", [200, '{"ok":true}', 1, "0170 7776666", "Weg 99"], await (async () => { const r = await senden({ telefon: "0170 7776666", strasse: "Weg 99" }); return [r.status, JSON.stringify(r.data), T.anmeldungen.length, T.anmeldungen[0].telefon, T.anmeldungen[0].strasse]; })());
+ok("Dublette einer übernommenen Anmeldung ist keine Dublette (neue Zeile)", 2, await (async () => { T.anmeldungen[0].status = "uebernommen"; await senden(); const n = T.anmeldungen.length; T.anmeldungen[0].status = "neu"; return n; })());
 ok("Fahrschule kommt vom Link, nicht aus dem Body (fahrschule_id im Body wird ignoriert)", FS, await (async () => { neu(); await senden({ fahrschule_id: FS2, status: "uebernommen", schueler_id: "x" }); return T.anmeldungen[0].fahrschule_id + (T.anmeldungen[0].schueler_id ? "!" : ""); })());
 neu();
-ok("Honigtopf gefüllt → 400, nichts gespeichert", [400, 0], await (async () => { const r = await senden({ webseite: "http://spam.example" }); return [r.status, T.anmeldungen.length]; })());
+ok("Honigtopf gefüllt → gleiche Antwort wie ein Erfolg (200, ok), nichts gespeichert", [200, true, 0], await (async () => { const r = await senden({ webseite: "http://spam.example" }); return [r.status, r.data.ok === true && !r.data.error, T.anmeldungen.length]; })());
 ok("Zeitsperre: sofort abgeschickt → 400 „zu_schnell“, nichts gespeichert", ["zu_schnell", 0], await (async () => { const r = await senden({}, 0); return [r.data.zeit, T.anmeldungen.length]; })());
 ok("Zeitsperre: gefälschte Zeitmarke → 400", "gefaelscht", await (async () => { const i = await info(); versatz += 9000; const r = await rufe({ action: "senden", t: TOK, ts: i.data.ts - 100000, sig: i.data.sig, ...FORM }); return r.data.zeit; })());
 ok("Zeitsperre: ohne Zeitmarke → 400", "fehlt", await (async () => { const r = await rufe({ action: "senden", t: TOK, ...FORM }); return r.data.zeit; })());
@@ -206,7 +209,7 @@ const laden = (v) => rufe({ action: "vertrag_laden", v });
   ok("vertrag_laden: Schüler-Link und Eltern-Link erkennen ihre Rolle", [200, "schueler", "eltern", true, "Jule Jäger"], [s.status, s.data.rolle, e.data.rolle, s.data.eltern_noetig, s.data.name]);
   ok("vertrag_laden: Text mit „Entwurf“-Hinweis, § 9 Minderjährige, Angaben eingesetzt", [true, true, true], [s.data.entwurf === "Entwurf – vom Anwalt prüfen lassen" && s.data.bloecke.some((b) => b.art === "hinweis" && /Entwurf – vom Anwalt prüfen lassen/.test(b.text)), s.data.bloecke.some((b) => /Minderjährige/.test(b.text || "")), s.data.bloecke.some((b) => b.art === "zeile" && /Weg 2, 12345 Musterstadt/.test(b.wert))]); }
 ok("vertrag_laden: unbekannter oder kaputter Schlüssel → 404", [404, 404], [(await laden("00".repeat(32))).status, (await laden("zz")).status]);
-ok("Erwachsener: Vertrag ohne Eltern-Teil (kein § 9)", true, await (async () => { const T2 = "ab".repeat(32); T.anmelde_vertraege.push(vertragRow({ id: "v2", anmeldung_id: "x2", eltern_noetig: false, token_schueler_hash: sha(T2), token_eltern_hash: null, eltern_bis: null })); const r = await laden(T2); return r.data.bloecke.every((b) => !/Minderjährige/.test(b.text || "")) && r.data.eltern_noetig === false; })());
+ok("Erwachsener: Vertrag ohne Eltern-Teil (kein § 9)", true, await (async () => { const T2 = "ab".repeat(32); T.anmeldungen.push({ id: "x2", fahrschule_id: FS, status: "neu" }); T.anmelde_vertraege.push(vertragRow({ id: "v2", anmeldung_id: "x2", eltern_noetig: false, token_schueler_hash: sha(T2), token_eltern_hash: null, eltern_bis: null })); const r = await laden(T2); return r.data.bloecke.every((b) => !/Minderjährige/.test(b.text || "")) && r.data.eltern_noetig === false; })());
 const unter = (v, extra = {}) => rufe({ action: "vertrag_unterschreiben", v, unterschrift: SIG, bestaetigt: true, ...extra });
 ok("Unterschrift ohne Haken „gelesen“ → 400", 400, (await unter(TS, { bestaetigt: false })).status);
 ok("Unterschrift ungültig (kein JPEG) → 400", 400, (await unter(TS, { unterschrift: "data:image/png;base64,AAAA" })).status);
@@ -252,6 +255,46 @@ ok("Schüler schon übernommen, dann Unterschrift (Erwachsener): PDF wird gleich
   const T4 = "99".repeat(32); T.anmeldungen.push({ id: "33333333-aaaa-4aaa-8aaa-333333333333", fahrschule_id: FS, schueler_id: "s-fertig", status: "uebernommen" });
   T.anmelde_vertraege.push(vertragRow({ id: "v4", anmeldung_id: "33333333-aaaa-4aaa-8aaa-333333333333", eltern_noetig: false, token_schueler_hash: sha(T4), token_eltern_hash: null, eltern_bis: null }));
   const r = await unter(T4); const d = T.schueler_dokumente.find((x) => x.schueler_id === "s-fertig"); return [r.data.pdf_abgelegt === true && r.data.fertig === true, d && d.schueler_id]; })());
+
+// ---------- 5) Nachbesserungen (Prüfer-Funde) ----------
+ok("PDF-Schrift: Ł, ę, ś werden L, e, s statt ?; Š/ž bleiben; Kyrillisch bleibt ?", ["Lukasz Walesa s \u008A\u009E", "?"], [P.winAnsi("Łukasz Wałęsa ś Šž"), P.winAnsi("Ж")]);
+neu();
+ok("Wettlauf: gleichzeitige Anfragen von einem Gerät: die eigene Zeile wird zurückgenommen, 429", [429, 5], await (async () => {
+  storage.nachInsert = (z) => { for (let i = 0; i < 5; i++) T.anmeldungen.push({ id: "w" + i, fahrschule_id: FS, ip_hash: z.ip_hash, email: "w" + i + "@e.de", eingegangen_am: new Date().toISOString(), status: "neu" }); };
+  const r = await senden(); storage.nachInsert = null; return [r.status, T.anmeldungen.length]; })());
+neu();
+ok("Ohne erkennbare IP: strengere Grenze je Fahrschule (10 je Stunde), mit IP weiter möglich", [429, 200], await (async () => {
+  for (let i = 0; i < 10; i++) T.anmeldungen.push({ id: "o" + i, fahrschule_id: FS, email: "o" + i + "@e.de", eingegangen_am: new Date().toISOString(), status: "neu" });
+  const a = await senden({}, 5000, TOK, {}); const b = await senden({ vorname: "Mit", email: "mit@e.de" }); return [a.status, b.status]; })());
+
+// Vertrag: Links nach Abschluss/Ablauf/Papierkorb ohne Daten, Unterschrift gesperrt
+neu();
+const mitAnm = (id, status = "neu", sid = null) => { T.anmeldungen.push({ id, fahrschule_id: FS, status, schueler_id: sid, geloescht_am: status === "abgelehnt" ? "2026-12-01" : null }); };
+{ const TK = "71".repeat(32), TK2 = "72".repeat(32), TK3 = "73".repeat(32);
+  mitAnm("an-fertig", "uebernommen", "s-neu"); mitAnm("an-weg", "abgelehnt"); mitAnm("an-alt");
+  T.anmelde_vertraege.push(vertragRow({ id: "vf", anmeldung_id: "an-fertig", status: "unterschrieben", eltern_noetig: false, token_schueler_hash: sha(TK), token_eltern_hash: null, eltern_bis: null, schueler_unterschrift: SIG, schueler_unterschrieben_am: new Date().toISOString() }));
+  T.anmelde_vertraege.push(vertragRow({ id: "vw", anmeldung_id: "an-weg", eltern_noetig: false, token_schueler_hash: sha(TK2), token_eltern_hash: null, eltern_bis: null }));
+  T.anmelde_vertraege.push(vertragRow({ id: "va", anmeldung_id: "an-alt", token_schueler_hash: sha(TK3), token_eltern_hash: sha("81".repeat(32)), eltern_bis: new Date(Date.now() - 1000).toISOString(), schueler_unterschrift: SIG, schueler_unterschrieben_am: new Date().toISOString() }));
+  const f = (await laden(TK)).data, a = (await laden("81".repeat(32))).data;
+  ok("Fertiger Vertrag: der Link zeigt nur noch „fertig“, keine Vertragsdaten (Name, Anschrift, Text)", [true, false, false, false], [f.fertig === true, "bloecke" in f, "name" in f, JSON.stringify(f).includes("Weg 2")]);
+  ok("Abgelaufener Eltern-Link: nur „abgelaufen“, keine Vertragsdaten", [true, false, false], [a.abgelaufen === true, "bloecke" in a, JSON.stringify(a).includes("Jäger")]);
+  ok("Anmeldung im Papierkorb: Link liefert 404, Unterschrift wird mit 410 abgewiesen und nichts gespeichert", [404, 410, null], [(await laden(TK2)).status, (await unter(TK2)).status, T.anmelde_vertraege.find((x) => x.id === "vw").schueler_unterschrift]); }
+
+// Ablage: nur einmal, nur in die eigene Fahrschule, neuer Schüler = neues Dokument, Status wird nachgeholt
+neu();
+{ const A1 = "44444444-aaaa-4aaa-8aaa-444444444444", A2 = "55555555-aaaa-4aaa-8aaa-555555555555", A3 = "66666666-aaaa-4aaa-8aaa-666666666666";
+  const fertigRow = (id, an, extra = {}) => vertragRow({ id, anmeldung_id: an, status: "unterschrieben", eltern_noetig: false, token_eltern_hash: null, eltern_bis: null, schueler_unterschrift: SIG, schueler_unterschrieben_am: new Date().toISOString(), ...extra });
+  T.anmeldungen.push({ id: A1, fahrschule_id: FS, status: "uebernommen", schueler_id: "s-test-1" }, { id: A2, fahrschule_id: FS, status: "uebernommen", schueler_id: "s-fremd" }, { id: A3, fahrschule_id: FS, status: "uebernommen", schueler_id: "s-neu" });
+  T.anmelde_vertraege.push(fertigRow("v1", A1, { token_schueler_hash: sha("a0".repeat(32)) }), fertigRow("v2", A2, { token_schueler_hash: sha("a1".repeat(32)) }), fertigRow("v3", A3, { token_schueler_hash: sha("a2".repeat(32)), status: "offen" }));
+  const [r1, r2] = await Promise.all([bu("vertrag_ablegen", "jwt-bu", A1), bu("vertrag_ablegen", "jwt-sa", A1)]);
+  ok("Zweimal gleichzeitig ablegen: genau ein Dokument, eine Datei", [1, 1, true], [T.schueler_dokumente.length, Object.keys(storage.dateien).length, [r1.status, r2.status].includes(200)]);
+  const r3 = await bu("vertrag_ablegen", "jwt-bu", A2);
+  ok("Schüler einer fremden Fahrschule: nichts abgelegt (409 schueler_falsch)", [409, "schueler_falsch", 1], [r3.status, r3.data.grund, T.schueler_dokumente.length]);
+  const r4 = await bu("vertrag_ablegen", "jwt-bu", A3);
+  ok("Status „offen“ trotz beider Unterschriften wird beim Ablegen nachgeholt", [200, "unterschrieben", 2], [r4.status, T.anmelde_vertraege.find((x) => x.id === "v3").status, T.schueler_dokumente.length]);
+  T.anmeldungen.find((x) => x.id === A1).schueler_id = "s-neu"; // „Zurück auf neu“ und anderer Schüler: das alte Dokument gehört dem früheren Schüler
+  const r5 = await bu("vertrag_ablegen", "jwt-bu", A1);
+  ok("Dokument des früheren Schülers zählt nicht: für den neuen Schüler wird ein eigenes abgelegt", [200, false, 3, "s-neu"], [r5.status, !!r5.data.schon, T.schueler_dokumente.length, T.schueler_dokumente[T.schueler_dokumente.length - 1].schueler_id]); }
 Date.now = vorher;
 console.log(bad ? `\n${bad} Abweichung(en)` : "\nAlles in Ordnung");
 process.exit(bad ? 1 : 0);

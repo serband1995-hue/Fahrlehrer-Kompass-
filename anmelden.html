@@ -29,7 +29,7 @@
   [hidden]{display:none !important;}
   .seite{max-width:520px;margin:0 auto;padding:20px 16px 48px;}
   .kopf{margin-bottom:14px;}
-  .kopf .fs{font-size:14px;color:var(--muted);font-weight:600;margin:0 0 4px;overflow-wrap:anywhere;}
+  .kopf .fs{font-size:15px;color:var(--muted);font-weight:600;margin:0 0 4px;overflow-wrap:anywhere;}
   .kopf h1{font-size:26px;}
   .schritt{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin:0 0 12px;}
   .schritt .zahl{font-family:var(--f-kopf);font-weight:800;font-size:28px;line-height:1;font-variant-numeric:tabular-nums;}
@@ -46,9 +46,10 @@
   textarea{min-height:96px;resize:vertical;}
   input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,.wahl input:focus-visible+span{outline:3px solid var(--fokus);outline-offset:2px;}
   [aria-invalid=true]{border-color:var(--rot);border-width:2px;}
-  .fehler{color:var(--rot);font-size:14px;font-weight:600;margin:4px 0 0;}
+  .fehler{color:var(--rot);font-size:15px;font-weight:600;margin:4px 0 0;}
   .zwei{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;}
-  .hinweis{font-size:14px;color:var(--muted);margin:0 0 14px;}
+  .hinweis{font-size:15px;color:var(--muted);margin:0 0 14px;}
+  .u18{border:1px solid var(--pill-gelb);background:var(--gelb-soft);border-radius:12px;padding:10px 12px;font-size:15px;margin:-4px 0 14px;}
   .meldung{border-radius:12px;padding:12px 14px;margin:0 0 14px;font-weight:600;background:var(--rot-soft);color:var(--rot);border:1px solid var(--rot);}
   .meldung.info{background:var(--gelb-soft);color:var(--txt);border-color:var(--line);}
   .knoepfe{display:flex;gap:10px;margin-top:6px;}
@@ -77,8 +78,8 @@
   .vertrag dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:2px 10px;margin:0 0 8px;font-size:15px;}
   .vertrag dt{font-weight:700;} .vertrag dd{margin:0;overflow-wrap:anywhere;}
   .unterschrift-feld{width:100%;height:180px;border:1px solid var(--feld);border-radius:12px;background:#fff;touch-action:none;display:block;}
-  .unterschrift-hinweis{font-size:14px;color:var(--muted);margin:6px 0 10px;}
-  .klein{font-size:14px;color:var(--muted);}
+  .unterschrift-hinweis{font-size:15px;color:var(--muted);margin:6px 0 10px;}
+  .klein{font-size:15px;color:var(--muted);}
   noscript p{padding:16px;}
   @media (max-width:380px){ .vb{grid-template-columns:repeat(3,minmax(0,1fr));} .zwei{grid-template-columns:96px minmax(0,1fr);} }
 </style>
@@ -119,7 +120,7 @@ function fehlerSeite(text, titel) {
 /* ---------------------------------------------------------------- Anmeldeformular (?t=<Link>) ---------------------------------------------------------------- */
 const SCHRITTE = ["Zu dir", "Wohnort und Klasse", "Abschicken"];
 const F = { vorname: "", nachname: "", geburtsdatum: "", telefon: "", email: "", strasse: "", plz: "", ort: "", klasse: "", vorbesitz: [], nachricht: "", datenschutz: false, webseite: "" };
-let FS_NAME = "", ZEIT = null, schritt = 1, gesendet = false, laeuft = false;
+let vorU18 = "", FS_NAME = "", ZEIT = null, schritt = 1, gesendet = false, laeuft = false;
 
 function pruefeSchritt(n) {
   const f = {};
@@ -142,16 +143,25 @@ function pruefeSchritt(n) {
   }
   return f;
 }
+const U18_TEXT = "Du bist unter 18. Die Anmeldung geht trotzdem. Für den Ausbildungsvertrag muss später ein Elternteil mit unterschreiben.";
+function unter18(g) { if (!/^\d{4}-\d{2}-\d{2}$/.test(g || "") || g > heute() || g < "1900-01-01") return false; return parseInt(heute().slice(0, 4), 10) - parseInt(g.slice(0, 4), 10) - (heute().slice(5) < g.slice(5) ? 1 : 0) < 18; }
+// Kurzsatz zum Datenschutz gleich zu Beginn (Link nur, wenn RECHTSTEXTE_FUER_ALLE true ist)
+function datenschutzSatz() {
+  const p = el("p", { class: "hinweis", id: "dsKurz" }, "Datenschutz: Deine Angaben nutzt deine Fahrschule nur für deine Anmeldung.");
+  if (RECHTSTEXTE_FUER_ALLE) p.append(" Mehr in der ", el("a", { href: "datenschutz.html", target: "_blank", rel: "noopener", text: "Datenschutzerklärung" }), ".");
+  return p;
+}
 function feld(name, label, opts = {}, fehler = {}) {
   const typ = opts.typ || "text";
   const i = opts.select ? el("select", { id: "f_" + name, name }) : opts.area ? el("textarea", { id: "f_" + name, name, maxlength: opts.max || 1000, rows: 4 }) : el("input", { id: "f_" + name, name, type: typ, autocomplete: opts.ac || "off", maxlength: opts.max, inputmode: opts.mode, enterkeyhint: "next" });
   if (opts.select) { i.append(el("option", { value: "", text: "– bitte wählen –" }), ...opts.select.map(([k, t]) => el("option", { value: k, text: t }))); }
+  if (typ === "date") i.setAttribute("lang", "de");
   if (opts.min) i.setAttribute("min", opts.min); if (opts.maxd) i.setAttribute("max", opts.maxd);
   i.value = F[name];
   i.addEventListener("input", () => { F[name] = i.value; });
   const msg = el("p", { class: "fehler", id: "e_" + name, role: "alert", text: fehler[name] || "", hidden: !fehler[name] });
   if (fehler[name]) { i.setAttribute("aria-invalid", "true"); i.setAttribute("aria-describedby", "e_" + name); }
-  return { box: el("label", { class: "feld", for: "f_" + name }, el("span", {}, label, opts.opt ? el("span", { class: "opt", text: " (freiwillig)" }) : null), i, msg), i };
+  return { box: el("label", { class: "feld", for: "f_" + name }, el("span", {}, label, opts.opt ? el("span", { class: "opt", text: " (freiwillig)" }) : null), opts.hilfe ? el("span", { class: "opt", style: "display:block;font-size:15px;margin:-2px 0 4px", text: opts.hilfe }) : null, i, msg), i };
 }
 function zeichneFormular(fehler = {}, kopfFehler = "") {
   const kopf = el("div", { class: "kopf" }, el("p", { class: "fs", text: FS_NAME }), el("h1", { text: "Online-Anmeldung" }));
@@ -161,9 +171,11 @@ function zeichneFormular(fehler = {}, kopfFehler = "") {
   let erstes = null;
   const add = (x) => { karte.append(x.box); if (!erstes && fehler[x.i.name]) erstes = x.i; };
   if (schritt === 1) {
-    karte.append(el("p", { class: "hinweis", text: "Nur die Angaben, die deine Fahrschule für die Anmeldung braucht." }));
+    karte.append(el("p", { class: "hinweis", text: "Nur die Angaben, die deine Fahrschule für die Anmeldung braucht." }), datenschutzSatz());
     add(feld("vorname", "Vorname", { ac: "given-name", max: 60 }, fehler)); add(feld("nachname", "Nachname", { ac: "family-name", max: 60 }, fehler));
-    add(feld("geburtsdatum", "Geburtsdatum", { typ: "date", ac: "bday", min: "1900-01-01", maxd: heute() }, fehler));
+    const gd = feld("geburtsdatum", "Geburtsdatum", { typ: "date", ac: "bday", min: "1900-01-01", maxd: heute(), hilfe: "Tag.Monat.Jahr, zum Beispiel 17.05.2008" }, fehler); add(gd);
+    const u18 = el("p", { class: "u18", id: "u18", role: "status", hidden: !unter18(F.geburtsdatum), text: U18_TEXT });
+    gd.i.addEventListener("input", () => { u18.hidden = !unter18(gd.i.value); }); karte.append(u18);
     add(feld("telefon", "Handynummer", { typ: "tel", ac: "tel", max: 40, mode: "tel" }, fehler)); add(feld("email", "E-Mail", { typ: "email", ac: "email", max: 200, mode: "email" }, fehler));
   } else if (schritt === 2) {
     add(feld("strasse", "Straße und Hausnummer", { ac: "street-address", max: 120 }, fehler));
@@ -205,13 +217,13 @@ async function weiterKlick() {
     const honig = document.getElementById("f_webseite");
     await api({ action: "senden", t: LINK, ts: ZEIT.ts, sig: ZEIT.sig, webseite: honig ? honig.value : "", vorname: F.vorname, nachname: F.nachname, geburtsdatum: F.geburtsdatum, telefon: F.telefon, email: F.email,
       strasse: F.strasse, plz: F.plz, ort: F.ort, klasse: F.klasse, vorbesitz: F.vorbesitz, nachricht: F.nachricht, datenschutz: F.datenschutz });
-    gesendet = true; laeuft = false;
+    gesendet = true; laeuft = false; vorU18 = F.geburtsdatum;
     for (const k of Object.keys(F)) F[k] = Array.isArray(F[k]) ? [] : typeof F[k] === "boolean" ? false : ""; // nichts bleibt im Speicher der Seite
     history.replaceState({ s: "fertig" }, ""); zeichneDanke();
   } catch (e) {
     laeuft = false;
     if (e.data && e.data.zeit && e.data.zeit !== "zu_schnell") { fehlerSeite(e.message, "Online-Anmeldung"); seite.querySelector(".karte").append(el("div", { class: "knoepfe" }, el("a", { class: "knopf haupt", href: location.href, text: "Seite neu laden" }))); return; }
-    if (e.data && e.data.feld) { const s = { vorname: 1, nachname: 1, geburtsdatum: 1, telefon: 1, email: 1, strasse: 2, plz: 2, ort: 2, klasse: 2, vorbesitz: 2, nachricht: 3, datenschutz: 3 }[e.data.feld] || 3; schritt = s; zeichneFormular({ [e.data.feld]: e.message }); return; }
+    if (e.data && e.data.feld) { const s = { vorname: 1, nachname: 1, geburtsdatum: 1, telefon: 1, email: 1, strasse: 2, plz: 2, ort: 2, klasse: 2, vorbesitz: 2, nachricht: 3, datenschutz: 3 }[e.data.feld] || 3; schritt = s; history.replaceState({ s: schritt }, ""); zeichneFormular({ [e.data.feld]: e.message }); return; }
     zeichneFormular({}, e.message);
   }
 }
@@ -219,6 +231,7 @@ function zeichneDanke() {
   seite.replaceChildren(el("div", { class: "kopf" }, el("p", { class: "fs", text: FS_NAME }), el("h1", { text: "Online-Anmeldung" })),
     el("div", { class: "karte fertig" }, el("div", { class: "haken-gross", "aria-hidden": "true", text: "✓" }), el("h2", { text: "Danke, deine Anmeldung ist da" }),
       el("p", { text: "Deine Fahrschule meldet sich bei dir." }),
+      unter18(vorU18) ? el("p", { text: "Weil du unter 18 bist, unterschreibt beim Ausbildungsvertrag später auch ein Elternteil." }) : null,
       VERTRAG_FUER_ALLE ? el("p", { text: "Den Ausbildungsvertrag bekommst du als Link von deiner Fahrschule." }) : null,
       el("p", { class: "klein", text: "Du kannst diese Seite jetzt schließen." })));
   window.scrollTo(0, 0);
@@ -275,6 +288,7 @@ function zeichneVertrag() {
     return;
   }
   const karte = el("form", { class: "karte", novalidate: true });
+  karte.append(el("div", { class: "entwurf", text: d.entwurf || "Entwurf – vom Anwalt prüfen lassen" }));
   const meld = el("p", { class: "meldung", role: "alert", id: "vMeld", hidden: true });
   karte.append(meld);
   let nameFeld = null;
@@ -287,7 +301,7 @@ function zeichneVertrag() {
   const ab = el("button", { class: "knopf haupt", type: "submit", id: "vAbsenden", text: "Unterschreiben" });
   karte.append(el("div", { class: "knoepfe" }, el("button", { class: "knopf zurueck", type: "button", id: "vZurueck", text: "‹ Zurück" }), ab));
   seite.replaceChildren(kopf, stand, karte);
-  const zeichner = unterschriftFeld(canvas);
+  const zeichner = unterschriftFeld(canvas, () => { meld.textContent = "Das Feld hat sich beim Drehen angepasst und ist leer. Bitte noch einmal unterschreiben."; meld.hidden = false; });
   loesch.addEventListener("click", () => zeichner.leeren());
   karte.querySelector("#vZurueck").addEventListener("click", () => history.back());
   const zeigeFehler = (t) => { meld.textContent = t; meld.hidden = false; meld.scrollIntoView({ block: "nearest" }); };
@@ -304,20 +318,31 @@ function zeichneVertrag() {
   });
 }
 // Unterschrift auf einem Canvas (Finger, Stift, Maus). Gibt ein JPEG mit weißem Grund aus (klein, gut fürs PDF).
-function unterschriftFeld(c) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
-  c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-  const x = c.getContext("2d"); x.scale(dpr, dpr); x.lineWidth = 2.6; x.lineCap = "round"; x.lineJoin = "round"; x.strokeStyle = "#14143c";
-  let malt = false, last = null, punkte = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-  const pos = (e) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-  const merke = (p) => { punkte++; minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); };
-  c.addEventListener("pointerdown", (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); malt = true; last = pos(e); merke(last); x.beginPath(); x.arc(last.x, last.y, 1.2, 0, 7); x.fillStyle = "#14143c"; x.fill(); });
+function unterschriftFeld(c, nachAnpassen) {
+  let x = null, dpr = 1, malt = false, last = null, punkte = 0, minX = 1e9, maxX = -1e9, breite0 = 0;
+  // Größe des Bitmaps an die Anzeige anpassen (beim Start und nach dem Drehen): dabei wird das Feld leer
+  const einrichten = () => {
+    const r = c.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2); breite0 = Math.round(r.width);
+    c.width = Math.max(1, Math.round(r.width * dpr)); c.height = Math.max(1, Math.round(r.height * dpr));
+    x = c.getContext("2d"); x.scale(dpr, dpr); x.lineWidth = 2.6; x.lineCap = "round"; x.lineJoin = "round"; x.strokeStyle = "#14143c"; x.fillStyle = "#14143c";
+    punkte = 0; minX = 1e9; maxX = -1e9;
+  };
+  einrichten();
+  // Zeigerposition auf Bitmap-Koordinaten (in Anzeige-Pixeln des Zeichenstifts) umrechnen, auch wenn Anzeige und Bitmap nicht gleich groß sind
+  const pos = (e) => { const b = c.getBoundingClientRect(); return { x: (e.clientX - b.left) * (c.width / dpr) / b.width, y: (e.clientY - b.top) * (c.height / dpr) / b.height }; };
+  const merke = (p) => { punkte++; minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); };
+  c.addEventListener("pointerdown", (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); malt = true; last = pos(e); merke(last); x.beginPath(); x.arc(last.x, last.y, 1.2, 0, 7); x.fill(); });
   c.addEventListener("pointermove", (e) => { if (!malt) return; e.preventDefault(); const p = pos(e); x.beginPath(); x.moveTo(last.x, last.y); x.lineTo(p.x, p.y); x.stroke(); last = p; merke(p); });
   const ende = () => { malt = false; };
   c.addEventListener("pointerup", ende); c.addEventListener("pointercancel", ende);
+  // Drehen/Größe ändern: Bitmap neu, Unterschrift weg (sonst verschiebt oder streckt sich der Strich), Hinweis zeigen. Nur bei geänderter Breite (die Adressleiste am Handy ändert nur die Höhe).
+  const anpassen = () => { if (!c.isConnected) return; if (Math.round(c.getBoundingClientRect().width) === breite0) return; const hatte = punkte > 0; einrichten(); if (hatte && nachAnpassen) nachAnpassen(); };
+  window.addEventListener("resize", anpassen); window.addEventListener("orientationchange", () => setTimeout(anpassen, 200));
+  // Nur sichtbare Tinte zählt: das Bitmap wird auf gemalte Pixel geprüft (nicht nur auf Zeigerereignisse)
+  const tinte = () => { const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) { n++; if (n > 30) return true; } return false; };
   return {
-    leeren() { x.clearRect(0, 0, c.width, c.height); punkte = 0; minX = minY = 1e9; maxX = maxY = -1e9; },
-    hatInhalt() { return punkte >= 12 && (maxX - minX) > 40; },
+    leeren() { einrichten(); },
+    hatInhalt() { return punkte >= 12 && (maxX - minX) > 40 && tinte(); },
     jpeg() {
       const o = document.createElement("canvas"); o.width = 600; o.height = 200; const ox = o.getContext("2d");
       ox.fillStyle = "#fff"; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, 0, 0, o.width, o.height);

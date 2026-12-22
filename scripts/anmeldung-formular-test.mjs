@@ -99,6 +99,11 @@ for (const [n, vp] of [["360 hoch", { width: 360, height: 740 }], ["412 hoch", {
       return (meld >= 5 && invalid >= 5 && fokus === "f_vorname" && /1\s*\/3/.test(await page.textContent("main"))) || `Meldungen ${meld}, markiert ${invalid}, Fokus ${fokus}`;
     });
     await foto(page, "anmelden-1-fehler-412");
+    await pruefe("A2b", "Datum deutsch (lang=de) mit Hinweis „Tag.Monat.Jahr“; Datenschutz-Kurzsatz schon in Schritt 1 (ohne Link); „unter 18“-Hinweis nur für Minderjährige", async () => {
+      const f = []; if ((await page.getAttribute("#f_geburtsdatum", "lang")) !== "de" || !/Tag\.Monat\.Jahr/.test(await page.textContent("main"))) f.push("Datum nicht deutsch");
+      if (!/Datenschutz: Deine Angaben nutzt deine Fahrschule nur für deine Anmeldung/.test(await page.textContent("#dsKurz")) || (await page.locator("#dsKurz a").count())) f.push("Datenschutz-Kurzsatz");
+      await page.fill("#f_geburtsdatum", new Date(Date.now() - 16.5 * 365.25 * 864e5).toISOString().slice(0, 10)); await warte(page, 100); if (await page.isHidden("#u18")) f.push("kein Hinweis unter 18");
+      await page.fill("#f_geburtsdatum", "2000-05-17"); await warte(page, 100); if (!(await page.isHidden("#u18"))) f.push("Hinweis bei Erwachsenem"); await page.fill("#f_geburtsdatum", ""); return f; });
     await pruefe("A3", "Zu jung (Geburtsdatum vor 10 Jahren) wird freundlich abgewiesen", async () => {
       await fuelle1(page, { geburtsdatum: new Date(Date.now() - 10 * 365.25 * 864e5).toISOString().slice(0, 10) }); await page.click("#weiter"); await warte(page);
       return /zu jung/.test(await page.textContent("#e_geburtsdatum")) || "keine Meldung";
@@ -132,7 +137,7 @@ for (const [n, vp] of [["360 hoch", { width: 360, height: 740 }], ["412 hoch", {
     await pruefe("A9", "Server meldet Fehler an einem Feld (400 mit feld=email): springt zu Schritt 1, Feld markiert", async () => {
       Z.antwort = (b) => (b.action === "senden" ? { status: 400, body: { error: "Bitte eine gültige E-Mail-Adresse eintragen.", feld: "email" } } : null);
       await page.click("#weiter"); await warte(page, 300); Z.antwort = null;
-      const ok = /1\s*\/3/.test(await page.textContent("main")) && (await page.getAttribute("#f_email", "aria-invalid")) === "true";
+      const ok = /1\s*\/3/.test(await page.textContent("main")) && (await page.getAttribute("#f_email", "aria-invalid")) === "true" && (await page.evaluate(() => history.state && history.state.s)) === 1; // Verlauf zeigt auf Schritt 1
       await page.click("#weiter"); await page.waitForSelector("#f_strasse"); await page.click("#weiter"); await page.waitForSelector("#f_nachricht"); await page.check("#f_datenschutz");
       return ok || "nicht bei Schritt 1";
     });
@@ -205,6 +210,20 @@ for (const [n, vp] of [["360 hoch", { width: 360, height: 740 }], ["412 hoch", {
     });
     await foto(page, "vertrag-3-fertig-412");
     await pruefe("V6", "Nach dem Unterschreiben bringt Zurück wieder „fertig“, nicht das Unterschriftsfeld", async () => { await page.goBack(); await warte(page, 200); return ((await page.locator("#unterschrift").count()) === 0 && (await page.locator(".fertig").count()) === 1) || "Feld wieder da"; });
+    await pruefe("V6b", "Hochkant öffnen, quer drehen: Feld wird neu angepasst, ist leer, Hinweis; quer gezeichnet liegt der Strich unter dem Stift (Tinte sichtbar); Hochkant-Strich ohne Anpassung zählt nicht", async () => {
+      const f = [];
+      await page.goto(basis + "?v=" + V_SCHUELER); await page.waitForSelector("#zurUnterschrift"); await page.click("#zurUnterschrift"); await page.waitForSelector("#unterschrift"); await zeichne(page);
+      await page.setViewportSize({ width: 915, height: 412 }); await warte(page, 600);
+      const m = await page.evaluate(() => { const c = document.getElementById("unterschrift"), r = c.getBoundingClientRect(), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return { n, bw: c.width, rw: r.width, hinweis: document.getElementById("vMeld").hidden ? "" : document.getElementById("vMeld").textContent }; });
+      if (m.n !== 0 || !/beim Drehen angepasst/.test(m.hinweis)) f.push("nicht geleert/kein Hinweis: " + JSON.stringify(m));
+      await page.check("#vGelesen"); await page.click("#vAbsenden"); await warte(page, 150); if (!/im Feld unterschreiben/.test(await page.textContent("#vMeld"))) f.push("leeres Feld wurde akzeptiert");
+      const c = await page.locator("#unterschrift").boundingBox(); await page.mouse.move(c.x + c.width - 30, c.y + 100); await page.mouse.down(); for (let i = 0; i <= 30; i++) await page.mouse.move(c.x + c.width - 30 - i * 12, c.y + 100 + Math.sin(i / 3) * 30); await page.mouse.up();
+      // Kontrolle: die Tinte liegt am rechten Rand des Feldes, wo gezeichnet wurde (nicht verschoben)
+      const rechts = await page.evaluate(() => { const c = document.getElementById("unterschrift"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let max = 0; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40 && x > max) max = x; return max / c.width; });
+      if (rechts < 0.85) f.push("Strich verschoben (rechter Rand bei " + rechts.toFixed(2) + ")");
+      Z.anfragen.length = 0; await page.click("#vAbsenden"); await page.waitForSelector(".fertig", { timeout: 3000 }).catch(() => {}); if (!Z.anfragen.some((x) => x.action === "vertrag_unterschreiben")) f.push("quer gezeichnete Unterschrift nicht gesendet");
+      await page.setViewportSize(vp); return f;
+    });
     await pruefe("V7", "keine JS-Fehler", () => js.length === 0 || js);
   }
   await ctx.close();

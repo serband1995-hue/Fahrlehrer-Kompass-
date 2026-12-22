@@ -97,7 +97,9 @@ create index if not exists anmeldungen_fs_status on public.anmeldungen (fahrschu
 create index if not exists anmeldungen_ip on public.anmeldungen (ip_hash, eingegangen_am) where ip_hash is not null;
 alter table public.anmeldungen enable row level security;
 revoke all on public.anmeldungen from anon, authenticated;
-grant select, update on public.anmeldungen to authenticated;
+-- Spaltenrechte: der IP-Schlüssel (ip_hash) ist für das Büro nicht lesbar und nicht änderbar; die Büro-Seite nennt ihre Spalten ausdrücklich
+grant select (id, fahrschule_id, status, vorname, nachname, geburtsdatum, telefon, email, strasse, plz, ort, klasse, vorbesitz, nachricht, datenschutz_am, eingegangen_am, schueler_id, uebernommen_am, geloescht_am, geaendert_am) on public.anmeldungen to authenticated;
+grant update (status, vorname, nachname, geburtsdatum, telefon, email, strasse, plz, ort, klasse, vorbesitz, nachricht, schueler_id, uebernommen_am, geloescht_am) on public.anmeldungen to authenticated;
 drop policy if exists "Anmeldungen lesen Buero Leitung" on public.anmeldungen;
 create policy "Anmeldungen lesen Buero Leitung" on public.anmeldungen for select to authenticated using (zm_darf(fahrschule_id));
 drop policy if exists "Anmeldungen aendern Buero Leitung" on public.anmeldungen;
@@ -108,7 +110,8 @@ create or replace function public.anmeldungen_schutz() returns trigger
  language plpgsql set search_path to 'public' as $function$
 begin
   -- Herkunft und Einwilligung sind fest; nur das Büro-Formular-Feld (Name, Kontakt, Klasse …) und der Status dürfen sich ändern
-  new.fahrschule_id := old.fahrschule_id; new.eingegangen_am := old.eingegangen_am; new.ip_hash := old.ip_hash; new.datenschutz_am := old.datenschutz_am;
+  new.fahrschule_id := old.fahrschule_id; new.eingegangen_am := old.eingegangen_am; new.datenschutz_am := old.datenschutz_am;
+  if new.ip_hash is not null then new.ip_hash := old.ip_hash; end if; -- Wert festhalten, aber Leeren (Datensparsamkeit, anmeldung_ip_aufraeumen) bleibt erlaubt
   new.geaendert_am := now();
   return new;
 end $function$;
@@ -125,6 +128,19 @@ begin
   return n;
 end $function$;
 revoke all on function public.anmeldung_ip_aufraeumen() from public, anon, authenticated;
+
+-- Vorbereitet, NICHT geplant: Löschfrist für abgelehnte Anmeldungen (Papierkorb). Die Frist legt der Betreiber fest (Vorschlag 90 Tage);
+-- z. B. täglich per pg_cron: select public.anmeldung_papierkorb_leeren(90). Löscht nur 'abgelehnt' (samt Vertrag, on delete cascade). Nur Service-Rolle.
+create or replace function public.anmeldung_papierkorb_leeren(p_tage integer) returns integer
+ language plpgsql security definer set search_path to 'public' as $function$
+declare n integer;
+begin
+  if p_tage is null or p_tage < 1 then raise exception 'Frist in Tagen angeben (mindestens 1)' using errcode = '22023'; end if;
+  delete from public.anmeldungen where status = 'abgelehnt' and geloescht_am < now() - make_interval(days => p_tage);
+  get diagnostics n = row_count;
+  return n;
+end $function$;
+revoke all on function public.anmeldung_papierkorb_leeren(integer) from public, anon, authenticated;
 
 -- ===== 3. Ausbildungsvertrag =====
 create table if not exists public.anmelde_vertraege (

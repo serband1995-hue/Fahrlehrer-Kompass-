@@ -33,13 +33,15 @@
 
   /* ---------- Laden ---------- */
   const VERTRAG_SPALTEN = "id,anmeldung_id,status,eltern_noetig,eltern_bis,schueler_unterschrieben_am,eltern_unterschrieben_am,eltern_name,dokument_id,pdf_am,text_version,erstellt_am";
+  const SPALTEN = "id,fahrschule_id,status,vorname,nachname,geburtsdatum,telefon,email,strasse,plz,ort,klasse,vorbesitz,nachricht,datenschutz_am,eingegangen_am,schueler_id,uebernommen_am,geloescht_am,geaendert_am"; // ohne ip_hash (für das Büro gesperrt)
   async function laden(erzwingen) {
     if (!darf() || !S.fsId || AN.laeuft) return false;
     if (!erzwingen && AN.fs === S.fsId && Date.now() - AN.am < 120000) return false;
     AN.laeuft = true;
+    AN.am = Date.now(); // auch bei Fehler: höchstens alle 2 Minuten neu versuchen (sonst Abruf und Neuzeichnen jede Sekunde)
     const fs = S.fsId;
     try {
-      const res = await alleSeiten(() => supa.from("anmeldungen").select("*").eq("fahrschule_id", fs).order("eingegangen_am", { ascending: false }).order("id"));
+      const res = await alleSeiten(() => supa.from("anmeldungen").select(SPALTEN).eq("fahrschule_id", fs).order("eingegangen_am", { ascending: false }).order("id"));
       if (S.fsId !== fs) return false;
       if (res.error) {
         if (fehltTabelle(res.error)) { AN.da = false; AN.liste = []; AN.fs = fs; AN.fehler = ""; return true; }
@@ -60,21 +62,27 @@
     } catch (e) { AN.fehler = "Anmeldungen gerade nicht abrufbar."; return false; }
     finally { AN.laeuft = false; }
   }
+  // Hinweiszeile oben auf „Schüler“ und „Heute“ (Anmeldungen sind eine Unterseite von „Schüler“, kein eigener Punkt in der Leiste)
+  function hinweis() {
+    const n = AN.da === true ? AN.liste.filter((a) => a.status === "neu").length : 0;
+    return n ? `<p class="an-hinweis"><a class="knopf klein haupt" href="#anmeldungen">${n} neue ${n === 1 ? "Anmeldung" : "Anmeldungen"} ansehen</a><span class="leise klein"> Schüler, die sich online angemeldet haben</span></p>` : "";
+  }
   const sichtbar = () => darf() && AN.da !== false; // gleich da (die Leiste springt nicht); fehlt die Tabelle, verschwindet der Punkt nach dem ersten Laden
   const zaehler = () => (AN.da === true ? AN.liste.filter((a) => a.status === "neu").length || "" : "");
   // Zähler in der Leiste schon vor dem ersten Öffnen der Seite: erst wenn die Büro-Daten geladen sind, dann alle 2 Minuten leise nachladen
   setInterval(() => {
     if (!S || !S.geladenAm || !darf() || document.hidden || AN.laeuft) return;
     const neu = AN.fs !== S.fsId;
-    if (!neu && Date.now() - AN.am < 120000) return;
-    laden(true).then((geaendert) => { if ((neu || geaendert) && !document.querySelector("dialog[open]") && !W.__anBeschaeftigt) zeichne(); });
+    if (Date.now() - AN.am < (neu && AN.da === null ? 0 : 120000) || (neu && AN.fehler && Date.now() - AN.am < 120000)) return;
+    laden(true).then((geaendert) => { if ((neu || geaendert) && !document.querySelector("dialog[open]") && !W.__anBeschaeftigt && ["heute", "schueler", "anmeldungen"].includes(document.body.dataset.bereich)) zeichne(); }); // nur dort, wo Hinweis/Liste stehen: andere Seiten (z. B. Einstellungen mit Eingaben) nie unter den Händen neu zeichnen
   }, 1000);
 
   /* ---------- Dubletten (wie im CSV-Import) ---------- */
+  // Rückgabe: Treffer-Objekt, null = geprüft und nichts gefunden, undefined = Prüfung nicht möglich (fehlt oder wirft)
   function dublette(a) {
-    if (!W.BImport || !hat(W.BImport.dublettenPruefen)) return null;
+    if (!W.BImport || !hat(W.BImport.dublettenPruefen)) return undefined;
     const z = { nr: 1, fehler: [], name: name(a), telefon: a.telefon || "", email: a.email || "", geburtsdatum: String(a.geburtsdatum || "").slice(0, 10), bewerbernummer: "", kundennummer: "" };
-    try { W.BImport.dublettenPruefen([z]); } catch (e) { return null; }
+    try { W.BImport.dublettenPruefen([z]); } catch (e) { return undefined; }
     return z.dublette || null;
   }
 
@@ -124,7 +132,7 @@
         <td class="aktionen"><div class="aktionen-box">${aktion}</div></td></tr>`;
     }).join("");
     const leer = { neu: "Keine neuen Anmeldungen.", uebernommen: "Noch nichts übernommen.", abgelehnt: "Der Papierkorb ist leer." }[r];
-    return `${kacheln}
+    return `<p class="an-zurueck"><a href="#schueler">‹ Zur Schülerliste</a></p>${kacheln}
       <div class="karte an-karte">
         <div class="tabs an-reiter" role="tablist" aria-label="Anmeldungen">${tab("neu", "Neu", neu.length)}${tab("uebernommen", "Übernommen", uebern.length)}${tab("abgelehnt", "Papierkorb", weg.length)}</div>
         ${AN.fehler ? `<p class="fl-warnung">${esc(AN.fehler)}</p>` : ""}
@@ -179,11 +187,17 @@
     const v = vertragVon(a), vertragAm = v && v.status === "unterschrieben" ? tagBerlin(v.eltern_unterschrieben_am || v.schueler_unterschrieben_am) : "";
     const vorgabe = {
       werte: { name: name(a), telefon: a.telefon, email: a.email, strasse: a.strasse, plz: a.plz, ort: a.ort, klasse: a.klasse, vorbesitz: (a.vorbesitz || []).slice(), buero_notiz: notiz, vertrag_am: vertragAm },
-      geburtsdatum: String(a.geburtsdatum).slice(0, 10), dublettenGefragt: !!(W.BImport && hat(W.BImport.dublettenPruefen)), // Telefon, E-Mail, Name+Geburtsdatum wurden oben schon geprüft: keine zweite Rückfrage
+      geburtsdatum: String(a.geburtsdatum).slice(0, 10), dublettenGefragt: d !== undefined, // Telefon, E-Mail, Name+Geburtsdatum wurden oben schon geprüft: keine zweite Rückfrage
+      vorAnlegen: async () => { // frisch nachsehen: nicht zwei Schüler aus einer Anmeldung (zweiter PC, inzwischen abgelehnt/übernommen)
+        const r = await supa.from("anmeldungen").select("id,status").eq("id", id).maybeSingle();
+        if (!r.error && r.data && r.data.status === "neu") return true;
+        toast(r.error ? "Die Anmeldung konnte nicht geprüft werden. Es wurde nichts angelegt." : "Diese Anmeldung wurde inzwischen übernommen oder abgelehnt. Es wurde kein Schüler angelegt.", true);
+        await laden(true); zeichne(); return false;
+      },
       nachAnlegen: async (s) => {
         const z = await setze(id, { status: "uebernommen", schueler_id: s.id, uebernommen_am: new Date().toISOString() }, { status: "neu" });
         if (!z) return;
-        const vv = vertragVon(a);
+        await laden(true); const vv = vertragVon(a); // frischer Stand (der Vertrag kann inzwischen fertig sein)
         if (vv && vv.status === "unterschrieben" && !vv.dokument_id) { const r = await edge("vertrag_ablegen", id); if (r.ok) toast("Der Vertrag liegt jetzt bei den Dokumenten des Schülers."); else toast("Vertrag noch nicht abgelegt: " + r.text, true); await laden(true); }
         zeichne();
       },
@@ -291,7 +305,7 @@
       const was = b.dataset.anVertrag; b.disabled = true;
       try {
         if (was === "vorbereiten") {
-          if (vertragVon(a) && !(await bestaetige("Neue Links erzeugen", "Die alten Links und alle bisherigen Unterschriften werden ungültig. Der Vertrag zeigt dann die aktuellen Angaben.", "Ja, neu erzeugen"))) return;
+          if (vertragVon(a) && !(await bestaetige("Neue Links erzeugen", `Die alten Links und alle bisherigen Unterschriften werden ungültig${vertragVon(a) && vertragVon(a).schueler_unterschrieben_am ? " (auch die schon geleistete Unterschrift des Schülers)" : ""}. Der Vertrag zeigt dann die aktuellen Angaben.`, "Ja, neu erzeugen"))) return;
           const r = await supa.rpc("anmeldung_vertrag_vorbereiten", { p_anmeldung: a.id });
           if (r.error) { toast("Nicht möglich: " + (typeof dbFehlerText === "function" ? dbFehlerText(r.error) : r.error.message), true); return; }
           const t = r.data || {};
@@ -345,8 +359,7 @@
         const an = !!(link && link.aktiv), url = link ? linkUrl(link.token) : "";
         const fsName = (S.fs && S.fs.name) || ((S.schulen || []).find((s) => s.id === fs) || {}).name || "";
         const bild = link && typeof luQrBild === "function" ? luQrBild(url, 420) : null;
-        el.innerHTML = `<h2 class="es-abschnitt">Online-Anmeldung</h2>
-          <p class="es-text an-einleitung">Neue Schüler melden sich selbst am Handy an. Du schickst den Link oder hängst den QR-Code auf. Jede Anmeldung erscheint im Büro unter „Anmeldungen“, du übernimmst sie dort mit einem Klick.</p>
+        el.innerHTML = `<p class="es-text an-einleitung">Neue Schüler melden sich selbst am Handy an. Du schickst den Link oder hängst den QR-Code auf. Jede Anmeldung erscheint im Büro unter „Anmeldungen“, du übernimmst sie dort mit einem Klick.</p>
           ${fehler ? `<p class="fl-warnung">${esc(fehler)}</p>` : ""}
           <div class="es-zeile"><div class="es-name"><span>Online-Anmeldung <span class="marke-pill ${an ? "gruen" : ""}">${an ? "an" : "aus"}</span></span><div class="es-hinweis">Aus: der Link zeigt „gerade ausgeschaltet“, es kann sich niemand anmelden.</div></div>
             ${link ? `<button class="knopf es-knopf${an ? "" : " haupt"}" type="button" data-an-schalter="${an ? "aus" : "an"}"${ctx.darfSchreiben ? "" : " disabled"}>${an ? "Ausschalten" : "Einschalten"}</button>` : `<button class="knopf haupt es-knopf" type="button" data-an-schalter="neu"${ctx.darfSchreiben ? "" : " disabled"}>Link erstellen</button>`}</div>
@@ -382,5 +395,5 @@
   };
   (W.BUERO_EINSTELLUNGEN_THEMEN = W.BUERO_EINSTELLUNGEN_THEMEN || []).push(thema);
 
-  W.BAnmeldung = { render: renderAnmeldungen, binde: bindeAnmeldungen, sichtbar, zaehler, laden, uebernehmen, dublette, VERTRAG_FUER_ALLE, _stand: AN };
+  W.BAnmeldung = { hinweis, render: renderAnmeldungen, binde: bindeAnmeldungen, sichtbar, zaehler, laden, uebernehmen, dublette, VERTRAG_FUER_ALLE, _stand: AN };
 })();

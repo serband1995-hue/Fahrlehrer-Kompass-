@@ -5,6 +5,7 @@ begin;
 drop function if exists public.anmeldung_vertrag_zurueckziehen(uuid);
 drop function if exists public.anmeldung_vertrag_vorbereiten(uuid);
 drop table if exists public.anmelde_vertraege;
+drop function if exists public.anmeldung_papierkorb_leeren(integer);
 drop function if exists public.anmeldung_ip_aufraeumen();
 drop trigger if exists trg_anmeldungen_schutz on public.anmeldungen;
 drop function if exists public.anmeldungen_schutz();

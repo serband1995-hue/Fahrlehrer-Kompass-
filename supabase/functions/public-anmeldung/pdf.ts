@@ -7,12 +7,22 @@ const W = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,5
   667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,
   556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 const GRUND: Record<string, string> = { "ä": "a", "ö": "o", "ü": "u", "Ä": "A", "Ö": "O", "Ü": "U", "é": "e", "è": "e", "ê": "e", "á": "a", "à": "a", "â": "a", "í": "i", "ó": "o", "ú": "u", "ç": "c", "ñ": "n", "ß": "s" };
-const CP1252: Record<string, number> = { "€": 0x80, "‚": 0x82, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "‰": 0x89, "‹": 0x8B, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97, "›": 0x9B, "™": 0x99 };
+const CP1252: Record<string, number> = { "Š": 0x8A, "š": 0x9A, "Œ": 0x8C, "œ": 0x9C, "Ž": 0x8E, "ž": 0x9E, "Ÿ": 0x9F, "ƒ": 0x83, "ˆ": 0x88, "˜": 0x98, "€": 0x80, "‚": 0x82, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "‰": 0x89, "‹": 0x8B, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97, "›": 0x9B, "™": 0x99 };
 
 // Windows-1252-Bytes als „Binärtext“ (jedes Zeichen = ein Byte). Unbekanntes wird zu ?
+// Zeichen, die es in Windows-1252 nicht gibt, aber einen lesbaren Ersatz haben (Ł → L, ę → e …): erst Sonderfälle, dann Grundbuchstabe ohne Akzent
+const ERSATZ: Record<string, string> = { "Ł": "L", "ł": "l", "Đ": "D", "đ": "d", "ı": "i", "Ħ": "H", "ħ": "h", "Ŀ": "L", "ŀ": "l", "Ŋ": "N", "ŋ": "n", "Ŧ": "T", "ŧ": "t", "Ə": "E", "ə": "e", "ẞ": "SS" };
+function ersatzZeichen(ch: string): string | null {
+  if (ERSATZ[ch]) return ERSATZ[ch];
+  const g = ch.normalize("NFD").charAt(0);
+  return g && g !== ch && g.charCodeAt(0) >= 32 && g.charCodeAt(0) <= 126 ? g : null;
+}
 export function winAnsi(t: string): string {
   let o = "";
-  for (const ch of t.normalize("NFC")) {
+  for (const ch0 of t.normalize("NFC")) {
+    let ch = ch0;
+    const c0 = ch.codePointAt(0)!;
+    if (!(c0 >= 32 && c0 <= 126) && !(c0 >= 0xA0 && c0 <= 0xFF) && CP1252[ch] === undefined) { const e = ersatzZeichen(ch); if (e) { o += e; continue; } }
     const c = ch.codePointAt(0)!;
     if (c >= 32 && c <= 126) o += ch;
     else if (c >= 0xA0 && c <= 0xFF) o += ch;

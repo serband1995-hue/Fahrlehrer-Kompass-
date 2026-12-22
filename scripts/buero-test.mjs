@@ -545,9 +545,9 @@ for (const breite of [1220, 1536, 1680, 1800]) {
   // Seitenleiste
   // Werkstatt 11: flache Leiste, alle Punkte immer sichtbar, keine Gruppen. W16 Teil 2 + W11: Urlaub/Schichtplan im Kalender, Backups unter Einstellungen = 12
   const sichtbar = () => page.$$eval("#nav .nav-punkt", (a) => a.filter((x) => x.offsetParent).length);
-  if ((await sichtbar()) !== 14) fehler("Seitenleiste: nicht alle 14 Punkte (W35: + Strecken, R2 T2: + Anmeldungen) sichtbar (" + (await sichtbar()) + ")");
+  if ((await sichtbar()) !== 13) fehler("Seitenleiste: nicht alle 13 Punkte (W35: + Strecken) sichtbar (" + (await sichtbar()) + ")");
   if ((await page.locator("[data-gruppe]").count()) !== 0) fehler("Seitenleiste: es gibt noch Gruppen zum Auf- und Zuklappen");
-  const alle = 14; // W35: + Strecken, R2 T2: + Anmeldungen
+  const alle = 13; // W35: + Strecken
   // PIN-Anmeldung merkt sich der Browser-Tab (auch nach Neuladen), bis 20 Minuten nichts angeklickt wurde
   await page.evaluate(async () => { S.sitzung = null; S.wer = ""; await starteWer(); });
   if (await page.isVisible("#wer:not([hidden])")) fehler("PIN: Anmeldung wird nach Neuladen nicht übernommen");
@@ -2204,7 +2204,7 @@ async function k2Kontrast(page, sel) {
     await k2Breite(page, name + " Menü offen");
     const bereiche = await page.$$eval(".nav-punkt", (l) => l.map((a) => [a.getAttribute("href"), a.textContent.replace(/\d+$/, "").trim()]));
     // 12 von Werkstatt 11 + Urlaub, Schichtplan, Backups (W16 Teil 2, auch für das Büro)
-    if (bereiche.length !== 14) fehler(`K2 ${name}: ${bereiche.length} statt 14 Menüpunkte`); // R2 T2: + Anmeldungen
+    if (bereiche.length !== 13) fehler(`K2 ${name}: ${bereiche.length} statt 13 Menüpunkte`);
     for (const [href, titel] of bereiche) {
       if (!(await page.evaluate(() => document.body.classList.contains("menue-offen")))) await page.click("#menueKnopf");
       await page.click(`.nav-punkt[href="${href}"]`); await page.waitForTimeout(300);
@@ -2278,7 +2278,7 @@ async function k2Kontrast(page, sel) {
     const { page, ctx } = await oeffne({ nutzer: "bu-1", breite: w, hoehe: h, hash: "#heute" });
     const r = await page.evaluate(() => ({ nav: [...document.querySelectorAll(".nav-punkt")].filter((a) => a.offsetParent).length, menue: !!document.getElementById("menueKnopf").offsetParent, drucken: !!document.getElementById("drucken").offsetParent, wer: !!document.getElementById("werZeile").offsetParent, seite: Math.round(document.querySelector(".seite").getBoundingClientRect().width) }));
     // Werkstatt 11: alle Punkte der flachen Leiste sichtbar (12; Urlaub/Schichtplan im Kalender, Backups unter Einstellungen)
-    if (r.nav !== 14) fehler(`K2 PC ${w}: ${r.nav} statt 14 Punkte sichtbar`); // R2 T2: + Anmeldungen
+    if (r.nav !== 13) fehler(`K2 PC ${w}: ${r.nav} statt 13 Punkte sichtbar`);
     if (r.menue) fehler(`K2 PC ${w}: Knopf „Menü“ sichtbar`);
     if (!r.drucken) fehler(`K2 PC ${w}: „Drucken“ fehlt`);
     if (!r.wer) fehler(`K2 PC ${w}: „Bedient gerade“ fehlt in der Seitenleiste`);

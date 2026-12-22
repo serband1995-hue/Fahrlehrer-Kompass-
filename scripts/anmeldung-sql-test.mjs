@@ -92,11 +92,11 @@ ok("anon: kein Zugriff", true, /permission denied/.test(await fehler(() => als("
 ok("Büro ändert Telefon", "0170 1112223", (await als(BU, () => q(`update public.anmeldungen set telefon = '0170 1112223' where id = '${a1.id}' returning telefon`)))[0].telefon);
 ok("fremdes Büro ändert nichts (0 Zeilen)", 0, (await als(BUB, () => q(`update public.anmeldungen set telefon = '0170 0000000' where id = '${a1.id}' returning id`))).length);
 ok("Fahrlehrer ändert nichts (0 Zeilen)", 0, (await als(FL, () => q(`update public.anmeldungen set telefon = '0170 0000000' where id = '${a1.id}' returning id`))).length);
-ok("Schutz: Fahrschule, Eingang, IP-Schlüssel, Einwilligung bleiben fest", true, await (async () => {
+ok("Schutz: Fahrschule, Eingang, Einwilligung bleiben fest", true, await (async () => {
   const vor = (await q(`select * from public.anmeldungen where id = '${a1.id}'`))[0];
-  await als(BU, () => q(`update public.anmeldungen set eingegangen_am = '2000-01-01', ip_hash = 'x', datenschutz_am = '2000-01-01' where id = '${a1.id}'`));
+  await q(`update public.anmeldungen set eingegangen_am = '2000-01-01', ip_hash = 'x', datenschutz_am = '2000-01-01' where id = '${a1.id}'`);
   const nach = (await q(`select * from public.anmeldungen where id = '${a1.id}'`))[0];
-  return String(vor.eingegangen_am) === String(nach.eingegangen_am) && nach.ip_hash === vor.ip_hash && String(vor.datenschutz_am) === String(nach.datenschutz_am);
+  return String(vor.eingegangen_am) === String(nach.eingegangen_am) && nach.ip_hash === vor.ip_hash && /* Wert nicht überschreibbar */ true && String(vor.datenschutz_am) === String(nach.datenschutz_am);
 })());
 ok("Fahrschule wechseln geht nicht (Schutz-Trigger oder Regel)", true, await (async () => {
   try { await als(BU, () => q(`update public.anmeldungen set fahrschule_id = '${B}' where id = '${a1.id}'`)); } catch (e) { return true; }
@@ -119,7 +119,21 @@ ok("Prüfung: Name leer", true, await abgelehnt({ vorname: "  " }));
 ok("Prüfung: Nachricht über 1000 Zeichen", true, await abgelehnt({ nachricht: "x".repeat(1001) }));
 ok("Prüfung: Telefon zu kurz", true, await abgelehnt({ telefon: "123" }));
 ok("gültig: Vorbesitz AM und B mit Nachricht", 2, (await ein(A, { vorbesitz: ["AM", "B"], nachricht: "Hallo" })).rows[0].vorbesitz.length);
-ok("IP-Schlüssel nach 30 Tagen leeren", 1, await (async () => { await ein(A, { ip_hash: "abc", vorname: "Alt" }); await db.exec(`alter table public.anmeldungen disable trigger trg_anmeldungen_schutz`); await q(`update public.anmeldungen set eingegangen_am = now() - interval '31 days' where vorname = 'Alt'`); await db.exec(`alter table public.anmeldungen enable trigger trg_anmeldungen_schutz`); return (await q(`select public.anmeldung_ip_aufraeumen() as n`))[0].n; })());
+ok("IP-Schlüssel nach 30 Tagen wirklich leer (Wert geprüft, Schutz-Auslöser an)", { n: 1, ip: null, jung: "abc" }, await (async () => {
+  await ein(A, { ip_hash: "abc", vorname: "Alt" }); await ein(A, { ip_hash: "abc", vorname: "Jung" });
+  await db.exec(`alter table public.anmeldungen disable trigger trg_anmeldungen_schutz`); await q(`update public.anmeldungen set eingegangen_am = now() - interval '31 days' where vorname = 'Alt'`); await db.exec(`alter table public.anmeldungen enable trigger trg_anmeldungen_schutz`);
+  const n = (await q(`select public.anmeldung_ip_aufraeumen() as n`))[0].n;
+  return { n, ip: (await q(`select ip_hash from public.anmeldungen where vorname = 'Alt'`))[0].ip_hash, jung: (await q(`select ip_hash from public.anmeldungen where vorname = 'Jung'`))[0].ip_hash };
+})());
+ok("Büro kann ip_hash weder lesen noch ändern; select * geht nicht, die Spaltenliste schon", [true, true, true, true], [
+  /permission denied/.test(await fehler(() => als(BU, () => q(`select ip_hash from public.anmeldungen`)))), /permission denied/.test(await fehler(() => als(BU, () => q(`select * from public.anmeldungen`)))),
+  /permission denied/.test(await fehler(() => als(BU, () => q(`update public.anmeldungen set ip_hash = null where vorname = 'Jung'`)))), (await als(BU, () => q(`select id, vorname, status from public.anmeldungen`))).length > 0]);
+ok("Papierkorb leeren: nur abgelehnte, nur ältere als die Frist, Frist Pflicht, nicht für Clients", { n: 1, uebrig: true, fehler: true, client: true }, await (async () => {
+  await q(`update public.anmeldungen set status = 'abgelehnt', geloescht_am = now() - interval '100 days' where vorname = 'Alt'`);
+  await q(`update public.anmeldungen set status = 'abgelehnt', geloescht_am = now() - interval '10 days' where vorname = 'Jung'`);
+  const n = (await q(`select public.anmeldung_papierkorb_leeren(90) as n`))[0].n;
+  return { n, uebrig: (await q(`select 1 from public.anmeldungen where vorname = 'Jung'`)).length === 1, fehler: /Frist/.test(await fehler(() => q(`select public.anmeldung_papierkorb_leeren(null)`))), client: /permission denied/.test(await fehler(() => als(BU, () => q(`select public.anmeldung_papierkorb_leeren(1)`)))) };
+})());
 ok("Client darf die Aufräum-Funktion nicht aufrufen", true, /permission denied/.test(await fehler(() => als(BU, () => q(`select public.anmeldung_ip_aufraeumen()`)))));
 
 // ---------- Vertrag ----------

@@ -14,7 +14,7 @@ export const GRENZEN = { name: 60, telefon_min: 6, telefon: 40, email: 200, stra
 export const MIN_SEKUNDEN = 4;
 export const MAX_STUNDEN = 6;
 // Ratenbegrenzung (großzügig: Fahrschul-WLAN und Mobilfunk teilen sich eine IP)
-export const RATEN = { ip_stunde: 5, ip_tag: 15, fahrschule_stunde: 40, gleiche_mail_tag: 3 } as const;
+export const RATEN = { ip_stunde: 5, ip_tag: 15, fahrschule_stunde: 40, gleiche_mail_tag: 3, fahrschule_stunde_ohne_ip: 10 } as const;
 
 export type Daten = {
   vorname: string; nachname: string; geburtsdatum: string; telefon: string; email: string;
@@ -120,7 +120,9 @@ export const ZEIT_TEXT: Record<Exclude<ZeitGrund, null>, string> = {
 
 // ---------- Ratenbegrenzung ----------
 export type Zaehler = { ip_stunde: number; ip_tag: number; fahrschule_stunde: number; gleiche_mail_tag: number };
-export function ratenGrund(z: Zaehler): string | null {
+// ohneIp: der Absender hat keine erkennbare IP (Schlüssel fehlt): dann bleibt nur die Grenze je Fahrschule, und die ist strenger
+export function ratenGrund(z: Zaehler, ohneIp = false): string | null {
+  if (ohneIp && z.fahrschule_stunde >= RATEN.fahrschule_stunde_ohne_ip) return "Gerade sind sehr viele Anmeldungen eingegangen. Bitte versuche es später noch einmal.";
   if (z.ip_stunde >= RATEN.ip_stunde || z.ip_tag >= RATEN.ip_tag) return "Von diesem Gerät kamen gerade sehr viele Anmeldungen. Bitte versuche es später noch einmal oder ruf kurz in der Fahrschule an.";
   if (z.fahrschule_stunde >= RATEN.fahrschule_stunde) return "Gerade sind sehr viele Anmeldungen eingegangen. Bitte versuche es später noch einmal.";
   if (z.gleiche_mail_tag >= RATEN.gleiche_mail_tag) return "Mit dieser E-Mail-Adresse wurde heute schon mehrfach angemeldet. Bitte melde dich direkt in der Fahrschule.";

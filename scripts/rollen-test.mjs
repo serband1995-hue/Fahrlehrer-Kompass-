@@ -894,11 +894,11 @@ for (const R of ROLLEN) {
       return (B.id === "sa-1") === (da > 0) ? null : da ? "Links sichtbar, obwohl nicht Super-Admin" : "Links fehlen für den Super-Admin";
     });
     // R2 T2: Online-Anmeldung. Büro, Leitung und Super-Admin sehen „Anmeldungen“ (Zähler 1) und übernehmen mit einem Klick; der Vertrags-Teil (Entwurf) nur der Super-Admin
-    await pruefe("R46", `[${B.n}] Büro › Anmeldungen: Leistenpunkt mit Zähler, Übernehmen mit einem Klick legt den Schüler an, Vertrag ${B.id === "sa-1" ? "sichtbar (nur Super-Admin)" : "nicht sichtbar"}`, async () => {
+    await pruefe("R46", `[${B.n}] Büro › Anmeldungen (unter Schüler, kein eigener Leistenpunkt), Zähler 1, Übernehmen mit einem Klick legt den Schüler an, Vertrag ${B.id === "sa-1" ? "sichtbar (nur Super-Admin)" : "nicht sichtbar"}`, async () => {
       const hash0 = await page.evaluate(() => location.hash);
       await page.evaluate(() => { location.hash = "#anmeldungen"; }); await warte(page, 1200);
-      const nav = await page.evaluate(() => { const a = document.querySelector('#nav a[href="#anmeldungen"]'); return a ? (a.querySelector(".zahl") || {}).textContent || "" : null; });
-      const f = []; if (nav !== "1") f.push("Leistenpunkt/Zähler: " + nav);
+      const nav = await page.evaluate(() => ({ punkt: !!document.querySelector('#nav a[href="#anmeldungen"]'), n: BAnmeldung._stand.liste.filter((a) => a.status === "neu").length, hinweis: !!document.querySelector("#ansicht h1, #ansicht") }));
+      const f = []; if (nav.punkt || nav.n !== 1) f.push("Leiste/Zähler: " + JSON.stringify(nav));
       await page.click('[data-an-ansehen="an-r1"]'); await page.waitForSelector("dialog[open]"); await warte(page, 200);
       const vertrag = await page.locator("dialog[open] #anVertrag").count(); if ((vertrag === 1) !== (B.id === "sa-1")) f.push("Vertrag-Teil: " + vertrag);
       await page.keyboard.press("Escape"); await warte(page, 200); if (await page.locator("dialog[open]").count()) await page.click("dialog[open] [data-schliessen]");

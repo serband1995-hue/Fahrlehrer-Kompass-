@@ -191,12 +191,12 @@ const ICONS = {
   neuigkeiten: NAV_ICON('<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/>'), // Ohne KI-Look: Blatt mit Zeilen statt Funkel-Stern
 };
 const BEREICHE = [
-  { id: "heute", titel: "Heute", render: renderHeute, nachher: bindeHeute, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
+  { id: "heute", titel: "Heute", render: () => (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderHeute(), nachher: bindeHeute, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
   { id: "kalender", titel: "Kalender", render: renderKalender, nachher: bindeKalender },
-  { id: "schueler", titel: "Schüler", render: renderSchueler, nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
+  { id: "schueler", titel: "Schüler", render: () => (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderSchueler(), nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
   // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
   // R2 T2: Online-Anmeldung (buero-anmeldung.js): neue Anmeldungen ansehen, ändern, ablehnen, in die Schülerliste übernehmen
-  { id: "anmeldungen", titel: "Anmeldungen", wenn: () => !!window.BAnmeldung && BAnmeldung.sichtbar(), render: (...a) => BAnmeldung.render(...a), nachher: (...a) => BAnmeldung.binde(...a), zahl: () => (window.BAnmeldung ? BAnmeldung.zaehler() : "") },
+  { id: "anmeldungen", titel: "Anmeldungen", leiste: false, eltern: "schueler", wenn: () => !!window.BAnmeldung && BAnmeldung.sichtbar(), render: (...a) => BAnmeldung.render(...a), nachher: (...a) => BAnmeldung.binde(...a) },
   { id: "akte", titel: "Schüler-Akte", leiste: false, eltern: "schueler", render: renderAkte, nachher: bindeAkte },
   { id: "pruefungen", titel: "Prüfungen", render: renderPruefungen, nachher: bindePruefungen, zahl: () => zaehlePruefungen().handeln || "" },
   { id: "fristen", titel: "Fristen", render: renderFristen, nachher: bindeFristen, zahl: () => zaehleFristen().handeln || "" },
@@ -3268,6 +3268,7 @@ function schuelerDialog(id, vorgabe) {
         ausbildung: Object.assign({ form: formAusKlasse(werte.klasse), umschreiber: werte.ausbildungsart === "umschreibung" },
           werte.ausbildungsart === "umschreibung" ? { umschreiberVomBuero: { am: new Date().toISOString(), vorherApp: false } } : {}) }, werte);
       if (vorgabe && vorgabe.geburtsdatum) zeile.ausbildung.geburtsdatum = vorgabe.geburtsdatum; // wie im CSV-Import (Schülerliste liest ausbildung.geburtsdatum)
+      if (vorgabe && typeof vorgabe.vorAnlegen === "function" && (await vorgabe.vorAnlegen()) === false) return false; // z. B. Anmeldung inzwischen übernommen: nichts anlegen
       let res = await supa.from("schueler").insert(zeile).select("*");
       if (res.error && adresseSpalteFehlt(res.error) && ADRESS_FELDER.some((k) => k in zeile)) {
         ADRESS_FELDER.forEach((k) => { delete zeile[k]; });

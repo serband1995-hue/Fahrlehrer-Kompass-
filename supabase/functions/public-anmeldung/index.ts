@@ -8,7 +8,7 @@
 //   vertrag_ablegen      (mit Anmeldung des Büros) { anmeldung_id }  PDF als art='vertrag' bei den Schüler-Dokumenten ablegen (Team T4: Bucket und Tabelle schueler-dokumente)
 // Schreibt nur mit der Service-Rolle. Keine E-Mails. Die IP wird nie gespeichert, nur ein HMAC-Hash (30 Tage).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { elternLinkAbgelaufen, elternNameOk, honigtopfGefuellt, jpegAusDataUrl, linkSchluesselOk, pruefeAnmeldung, ratenGrund, vertragFertig, zeitMarke, zeitPruefen, ZEIT_TEXT, VERTRAG_FUER_ALLE } from "./regeln.ts";
+import { elternLinkAbgelaufen, elternNameOk, honigtopfGefuellt, jpegAusDataUrl, linkSchluesselOk, pruefeAnmeldung, RATEN, ratenGrund, vertragFertig, zeitMarke, zeitPruefen, ZEIT_TEXT, VERTRAG_FUER_ALLE } from "./regeln.ts";
 import { baueDokument } from "./pdf.ts";
 import { ENTWURF_HINWEIS, schuelerName, TEXT_VERSION, unterschriftBloecke, vertragBloecke, type VertragInhalt } from "./vertrag.ts";
 
@@ -88,29 +88,45 @@ function baueVertragPdf(v: VRow): Uint8Array {
 const dateiname = (v: VRow) => `Ausbildungsvertrag-${schuelerName(v.inhalt).replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g, "-")}.pdf`;
 function base64(b: Uint8Array): string { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); }
 
+// Anmeldung im Papierkorb oder weg: ihre Vertragslinks liefern nichts mehr und nehmen keine Unterschrift mehr an
+async function anmeldungGesperrt(anmeldungId: string): Promise<boolean> {
+  const { data: an } = await svc().from("anmeldungen").select("status, geloescht_am").eq("id", anmeldungId).maybeSingle();
+  return !an || an.status === "abgelehnt" || !!an.geloescht_am;
+}
 // PDF bei den Schüler-Dokumenten ablegen (art='vertrag'). Nur möglich, wenn der Vertrag gilt und die Anmeldung schon in die Schülerliste übernommen ist.
 async function pdfAblegen(vId: string, userId: string | null): Promise<{ ok: boolean; grund?: string; dokument_id?: string; schon?: boolean }> {
   const supa = svc();
   const { data: v } = await supa.from("anmelde_vertraege").select("*").eq("id", vId).maybeSingle();
   if (!v) return { ok: false, grund: "kein_vertrag" };
-  if (!vertragFertig(v as VRow) || (v as VRow).status !== "unterschrieben") return { ok: false, grund: "nicht_unterschrieben" };
+  if (!vertragFertig(v as VRow)) return { ok: false, grund: "nicht_unterschrieben" };
   const { data: a } = await supa.from("anmeldungen").select("id, fahrschule_id, schueler_id").eq("id", (v as VRow).anmeldung_id).maybeSingle();
   if (!a || !a.schueler_id) return { ok: false, grund: "noch_nicht_uebernommen" };
+  // Der Schüler muss zur Fahrschule der Anmeldung gehören (nie ein PDF in die Akte einer fremden Fahrschule)
+  const { data: sch } = await supa.from("schueler").select("id, fahrschule_id").eq("id", a.schueler_id).maybeSingle();
+  if (!sch || sch.fahrschule_id !== a.fahrschule_id) return { ok: false, grund: "schueler_falsch" };
+  // Schon abgelegt? Nur zählen, wenn das Dokument noch da ist UND beim selben Schüler liegt (nach „Zurück auf neu“ und neuer Übernahme ist es ein anderer Schüler)
   if ((v as VRow).dokument_id) {
-    const { data: d } = await supa.from("schueler_dokumente").select("id, geloescht_am").eq("id", (v as VRow).dokument_id).maybeSingle();
-    if (d && !d.geloescht_am) return { ok: true, dokument_id: d.id, schon: true };
+    const { data: d } = await supa.from("schueler_dokumente").select("id, geloescht_am, schueler_id").eq("id", (v as VRow).dokument_id).maybeSingle();
+    if (d && !d.geloescht_am && d.schueler_id === a.schueler_id) return { ok: true, dokument_id: d.id, schon: true };
   }
   const bytes = baueVertragPdf(v as VRow);
   const id = crypto.randomUUID();
+  // Platz reservieren (atomar): nur wer dokument_id von „leer oder altem Stand“ auf die neue Nummer setzt, legt ab; zwei gleichzeitige Aufrufe legen nie zwei Dokumente an
+  const alt = (v as VRow).dokument_id;
+  let claim = supa.from("anmelde_vertraege").update({ dokument_id: id }).eq("id", vId);
+  claim = alt ? claim.eq("dokument_id", alt) : claim.is("dokument_id", null);
+  const c = await claim.select("id");
+  if (c.error || !c.data || !c.data.length) return { ok: false, grund: "wird_abgelegt" };
+  const frei = async () => { await supa.from("anmelde_vertraege").update({ dokument_id: alt }).eq("id", vId).eq("dokument_id", id); };
   const pfad = `${a.fahrschule_id}/${a.schueler_id}/${id}.pdf`;
   const up = await supa.storage.from(BUCKET).upload(pfad, bytes, { contentType: "application/pdf", upsert: false });
-  if (up.error) return { ok: false, grund: "ablage_fehlt" };
+  if (up.error) { await frei(); return { ok: false, grund: "ablage_fehlt" }; }
   const ins = await supa.from("schueler_dokumente").insert({
     id, fahrschule_id: a.fahrschule_id, schueler_id: a.schueler_id, art: "vertrag", dateiname: dateiname(v as VRow), mime: "application/pdf",
     groesse: bytes.length, pfad, erstellt_von: userId,
   });
-  if (ins.error) { await supa.storage.from(BUCKET).remove([pfad]); return { ok: false, grund: "ablage_fehlt" }; }
-  await supa.from("anmelde_vertraege").update({ dokument_id: id, pdf_am: new Date().toISOString() }).eq("id", vId);
+  if (ins.error) { await supa.storage.from(BUCKET).remove([pfad]); await frei(); return { ok: false, grund: "ablage_fehlt" }; }
+  await supa.from("anmelde_vertraege").update({ pdf_am: new Date().toISOString() }).eq("id", vId);
   return { ok: true, dokument_id: id };
 }
 
@@ -147,7 +163,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "senden") {
-      if (honigtopfGefuellt(body)) return json({ error: "Anmeldung gerade nicht möglich." }, 400); // neutral, nichts gespeichert
+      if (honigtopfGefuellt(body)) return json({ ok: true }); // neutral wie ein Erfolg (der Bot lernt nichts), nichts gespeichert
       const l = await ladeLink(body.t);
       if (!l) return json({ error: "Diesen Anmeldelink gibt es nicht oder er ist gerade ausgeschaltet." }, 404);
       const zg = await zeitPruefen(zeitGeheim(), Date.now(), l.token, body.ts, body.sig);
@@ -165,16 +181,27 @@ Deno.serve(async (req: Request) => {
         fahrschule_stunde: await zaehle(zeilen().eq("fahrschule_id", l.fahrschule_id).gte("eingegangen_am", vor1h)),
         gleiche_mail_tag: await zaehle(zeilen().eq("fahrschule_id", l.fahrschule_id).eq("email", d.email).gte("eingegangen_am", vor24h)),
       };
-      // Doppelt abgeschickt (zweimal getippt, Zurück-Taste): dieselbe Person mit demselben Namen, noch „neu“ → kein zweiter Eintrag, gleiche Antwort
+      // Doppelt abgeschickt (zweimal getippt, Zurück-Taste): dieselbe Person mit demselben Namen, noch „neu“
       const { data: gleiche } = await supa.from("anmeldungen").select("id").eq("fahrschule_id", l.fahrschule_id).eq("email", d.email)
         .eq("vorname", d.vorname).eq("nachname", d.nachname).eq("status", "neu").gte("eingegangen_am", new Date(Date.now() - 7 * 86400000).toISOString()).limit(1);
-      if (gleiche && gleiche.length) return json({ ok: true, doppelt: true });
-      const rg = ratenGrund(raten);
+      const dup = gleiche && gleiche[0];
+      const rg = ratenGrund(dup ? { ...raten, gleiche_mail_tag: 0 } : raten, !ipHash);
       if (rg) return json({ error: rg }, 429);
+      if (dup) { // dieselbe Person schickt noch einmal: die neuen Angaben ersetzen die alten, nach außen sieht es aus wie jede Anmeldung
+        const u = await supa.from("anmeldungen").update({ ...d }).eq("id", dup.id).eq("status", "neu");
+        if (u.error) return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500);
+        return json({ ok: true });
+      }
       const ins = await supa.from("anmeldungen").insert({
         fahrschule_id: l.fahrschule_id, status: "neu", ...d, datenschutz_am: new Date().toISOString(), ip_hash: ipHash,
-      });
-      if (ins.error) { console.error("anmeldung speichern:", ins.error.code); return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500); }
+      }).select("id").single();
+      if (ins.error || !ins.data) { console.error("anmeldung speichern:", ins.error && ins.error.code); return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500); }
+      // Zählen und Einfügen sind zwei Schritte: bei gleichzeitigen Anfragen zählen wir nach dem Einfügen noch einmal und nehmen die eigene Zeile zurück, wenn die Grenze überschritten ist
+      const nach = ipHash ? await zaehle(zeilen().eq("ip_hash", ipHash).gte("eingegangen_am", vor1h)) : await zaehle(zeilen().eq("fahrschule_id", l.fahrschule_id).gte("eingegangen_am", vor1h));
+      if (nach > (ipHash ? RATEN.ip_stunde : RATEN.fahrschule_stunde_ohne_ip)) {
+        await supa.from("anmeldungen").delete().eq("id", ins.data.id);
+        return json({ error: ratenGrund({ ...raten, ip_stunde: RATEN.ip_stunde, fahrschule_stunde: RATEN.fahrschule_stunde_ohne_ip }, !ipHash) || "Bitte versuche es später noch einmal." }, 429);
+      }
       if (Math.random() < 0.1) { try { await supa.rpc("anmeldung_ip_aufraeumen"); } catch (_e) { /* egal */ } } // IP-Schlüssel nach 30 Tagen leeren
       return json({ ok: true });
     }
@@ -183,8 +210,11 @@ Deno.serve(async (req: Request) => {
       const t = await vertragZuToken(body.v);
       if (!t) return json({ error: "Diesen Vertragslink gibt es nicht oder er ist nicht mehr gültig." }, 404);
       const { row, rolle } = t, jetzt = Date.now();
+      if (await anmeldungGesperrt(row.anmeldung_id)) return json({ error: "Diesen Vertragslink gibt es nicht oder er ist nicht mehr gültig." }, 404);
       const schon = rolle === "schueler" ? !!row.schueler_unterschrift : !!row.eltern_unterschrift;
       const abgelaufen = rolle === "eltern" && !schon && elternLinkAbgelaufen(row, jetzt);
+      // Fertig, schon unterschrieben oder abgelaufen: nur noch der Status, keine Vertragsdaten (Name, Anschrift, Geburtsdatum) mehr über den Link
+      if (row.status === "unterschrieben" || schon || abgelaufen) return json({ ok: true, rolle, abgelaufen, schon, fertig: row.status === "unterschrieben", eltern_noetig: row.eltern_noetig, fahrschule: row.inhalt.fahrschule_name });
       return json({
         ok: true, rolle, abgelaufen, schon, fertig: row.status === "unterschrieben",
         eltern_noetig: row.eltern_noetig, eltern_bis: row.eltern_bis, name: schuelerName(row.inhalt), fahrschule: row.inhalt.fahrschule_name,
@@ -197,6 +227,7 @@ Deno.serve(async (req: Request) => {
       const t = await vertragZuToken(body.v);
       if (!t) return json({ error: "Diesen Vertragslink gibt es nicht oder er ist nicht mehr gültig." }, 404);
       const { row, rolle } = t, jetzt = Date.now();
+      if (await anmeldungGesperrt(row.anmeldung_id)) return json({ error: "Diesen Vertragslink gibt es nicht oder er ist nicht mehr gültig." }, 410);
       if (row.status === "unterschrieben") return json({ error: "Dieser Vertrag ist schon fertig unterschrieben." }, 409);
       if (rolle === "eltern" && elternLinkAbgelaufen(row, jetzt)) return json({ error: "Dieser Link ist abgelaufen. Bitte die Fahrschule um einen neuen Link." }, 410);
       if (rolle === "schueler" ? row.schueler_unterschrift : row.eltern_unterschrift) return json({ error: "Hier wurde schon unterschrieben." }, 409);
@@ -215,7 +246,8 @@ Deno.serve(async (req: Request) => {
       const fertig = !!neu && vertragFertig(neu as VRow);
       let ablage: { ok: boolean; grund?: string } | null = null;
       if (fertig) {
-        await supa.from("anmelde_vertraege").update({ status: "unterschrieben" }).eq("id", row.id);
+        let st = await supa.from("anmelde_vertraege").update({ status: "unterschrieben" }).eq("id", row.id);
+        if (st.error) st = await supa.from("anmelde_vertraege").update({ status: "unterschrieben" }).eq("id", row.id); // ein zweiter Versuch; sonst holt das Büro es bei „PDF“ nach (siehe bueroAufrufer)
         try { ablage = await pdfAblegen(row.id, null); } catch (_e) { ablage = { ok: false, grund: "ablage_fehlt" }; } // Ablage scheitert nie die Unterschrift; das Büro legt das PDF nach
       }
       return json({ ok: true, fertig, wartet_auf: fertig ? null : (rolle === "schueler" && row.eltern_noetig ? "eltern" : "schueler"), pdf_abgelegt: !!(ablage && ablage.ok) });
@@ -224,14 +256,15 @@ Deno.serve(async (req: Request) => {
     if (action === "vertrag_pdf" || action === "vertrag_ablegen") {
       const a = await bueroAufrufer(req, body.anmeldung_id);
       if (a instanceof Response) return a;
-      if (a.vertrag.status !== "unterschrieben" || !vertragFertig(a.vertrag)) return json({ error: "Der Vertrag ist noch nicht von allen unterschrieben." }, 409);
+      if (!vertragFertig(a.vertrag)) return json({ error: "Der Vertrag ist noch nicht von allen unterschrieben." }, 409);
+      if (a.vertrag.status !== "unterschrieben") { await svc().from("anmelde_vertraege").update({ status: "unterschrieben" }).eq("id", a.vertrag.id); a.vertrag.status = "unterschrieben"; } // Nachholen, falls das Status-Update beim Unterschreiben scheiterte
       if (action === "vertrag_pdf") {
         const bytes = baueVertragPdf(a.vertrag);
         return json({ ok: true, dateiname: dateiname(a.vertrag), pdf_base64: base64(bytes) });
       }
       const r = await pdfAblegen(a.vertrag.id, a.userId);
       if (!r.ok) {
-        const text: Record<string, string> = { noch_nicht_uebernommen: "Der Schüler ist noch nicht in der Schülerliste. Bitte zuerst die Anmeldung übernehmen.", ablage_fehlt: "Die Ablage der Dokumente ist noch nicht eingerichtet. Das PDF kann trotzdem heruntergeladen werden.", nicht_unterschrieben: "Der Vertrag ist noch nicht von allen unterschrieben." };
+        const text: Record<string, string> = { schueler_falsch: "Der Schüler gehört nicht zu dieser Fahrschule.", wird_abgelegt: "Das PDF wird gerade abgelegt. Bitte gleich noch einmal prüfen.", noch_nicht_uebernommen: "Der Schüler ist noch nicht in der Schülerliste. Bitte zuerst die Anmeldung übernehmen.", ablage_fehlt: "Die Ablage der Dokumente ist noch nicht eingerichtet. Das PDF kann trotzdem heruntergeladen werden.", nicht_unterschrieben: "Der Vertrag ist noch nicht von allen unterschrieben." };
         return json({ error: text[r.grund || ""] || "Ablage nicht möglich.", grund: r.grund }, 409);
       }
       return json({ ok: true, dokument_id: r.dokument_id, schon: !!r.schon });

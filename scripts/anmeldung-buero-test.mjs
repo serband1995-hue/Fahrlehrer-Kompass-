@@ -91,18 +91,32 @@ async function oeffne(B, { viewport = { width: 1366, height: 860 }, dunkel = fal
   await page.evaluate((h) => { location.hash = h; }, hash); await warte(page, 900);
   return { ctx, page, js };
 }
-const zahlNav = (page) => page.evaluate(() => { const a = document.querySelector('#nav a[href="#anmeldungen"]'); return a ? { da: true, zahl: (a.querySelector(".zahl") || {}).textContent || "" } : { da: false }; });
+// Kein eigener Leistenpunkt mehr (Anmeldungen hängen unter „Schüler“): da = Punkt in der Leiste, zahl = neue Anmeldungen
+const zahlNav = (page) => page.evaluate(() => ({ da: !!document.querySelector('#nav a[href="#anmeldungen"]'), zahl: String(BAnmeldung._stand.liste.filter((a) => a.status === "neu").length) }));
 const zeilen = (page) => page.evaluate(() => [...document.querySelectorAll("#ansicht [data-an-zeile]")].map((r) => r.dataset.anZeile));
 const toastText = (page) => page.evaluate(() => (document.getElementById("toast") || {}).textContent || "");
 const dlgOffen = (page) => page.locator("dialog[open]").count();
+async function schliesseAlle(page) {
+  for (let i = 0; i < 8 && (await dlgOffen(page)); i++) {
+    const d = page.locator("dialog[open]").last();
+    if (/verwerfen/i.test(await d.textContent())) await d.locator("footer button[value=ok]").click().catch(() => {});
+    else await d.locator("footer [data-schliessen]").first().click().catch(() => {});
+    await warte(page, 250);
+  }
+}
 const ROLLEN = [{ n: "Büro", id: "bu-1", sa: false }, { n: "Leitung", id: "ad-1", sa: false }, { n: "Super-Admin", id: "sa-1", sa: true }];
 
 for (const B of ROLLEN) {
   const { ctx, page, js } = await oeffne(B);
   const P = `[${B.n}]`;
-  await pruefe("B1", `${P} Leistenpunkt „Anmeldungen“ mit Zähler 3, Seite mit 4 Kacheln, Reiter Neu/Übernommen/Papierkorb`, async () => {
+  await pruefe("B1", `${P} Kein eigener Leistenpunkt; Hinweis „3 neue Anmeldungen“ auf Schüler führt hin (Schüler bleibt markiert), Seite mit 4 Kacheln, Reiter Neu/Übernommen/Papierkorb`, async () => {
     const n = await zahlNav(page), k = await page.locator("#ansicht .kz-kachel").count(), t = await page.locator("#ansicht .an-reiter .tab").allTextContents();
-    return (n.da && n.zahl === "3" && k === 4 && t.length === 3 && /Neu\s*3/.test(t[0]) && /Papierkorb\s*1/.test(t[2])) || `Nav ${JSON.stringify(n)}, Kacheln ${k}, Reiter ${t}`;
+    await page.evaluate(() => { location.hash = "#schueler"; }); await warte(page, 600);
+    const banner = (await page.locator(".an-hinweis").textContent().catch(() => "")) || ""; const grp = await page.evaluate(() => document.querySelector('#nav a[aria-current="page"]') && document.querySelector('#nav a[aria-current="page"]').getAttribute("href"));
+    await page.click(".an-hinweis a"); await warte(page, 700);
+    const gruppeAn = await page.evaluate(() => document.querySelector('#nav a[aria-current="page"]') && document.querySelector('#nav a[aria-current="page"]').getAttribute("href"));
+    if (!/3 neue Anmeldungen ansehen/.test(banner) || grp !== "#schueler" || gruppeAn !== "#schueler" || !/#anmeldungen/.test(await page.evaluate(() => location.hash))) return `Hinweis „${banner}“, Leiste ${grp}/${gruppeAn}`;
+    return (!n.da && n.zahl === "3" && k === 4 && t.length === 3 && /Neu\s*3/.test(t[0]) && /Papierkorb\s*1/.test(t[2])) || `Nav ${JSON.stringify(n)}, Kacheln ${k}, Reiter ${t}`;
   });
   await pruefe("B2", `${P} Neu: 3 Anmeldungen; „unter 18“ bei Jule, „Schon da?“ bei der Dublette (gleiche Telefonnummer)`, async () => {
     const z = await zeilen(page), t = await page.textContent("#ansicht");
@@ -180,6 +194,35 @@ for (const B of ROLLEN) {
     const a = (await tab(page, "anmeldungen")).find((x) => x.id === "a1");
     return (a.status === "neu" && a.schueler_id === null && (await tab(page, "schueler")).length === vorher) || `${a.status} ${a.schueler_id}`;
   });
+  await pruefe("B10b", `${P} Wettlauf: wird die Anmeldung zwischendurch woanders abgelehnt/übernommen, legt „Anlegen“ keinen Schüler an und warnt`, async () => {
+    await page.click('.an-reiter .tab:has-text("Neu")'); await warte(page, 300);
+    const vorher = (await tab(page, "schueler")).length;
+    await page.evaluate(() => BAnmeldung.uebernehmen("a2", false)); await page.waitForSelector("dialog[open] form"); await warte(page, 300);
+    await page.evaluate(() => { const a = window.__FAKE.tabellen.anmeldungen.find((x) => x.id === "a2"); a.status = "abgelehnt"; a.geloescht_am = new Date().toISOString(); });
+    await page.click("dialog[open] footer button[value=ok]"); await warte(page, 800);
+    const f = []; const n = (await tab(page, "schueler")).length; if (n !== vorher) f.push(`Schüler angelegt (${n}/${vorher})`);
+    if (!/inzwischen übernommen oder abgelehnt/.test(await toastText(page))) f.push("keine Warnung: " + await toastText(page));
+    await page.evaluate(() => { const a = window.__FAKE.tabellen.anmeldungen.find((x) => x.id === "a2"); a.status = "neu"; a.geloescht_am = null; });
+    await schliesseAlle(page);
+    await page.evaluate(() => BAnmeldung.laden(true).then(() => zeichne())); await warte(page, 300); return f;
+  });
+  await pruefe("B10d", `${P} Dubletten-Prüfung wirft: das Anlege-Fenster fragt selbst wegen der Telefonnummer (alte Rückfrage bleibt)`, async () => {
+    await page.click('.an-reiter .tab:has-text("Neu")'); await warte(page, 300);
+    await page.evaluate(() => { window.__alt = BImport.dublettenPruefen; BImport.dublettenPruefen = () => { throw new Error("kaputt"); }; });
+    await page.evaluate(() => { const tel = window.__FAKE.tabellen.schueler.find((x) => x.telefon).telefon; window.__FAKE.tabellen.anmeldungen.find((x) => x.id === "a2").telefon = tel; return BAnmeldung.laden(true).then(() => zeichne()); }); await warte(page, 300);
+    const vorher = (await tab(page, "schueler")).length;
+    await page.click('[data-an-uebernehmen="a2"]'); await warte(page, 1000);
+    const t = await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.textContent).join("|"));
+    await page.evaluate(() => { BImport.dublettenPruefen = window.__alt; });
+    const n = (await tab(page, "schueler")).length; await schliesseAlle(page);
+    await page.evaluate(() => { window.__FAKE.tabellen.anmeldungen.find((x) => x.id === "a2").telefon = "0170 5550001"; return BAnmeldung.laden(true).then(() => zeichne()); });
+    return (/Telefonnummer gibt es schon/.test(t) && n === vorher) || `Fenster: ${t.slice(0, 120)} · Schüler ${n}/${vorher}`;
+  });
+  await pruefe("B10c", `${P} Büro fragt nur die Spalten ab, nie ip_hash und nie „*“`, async () => {
+    await page.evaluate(() => { window.__sels = []; const o = supa.from.bind(supa); supa.from = (n) => { const q = o(n); if (n === "anmeldungen") { const s = q.select.bind(q); q.select = (c) => { window.__sels.push(c); return s(c); }; } return q; }; });
+    await page.evaluate(() => BAnmeldung.laden(true)); const sels = await page.evaluate(() => window.__sels);
+    return (sels.length > 0 && sels.every((c) => c !== "*" && !/ip_hash/.test(c) && /vorname/.test(c))) || JSON.stringify(sels);
+  });
   await pruefe("B11", `${P} Einstellungen › Online-Anmeldung: aus; einschalten, Link + QR, QR-Bild laden, neuer Link schaltet aus`, async () => {
     await page.evaluate(() => { location.hash = "#einstellungen?thema=anmeldung"; }); await page.waitForSelector(".es-box [data-an-schalter]"); await warte(page, 400);
     const f = []; let t = await page.textContent(".es-box");
@@ -224,9 +267,17 @@ for (const B of ROLLEN) {
       await page.click('[data-an-uebernehmen="a1"]'); await page.waitForSelector("dialog[open]"); // dieselbe Person ist aus B8 schon Schüler: Dubletten-Rückfrage, „Ja, anlegen“
       await page.click("dialog[open] footer button[value=ok]"); await warte(page, 1800);
       const v = (await tab(page, "anmelde_vertraege")).find((x) => x.anmeldung_id === "a1"), s = (await tab(page, "schueler")).filter((x) => x.name === "Mia Anmeldung").pop();
-      if (!v || v.dokument_id !== "doc-1") f.push("nicht abgelegt: " + JSON.stringify(v && v.dokument_id)); if (!s || s.vertrag_am !== heute) f.push("vertrag_am " + (s && s.vertrag_am)); return f;
+      if (!v || v.dokument_id !== "doc-1") f.push("nicht abgelegt: " + JSON.stringify(v && v.dokument_id)); if (!s || s.vertrag_am !== new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date())) f.push("vertrag_am " + (s && s.vertrag_am)); return f;
     });
   }
+  if (B.sa) await pruefe("V3", `${P} Neue Links nach Schüler-Unterschrift: die Rückfrage nennt, dass auch diese Unterschrift verfällt`, async () => {
+    await page.evaluate(() => { location.hash = "#anmeldungen"; }); await warte(page, 600);
+    await page.evaluate(() => { const v = window.__FAKE.tabellen.anmelde_vertraege.find((x) => x.anmeldung_id === "a2"); v.schueler_unterschrieben_am = new Date().toISOString(); }); await page.evaluate(() => BAnmeldung.laden(true));
+    await page.click('[data-an-ansehen="a2"]'); await page.waitForSelector("dialog[open] #anVertrag"); await page.click('[data-an-vertrag="vorbereiten"]'); await warte(page, 500);
+    const t = await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.textContent).join("|"));
+    await schliesseAlle(page);
+    return /schon geleistete Unterschrift des Schülers/.test(t) || t.slice(0, 120);
+  });
   await pruefe("B13", `${P} keine JS-Fehler`, () => js.length === 0 || js);
   await ctx.close();
 }
@@ -249,6 +300,8 @@ for (const B of ROLLEN) {
   const { ctx, page, js } = await oeffne(ROLLEN[0], { ohneTabellen: true, hash: "#heute" });
   await pruefe("D1", "Tabellen fehlen (Migration nicht eingespielt): kein Leistenpunkt, Einstellungs-Thema zeigt Hinweis, keine JS-Fehler", async () => {
     const n = await zahlNav(page); await page.evaluate(() => { location.hash = "#einstellungen?thema=anmeldung"; }); await warte(page, 900);
+    const am1 = await page.evaluate(() => BAnmeldung._stand.am); await warte(page, 3500); const am2 = await page.evaluate(() => BAnmeldung._stand.am);
+    if (!am1 || am1 !== am2) return `Abruf wird ohne Pause wiederholt (${am1} → ${am2})`;
     const t = await page.textContent("#ansicht"); const f = [];
     if (n.da) f.push("Leistenpunkt trotzdem da"); if (!/Datenbank noch nicht bereit/.test(t)) f.push("kein Hinweis: " + t.slice(0, 100)); if (js.length) f.push(js.join(";")); return f;
   });

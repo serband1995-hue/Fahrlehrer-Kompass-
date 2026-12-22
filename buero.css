@@ -1636,6 +1636,8 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 
 /* R2 T2: Online-Anmeldung (Büro-Seite „Anmeldungen“, Einstellungen, Vertrag). Design B: Haarlinien, runde Marken, keine Schatten */
 .an-karte{margin-top:var(--a4);}
+.an-hinweis{display:flex;flex-wrap:wrap;gap:var(--a2) var(--a3);align-items:center;margin:0 0 var(--a4);}
+.an-marken .marke-pill{border-radius:12px;}
 .an-reiter{margin:0 0 var(--a3);}
 .an-reiter .tab .zahl{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:700;text-align:center;}
 .an-reiter .tab[aria-current="page"] .zahl{background:rgba(255,255,255,.2);color:inherit;}
@@ -1666,3 +1668,7 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
   .an-tabelle td,.an-tabelle td.nur-breit{display:block;padding:2px 0;border:0;white-space:normal;}
   .an-tabelle .aktionen-box{justify-content:flex-start;min-width:0;max-width:none;margin:8px 0 0;}
 }
+.an-zurueck{margin:0 0 var(--a3);}
+
+/* R2 T2: Zeilenknöpfe auch am Tablet (bis 1100 px) mindestens 44 px hoch */
+@media (max-width:1100px){ .an-tabelle .aktionen-box .knopf{min-height:44px;} }
