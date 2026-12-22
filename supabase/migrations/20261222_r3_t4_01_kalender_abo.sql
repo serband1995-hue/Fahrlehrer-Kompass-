@@ -3,7 +3,8 @@
 -- Neu erzeugen überschreibt die Zeile (der alte Link ist sofort tot), Ausschalten löscht sie. Kein Papierkorb:
 -- ein geheimer Zugang soll beim Ausschalten sofort und endgültig weg sein (neu erzeugen geht jederzeit).
 -- Kein direkter Tabellenzugriff für App/Büro (RLS an, keine Regel, keine Rechte): nur die vier Funktionen unten
--- (für die eigene Zeile) und die Edge Function kalender-abo (Service-Rolle). Nicht in der Sicherung (nur Zugangs-Hash).
+-- (für die eigene Zeile) und die Edge Function kalender-abo (Service-Rolle). Nicht in der Sicherung (Zugangs-Hash gehört
+-- nicht ins Backup): die Tabelle wird unten in w24_ausgenommen() eingetragen. Beim Rückbau darf der Eintrag stehen bleiben.
 -- Wiederholbar einspielbar.
 -- Rückbau (Schalter aus = alter Zustand; die App blendet den Abschnitt dann von selbst aus):
 --   drop function if exists public.kalender_abo_status(), public.kalender_abo_neu(), public.kalender_abo_namen(text), public.kalender_abo_aus(), public.kalender_abo_darf();
@@ -21,6 +22,16 @@ create table if not exists public.kalender_abos (
 alter table public.kalender_abos enable row level security;
 revoke all on public.kalender_abos from anon, authenticated;
 grant select, insert, update, delete on public.kalender_abos to service_role;
+
+-- Aus der Sicherung ausnehmen: an die vorhandene Liste anhängen (nichts überschreiben, wiederholbar)
+do $w$
+begin
+  if to_regprocedure('public.w24_ausgenommen()') is not null and not ('kalender_abos' = any (public.w24_ausgenommen())) then
+    execute format('create or replace function public.w24_ausgenommen() returns text[] language sql immutable set search_path to ''public'' as %L',
+      format('select %L::text[]', array_append(public.w24_ausgenommen(), 'kalender_abos')));
+  end if;
+end
+$w$;
 
 -- Wer darf ein Abo haben: aktiv, mit Fahrschule, hat eigene Termine (Fahrlehrer, Leitung, Super-Admin). Büro nicht.
 create or replace function public.kalender_abo_darf()

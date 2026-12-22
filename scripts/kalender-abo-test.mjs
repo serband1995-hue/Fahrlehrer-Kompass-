@@ -28,6 +28,8 @@ const DB = {
   termine: [
     T("a", "2026-12-24", { payload: { note: "GEHEIM-NOTIZ", signatureSnap: "GEHEIM" }, interessent_telefon: "0170 GEHEIM" }),
     T("ab", "2026-12-25", { status: "abgebrochen" }),
+    T("ne", "2026-12-25", { status: "nicht erschienen" }),
+    T("ne2", "2026-12-25", { payload: { status: "nicht erschienen" } }),
     T("sommer", "2027-06-21", { art: "nacht", von: "22:30", bis: "00:00" }),
     T("u", "2026-12-28", { art: "block", von: "00:00", bis: "23:59", schueler_id: null, payload: { name: "Urlaub mit Erika Geheim", blockTyp: "urlaub" } }),
     T("th", "2026-12-29", { art: "theorie", schueler_id: null, payload: { lektion: 3 } }),
@@ -74,6 +76,7 @@ pruefe("Über Mitternacht: Ende nach Start", von["t-sommer"]["DTEND;TZID=Europe/
 pruefe("Ganzer Tag als Datum", von["t-u"]["DTSTART;VALUE=DATE"] === "20261228" && von["t-u"]["DTEND;VALUE=DATE"] === "20261229");
 pruefe("DTSTAMP in UTC, stabil", von["t-a"].DTSTAMP === "20261201T100000Z");
 pruefe("Titel kurz", von["t-a"].SUMMARY === "Fahrstunde · Max M." && von["t-pr"].SUMMARY === "Prüfung · Paula P." && von["p-x2"].SUMMARY === "Prüfung · Max M.", von["t-a"].SUMMARY);
+pruefe("Schaltkompetenz heißt wie im Büro", ereignisseAus([T("s", "2027-01-01", { art: "schalt" })], [], {}, "ohne", jetzt)[0].titel === "Schaltkompetenz");
 pruefe("Theorie / Urlaub ohne freien Text", von["t-th"].SUMMARY === "Theorie (Lektion 3)" && von["t-u"].SUMMARY === "Urlaub");
 pruefe("Keine Notiz, Unterschrift, Telefon, Adresse, Beschreibung", !/GEHEIM|Mustermann|LOCATION|DESCRIPTION/.test(a.body));
 pruefe("Zweiter Abruf: gleiche Ausgabe (stabil)", (await hole()).body === a.body);
@@ -94,6 +97,9 @@ pruefe("POST → 404", gleich(await hole(TOKEN, "POST")));
 profil = { ...profil, aktiv: false }; pruefe("Gesperrter Fahrlehrer → 404", gleich(await hole()));
 profil = { ...profil, aktiv: true, rolle: "entfernt" }; pruefe("Entfernt → 404", gleich(await hole()));
 profil = { ...profil, rolle: "buero" }; pruefe("Büro-Rolle → 404", gleich(await hole()));
+profil = { ...profil, rolle: "fahrschule_admin" }; pruefe("Reine Leitung (fährt nicht selbst) → 404", gleich(await hole()));
+profil = { ...profil, faehrt_selbst: true }; pruefe("Leitung, die selbst fährt → 200", (await hole()).status === 200);
+profil = { ...profil, rolle: "super_admin", faehrt_selbst: false }; pruefe("Super-Admin mit Fahrschule → 200", (await hole()).status === 200);
 profil = { ...profil, rolle: "fahrlehrer", fahrschule_id: "fs-2" }; pruefe("Fahrschule gewechselt → 404", gleich(await hole()));
 profil = { ...profil, fahrschule_id: FS }; fsAktiv = false; pruefe("Fahrschule abgeschaltet → 404", gleich(await hole()));
 fsAktiv = true; kaputt = true; a = await hole();

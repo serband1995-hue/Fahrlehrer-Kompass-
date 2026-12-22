@@ -27,7 +27,7 @@ function deps(): Deps {
   return {
     jetzt: () => new Date(),
     findeAbo: (hash) => eins(supa.from("kalender_abos").select("fahrlehrer_id, fahrschule_id, namen").eq("token_hash", hash).maybeSingle()),
-    ladeProfil: (id) => eins(supa.from("profiles").select("id, fahrschule_id, rolle, aktiv").eq("id", id).maybeSingle()),
+    ladeProfil: (id) => eins(supa.from("profiles").select("id, fahrschule_id, rolle, aktiv, faehrt_selbst").eq("id", id).maybeSingle()),
     fahrschuleAktiv: async (id) => { const d = await eins(supa.from("fahrschulen").select("aktiv").eq("id", id).maybeSingle()); return !!d && d.aktiv !== false; },
     ladeTermine: (fl, fs, von, bis) => alle(() => eigene("kalender_termine", "id, datum, von, bis, art, status, schueler_id, interessent_name, aktualisiert_am, payload", fl, fs, von, bis)),
     ladePruefungen: (fl, fs, von, bis) => alle(() => eigene("kalender_pruefungen", "id, datum, schueler_id, aktualisiert_am, payload", fl, fs, von, bis).is("result", null)),

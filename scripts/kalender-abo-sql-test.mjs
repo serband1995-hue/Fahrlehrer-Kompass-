@@ -27,10 +27,13 @@ await db.exec(`
   insert into public.fahrschulen values ('${FS}', 'Muster');
   insert into public.profiles values ('${LEHRER}', '${FS}', 'fahrlehrer', true), ('${BUERO}', '${FS}', 'buero', true),
     ('${GESPERRT}', '${FS}', 'fahrlehrer', false), ('${LEITUNG}', '${FS}', 'fahrschule_admin', true);
+  create function public.w24_ausgenommen() returns text[] language sql immutable as $$ select array['fahrschule_backups', 'push_subscriptions']::text[] $$;
 `);
 await db.exec(SQL);
 await db.exec(SQL);
 pruefe("Migration wiederholbar", true);
+const aus = (await db.query("select public.w24_ausgenommen() r")).rows[0].r;
+pruefe("Nicht in der Sicherung: einmal angehängt, alte Einträge bleiben", aus.join() === "fahrschule_backups,push_subscriptions,kalender_abos", aus.join());
 
 async function als(uid, sql, rolle = "authenticated") {
   await db.exec(`set role ${rolle}; set test.uid = '${uid}';`);

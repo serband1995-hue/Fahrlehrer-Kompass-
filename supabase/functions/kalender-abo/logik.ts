@@ -12,7 +12,7 @@
 
 export type Namen = "kurz" | "voll" | "ohne";
 export type Abo = { fahrlehrer_id: string; fahrschule_id: string; namen?: string | null };
-export type Profil = { id: string; fahrschule_id?: string | null; rolle?: string | null; aktiv?: boolean | null };
+export type Profil = { id: string; fahrschule_id?: string | null; rolle?: string | null; aktiv?: boolean | null; faehrt_selbst?: boolean | null };
 export type Termin = {
   id: string; datum: string; von?: string | null; bis?: string | null; art?: string | null; status?: string | null;
   schueler_id?: string | null; interessent_name?: string | null; aktualisiert_am?: string | null;
@@ -34,11 +34,12 @@ export interface Deps {
 export const TAGE_ZURUECK = 30;
 export const TAGE_VOR = 180;
 const PRUEFUNG_MIN = 55;
-const ABGESAGT = ["abgebrochen", "abgesagt", "storniert", "geplatzt"];
+const ABGESAGT = ["abgebrochen", "nicht erschienen", "abgesagt", "storniert", "geplatzt"];
 const NUR_BUERO = ["vortest", "simulator", "beratung", "mpu"]; // wie in App und Datenbank (W28)
-const ROLLEN = ["fahrlehrer", "fahrschule_admin", "super_admin"];
+// Gleiche Berechtigung wie _kalAboDarf in der App: Fahrlehrer, Super-Admin, Leitung nur wenn sie selbst fährt
+const darfProfil = (p: Profil) => p.rolle === "fahrlehrer" || p.rolle === "super_admin" || (p.rolle === "fahrschule_admin" && p.faehrt_selbst === true);
 const ART: Record<string, string> = {
-  fahrstunde: "Fahrstunde", nacht: "Nachtfahrt", sonder: "Sonderfahrt", schalt: "Schaltstunde",
+  fahrstunde: "Fahrstunde", nacht: "Nachtfahrt", sonder: "Sonderfahrt", schalt: "Schaltkompetenz",
   theorie: "Theorie", block: "Blockiert", pruefung: "Prüfung", ersthilfe: "Erste Hilfe",
 };
 
@@ -141,7 +142,8 @@ export function ereignisseAus(termine: Termin[], pruefungen: Pruefung[], schuele
   const pruefungDa = new Set<string>();
   for (const t of termine) {
     const art = t.art || "fahrstunde";
-    if (!t.datum || ABGESAGT.includes(t.status || "") || NUR_BUERO.includes(art)) continue;
+    const status = text((t.payload || {}).status) || t.status || ""; // wie im Büro
+    if (!t.datum || ABGESAGT.includes(status) || NUR_BUERO.includes(art)) continue;
     if (art === "pruefung" && t.schueler_id) {
       const k = t.schueler_id + "|" + t.datum;
       if (pruefungDa.has(k)) continue; // dieselbe Prüfung nicht doppelt
@@ -188,7 +190,7 @@ export async function behandle(methode: string, url: string, deps: Deps): Promis
     const abo = await deps.findeAbo(await sha256Hex(t));
     if (!abo) return NICHT_DA();
     const p = await deps.ladeProfil(abo.fahrlehrer_id);
-    if (!p || p.aktiv === false || !ROLLEN.includes(p.rolle || "") || p.fahrschule_id !== abo.fahrschule_id) return NICHT_DA();
+    if (!p || p.aktiv === false || !darfProfil(p) || p.fahrschule_id !== abo.fahrschule_id) return NICHT_DA();
     if (!(await deps.fahrschuleAktiv(abo.fahrschule_id))) return NICHT_DA();
     const jetzt = deps.jetzt();
     const heute = berlinHeute(jetzt);

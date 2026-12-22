@@ -38,6 +38,7 @@ await page.evaluate(() => {
   const DBF = window.__abo = { da: true, abo: null, n: 0, rufe: [] };
   const rpc = async (name, args) => {
     DBF.rufe.push(name);
+    if (DBF.offline) return { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
     if (!DBF.da) return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
     if (name === "kalender_abo_status") return { data: DBF.abo ? { darf: true, aktiv: true, ...DBF.abo } : { darf: true, aktiv: false }, error: null };
     if (name === "kalender_abo_neu") { DBF.n++; DBF.abo = { namen: DBF.abo ? DBF.abo.namen : "kurz", erstellt_am: "stand-" + DBF.n, zuletzt_abgerufen_am: null }; return { data: { token: String(DBF.n).repeat(64), namen: DBF.abo.namen, erstellt_am: DBF.abo.erstellt_am }, error: null }; }
@@ -67,9 +68,22 @@ await page.selectOption("#kalAboNamen", "ohne"); await warte();
 pruefe("Namens-Einstellung gespeichert", await page.evaluate(() => window.__abo.abo.namen) === "ohne" && await page.inputValue("#kalAboNamen") === "ohne");
 await page.click(`${kasten} summary`); await warte();
 pruefe("Anleitung iPhone und Google", /iPhone/.test(await inhalt()) && /Google/.test(await inhalt()));
-pruefe("Knöpfe mindestens 44 px", await page.evaluate(() => [...document.querySelectorAll("#kalAboKasten button, #kalAboKasten select, #kalAboKasten summary")].every((b) => b.getBoundingClientRect().height >= 36)));
+pruefe("Linkfeld erst bei Kopierfehler sichtbar", !(await page.locator("#kalAboLink").isVisible()));
+pruefe("Google-Hinweis ohne Aufklappen", /aktuell ist immer der Kompass/.test(await inhalt()));
+pruefe("Knöpfe mindestens 44 px", await page.evaluate(() => [...document.querySelectorAll("#kalAboKasten button, #kalAboKasten select, #kalAboKasten summary")].every((b) => b.getBoundingClientRect().height >= 44)));
 pruefe("Kein Überlauf nach rechts", await page.evaluate(() => [...document.querySelectorAll("#kalAboKasten *")].every((e) => e.getBoundingClientRect().right <= innerWidth + 1)));
 if (process.env.BILD) await page.locator(kasten).screenshot({ path: process.env.BILD });
+// Kopieren scheitert: Linkfeld erscheint
+await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("nein")) } }); });
+await page.click(`${kasten} [data-kalabo="kopieren"]`); await warte();
+pruefe("Kopieren ging nicht: Link wird gezeigt", await page.locator("#kalAboLink").isVisible());
+// Offline: Namens-Wechsel scheitert, Auswahl springt zurück
+await page.evaluate(() => { window.__abo.offline = true; });
+await page.selectOption("#kalAboNamen", "voll"); await warte();
+pruefe("Offline: Namens-Auswahl zeigt wieder den gespeicherten Wert", await page.inputValue("#kalAboNamen") === "ohne" && await page.locator("#kalAboNamen").isEnabled());
+await page.evaluate(() => routeSettings()); await warte();
+pruefe("Offline mit gemerktem Link: Hinweis statt leer", await page.locator(kasten).isVisible() && /Gerade kein Internet/.test(await inhalt()));
+await page.evaluate(() => { window.__abo.offline = false; routeSettings(); }); await warte();
 frage = false;
 await page.click(`${kasten} button:has-text("Neuen Link erzeugen")`); await warte();
 pruefe("Neu erzeugen: Abbrechen ändert nichts", await page.evaluate(() => window.__abo.n) === 1);
@@ -94,6 +108,22 @@ for (const [name, prof, soll] of [
 }
 await page.evaluate(() => { window.__abo.da = false; _authProfile = { id: "u-ich", rolle: "fahrlehrer", fahrschule_id: "fs-muster" }; routeSettings(); }); await warte();
 pruefe("Ohne Migration: Abschnitt unsichtbar, kein Fehler", !(await page.locator(kasten).isVisible()));
+// Android: kein webcal:, „Link kopieren“ ist der Hauptknopf
+const actx = await browser.newContext({ viewport: { width: 360, height: 780 }, userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile", locale: "de-DE" });
+const ap = await actx.newPage();
+ap.on("pageerror", (e) => jsFehler.push(e.message));
+await ap.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
+await ap.goto(basis + "index.html"); await ap.waitForTimeout(600);
+await ap.evaluate(() => {
+  for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) { e.classList.add("hidden"); e.style.display = "none"; } }
+  localStorage.setItem("kompass-kalenderabo-v1", JSON.stringify({ uid: "u-ich", token: "1".repeat(64), erstellt_am: "s1" }));
+  const q = new Proxy(function () {}, { get: (_t, k) => (k === "then" ? (a, b) => Promise.resolve({ data: [], error: null }).then(a, b) : () => q), apply: () => q });
+  window.getSupa = () => ({ from: () => q, rpc: async () => ({ data: { darf: true, aktiv: true, namen: "kurz", erstellt_am: "s1" }, error: null }), auth: {}, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {} });
+  ensureDB(); _authUser = { id: "u-ich" }; _authProfile = { id: "u-ich", rolle: "fahrlehrer", fahrschule_id: "fs-muster" };
+  _settingsAccOpen = "kal"; routeSettings();
+});
+await ap.waitForTimeout(300);
+pruefe("Android: kein „In Kalender öffnen“", await ap.locator(`${kasten} [data-kalabo="oeffnen"]`).count() === 0 && await ap.locator(`${kasten} [data-kalabo="kopieren"].btn-primary`).count() === 1);
 pruefe("Keine JS-Fehler", !jsFehler.length, jsFehler.join(" | "));
 await browser.close(); server.close();
 console.log(`\n${ok} ok, ${schlecht} Fehler`);
