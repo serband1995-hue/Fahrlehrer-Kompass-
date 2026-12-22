@@ -72,7 +72,7 @@ const uids = ev.map((e) => e.UID);
 pruefe("Nur eigene, nicht abgesagte, keine Büro-Arten, keine doppelte Prüfung", uids.join(" ") === ["t-alt", "t-a", "t-u", "t-th", "t-pr", "p-x2", "t-sommer"].map((i) => i + "@fahrlehrer-kompass").join(" "), uids.join(" "));
 const von = Object.fromEntries(ev.map((e) => [e.UID.split("@")[0], e]));
 pruefe("Zeit mit TZID Europe/Berlin", von["t-a"]["DTSTART;TZID=Europe/Berlin"] === "20261224T090000" && von["t-a"]["DTEND;TZID=Europe/Berlin"] === "20261224T094500");
-pruefe("Über Mitternacht: Ende nach Start", von["t-sommer"]["DTEND;TZID=Europe/Berlin"] === "20270621T231500", von["t-sommer"]["DTEND;TZID=Europe/Berlin"]);
+pruefe("Über Mitternacht: Ende nach Start", von["t-sommer"]["DTEND;TZID=Europe/Berlin"] === "20270622T000000", von["t-sommer"]["DTEND;TZID=Europe/Berlin"]);
 pruefe("Ganzer Tag als Datum", von["t-u"]["DTSTART;VALUE=DATE"] === "20261228" && von["t-u"]["DTEND;VALUE=DATE"] === "20261229");
 pruefe("DTSTAMP in UTC, stabil", von["t-a"].DTSTAMP === "20261201T100000Z");
 pruefe("Titel kurz", von["t-a"].SUMMARY === "Fahrstunde · Max M." && von["t-pr"].SUMMARY === "Prüfung · Paula P." && von["p-x2"].SUMMARY === "Prüfung · Max M.", von["t-a"].SUMMARY);

@@ -194,8 +194,11 @@ for (const R of ROLLEN) {
     // R3 T4: Kalender-Abo in den Einstellungen nur in der eigenen Ansicht bei Fahrlehrer, Super-Admin und Leitung, die selbst fährt
     const aboSoll = R.eigen && R.prof.fahrschule_id !== null && (R.prof.rolle === "fahrlehrer" || R.prof.rolle === "super_admin" || (R.prof.rolle === "fahrschule_admin" && R.prof.faehrt_selbst === true));
     await pruefe("R38", `${P} Einstellungen: Kalender-Abo ${aboSoll ? "da" : "nicht da"}`, () => page.evaluate(async (soll) => {
-      routeSettings(); await new Promise((r) => setTimeout(r, 200));
-      const k = document.getElementById("kalAboKasten"), da = !!k && !k.hidden;
+      routeSettings();
+      // auf die Status-Antwort warten statt fester 200 ms (unter Last zu knapp); soll er fehlen, 800 ms lang nicht auftauchen
+      const sicht = () => { const k = document.getElementById("kalAboKasten"); return !!k && !k.hidden; };
+      for (let t = 0; t < (soll ? 3000 : 800) && !sicht(); t += 50) await new Promise((r) => setTimeout(r, 50));
+      const da = sicht();
       routeDashboard();
       return da === soll ? null : "ist " + (da ? "da" : "nicht da");
     }, aboSoll));

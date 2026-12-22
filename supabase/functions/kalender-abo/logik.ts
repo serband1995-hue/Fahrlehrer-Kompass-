@@ -124,7 +124,7 @@ export function baueIcs(ereignisse: Ereignis[]): string {
     if (e.von === null) {
       z.push("DTSTART;VALUE=DATE:" + kompakt(e.datum), "DTEND;VALUE=DATE:" + kompakt(plusTage(e.datum, 1)));
     } else {
-      const bis = e.bis !== null && e.bis > e.von ? e.bis : e.von + 45;
+      const bis = e.bis === null || e.bis === e.von ? e.von + 45 : e.bis < e.von ? e.bis + 1440 : e.bis; // über Mitternacht: Ende am Folgetag (wie terminEndeMin)
       z.push("DTSTART;TZID=Europe/Berlin:" + lokal(e.datum, e.von), "DTEND;TZID=Europe/Berlin:" + lokal(e.datum, bis));
     }
     z.push("SUMMARY:" + escapeText(e.titel), "END:VEVENT");
