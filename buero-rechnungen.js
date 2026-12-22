@@ -8,7 +8,7 @@
 "use strict";
 const RECHNUNGEN_LIVE = false;
 const RE_AN = RECHNUNGEN_LIVE || window.__RECHNUNGEN_TEST === true;
-const RE = { fs: null, liste: null, einst: {}, am: 0, laedt: null, fehlt: false, fehler: "", wahl: new Set(), lauf: new Set(), arbeitet: false, korbOffen: false };
+const RE = { fs: null, liste: null, einst: {}, am: 0, laedt: null, fehlt: false, fehler: "", wahl: new Set(), lauf: new Set(), hinweise: [], arbeitet: false, korbOffen: false };
 const RE_TAGE_KORB = 7;
 const RE_ZAHLTEXT_STD = "Bitte überweise den offenen Betrag innerhalb von 14 Tagen. Bereits bezahlte Beträge werden angerechnet.";
 const RE_UST = [["", "– bitte wählen –"], ["regel", "Umsatzsteuer ausweisen"], ["klein", "Kleinunternehmer (§ 19 UStG)"], ["frei", "Steuerfrei mit Hinweistext"]];
@@ -33,7 +33,7 @@ function reLaden(erzwingen) {
       supa.from("rechnung_einstellungen").select("*").eq("fahrschule_id", fs).maybeSingle(),
     ]).catch((x) => [{ error: x }, {}]);
     if (S.fsId !== fs) return;
-    if (RE.fs !== fs) { RE.wahl.clear(); RE.lauf.clear(); }
+    if (RE.fs !== fs) { RE.wahl.clear(); RE.lauf.clear(); RE.hinweise = []; }
     const err = l.error || e.error;
     if (err) {
       RE.fehlt = reFehltTabelle(err); RE.fehler = reFehlerText(err); RE.fs = fs; RE.am = Date.now();
@@ -54,7 +54,13 @@ function reBereit() { return RE.fs === S.fsId && !!RE.liste && !RE.fehlt; }
 // Seite zeigt den Stand; lädt bei Bedarf nach und zeichnet dann neu (nie über ein offenes Fenster)
 function reHolen(bereich) {
   if (RE.fs === S.fsId && (RE.liste || RE.fehler) && Date.now() - RE.am < 60000) return;
-  reLaden(true).then(() => { if (document.body.dataset.bereich === bereich && !document.querySelector("dialog[open]")) zeichne(); });
+  // nicht neu zeichnen, solange jemand in einem Feld tippt (sonst springt der Cursor weg)
+  reLaden(true).then(() => { if (document.body.dataset.bereich === bereich && !document.querySelector("dialog[open]") && !reTippt()) zeichne(); });
+}
+function reTippt() { const a = document.activeElement; return !!a && !!a.closest("#ansicht") && a.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select'); }
+function reHinweiseHTML(sid) {
+  const l = RE.hinweise.filter((h) => !sid || h.sid === sid);
+  return l.length ? `<div class="fl-warnung re-hinweise" data-re-hinweise role="status"><ul>${l.map((h) => `<li>${esc(h.text)}</li>`).join("")}</ul><button type="button" class="knopf klein" data-re="hinweise-weg">Verstanden</button></div>` : "";
 }
 function reNeu() { if (!document.querySelector("dialog[open]")) zeichne(); }
 function reFinde(id) { return (RE.liste || []).find((r) => r.id === id); }
@@ -82,22 +88,22 @@ function renderRechnungen() {
   const fehlt = RK.fehlendes({ empfaenger: { name: "x", anschrift: "x" }, leistung_von: "1", leistung_bis: "1", posten: [{ menge: 1, einzel_cent: 1 }] }, reKopf(), RE.einst);
   const einstHinweis = fehlt.length ? `<p class="fl-warnung" data-re-fehlt>Vor dem Ausstellen fehlt noch: ${esc(fehlt.join(", "))}. <a href="#einstellungen?thema=rechnungen">Einstellungen Rechnungen</a>, <a href="#einstellungen?thema=belege">Kopf der Fahrschule</a></p>` : "";
   const inhalt = a === "entwuerfe" ? reEntwuerfeHTML(entw) : a === "lauf" ? reLaufHTML() : a === "export" ? reExportHTML() : reListeHTML();
-  return `${kopf}<div class="karte re-seite">${einstHinweis}
+  return `${kopf}<div class="karte re-seite">${reHinweiseHTML()}${einstHinweis}
     <div class="knopfreihe"><div class="tabs klein" role="tablist">${tab("liste", "Ausgestellt")}${tab("entwuerfe", "Entwürfe (" + entw.length + ")")}${tab("lauf", "Rechnungslauf")}${tab("export", "DATEV-Export")}</div>
     <a class="knopf klein" href="#einstellungen?thema=rechnungen">Einstellungen</a></div>${inhalt}</div>`;
 }
 function reZeile(r, o) {
   o = o || {};
   const st = r.status === "ausgestellt" && r.art === "rechnung" ? reStornoVon(r) : null;
-  const marken = r.art === "storno" ? ` <span class="marke-pill rot">Storno zu ${esc(r.storno_nummer || "")}</span>` : st ? ` <span class="marke-pill">storniert (${esc(st.nummer)})</span>` : "";
+  const marken = r.art === "storno" ? ` <span class="marke-pill">Storno zu ${esc(r.storno_nummer || "")}</span>` : st ? ` <span class="marke-pill">storniert (${esc(st.nummer)})</span>` : "";
   const titel = r.status === "ausgestellt" ? r.nummer : "Entwurf";
   const unter = [r.status === "ausgestellt" ? datumDE(r.datum) : "", r.leistung_von ? "Leistung " + datumDE(r.leistung_von) + (r.leistung_bis !== r.leistung_von ? " bis " + datumDE(r.leistung_bis) : "") : ""].filter(Boolean).join(", ");
   const knoepfe = r.status === "ausgestellt"
     ? `<button type="button" class="knopf klein" data-re="pdf" data-id="${esc(r.id)}">PDF / Drucken</button>${r.art === "rechnung" && !st ? `<button type="button" class="knopf klein" data-re="storno" data-id="${esc(r.id)}">Stornieren</button>` : ""}`
     : `<button type="button" class="knopf klein haupt" data-re="bearbeiten" data-id="${esc(r.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-re="pdf" data-id="${esc(r.id)}">Vorschau</button><button type="button" class="knopf klein" data-re="ausstellen" data-id="${esc(r.id)}">Ausstellen</button><button type="button" class="knopf klein" data-re="korb" data-id="${esc(r.id)}">Löschen</button>`;
   return `<li class="re-z" data-re-zeile="${esc(r.id)}">${o.wahl ? `<label class="re-wahl"><input type="checkbox" data-re-wahl="${esc(r.id)}"${RE.wahl.has(r.id) ? " checked" : ""} aria-label="${esc(reName(r))} markieren"></label>` : ""}
-    <span class="re-t"><b>${esc(titel)}</b> <span>${esc(reName(r))}</span>${marken}<small class="leise">${esc(unter)}</small></span>
-    <b class="re-b${reSumme(r) < 0 ? " minus" : ""}">${esc(reEuro(reSumme(r)))}</b><span class="knopfreihe re-k">${knoepfe}</span></li>`;
+    <span class="re-t">${o.akte && r.status !== "ausgestellt" ? `<span class="marke-pill gelb">Entwurf</span>` : `<b>${esc(titel)}</b>`} <span>${esc(reName(r))}</span>${marken}<small class="leise">${esc(unter)}</small></span>
+    <b class="re-b${reSumme(r) < 0 ? " minus" : ""}${st ? " storniert" : ""}">${esc(reEuro(reSumme(r)))}</b><span class="knopfreihe re-k">${knoepfe}</span></li>`;
 }
 function reListeHTML() {
   const suche = (fristenParam("suche") || "").trim().toLowerCase();
@@ -129,11 +135,13 @@ function reKandidaten() {
   const z = reZeitraum(), mitEntwurf = new Set(RE.liste.filter((r) => r.status === "entwurf" && !r.geloescht_am).map((r) => r.schueler_id));
   return kontoAlle().map((e) => {
     const o = RK.offenePosten(e.k, RE.liste, e.x.id, z);
-    return { x: e.x, k: e.k, posten: o.posten, ohnePreis: o.ohnePreis, summe: o.posten.reduce((a, p) => a + p.cent, 0), entwurf: mitEntwurf.has(e.x.id) };
+    const schon = RK.ueberschneidung({ schueler_id: e.x.id, posten: o.posten }, e.k, RE.liste);
+    return { x: e.x, k: e.k, schon: [...new Set(schon.flatMap((d) => d.nummern))], posten: o.posten, ohnePreis: o.ohnePreis, summe: o.posten.reduce((a, p) => a + p.cent, 0), entwurf: mitEntwurf.has(e.x.id) };
   }).filter((c) => c.posten.length).sort((a, b) => String(a.x.name || "").localeCompare(String(b.x.name || ""), "de"));
 }
 function reLaufHTML() {
   if (S.preise === null) return `<p class="leer">Die Preisliste ist noch nicht eingerichtet. Ohne Preise gibt es nichts zu berechnen.</p>`;
+  if (S.verkauft === null) return `<p class="fl-warnung">Die verkauften Pakete sind nicht geladen. Bitte die Seite neu laden. Ohne sie wird nichts berechnet.</p>`;
   kontoHolen("rechnungen"); // Belege für „laut Konto offen“
   const zahlenDa = kontoBelegeStand() === "da", z = reZeitraum(), l = reKandidaten(), frei = l.filter((c) => !c.entwurf);
   for (const id of [...RE.lauf]) if (!frei.some((c) => c.x.id === id)) RE.lauf.delete(id);
@@ -143,8 +151,8 @@ function reLaufHTML() {
     ${l.length ? `<div class="filterzeile"><label class="wahl"><input type="checkbox" data-re="lauf-alle"${frei.length && frei.every((c) => RE.lauf.has(c.x.id)) ? " checked" : ""}> Alle markieren</label>
       <button type="button" class="knopf haupt" data-re="erzeugen"${RE.lauf.size && !RE.arbeitet ? "" : " disabled"}>Entwürfe erzeugen (${RE.lauf.size})</button></div>
       <ul class="re-liste">${l.map((c) => `<li class="re-z" data-re-kandidat="${esc(c.x.id)}"><label class="re-wahl"><input type="checkbox" data-re-lauf="${esc(c.x.id)}"${RE.lauf.has(c.x.id) ? " checked" : ""}${c.entwurf ? " disabled" : ""} aria-label="${esc(c.x.name || "")} markieren"></label>
-        <span class="re-t"><b>${esc(c.x.name || "Ohne Namen")}</b>${c.entwurf ? ` <span class="marke-pill">hat schon einen Entwurf</span>` : ""}${c.ohnePreis.length ? ` <span class="marke-pill gelb">Preis fehlt</span>` : ""}<small class="leise">${c.posten.length} Position${c.posten.length === 1 ? "" : "en"}${!zahlenDa ? "" : c.k.offenCent > 0 ? ", laut Konto offen " + esc(reEuro(c.k.offenCent)) : ", laut Konto bezahlt"}</small></span>
-        <b class="re-b">${esc(reEuro(c.summe))}</b></li>`).join("")}</ul>` : `<p class="leer">Nichts abzurechnen.</p>`}`;
+        <span class="re-t"><b>${esc(c.x.name || "Ohne Namen")}</b>${c.entwurf ? ` <span class="marke-pill">hat schon einen Entwurf</span>` : ""}${c.ohnePreis.length ? ` <span class="marke-pill gelb">Preis fehlt</span>` : ""}${c.schon.length ? ` <span class="marke-pill rot">Bereits mit ${esc(c.schon.join(", "))} berechnet</span>` : ""}<small class="leise">${c.posten.length} Position${c.posten.length === 1 ? "" : "en"}${!zahlenDa ? "" : c.k.offenCent > 0 ? ", laut Konto offen " + esc(reEuro(c.k.offenCent)) : ", laut Konto bezahlt"}</small></span>
+        <span class="re-offen"><b class="re-b">${esc(reEuro(c.summe))}</b><small class="leise">noch nicht berechnet</small></span></li>`).join("")}</ul>` : `<p class="leer">Nichts abzurechnen.</p>`}`;
 }
 // Aus Konto (ganzer Verlauf) einen Entwurf bauen. Ergebnis: { zeile } oder { grund }
 async function reEntwurfDaten(sid, z) {
@@ -157,35 +165,42 @@ async function reEntwurfDaten(sid, z) {
   if (!o.posten.length) return { grund: (x.name || "Schüler") + ": nichts mehr abzurechnen" };
   const tage = o.posten.map((p) => p.datum).sort();
   const adresse = KR.adresseZeilen({ strasse: x.strasse, plz: x.plz, ort: x.ort }).join("\n");
+  const schon = RK.ueberschneidung({ schueler_id: sid, posten: o.posten }, konto, RE.liste);
   return {
     zeile: {
       fahrschule_id: S.fsId, schueler_id: sid, leistung_von: tage[0], leistung_bis: tage[tage.length - 1],
       empfaenger: { name: x.name || "", anschrift: adresse, schueler: x.name || "", kundennummer: kundennummerAnzeige(x) || "" },
       posten: o.posten, zahlungstext: String(RE.einst.zahlungstext || "").trim() || RE_ZAHLTEXT_STD,
     },
-    hinweise: [o.ohnePreis.length ? (x.name || "Schüler") + ": Leistungen ohne Preis fehlen auf der Rechnung" : "", konto.ohneVertrag ? (x.name || "Schüler") + ": Vertragsdatum fehlt, Grundbetrag nicht dabei" : ""].filter(Boolean),
+    hinweise: [schon.length ? (x.name || "Schüler") + ": Bereits mit " + [...new Set(schon.flatMap((d) => d.nummern))].join(", ") + " berechnet – erst stornieren oder Betrag anpassen" : "", o.ohnePreis.length ? (x.name || "Schüler") + ": Leistungen ohne Preis fehlen auf der Rechnung" : "", konto.ohneVertrag ? (x.name || "Schüler") + ": Vertragsdatum fehlt, Grundbetrag nicht dabei" : ""].filter(Boolean),
   };
 }
 async function reEntwuerfeErzeugen(ids, z) {
   if (RE.arbeitet) return [];
   RE.arbeitet = true; reNeu();
   const fs = S.fsId, neu = [], meldungen = [];
+  const melde = (sid, ...texte) => meldungen.push(...texte.map((text) => ({ sid, text })));
+  RE.hinweise = [];
   try {
     await reLaden(true); // zweiter Büro-PC: frischer Stand, sonst zweimal derselbe Entwurf
     if (!reBereit()) throw new Error("Rechnungen gerade nicht abrufbar.");
+    // Ohne Preisliste oder verkaufte Pakete würde ein Entwurf ohne Paket entstehen: lieber gar keiner
+    if (S.preise === null || S.verkauft === null) throw new Error("Preisliste oder verkaufte Pakete sind nicht geladen. Bitte die Seite neu laden. Es wurde kein Entwurf erstellt.");
     for (const sid of ids) {
       if (S.fsId !== fs) break;
-      if (RE.liste.some((r) => r.schueler_id === sid && r.status === "entwurf" && !r.geloescht_am)) { meldungen.push((reSchueler(sid) || {}).name + ": hat schon einen Entwurf"); continue; }
+      if (RE.liste.some((r) => r.schueler_id === sid && r.status === "entwurf" && !r.geloescht_am)) { melde(sid, (reSchueler(sid) || {}).name + ": hat schon einen Entwurf"); continue; }
       const d = await reEntwurfDaten(sid, z);
-      if (!d.zeile) { meldungen.push(d.grund); continue; }
+      if (!d.zeile) { melde(sid, d.grund); continue; }
       const res = await supa.from("rechnungen").insert(d.zeile).select("*");
-      if (res.error || !res.data || !res.data.length) { meldungen.push(res.error ? reFehlerText(res.error) : "keine Berechtigung"); continue; }
+      if (res.error || !res.data || !res.data.length) { melde(sid, res.error ? reFehlerText(res.error) : "keine Berechtigung"); continue; }
       RE.liste.unshift(res.data[0]); neu.push(res.data[0]); RE.lauf.delete(sid);
-      meldungen.push(...d.hinweise);
+      melde(sid, ...d.hinweise);
     }
-  } catch (e) { meldungen.push(e.message); }
+  } catch (e) { melde(null, e.message); }
   finally { RE.arbeitet = false; }
-  toast(`${neu.length} Entwurf${neu.length === 1 ? "" : "e"} erstellt${meldungen.length ? ". " + meldungen.join(" · ") : " ✓"}`, !neu.length && meldungen.length > 0);
+  RE.hinweise = meldungen; // bleiben stehen, bis „Verstanden“
+  const wort = neu.length === 1 ? "Entwurf" : "Entwürfe";
+  toast(`${neu.length} ${wort} erstellt${meldungen.length ? ". " + meldungen.map((m) => m.text).join(" · ") : " ✓"}`, !neu.length && meldungen.length > 0);
   reNeu();
   return neu;
 }
@@ -208,8 +223,11 @@ async function reAusstellen(ids) {
       if (x && (r.posten || []).some((p) => p.quelle)) {
         const voll = await bkVerlaufLaden(r.schueler_id);
         if (!voll) { probleme.push(reName(r) + ": ältere Termine konnten nicht geladen werden"); continue; }
-        const d = RK.doppelt(r, kontoFuer(x, voll), RE.liste);
-        if (d.length) warnungen.push(reName(r) + ": „" + d[0].text + "“ steht schon auf " + d[0].nummern.join(", ") + (d.length > 1 ? " (und " + (d.length - 1) + " weitere)" : ""));
+        // auch gegen die anderen Entwürfe desselben Stapels prüfen
+        const liste = RE.liste.map((y) => (bereit.includes(y) ? Object.assign({}, y, { status: "ausgestellt", nummer: "diesem Stapel" }) : y));
+        const konto = kontoFuer(x, voll);
+        const d = RK.doppelt(r, konto, liste).concat(RK.ueberschneidung(r, konto, liste));
+        if (d.length) warnungen.push(reName(r) + ": „" + d[0].text + "“: Bereits mit " + [...new Set(d.flatMap((y) => y.nummern))].join(", ") + " berechnet – erst stornieren oder Betrag anpassen");
       }
       bereit.push(r);
     }
@@ -218,16 +236,27 @@ async function reAusstellen(ids) {
     const summe = bereit.reduce((a, r) => a + reSumme(r), 0);
     const text = `${bereit.length} Rechnung${bereit.length === 1 ? "" : "en"} über zusammen ${reEuro(summe)} jetzt ausstellen? Danach lassen sie sich nicht mehr ändern oder löschen, nur stornieren.`
       + (warnungen.length ? "\n\nAchtung, möglicherweise doppelt berechnet:\n" + warnungen.join("\n") : "") + (probleme.length ? "\n\nNicht dabei:\n" + probleme.join("\n") : "");
-    if (!(await bestaetige("Rechnung ausstellen?", text, "Ja, ausstellen", "Nein", warnungen.length > 0))) return;
+    if (!(await (warnungen.length ? reTrotzdem(text) : bestaetige("Rechnung ausstellen?", text, "Ja, ausstellen", "Nein")))) return;
     let n = 0; const fehler = [];
     for (const r of bereit) {
-      const res = await supa.rpc("rechnung_ausstellen", { p_id: r.id });
+      const res = await supa.rpc("rechnung_ausstellen", { p_id: r.id, p_stand: r.geaendert_am });
       if (res.error || !res.data) { fehler.push(reName(r) + ": " + (res.error ? reFehlerText(res.error) : "keine Antwort")); continue; }
       const i = RE.liste.findIndex((y) => y.id === r.id); if (i >= 0) RE.liste[i] = res.data; n++; RE.wahl.delete(r.id);
     }
     if (fehler.length) await reLaden(true);
     toast(fehler.length ? `${n} ausgestellt. Nicht ausgestellt: ${fehler.join(" · ")}` : `${n} Rechnung${n === 1 ? "" : "en"} ausgestellt ✓`, fehler.length > 0);
   } finally { RE.arbeitet = false; reNeu(); }
+}
+// Mögliche Doppelabrechnung: ausstellen erst nach ausdrücklichem Haken
+function reTrotzdem(text) {
+  return new Promise((ok) => {
+    let ja = false;
+    const dlg = oeffneDialog("Rechnung ausstellen?", `<p style="white-space:pre-line">${esc(text)}</p><div data-entwurf><label class="wahl re-trotzdem"><input type="checkbox" name="trotzdem"> Ich habe das geprüft: trotzdem ausstellen</label></div>`, (form) => {
+      if (!form.trotzdem.checked) { toast("Erst den Haken setzen, oder abbrechen und die alte Rechnung stornieren.", true); return false; }
+      ja = true; return true;
+    }, "Ja, ausstellen", { abbrechenText: "Nein" });
+    dlg.addEventListener("close", () => ok(ja));
+  });
 }
 function reStornoDialog(id) {
   const r = reFinde(id);
@@ -271,7 +300,7 @@ function reZahl(s) {
   return /^-?\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
 }
 function rePostenZeile(p) {
-  return `<li class="re-pos" data-re-pos data-quelle="${esc(p.quelle || "")}" data-datum="${esc(p.datum || "")}" data-art="${esc(p.art || "sonstiges")}">
+  return `<li class="re-pos" data-re-pos data-quelle="${esc(p.quelle || "")}" data-datum="${esc(p.datum || "")}" data-art="${esc(p.art || "sonstiges")}" data-angenommen="${esc(p.angenommen || "")}">
     <label class="re-pos-text">Leistung<input type="text" data-f="text" maxlength="200" value="${esc(p.text || "")}">${p.datum ? `<small class="leise">${esc(datumDE(p.datum))}${p.angenommen ? ", Preis vom " + esc(datumDE(p.angenommen)) + " angenommen" : ""}</small>` : ""}</label>
     <label>Menge<input type="text" data-f="menge" inputmode="decimal" value="${esc(String(p.menge).replace(".", ","))}"></label>
     <label>Einzelpreis €<input type="text" data-f="einzel" inputmode="decimal" value="${p.einzel_cent == null ? "" : esc(reEuroFeld(p.einzel_cent))}"></label>
@@ -285,7 +314,7 @@ function rePostenLesen(form) {
     if (!text && !String(f("einzel")).trim()) continue;
     if (!text || !(menge > 0) || menge > 10000 || !Number.isFinite(einzel) || Math.abs(einzel) > 100000) return null;
     const c = Math.round(einzel * 100);
-    aus.push({ quelle: li.dataset.quelle || null, datum: li.dataset.datum || "", art: li.dataset.art, text, menge, einzel_cent: c, cent: RK.cent(menge, c) });
+    aus.push({ quelle: li.dataset.quelle || null, datum: li.dataset.datum || "", art: li.dataset.art, text, menge, einzel_cent: c, cent: RK.cent(menge, c), angenommen: li.dataset.angenommen || null });
   }
   return aus;
 }
@@ -293,7 +322,8 @@ function reBearbeiten(id) {
   const r = reFinde(id);
   if (!r || r.status !== "entwurf" || r.geloescht_am) return;
   const e = r.empfaenger || {};
-  const body = `<div class="formular">
+  const hinweise = RE.hinweise.filter((h) => h.sid === r.schueler_id).map((h) => `<p class="fl-warnung">${esc(h.text)}</p>`).join("");
+  const body = `${hinweise}<div class="formular">
       <label class="voll">Empfänger (Name)<input type="text" name="ename" maxlength="120" value="${esc(e.name || "")}" autocomplete="off"></label>
       <label class="voll">Anschrift des Empfängers<textarea name="eanschrift" rows="3" maxlength="300">${esc(e.anschrift || "")}</textarea></label>
       <label>Leistung von<input type="date" name="von" value="${esc(r.leistung_von || "")}"></label>
@@ -349,7 +379,7 @@ function reHTML(r) {
   const zahl = (c) => esc(reEuro(c));
   const body = `<table class="re-meta"><tbody>${meta.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</tbody></table>
     <table><thead><tr><th>Datum</th><th>Leistung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Betrag</th></tr></thead>
-    <tbody>${(r.posten || []).map((p) => `<tr><td>${esc(p.datum ? datumDE(p.datum) : "")}</td><td>${esc(p.text)}</td><td class="r">${esc(String(p.menge).replace(".", ","))}</td><td class="r">${zahl(p.einzel_cent)}</td><td class="r">${zahl(RK.cent(p.menge, p.einzel_cent))}</td></tr>`).join("")}</tbody></table>
+    <tbody>${(r.posten || []).map((p) => `<tr><td>${esc(p.datum ? datumDE(p.datum) : "")}</td><td>${esc(p.text)}</td><td class="r">${esc(String(p.menge).replace(".", ","))}</td><td class="r">${zahl(p.einzel_cent)}</td><td class="r">${zahl(entwurf ? RK.cent(p.menge, p.einzel_cent) : p.cent)}</td></tr>`).join("")}</tbody></table>
     <table class="re-summen"><tbody>${s.satz ? `<tr><td>Entgelt (netto)</td><td class="r">${zahl(s.netto_cent)}</td></tr><tr><td>Umsatzsteuer ${esc(String(s.satz).replace(".", ","))} %</td><td class="r">${zahl(s.steuer_cent)}</td></tr>` : ""}
     <tr class="re-gesamt"><td>${storno ? "Storno-Betrag" : "Rechnungsbetrag"}</td><td class="r">${zahl(s.brutto_cent)}</td></tr></tbody></table>
     ${st.hinweis ? `<p>${esc(st.hinweis)}</p>` : ""}
@@ -375,12 +405,17 @@ function reExportHTML() {
   const n = RE.liste.filter((r) => r.status === "ausgestellt" && r.datum >= z.von && r.datum <= z.bis).length;
   return `<div class="filterzeile"><label>Rechnungsdatum von <input type="date" id="reEVon" value="${esc(z.von)}"></label><label>bis <input type="date" id="reEBis" value="${esc(z.bis)}"></label>
     <button type="button" class="knopf haupt" data-re="datev"${n ? "" : " disabled"}>DATEV-Datei herunterladen (${n})</button></div>
-    <p class="leise klein">Buchungsstapel im DATEV-Format: je Rechnung eine Zeile (Forderungskonto an Erlöskonto, Bruttobetrag, Storno als Haben). Konten und Nummern stellst du unter Einstellungen › Rechnungen ein. Bitte die erste Datei mit dem Steuerberater prüfen.</p>`;
+    <p class="leise klein">Datei für den Steuerberater. Bitte die erste gemeinsam prüfen.</p>`;
 }
-function reDatev() {
+async function reDatev() {
   const z = reExportZeitraum();
   if (!z.von || !z.bis || z.von > z.bis) { toast("Bitte einen gültigen Zeitraum wählen.", true); return; }
   if (z.von.slice(0, 4) !== z.bis.slice(0, 4)) { toast("Ein DATEV-Stapel darf nur ein Kalenderjahr enthalten. Bitte jedes Jahr einzeln laden.", true); return; }
+  const k = Object.assign({}, RK.DATEV_STD, RE.einst.datev || {}), warn = [];
+  if (!String(k.berater || "").trim() || !String(k.mandant || "").trim()) warn.push("Beraternummer oder Mandantennummer fehlt (Einstellungen › Rechnungen). Der Steuerberater braucht beide.");
+  const andere = [...new Set(RE.liste.filter((r) => r.status === "ausgestellt" && r.datum >= z.von && r.datum <= z.bis && (r.steuer || {}).modus === "regel" && Number(r.steuer.satz) !== 19).map((r) => String(r.steuer.satz).replace(".", ",") + " %"))];
+  if (andere.length && String(k.konto_regel) === "8400") warn.push("Rechnungen mit " + andere.join(", ") + " Umsatzsteuer würden auf Konto 8400 gebucht. Das ist sonst das Konto für 19 %. Bitte das Erlöskonto mit dem Steuerberater klären.");
+  if (warn.length && !(await bestaetige("Vor dem Export prüfen", warn.join("\n\n"), "Trotzdem herunterladen", "Abbrechen", true))) return;
   const d = RK.datevCsv(RE.liste, { von: z.von, bis: z.bis, datev: RE.einst.datev });
   const url = URL.createObjectURL(new Blob([RK.cp1252(d.text)], { type: "text/csv;charset=windows-1252" }));
   const a = document.createElement("a"); a.href = url; a.download = `EXTF_Buchungsstapel_${z.von}_${z.bis}.csv`; document.body.appendChild(a); a.click(); a.remove();
@@ -403,6 +438,7 @@ function reKlick(ev) {
   else if (w === "weg") reEndgueltig(id);
   else if (w === "erzeugen") reEntwuerfeErzeugen([...RE.lauf], reZeitraum()).then((n) => { if (n.length && document.body.dataset.bereich === "rechnungen") location.hash = "#rechnungen?ansicht=entwuerfe"; });
   else if (w === "datev") reDatev();
+  else if (w === "hinweise-weg") { RE.hinweise = []; const h = b.closest("[data-re-hinweise]"); if (h) h.remove(); }
   else if (w === "nochmal") { RE.am = 0; RE.fehler = ""; zeichne(); }
   else if (w === "neu-entwurf") reAkteEntwurf(b.dataset.sid);
 }
@@ -432,7 +468,8 @@ function reAkteKarte(x) {
   const bereit = reBereit();
   const l = bereit ? RE.liste.filter((r) => r.schueler_id === x.id && !r.geloescht_am) : [];
   return `<section class="karte akte-karte re-akte"><div class="karte-kopf"><h3>Rechnungen</h3>${bereit ? `<button type="button" class="knopf" data-re="neu-entwurf" data-sid="${esc(x.id)}">Rechnungsentwurf erstellen</button>` : ""}</div>
-    ${!bereit ? `<p class="leise">${RE.fehler ? "Rechnungen gerade nicht abrufbar." : "Wird geladen …"}</p>` : l.length ? `<ul class="re-liste">${l.map((r) => reZeile(r)).join("")}</ul>` : `<p class="leise">Noch keine Rechnung.</p>`}</section>`;
+    ${reHinweiseHTML(x.id)}
+    ${!bereit ? `<p class="leise">${RE.fehler ? "Rechnungen gerade nicht abrufbar." : "Wird geladen …"}</p>` : l.length ? `<ul class="re-liste">${l.map((r) => reZeile(r, { akte: true })).join("")}</ul>` : `<p class="leise">Noch keine Rechnung.</p>`}</section>`;
 }
 function reAkteBinde(ziel) { const b = ziel.querySelector(".re-akte"); if (b) b.addEventListener("click", reKlick); }
 async function reAkteEntwurf(sid) {
@@ -441,7 +478,7 @@ async function reAkteEntwurf(sid) {
   const da = RE.liste.find((r) => r.schueler_id === sid && r.status === "entwurf" && !r.geloescht_am);
   if (da) { reBearbeiten(da.id); return; }
   const neu = await reEntwuerfeErzeugen([sid], { von: RE.einst.ab_datum || "", bis: KR.todayISO() });
-  if (neu.length) reBearbeiten(neu[0].id);
+  if (neu.length) { reNeu(); reBearbeiten(neu[0].id); }
 }
 
 /* ---------- Einstellungen › Rechnungen ---------- */
@@ -452,7 +489,7 @@ function reEinstHTML() {
     <h3 class="es-abschnitt voll">Kopf der Rechnung</h3>
     <p class="leise klein voll">Name, Anschrift und Steuernummer kommen aus <a href="#einstellungen?thema=belege">Belege &amp; Quittungen</a>: ${esc([k.name, String(k.anschrift || "").replace(/\n/g, ", "), k.steuernummer || k.ustid].filter(Boolean).join(" · ") || "noch leer")}.</p>
     <h3 class="es-abschnitt voll">Nummern</h3>
-    ${feld("praefix", "Präfix der Rechnungsnummer", e.praefix || "RE", { max: 10 })}
+    ${feld("praefix", "Anfang der Rechnungsnummer", e.praefix || "RE", { max: 10 })}
     <p class="leise klein">Beispiel: ${esc((e.praefix || "RE") + "-" + KR.todayISO().slice(0, 4) + "-0001")}. Die Nummer zählt je Jahr ohne Lücke weiter.</p>
     <h3 class="es-abschnitt voll">Umsatzsteuer</h3>
     <label class="voll">Wie wird abgerechnet?<select name="ust_modus">${RE_UST.map(([v, t]) => `<option value="${v}"${(e.ust_modus || "") === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
@@ -474,7 +511,7 @@ function reEinstHTML() {
 function reEinstLesen(f) {
   const w = (n) => String(f[n].value || "").trim();
   const praefix = w("praefix").toUpperCase() || "RE", satz = w("ust_satz").replace(",", "."), modus = w("ust_modus");
-  if (!/^[A-Z0-9-]{1,10}$/.test(praefix)) return { fehler: "Das Präfix darf nur Buchstaben, Zahlen und Bindestrich haben (höchstens 10)." };
+  if (!/^[A-Z0-9-]{1,10}$/.test(praefix)) return { fehler: "Der Anfang der Rechnungsnummer darf nur Buchstaben, Zahlen und Bindestrich haben (höchstens 10)." };
   if (modus === "regel" && !(/^\d{1,2}(\.\d{1,2})?$/.test(satz) && Number(satz) > 0)) return { fehler: "Bitte einen Steuersatz eintragen (z. B. 19)." };
   if (modus === "frei" && !w("hinweis_frei")) return { fehler: "Bitte den Hinweistext zur Steuerbefreiung eintragen." };
   const datev = {};

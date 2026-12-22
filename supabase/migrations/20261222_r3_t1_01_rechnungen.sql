@@ -61,6 +61,7 @@ create table if not exists public.rechnungen (
   ausgestellt_von uuid,
   bearbeiter text,
   geloescht_am timestamptz,
+  geaendert_am timestamptz not null default now(), -- Stand des Entwurfs; nur der Server setzt ihn (Ausstellen prüft ihn)
   constraint rechnungen_stand check (
     (status = 'entwurf' and nummer is null and lfd is null and art = 'rechnung' and storno_von is null)
     or (status = 'ausgestellt' and nummer is not null and lfd is not null and jahr is not null and datum is not null
@@ -112,6 +113,7 @@ begin
       raise exception 'Schüler und Fahrschule eines Entwurfs bleiben fest.' using errcode = '42501';
     end if;
   end if;
+  if tg_op = 'UPDATE' then new.geaendert_am := clock_timestamp(); end if;
   if current_user in ('authenticated', 'anon') then
     if new.status <> 'entwurf' or new.nummer is not null or new.lfd is not null or new.storno_von is not null then
       raise exception 'Ausstellen geht nur über „Ausstellen“.' using errcode = '42501';
@@ -146,7 +148,9 @@ as $function$
          || '-' || p_jahr::text || '-' || case when p_lfd < 10000 then lpad(p_lfd::text, 4, '0') else p_lfd::text end;
 $function$;
 
-create or replace function public.rechnung_ausstellen(p_id uuid)
+-- p_stand = geaendert_am des Entwurfs, den der Mensch bestätigt hat; ohne ihn oder bei anderem Stand wird nicht ausgestellt
+drop function if exists public.rechnung_ausstellen(uuid);
+create or replace function public.rechnung_ausstellen(p_id uuid, p_stand timestamptz default null)
  returns public.rechnungen language plpgsql security definer set search_path to 'public'
 as $function$
 declare
@@ -172,6 +176,8 @@ begin
   if not found or not public.zm_darf(r.fahrschule_id) then raise exception 'Rechnung nicht gefunden oder keine Berechtigung' using errcode = '42501'; end if;
   if r.status <> 'entwurf' then raise exception 'Diese Rechnung ist schon ausgestellt' using errcode = '22023'; end if;
   if r.geloescht_am is not null then raise exception 'Der Entwurf liegt im Papierkorb' using errcode = '22023'; end if;
+  if p_stand is null then raise exception 'Bitte die Seite neu laden und noch einmal ausstellen' using errcode = '22023'; end if;
+  if r.geaendert_am is distinct from p_stand then raise exception 'Der Entwurf wurde inzwischen geändert. Bitte neu ansehen und noch einmal ausstellen.' using errcode = '22023'; end if;
 
   select daten into e from public.rechnung_einstellungen where fahrschule_id = r.fahrschule_id;
   e := coalesce(e, '{}'::jsonb);
@@ -232,8 +238,8 @@ begin
   where id = r.id returning * into r;
   return r;
 end $function$;
-revoke all on function public.rechnung_ausstellen(uuid) from public, anon;
-grant execute on function public.rechnung_ausstellen(uuid) to authenticated;
+revoke all on function public.rechnung_ausstellen(uuid, timestamptz) from public, anon;
+grant execute on function public.rechnung_ausstellen(uuid, timestamptz) to authenticated;
 
 create or replace function public.rechnung_stornieren(p_id uuid, p_grund text)
  returns public.rechnungen language plpgsql security definer set search_path to 'public'
@@ -292,4 +298,4 @@ select
   (select count(*) from pg_tables where schemaname = 'public' and tablename in ('rechnungen','rechnung_zaehler','rechnung_einstellungen')) as tabellen,
   (select bool_and(relrowsecurity) from pg_class where oid in ('public.rechnungen'::regclass, 'public.rechnung_zaehler'::regclass, 'public.rechnung_einstellungen'::regclass)) as rls,
   has_column_privilege('authenticated', 'public.rechnungen', 'nummer', 'update') as client_nummer,
-  has_function_privilege('anon', 'public.rechnung_ausstellen(uuid)', 'execute') as anon_stellt_aus;
+  has_function_privilege('anon', 'public.rechnung_ausstellen(uuid, timestamptz)', 'execute') as anon_stellt_aus;

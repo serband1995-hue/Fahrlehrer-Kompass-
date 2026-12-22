@@ -12,6 +12,7 @@ begin
 end $r$;
 drop function if exists public.rechnung_papierkorb_leeren();
 drop function if exists public.rechnung_stornieren(uuid, text);
+drop function if exists public.rechnung_ausstellen(uuid, timestamptz);
 drop function if exists public.rechnung_ausstellen(uuid);
 drop table if exists public.rechnungen;
 drop function if exists public.rechnung_nummer_text(text, integer, integer);

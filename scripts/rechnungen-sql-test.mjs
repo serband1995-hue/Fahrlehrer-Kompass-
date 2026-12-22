@@ -63,7 +63,8 @@ const entwurf = (uid = BU, fs = A, o = {}) => als(uid, async () => (await q(
   `insert into public.rechnungen (fahrschule_id, schueler_id, leistung_von, leistung_bis, empfaenger, posten, zahlungstext)
    values ($1, $2, '2026-01-01', '2026-01-31', $3, $4, 'Bitte zahlen') returning *`,
   [fs, o.sid || (fs === A ? "s1" : "s2"), o.empf || JSON.stringify({ name: "Mia Muster", anschrift: "Musterweg 1\n12345 Musterstadt" }), o.posten || POSTEN()]))[0]);
-const stellAus = (id, uid = BU) => als(uid, async () => (await q("select * from public.rechnung_ausstellen($1)", [id]))[0]);
+const stand = async (id) => ((await q("select geaendert_am::text as s from public.rechnungen where id = $1", [id]))[0] || {}).s || null;
+const stellAus = async (id, uid = BU, s) => { const st = s === undefined ? await stand(id) : s; return als(uid, async () => (await q("select * from public.rechnung_ausstellen($1,$2)", [id, st]))[0]); };
 const storniere = (id, grund = "falscher Betrag", uid = BU) => als(uid, async () => (await q("select * from public.rechnung_stornieren($1,$2)", [id, grund]))[0]);
 const einst = (daten, fs = A, uid = BU) => als(uid, () => q(`insert into public.rechnung_einstellungen (fahrschule_id, daten) values ($1,$2) on conflict (fahrschule_id) do update set daten = excluded.daten`, [fs, JSON.stringify(daten)]));
 const zaehler = async (fs = A) => ((await q("select letzte from public.rechnung_zaehler where fahrschule_id = $1", [fs]))[0] || { letzte: 0 }).letzte;
@@ -92,9 +93,18 @@ ok("Server rechnet: Brutto, Netto, Steuer", [11900, 10000, 1900, 11900], [Number
 ok("Aussteller und Steuer als feste Kopie", ["Fahrschule Muster", "12/345/6789", "DE00", "regel", 19], [a1.aussteller.name, a1.aussteller.steuernummer, a1.aussteller.iban, a1.steuer.modus, a1.steuer.satz]);
 await scheitert("zweimal ausstellen geht nicht", /schon ausgestellt/, () => stellAus(a1.id));
 
+// Wettlauf: bestätigt wurde ein anderer Stand als jetzt gespeichert ist
+const e0 = await entwurf();
+const s0 = await stand(e0.id);
+await als(BU, () => q("update public.rechnungen set posten = $2 where id = $1", [e0.id, POSTEN(99900)]));
+await scheitert("Entwurf inzwischen geändert: nicht ausstellbar", /inzwischen geändert/, () => stellAus(e0.id, BU, s0));
+await scheitert("alter Aufruf ohne Stand wird abgelehnt", /neu laden/, () => als(BU, () => q("select public.rechnung_ausstellen($1)", [e0.id])));
+await scheitert("Stand kann der Client nicht setzen", /permission denied/, () => als(BU, () => q("update public.rechnungen set geaendert_am = now() where id = $1", [e0.id])));
+ok("abgelehnt: keine Nummer verbraucht, bleibt Entwurf", [1, "entwurf"], [await zaehler(), (await q("select status from public.rechnungen where id = $1", [e0.id]))[0].status]);
+
 // Abgebrochene Transaktion nach dem Ausstellen: Zähler rollt mit zurück
 const e2 = await entwurf();
-await db.exec(`begin; set test.uid = '${BU}'; set local role authenticated; select public.rechnung_ausstellen('${e2.id}'); rollback; reset role;`);
+await db.exec(`begin; set test.uid = '${BU}'; set local role authenticated; select public.rechnung_ausstellen('${e2.id}', '${await stand(e2.id)}'); rollback; reset role;`);
 ok("Rollback: keine Nummer verbraucht", [1, "entwurf"], [await zaehler(), (await q("select status from public.rechnungen where id = $1", [e2.id]))[0].status]);
 const a2 = await stellAus(e2.id, LA);
 ok("Leitung stellt aus: Nr. 2 ohne Lücke", nr(2), a2.nummer);
@@ -131,7 +141,7 @@ const e3 = await entwurf();
 await scheitert("Fahrlehrer kann nicht ausstellen", /keine Berechtigung/, () => stellAus(e3.id, FL));
 await scheitert("fremdes Büro kann nicht ausstellen", /keine Berechtigung/, () => stellAus(e3.id, BUB));
 await scheitert("fremdes Büro kann nicht stornieren", /keine Berechtigung/, () => storniere(a2.id, "x", BUB));
-await scheitert("anon darf die Funktion nicht", /permission denied/, () => als("", () => q("select public.rechnung_ausstellen($1)", [e3.id]), "anon"));
+await scheitert("anon darf die Funktion nicht", /permission denied/, () => als("", () => q("select public.rechnung_ausstellen($1, now())", [e3.id]), "anon"));
 await scheitert("anon liest nichts", /permission denied/, () => als("", () => q("select * from public.rechnungen"), "anon"));
 ok("Fahrlehrer sieht nichts", 0, (await als(FL, () => q("select id from public.rechnungen"))).length);
 ok("fremdes Büro sieht nichts", 0, (await als(BUB, () => q("select id from public.rechnungen"))).length);
@@ -156,7 +166,9 @@ ok("alte Rechnung behält ihre Steuer", "regel", (await q("select steuer from pu
 await einst({ ust_modus: "regel", ust_satz: "7,0" });
 const rund = await stellAus((await entwurf(BU, A, { posten: JSON.stringify([{ text: "a", menge: 0.5, einzel_cent: 333 }, { text: "b", menge: 3, einzel_cent: 1001 }]) })).id);
 ok("Rundung je Position, Netto/Steuer gehen auf", [167 + 3003, true], [Number(rund.brutto_cent), Number(rund.netto_cent) + Number(rund.steuer_cent) === Number(rund.brutto_cent)]);
-ok("alle Nummern von Schule A lückenlos", [1, 2, 3, 4, 5, 6], (await q("select lfd from public.rechnungen where fahrschule_id = $1 and lfd is not null order by lfd", [A])).map((r) => r.lfd));
+const half = await stellAus((await entwurf(BU, A, { posten: JSON.stringify([{ text: "a", menge: 1.5, einzel_cent: 4501 }, { text: "b", menge: 0.29, einzel_cent: 50 }]) })).id);
+ok("halbe Cent: weg von null (wie der Kompass)", [6752, 15], half.posten.map((p) => p.cent));
+ok("alle Nummern von Schule A lückenlos", [1, 2, 3, 4, 5, 6, 7], (await q("select lfd from public.rechnungen where fahrschule_id = $1 and lfd is not null order by lfd", [A])).map((r) => r.lfd));
 await q("update public.rechnung_zaehler set letzte = 9999 where fahrschule_id = $1", [A]);
 ok("über 9999 wird nicht abgeschnitten", `RE-${jahr}-10000`, (await stellAus((await entwurf()).id)).nummer);
 

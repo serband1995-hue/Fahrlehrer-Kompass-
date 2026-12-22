@@ -39,13 +39,13 @@ pc() { # $1 = PC, $2 = Rechnungen aus Block
   for i in $(seq 1 60); do
     id=$(printf '00000000-0000-4000-8000-%012d' $(($2 * 1000 + i)))
     ende=commit; if [ $((i % 5)) = 0 ]; then ende=rollback; fi
-    echo "begin; set local test.uid = '$BU'; set local role authenticated; select nummer from public.rechnung_ausstellen('$id'); $ende;"
+    echo "begin; set local test.uid = '$BU'; set local role authenticated; select nummer from public.rechnung_ausstellen('$id', (select geaendert_am from public.rechnungen where id = '$id')); $ende;"
   done | $PSQL >/dev/null
 }
 for n in 1 2 3 4; do pc "$n" "$n" & done
 wait
 # zwei PCs stellen dieselben 60 Entwürfe aus: jede genau einmal
-doppelt() { for i in $(seq 1 60); do id=$(printf '00000000-0000-4000-8000-%012d' $((5000 + i))); echo "select public.rechnung_ausstellen('$id');"; done | env PGOPTIONS=-cclient_min_messages=warning psql -h $DIR -p $PORT -U postgres -d postgres -qAt >/dev/null 2>&1 || true; }
+doppelt() { for i in $(seq 1 60); do id=$(printf '00000000-0000-4000-8000-%012d' $((5000 + i))); echo "select public.rechnung_ausstellen('$id', (select geaendert_am from public.rechnungen where id = '$id'));"; done | env PGOPTIONS=-cclient_min_messages=warning psql -h $DIR -p $PORT -U postgres -d postgres -qAt >/dev/null 2>&1 || true; }
 doppelt & doppelt & wait
 # zwei PCs stornieren dieselben 20 Rechnungen: jede genau einmal
 storno() { $PSQL -c "select id from public.rechnungen where status = 'ausgestellt' and art = 'rechnung' order by lfd limit 20" | while read -r id; do echo "select public.rechnung_stornieren('$id', 'Test');"; done | env PGOPTIONS=-cclient_min_messages=warning psql -h $DIR -p $PORT -U postgres -d postgres -qAt >/dev/null 2>&1 || true; }

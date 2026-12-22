@@ -64,6 +64,19 @@ const gleich = (name, ist, soll) => pruefe(name, JSON.stringify(ist) === JSON.st
   gleich("DATEV: Rechnung (Soll, Debitor an Erlös 8400, TTMM)", zl[2], '119,00;"S";"EUR";;;"";10000;8400;"";0503;"RE-2026-0001";"";;"Müller Ä"');
   gleich("DATEV: Storno als Haben mit Bezug", zl[3], '119,00;"H";"EUR";;;"";10000;8400;"";0603;"RE-2026-0002";"RE-2026-0001";;"Storno Müller"');
   pruefe("DATEV: steuerfrei auf 8100", zl[4].includes(";10000;8100;"), zl[4]);
+  gleich("Kern: halbe Cent weg von null, ohne Gleitkomma-Fehler", [RK.cent(1.5, 4501), RK.cent(0.29, 50), RK.cent(0.29, -50), RK.summen([{ menge: 0.29, einzel_cent: 50 }], {}).brutto_cent], [6752, 15, -15, 15]);
+  {
+    const paket = { art: "paket", datum: "2026-04-01", menge: 1, einzelCent: 100000, text: "Paket „X“" };
+    const kp = { leistungen: [paket] }, qp = RK.quelle(paket);
+    const neu = (posten) => ({ id: "n", schueler_id: "s", status: "entwurf", posten });
+    const einzelAlt = r("R9", { posten: [{ quelle: "grundbetrag", menge: 1 }, { quelle: "fahrstunde|2026-02-01", menge: 2 }] });
+    const paketAlt = r("R8", { posten: [{ quelle: qp, menge: 1 }] });
+    gleich("Kern: Grundbetrag/Stunden berechnet, dann Paket → Warnung", RK.ueberschneidung(neu([{ quelle: qp, menge: 1, text: "Paket" }]), kp, [einzelAlt]).map((d) => d.nummern), [["R9"]]);
+    gleich("Kern: Paket berechnet, dann storniert → Einzelleistungen warnen", RK.ueberschneidung(neu([{ quelle: "grundbetrag", menge: 1 }, { quelle: "fahrstunde|2026-02-01", menge: 1, text: "Fahrstunde" }]), konto, [paketAlt]).length, 2);
+    gleich("Kern: Paket neu verkauft → Warnung", RK.ueberschneidung(neu([{ quelle: "paket|2026-05-01|Paket „Y“", menge: 1, text: "Y" }]), { leistungen: [] }, [paketAlt]).length, 1);
+    gleich("Kern: über das Paket hinaus ist erlaubt", RK.ueberschneidung(neu([{ quelle: "fahrstunde|2026-05-01", menge: 1, text: "Fahrstunde, über das Paket hinaus" }]), kp, [paketAlt]).length, 0);
+    gleich("Kern: stornierte Rechnung warnt nicht", RK.ueberschneidung(neu([{ quelle: qp, menge: 1 }]), kp, [einzelAlt, r("S9", { art: "storno", storno_von: "R9" })]).length, 0);
+  }
   gleich("DATEV: ANSI-Zeichen", [...RK.cp1252("Ä€–Ł☺")], [0xc4, 0x80, 0x96, 0x4c, 0x3f]);
 }
 
@@ -88,9 +101,11 @@ function rpcAttrappe(F) {
   const kopf = () => ((F.tabellen.fahrschule_einstellungen || []).find((x) => x.schluessel === "beleg.fahrschule") || {}).wert || {};
   const naechste = () => { F.zaehler = (F.zaehler || 0) + 1; return "RE-" + new Date().getFullYear() + "-" + String(F.zaehler).padStart(4, "0"); };
   F.rpcs = F.rpcs || {};
-  F.rpcs.rechnung_ausstellen = ({ p_id }) => {
+  F.rpcs.rechnung_ausstellen = ({ p_id, p_stand }) => {
     const r = T().find((x) => x.id === p_id);
     if (!r || r.status !== "entwurf") throw new Error("Diese Rechnung ist schon ausgestellt");
+    if ((r.geaendert_am || null) !== (p_stand || null)) throw new Error("Der Entwurf wurde inzwischen geändert");
+    r.posten.forEach((p) => { p.cent = Math.round(p.menge * p.einzel_cent); });
     const e = einst(), satz = e.ust_modus === "regel" ? Number(e.ust_satz) : 0;
     const brutto = r.posten.reduce((a, p) => a + Math.round(p.menge * p.einzel_cent), 0), netto = satz ? Math.round(brutto * 100 / (100 + satz)) : brutto;
     Object.assign(r, { status: "ausgestellt", nummer: naechste(), lfd: F.zaehler, jahr: new Date().getFullYear(), datum: new Date().toLocaleDateString("sv-SE"), aussteller: Object.assign({}, kopf(), { name: kopf().name || "Fahrschule Muster" }), steuer: { modus: e.ust_modus, satz, hinweis: e.ust_modus === "klein" ? "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmer)." : "" }, brutto_cent: brutto, netto_cent: netto, steuer_cent: brutto - netto });
@@ -281,7 +296,9 @@ pruefe("Auslieferung: RECHNUNGEN_LIVE = false", /const RECHNUNGEN_LIVE = false;/
 
   // DATEV
   await gehe(page, "#rechnungen?ansicht=export");
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-re="datev"]')]);
+  await page.click('[data-re="datev"]'); await warte(page, 400);
+  pruefe("DATEV: Hinweis bei fehlender Berater-/Mandantennummer", /Beraternummer oder Mandantennummer fehlt/.test(await text(page, "dialog[open]")), await text(page, "dialog[open]"));
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click('dialog[open] footer button:has-text("Trotzdem herunterladen")')]);
   const inhalt = (await readFile(await dl.path())).toString("latin1").trim().split("\r\n");
   pruefe("DATEV-Datei: Name und 3 Buchungen", /^EXTF_Buchungsstapel_.*\.csv$/.test(dl.suggestedFilename()) && inhalt.length === 5 && inhalt[0].startsWith('"EXTF"'), dl.suggestedFilename() + " / " + inhalt.length);
 
@@ -308,6 +325,63 @@ pruefe("Auslieferung: RECHNUNGEN_LIVE = false", /const RECHNUNGEN_LIVE = false;/
   await bestaetige(page, "Ja, endgültig löschen");
   gleich("endgültig weg, ausgestellte bleiben", [(await daten(page)).some((r) => r.id === eid), (await daten(page)).length], [false, 3]);
   gleich("Ablauf: keine Konsolenfehler", konsole, []);
+  await ctx.close();
+}
+
+// Doppelt im Stapel, Wettlauf, Lauf-Meldung, fehlende Pakete, Suchfeld, 7 %
+{
+  const { page, ctx, konsole } = await oeffne({ hash: "#rechnungen?ansicht=lauf" });
+  await warte(page, 1200);
+  pruefe("Lauf: Betrag ist beschriftet", /noch nicht berechnet/.test(await text(page, '[data-re-kandidat="s1"]')));
+  await page.check('[data-re-lauf="s1"]'); await warte(page, 300);
+  await page.click('[data-re="erzeugen"]'); await warte(page, 1500);
+  pruefe("Meldung: 1 Entwurf erstellt", /^1 Entwurf erstellt/.test(await text(page, "#toast")), await text(page, "#toast"));
+  const e1 = (await daten(page))[0];
+  await page.click(`[data-re-zeile="${e1.id}"] [data-re="korb"]`); await warte(page, 600);
+  await gehe(page, "#rechnungen?ansicht=lauf");
+  await page.check('[data-re-lauf="s1"]'); await warte(page, 300);
+  await page.click('[data-re="erzeugen"]'); await warte(page, 1500);
+  await page.click(".re-korb summary"); await warte(page, 200);
+  await page.click('[data-re="zurueck"]'); await warte(page, 600);
+  await page.check('[data-re="alle"]'); await warte(page, 400);
+  await page.click('[data-re="sammel"]'); await warte(page, 1200);
+  pruefe("Stapel: doppelte Entwürfe werden gewarnt", /Bereits mit diesem Stapel berechnet/.test(await text(page, "dialog[open]")), await text(page, "dialog[open]"));
+  await bestaetige(page, "Ja, ausstellen");
+  pruefe("ohne Haken wird nicht ausgestellt", (await daten(page)).every((r) => r.status === "entwurf") && !!(await page.$("dialog[open] .re-trotzdem")));
+  await bestaetige(page, "Nein");
+  pruefe("Nein schließt ohne Rückfrage", !(await page.$("dialog[open]")));
+  // Wettlauf: nach der Frage ändert jemand den Entwurf
+  await page.click(`[data-re-zeile="${e1.id}"] [data-re="ausstellen"]`); await warte(page, 1200);
+  await page.evaluate((id) => { window.__FAKE.tabellen.rechnungen.find((r) => r.id === id).geaendert_am = "2099-01-01T00:00:00Z"; }, e1.id);
+  await bestaetige(page, "Ja, ausstellen");
+  gleich("inzwischen geändert: bleibt Entwurf", (await daten(page)).find((r) => r.id === e1.id).status, "entwurf");
+
+  // Suchfeld behält den Fokus beim Nachladen
+  await gehe(page, "#rechnungen?ansicht=liste");
+  await page.focus("#reSuche");
+  await page.evaluate(() => { RE.am = 0; reHolen("rechnungen"); }); await warte(page, 800);
+  gleich("Suchfeld behält den Fokus", await page.evaluate(() => document.activeElement && document.activeElement.id), "reSuche");
+
+  // Ausgestellt mit 7 %: PDF druckt den gespeicherten Betrag, DATEV warnt vor 8400
+  await page.evaluate(([h]) => {
+    window.__FAKE.tabellen.rechnungen.push({ id: "r7", fahrschule_id: "fs-test-1", schueler_id: "s2", art: "rechnung", status: "ausgestellt", nummer: "RE-7", jahr: +h.slice(0, 4), lfd: 1, datum: h, steuer: { modus: "regel", satz: 7 }, brutto_cent: 4321, netto_cent: 4038, steuer_cent: 283, empfaenger: { name: "Test" }, aussteller: {}, posten: [{ text: "a", menge: 1, einzel_cent: 100, cent: 4321 }] });
+    RE.am = 0;
+  }, [HEUTE]);
+  await gehe(page, "#rechnungen?ansicht=export");
+  await page.evaluate(() => reLaden(true).then(zeichne)); await warte(page, 600);
+  gleich("PDF: gespeicherter Betrag je Position", await page.evaluate(() => (reHTML(reFinde("r7")).match(/43,21/g) || []).length >= 2), true);
+  await page.click('[data-re="datev"]'); await warte(page, 400);
+  pruefe("DATEV: 7 % nicht still auf 8400", /7 % Umsatzsteuer würden auf Konto 8400/.test(await text(page, "dialog[open]")), await text(page, "dialog[open]"));
+  await bestaetige(page, "Abbrechen");
+
+  // Verkaufte Pakete nicht geladen: kein Entwurf
+  const vorher = (await daten(page)).length;
+  await page.evaluate(async () => { S.verkauft = null; await reEntwuerfeErzeugen(["s3"], { von: "", bis: KR.todayISO() }); }); await warte(page, 600);
+  gleich("ohne verkaufte Pakete kein Entwurf", (await daten(page)).length, vorher);
+  pruefe("Meldung bleibt stehen", /nicht geladen/.test(await text(page, "[data-re-hinweise]")));
+  await warte(page, 6500);
+  pruefe("Meldung auch nach 6 s noch da", !!(await page.$("[data-re-hinweise]")));
+  gleich("Zusätze: keine Konsolenfehler", konsole, []);
   await ctx.close();
 }
 

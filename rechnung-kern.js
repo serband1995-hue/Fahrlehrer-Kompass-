@@ -5,7 +5,23 @@
 (function (root) {
   "use strict";
 
-  const cent = (menge, einzel) => Math.round((Number(menge) || 0) * (Number(einzel) || 0));
+  /* Geld in ganzen Cent, gerundet wie Postgres round(numeric): halb weg von null, ohne Gleitkomma-Fehler (0,29 × 50 = 14,5 → 15). */
+  function dezimal(x) {
+    const n = Number(x) || 0;
+    let t = String(n);
+    if (/e/i.test(t)) t = n.toFixed(12);
+    const neg = t[0] === "-", [ganz, nach = ""] = t.replace("-", "").split(".");
+    return { v: BigInt(ganz + nach) * (neg ? BigInt(-1) : BigInt(1)), s: nach.length };
+  }
+  const zehnHoch = (s) => BigInt("1" + "0".repeat(s));
+  function teileRunden(zaehler, nenner) { // nenner > 0
+    const zwei = BigInt(2), a = zaehler < 0 ? -zaehler : zaehler, q = (a * zwei + nenner) / (nenner * zwei);
+    return Number(zaehler < 0 ? -q : q);
+  }
+  function cent(menge, einzel) {
+    const a = dezimal(menge), b = dezimal(einzel);
+    return teileRunden(a.v * b.v, zehnHoch(a.s + b.s));
+  }
 
   /* Schlüssel einer Leistung aus dem Konto, damit sie nicht zweimal auf eine Rechnung kommt.
      Grundbetrag: einmal je Schüler (auch wenn sich das Vertragsdatum ändert). Paket: je Verkauf. Sonst: Art + Tag. */
@@ -78,10 +94,32 @@
     return aus;
   }
 
+  /* Dieselbe Leistung über eine andere Quelle schon ausgestellt (nicht storniert)? Paket ↔ Einzelleistung/Grundbetrag/anderes Paket.
+     Erlaubt ist nur „über das Paket hinaus“ zu einem berechneten Paket, das im Konto noch gilt. Hier wird nichts verrechnet, nur gemeldet.
+     → Liste { text, nummern } */
+  function ueberschneidung(entwurf, konto, rechnungen) {
+    const istPaket = (q) => q.startsWith("paket|");
+    const aktiv = new Set(((konto && konto.leistungen) || []).filter((z) => z.art === "paket").map(quelle));
+    const schon = berechnet(rechnungen, entwurf.schueler_id, { ohneId: entwurf.id });
+    const aus = [];
+    for (const p of entwurf.posten || []) {
+      if (!p || !p.quelle) continue;
+      const nummern = [];
+      for (const [k, v] of schon) {
+        if (k === p.quelle) continue; // gleiche Quelle prüft doppelt()
+        const hinaus = aktiv.has(k) && p.quelle !== "grundbetrag" && /über das Paket hinaus/.test(p.text || "");
+        if (istPaket(p.quelle) || (istPaket(k) && !hinaus)) nummern.push(...v.nummern);
+      }
+      if (nummern.length) aus.push({ text: p.text || p.quelle, nummern: [...new Set(nummern)] });
+    }
+    return aus;
+  }
+
   function summen(posten, steuer) {
     const brutto = (posten || []).reduce((a, p) => a + cent(p.menge, p.einzel_cent), 0);
     const satz = steuer && steuer.modus === "regel" ? Number(steuer.satz) || 0 : 0;
-    const netto = satz > 0 ? Math.round(brutto * 100 / (100 + satz)) : brutto;
+    let netto = brutto;
+    if (satz > 0) { const s = dezimal(satz), hundert = BigInt(100) * zehnHoch(s.s); netto = teileRunden(BigInt(brutto) * hundert, hundert + s.v); }
     return { brutto_cent: brutto, netto_cent: netto, steuer_cent: brutto - netto, satz };
   }
 
@@ -151,7 +189,7 @@
     return Uint8Array.from(aus);
   }
 
-  const api = { quelle, berechnet, offenePosten, doppelt, stornierteIds, summen, steuerAus, fehlendes, cent, datevCsv, cp1252, DATEV_STD, DATEV_SPALTEN, KLEIN_STD };
+  const api = { quelle, berechnet, offenePosten, doppelt, ueberschneidung, stornierteIds, summen, steuerAus, fehlendes, cent, datevCsv, cp1252, DATEV_STD, DATEV_SPALTEN, KLEIN_STD };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RK = api;
 })(typeof self !== "undefined" ? self : this);

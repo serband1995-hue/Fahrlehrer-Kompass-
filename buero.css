@@ -1822,6 +1822,14 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 @media (max-width:1100px){ .an-tabelle .aktionen-box .knopf{min-height:44px;} }
 
 /* ---------- R3 T1: Rechnungen (Liste, Papierkorb, Positionen im Entwurf) ---------- */
+@media (max-width:1100px){ .re-seite .knopf,.re-akte .knopf{min-height:44px;} }
+.re-seite .filterzeile input[type=date]{min-height:46px;padding:0 12px;margin-left:6px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);font-size:16px;}
+.re-b.storniert{text-decoration:line-through;color:var(--muted);}
+.re-offen{margin-left:auto;text-align:right;}
+.re-offen small{display:block;font-size:13px;}
+.re-hinweise ul{margin:0 0 8px;padding-left:18px;}
+.re-trotzdem{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;}
+.re-trotzdem input{width:20px;height:20px;flex:none;}
 .re-seite>.knopfreihe{justify-content:space-between;margin-bottom:14px;}
 .re-liste{list-style:none;margin:0 0 12px;padding:0;}
 .re-z{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 0;border-bottom:1px solid var(--line-soft);}
