@@ -565,7 +565,7 @@ for (const R of ROLLEN) {
     // K7 (22.11.2026): in der eigenen Ansicht wird eine gelaufene Stunde nicht gelöscht, sondern storniert (mit Grund), ohne Dialog
     if (R.eigen) {
       await maskeWeg();
-      await pruefe("R12", `${P} gelaufene Stunde: „Stornieren“ statt „Termin löschen“, Grund wählen, ohne Dialog`, async () => {
+      await pruefe("R12", `${P} gelaufene Stunde: „Stunde löschen“ statt „Termin löschen“, Grund wählen, ohne Dialog`, async () => {
         const f = []; const d0 = dialogZahl;
         await page.evaluate(() => {
           closeSheet(); ensureAusbildungsplaene(); const c = DB.ausbildungsplaene.find((x) => x.standard) || DB.ausbildungsplaene[0];
@@ -576,7 +576,7 @@ for (const R of ROLLEN) {
         });
         await warte(page, 350);
         const k = await page.evaluate(() => (document.getElementById("esDelete") || {}).textContent);
-        if ((k || "").trim() !== "Stornieren") f.push("Knopf heißt „" + (k || "").trim() + "“");
+        if ((k || "").trim() !== "Stunde löschen") f.push("Knopf heißt „" + (k || "").trim() + "“");
         await page.click("#esDelete", { timeout: 4000 }); await warte(page, 450);
         const so = await page.evaluate(() => ({ g: document.querySelectorAll("[data-stogrund]").length, t: !!document.getElementById("stoText"), noch: DB.lessons.some((l) => l.id === "stl1") }));
         if (so.g !== 3 || !so.t) f.push("Storno-Fenster unvollständig (" + so.g + " Grund-Knöpfe)");

@@ -8,6 +8,7 @@
 "use strict";
 const AG_FILTER = [["meine", "Meine"], ["alle", "Alle"], ["ueberfaellig", "Überfällig"], ["erledigt", "Erledigt"]];
 const AG_PAPIERKORB_TAGE = 7;
+const agKorbStand = { offen: false, gewaehlt: new Set() }; // Papierkorb bleibt beim Neuzeichnen offen; Markierungen für „mehrere zusammen“
 
 function agAn() { return S.aufgabenNeu === true; }
 function agJetztUhr() { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
@@ -90,11 +91,22 @@ function renderAufgaben() {
     : (liste.length ? `<ul class="notizliste">${liste.map((a) => aufgabeZeile(a, true)).join("")}</ul>` : `<p class="leer">${f === "ueberfaellig" ? "Nichts ist überfällig." : "Keine offene Aufgabe."}</p>`);
   return `<div class="karte fuer-dich" data-agseite><div class="karte-kopf"><div class="tabs klein" role="tablist" aria-label="Filter">${tabs}</div>
       <button class="knopf haupt" id="agNeu" type="button">+ Aufgabe</button></div>${inhalt}</div>
-    <details class="karte" id="agKorb"><summary>Papierkorb (${korb.length})</summary>
-      ${korb.length ? `<ul class="notizliste">${korb.map((a) => `<li class="notiz aufgabe-zeile"><div><span class="notiz-text">${esc(a.text)}</span></div>
-        <div class="unter">${a.schueler_id ? esc(schuelerName(a.schueler_id) || "Schüler") + ", " : ""}gelöscht am ${esc(datumDE(String(a.geloescht_am).slice(0, 10)))}</div>
+    <details class="karte" id="agKorb"${agKorbStand.offen ? " open" : ""}><summary>Papierkorb (${korb.length})</summary>
+      ${korb.length ? `${pkLeisteHTML(true)}<ul class="notizliste">${korb.map((a) => `<li class="notiz aufgabe-zeile"><div>${pkKasten(a.id, "Aufgabe " + a.text.slice(0, 40), agKorbStand.gewaehlt)}<span class="notiz-text">${esc(a.text)}</span></div>
+        <div class="unter">${a.schueler_id ? esc(schuelerName(a.schueler_id) || "Schüler") + ", " : ""}gelöscht am ${esc(datumDE(String(a.geloescht_am).slice(0, 10)))}, ${esc(pkRestText(a.geloescht_am))}</div>
         <div class="notiz-aktion"><button type="button" class="knopf klein" data-agzurueck="${esc(a.id)}">Wiederherstellen</button><button type="button" class="knopf klein" data-agendg="${esc(a.id)}">Endgültig löschen</button></div></li>`).join("")}</ul>` : `<p class="leer">Der Papierkorb ist leer.</p>`}
       <p class="leise klein">Gelöschte Aufgaben bleiben ${AG_PAPIERKORB_TAGE} Tage hier und werden dann endgültig entfernt.</p></details>`;
+}
+// endgültig: eine oder mehrere; leeren = alles im Papierkorb
+async function agEndgueltig(ids, leeren) {
+  const erste = (S.aufgabenKorb || []).find((a) => a.id === ids[0]);
+  if (!ids.length || !(await pkFrageWeg(ids.length, ["Aufgabe", "Aufgaben"], leeren, erste ? "Die Aufgabe „" + erste.text.slice(0, 60) + "“" : ""))) return;
+  const res = await supa.from("schueler_aufgaben").delete().in("id", ids).select("id");
+  if (res.error || !res.data || !res.data.length) { toast("Nicht gelöscht: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return; }
+  const weg = new Set(res.data.map((x) => x.id));
+  S.aufgabenKorb = S.aufgabenKorb.filter((x) => !weg.has(x.id)); weg.forEach((id) => agKorbStand.gewaehlt.delete(id));
+  toast(weg.size === 1 ? "Endgültig gelöscht" : `${weg.size} Aufgaben endgültig gelöscht`);
+  zeichne();
 }
 function bindeAufgabenSeite(ziel) {
   bindeHeute(ziel); // „+ Aufgabe“, Erledigt, Bearbeiten, Löschen, Wieder öffnen, Schüler: dieselben Knöpfe wie auf „Heute“
@@ -102,15 +114,11 @@ function bindeAufgabenSeite(ziel) {
     b.disabled = true;
     if (await agWiederherstellen(b.dataset.agzurueck)) zeichne(); else b.disabled = false;
   }));
-  ziel.querySelectorAll("[data-agendg]").forEach((b) => b.addEventListener("click", async () => {
-    const id = b.dataset.agendg;
-    if (!(await bestaetige("Endgültig löschen?", "Die Aufgabe ist danach weg und lässt sich nicht zurückholen.", "Ja, endgültig löschen", "Abbrechen", true))) return;
-    const res = await supa.from("schueler_aufgaben").delete().eq("id", id).select("id");
-    if (res.error || !res.data || !res.data.length) { toast("Nicht gelöscht: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return; }
-    S.aufgabenKorb = S.aufgabenKorb.filter((x) => x.id !== id);
-    toast("Endgültig gelöscht.");
-    zeichne();
-  }));
+  ziel.querySelectorAll("[data-agendg]").forEach((b) => b.addEventListener("click", () => agEndgueltig([b.dataset.agendg], false)));
+  const korb = ziel.querySelector("#agKorb"); if (!korb) return;
+  korb.addEventListener("toggle", () => { agKorbStand.offen = korb.open; });
+  pkLeisteBinden(korb, { gewaehlt: agKorbStand.gewaehlt, zurueckGeht: () => true, weg: agEndgueltig, fertig: () => { if (document.body.dataset.bereich === "aufgaben") zeichne(); },
+    zurueck: async (ids) => { for (const id of ids) { if (await agWiederherstellen(id)) agKorbStand.gewaehlt.delete(id); } zeichne(); } });
 }
 
 /* ---------- Papierkorb ---------- */

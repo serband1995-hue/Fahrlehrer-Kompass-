@@ -379,7 +379,7 @@ function vwVorschauZeigen(dlg, v) {
   // kann danach davon abweichen (Richter W24)
   const bleiben = v.modus === "komplett" ? (v.tabellen || []).filter((t) => t.art === "anhaengen" && t.gewaehlt && (t.zuviel || 0) > 0) : [];
   const anhang = bleiben.length ? `<p class="vw-warn">Seit dem Backup dazugekommen, bleibt erhalten: ${bleiben.map((t) => `${t.zuviel} ${esc(ks.name(t.tabelle))}`).join(", ")}. Bitte danach den Zahlungsstand der betroffenen Schüler ansehen.</p>` : "";
-  const fest = v.bleibt_fest ? `<p class="leise klein">${v.bleibt_fest} gelaufene, unterschriebene oder stornierte Stunden bleiben, wie sie sind (werden nie geändert oder gelöscht).</p>` : "";
+  const fest = v.bleibt_fest ? `<p class="leise klein">${v.bleibt_fest} gelaufene, unterschriebene oder stornierte Stunden bleiben beim Zurückholen, wie sie sind.</p>` : "";
   // Handys behalten ihren eigenen Stand (Handy-Stände werden hier nicht mit zurückgeholt)
   // Gesamtprüfung (W24 × W23): auch Termine und Prüfungsergebnisse – das Handy behält eingetragene Ergebnisse, neuere Termine verschwinden dort
   const hS = geaendert.some((t) => t.tabelle === "schueler"), hT = geaendert.some((t) => ["kalender_termine", "kalender_pruefungen", "pruefungstermine"].includes(t.tabelle));

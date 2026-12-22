@@ -32,7 +32,7 @@ const fehler = (t) => { probleme++; console.log("FEHLER:", t); };
 const pruef = (bed, t) => { if (bed) ok++; else fehler(t); };
 const warte = (page, ms) => page.waitForTimeout(ms);
 
-async function oeffne({ user = "bu-1", breite = 1366, hoehe = 860, dunkel = false } = {}) {
+async function oeffne({ user = "bu-1", breite = 1366, hoehe = 860, dunkel = false, hash = "#schueler", spaet = 0 } = {}) {
   const tag = new Date().toISOString().slice(0, 10);
   const daten = bauDaten(tag);
   const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: dunkel ? "dark" : "light", acceptDownloads: true });
@@ -51,7 +51,8 @@ async function oeffne({ user = "bu-1", breite = 1366, hoehe = 860, dunkel = fals
     { id: "vd-4", fahrschule_id: FS, schueler_id: "s1", art: "sonstiges", dateiname: "Doppelt-Beispiel.pdf", mime: "application/pdf", groesse: 182400, pfad: FS + "/s1/vd-4.pdf", erstellt_am: vor(9), erstellt_von: "bu-1", geloescht_am: vor(3) },
   ];
   await page.addInitScript(([d, u]) => { window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: { user: { id: u, email: u + "@example.org" } } }; }, [daten, user]);
-  await page.goto(basis + "buero.html#schueler");
+  if (spaet) await page.route("**/buero-nachweis.js*", async (r) => { await new Promise((ok) => setTimeout(ok, spaet)); r.continue(); });
+  await page.goto(basis + "buero.html" + hash);
   await warte(page, 500);
   const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1500 }).catch(() => null);
   if (frage) { await page.click('#werListe button:has-text("Paula Muster")'); await page.keyboard.type("7352", { delay: 20 }); await warte(page, 300); }
@@ -63,6 +64,15 @@ const zeilen = (page) => page.locator("#dokInhalt .dok-karte .dok-zeile").count(
 const korbZeilen = (page) => page.locator("#dokInhalt .dok-korb .dok-zeile").count();
 const korbAuf = async (page) => { if (!(await page.locator("#dokKorb").evaluate((e) => e.open))) await page.click("#dokKorb summary"); };
 const datei = (name, mime, groesse, fuell = "x") => ({ name, mimeType: mime, buffer: Buffer.alloc(groesse, fuell) });
+
+// ---------- 0. Reiter direkt öffnen, buero-nachweis.js kommt spät (P7, Opus-Prüfer) ----------
+{
+  const { page, ctx, konsole } = await oeffne({ user: "ad-1", hash: "#akte?id=s1&reiter=dokumente", spaet: 1200 });
+  await page.waitForSelector("#dokInhalt .dok-karte", { timeout: 6000 }).catch(() => {}); await warte(page, 300);
+  pruef(await zeilen(page) > 0 && !/werden geladen/.test(await page.locator("#dokInhalt").innerText()), "Reiter Dokumente bleibt beim direkten Öffnen leer");
+  pruef(!konsole.some((k) => /is not defined/.test(k)), "Direkt öffnen: " + konsole.filter((k) => /is not defined/.test(k))[0]);
+  await ctx.close();
+}
 
 // ---------- 1. Büro: Reiter, Kennzahlen, Liste ----------
 {
@@ -226,7 +236,7 @@ for (const user of ["ad-1", "sa-1"]) {
     await page.evaluate(() => { window.__FAKE.entfernenLeer = true; window.__FAKE.tabellen.schueler_dokumente.push({ id: "vd-9", fahrschule_id: window.__FAKE.tabellen.schueler_dokumente[0].fahrschule_id, schueler_id: "s1", art: "sonstiges", dateiname: "x.pdf", mime: "application/pdf", groesse: 5, pfad: "a/s1/x.pdf", erstellt_am: new Date().toISOString(), erstellt_von: null, geloescht_am: new Date().toISOString() }); delete DOK.s1; });
     await zurDok(page, "s2"); await zurDok(page, "s1"); await warte(page, 400); await korbAuf(page);
     await page.click('[data-dok-endgueltig="vd-9"]'); await page.waitForSelector("dialog[open]"); await page.click("dialog[open] button[value=ok]"); await warte(page, 500);
-    pruef(/konnte nicht entfernt werden/.test(await page.locator("#toast").innerText()), "leeres remove-Ergebnis wird nicht gemeldet");
+    pruef(/Die Datei löscht der Server/.test(await page.locator("#toast").innerText()), "leeres remove-Ergebnis wird nicht gemeldet");
   }
   pruef(await page.evaluate(() => !window.__FAKE.tabellen.schueler_dokumente.some((d) => d.id === "vd-4")), `${user}: Zeile nicht gelöscht`);
   pruef(await korbZeilen(page) === 0, `${user}: Papierkorb zeigt das Dokument noch`);

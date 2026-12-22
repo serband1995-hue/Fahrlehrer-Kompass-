@@ -122,7 +122,10 @@ const foto = async (page, n) => { if (FOTOS) await page.screenshot({ path: join(
   await page.click(`[data-agzurueck="${a.id}"]`); await page.waitForTimeout(300);
   ok(!(await tab(page)).find((x) => x.id === a.id).geloescht_am, "wiederhergestellt");
   await page.locator(".aufgabe-zeile", { hasText: "Sommerreifen" }).locator("[data-hagweg]").click(); await page.waitForTimeout(300);
-  await page.evaluate(() => { document.getElementById("agKorb").open = true; });
+  ok(await page.evaluate(() => document.getElementById("agKorb").open) && /wird in 7 Tagen endgültig gelöscht/.test(await page.textContent("#agKorb")), "Papierkorb bleibt offen und zeigt die Resttage");
+  await page.check("#agKorb [data-pkalle]"); await page.click('#agKorb [data-pkviele="zurueck"]'); await page.waitForTimeout(300);
+  ok(!(await tab(page)).find((x) => x.id === a.id).geloescht_am, "mehrere zusammen wiederhergestellt");
+  await page.locator(".aufgabe-zeile", { hasText: "Sommerreifen" }).locator("[data-hagweg]").click(); await page.waitForTimeout(300);
   await page.click(`[data-agendg="${a.id}"]`);
   await page.click("dialog footer button[value=ok]"); await page.waitForTimeout(300);
   ok(!(await tab(page)).some((x) => x.id === a.id), "endgültig gelöscht");

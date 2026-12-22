@@ -38,6 +38,7 @@ const CORE_FILES = [
   "./buero-anmeldung.js",   // R2 T2: Online-Anmeldung (Büro)
   "./buero-aufgaben.js",   // R3 T2: Aufgaben (Büro)
   "./buero-diagramm.js",   // Runde 1: Kennzahl- und Diagramm-Bausteine
+  "./buero-papierkorb.js",
   "./buero-dokumente.js",   // R2 T4: Dokumente am Schüler
   "./vendor/supabase-js-2.119.2.js",
   "./fonts/barlow-latin-400-normal.woff2",
