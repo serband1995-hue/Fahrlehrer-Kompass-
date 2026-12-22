@@ -549,7 +549,7 @@ try {
     pruefe("E15b" + nm, "kein Toast „Einstellungen gespeichert“ (nur die Meldung an der Karte)", !k.toast && /Gespeichert/.test(await page.locator('form[data-es-ke="sekunden"] .es-keok').innerText()) ? null : JSON.stringify(k));
     await page.fill("input[name=sekunden]", "3"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 700);
     const f = await page.evaluate(() => { const i = document.querySelector("input[name=sekunden]"), e = document.querySelector('form[data-es-ke="sekunden"] .es-kefehler'), r = e.getBoundingClientRect(); return { alarm: e.getAttribute("role"), text: e.textContent, invalid: i.getAttribute("aria-invalid"), fokus: document.activeElement === i, rot: i.closest(".es-wert").hasAttribute("data-fehler"), sichtbar: r.top >= 0 && r.bottom <= window.innerHeight && !e.hidden }; });
-    pruefe("E15c" + nm, "Fehler an der Karte: role=alert, nennt „Papierkorb“ und 4 bis 30, Feld rot, aria-invalid, Fokus, im Bild", f.alarm === "alert" && /^Papierkorb: .*4 bis 30/.test(f.text) && f.invalid === "true" && f.fokus && f.rot && f.sichtbar ? null : JSON.stringify(f));
+    pruefe("E15c" + nm, "Fehler an der Karte: role=alert, nennt „Rückgängig“ und 4 bis 30, Feld rot, aria-invalid, Fokus, im Bild", f.alarm === "alert" && /^Rückgängig: .*4 bis 30/.test(f.text) && f.invalid === "true" && f.fokus && f.rot && f.sichtbar ? null : JSON.stringify(f));
     await page.fill("input[name=sekunden]", "20");
     pruefe("E15d" + nm, "beim Tippen verschwindet der Fehler", (await page.locator('form[data-es-ke="sekunden"] .es-kefehler').isHidden()) ? null : "noch da");
     pruefe("E15e" + nm, "Zahl-Feld ohne Auf/Ab-Pfeile", await page.evaluate(() => getComputedStyle(document.querySelector("input[name=sekunden]")).appearance === "textfield" || getComputedStyle(document.querySelector("input[name=sekunden]")).webkitAppearance === "textfield") ? null : "Pfeile da");
@@ -561,12 +561,12 @@ try {
     pruefe("E15f", "„Standard: 6“ am Feld, solange nichts gespeichert ist; danach weg", /Standard: 6/.test(await page.locator("#esBox").innerText()) ? null : "fehlt");
     await page.fill("input[name=sekunden]", "12"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 500);
     pruefe("E15g", "nach dem Speichern kein „Standard: 6“ mehr beim Rückgängig", !/Standard: 6/.test(await page.locator('form[data-es-ke="sekunden"]').innerText()) ? null : "noch da");
-    // Werte kommen später an (KE nach dem Zeichnen): Feld zieht nach, Entwurf bleibt
-    await page.fill("input[name=sekunden]", "12");
+    // Werte kommen später an (KE nach dem Zeichnen): Feld zieht nach, Entwurf bleibt (gespeichert ist 12, getippt 14)
+    await page.fill("input[name=sekunden]", "14");
     await page.evaluate(() => { window.__FAKE.tabellen.fahrschule_einstellungen.push({ fahrschule_id: "fs-test-1", schluessel: "fahrstunden.sonderfahrt", wert: { minuten: 60 } }); return KE.lade(supa, "fs-test-1"); });
     await warte(page, 500);
-    pruefe("E15h", "später angekommener Wert zieht das Feld nach (Sonderfahrt 60), Entwurf (Rückgängig 12) bleibt", (await page.evaluate(() => KR.sonderMinuten())) === 60 && (await page.inputValue("input[name=sekunden]")) === "12" ? null : "Entwurf weg");
-    await page.fill("input[name=sekunden]", "6");
+    pruefe("E15h", "später angekommener Wert zieht das Feld nach (Sonderfahrt 60), Entwurf (Rückgängig 14) bleibt", (await page.evaluate(() => KR.sonderMinuten())) === 60 && (await page.inputValue("input[name=sekunden]")) === "14" ? null : "Entwurf weg");
+    await page.fill("input[name=sekunden]", "12"); // zurück auf den gespeicherten Wert: kein Entwurf, der Wechsel fragt nicht
     await setzeHash(page, "#einstellungen?thema=kalender");
     pruefe("E15i", "Kalender-Thema zeigt 60", (await page.inputValue("input[name=minuten]")) === "60" && !/in der App\s*$/m.test(await page.locator("#esBox .es-wert.es-text").allInnerTexts().then((a) => a.join("\n"))) ? null : await page.inputValue("input[name=minuten]"));
     pruefe("E15j", "Arbeitszeiten: Hinweiszeile ohne Feldoptik; Satz „Gilt auch für ältere Termine“; Abschnitt „Sonderfahrt“, Feld „Länge“", (await page.locator("#esBox .es-zeile .es-wert.es-text").count()) === 0 && /Arbeitszeiten stellt jeder Fahrlehrer/.test(await page.locator("#esBox").innerText()) && /Gilt auch für ältere Termine im Nachweis\./.test(await page.locator("#esBox").innerText()) && /^Länge/m.test(await page.locator("#esBox .es-name").first().innerText()) ? null : await page.locator("#esBox").innerText());
