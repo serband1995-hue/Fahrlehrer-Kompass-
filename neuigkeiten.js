@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.22.6", datum: "2026-12-22", kurz: "Theorie-Anwesenheit jetzt per QR-Code.",
+    punkte: ["Im Theorie-Termin unter „Anwesenheit eintragen“ gibt es „Mit QR-Code erfassen“: Großer Code für den Raum, er wechselt alle 30 Sekunden. Daneben steht nur die Anzahl, keine Namen.",
+             "Schüler scannen mit ihrem Handy und sind eingetragen. Dafür bekommen sie einmal ihren persönlichen Theorie-Ausweis (in der Akte oder im QR-Fenster).",
+             "Du kannst Namen ansehen, jemanden nachtragen oder entfernen. Die Einträge stehen wie bisher in der Akte und im Ausbildungsnachweis.",
+             "Gescannt werden kann nur im Zeitfenster, das du beim Start einstellst (vorgeschlagen: 15 Minuten vor bis 30 Minuten nach Beginn)."] },
   { version: "2026.12.21.5", datum: "2026-12-21", kurz: "Büro: Schüler können sich online selbst anmelden.",
     punkte: ["Im Büro unter Einstellungen gibt es das neue Thema „Online-Anmeldung“. Dort schaltest du die Anmeldung ein oder aus und kopierst den Link oder lädst den QR-Code herunter. Sie ist zuerst aus.",
              "Neue Schüler füllen am Handy ein kurzes Formular aus: Name, Geburtsdatum, Handynummer, E-Mail, Adresse und gewünschte Klasse.",

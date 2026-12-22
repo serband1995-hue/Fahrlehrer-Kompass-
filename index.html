@@ -2274,6 +2274,7 @@ body:has(#view .fahrmodus) .sync-btn{--sync-gelb:#e0a73e;--sync-gruen:#4caf72;--
 <script src="kompass-meldung.js"></script><!-- W33: englische Server-Fehler → einfache deutsche Sätze -->
 <script src="kompass-sync.js"></script>
 <script src="neuigkeiten.js"></script>
+<script src="theorie-qr.js"></script><!-- R3/T5: Theorie-Anwesenheit per QR-Code -->
 <script src="lernschleife.js" defer></script><!-- W31: Lernschleife-Kern ohne Oberfläche, schickt nur liegengebliebene Aufträge nach -->
 <script src="startseite.js"></script>
 <script src="lernszenen.js" defer></script>
@@ -8944,7 +8945,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.21.5";
+const APP_VERSION="2026.12.22.6";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -11409,6 +11410,7 @@ let _theorieBesuch = null; // schueler_id -> [{lektion, datum}]; null = noch nic
 let _theorieLadeNr = 0; const _theorieNrJe = {};
 async function _ladeTheorieBesuch(supa, ids){
   const nr=++_theorieLadeNr;
+  if(supa&&window.tqPruefe) tqPruefe(supa); // R3/T5
   try{
     if(!supa||!ids||!ids.length){ _theorieBesuch=_theorieBesuch||{}; return; }
     const neu={};
@@ -11799,6 +11801,7 @@ function theorieCard(s){
     ${st.teile.map(teil).join("")}
     ${besuch.length?"":`<p class="muted-p tb-leer">Noch keine Anwesenheit erfasst. Trage sie hier nach oder im Theorie-Termin ein („Anwesenheit eintragen“).</p>`}
     <button type="button" class="btn btn-ghost tb-nachtragen" data-tb="neu" style="margin-top:8px;min-height:44px;">＋ Lektion nachtragen</button>
+    ${window._tqDa?`<button type="button" class="btn btn-ghost" data-tb="ausweis" style="margin-top:8px;min-height:44px;">QR-Ausweis fürs Handy</button>`:""}
     ${besuch.length?`<details class="tb-liste"><summary>Besuchte Lektionen (${new Set(besuch.map(b=>String(b.lektion))).size})</summary>${besuch.map(b=>`<div class="mini-dash-row"><span>Lektion ${esc(b.lektion)}</span><span>${isoDE(b.datum)} <button type="button" class="mini-btn" data-tb="weg" data-lektion="${esc(b.lektion)}" data-datum="${esc(b.datum)}" aria-label="Lektion ${esc(b.lektion)} vom ${isoDE(b.datum)} entfernen" style="min-width:44px;min-height:44px;">✕</button></span></div>`).join("")}</details>`:""}
   </div>`;
 }
@@ -11847,6 +11850,7 @@ function _tbAkteKlick(ev){
   const b=ev.target.closest("[data-tb]"); if(!b)return;
   const sid=b.closest(".theorie-besuch").dataset.sid;
   if(b.dataset.tb==="neu") openTheorieNachtragen(sid);
+  else if(b.dataset.tb==="ausweis") tqAusweis(sid);
   else if(b.dataset.tb==="weg") _tbEntfernen(sid,b.dataset.lektion,b.dataset.datum,b);
 }
 let _tbBusy=false;
@@ -11938,6 +11942,7 @@ async function openTheorieAnwesenheit(l){
     if(meinNr!==daNr) return false;
     if(e2||!Array.isArray(data)) return true; da=new Set(data.map(x=>x.schueler_id)); daGeladen=true; return true; };
   await ladeDa();
+  const qr=datum===todayISO()&&!!window.tqPruefe&&await tqPruefe(supa); // R3/T5: nur mit Migration und am Unterrichtstag
   if(!nochAktuell())return;
   if(!daGeladen){ closeSheet(); toast("Eingetragene nicht geladen – bitte später nochmal"); return; }
   const meineId=_authUser&&_authUser.id;
@@ -11950,11 +11955,13 @@ async function openTheorieAnwesenheit(l){
     const titel=lekt.length?lekt.map(k=>"Lektion "+k).join(" + "):"Lektion wählen";
     $("#sheet").innerHTML=_SHEET_KOPF+`<div class="sheet-h">Anwesenheit, ${isoDE(datum)}${l.von?", "+esc(l.von):""}</div>
       <div class="ta-lekt-zeile"><span>${esc(titel)}</span><button type="button" class="btn btn-ghost" id="taLektAuf">${pillsOffen?"fertig":"ändern"}</button></div>
+      ${qr?`<button type="button" class="btn btn-ghost" id="taQR" style="margin-top:8px;">Mit QR-Code erfassen</button>`:""}
       ${pillsOffen?`<div class="pills ta-lekt sheet-pills" id="taLekt">${alleLekt.map(k=>`<button type="button" class="pill ${lekt.includes(k)?"sel":""}" data-k="${esc(k)}" title="${esc(lektionTitel(k))}">${esc(k)}</button>`).join("")}</div>`:""}
       <div class="field" style="margin-top:8px;"><label>Wer war da? <span class="ta-zahl" id="taZahl">${an.size} anwesend</span></label><input type="search" id="taSuche" placeholder="Name suchen" autocomplete="off"></div>
       <div id="taListe" class="ta-liste">${sortiert.map(x=>`<label class="ta-zeile" data-name="${esc(String(x.name||"").toLowerCase())}"><input type="checkbox" value="${esc(x.id)}"${an.has(x.id)?" checked":""}><span>${esc(x.name||"")}</span><small>${esc(x.klasse||"")}${x.fahrlehrer_id===meineId?", deiner":""}</small></label>`).join("")||'<p class="muted-p" style="padding:12px;">Keine aktiven Schüler.</p>'}<p class="muted-p ta-leer" id="taLeer" hidden style="padding:12px;">Kein Name gefunden.</p></div>
       <div class="btn-row sheet-knoepfe"><button class="btn btn-ghost" id="taAbbr" style="flex:0;padding:13px 18px;">Abbrechen</button><button class="btn btn-primary" id="taSpeichern">Speichern</button></div>`;
     $("#taAbbr").addEventListener("click",closeSheet);
+    if(qr)$("#taQR").addEventListener("click",()=>tqStartBlatt({datum,lektionen:lekt,von:l.von}));
     $("#taLektAuf").addEventListener("click",()=>{ pillsOffen=!pillsOffen; zeichne(); });
     document.querySelectorAll("#taListe input").forEach(i=>i.addEventListener("change",()=>{ if(i.checked){ an.add(i.value); aus.delete(i.value); } else { an.delete(i.value); aus.add(i.value); } $("#taZahl").textContent=an.size+" anwesend"; }));
     $("#taSuche").addEventListener("input",e=>{ const q=e.target.value.trim().toLowerCase(); let n=0; document.querySelectorAll("#taListe .ta-zeile").forEach(z=>{ const zeig=!q||z.dataset.name.includes(q); z.style.display=zeig?"":"none"; if(zeig)n++; }); $("#taLeer").hidden=n>0; });
