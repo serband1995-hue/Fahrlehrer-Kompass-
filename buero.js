@@ -221,6 +221,8 @@ const BEREICHE = [
   { id: "preise", titel: "Preise & Pakete", leiste: false, eltern: "zahlungen", render: (...a) => zahlungsReiter(preisReiter()) + renderPreisSeite(...a), nachher: (...a) => bindePreisSeite(...a) },
   { id: "verkaeufe", titel: "Verkäufe & Provision", leiste: false, eltern: "zahlungen", render: () => zahlungsReiter("verkaeufe") + renderVerkaeufe(), nachher: bindeVerkaeufe },
   // W19 Teil 2: Zahlungsbelege (buero-belege.js), nur Büro, Leitung, Super-Admin
+  // R2 T5: Schülerkonten (buero-konto.js): wer schuldet noch etwas; nur Büro, Leitung, Super-Admin
+  { id: "konto", titel: "Konten", leiste: false, eltern: "zahlungen", wenn: () => typeof renderKonto === "function" && typeof kontoDa === "function" && kontoDa(), render: () => renderKonto(), nachher: (...a) => bindeKonto(...a) },
   { id: "belege", titel: "Belege", leiste: false, eltern: "zahlungen", wenn: () => typeof renderBelege === "function" && typeof belegDarf === "function" && belegDarf(), render: () => zahlungsReiter("belege") + renderBelege(), nachher: (...a) => bindeBelege(...a) },
 ];
 // Reiterzeile der Seite „Zahlungen“ (auch auf #preise und #verkaeufe): EINE Zeile „Preise · Pakete · Verkäufe & Provision“.
@@ -561,7 +563,8 @@ function kennzahlenHeute() {
     bdKachel({ id: "schueler", href: "#schueler", symbol: sy.schueler, name: "Aktive Schüler", hinweis: "Der Vergleich mit der Vorwoche ist eine Näherung: er rechnet aus Anlegedatum und Archiv-Datum zurück.", wert: zahlDE(aktiv), wandel: bdWandel(aktiv, aktivVor), spark: bdMini(reihe(8, (i) => kzSchuelerAm(KR.addDaysISO(heute, -7 * i))), { titel: "Aktive Schüler, letzte 8 Wochen" }) }) +
     bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute (UE)", hinweis: "Gefahrene und geplante Fahrstunden, in Unterrichtseinheiten (UE).", wert: zahlDE(fahrHeute, fahrHeute % 1 ? 1 : 0), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => ue1(jeTag[KR.addDaysISO(heute, -i)] || 0)), { titel: "Fahrstunden (UE) je Tag, letzte 14 Tage" }) }) +
     bdKachel({ id: "pruefungen", href: "#pruefungen?ansicht=kommend", symbol: sy.pruefung, name: "Prüfungen bis Sonntag", wert: zahlDE(prDiese), wandel: bdWandel(prDiese, prVor), spark: bdMini(reihe(8, (i) => prWoche[wocheN(i)] || 0), { titel: "Prüfungen je Woche, letzte 8 Wochen" }) }) +
-    bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Zahlung offen / Reaktivierung", wert: zahlDE(offen), wandel: `<span class="wandel gleich"><span class="wandel-text">neu seit 7 Tagen: ${neuGesperrt}</span></span>`, hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. „Neu“ zählt, was seit 7 Tagen als „Zahlung ausstehend“ eingetragen wurde." })
+    bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Zahlung offen / Reaktivierung", wert: zahlDE(offen), wandel: `<span class="wandel gleich"><span class="wandel-text">neu seit 7 Tagen: ${neuGesperrt}</span></span>`, hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. „Neu“ zählt, was seit 7 Tagen als „Zahlung ausstehend“ eingetragen wurde." }) +
+    (typeof kontoKachel === "function" ? kontoKachel() : "") // R2 T5: „Offen gesamt“ (Euro), eigene Rechnung, nicht dasselbe wie die Kachel davor
   );
   const wochen = reihe(KZ_WOCHEN, (i) => ue1(jeWocheFahrt[wocheN(i)] || 0));
   const beschr = reihe(KZ_WOCHEN, (i) => "KW " + String(kalenderwoche(wocheN(i))).padStart(2, "0"));
@@ -2242,7 +2245,7 @@ function bindeSchueler(ziel) {
    Adresse: #akte?id=<Schüler>&reiter=uebersicht|nachweis|pruefungen|zahlungen|notizen. Oben Kopf mit Name und Eckdaten, darunter die Reiter.
    Ein Reiterwechsel ersetzt nur die Adresse (kein neuer Verlaufseintrag): Zurück führt zur Liste, nicht durch jeden Reiter.
    Bearbeiten öffnet weiter das Fenster (schuelerDialog); die Seite zeigt danach den neuen Stand. */
-const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["notizen", "Notizen"]];
+const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["konto", "Konto"], ["notizen", "Notizen"]];
 let akteNachholen = false, akteBelegLaedt = false;
 function akteId() { return fristenParam("id"); }
 function akteReiter() { const r = fristenParam("reiter"); return AKTE_REITER.some((t) => t[0] === r) ? r : "uebersicht"; }
@@ -2269,7 +2272,7 @@ function akteKopf(x, reiter) {
   const kn = kundennummerAnzeige(x);
   const eck = [kn && "Kundennummer " + kn, klasseVon(x) && "Klasse " + klasseVon(x), x.ausbildungsart && artName(x.ausbildungsart), x.fahrlehrer_id && "Fahrlehrer " + lehrerName(x.fahrlehrer_id), x.vertrag_am && "Vertrag seit " + datumDE(x.vertrag_am)].filter(Boolean);
   const offeneN = offeneNotizen(x.id).length + S.aufgaben.filter((a) => a.schueler_id === x.id && !a.erledigt_am).length;
-  const tabs = AKTE_REITER.map(([k, t]) => `<a class="tab" href="${akteLink(x.id, k)}" data-akte-reiter="${k}"${k === reiter ? ' aria-current="page"' : ""}>${esc(t)}${k === "notizen" && offeneN ? ` <span class="zahl">${offeneN}</span>` : ""}</a>`).join("");
+  const tabs = AKTE_REITER.filter(([k]) => k !== "konto" || (typeof kontoDa === "function" && kontoDa())).map(([k, t]) => `<a class="tab" href="${akteLink(x.id, k)}" data-akte-reiter="${k}"${k === reiter ? ' aria-current="page"' : ""}>${esc(t)}${k === "notizen" && offeneN ? ` <span class="zahl">${offeneN}</span>` : ""}</a>`).join("");
   const ausg = ausgeblendetAm(x);
   return `<header class="akte-kopf">
       <div class="akte-wer">
@@ -2444,7 +2447,7 @@ function renderAkte() {
   if (!x) return `<div class="karte"><p class="leer">Schüler nicht gefunden. Er gehört vielleicht zu einer anderen Fahrschule oder wurde entfernt.</p><p><a class="knopf haupt" href="#schueler">Zur Schülerliste</a></p></div>`;
   const r = akteReiter();
   const inhalt = r === "nachweis" ? `<section class="karte akte-karte akte-nachweis"><div class="karte-kopf"><h3>Ausbildungsnachweis</h3><div class="akte-nw-aktion"><span id="akteTeil"></span><button type="button" class="knopf haupt" id="akteNwDruck">Nachweis erstellen</button></div></div><div id="akteNachweis" data-entwurf></div></section>`
-    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
+    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "konto" && typeof kontoAkte === "function" ? kontoAkte(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
   return akteKopf(x, r) + `<div class="akte-reiter" id="akteReiter" role="region" aria-label="${esc(AKTE_REITER.find((t) => t[0] === r)[1])}">${inhalt}</div>`;
 }
 function bindeAkte(ziel) {
@@ -2464,6 +2467,7 @@ function bindeAkte(ziel) {
   }));
   // Fenster aus der Akte: die Mail-Blöcke der Seite zuerst entfernen (es gibt sie nur einmal im Dokument; im Fenster stehen sie auch)
   const vorFenster = () => ziel.querySelectorAll("#zmBlock, #emBlock").forEach((e) => e.remove());
+  { const nav = ziel.querySelector(".akte-tabs"), akt = nav && nav.querySelector('[aria-current="page"]'); if (akt) nav.scrollLeft = Math.max(0, akt.offsetLeft - (nav.clientWidth - akt.offsetWidth) / 2); } // Handy: aktiven Reiter in die Mitte der Leiste
   const b = ziel.querySelector("#akteBearb"); if (b) b.addEventListener("click", () => { vorFenster(); schuelerDialog(id); });
   ziel.querySelectorAll("[data-akte-serie]").forEach((k) => k.addEventListener("click", () => luSerienDialog(id)));
   if (ziel.querySelector("#akteAk")) bindeAkademieZugang(ziel.querySelector("#akteAk"), x);
@@ -2475,6 +2479,7 @@ function bindeAkte(ziel) {
     ziel.querySelector("#akteNwDruck").addEventListener("click", () => nw.drucken());
   } else if (r === "nachweis") ziel.querySelector("#akteNachweis").innerHTML = `<p class="leise">Der Ausbildungsnachweis wird noch geladen. Bitte die Seite neu laden.</p>`;
   if (r === "zahlungen") { if (typeof zmBindeBlock === "function") zmBindeBlock(ziel, id); if (typeof emBindeBlock === "function") emBindeBlock(ziel, id); }
+  if (r === "konto" && typeof kontoBinde === "function") kontoBinde(ziel, x); // R2 T5
   if (r === "notizen") {
     bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
     const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde

@@ -1640,3 +1640,53 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 .imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .imp-liste{margin:6px 0 10px 18px;}
 @media print{.csv-leiste{display:none;}}
+
+/* R2 T5: Schülerkonto (Akte › Konto, Heute › „Offen gesamt“, Seite Konten). Design B: Kacheln zuerst, Haarlinien, kein Schatten, kein Symbol-Quadrat */
+.kto-reihe{grid-template-columns:repeat(3,minmax(0,1fr));}
+.kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(5,minmax(0,1fr));}
+.kto-kachel.kto-offen .kz-zahl{color:var(--pill-rot);}
+.kto-kachel.kto-guthaben .kz-zahl{color:var(--pill-gruen);}
+.kto-kachel.kto-ausgeglichen .kz-zahl{color:var(--pill-gruen);}
+.kto-kachel.kto-gelb .kz-zahl{color:var(--pill-gelb);}
+.kto-kachel[data-kz="konto"] .kz-zahl{font-size:26px;}
+.kto-kachel .wandel{display:block;white-space:normal;}
+.kto-kachel .wandel-text{overflow-wrap:anywhere;}
+.kto-hinweise{padding:12px 18px;}
+.kto-hinweise p{margin:4px 0;}
+.kto-akte .akte-karte{margin-bottom:16px;}
+/* Listen statt Tabellen: Datum klein über der Beschreibung, Betrag rechts fest */
+.kto-liste{list-style:none;margin:0;padding:0;}
+.kto-z{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 2px;border-top:1px solid var(--line-soft);}
+.kto-z:first-child{border-top:0;}
+.kto-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;align-items:flex-start;}
+.kto-d{color:var(--muted);font-size:13px;}
+.kto-w{overflow-wrap:anywhere;}
+.kto-b{flex:0 0 auto;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.kto-b.minus{color:var(--pill-rot);}
+.kto-summe{border-top:2px solid var(--line-soft);font-weight:700;}
+/* Konten-Seite: ganze Zeile antippbar (mindestens 44 px), Name in Tinte */
+.kto-zurueck{margin:0 0 10px;}
+.kto-konten{list-style:none;margin:0 0 12px;padding:0;}
+.kto-konten li{border-top:1px solid var(--line-soft);}
+.kto-konten li:first-child{border-top:0;}
+.kto-zeile{display:flex;align-items:center;gap:14px;min-height:44px;padding:8px 6px;color:var(--txt);text-decoration:none;}
+a.kto-zeile:hover{background:var(--surface-2);}
+a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3px;}
+.kto-name{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
+.kto-zahl{flex:0 0 110px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.kto-betrag{flex-basis:120px;}
+.kto-kopfzeile{color:var(--muted);font-size:14px;min-height:0;padding-top:0;}
+.kto-seite .kz-reihe{margin-bottom:16px;}
+@media (max-width:1250px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(3,minmax(0,1fr));} }
+@media (max-width:1100px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(2,minmax(0,1fr));} .kz-reihe:has(.kto-kachel[data-kz="konto"]) .kto-kachel[data-kz="konto"]{grid-column:1/-1;} .kto-kachel[data-kz="konto"] .kz-zahl{font-size:32px;} .kto-zahl.nur-breit{display:none;} }
+@media (max-width:640px){ .kto-reihe{grid-template-columns:minmax(0,1fr);gap:10px;} .kto-reihe .kz-zahl{font-size:28px;} .kto-zahl{flex-basis:auto;} }
+@media print{.kto-reihe{grid-template-columns:repeat(3,1fr) !important;}}
+/* R2 T5 (Nachtrag): große Beträge brechen um statt zu verbreitern; Schrift wächst mit der Breite, aber nie über die Kachel */
+.kto-kachel,.kto-kachel .kz-kopf,.kto-kachel .kz-fuss{min-width:0;}
+.kto-kachel .kz-zahl{font-size:clamp(20px,2.4vw,32px);overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;}
+.kto-kachel[data-kz="konto"] .kz-zahl{font-size:clamp(18px,1.6vw,26px);overflow-wrap:normal;word-break:normal;}
+@media (max-width:1100px){ .kto-kachel[data-kz="konto"] .kz-zahl{font-size:clamp(22px,3.4vw,32px);} }
+@media (max-width:640px){ .kto-reihe .kz-zahl{font-size:clamp(20px,6.5vw,28px);} }
+.kto-w,.kto-name b{overflow-wrap:anywhere;}
+.kto-b,.kto-zahl{max-width:55%;overflow-wrap:anywhere;white-space:normal;}
+.kto-vorsicht{border-left:3px solid var(--gelb);padding:8px 12px;margin:0 0 12px;}

@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.21.2", datum: "2026-12-21", kurz: "Büro: Konto je Schüler und „Offen gesamt“ auf Heute.",
+    punkte: ["In der Schüler-Akte gibt es den neuen Reiter „Konto“. Oben stehen drei Kacheln: Leistungen, Bezahlt und Offen. Darunter steht, wofür und wann etwas anfiel und welche Zahlungen schon da sind.",
+             "Auf „Heute“ zeigt die neue Kachel „Offen gesamt“, wie viel Geld noch offen ist und bei wie vielen Schülern. Ein Klick führt zur Liste aller Konten.",
+             "Das Konto zeigt nur an. Es rechnet mit Paketen, Preisliste, abgehakten Fahrstunden und Belegen und ändert nichts. Fehlt ein Preis, steht „Preis fehlt“ dabei."] },
   { version: "2026.12.21.1", datum: "2026-12-21", kurz: "Büro: Zahlen jetzt überall als übersichtliche Kacheln.",
     punkte: ["Im Büro stehen die Zahlen auf allen Seiten (Statistik, Prüfungen, Fristen, Zahlungen, Fahrcheck) als einzelne Kacheln, genau wie auf „Heute“.", "Der Knopf bei den Autos ist jetzt dunkel statt grün, passend zum Rest.", "Die Fahrlehrer-App sieht unverändert aus."] },
   { version: "2026.12.20.5", datum: "2026-12-20", kurz: "Büro: Schüler aus einer Tabelle holen, Listen als CSV speichern.",
