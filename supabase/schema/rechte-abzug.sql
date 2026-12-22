@@ -86,6 +86,11 @@ CREATE TRIGGER trg_termin_entfernt_schutz BEFORE UPDATE ON public.kalender_termi
 CREATE TRIGGER trg_termin_verschiebung_schutz BEFORE UPDATE ON public.kalender_termine FOR EACH ROW EXECUTE FUNCTION termin_verschiebung_schutz();
 -- ab Migration 20261123_k8_01 (Sperre bei offener Zahlung):
 CREATE TRIGGER trg_termin_zx_zahlung BEFORE INSERT OR UPDATE ON public.kalender_termine FOR EACH ROW EXECUTE FUNCTION termin_zahlung_sperre();
+-- P7 (Migration 20261222_p7_01, aus der Datei nachgetragen): Gelöscht = höchstens 7 Tage im Papierkorb, dann endgültig weg, OHNE Ausnahme
+-- (auch gefahren/unterschrieben; ersetzt die Frist und das Archiv unten). papierkorb_leeren() wie bisher aufrufbar.
+-- termine_endgueltig_loeschen(text[]) / anmeldungen_endgueltig_loeschen(uuid[]): authenticated, je Zeile zm_darf(fahrschule_id), nur Papierkorb.
+-- termine_endgueltig_weg(text[]): authenticated, nur eigene Fahrschule, liefert Kennungen. papierkorb_rest_leeren(): nur Zeitplan.
+-- sd_datei_muell: RLS an, keine Regel, nur Service-Rolle (select, delete); Auslöser sd_datei_merken AFTER DELETE ON schueler_dokumente.
 -- K7 (Migration 20261123_k7_01): Papierkorb. geloescht_am setzt nur der Server; gelaufene/unterschriebene Nachweis-Stunden
 -- bekommen beim Löschen payload.storno (nie endgültig weg). papierkorb_leeren() (security definer, Büro/Leitung/Super-Admin
 -- nur eigene Fahrschule, pg_cron alle) löscht endgültig nur nach der Frist der Fahrschule (W11 20261128: papierkorb.tage 7–90, Vorgabe 30) im Papierkorb, ohne Storno, nie unterschrieben.
