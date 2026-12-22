@@ -15,7 +15,7 @@
 -- R2 T4 (Migration 20261221_r2_t4_01, NUR als Datei nachgetragen, NICHT live): Dokumente am Schüler. Neu: privater Bucket schueler-dokumente (10 MB, PDF/JPG/PNG/HEIC/WebP),
 --   Tabelle schueler_dokumente (RLS an). Lesen/Anlegen/Ändern = zm_darf(fahrschule_id) (aktives Konto, Büro/Leitung der EIGENEN Fahrschule oder Super-Admin; Fahrlehrer und anon nichts);
 --   Löschen = sd_leitung(fahrschule_id) (nur Leitung/Super-Admin) und nur aus dem Papierkorb (geloescht_am nicht leer). Ändern darf nur Name, Art, Papierkorb (Auslöser sd_nur_name_art_papierkorb).
---   storage.objects (nur bucket_id = schueler-dokumente): lesen/hochladen = zm_darf(erstes Pfadsegment = Fahrschule), Pfad genau <fahrschule>/<schüler>/<datei>; löschen = sd_leitung; kein UPDATE.
+--   storage.objects (nur bucket_id = schueler-dokumente): lesen/hochladen = zm_darf(erstes Pfadsegment = Fahrschule), Pfad genau <fahrschule>/<schüler>/<datei>; löschen = sd_datei_loeschbar (Waise: Büro/Leitung; mit Zeile: Leitung, nur Papierkorb; Hilfsfunktion sd_leitung); kein UPDATE.
 -- R2/T3 (Migration 20261221_r2_t3_01, aus der Datei nachgetragen, nicht live gezogen): Nachbesetzung bei Absage. Neu: Tabellen nachbesetzung_angebote und
 --   nachbesetzung_empfaenger (RLS an). anon: kein Recht. authenticated: nur SELECT (Büro und Leitung der Fahrschule, Fahrlehrer des Termins, Super-Admin);
 --   die Empfänger-Zeilen (Name, E-Mail) lesen nur Büro, Leitung, Super-Admin, nicht der Fahrlehrer; die Spalte token ist für authenticated NICHT lesbar (Spaltenrecht). Schreiben nur über Funktionen: nachbesetzung_anlegen/ansehen/annehmen/
@@ -511,7 +511,7 @@ create policy "Dokumente lesen Buero Leitung" on public.schueler_dokumente for s
   using (public.zm_darf(fahrschule_id));
 create policy "Dokumente anlegen Buero Leitung" on public.schueler_dokumente for insert to authenticated
   with check (public.zm_darf(fahrschule_id) and geloescht_am is null and erstellt_von = auth.uid()
-    and exists (select 1 from public.schueler s where s.id = schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
+    and exists (select 1 from public.schueler s where s.id = schueler_dokumente.schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
 create policy "Dokumente aendern Buero Leitung" on public.schueler_dokumente for update to authenticated
   using (public.zm_darf(fahrschule_id)) with check (public.zm_darf(fahrschule_id));
 create policy "Dokumente endgueltig loeschen Leitung" on public.schueler_dokumente for delete to authenticated

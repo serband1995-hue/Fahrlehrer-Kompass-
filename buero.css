@@ -1709,7 +1709,7 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .dok-im-korb .dok-name{color:var(--muted);text-decoration:line-through;}
 .dok-korb>summary{cursor:pointer;font-family:var(--f-kopf);font-weight:600;min-height:44px;display:flex;align-items:center;}
 .dok-korb[open]>summary{margin-bottom:4px;}
-@media (max-width:900px){ .dok-seite .kz-reihe{grid-template-columns:repeat(2,minmax(0,1fr));} .dok-form{grid-template-columns:minmax(0,1fr);} .dok-form .knopf{width:100%;} }
+@media (max-width:900px){ .dok-seite .kz-reihe{grid-template-columns:repeat(2,minmax(0,1fr));} .dok-form{grid-template-columns:minmax(0,1fr);} .dok-form .knopf{width:100%;} .dok-dateizeile{flex-wrap:wrap;} .dok-form .dok-dateiknopf{width:auto;} .dok-dateiname{flex:1 1 140px;} }
 @media (max-width:520px){ .dok-knoepfe{width:100%;} .dok-knoepfe .knopf{flex:1 1 calc(50% - 8px);min-height:44px;} .dok-seite .akte-karte{padding:16px;} }
 #dokInhalt{display:flex;flex-direction:column;gap:16px;min-width:0;}
 /* R2 T4 (Nachbesserung): Pflicht-Status zuerst, eigener Dateiknopf, Aktionen hinter „⋯“ */
@@ -1739,6 +1739,10 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .dok-menue .knopf{justify-content:flex-start;text-align:left;min-height:44px;}
 @media (max-width:520px){ .dok-knoepfe{width:auto;margin-left:auto;} .dok-knoepfe .knopf{flex:0 0 auto;min-height:44px;} .dok-neu>summary{width:100%;} .dok-mehr>summary{min-height:44px;} .dok-stand{padding:14px 16px;} .dok-pf-stand{font-size:14px;} }
 .dok-datei{position:relative;} .dok-versteckt{left:0;top:0;}
+/* Status immer zuerst (PC und Handy), leise „fehlt“ bei freiwilligen Nachweisen */
+.dok-seite #dokInhalt{display:contents;}
+.dok-stand{order:1;} .dok-neu{order:2;} .dok-karte{order:3;} .dok-korb{order:4;}
+.dok-pf.optional.fehlt .dok-pf-stand{color:var(--muted);font-weight:400;}
 /* R2 T3: Nachbesetzung bei Absage (Seite „Angebote“, Fenster „Freien Termin anbieten“). Haarlinien, keine Schatten, keine Farbverläufe */
 .nb-karte .karte-kopf{margin-bottom:6px;}
 .nb-tab td.aktionen{text-align:right;white-space:nowrap;}

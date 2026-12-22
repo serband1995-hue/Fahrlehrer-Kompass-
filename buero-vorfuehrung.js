@@ -1022,6 +1022,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
               const html = "<!doctype html><meta charset=utf-8><title>Beispiel</title><body style='font-family:sans-serif;padding:2em'><h1>Beispiel-Dokument</h1><p>Das ist nur eine Probeseite der Vorführung. Es gibt keine echte Datei.</p>";
               return { data: { signedUrl: URL.createObjectURL(new Blob([html], { type: "text/html" })) }, error: null }; // blob: (data: darf ein Fenster nicht öffnen)
             },
+            download: async (pfad) => { F.log.push({ storage: "download", bucket }); return { data: new Blob(["Beispiel-Dokument der Vorführung (keine echte Datei)."], { type: "text/plain" }), error: null }; },
             remove: async (pfade) => { F.log.push({ storage: "remove", bucket, n: (pfade || []).length }); (pfade || []).forEach((p) => { if (F.dateien) delete F.dateien[p]; }); return { data: F.entfernenLeer ? [] : (pfade || []).map((name) => ({ name })), error: null }; }, // entfernenLeer: wie ein Speicher, der die Datei nicht löschen darf
           }),
         },

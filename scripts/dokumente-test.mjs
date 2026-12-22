@@ -77,7 +77,7 @@ const datei = (name, mime, groesse, fuell = "x") => ({ name, mimeType: mime, buf
   const kz = await page.locator("#dokInhalt .dok-pf").allInnerTexts();
   pruef(/Sehtest[\s\S]*abgelegt/.test(kz[0]) && /Ausweis[\s\S]*fehlt[\s\S]*Hochladen/.test(kz[2]) && /Vertrag[\s\S]*abgelegt/.test(kz[3]), "Nachweis-Zeilen zeigen falschen Stand: " + JSON.stringify(kz));
   pruef(/1 Nachweis fehlt: Ausweis/.test(await page.locator(".dok-status-text").innerText()), "Status-Zeile oben fehlt oder falsch: " + await page.locator(".dok-status-text").innerText());
-  pruef(await page.evaluate(() => { const a = document.querySelector(".dok-stand").getBoundingClientRect().top, b = document.querySelector(".dok-karte").getBoundingClientRect().top, c = document.querySelector("#dokUpload").getBoundingClientRect().top; return a < b && c < a; }), "Reihenfolge: Upload, Status, Liste");
+  pruef(await page.evaluate(() => { const a = document.querySelector(".dok-stand").getBoundingClientRect().top, b = document.querySelector(".dok-karte").getBoundingClientRect().top, c = document.querySelector("#dokUpload").getBoundingClientRect().top; return a < b && a < c; }), "Reihenfolge: Status, Upload, Liste (Status zuerst)");
   pruef(await zeilen(page) === 3, "nicht 3 aktive Dokumente: " + await zeilen(page));
   pruef(await korbZeilen(page) === 1 && /Papierkorb \(1\)/.test(await page.locator("#dokKorb summary").innerText()), "Papierkorb zeigt nicht 1");
   pruef(await page.locator("#dokInhalt [data-dok-endgueltig]").count() === 0, "Büro sieht „Endgültig löschen“");
@@ -86,7 +86,6 @@ const datei = (name, mime, groesse, fuell = "x") => ({ name, mimeType: mime, buf
   pruef(await page.locator("#dokKorb [data-dok-endgueltig]").count() === 0 && await page.locator("#dokKorb [data-dok-zurueck]").count() === 1, "Büro im Papierkorb: falsche Knöpfe");
   pruef(await page.locator("#dokInhalt [data-dok-ansehen]").count() === 3 && await page.locator("#dokInhalt [data-dok-laden]").count() === 3, "Ansehen/Herunterladen fehlen");
   pruef(await page.locator('[data-dok-laden="vd-1"]').isHidden() && await page.locator('[data-dok-ansehen="vd-1"]').isVisible(), "M5: Herunterladen nicht hinter „⋯“ oder Ansehen nicht sichtbar");
-  pruef(await page.locator("#dokKorb[open]").count() === 0 || true, "");
   await page.click('[data-dok="vd-1"] .dok-mehr summary'); pruef(await page.locator('[data-dok-name="vd-1"]').isVisible(), "„⋯“ öffnet kein Menü"); await page.click('[data-dok="vd-1"] .dok-mehr summary');
   await page.click('[data-dok-hoch="ausweis"]'); pruef(await page.locator("#dokArt").inputValue() === "ausweis", "„Hochladen“ bei fehlendem Ausweis wählt die Art nicht");
   pruef(!/undefined|null|NaN/.test(await page.locator("#ansicht").innerText()), "„undefined/null/NaN“ auf der Seite");
@@ -145,9 +144,11 @@ const datei = (name, mime, groesse, fuell = "x") => ({ name, mimeType: mime, buf
   await popup.close();
   const sig = (await log(page)).filter((x) => x.storage === "signiert");
   pruef(sig.length >= 1 && sig.every((x) => x.sek === 60), "signierte Adresse nicht mit 60 Sekunden: " + JSON.stringify(sig));
-  await page.click('[data-dok="vd-1"] .dok-mehr summary'); await page.click('[data-dok-laden="vd-1"]'); await warte(page, 300);
-  const sig2 = (await log(page)).filter((x) => x.storage === "signiert");
-  pruef(sig2.length >= 2 && sig2[sig2.length - 1].download === true && sig2[sig2.length - 1].sek === 60, "Herunterladen: keine signierte Adresse mit download:true (kein Dateiname in der Adresse)");
+  await page.click('[data-dok="vd-1"] .dok-mehr summary');
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-dok-laden="vd-1"]')]);
+  pruef(dl.suggestedFilename() === "Sehtest-Beispiel.pdf", "B2) Download heißt nicht wie das Dokument: " + dl.suggestedFilename());
+  pruef((await log(page)).some((x) => x.storage === "download"), "B2) Herunterladen nutzt nicht storage.download");
+  pruef((await log(page)).filter((x) => x.storage === "signiert").every((x) => !x.download), "Ansehen: signierte Adresse mit download-Option");
 
   // ---------- 5. Umbenennen / Art ändern, Zurück-Taste ----------
   await page.click('[data-dok="vd-1"] .dok-mehr summary'); await page.click('[data-dok-name="vd-1"]'); await page.waitForSelector("dialog[open] #dokNeuName");
@@ -262,6 +263,12 @@ for (const user of ["ad-1", "sa-1"]) {
 for (const [breite, hoehe, dunkel] of [[360, 740, false], [412, 915, false], [700, 900, false], [412, 915, true], [1366, 860, true]]) {
   const { page, ctx, konsole } = await oeffne({ user: "ad-1", breite, hoehe, dunkel });
   await zurDok(page, "s1"); await korbAuf(page); await warte(page, 200);
+  if (breite < 900) { // B1) nach „Datei wählen“ ist der Dateiname sichtbar
+    await page.click("#dokUpload > summary"); await page.setInputFiles("#dokDatei", datei("ein-langer-dateiname-fuer-den-test.pdf", "application/pdf", 500));
+    const bw = await page.locator("#dokDateiName").evaluate((e) => e.getBoundingClientRect().width);
+    pruef(bw > 40, `${breite} px: Dateiname unsichtbar (Breite ${bw})`);
+    await page.setInputFiles("#dokDatei", []);
+  }
   const m = await page.evaluate(() => {
     const fenster = innerWidth, seite = document.documentElement.scrollWidth;
     const zu = [...document.querySelectorAll("#ansicht *")].filter((e) => e.offsetParent && !e.closest(".akte-tabs") && e.getBoundingClientRect().right > fenster + 1).slice(0, 3).map((e) => e.tagName + "." + e.className);
