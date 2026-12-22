@@ -4,6 +4,9 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.22.4", datum: "2026-12-22", kurz: "Konto: Nicht erschienen und berechnet zählt jetzt mit.",
+    punkte: ["Kommt ein Schüler nicht und der Fahrlehrer wählt „1 Einheit“ oder „beide Einheiten berechnen“, steht das jetzt im Schülerkonto als eigene Zeile „Nicht erschienen, berechnet“ mit dem Preis aus der Preisliste.",
+             "„Nichts berechnen (kulant)“ kostet weiter nichts. Paket-Stunden und Lohn ändern sich nicht."] },
   { version: "2026.12.22.2", datum: "2026-12-22", kurz: "Freie Termine: keine doppelten Buchungen mehr.",
     punkte: ["Eine Zeit, die schon online gebucht ist, kann niemand mehr überschneidend buchen, auch wenn sie noch nicht in deinem Kalender steht.",
              "Eine Online-Buchung landet nicht mehr in der Stunde eines anderen Schülers. Nimmt ein Schüler eines Kollegen einen freien Termin an, steht sein Name in deinem Kalender.",

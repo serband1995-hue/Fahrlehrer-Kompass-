@@ -120,7 +120,7 @@ function kontoKachelHTML(o) {
   return bdKachel({ id: o.id, href: o.href, name: o.name, wert: o.wert, wandel: zeilen, hinweis: o.hinweis })
     .replace('class="kz-kachel"', `class="kz-kachel kto-kachel${o.status ? " kto-" + o.status : ""}"`);
 }
-function kontoMenge(z) { return z.menge > 1 ? String(z.menge).replace(".", ",") + " × " : ""; }
+function kontoMenge(z) { return z.menge > 1 || (z.menge > 0 && z.menge < 1) ? String(z.menge).replace(".", ",") + " × " : ""; }
 
 /* ---------- Schüler-Akte › Konto ---------- */
 // Listen statt Tabellen: Datum klein über der Beschreibung, Betrag rechts fest (am Handy nichts abgeschnitten)

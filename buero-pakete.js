@@ -454,7 +454,7 @@ function bkFest(posten, klasse) {
 // Kalender-Zeile → Form, die KR.paketQuelleAusTerminen liest (auch vom Schülerkonto genutzt)
 function bkTerminFuerZaehler(t) {
   const pl = t.payload || {};
-  return { art: t.art, datum: t.datum, von: t.von, bis: t.bis, status: pl.status || t.status, sonderArt: pl.sonderArt, srcSonder: pl.srcSonder, fc: pl.fc || null, bueroFc: t.buero_fc_status || "offen", bueroFcAnzahl: t.buero_fc_anzahl == null ? null : t.buero_fc_anzahl };
+  return { art: t.art, datum: t.datum, von: t.von, bis: t.bis, status: pl.status || t.status, sonderArt: pl.sonderArt, srcSonder: pl.srcSonder, fc: pl.fc || null, bueroFc: t.buero_fc_status || "offen", bueroFcAnzahl: t.buero_fc_anzahl == null ? null : t.buero_fc_anzahl, noshow: pl.noshow || null, dauer: typeof pl.tatsaechlicheDauer === "number" ? pl.tatsaechlicheDauer : null };
 }
 function bkVerbrauchTermine(x, voll) {
   const heute = KR.todayISO();
