@@ -87,7 +87,9 @@ export function nameFuer(voll: unknown, art: Namen): string {
 // ---------- ICS (RFC 5545) ----------
 export function escapeText(s: string): string {
   return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n")
-    .replace(/[\u0000-\u001f\u007f]/g, "");
+    .split("")
+    .filter((z) => { const c = z.charCodeAt(0); return c > 31 && c !== 127; })
+    .join("");
 }
 // Zeilen auf höchstens 75 Oktette falten, ohne ein Zeichen (UTF-8) zu zerschneiden
 export function falte(zeile: string): string {
