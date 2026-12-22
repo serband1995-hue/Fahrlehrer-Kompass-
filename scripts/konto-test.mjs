@@ -309,10 +309,12 @@ async function seitlich(page, name) {
   const k = await kacheln(page);
   pruefe("Akte ohne Vertragsdatum und mit Überzahlung: nicht „Guthaben“, Stand unklar", k[2].name === "Offen" && /Stand unklar/.test(k[2].fuss) && !/kto-guthaben/.test(k[2].klasse), k[2].name + " / " + k[2].fuss);
   await ctx.close();
-  const b = await oeffne({ hash: "#akte?id=s3&reiter=konto" });
+  // eigene Lage statt Vorführdaten: der älteste Beleg der Fahrschule liegt nach dem Vertrag von s3
+  const b = await oeffne({ hash: "#akte?id=s3&reiter=konto", vorbereiten: function () { F.tabellen.zahlungsbelege = F.tabellen.zahlungsbelege.filter((x) => x.schueler_id !== "s8"); } });
   await warte(b.page, 800);
   const h = await b.page.$eval("[data-konto-hinweise]", (e) => e.textContent).catch(() => "");
   pruefe("Akte: „Vertrag vor dem ersten Beleg im Kompass“", /Vertrag vor dem ersten Beleg im Kompass: frühere Zahlungen können fehlen/.test(h), h.slice(0, 160));
+  pruefe("Akte: Vertrag vor dem ersten Beleg → „Offen“ nicht rot", !/kto-offen/.test((await kacheln(b.page))[2].klasse));
   await b.ctx.close();
 }
 

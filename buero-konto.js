@@ -199,7 +199,7 @@ const KONTO_BELEG_ANTEIL = 0.2;
 function kontoAussage() {
   const akt = (S.schueler || []).filter(istAktiv), alle = kontoBelege(), nach = new Map(alle.map((b) => [b.id, b]));
   const zweck = (b) => { let q = b, i = 0; while (q && q.storno_von && nach.has(q.storno_von) && i++ < 3) q = nach.get(q.storno_von); return String((q && q.zweck) || "").trim().toLowerCase(); };
-  const mit = new Set(alle.filter((b) => b.schueler_id && zweck(b) !== "reaktivierung").map((b) => b.schueler_id));
+  const mit = new Set(alle.filter((b) => b.schueler_id && !zweck(b).startsWith("reaktivierung")).map((b) => b.schueler_id));
   const n = akt.filter((x) => mit.has(x.id)).length;
   return { ok: !akt.length || n / akt.length >= KONTO_BELEG_ANTEIL, mit: n, akt: akt.length };
 }

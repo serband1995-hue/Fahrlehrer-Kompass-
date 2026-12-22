@@ -714,7 +714,7 @@
   function kontoFremdZweck(zweck, paketArten, hatSim) {
     // nur der genaue Vorschlagswert zählt als „eigene Leistung“; freier Text („Grundbetrag und Lernapp“) zählt gegen die Ausbildung
     const z = String(zweck || "").trim().toLowerCase();
-    if (z === "reaktivierung") return "Reaktivierung";
+    if (/^reaktivierung/.test(z)) return "Reaktivierung"; // auch „Reaktivierung 2026“
     if (z === "lernapp" || z === "fahr-akademie lernapp") return paketArten.lernapp ? "" : "Lernapp";
     if (z === "simulator") return paketArten.simulator || hatSim ? "" : "Simulator";
     if (z === "vorstellung zur theoretischen prüfung") return paketArten.pruefung_theorie ? "" : "Theorieprüfung";
@@ -763,7 +763,7 @@
       const posten = Array.isArray(paket.posten) ? paket.posten : [];
       for (const p of posten) { const k = paketSchluessel(p); if (k) frei[k] = (frei[k] || 0) + (Number(p.anzahl) || 0); if (p && p.art) paketArten[p.art] = true; }
       const tag = paket.verkauft_am ? String(paket.verkauft_am).slice(0, 10) : (vertrag || heute);
-      startTag = tag; // mit Paket beginnt die Rechnung mit dem Verkauf
+      startTag = vertrag && vertrag < tag ? vertrag : tag; // Fahrten vor dem Verkauf zählen auch ins Paket: sonst fehlt die 400-Tage-Marke
       const kurz = posten.map((p) => (Number(p.anzahl) || 0) + " × " + (p.bezeichnung || p.art)).join(", ");
       leistungen.push({ datum: tag, art: "paket", text: "Paket „" + (paket.name || "") + "“", detail: kurz, menge: 1, einzelCent: Number(paket.gesamt_cent) || 0, cent: Number(paket.gesamt_cent) || 0, fehlt: false, entfaellt: false });
     } else if (vertrag) {
@@ -801,7 +801,7 @@
     const leistungCent = leistungen.reduce((s, z) => s + (z.cent || 0), 0);
     const bezahltCent = zahlungen.filter((z) => !z.fremd).reduce((s, z) => s + z.cent, 0);
     const offenCent = leistungCent - bezahltCent;
-    const teilweise = !!(o.termineAb && ((startTag && startTag < o.termineAb) || ohneVertrag)); // ohne Vertragsdatum ist der Anfang unbekannt
+    const teilweise = !!(o.termineAb && ((startTag ? startTag < o.termineAb : leistungen.length || zahlungen.length) || ohneVertrag)); // ohne Vertragsdatum ist der Anfang unbekannt
     if (angenommen.length) hinweise.push("Für Leistungen vor dem ersten Preis in der Preisliste gilt der früheste Preis (vom " + angenommen.map(kontoDatumDE).join(", ") + " angenommen).");
     const leer = !leistungen.length && !zahlungen.length && !ohneVertrag;
     const status = leer ? "leer" : offenCent > 0 ? "offen" : offenCent < 0 ? (teilweise || fehlt.length ? "unklar" : "guthaben") : "ausgeglichen";

@@ -365,7 +365,9 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 439, "Grundbetrag und Lernapp"), beleg(2, "2026-01-06", 10, "Lernapp ")] });
   gleich("Konto „Grundbetrag und Lernapp“ zählt mit, „Lernapp“ genau nicht", "43900|1000", k.bezahltCent + "|" + (k.fremd.Lernapp || 0));
   // 24. Paket: die Rechnung beginnt mit dem Verkauf
-  k = rechne({ paket, vertragAm: "2025-01-01" }); gleich("Konto Paket: Beginn = Verkaufstag", "2026-01-10", k.startTag);
+  k = rechne({ paket, vertragAm: "2025-01-01" }); gleich("Konto Paket: Beginn = Vertragsdatum, wenn es vor dem Verkauf liegt", "2025-01-01", k.startTag);
+  k = rechne({ paket, vertragAm: "2025-01-01", termineAb: "2025-12-01", belege: [{ id: 1, betrag: 99999, zweck: "Paket", datum: "2026-01-11" }] }); gleich("Konto: alter Vertrag, neues Paket, nur 400 Tage geladen: unklar statt Guthaben", "unklar|true", k.status + "|" + k.teilweise);
+  k = rechne({ belege: [{ id: 1, betrag: 150, zweck: "Reaktivierung 2026", datum: "2026-01-11" }] }); gleich("Konto: Freitext „Reaktivierung 2026“ zählt nicht als Zahlung", "0|false", k.bezahltCent + "|" + (k.status === "guthaben"));
   // 13. Reihenfolge der Leistungen nach Datum, Eingabe wird nicht verändert
   const eingabe = [fs("2026-03-01", "10:00", "10:45"), fs("2026-02-01", "10:00", "10:45")];
   k = rechne({ termine: eingabe });
