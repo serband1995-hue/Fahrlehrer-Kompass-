@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.22.5", datum: "2026-12-22", kurz: "Deine Termine auch im Handy-Kalender.",
+    punkte: ["Unter Einstellungen › Kalender & Arbeit gibt es das Kalender-Abo: ein geheimer Link für iPhone- oder Google-Kalender.",
+             "Schülernamen stehen dort nur kurz (Max M.). Du kannst auch den vollen Namen oder gar keinen wählen.",
+             "Den Link kannst du jederzeit neu erzeugen oder das Abo ausschalten."] },
   { version: "2026.12.21.5", datum: "2026-12-21", kurz: "Büro: Schüler können sich online selbst anmelden.",
     punkte: ["Im Büro unter Einstellungen gibt es das neue Thema „Online-Anmeldung“. Dort schaltest du die Anmeldung ein oder aus und kopierst den Link oder lädst den QR-Code herunter. Sie ist zuerst aus.",
              "Neue Schüler füllen am Handy ein kurzes Formular aus: Name, Geburtsdatum, Handynummer, E-Mail, Adresse und gewünschte Klasse.",
