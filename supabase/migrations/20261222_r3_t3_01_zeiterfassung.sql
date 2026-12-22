@@ -14,7 +14,8 @@
 --     Fahrlehrer/Leitung = Konto (person_art 'profil'), Büro-Person = PIN-Sitzung (person_art 'buero').
 --   * Büro (Rolle buero) und Leitung: alle Zeiten der eigenen Fahrschule lesen.
 --   * Fremde Einträge ändern/nachtragen/löschen: nur Leitung und Super-Admin.
---   * anon: nichts. Endgültig löschen: nur der Zeitplan (Papierkorb nach 7 Tagen). Das Protokoll bleibt.
+--   * anon: nichts. Endgültig löschen: nur der Zeitplan, erst 2 Jahre nach dem Löschen (Aufbewahrung, § 16 ArbZG). Das Protokoll bleibt.
+-- Sicherung (W24): die drei Tabellen kommen in w24_tabellen_liste (Abschnitt 7); der Rückbau darf sie dort stehen lassen (fehlende Tabellen überspringt W24).
 
 -- ===== 1. Tabellen =====
 create table if not exists public.arbeitszeit_einstellungen (
@@ -37,11 +38,13 @@ create table if not exists public.arbeitszeiten (
   nachtraeglich boolean not null default false, -- wurde nachgetragen oder geändert (setzt der Auslöser)
   erstellt_am timestamptz not null default now(),
   geaendert_am timestamptz not null default now(),
-  geloescht_am timestamptz,                     -- null = aktiv, sonst Papierkorb (7 Tage)
+  geloescht_am timestamptz,                     -- null = aktiv, sonst ausgeblendet (Papierkorb, nach 2 Jahren endgültig weg)
+  aenderung_spaet boolean not null default false, -- Merker je Zeile fürs Protokoll, setzt IMMER der Auslöser
   constraint az_ende check (ende is null or (ende > beginn and ende - beginn <= interval '24 hours')),
   constraint az_grund check (grund is null or length(grund) <= 300),
   constraint az_pausen check (jsonb_typeof(pausen) = 'array' and jsonb_array_length(pausen) <= 20)
 );
+alter table public.arbeitszeiten add column if not exists aenderung_spaet boolean not null default false;
 create index if not exists az_fs_datum on public.arbeitszeiten (fahrschule_id, datum);
 create index if not exists az_person_datum on public.arbeitszeiten (person_art, person_id, datum);
 create unique index if not exists az_eine_offen on public.arbeitszeiten (person_art, person_id) where ende is null and geloescht_am is null;
@@ -194,8 +197,9 @@ begin
   else
     new.nachtraeglich := case when tg_op = 'UPDATE' then old.nachtraeglich else false end;
   end if;
-  -- Merker für das Protokoll: war DIESE Änderung nachträglich?
-  perform set_config('kompass.az_nachtraeglich', case when neu_alt or not (alt_punkte <@ neu_punkte) then '1' else '0' end, true);
+  -- Merker je Zeile für das Protokoll: war DIESE Änderung nachträglich? (nicht set_config: beim Sammel-Speichern
+  -- laufen alle AFTER-Auslöser erst nach der letzten Zeile)
+  new.aenderung_spaet := neu_alt or not (alt_punkte <@ neu_punkte);
   return new;
 end $function$;
 revoke all on function public.az_pruefen() from public, anon, authenticated;
@@ -208,7 +212,8 @@ declare
   aktion text;
   alt jsonb;
   neu jsonb;
-  spaet boolean := coalesce(current_setting('kompass.az_nachtraeglich', true), '') = '1';
+  spaet boolean := new.aenderung_spaet;
+  neuer_grund text := new.grund;
   wer text := public.buero_bearbeiter();
 begin
   neu := jsonb_build_object('beginn', new.beginn, 'ende', new.ende, 'pausen', new.pausen);
@@ -218,13 +223,15 @@ begin
     alt := jsonb_build_object('beginn', old.beginn, 'ende', old.ende, 'pausen', old.pausen);
     if old.geloescht_am is null and new.geloescht_am is not null then aktion := 'geloescht';
     elsif old.geloescht_am is not null and new.geloescht_am is null then aktion := 'wiederhergestellt';
-    elsif alt = neu then return null;
-    else aktion := case when spaet then 'korrektur' else 'stempel' end;
+    elsif alt = neu and new.grund is not distinct from old.grund then return null;
+    else aktion := case when spaet or alt = neu then 'korrektur' else 'stempel' end;
     end if;
+    -- eine alte Begründung nicht an eine spätere Änderung hängen
+    if new.grund is not distinct from old.grund then neuer_grund := null; end if;
   end if;
   insert into public.arbeitszeit_protokoll (fahrschule_id, zeit_id, person_art, person_id, person_name, datum, aktion, alt, neu, grund, geaendert_von, geaendert_von_name)
   values (new.fahrschule_id, new.id, new.person_art, new.person_id, new.person_name, new.datum, aktion, alt, neu,
-          case when aktion in ('korrektur','nachtrag') then new.grund end, auth.uid(), wer);
+          case when aktion in ('korrektur','nachtrag') then neuer_grund end, auth.uid(), wer);
   return null;
 end $function$;
 revoke all on function public.az_protokollieren() from public, anon, authenticated;
@@ -269,14 +276,14 @@ drop policy if exists "Arbeitszeit Protokoll lesen" on public.arbeitszeit_protok
 create policy "Arbeitszeit Protokoll lesen" on public.arbeitszeit_protokoll for select to authenticated
   using (public.az_darf_lesen(fahrschule_id, person_art, person_id));
 
--- ===== 6. Papierkorb nach 7 Tagen leeren (nur Zeitplan; das Protokoll bleibt) =====
+-- ===== 6. Gelöschte Zeiten nach 2 Jahren endgültig entfernen (nur Zeitplan; das Protokoll bleibt) =====
 create or replace function public.arbeitszeit_papierkorb_leeren()
  returns integer language plpgsql security definer set search_path to 'public'
 as $function$
 declare n integer;
 begin
   with weg as (
-    delete from public.arbeitszeiten where geloescht_am < now() - interval '7 days'
+    delete from public.arbeitszeiten where geloescht_am < now() - interval '2 years'
     returning *
   ), p as (
     insert into public.arbeitszeit_protokoll (fahrschule_id, zeit_id, person_art, person_id, person_name, datum, aktion, alt)
@@ -292,3 +299,19 @@ begin
   if to_regnamespace('cron') is null then raise notice 'R3_T3: pg_cron fehlt – kein Zeitplan'; return; end if;
   perform cron.schedule('arbeitszeit-papierkorb-leeren', '41 3 * * *', 'select public.arbeitszeit_papierkorb_leeren()');
 end $plan$;
+
+-- ===== 7. Sicherung (W24): die drei Tabellen gehören wiederherstellbar in die Sicherung =====
+-- Ergänzt nur die fehlenden Zeilen in der vorhandenen Liste (wird NICHT ersetzt). Zeiten und Protokoll: „anhaengen“
+-- (eine Rücksicherung ergänzt Fehlendes, ändert und löscht nie), der Schalter: „voll“.
+do $w24$
+declare d text; dazu text := '';
+begin
+  if to_regprocedure('public.w24_tabellen_liste()') is null then raise notice 'R3_T3: w24_tabellen_liste fehlt'; return; end if;
+  d := pg_get_functiondef('public.w24_tabellen_liste()'::regprocedure);
+  if strpos(d, '''arbeitszeit_einstellungen''') = 0 then dazu := dazu || E'(23, ''arbeitszeit_einstellungen'', ''fs'', ''fahrschule_id'', ''voll''),\n    '; end if;
+  if strpos(d, '''arbeitszeiten''') = 0 then dazu := dazu || E'(96, ''arbeitszeiten'', ''fs'', ''fahrschule_id'', ''anhaengen''),\n    '; end if;
+  if strpos(d, '''arbeitszeit_protokoll''') = 0 then dazu := dazu || E'(97, ''arbeitszeit_protokoll'', ''fs'', ''fahrschule_id'', ''anhaengen''),\n    '; end if;
+  if dazu = '' then return; end if;
+  if d !~* '\mvalues\s*\(' then raise exception 'R3_T3: w24_tabellen_liste hat eine unerwartete Form'; end if;
+  execute regexp_replace(d, '\mvalues\s*\(', E'values\n    ' || dazu || '(', 'i');
+end $w24$;

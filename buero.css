@@ -406,6 +406,26 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
   .kopf h1{font-size:28px;}
   .tabelle{display:block;overflow-x:auto;}
 }
+/* R3 T3 Zeiterfassung: alles gut treffbar (≥44 px), am Handy Karten statt seitlich wischbarer Tabelle */
+.zeit-seite .knopf,.zeit-seite .csv-leiste .knopf,.zeit-dialog .knopf,.zeit-seite .textknopf,.zeit-seite summary{min-height:44px;}
+.zeit-seite .knopf,.zeit-dialog .knopf{min-width:44px;}
+.zeit-seite .textknopf{display:inline-flex;align-items:center;}
+.zeit-seite summary{cursor:pointer;line-height:44px;}
+.zeit-karten td>div+div{margin-top:8px;}
+@media (max-width:700px){
+  .tabelle.zeit-karten{display:block;overflow:visible;}
+  .zeit-karten thead{display:none;}
+  .zeit-karten tbody{display:block;}
+  .zeit-karten tr{display:flex;flex-wrap:wrap;column-gap:14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-soft);}
+  .tabelle.zeit-karten td{display:block;order:2;border:0;padding:2px 0;text-align:left;}
+  .tabelle.zeit-karten td.zk-name{order:0;flex:1 1 60%;min-width:0;}
+  .tabelle.zeit-karten td.zk-std{order:1;font-weight:800;}
+  .tabelle.zeit-karten td.zk-voll{flex:1 1 100%;}
+  .zeit-karten .zk-leer{display:none;}
+  .zeit-karten td.zk-std::after{content:" Std";}
+  .zeit-karten td[data-label]::before{content:attr(data-label) ": ";color:var(--muted);}
+  .zeit-karten td:empty{display:none !important;}
+}
 /* Werkstatt 11: ruhige Bewegung (nur transform/opacity, 150-200 ms). Keine Bewegung, wenn der Browser es so wünscht. */
 /* Ohne KI-Look (17.12.2026): Seiten und Einstellungs-Kästen erscheinen sofort, ohne Einblenden */
 .dialog{opacity:0;transform:translateY(6px);transition:opacity .18s cubic-bezier(.2,.8,.2,1),transform .18s cubic-bezier(.2,.8,.2,1),overlay .18s allow-discrete,display .18s allow-discrete;}

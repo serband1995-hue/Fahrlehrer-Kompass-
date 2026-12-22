@@ -67,6 +67,21 @@ async function buero({ nutzer = "ad-1", extra = {}, breite = 1366, hash = "", pi
 const geheZu = async (page, hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await warte(page, 700); };
 const navHat = (page) => page.evaluate(() => [...document.querySelectorAll("nav a")].some((a) => a.getAttribute("href") === "#arbeitszeit"));
 
+console.log("Rechnen");
+{
+  const vor = ZK.tagPlus(HEUTE, -3);
+  const offen = eintrag("o", "profil", "x", "X", vor, "08:00", null), zu = eintrag("g", "profil", "x", "X", vor, "05:00", "07:00");
+  const t = ZK.tag([zu, offen]), m = ZK.monat([offen]);
+  pruefe(t.arbeit === 120 && t.pause === 0 && t.offen, "vergessener Eintrag zählt nicht als Arbeitszeit, bleibt „offen“");
+  pruefe(m.arbeit === 0 && m.anzahlTage === 0 && m.offen === 1 && m.tage.length === 1, "Monat: nur offener Tag zählt nicht mit (wie im Export)");
+  const sek = eintrag("s", "profil", "x", "X", vor, "08:00", "16:00");
+  sek.beginn = new Date(Date.parse(sek.beginn) + 50000).toISOString(); sek.ende = new Date(Date.parse(sek.ende) + 10000).toISOString();
+  pruefe(ZK.tag([sek]).arbeit === 480, "Sekunden: 08:00–16:00 ergibt 8:00");
+  const f = (b, e) => ZK.ausFormular({ datum: vor, beginn: b, ende: e, pausen: [] });
+  pruefe(f("08:00", "07:00").frage === "Über Mitternacht, 23:00 Std. Richtig?", "Ende vor Beginn: Rückfrage");
+  pruefe(!f("22:00", "04:00").frage && !!f("22:00", "04:00").ende && !f("06:00", "20:00").frage, "kurze Nachtschicht und langer Tag ohne Rückfrage");
+}
+
 console.log("Büro: ausgeschaltet");
 {
   const { ctx, page, konsole } = await buero({});
@@ -174,6 +189,54 @@ console.log("Büro: Büro-Person mit PIN (Handy)");
   await ctx.close();
 }
 
+console.log("Büro: Leitung am Handy");
+for (const breite of [360, 412]) {
+  const weg = Object.assign(eintrag("z-weg", "profil", "fl-1", "Anton Muster", gestern, "17:00", "18:00"), { geloescht_am: new Date().toISOString() });
+  const mitPause = Object.assign(eintrag("z-fl1", "profil", "fl-1", "Anton Muster", gestern, "08:00", "16:00"), { pausen: [{ von: ZK.zeitpunkt(gestern, "12:00"), bis: ZK.zeitpunkt(gestern, "12:30") }] });
+  const { ctx, page, konsole } = await buero({ extra: Object.assign({}, AN, { arbeitszeiten: [mitPause, weg] }), breite });
+  const klein = () => page.evaluate(() => [...document.querySelectorAll(".zeit-seite .knopf, .zeit-seite .textknopf, .zeit-seite summary, dialog[open] .knopf")]
+    .filter((e) => e.offsetParent).map((e) => [e.textContent.trim(), Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]).filter((x) => x[1] < 44 || x[2] < 44));
+  const wischt = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".zeit-karten")].some((e) => e.scrollWidth - e.clientWidth > 1));
+  await geheZu(page, `#arbeitszeit?monat=${ZK.monatVon(gestern)}`);
+  pruefe(!(await wischt()), breite + " px: Monatsübersicht ohne seitliches Wischen");
+  pruefe((await page.locator(".zeit-karten tr", { hasText: "Anton Muster" }).locator("td.zk-std").isVisible()) && (await page.locator("#bzInhalt").innerText()).includes("7:30"), breite + " px: Name und Stunden sichtbar");
+  pruefe((await page.locator("#bzInhalt").innerText()).includes("im Papierkorb: 1"), "Leitung sieht, wo etwas im Papierkorb liegt");
+  let k = await klein(); pruefe(!k.length, breite + " px: Übersicht Tippflächen ≥ 44 " + JSON.stringify(k));
+  await foto(page, "buero-uebersicht-" + breite);
+  await geheZu(page, `#arbeitszeit?monat=${ZK.monatVon(gestern)}&person=profil:fl-1`);
+  await page.click("#bzInhalt summary");
+  pruefe(!(await wischt()), breite + " px: Personenseite ohne seitliches Wischen");
+  pruefe((await page.locator("#bzInhalt").innerText()).includes("nach 2 Jahren endgültig entfernt"), "Papierkorb nennt 2 Jahre");
+  k = await klein(); pruefe(!k.length, breite + " px: Personenseite Tippflächen ≥ 44 " + JSON.stringify(k));
+  await foto(page, "buero-person-" + breite);
+  await page.click("[data-bzaendern]"); await warte(page);
+  await page.click("dialog[open] [data-pneu]");
+  k = await klein(); pruefe(!k.length, breite + " px: Fenster Tippflächen ≥ 44 " + JSON.stringify(k));
+  pruefe(!konsole.length, "keine JS-Fehler " + konsole.join(" | "));
+  await ctx.close();
+}
+
+console.log("Büro: Nachtrag über Mitternacht und Grund");
+{
+  const vor = ZK.tagPlus(HEUTE, -3);
+  const extra = Object.assign({}, AN, { arbeitszeiten: [Object.assign(eintrag("z-g", "profil", "fl-1", "Anton Muster", vor, "08:00", "10:00"), { grund: "früher" })] });
+  const { ctx, page, konsole } = await buero({ extra });
+  await geheZu(page, `#arbeitszeit?monat=${ZK.monatVon(vor)}&person=profil:fl-1`);
+  await page.click("[data-bzaendern]"); await warte(page);
+  await page.fill('dialog[open] input[name="ende"]', "07:00");
+  await page.click("dialog[open] footer button[value=ok]"); await warte(page);
+  pruefe((await page.locator("dialog[open]").last().innerText()).includes("Über Mitternacht, 23:00 Std. Richtig?"), "Rückfrage vor dem Speichern");
+  await page.locator("dialog[open]").last().locator("footer [data-schliessen]").last().click(); await warte(page, 700);
+  const lies = async () => (await tab(page, "arbeitszeiten")).find((x) => x.id === "z-g");
+  pruefe(ZK.uhr((await lies()).ende) === "10:00" && (await page.locator("dialog[open]").count()) === 1, "„Nein“: nichts gespeichert, Fenster bleibt");
+  await page.click("dialog[open] footer button[value=ok]"); await warte(page);
+  await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 900);
+  const z = await lies();
+  pruefe(ZK.uhr(z.ende) === "07:00" && z.grund === "früher", "„Ja“ speichert; leeres Grund-Feld lässt den alten Grund stehen");
+  pruefe(!konsole.length, "keine JS-Fehler " + konsole.join(" | "));
+  await ctx.close();
+}
+
 /* ---------- App (Fahrlehrer) ---------- */
 async function app(extra, breite = 360, hoehe = 780) {
   const { ctx, page, konsole } = await kontext(breite, hoehe);
@@ -216,16 +279,18 @@ console.log("App: eingeschaltet, Fahrlehrer am Handy");
   let z = (await tab(page, "arbeitszeiten")).find((x) => x.person_id === "fl-1" && !x.ende);
   pruefe(!!z, "Beginn mit einem Tipp");
   pruefe((await page.locator("#zeitKarte").innerText()).includes("Im Dienst seit"), "laufender Status sichtbar");
+  pruefe((await page.locator('#zeitKarte [data-stand="gruen"] .h2-live').count()) === 1, "laufend: fett mit grünem Punkt");
   await foto(page, "app-heute");
   await page.click('#zeitKarte [data-zeit="pause"]'); await warte(page, 900);
   pruefe((await page.locator("#zeitKarte").innerText()).includes("Pause seit"), "Pause läuft");
+  pruefe((await page.locator('#zeitKarte [data-stand="gelb"]').count()) === 1, "Pause: gelb");
   await page.click('#zeitKarte [data-zeit="weiter"]'); await warte(page, 900);
   await page.click('#zeitKarte [data-zeit="ende"]'); await warte(page, 900);
   z = (await tab(page, "arbeitszeiten")).find((x) => x.id === z.id);
   pruefe(!!z.ende && z.pausen.length === 1 && !z.nachtraeglich, "Ende gespeichert, normales Stempeln gilt nicht als nachträglich");
 
   await page.click('#zeitKarte [data-zeit="seite"]'); await warte(page, 1200);
-  pruefe((await page.locator("#tbTitle").innerText()) === "Zeiten", "Seite „Zeiterfassung“ offen");
+  pruefe((await page.locator("#tbTitle").innerText()) === "Zeiterfassung", "Seite „Zeiterfassung“ offen");
   if (ZK.monatVon(gestern) !== ZK.monatVon(HEUTE)) { await page.click("#zeitZurueckM"); await warte(page, 800); }
   let t = await page.locator("#zeitSeite").innerText();
   pruefe(t.includes("08:00–15:00") && !t.includes("09:00–17:00"), "nur die eigenen Zeiten");
@@ -242,6 +307,30 @@ console.log("App: eingeschaltet, Fahrlehrer am Handy");
   pruefe(breit <= 1, "360 px: nichts ragt seitlich hinaus (" + breit + ")");
   await page.goBack(); await warte(page, 900);
   pruefe((await page.locator("#zeitSeite").count()) === 0 && page.url().startsWith(basis), "Zurück führt zu „Heute“, App bleibt offen");
+  pruefe(!konsole.length, "keine JS-Fehler " + konsole.join(" | "));
+  await ctx.close();
+}
+
+console.log("App: vergessen, einziger Eintrag, online, Schalter aus");
+{
+  const extra = Object.assign({}, AN, { arbeitszeiten: [eintrag("z-alt", "profil", "fl-1", "Anton Muster", ZK.tagPlus(HEUTE, -2), "08:00", null)] });
+  const { ctx, page, konsole } = await app(extra);
+  pruefe((await page.locator('#zeitKarte [data-stand="rot"]').innerText().catch(() => "")).includes("Nicht ausgestempelt"), "vergessen: rot");
+  const setze = (fn) => page.evaluate(fn);
+  await setze(() => { window.__FAKE.tabellen.arbeitszeiten.length = 0; window.dispatchEvent(new Event("online")); });
+  await warte(page, 900);
+  pruefe((await page.locator("#zeitKarte").innerText()).includes("Noch nicht gestempelt"), "online: Karte lädt neu");
+  await page.click('#zeitKarte [data-zeit="beginn"]'); await warte(page, 900);
+  await page.click('#zeitKarte [data-zeit="ende"]'); await warte(page, 900);
+  await page.click('#zeitKarte [data-zeit="seite"]'); await warte(page, 1200);
+  await page.click("[data-zeile]"); await warte(page);
+  await page.click("#zfWeg"); await warte(page, 900);
+  pruefe((await page.locator("#zeitKarte").innerText()).includes("Noch nicht gestempelt"), "einzigen Eintrag gelöscht: „Noch nicht gestempelt“");
+  await setze(() => { window.__FAKE.tabellen.arbeitszeit_einstellungen[0].aktiv = false; });
+  const n = (await tab(page, "arbeitszeiten")).length;
+  await page.click('#zeitKarte [data-zeit="beginn"]'); await warte(page, 900);
+  pruefe((await tab(page, "arbeitszeiten")).length === n && !(await menuSichtbar(page)), "inzwischen ausgeschaltet: kein Stempel, Menüpunkt weg");
+  pruefe(await page.evaluate(() => document.querySelector('.nav-item[data-nav="zeit"]').hidden), "Menüpunkt trägt „hidden“");
   pruefe(!konsole.length, "keine JS-Fehler " + konsole.join(" | "));
   await ctx.close();
 }

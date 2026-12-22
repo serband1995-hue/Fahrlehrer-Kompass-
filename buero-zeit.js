@@ -59,7 +59,7 @@
       text = p ? `Pause seit ${Z.uhr(p.von)}. Gearbeitet: ${Z.dauer(t.arbeit)} Std.` : `Im Dienst seit ${Z.uhr(o.beginn)}. Gearbeitet: ${Z.dauer(t.arbeit)} Std.`;
       knoepfe = (p ? k("weiter", "Pause beenden", true) : k("pause", "Pause")) + k("ende", "Arbeit beenden", !p);
     } else {
-      text = B.heutige.length ? `Heute ${Z.dauer(t.arbeit)} Std gearbeitet.` : "Noch nicht gestempelt.";
+      text = Z.aktive(B.heutige).length ? `Heute ${Z.dauer(t.arbeit)} Std gearbeitet.` : "Noch nicht gestempelt.";
       knoepfe = k("beginn", "Arbeit beginnen", true);
     }
     return `<div class="karte zeit-karte"><div class="karte-kopf"><h2>Meine Arbeitszeit</h2><div class="knopfreihe">${knoepfe}</div></div>
@@ -71,12 +71,15 @@
     if (B.beschaeftigt) return; B.beschaeftigt = true;
     document.querySelectorAll("[data-bzeit]").forEach((b) => { b.disabled = true; });
     try {
+      await laden(); // Schalter und Stand frisch
+      if (!sichtbar()) { toast("Die Zeiterfassung ist ausgeschaltet.", true); return; }
+      if (akt !== "beginn" && !B.offene) toast("Inzwischen schon beendet. Die Anzeige wurde neu geladen.");
       if (akt === "beginn") { await Z.beginnen(supa, w); toast("Arbeit begonnen"); }
       else if (B.offene && akt === "pause") { await Z.pauseBeginnen(supa, B.offene); toast("Pause begonnen"); }
       else if (B.offene && akt === "weiter") { await Z.weiter(supa, B.offene); toast("Pause beendet"); }
       else if (B.offene && akt === "ende") { await Z.beenden(supa, B.offene); toast("Arbeit beendet"); }
     } catch (e) { toast(Z.fehlerText(e), true); }
-    try { await neu(); } finally { B.beschaeftigt = false; }
+    finally { try { await neu(); } finally { B.beschaeftigt = false; } }
   }
   function binde(ziel) { ziel.querySelectorAll("[data-bzeit]").forEach((b) => b.addEventListener("click", () => stempeln(b.dataset.bzeit))); }
   async function neu() { await ladeEigene(); B.monat = null; zeichne(); }
@@ -106,7 +109,7 @@
       <b>${esc(Z.monatName(o.monat))}</b>
       <a class="knopf klein" href="${adresse(Z.monatPlus(o.monat, 1), o.art, o.pid)}" aria-label="Nächster Monat">›</a></div>`;
     const da = B.monat && B.monat.k === schluessel(o);
-    return `${karte()}${kopf}<div id="bzInhalt">${da ? inhalt(o) : `<p class="leer">Zeiten werden geladen …</p>`}</div>`;
+    return `<div class="zeit-seite">${karte()}${kopf}<div id="bzInhalt">${da ? inhalt(o) : `<p class="leer">Zeiten werden geladen …</p>`}</div></div>`;
   }
   function nachher(ziel) {
     binde(ziel);
@@ -140,34 +143,35 @@
     if (s.warnungen) t.push(`<span class="marke-pill gelb">Pause zu kurz: ${s.warnungen}</span>`);
     if (s.offen) t.push(`<span class="marke-pill rot">offen: ${s.offen}</span>`);
     if (s.nachtraeglich) t.push(`<span class="marke-pill">nachträglich: ${s.nachtraeglich}</span>`);
-    return t.join(" ") || `<span class="leise">–</span>`;
+    return t.join(" ") || `<span class="leise zk-leer">–</span>`;
   }
   function uebersichtHTML(o, m) {
     const zeilen = personen(m.zeilen).map((p) => {
-      const s = Z.monat(m.zeilen.filter((z) => z.person_art === p.art && z.person_id === p.pid));
-      return `<tr><td><a class="textknopf" href="${adresse(o.monat, p.art, p.pid)}"><b>${esc(p.name)}</b></a></td><td>${p.rolle}</td>
-        <td class="zahlspalte">${s.anzahlTage}</td><td class="zahlspalte">${Z.dauer(s.arbeit)}</td><td class="zahlspalte">${Z.dauer(s.pause)}</td><td>${hinweise(s)}</td></tr>`;
+      const eigene = m.zeilen.filter((z) => z.person_art === p.art && z.person_id === p.pid), s = Z.monat(eigene);
+      const weg = darfAendern(p.art, p.pid) ? eigene.filter((z) => z.geloescht_am).length : 0;
+      return `<tr><td class="zk-name"><a class="textknopf" href="${adresse(o.monat, p.art, p.pid)}"><b>${esc(p.name)}</b></a></td><td data-label="Bereich">${p.rolle}</td>
+        <td class="zahlspalte" data-label="Tage">${s.anzahlTage}</td><td class="zahlspalte zk-std">${Z.dauer(s.arbeit)}</td><td class="zahlspalte" data-label="Pausen">${Z.dauer(s.pause)}</td><td>${hinweise(s)}${weg ? ` <span class="marke-pill">im Papierkorb: ${weg}</span>` : ""}</td></tr>`;
     }).join("");
     return `<div class="karte"><div class="karte-kopf"><h2>Monatsübersicht</h2></div>
-      ${zeilen ? `<table class="tabelle" data-csv="Arbeitszeit Übersicht ${esc(o.monat)}"><thead><tr><th>Name</th><th>Bereich</th><th class="zahlspalte">Tage</th><th class="zahlspalte">Arbeitszeit</th><th class="zahlspalte">Pausen</th><th>Hinweise</th></tr></thead><tbody>${zeilen}</tbody></table>` : `<p class="leer">Noch keine Personen.</p>`}
+      ${zeilen ? `<table class="tabelle zeit-karten" data-csv="Arbeitszeit Übersicht ${esc(o.monat)}"><thead><tr><th>Name</th><th>Bereich</th><th class="zahlspalte">Tage</th><th class="zahlspalte">Arbeitszeit</th><th class="zahlspalte">Pausen</th><th>Hinweise</th></tr></thead><tbody>${zeilen}</tbody></table>` : `<p class="leer">Noch keine Personen.</p>`}
       <p class="leise klein">Auf den Namen tippen: Tage ansehen, drucken, als CSV speichern${leitung() ? ", nachtragen und ändern" : ""}.</p></div>`;
   }
   function personName(o, m) { const p = personen(m.zeilen).find((x) => x.art === o.art && x.pid === o.pid); return p ? p.name : "Unbekannt"; }
   function personHTML(o, m) {
     const darf = darfAendern(o.art, o.pid), s = Z.monat(m.zeilen), weg = m.zeilen.filter((z) => z.geloescht_am);
-    const tage = s.tage.map((t) => `<tr><td><b>${Z.wochentag(t.datum)}</b> ${Z.datumDE(t.datum)}</td>
-      <td>${t.zeilen.map((z) => `<div>${Z.uhr(z.beginn)}–${z.ende ? Z.uhr(z.ende) : "läuft"}${z.nachtraeglich ? ' <span class="leise klein">nachträglich</span>' : ""}
+    const tage = s.tage.map((t) => `<tr><td class="zk-name"><b>${Z.wochentag(t.datum)}</b> ${Z.datumDE(t.datum)}</td>
+      <td class="zk-voll">${t.zeilen.map((z) => `<div>${Z.uhr(z.beginn)}–${z.ende ? Z.uhr(z.ende) : Z.vergessen(z) ? '<span class="marke-pill rot">offen</span>' : "läuft"}${z.nachtraeglich ? ' <span class="leise klein">nachträglich</span>' : ""}
         ${darf ? `<button type="button" class="knopf klein" data-bzaendern="${esc(z.id)}">Ändern</button>` : `<button type="button" class="knopf klein" data-bzverlauf="${esc(z.id)}">Verlauf</button>`}</div>`).join("")}</td>
-      <td class="zahlspalte">${Z.dauer(t.pause)}</td><td class="zahlspalte">${Z.dauer(t.arbeit)}</td>
-      ${o.art === "profil" ? `<td class="zahlspalte">${m.fahrten[t.datum] ? Z.dauer(m.fahrten[t.datum]) : "–"}</td>` : ""}
+      <td class="zahlspalte" data-label="Pause">${Z.dauer(t.pause)}</td><td class="zahlspalte zk-std">${Z.dauer(t.arbeit)}</td>
+      ${o.art === "profil" ? `<td class="zahlspalte" data-label="Fahrstunden">${m.fahrten[t.datum] ? Z.dauer(m.fahrten[t.datum]) : "–"}</td>` : ""}
       <td>${t.warnung ? `<span class="marke-pill gelb">${esc(t.warnung)}</span>` : ""}</td></tr>`).join("");
     return `<p><a class="knopf klein" href="${adresse(o.monat)}">‹ Alle Personen</a></p>
       <div class="karte"><div class="karte-kopf"><h2>${esc(personName(o, m))}</h2><div class="knopfreihe">
         ${darf ? '<button type="button" class="knopf haupt" id="bzNeu">Nachtragen</button>' : ""}
         <button type="button" class="knopf" id="bzDruck">Drucken / PDF</button><button type="button" class="knopf" id="bzCsv">Als CSV</button></div></div>
       <p id="bzSumme">${s.anzahlTage} ${s.anzahlTage === 1 ? "Tag" : "Tage"}, Arbeitszeit ${Z.dauer(s.arbeit)} Std, Pausen ${Z.dauer(s.pause)} Std</p>
-      ${tage ? `<table class="tabelle"><thead><tr><th>Tag</th><th>Zeit</th><th class="zahlspalte">Pause</th><th class="zahlspalte">Arbeitszeit</th>${o.art === "profil" ? '<th class="zahlspalte">Fahrstunden</th>' : ""}<th>Hinweis</th></tr></thead><tbody>${tage}</tbody></table>` : `<p class="leer">In diesem Monat ist noch nichts eingetragen.</p>`}
-      ${weg.length ? `<details><summary>Papierkorb (${weg.length})</summary><p class="leise klein">Nach 7 Tagen endgültig weg. Das Änderungsprotokoll bleibt.</p>
+      ${tage ? `<table class="tabelle zeit-karten"><thead><tr><th>Tag</th><th>Zeit</th><th class="zahlspalte">Pause</th><th class="zahlspalte">Arbeitszeit</th>${o.art === "profil" ? '<th class="zahlspalte">Fahrstunden</th>' : ""}<th>Hinweis</th></tr></thead><tbody>${tage}</tbody></table>` : `<p class="leer">In diesem Monat ist noch nichts eingetragen.</p>`}
+      ${weg.length ? `<details><summary>Papierkorb (${weg.length})</summary><p class="leise klein">Gelöschte Zeiten werden ausgeblendet und nach 2 Jahren endgültig entfernt. Das Änderungsprotokoll bleibt.</p>
         ${weg.map((z) => `<p>${Z.datumDE(z.datum)} ${Z.uhr(z.beginn)}–${z.ende ? Z.uhr(z.ende) : "offen"} ${darf ? `<button type="button" class="knopf klein" data-bzzurueck="${esc(z.id)}">Wiederherstellen</button>` : ""}</p>`).join("")}</details>` : ""}</div>`;
   }
   function bindeInhalt(ziel, o) {
@@ -182,6 +186,7 @@
     el.querySelectorAll("[data-bzaendern]").forEach((b) => b.addEventListener("click", () => formular(person(), zeile(b.dataset.bzaendern))));
     el.querySelectorAll("[data-bzverlauf]").forEach((b) => b.addEventListener("click", () => {
       const dlg = oeffneDialog("Änderungen", '<div id="bzProtokoll"><p class="leise">Lade …</p></div>', async () => true, "Schließen");
+      dlg.classList.add("zeit-dialog");
       const ab = dlg.querySelector("footer [data-schliessen]"); if (ab) ab.remove();
       protokollZeigen(dlg, b.dataset.bzverlauf);
     }));
@@ -216,7 +221,10 @@
         pausen: [...form.querySelectorAll("[data-pause]")].map((p) => ({ von: p.querySelector('[name="pv"]').value, bis: p.querySelector('[name="pb"]').value })) };
       const r = Z.ausFormular(werte, z);
       if (r.fehler) { toast(r.fehler, true); return false; }
-      r.grund = form.grund.value.trim() || null;
+      if (r.frage && !(await bestaetige("Über Mitternacht?", r.frage, "Ja, speichern", "Nein, ändern", true))) return false;
+      delete r.frage;
+      const grund = form.grund.value.trim();
+      if (grund) r.grund = grund;
       try {
         if (z) await Z.aendern(supa, z, r); else await Z.anlegen(supa, person, r);
       } catch (e) { toast(Z.fehlerText(e), true); if (e.code !== "ZEIT") return false; neu(); return true; }
@@ -224,6 +232,7 @@
       neu();
       return true;
     });
+    dlg.classList.add("zeit-dialog");
     const bindeWeg = () => dlg.querySelectorAll("[data-pweg]").forEach((b) => { b.onclick = () => { b.closest("[data-pause]").remove(); dlg.dataset.geaendert = "1"; }; });
     bindeWeg();
     dlg.querySelector("[data-pneu]").addEventListener("click", () => { dlg.querySelector("[data-pausen]").insertAdjacentHTML("beforeend", pause({ von: "", bis: "" })); dlg.dataset.geaendert = "1"; bindeWeg(); });
@@ -233,7 +242,10 @@
       try {
         const weg = await Z.loeschen(supa, z);
         dlg.close(); neu();
-        toastUndo("Eintrag gelöscht (7 Tage im Papierkorb)", async () => { await Z.herstellen(supa, weg); await neu(); });
+        toastUndo("Eintrag gelöscht (liegt im Papierkorb)", async () => {
+          try { await Z.herstellen(supa, weg); toast("Wiederhergestellt"); } catch (e) { toast(Z.fehlerText(e), true); }
+          await neu();
+        });
       } catch (e) { toast(Z.fehlerText(e), true); }
     });
   }
@@ -257,5 +269,6 @@
     },
   });
 
+  window.addEventListener("online", () => { if (sichtbar() && document.querySelector(".zeit-karte")) neu(); });
   window.BZeit = { laden, sichtbar, karte, binde, render, nachher };
 })();

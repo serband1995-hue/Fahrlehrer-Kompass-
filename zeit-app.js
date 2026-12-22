@@ -20,6 +20,7 @@
   function setzeAn(x) {
     an = x;
     if (x) document.body.dataset.zeit = "1"; else delete document.body.dataset.zeit; // blendet den Menüpunkt ein/aus
+    document.querySelectorAll('.nav-item[data-nav="zeit"]').forEach((b) => { b.hidden = !x; });
   }
 
   // Schalter, laufende Zeit und heutige Einträge laden
@@ -44,7 +45,7 @@
   /* ---------- Stempel-Karte ---------- */
   function statusText() {
     if (!geladen) return "Stand gerade nicht abrufbar (keine Verbindung).";
-    if (!offene) { const t = Z.tag(heutige); return t.arbeit || heutige.length ? `Heute ${Z.dauer(t.arbeit)} Std gearbeitet.` : "Noch nicht gestempelt."; }
+    if (!offene) { const t = Z.tag(heutige); return Z.aktive(heutige).length ? `Heute ${Z.dauer(t.arbeit)} Std gearbeitet.` : "Noch nicht gestempelt."; }
     if (Z.vergessen(offene)) return `Nicht ausgestempelt: ${Z.wochentag(offene.datum)} ${Z.datumDE(offene.datum)} ab ${Z.uhr(offene.beginn)}.`;
     const p = Z.laufendePause(offene), alle = heutige.filter((z) => z.id !== offene.id).concat(offene);
     return p ? `Pause seit ${Z.uhr(p.von)}. Gearbeitet: ${Z.dauer(Z.tag(alle).arbeit)} Std.` : `Im Dienst seit ${Z.uhr(offene.beginn)}. Gearbeitet: ${Z.dauer(Z.tag(alle).arbeit)} Std.`;
@@ -56,11 +57,18 @@
     if (Z.vergessen(offene)) return k("nachtragen-offen", "Ende nachtragen", true) + (Date.now() - new Date(offene.beginn).getTime() < 16 * 3600000 ? k("ende", "Jetzt beenden") : "");
     return (Z.laufendePause(offene) ? k("weiter", "Pause beenden", true) : k("pause", "Pause")) + k("ende", "Arbeit beenden", !Z.laufendePause(offene));
   }
+  // Laufend: fett mit grünem Punkt (wie „Jetzt dran“), Pause: gelber Punkt, vergessen auszustempeln: rot
+  function statusZeile() {
+    const art = !geladen || !offene ? "" : Z.vergessen(offene) ? "rot" : Z.laufendePause(offene) ? "gelb" : "gruen";
+    if (!art) return `<p class="muted-p" role="status" style="margin:0 0 10px;">${e(statusText())}</p>`;
+    return `<p role="status" data-stand="${art}" style="display:flex;gap:8px;align-items:baseline;margin:0 0 10px;font-weight:800;color:${art === "rot" ? "var(--rot)" : "var(--txt)"};">
+      <span class="h2-live" aria-hidden="true" style="background:var(--${art});${art === "gruen" ? "" : "animation:none;"}"></span><span>${e(statusText())}</span></p>`;
+  }
   function karteHTML(mitLink) {
     const warn = geladen ? Z.tag(heutige.filter((z) => !offene || z.id !== offene.id).concat(offene && !Z.vergessen(offene) ? [offene] : [])).warnung : "";
     return `<div class="res-block" style="animation:none;">
       <h4 style="margin-bottom:4px;">Arbeitszeit</h4>
-      <p class="muted-p" role="status" style="margin:0 0 10px;">${e(statusText())}</p>
+      ${statusZeile()}
       ${warn ? `<p class="muted-p" style="margin:0 0 10px;font-weight:700;">Hinweis: ${e(warn)}.</p>` : ""}
       <div style="display:flex;flex-wrap:wrap;gap:8px;">${knoepfe()}</div>
       ${mitLink ? `<button type="button" class="btn btn-ghost" data-zeit="seite" style="margin-top:8px;width:100%;">Meine Zeiten</button>` : ""}
@@ -90,18 +98,21 @@
     if (beschaeftigt) return; beschaeftigt = true; // Doppel-Tipp
     document.querySelectorAll("[data-zeit]").forEach((b) => { b.disabled = true; });
     try {
+      await lade(); // Schalter und Stand frisch: die Leitung kann inzwischen ausgeschaltet haben
+      if (!an) { toast("Die Zeiterfassung ist ausgeschaltet."); return; }
       const sb = getSupa();
+      if (geladen && akt !== "beginn" && !offene) toast("Inzwischen schon beendet. Die Anzeige wurde neu geladen.");
       if (akt === "beginn") { await Z.beginnen(sb, w); toast("Arbeit begonnen ✓"); }
       else if (offene && akt === "pause") { await Z.pauseBeginnen(sb, offene); toast("Pause begonnen"); }
       else if (offene && akt === "weiter") { await Z.weiter(sb, offene); toast("Pause beendet ✓"); }
       else if (offene && akt === "ende") { await Z.beenden(sb, offene); toast("Arbeit beendet ✓"); }
     } catch (f) { toast(Z.fehlerText(f)); }
-    try { await neuAlles(); } finally { beschaeftigt = false; }
+    finally { try { await neuAlles(); } finally { beschaeftigt = false; } }
   }
 
   /* ---------- Seite ---------- */
   ZAPP.seite = function () {
-    $("#tbTitle").textContent = "Zeiten"; setFab(false); view.scrollTop = 0;
+    $("#tbTitle").textContent = "Zeiterfassung"; setFab(false); view.scrollTop = 0;
     if (!monat) monat = Z.monatVon(Z.tagVon(Date.now()));
     view.innerHTML = `<div class="view-inner view-read" id="zeitSeite"><p class="muted-p">Lade …</p></div>`;
     lade().then(seiteLaden);
@@ -127,7 +138,7 @@
     const tage = sum.tage.slice().reverse().map((t) => `<div class="az-block">
         <div class="az-toggle-h"><span class="az-h" style="margin:0;">${Z.wochentag(t.datum)} ${Z.datumDE(t.datum)}</span><b>${Z.dauer(t.arbeit)} Std</b></div>
         ${t.zeilen.map((z) => `<button type="button" class="es-act" data-zeile="${e(z.id)}" style="display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:8px;min-height:48px;align-items:center;">
-          <span>${Z.uhr(z.beginn)}–${z.ende ? Z.uhr(z.ende) : "läuft"}${Z.block(z).pause ? `, Pause ${Z.dauer(Z.block(z).pause)}` : ""}${z.nachtraeglich ? `<br><span class="muted-p" style="font-size:12px;">nachträglich geändert</span>` : ""}</span><span style="color:var(--akzent);font-weight:700;">Ändern</span></button>`).join("")}
+          <span>${Z.uhr(z.beginn)}–${z.ende ? Z.uhr(z.ende) : Z.vergessen(z) ? `<b style="color:var(--rot);">offen</b>` : "läuft"}${!Z.vergessen(z) && Z.block(z).pause ? `, Pause ${Z.dauer(Z.block(z).pause)}` : ""}${z.nachtraeglich ? `<br><span class="muted-p" style="font-size:12px;">nachträglich geändert</span>` : ""}</span><span style="color:var(--akzent-bright);font-weight:700;">Ändern</span></button>`).join("")}
         ${fahrten[t.datum] ? `<p class="muted-p" style="margin:8px 0 0;font-size:12.5px;">Fahrstunden laut Kalender: ${Z.dauer(fahrten[t.datum])} Std</p>` : ""}
         ${t.warnung ? `<p class="muted-p" style="margin:6px 0 0;font-size:12.5px;font-weight:700;">Hinweis: ${e(t.warnung)}.</p>` : ""}
       </div>`).join("");
@@ -145,8 +156,8 @@
         <button type="button" class="es-act" id="zeitCsv" style="flex:1 1 90px;min-height:48px;text-align:center;">CSV</button>
       </div>
       ${tage || `<p class="muted-p">In diesem Monat ist noch nichts eingetragen.</p>`}
-      ${weg.length ? `<details style="margin-top:14px;"><summary style="min-height:44px;cursor:pointer;">Papierkorb (${weg.length})</summary><p class="muted-p" style="font-size:12.5px;">Nach 7 Tagen endgültig weg. Das Änderungsprotokoll bleibt.</p>
-        ${weg.map((z) => `<button type="button" class="es-act" data-zurueck="${e(z.id)}" style="display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:8px;min-height:48px;align-items:center;"><span>${Z.datumDE(z.datum)} ${Z.uhr(z.beginn)}–${z.ende ? Z.uhr(z.ende) : "offen"}</span><span style="color:var(--akzent);font-weight:700;">Wiederherstellen</span></button>`).join("")}</details>` : ""}`;
+      ${weg.length ? `<details style="margin-top:14px;"><summary style="min-height:44px;cursor:pointer;">Papierkorb (${weg.length})</summary><p class="muted-p" style="font-size:12.5px;">Gelöschte Zeiten werden ausgeblendet und nach 2 Jahren endgültig entfernt. Das Änderungsprotokoll bleibt.</p>
+        ${weg.map((z) => `<button type="button" class="es-act" data-zurueck="${e(z.id)}" style="display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:8px;min-height:48px;align-items:center;"><span>${Z.datumDE(z.datum)} ${Z.uhr(z.beginn)}–${z.ende ? Z.uhr(z.ende) : "offen"}</span><span style="color:var(--akzent-bright);font-weight:700;">Wiederherstellen</span></button>`).join("")}</details>` : ""}`;
     zeichneKarte();
     const wechsel = (n) => { monat = Z.monatPlus(monat, n); seiteLaden(); };
     el("zeitZurueckM").addEventListener("click", () => wechsel(-1));
@@ -202,7 +213,10 @@
         pausen: [...form.querySelectorAll("[data-pause]")].map((p) => { const i = p.querySelectorAll("input"); return { von: i[0].value, bis: i[1].value }; }) };
       const r = Z.ausFormular(werte, z);
       if (r.fehler) { toast(r.fehler); return; }
-      r.grund = el("zfGrund").value.trim().slice(0, 300) || null;
+      if (r.frage && !confirm(r.frage)) return;
+      delete r.frage;
+      const grund = el("zfGrund").value.trim().slice(0, 300);
+      if (grund) r.grund = grund;
       laeuft = true; el("zfOk").disabled = true;
       try {
         if (z) await Z.aendern(getSupa(), z, r); else await Z.anlegen(getSupa(), w, r);
@@ -215,7 +229,7 @@
       try {
         const neu = await Z.loeschen(getSupa(), z);
         closeSheet(); neuAlles();
-        toastUndo("Eintrag gelöscht (7 Tage im Papierkorb)", async () => {
+        toastUndo("Eintrag gelöscht (liegt im Papierkorb)", async () => {
           try { await Z.herstellen(getSupa(), neu); toast("Wiederhergestellt ✓"); } catch (x) { toast(Z.fehlerText(x)); }
           neuAlles();
         });
@@ -233,6 +247,8 @@
 
   // Laufende Zeit jede Minute neu; nach dem Zurückkommen in die App frisch laden
   setInterval(() => { if (an && offene && document.visibilityState === "visible" && el("zeitKarte") && !el("zeitKarte").contains(document.activeElement)) zeichneKarte(); }, 60000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && el("zeitKarte")) ZAPP.pruefen(); });
+  // Zurück in der App oder wieder online: Karte (und offene Seite „Zeiterfassung“) frisch laden
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && el("zeitKarte")) neuAlles(); });
+  window.addEventListener("online", () => { if (el("zeitKarte")) neuAlles(); });
   [3000, 9000].forEach((t) => setTimeout(() => { if (!geladen && wer()) ZAPP.pruefen(); }, t));
 })();

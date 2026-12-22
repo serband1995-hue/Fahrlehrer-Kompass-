@@ -64,6 +64,8 @@
 -- W37b S1 (Migration 20261208_w37b_02_strecken_leitung_ansehen.sql, eingespielt am 01.12.2026): fs_strecken_darf_verwalten()
 --   nur noch buero und super_admin (ohne fahrschule_admin). Leitung sieht Strecken nur an; ändern/löschen: Verfasser, Büro, Super-Admin.
 --   Rückweg: supabase/rueckweg/20261208_w37b_02_rueckweg.sql
+-- R2n (Migration 20261222_r2n_01, NUR als Datei nachgetragen, NICHT live): public_bookings.schueler_id; Auslöser trg_buchung_ueberlappung (BEFORE INSERT,
+--   keine überlappenden bestätigten Buchungen je Fahrlehrer und Tag, außer lc_termin_id/art gesetzt); neue Regel „Super Admin liest Buchungen“ (select).
 -- Wichtig zu wissen:
 --   * profiles: jeder darf sein EIGENES Profil ändern („Eigenes Profil ändern“). Rolle, Fahrschule, E-Mail, aktiv
 --     (und ab Migration 20261121_zugang_02 faehrt_selbst) schützt der Trigger profil_schutz (nur Super-Admin oder Server).

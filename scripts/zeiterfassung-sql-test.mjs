@@ -50,9 +50,18 @@ await db.exec(`
     ('${LA}','${A}','fahrschule_admin',true,'Lea Muster'),('${FL2}','${A}','fahrlehrer',true,'Frida Muster'),('${LB}','${B}','fahrschule_admin',true,'Leo Fremd');
   insert into public.buero_personen values ('${P1}','${A}','Mia Muster'),('${P2}','${A}','Noah Muster'),('${PB}','${B}','Bo Fremd');
 `);
+// Sicherungsliste wie zuletzt eingespielt (W44), damit die Ergänzung am echten Text geprüft wird
+const W44 = readFileSync(R + "migrations/20261210_w44_02_fuhrpark.sql", "utf8");
+const LISTE = W44.slice(W44.indexOf("create or replace function public.w24_tabellen_liste()"));
+await db.exec(LISTE.slice(0, LISTE.indexOf("$function$;") + 11));
+const liste = () => q("select reihe, tabelle, bereich, spalte, art from public.w24_tabellen_liste() order by reihe, tabelle");
+const vorher = await liste();
 await db.exec(MIG);
 await db.exec(MIG);
 ok("Migration zweimal ausführbar", true, true);
+const nachher = await liste();
+ok("Sicherung: drei Tabellen je einmal ergänzt", ["arbeitszeit_einstellungen:voll", "arbeitszeiten:anhaengen", "arbeitszeit_protokoll:anhaengen"], nachher.filter((x) => x.tabelle.startsWith("arbeitszeit")).map((x) => x.tabelle + ":" + x.art));
+ok("Sicherung: vorhandene Einträge unverändert", vorher, nachher.filter((x) => !x.tabelle.startsWith("arbeitszeit")));
 
 const min = (m) => new Date(Date.now() + m * 60000).toISOString();
 const neu = (art, pid, extra = {}) => {
@@ -117,10 +126,25 @@ await als(FL, () => up(gestern.id, "geloescht_am = null"));
 ok("wiederhergestellt", "wiederhergestellt", (await q("select aktion from public.arbeitszeit_protokoll where zeit_id=$1 order by id desc limit 1", [gestern.id]))[0].aktion);
 ok("Zeitplan-Funktion nicht für Clients", "42501", await fehler(() => als(LA, () => q("select public.arbeitszeit_papierkorb_leeren()"))));
 await als(FL, () => up(gestern.id, "geloescht_am = now()"));
+ok("Leitung sieht und holt Gelöschtes zurück", [1, null], [(await als(LA, () => q(`select * from public.arbeitszeiten where id = '${gestern.id}' and geloescht_am is not null`))).length, (await als(LA, () => up(gestern.id, "geloescht_am = null")))[0].geloescht_am]);
+await als(FL, () => up(gestern.id, "geloescht_am = now()"));
 ok("frisch Gelöschtes bleibt", 0, (await q("select public.arbeitszeit_papierkorb_leeren() n"))[0].n);
-await db.exec(`alter table public.arbeitszeiten disable trigger user; update public.arbeitszeiten set geloescht_am = now() - interval '8 days' where id = '${gestern.id}'; alter table public.arbeitszeiten enable trigger user;`);
-ok("nach 7 Tagen weg", 1, (await q("select public.arbeitszeit_papierkorb_leeren() n"))[0].n);
+await db.exec(`alter table public.arbeitszeiten disable trigger user; update public.arbeitszeiten set geloescht_am = now() - interval '23 months' where id = '${gestern.id}'; alter table public.arbeitszeiten enable trigger user;`);
+ok("nach 23 Monaten noch da", 0, (await q("select public.arbeitszeit_papierkorb_leeren() n"))[0].n);
+await db.exec(`alter table public.arbeitszeiten disable trigger user; update public.arbeitszeiten set geloescht_am = now() - interval '25 months' where id = '${gestern.id}'; alter table public.arbeitszeiten enable trigger user;`);
+ok("nach 2 Jahren weg", 1, (await q("select public.arbeitszeit_papierkorb_leeren() n"))[0].n);
 ok("Protokoll bleibt", "endgueltig_geloescht", (await q("select aktion from public.arbeitszeit_protokoll where zeit_id=$1 order by id desc limit 1", [gestern.id]))[0].aktion);
+// Sammel-Speichern: jede Zeile bekommt ihren eigenen Protokoll-Eintrag (nicht den der letzten Zeile)
+const sammel = await als(BU, () => q(`insert into public.arbeitszeiten (fahrschule_id, person_art, person_id, datum, beginn, ende, grund)
+  values ('${A}','buero','${P2}','2000-01-01','${min(-3000)}','${min(-2900)}','Zettel'), ('${A}','buero','${P2}','2000-01-01','${min(0)}',null,null) returning id, nachtraeglich`), P2);
+const spur = async (zid) => (await q("select aktion, grund from public.arbeitszeit_protokoll where zeit_id=$1 order by id", [zid]));
+ok("Sammel-Speichern: Nachtrag bleibt Nachtrag mit Grund", [{ aktion: "nachtrag", grund: "Zettel" }], await spur(sammel[0].id));
+ok("Sammel-Speichern: frischer Stempel bleibt Stempel", [{ aktion: "stempel", grund: null }], await spur(sammel[1].id));
+ok("Sammel-Speichern: Merker je Zeile", [true, false], sammel.map((x) => x.nachtraeglich));
+await als(BU, () => up(sammel[0].id, "grund = 'Zettel nachgereicht'"), P2);
+ok("nur Grund ändern steht im Protokoll", { aktion: "korrektur", grund: "Zettel nachgereicht" }, (await spur(sammel[0].id)).at(-1));
+await als(BU, () => up(sammel[0].id, "ende = $1", [min(-2890)]), P2);
+ok("alter Grund hängt nicht an der nächsten Änderung", { aktion: "korrektur", grund: null }, (await spur(sammel[0].id)).at(-1));
 // Rückbau laut Notiz in der Migration
 await db.exec(`drop table public.arbeitszeit_protokoll, public.arbeitszeiten, public.arbeitszeit_einstellungen;
   drop function public.az_leitung(uuid), public.az_eigen(uuid, text, uuid), public.az_darf_lesen(uuid, text, uuid), public.az_darf_schreiben(uuid, text, uuid), public.az_pruefen(), public.az_protokollieren(), public.arbeitszeit_papierkorb_leeren();`);

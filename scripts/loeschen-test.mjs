@@ -326,7 +326,8 @@ await A.ctx.close();
   const vorTagen = (n) => new Date(Date.now() - n * 864e5).toISOString();
   const addT = (d) => { const o = new Date(tag + "T12:00:00"); o.setDate(o.getDate() + d); return o.toISOString().slice(0, 10); };
   const mk = (id, ab, extra) => Object.assign({ id, fahrschule_id: "fs-test-1", fahrlehrer_id: "fl-1", schueler_id: "s2", datum: addT(ab), von: "08:00", bis: "09:30", art: "fahrstunde", fahrzeug: null, status: "geplant", geloescht: true, payload: {}, buero_fc_status: "offen" }, extra);
-  tt.push(mk("pk-fehl", 3, { geloescht_am: vorTagen(5), aktualisiert_am: vorTagen(5) }));
+  // R2n M2: Zurückholen verweigert belegte Zeiten – darum hat jeder Eintrag, der zurückkommen soll, seine eigene freie Zeit
+  tt.push(mk("pk-fehl", 3, { von: "05:00", bis: "05:30", geloescht_am: vorTagen(5), aktualisiert_am: vorTagen(5) }));
   tt.push(mk("pk-storno", -2, { geloescht_am: vorTagen(1), aktualisiert_am: vorTagen(1), payload: { storno: { grund: "Schüler krank", am: vorTagen(1), von: "Anton Muster" } } }));
   tt.push(mk("pk-unterschr", -3, { geloescht_am: vorTagen(2), aktualisiert_am: vorTagen(2), payload: { signed: true, signatureSnap: "data:image/png;base64,AAAA" } }));
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, locale: "de-DE" });
@@ -388,7 +389,7 @@ await A.ctx.close();
     await b.evaluate(() => {
       const T = window.__FAKE.tabellen.kalender_termine, basis = T.find((t) => t.id === "pk-fehl");
       window.__pkVorher = T.filter((t) => t.geloescht).map((t) => ({ ...t }));
-      for (const n of [1, 2, 3]) T.push({ ...basis, id: "pk-n" + n, geloescht: true, geloescht_am: new Date(Date.now() - n * 864e5).toISOString(), payload: {} });
+      for (const n of [1, 2, 3]) T.push({ ...basis, id: "pk-n" + n, von: "0" + n + ":00", bis: "0" + n + ":30", geloescht: true, geloescht_am: new Date(Date.now() - n * 864e5).toISOString(), payload: {} });
       window.__FAKE.rpcs.termine_endgueltig_loeschen = (a, F) => { const weg = F.tabellen.kalender_termine.filter((t) => a.p_ids.includes(t.id) && t.geloescht).map((t) => t.id); F.tabellen.kalender_termine = F.tabellen.kalender_termine.filter((t) => !weg.includes(t.id)); return weg; };
       PK.zeit = 0; zeichne();
     }); await warte(b, 600);
@@ -410,7 +411,7 @@ await A.ctx.close();
   });
   await pruefe("L7f", "alle markieren + Wiederherstellen holt mehrere zurück; Prüfungen bleiben liegen; „Papierkorb leeren“ löscht alles Gezeigte", async () => {
     const f = [];
-    await b.evaluate(() => { const T = window.__FAKE.tabellen.kalender_termine; const basis = T.find((t) => t.id === "pk-n3"); T.push({ ...basis, id: "pk-pruef", art: "pruefung" }, { ...basis, id: "pk-n4" }); PK.zeit = 0; zeichne(); }); await warte(b, 600);
+    await b.evaluate(() => { const T = window.__FAKE.tabellen.kalender_termine; const basis = T.find((t) => t.id === "pk-n3"); T.push({ ...basis, id: "pk-pruef", art: "pruefung" }, { ...basis, id: "pk-n4", von: "04:00", bis: "04:30" }); PK.zeit = 0; zeichne(); }); await warte(b, 600);
     const alle = await b.evaluate(() => document.querySelectorAll("#pkKarte [data-pkwahl]").length);
     await b.check("#pkKarte [data-pkalle]");
     const t = await b.evaluate(() => [...document.querySelectorAll("#pkKarte [data-pkviele]")].map((x) => x.textContent));

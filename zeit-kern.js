@@ -35,11 +35,13 @@
   const pausen = (z) => (Array.isArray(z && z.pausen) ? z.pausen : []);
   const laufendePause = (z) => { const p = pausen(z); return p.length && !p[p.length - 1].bis ? p[p.length - 1] : null; };
   const status = (z) => (!z || z.ende || z.geloescht_am ? "aus" : laufendePause(z) ? "pause" : "arbeit");
+  // Gerechnet wird in ganzen Minuten wie angezeigt (uhr() lässt Sekunden weg): 08:00–16:00 sind immer 8:00
+  const minute = (t) => Math.floor(ms(t) / 60000);
   function block(z, jetzt) {
-    const bis = z.ende ? ms(z.ende) : (jetzt || Date.now());
-    const pause = pausen(z).reduce((s, p) => s + Math.max(0, (p.bis ? ms(p.bis) : bis) - ms(p.von)), 0);
-    const brutto = Math.max(0, bis - ms(z.beginn));
-    return { arbeit: Math.round(Math.max(0, brutto - pause) / 60000), pause: Math.round(Math.min(pause, brutto) / 60000), brutto: Math.round(brutto / 60000) };
+    const bis = z.ende ? minute(z.ende) : minute(jetzt || Date.now());
+    const pause = pausen(z).reduce((s, p) => s + Math.max(0, (p.bis ? minute(p.bis) : bis) - minute(p.von)), 0);
+    const brutto = Math.max(0, bis - minute(z.beginn));
+    return { arbeit: Math.max(0, brutto - pause), pause: Math.min(pause, brutto), brutto };
   }
   // Vergessen auszustempeln: läuft noch, Beginn an einem früheren Tag (Fahrt über Mitternacht: erst nach 8 Stunden)
   function vergessen(z, jetzt) {
@@ -47,20 +49,21 @@
     return !!z && !z.ende && !z.geloescht_am && tagVon(z.beginn) < tagVon(t) && t - ms(z.beginn) > 8 * 3600000;
   }
   const aktive = (zeilen) => (zeilen || []).filter((z) => !z.geloescht_am).sort((a, b) => ms(a.beginn) - ms(b.beginn));
-  // Ein Tag: Summen und Pausen-Hinweis (§ 4 ArbZG), nur anzeigen, nie erzwingen
+  // Ein Tag: Summen und Pausen-Hinweis (§ 4 ArbZG), nur anzeigen, nie erzwingen.
+  // Vergessene Einträge (offen über das Tagesende) zählen weder als Arbeit noch als Pause, sie sind nur „offen“.
   function tag(zeilen, jetzt) {
-    const l = aktive(zeilen);
+    const alle = aktive(zeilen), l = alle.filter((z) => !vergessen(z, jetzt));
     let arbeit = 0, pause = 0, zaehlt = 0;
     l.forEach((z, i) => {
       const b = block(z, jetzt);
       arbeit += b.arbeit; pause += b.pause;
-      pausen(z).forEach((p) => { const m = (ms(p.bis || z.ende || jetzt || Date.now()) - ms(p.von)) / 60000; if (m >= PAUSE_MIN) zaehlt += m; });
+      pausen(z).forEach((p) => { const m = minute(p.bis || z.ende || jetzt || Date.now()) - minute(p.von); if (m >= PAUSE_MIN) zaehlt += m; });
       const vor = l[i - 1];
-      if (vor && vor.ende) { const luecke = (ms(z.beginn) - ms(vor.ende)) / 60000; if (luecke >= PAUSE_MIN) zaehlt += luecke; }
+      if (vor && vor.ende) { const luecke = minute(z.beginn) - minute(vor.ende); if (luecke >= PAUSE_MIN) zaehlt += luecke; }
     });
     const soll = arbeit > 9 * 60 ? 45 : arbeit > 6 * 60 ? 30 : 0;
-    const warnung = Math.round(zaehlt) < soll ? `Mehr als ${soll === 45 ? 9 : 6} Stunden ohne ${soll} Minuten Pause` : "";
-    return { arbeit, pause, warnung, offen: l.some((z) => !z.ende), nachtraeglich: l.some((z) => z.nachtraeglich) };
+    const warnung = zaehlt < soll ? `Mehr als ${soll === 45 ? 9 : 6} Stunden ohne ${soll} Minuten Pause` : "";
+    return { arbeit, pause, warnung, gezaehlt: l.length > 0, offen: alle.some((z) => !z.ende), nachtraeglich: alle.some((z) => z.nachtraeglich) };
   }
   // Monat einer Person: je Tag und Summen
   function monat(zeilen, jetzt) {
@@ -68,7 +71,7 @@
     aktive(zeilen).forEach((z) => { if (!karte.has(z.datum)) karte.set(z.datum, []); karte.get(z.datum).push(z); });
     const tage = [...karte.keys()].sort().map((d) => Object.assign({ datum: d, zeilen: karte.get(d) }, tag(karte.get(d), jetzt)));
     return {
-      tage, anzahlTage: tage.length,
+      tage, anzahlTage: tage.filter((t) => t.gezaehlt).length,
       arbeit: tage.reduce((s, t) => s + t.arbeit, 0), pause: tage.reduce((s, t) => s + t.pause, 0),
       warnungen: tage.filter((t) => t.warnung).length, offen: tage.filter((t) => t.offen).length, nachtraeglich: tage.filter((t) => t.nachtraeglich).length,
     };
@@ -126,7 +129,11 @@
     }
     liste.sort((a, b) => ms(a.von) - ms(b.von));
     for (let i = 1; i < liste.length; i++) if (!liste[i - 1].bis || ms(liste[i].von) < ms(liste[i - 1].bis)) return { fehler: "Zwei Pausen überschneiden sich." };
-    return { beginn, ende, pausen: liste };
+    // Ende vor Beginn getippt: meist ein Tippfehler. Lange „Nachtschichten“ erst nachfragen (nur bei neu getippten Zeiten).
+    const geaendert = !alt || beginn !== alt.beginn || ende !== alt.ende;
+    const frage = ende && geaendert && tagVon(ende) !== d && ms(ende) - ms(beginn) > 12 * 3600000
+      ? `Über Mitternacht, ${dauer((ms(ende) - ms(beginn)) / 60000)} Std. Richtig?` : "";
+    return Object.assign({ beginn, ende, pausen: liste }, frage ? { frage } : {});
   }
 
   /* ---------- Export ---------- */
@@ -156,7 +163,9 @@
     const body = `<table><thead>${zeile(e.kopf, "th")}</thead><tbody>${e.zeilen.map((z) => zeile(z, "td")).join("")}${zeile(e.summe.map((x) => x), "td")}</tbody></table>
 ${e.offen ? `<p class="dklein">${e.offen} Tag(e) sind noch nicht abgeschlossen und zählen nicht in der Summe.</p>` : ""}
 <div class="dunterschrift"><div>Datum, Unterschrift ${esc(o.name)}</div><div>Datum, Unterschrift Fahrschule</div></div>`;
-    return W.DRUCK.dokument({ titel: "Arbeitszeitnachweis", untertitel: monatName(o.monat), fahrschule: o.fahrschule || "", bezug: { wer: o.name }, body, quer: true, leiste: true });
+    // Datum und Summen nie umbrechen; am Handy lässt sich die Vorschau seitlich schieben
+    const extraCss = ".dok td:first-child,.dok th:first-child,.dok tr:last-child td{white-space:nowrap;word-break:normal;overflow-wrap:normal}@media screen{.dseite{overflow-x:auto}}";
+    return W.DRUCK.dokument({ extraCss, titel: "Arbeitszeitnachweis", untertitel: monatName(o.monat), fahrschule: o.fahrschule || "", bezug: { wer: o.name }, body, quer: true, leiste: true });
   }
   function drucken(o) { return W.DRUCK.fenster("Arbeitszeitnachweis", druckHTML(o), { auto: false }); }
 

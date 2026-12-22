@@ -215,7 +215,7 @@ const BEREICHE = [
   // R2/T3 (buero-nachbesetzung.js): frei gewordene Termine anbieten, Angebote verfolgen. Nur Büro, Leitung, Super-Admin.
   { id: "angebote", titel: "Angebote", leiste: false, eltern: "kalender", wenn: () => typeof renderAngebote === "function" && nbDarf(), render: (...a) => renderAngebote(...a), nachher: (...a) => bindeAngebote(...a) },
   // R3 T3 (buero-zeit.js): Arbeitszeit je Person, nur wenn die Leitung sie eingeschaltet hat
-  { id: "arbeitszeit", titel: "Arbeitszeit", neben: true, wenn: () => !!window.BZeit && BZeit.sichtbar(), render: () => BZeit.render(), nachher: (z) => BZeit.nachher(z) },
+  { id: "arbeitszeit", titel: "Zeiterfassung", neben: true, wenn: () => !!window.BZeit && BZeit.sichtbar(), render: () => BZeit.render(), nachher: (z) => BZeit.nachher(z) },
   // W16 Teil 2 (mit W11 abgestimmt): Backups auch für das Büro, wie in der App und laut Datenbank (is_buero darf sichern und lesen)
   { id: "backups", titel: "Backups", leiste: false, eltern: "einstellungen", wenn: () => typeof renderBackups === "function", render: (...a) => renderBackups(...a), nachher: (...a) => typeof bindeBackups === "function" && bindeBackups(...a) },
   // W35: Strecken per GPS (buero-strecken.js): lesen, Google Maps, löschen (Büro/Leitung). Aufnehmen nur in der App.
