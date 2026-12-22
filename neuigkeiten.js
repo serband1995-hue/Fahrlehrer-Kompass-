@@ -5,7 +5,7 @@
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
   { version: "2026.12.22.4", datum: "2026-12-22", kurz: "Konto: Nicht erschienen und berechnet zählt jetzt mit.",
-    punkte: ["Kommt ein Schüler nicht und der Fahrlehrer wählt „1 Einheit“ oder „beide Einheiten berechnen“, steht das jetzt im Schülerkonto als eigene Zeile „Nicht erschienen, berechnet“ mit dem Preis aus der Preisliste.",
+    punkte: ["Kommt ein Schüler nicht und der Fahrlehrer wählt „1 Einheit“ oder „beide Einheiten berechnen“, steht das jetzt im Schülerkonto als eigene Zeile „Nicht erschienen, berechnet“ mit dem Preis aus der Preisliste. Das gilt für Fahrstunden, Sonder- und Nachtfahrten, auch für frühere Termine.",
              "„Nichts berechnen (kulant)“ kostet weiter nichts. Paket-Stunden und Lohn ändern sich nicht."] },
   { version: "2026.12.22.3", datum: "2026-12-22", kurz: "Neu: Aufgaben, Kalender-Abo, Theorie-QR, Arbeitszeit.",
     punkte: ["Aufgaben: Eine Aufgabe kann jetzt auch an einen Fahrlehrer gehen, mit Notiz und Uhrzeit.",

@@ -374,10 +374,14 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
     gleich("Konto K3: „Reaktivierung und Fahrstunden“ u. Ä. zählen mit", "15000,15000,15000", ["Reaktivierung und Fahrstunden", "Reaktivierung + Grundbetrag", "Reaktivierung 2026 und 2 Fahrstunden"].map(bez).join(",")); }
   // 12b. Nicht erschienen, vom Fahrlehrer berechnet (Serband 22.12.2026: „Ja, Schüler zahlt“)
   { const ns = (noshow, x) => fs("2026-02-02", "10:00", "11:30", Object.assign({ status: "nicht erschienen", noshow, bueroFc: "offen" }, x || {}));
+    const uhr = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
     const fahrt = (d) => fs(d, "10:00", "11:30"), je = rechne({ termine: [fahrt("2026-02-01")] }).leistungCent / 2;
     const summe = (...t) => rechne({ termine: t }).leistungCent;
     gleich("Ausfall: 1 Einheit, beide, kulant, ohne Vermerk", [je, 2 * je, 0, 0].join(","), [summe(ns("1")), summe(ns("2")), summe(ns(null)), summe(ns(undefined))].join(","));
-    gleich("Ausfall: 45-Minuten-Termin, 1 Einheit = halber Termin (wie UE und Lohn)", je / 2, summe(ns("1", { bis: "10:45" })));
+    gleich("Ausfall: 1 Einheit ist immer genau eine, beide = so viel wie gefahren (45, 60, 80, 90, 135, 180 Min.)", [45, 60, 80, 90, 135, 180].map((m) => je + "/" + je * Math.floor(m / 45)).join(","),
+      [45, 60, 80, 90, 135, 180].map((m) => { const bis = uhr(600 + m); return summe(ns("1", { bis })) + "/" + summe(ns("2", { bis })); }).join(","));
+    gleich("Ausfall kostet nie mehr als die gefahrene Stunde", "", [45, 60, 80, 90, 100, 135, 180].filter((m) => { const bis = uhr(600 + m); return summe(ns("2", { bis })) !== summe(fs("2026-02-02", "10:00", bis)); }).join(","));
+    gleich("Ausfall: Sonderfahrt ohne Art → Preis der Fahrstunde mit Hinweis", 1, rechne({ termine: [ns("1", { art: "sonder" })] }).hinweise.filter((h) => /ohne Art/.test(h)).length);
     gleich("Ausfall: Zukunft und heute vor dem Ende zählen nicht; Vermerk ohne „nicht erschienen“ zählt nicht doppelt", [0, 0, 2 * je].join(","), [summe(ns("2", { datum: "2099-01-01" })), summe(ns("2", { datum: HEUTE, von: "09:30", bis: "11:00" })), summe(ns("2", { status: "geplant", bueroFc: "abgegeben" }))].join(","));
     const k1 = rechne({ termine: [ns("2")] }); gleich("Ausfall: eigene Zeile, kein Hinweis auf fehlenden Haken", "1|true|Nicht erschienen, berechnet: Fahrstunde (45 Min.)|0", [k1.leistungen.length, k1.leistungen[0].ausfall, k1.leistungen[0].text, k1.hinweise.length].join("|"));
     const paket = { name: "P", verkauft_am: "2026-01-01", gesamt_cent: 100000, posten: [{ art: "fahrstunde", bezeichnung: "Übungsfahrstunde", anzahl: 2, preis_cent: 1 }] };

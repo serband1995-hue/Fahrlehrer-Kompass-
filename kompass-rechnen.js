@@ -726,15 +726,16 @@
     if (z === "vorstellung zur theoretischen prüfung") return paketArten.pruefung_theorie ? "" : "Theorieprüfung";
     return "";
   }
-  /* Nicht erschienen, vom Fahrlehrer berechnet (🗣 Serband 22.12.2026: „Ja, Schüler zahlt“): payload.noshow „1“ = 1 Einheit (halber Termin),
-     „2“ = beide Einheiten, ohne Vermerk = kulant, 0. Gleiche Einheiten wie UE und Lohn (ueOf). Braucht keinen Fahrcheck-Haken (es gab keine
+  /* Nicht erschienen, vom Fahrlehrer berechnet (🗣 Serband 22.12.2026: „Ja, Schüler zahlt“): payload.noshow „1“ = immer 1 Einheit (45 Min.),
+     „2“ = der ganze Termin, ohne Vermerk = kulant, 0. Volle 45 Minuten wie bei gefahrenen Stunden (einheitenGeld), nie anteilig wie der Lohn:
+     ein Ausfall kostet nie mehr als die Fahrt. Braucht keinen Fahrcheck-Haken (es gab keine
      Fahrt) und zählt NICHT ins Paket (Serband 24.11.2026): steht im Konto immer als eigene Zeile. → null oder { k, n, anteil } */
   function kontoAusfall(t, heute, jetztMin) {
     const art = (t && t.art) || "fahrstunde", ns = String((t && t.noshow) || "");
     if (!t || t.status !== "nicht erschienen" || (ns !== "1" && ns !== "2") || !FC_ARTEN.includes(art)) return null;
     if (!t.datum || t.datum > heute || (t.datum === heute && t.von && t.bis && terminEndeMin(t.von, t.bis) > jetztMin)) return null;
-    const anteil = ns === "2" ? 1 : 0.5, n = ueRund(ueOf(art, t.von, t.bis, t.dauer) * anteil);
-    return n > 0 ? { k: art === "fahrstunde" ? "fahrstunde" : paketSonderArt(t) || "fahrstunde", n, anteil } : null;
+    const voll = einheitenGeld(typeof t.dauer === "number" && t.dauer >= 0 ? t.dauer : terminMinuten(t.von, t.bis)), n = ns === "2" ? voll : Math.min(1, voll), anteil = voll ? n / voll : 0;
+    return n > 0 ? { k: art === "fahrstunde" ? "fahrstunde" : paketSonderArt(t) || "fahrstunde", n, anteil, ohneArt: art !== "fahrstunde" && !paketSonderArt(t) } : null;
   }
   /* o: { heute, jetztMin, vertragAm, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
      preis(art, bez, datum) → Cent | null („entfällt“) | undefined (fehlt) | { cent, einheit, angenommenAb } (Einheit „fahrt“/„pauschal“: je Termin
@@ -760,7 +761,7 @@
     };
     // 1. Was wurde gefahren: je Termin gezählt (gleiche Regeln wie im Paket), in Datumsreihenfolge
     const termine = (o.termine || []).filter((t) => t && t.datum).slice().sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")));
-    const einzel = [], pTage = [];
+    const einzel = [], pTage = []; let ausfallOhneArt = 0;
     for (const t of termine) {
       const q = paketQuelleAusTerminen([t], heute, jetzt, null);
       if (q.fahrstunden) einzel.push({ datum: t.datum, k: "fahrstunde", n: q.fahrstunden });
@@ -768,11 +769,13 @@
       if (q.simulator) einzel.push({ datum: t.datum, k: "simulator", n: q.simulator });
       if (q.pruefungen) pTage.push(t.datum);
       const aus = kontoAusfall(t, heute, jetzt); if (aus) einzel.push({ datum: t.datum, k: aus.k, n: aus.n, ausfall: true, anteil: aus.anteil });
+      if (aus && aus.ohneArt) ausfallOhneArt++;
     }
     for (const d of o.pruefDaten || []) { const dd = d ? String(d).slice(0, 10) : ""; if (dd && dd <= heute) pTage.push(dd); }
     for (const d of kontoPruefTage(pTage)) einzel.push({ datum: d, k: "pruefung_praxis", n: 1 });
     einzel.sort((a, b) => a.datum.localeCompare(b.datum));
     const hinweise = paketHinweise(paketQuelleAusTerminen(termine, heute, jetzt, { pruefDaten: o.pruefDaten })).map((h) => (paket ? h : h.replace(/im Paket/g, "im Konto")));
+    if (ausfallOhneArt) hinweise.push((ausfallOhneArt === 1 ? "1 Sonderfahrt" : ausfallOhneArt + " Sonderfahrten") + " ohne Art (Überland, Autobahn oder Nacht) nicht erschienen: berechnet zum Preis der Fahrstunde.");
     // 2. Leistungen
     const frei = {}, paketArten = {};
     let startTag = vertrag;

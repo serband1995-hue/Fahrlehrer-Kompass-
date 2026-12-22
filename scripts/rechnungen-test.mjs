@@ -82,6 +82,10 @@ const gleich = (name, ist, soll) => pruefe(name, JSON.stringify(ist) === JSON.st
       gleich("Kern: Ausfall neben berechnetem Paket warnt nicht", RK.ueberschneidung(neu([{ quelle: qa, menge: 2, text: aus.text }]), k, [paketAlt]).length, 0);
       gleich("Kern: berechneter Ausfall, dann Paket warnt nicht", RK.ueberschneidung(neu([{ quelle: qp, menge: 1, text: "Paket" }]), k, [altA]).length, 0);
       gleich("Kern: derselbe Ausfall ein zweites Mal → Warnung", RK.doppelt(neu([{ quelle: qa, menge: 2, text: aus.text }]), k, [altA]).length, 1);
+      const altF = { ...einzelAlt, posten: [{ quelle: RK.quelle(fahrt), menge: 2 }] };
+      gleich("Kern: Fahrt berechnet, dann „nicht erschienen“ → Warnung", RK.doppelt(neu([{ quelle: qa, menge: 2, text: aus.text }]), { leistungen: [aus] }, [altF]).length, 1);
+      gleich("Kern: Ausfall berechnet, dann doch gefahren → Warnung", RK.doppelt(neu([{ quelle: RK.quelle(fahrt), menge: 2, text: "F" }]), { leistungen: [fahrt] }, [altA]).length, 1);
+      gleich("Kern: Fahrt und echter Ausfall am selben Tag → keine Warnung", RK.doppelt(neu([{ quelle: qa, menge: 2, text: aus.text }]), { leistungen: [aus, fahrt] }, [altF]).length, 0);
       const o = RK.offenePosten({ leistungen: [aus, fahrt] }, [], neu([]).schueler_id, {}); gleich("Kern: Ausfall und Fahrt am selben Tag stehen beide im Entwurf", o.posten.map((p) => p.cent), [11000, 11000]); }
     gleich("Kern: stornierte Rechnung warnt nicht", RK.ueberschneidung(neu([{ quelle: qp, menge: 1 }]), kp, [einzelAlt, r("S9", { art: "storno", storno_von: "R9" })]).length, 0);
   }
