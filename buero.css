@@ -1679,6 +1679,9 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .kto-seite .kz-reihe{margin-bottom:16px;}
 @media (max-width:1250px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(3,minmax(0,1fr));} }
 @media (max-width:1100px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(2,minmax(0,1fr));} .kz-reihe:has(.kto-kachel[data-kz="konto"]) .kto-kachel[data-kz="konto"]{grid-column:1/-1;} .kto-kachel[data-kz="konto"] .kz-zahl{font-size:32px;} .kto-zahl.nur-breit{display:none;} }
+/* R3 T2: mit der Aufgaben-Kachel sind es bis zu sechs: am PC zwei volle Reihen zu je drei, am Handy unten in voller Breite */
+@media (min-width:1101px){ .kz-reihe:has(.kz-kachel[data-kz="aufgaben"]){grid-template-columns:repeat(3,minmax(0,1fr));} }
+@media (max-width:1100px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]) .kz-kachel[data-kz="aufgaben"]{grid-column:1/-1;} }
 @media (max-width:640px){ .kto-reihe{grid-template-columns:minmax(0,1fr);gap:10px;} .kto-reihe .kz-zahl{font-size:28px;} .kto-zahl{flex-basis:auto;} }
 @media print{.kto-reihe{grid-template-columns:repeat(3,1fr) !important;}}
 /* R2 T5 (Nachtrag): große Beträge brechen um statt zu verbreitern; Schrift wächst mit der Breite, aber nie über die Kachel */

@@ -6251,6 +6251,48 @@ function _meldeBueroErgebnisse(rows){
 }
 /* Notizen vom Büro zu einem Schüler (Info oder Stopp). Sie poppen beim nächsten Abgleich auf, bis der Fahrlehrer
    „Gelesen“ tippt, und bleiben danach als Hinweis in der Akte und im Terminblatt stehen, bis das Büro sie erledigt. */
+/* R3 T2: Aufgaben, die das Büro mir zugewiesen hat (To-Dos „Vom Büro“). Nur abhaken und wieder öffnen.
+   Fehlen die neuen Spalten oder ist man offline, bleibt die Liste, wie sie war (ohne Migration: leer). */
+let _bueroAufgaben = [];
+let _bueroAufgabenOhneHolen = false;
+// neu zeichnen ohne erneutes Holen und ohne neuen Zurück-Eintrag (gleiche Aufrufargumente wie beim Öffnen)
+function _todosNeuZeichnen(){ _bueroAufgabenOhneHolen=true; try{ routeTodos(); }finally{ _bueroAufgabenOhneHolen=false; } }
+async function pullBueroAufgaben(){
+  if(!_authUser) return false;
+  const uid=_authUser.id;
+  try{
+    const {data,error}=await getSupa().from("schueler_aufgaben").select("*").eq("fuer_profil_id",uid).is("geloescht_am",null);
+    if(error||!Array.isArray(data)||!_authUser||_authUser.id!==uid) return false;
+    const seit=new Date(Date.now()-86400000).toISOString();
+    const neu=data.filter(a=>!a.erledigt_am||String(a.erledigt_am)>seit)
+      .sort((a,b)=>String(a.faellig_am||"9999").localeCompare(String(b.faellig_am||"9999"))||String(a.erstellt_am||"").localeCompare(String(b.erstellt_am||"")));
+    const anders=JSON.stringify(neu)!==JSON.stringify(_bueroAufgaben);
+    _bueroAufgaben=neu;
+    return anders;
+  }catch(e){ return false; }
+}
+function bueroAufgabenHTML(){
+  const meine=_bueroAufgaben.filter(a=>_authUser&&a.fuer_profil_id===_authUser.id);
+  if(!meine.length) return "";
+  const zusatz=a=>{ const st=a.schueler_id?(DB.students||[]).find(x=>x.id===a.schueler_id):null;
+    const wann=a.faellig_am?"fällig "+String(a.faellig_am).split("-").reverse().join(".")+(a.faellig_um?", "+String(a.faellig_um).slice(0,5)+" Uhr":""):"";
+    return [st?st.name:"",wann,a.notiz||""].filter(Boolean).join(" · "); };
+  return `<div class="blk-h">Vom Büro</div><div class="todo-list">${meine.map(a=>{ const fertig=!!a.erledigt_am, z=zusatz(a); return `<div class="todo-item${fertig?' done':''}" data-baid="${esc(a.id)}">
+    <button class="todo-check${fertig?' on':''}" data-bacheck="${esc(a.id)}" aria-label="${fertig?'wieder öffnen':'abhaken'}" aria-pressed="${fertig}">${fertig?'✓':''}</button>
+    <span class="todo-txt">${esc(a.text)}${z?`<span class="muted-p" style="display:block;font-size:12.5px;">${esc(z)}</span>`:''}</span>
+  </div>`; }).join("")}</div><div class="blk-h">Eigene</div>`;
+}
+function bindBueroAufgaben(){
+  document.querySelectorAll("[data-bacheck]").forEach(b=>b.addEventListener("click",async()=>{
+    const a=_bueroAufgaben.find(x=>x.id===b.dataset.bacheck); if(!a) return;
+    b.disabled=true;
+    const werte=a.erledigt_am?{erledigt_am:null,erledigt_von:null}:{erledigt_am:new Date().toISOString(),erledigt_von:_authUser.id};
+    let r=null; try{ r=await getSupa().from("schueler_aufgaben").update(werte).eq("id",a.id).select("*"); }catch(e){ r=null; }
+    if(!r||r.error||!r.data||!r.data.length){ b.disabled=false; toast("Nicht gespeichert. Internet prüfen."); return; }
+    Object.assign(a,r.data[0]);
+    if($("#tbTitle").textContent==="To-Dos") _todosNeuZeichnen();
+  }));
+}
 let _bueroNotizen = {};   // schueler_id -> [Notiz]
 let _notizSpaeterBis = 0; // „Später erinnern“: bis dahin kein Popup
 async function pullBueroNotizen(supa, ids){
@@ -6531,6 +6573,7 @@ async function pullSchuelerZuweisungen() {
     _schuelerAbgerufen = true;
     // Notizen erst jetzt: neue Schüler sind dann schon in DB.students, das Popup kann ihren Namen nennen
     try{ await pullBueroNotizen(supa,(rows||[]).map(r=>r.id)); }catch(e){ console.warn("[Kompass] Büro-Notizen nicht geladen:",e.message); }
+    await pullBueroAufgaben(); // R3 T2 (wirft nie)
     try{ if(typeof _h2Auffrischen==="function")_h2Auffrischen(); }catch(e){} // Stopp/Fristen sofort auf „Heute“ zeigen
     const { data: weg, error: wegErr } = await supa.from("schueler_verschiebungen").select("*").eq("von_fahrlehrer_id", _authUser.id).eq("gesehen_von_alt", false);
     if (wegErr) throw wegErr;
@@ -8944,7 +8987,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.21.5";
+const APP_VERSION="2026.12.22.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -14305,6 +14348,8 @@ let _todoTab="global", _todoStudent=null;
 function ensureTodos(){ if(!Array.isArray(DB.todos))DB.todos=[]; }
 function studentTodos(s){ if(!Array.isArray(s.todos))s.todos=[]; return s.todos; }
 function routeTodos(){
+  // R3 T2: beim Öffnen die Büro-Aufgaben frisch holen; nur neu zeichnen, wenn sich etwas geändert hat und die Seite noch offen ist
+  if(!_bueroAufgabenOhneHolen&&_authUser) pullBueroAufgaben().then(anders=>{ if(anders&&$("#tbTitle").textContent==="To-Dos"&&!$("#sheet").classList.contains("open")) _todosNeuZeichnen(); });
   ensureDB(); ensureTodos();
   $("#tbTitle").textContent="To-Dos"; setFab(false); view.scrollTop=0;
   const studsWithTodos=activeStudents().filter(s=>Array.isArray(s.todos)&&s.todos.length).sort((a,b)=>a.name.localeCompare(b.name,'de'));
@@ -14316,6 +14361,7 @@ function routeTodos(){
       <button class="todo-tab${_todoTab==='student'?' on':''}" data-tt="student">Pro Schüler</button>
     </div>`;
   if(_todoTab==="global"){
+    html+=bueroAufgabenHTML();
     html+=todoListHTML(DB.todos,"global");
     html+=`<button class="todo-add" id="todoAdd">+ Aufgabe hinzufügen</button>`;
   } else {
@@ -14335,7 +14381,7 @@ function routeTodos(){
   document.querySelectorAll(".todo-tab").forEach(t=>t.addEventListener("click",()=>{ _todoTab=t.dataset.tt; if(_todoTab==="global")_todoStudent=null; routeTodos(); }));
   const sel=$("#todoStudSel"); if(sel)sel.addEventListener("change",()=>{ _todoStudent=sel.value||null; routeTodos(); });
   document.querySelectorAll("[data-tstud]").forEach(b=>b.addEventListener("click",()=>{ _todoStudent=b.dataset.tstud; routeTodos(); }));
-  bindTodoList();
+  bindTodoList(); bindBueroAufgaben();
   const add=$("#todoAdd"); if(add)add.addEventListener("click",()=>openTodoAdd());
 }
 function todoListHTML(list,scope){

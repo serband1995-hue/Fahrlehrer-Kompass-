@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.22.3", datum: "2026-12-22", kurz: "Aufgaben mit Notiz, Uhrzeit und Fahrlehrer.",
+    punkte: ["Büro: Eine Aufgabe kann jetzt auch an einen Fahrlehrer gehen, mit Notiz und Uhrzeit.",
+      "Büro: Auf „Heute“ zeigt eine Kachel offene, heute fällige und überfällige Aufgaben. Antippen öffnet die Liste mit Filtern.",
+      "Büro: Gelöschte Aufgaben liegen 7 Tage im Papierkorb. Aus einer Frist wird mit einem Knopf eine Aufgabe.",
+      "Fahrlehrer: Unter To-Dos stehen Aufgaben vom Büro. Zum Erledigen abhaken."] },
   { version: "2026.12.21.5", datum: "2026-12-21", kurz: "Büro: Schüler können sich online selbst anmelden.",
     punkte: ["Im Büro unter Einstellungen gibt es das neue Thema „Online-Anmeldung“. Dort schaltest du die Anmeldung ein oder aus und kopierst den Link oder lädst den QR-Code herunter. Sie ist zuerst aus.",
              "Neue Schüler füllen am Handy ein kurzes Formular aus: Name, Geburtsdatum, Handynummer, E-Mail, Adresse und gewünschte Klasse.",

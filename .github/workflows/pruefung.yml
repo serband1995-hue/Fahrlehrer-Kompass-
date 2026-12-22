@@ -88,6 +88,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/dokumente-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/aufgaben-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
           bash scripts/kunden-parallel-test.sh
 
@@ -122,6 +123,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/verkauf-test.mjs
       - name: "Zugang-Test (Fahrlehrer bearbeiten und löschen, Rechte je Rolle)"
         run: NODE_PATH=$(npm root -g) node scripts/zugang-test.mjs
+      - name: "R3 T2: Aufgaben im Büro (Kachel, Filter, Fahrlehrer, Papierkorb, Frist zu Aufgabe, alte Datenbank)"
+        run: NODE_PATH=$(npm root -g) node scripts/aufgaben-test.mjs
       - name: "Ausbildungsnachweis (Büro: Übersicht, Ändern mit Spur, Papierkorb, Druck)"
         run: NODE_PATH=$(npm root -g) node scripts/nachweis-test.mjs
       - name: "Neuigkeiten (Zeitstrahl, Hinweis nach Update ohne Knopf)"
