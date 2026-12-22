@@ -9311,14 +9311,14 @@ async function _fsSyncAggJetztKern(){
       const tErg=await _fsZeilenSicher(supa,"kalender_termine",termineAend,nowIso);
       // Löschen nur, was nirgends geändert wurde (sonst bleibt es; der Storno-Wunsch dafür verfällt)
       const tDel=await _fsLoeschenPruefen(supa,"kalender_termine",termineDeletes.map(id=>({id,roh:baseT[id]})));
-      // Storno nicht ausgeführt: auch den Verlaufseintrag „… storniert: Grund“ beim Schüler zurücknehmen (Bedienungs-Prüfer 24.11.)
+      // Storno nicht ausgeführt: auch den Verlaufseintrag „… gelöscht: Grund“ (früher „storniert:“) beim Schüler zurücknehmen (Bedienungs-Prüfer 24.11.)
       let histZurueck=false;
       tDel.bleibt.forEach(r=>{
         if(!_stornoWert(r.id))return;
         const b=baseT[r.id], st=b&&(DB.students||[]).find(x=>x.id===b.sid);
         if(!st||!Array.isArray(st.hist))return;
-        const anfang=`Fahrstunde ${isoDE(b.date)} ${b.von||""}–${b.bis||""} storniert:`;
-        for(let i=st.hist.length-1;i>=0;i--){ const h=st.hist[i]; if(h&&h.typ==="storno"&&String(h.text||"").startsWith(anfang)){ st.hist.splice(i,1); histZurueck=true; break; } }
+        const anfang=`Fahrstunde ${isoDE(b.date)} ${b.von||""}–${b.bis||""} `;
+        for(let i=st.hist.length-1;i>=0;i--){ const h=st.hist[i]; if(h&&h.typ==="storno"&&/^(storniert|gelöscht):/.test(String(h.text||"").startsWith(anfang)?String(h.text).slice(anfang.length):"")){ st.hist.splice(i,1); histZurueck=true; break; } }
       });
       [...tDel.weg,...tDel.bleibt.map(r=>r.id)].forEach(id=>{ if(_stornoWert(id)) _stornoVergessen(id); });
       // K7: Stornierte Stunden einzeln mit Grund und Vermerk, der Rest wie bisher in den Papierkorb
@@ -15712,7 +15712,7 @@ function stornoLesson(id, grund, neuZeichnen){
   }
   const st=DB.students.find(s=>s.id===l.sid);
   let hEintrag=null;
-  if(st)try{ logHist(st,"storno",`Fahrstunde ${isoDE(l.date)} ${l.von||""}–${l.bis||""} storniert: ${grund}`); hEintrag=st.hist[st.hist.length-1]; }catch(e){}
+  if(st)try{ logHist(st,"storno",`Fahrstunde ${isoDE(l.date)} ${l.von||""}–${l.bis||""} gelöscht: ${grund}`); hEintrag=st.hist[st.hist.length-1]; }catch(e){}
   _lessonEntfernen(l, "Stunde gelöscht", neuZeichnen, null, ()=>{ _stornoVergessen(id);
     if(st&&hEintrag&&Array.isArray(st.hist)){ const i=st.hist.indexOf(hEintrag); if(i>=0)st.hist.splice(i,1); } },
     !isAbsolved(l.date,l.bis)?false:true); // gelaufene Stunde: keine Absage-Mail an den Schüler; künftige (unterschrieben): ja
@@ -15777,7 +15777,7 @@ function _maZeichnen(neu){
       <input type="checkbox" data-kein-entwurf data-maid="${esc(x.id)}"${m.sel.has(x.id)?" checked":""}${x.gesperrt?" disabled":""}>
       <span class="ma-zeit">${esc(x.von)}–${esc(x.bis)}</span>
       <span class="ma-was"><b>${esc(x.name||(CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}</b><span>${esc((CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}${x.fl?", "+esc(x.fl):""}${x.fahrzeug?", "+esc(x.fahrzeug):""}${x.online?", online gebucht":""}</span>
-      ${x.gesperrt?`<span class="ma-hinweis">Unterschrieben – bitte einzeln stornieren</span>`:""}${x.pruefung?`<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>`:""}</span>
+      ${x.gesperrt?`<span class="ma-hinweis">Unterschrieben – bitte einzeln löschen</span>`:""}${x.pruefung?`<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>`:""}</span>
     </label>`;
   const html=`<div class="sheet-h">Mehrere Termine absagen</div>
     <p class="muted-p ma-hilfe" style="margin:-6px 0 10px;">Hake an, was ausfallen soll. Gezeigt wird, was dein Kalender gerade zeigt (Filter gilt), ab jetzt.</p>

@@ -228,6 +228,7 @@ async function dokWiederherstellen(x, d, neuZeichnen) {
 // Dokument ohne Datei zurückbekommen. Scheitert das Löschen der Datei danach, sagt die Seite es offen.
 const DOK_WAHL = {}; // markierte Dokumente im Papierkorb je Schüler
 function dokGewaehlt(sid) { return DOK_WAHL[sid] || (DOK_WAHL[sid] = new Set()); }
+function dokNameVon(sid, id) { const d = ((DOK[sid] && DOK[sid].liste) || []).find((y) => y.id === id); return d ? `„${d.dateiname}“` : ""; }
 async function dokVieleZurueck(x, ids, neuZeichnen) {
   let n = 0, fehler = "";
   for (const id of ids) { try { await dokAendern(x.id, id, { geloescht_am: null }); n++; } catch (e) { fehler = e.message; } }
@@ -236,7 +237,7 @@ async function dokVieleZurueck(x, ids, neuZeichnen) {
 }
 async function dokVieleWeg(x, ids, neuZeichnen, leeren) {
   if (!dokLeitung()) { toast("Endgültig löschen darf nur die Leitung.", true); return; }
-  if (!ids.length || !(await pkFrageWeg(ids.length, ["Dokument", "Dokumente"], leeren))) return;
+  if (!ids.length || !(await pkFrageWeg(ids.length, ["Dokument", "Dokumente"], leeren, dokNameVon(x.id, ids[0])))) return;
   try {
     const del = await supa.from("schueler_dokumente").delete().in("id", ids).not("geloescht_am", "is", null).select("id,pfad");
     if (del.error) throw new Error(dokFehlerText(del.error));
@@ -270,7 +271,7 @@ function bindeAkteDokumente(ziel, x) {
   if (!kasten || !form) return;
   const sid = x.id;
   const neuZeichnen = () => { const k = document.querySelector("#dokInhalt"); if (k && k.dataset.sid === sid) { const offen = k.querySelector("#dokKorb"); if (offen && DOK[sid]) DOK[sid].korbOffen = offen.open; k.innerHTML = dokInhaltHTML(sid); korbLeiste(k); } };
-  const korbLeiste = (k) => pkLeisteBinden(k, { gewaehlt: dokGewaehlt(sid), zurueckGeht: () => true, zurueck: (ids) => dokVieleZurueck(x, ids, neuZeichnen), weg: (ids, leeren) => dokVieleWeg(x, ids, neuZeichnen, leeren) });
+  const korbLeiste = (k) => pkLeisteBinden(k, { gewaehlt: dokGewaehlt(sid), zurueckGeht: () => true, zurueck: (ids) => dokVieleZurueck(x, ids, neuZeichnen), weg: (ids, leeren) => dokVieleWeg(x, ids, neuZeichnen, leeren), fertig: neuZeichnen });
   korbLeiste(kasten);
   const finde = (id) => ((DOK[sid] && DOK[sid].liste) || []).find((d) => d.id === id);
   const laden = (erz) => dokLaden(sid, erz).then(() => { if (document.body.dataset.bereich === "akte" && kasten.isConnected) neuZeichnen(); });

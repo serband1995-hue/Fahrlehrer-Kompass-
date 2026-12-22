@@ -365,6 +365,11 @@ await A.ctx.close();
     const hoch = await b.evaluate(() => [...document.querySelectorAll("#pkKarte button, #pkKarte .pk-kasten")].map((x) => Math.round(x.getBoundingClientRect().height)));
     if (hoch.some((h) => h < 44)) f.push("Tippfläche nur " + Math.min(...hoch) + " px hoch");
     const quer = await b.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (quer > 0) f.push(quer + " px zu breit");
+    for (const w of [641, 740, 1024, 1200, 1366]) { // Text braucht Platz neben den Knöpfen (Opus-Prüfer: 0 px bei 641)
+      await b.setViewportSize({ width: w, height: 740 }); await warte(b, 150);
+      const m = await b.evaluate(() => Math.min(...[...document.querySelectorAll("#pkKarte .nw-was")].map((x) => x.getBoundingClientRect().width))); if (m < 220) f.push(`${w} px: Text nur ${Math.round(m)} px breit`);
+    }
+    await b.setViewportSize({ width: 360, height: 740 }); await warte(b, 150);
     return f;
   });
   await pruefe("L7c", "Wiederherstellen: schreibt geloescht:false, Eintrag verschwindet aus dem Papierkorb, kein Dialog", async () => {
@@ -411,7 +416,9 @@ await A.ctx.close();
     const t = await b.evaluate(() => [...document.querySelectorAll("#pkKarte [data-pkviele]")].map((x) => x.textContent));
     if (t[0] !== `Wiederherstellen (${alle - 1})` || t[1] !== `Endgültig löschen (${alle})`) f.push("Zähler: " + t);
     await b.evaluate(() => { window.__FAKE.log.length = 0; });
-    await b.click('#pkKarte [data-pkviele="zurueck"]'); await warte(b, 900);
+    await b.click('#pkKarte [data-pkviele="zurueck"]');
+    await b.evaluate(() => { zeichne(); const k = document.querySelector('#pkKarte [data-pkviele="zurueck"]'); if (k) k.click(); }); await warte(b, 900); // neu gezeichnet und noch einmal getippt
+    if (await b.evaluate(() => /nicht zurückgeholt/.test(document.getElementById("toast").textContent))) f.push("falsche Fehlermeldung nach Neuzeichnen");
     const rest = await b.evaluate(() => window.__FAKE.tabellen.kalender_termine.filter((x) => x.geloescht).map((x) => x.id));
     if (rest.join() !== "pk-pruef") f.push("noch im Papierkorb: " + rest);
     if (await b.evaluate(() => window.__FAKE.log.some((l) => l.art === "delete"))) f.push("hart gelöscht statt zurückgeholt");

@@ -798,6 +798,10 @@ body.kiosk .rollen-streifen{display:none;}
 .pk-kasten input,.pk-alle input{width:20px;height:20px;margin:0;accent-color:var(--txt);cursor:pointer;}
 .nw-zeile.pk-zeile{grid-template-columns:32px 200px 1fr auto;}
 .pk-zeile .nw-knoepfe{flex-wrap:wrap;justify-content:flex-end;}
+@media (max-width:1300px){.nw-zeile.pk-zeile{grid-template-columns:32px minmax(0,1fr);}.pk-zeile .pk-kasten{grid-row:1/span 2;align-self:start;}.pk-zeile .nw-wann,.pk-zeile .nw-was{grid-column:2;}.pk-zeile .nw-knoepfe{grid-column:2;justify-content:flex-start;}}
+@media (max-width:640px){.nw-zeile.pk-zeile .nw-knoepfe{grid-column:1/-1;}}
+.dok-im-korb{flex-wrap:wrap;}.dok-im-korb .dok-info{flex:1 1 0;min-width:0;}.dok-korb .pk-leiste{border-bottom:0;}
+@media (max-width:640px){.dok-im-korb .dok-knoepfe{flex:1 1 100%;}}
 .nw-spur li{padding:4px 0;border-bottom:1px solid var(--line-soft);font-size:15px;}
 .nw-details{margin-top:10px;}
 .nw-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;}
@@ -806,7 +810,6 @@ body.kiosk .rollen-streifen{display:none;}
 @media (max-width:640px){.nw-kacheln{grid-template-columns:1fr 1fr;gap:8px;}.nw-kachel{padding:8px 10px;}.nw-kachel b{font-size:18px;}.nw-sonder{grid-column:1/-1;order:9;}
   .dialog-breit .dialog-form footer{flex-direction:column-reverse;align-items:stretch;}
   .nw-zeile{grid-template-columns:minmax(0,1fr) auto;}.nw-wann,.nw-was{grid-column:1/-1;}.nw-us{grid-column:1;}.nw-knoepfe{grid-column:2;}
-  .nw-zeile.pk-zeile{grid-template-columns:32px minmax(0,1fr);}.pk-zeile .pk-kasten{grid-row:1/span 2;align-self:start;}.pk-zeile .nw-wann,.pk-zeile .nw-was{grid-column:2;}.pk-zeile .nw-knoepfe{grid-column:1/-1;justify-content:flex-start;}
   .pk-tun{width:100%;}.pk-tun .knopf{flex:1 1 auto;}
   .dialog-breit .dialog-form footer{flex-wrap:wrap;}.dialog-breit .dialog-form footer .knopf{flex:1 1 auto;}}
 /* Neuigkeiten (K11): Zeitstrahl */

@@ -159,7 +159,7 @@
     const nach = (sel, fn) => ziel.querySelectorAll(sel).forEach((b) => b.addEventListener("click", () => fn(b.dataset[Object.keys(b.dataset).find((k) => k.startsWith("an"))])));
     nach("[data-an-uebernehmen]", (id) => uebernehmen(id, true)); nach("[data-an-ansehen]", dialog); nach("[data-an-ablehnen]", ablehnen);
     nach("[data-an-holen]", holen); nach("[data-an-zurueck]", zurueckAufNeu); nach("[data-an-weg]", (id) => endgueltig([id]));
-    pkLeisteBinden(ziel, { gewaehlt, zurueckGeht: () => true, zurueck: vieleHolen, weg: endgueltig });
+    pkLeisteBinden(ziel, { gewaehlt, zurueckGeht: () => true, zurueck: vieleHolen, weg: endgueltig, fertig: () => { if (document.body.dataset.bereich === "anmeldungen") zeichne(); } });
   }
 
   /* ---------- Ändern, ablehnen, zurückholen ---------- */
@@ -188,9 +188,10 @@
     let n = 0;
     for (const id of ids) { if (await setze(id, { status: "neu", geloescht_am: null }, { status: "abgelehnt" })) { n++; gewaehlt.delete(id); } }
     zeichne(); if (n === ids.length) toast(n === 1 ? "1 Anmeldung ist wieder bei „Neu“" : `${n} Anmeldungen sind wieder bei „Neu“`);
+    else toast(`${n} wieder bei „Neu“, ${ids.length - n} nicht (inzwischen geändert)`, true);
   }
   async function endgueltig(ids, leeren) {
-    if (!ids.length || !(await pkFrageWeg(ids.length, ["Anmeldung", "Anmeldungen"], leeren))) return;
+    if (!ids.length || !(await pkFrageWeg(ids.length, ["Anmeldung", "Anmeldungen"], leeren, findA(ids[0]) ? "Die Anmeldung von " + name(findA(ids[0])) : ""))) return;
     const res = await supa.rpc("anmeldungen_endgueltig_loeschen", { p_ids: ids });
     if (res.error) { toast("Nicht gelöscht: " + (typeof dbFehlerText === "function" ? dbFehlerText(res.error) : res.error.message), true); return; }
     const weg = new Set(res.data || []); AN.liste = AN.liste.filter((a) => !weg.has(a.id)); weg.forEach((id) => gewaehlt.delete(id));
