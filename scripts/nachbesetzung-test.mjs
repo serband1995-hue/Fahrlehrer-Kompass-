@@ -453,6 +453,8 @@ ok("K1: angebot.html zeigt den Stand „abgesagt“", true, /s === "abgesagt"/.t
 // --- R2n K2: beim Annehmen noch aktiv und selbst frei ---
 neuStart(); await anlegen({ schueler_ids: ["s1", "s2"] }); T.schueler.find((x) => x.id === "s1").inaktiv_seit = "2026-12-22";
 { const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("K2: inzwischen archiviert → verständliche Absage, nichts gebucht, Angebot bleibt für die anderen offen", ["gesperrt", true, 0, "offen"], [r.data.status, /Fahrschule/.test(r.data.text || ""), T.public_bookings.length, T.nachbesetzung_angebote[0].status]); }
+neuStart(); await anlegen({ schueler_ids: ["s1", "s2"] }); T.schueler.find((x) => x.id === "s1").zahlung_gesperrt_seit = "2026-12-22";
+{ const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("K2: Zahlung inzwischen gesperrt → verständliche Absage, nichts gebucht, Angebot bleibt für die anderen offen", ["gesperrt", true, 0, "offen"], [r.data.status, /Fahrschule/.test(r.data.text || ""), T.public_bookings.length, T.nachbesetzung_angebote[0].status]); }
 neuStart(); T.kalender_termine.push({ id: "kX", fahrlehrer_id: FL2, schueler_id: "s_kollege", datum: TAG, von: "10:00", bis: "11:30", art: "fahrstunde", status: "geplant", geloescht: false });
 await anlegen({ schueler_ids: ["s_kollege"] });
 { const r = await rufe("action=offer_accept&token=" + tokenVon("s_kollege"), {}); ok("K2: eigener Termin beim Kollegen zur selben Zeit → Absage, nichts gebucht, Angebot offen", ["gesperrt", "Du hast schon einen Termin", 0, "offen"], [r.data.status, r.data.titel, T.public_bookings.length, T.nachbesetzung_angebote[0].status]); }

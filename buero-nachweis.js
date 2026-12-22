@@ -399,7 +399,8 @@ async function nwLoeschenEcht(t, nachher) {
 }
 // R2n M2: Bevor eine künftige Fahrstunde zurückkommt, frisch prüfen, ob die Zeit inzwischen weg ist (online gebucht, Schülern angeboten
 // oder vergeben, anderer Termin). "" = frei, sonst der Grund in einfachen Worten. Lesefehler → nicht zurückholen.
-async function nwZeitVergeben(t) {
+// sofort = „Rückgängig“ direkt nach dem Löschen: was sich schon vorher im Kalender überschnitt, zählt dann nicht.
+async function nwZeitVergeben(t, sofort) {
   if (!t || !t.fahrlehrer_id || !t.datum || !t.von || !NW_FAHRT_ARTEN.includes(t.art || "fahrstunde")) return "";
   const jetzt = new Date(), heute = KR.todayISO(), jetztMin = jetzt.getHours() * 60 + jetzt.getMinutes();
   if (nwVorbei(t, heute, jetztMin)) return "";
@@ -416,15 +417,16 @@ async function nwZeitVergeben(t) {
   const buchungen = bu.data || [];
   if (buchungen.some((b) => b.status === "bestaetigt" && b.merged_lesson_id !== t.id && trifft(b))) return "die Zeit ist inzwischen online gebucht";
   const laeuft = (a) => a.status === "reserviert" || (a.status === "offen" && Date.parse(a.ablauf_am) > Date.now())
-    || (a.status === "vergeben" && !buchungen.some((b) => b.id === a.buchung_id && b.status === "storniert"));
+    || (a.status === "vergeben" && !!bu.error); // sonst sagt die Buchung selbst, ob die Zeit weg ist (eigene Stunde, verschoben, abgesagt)
   const angebot = (an.data || []).find((a) => laeuft(a) && trifft(a));
   if (angebot) return angebot.status === "vergeben" ? "die Zeit ist inzwischen an einen Schüler vergeben" : "die Zeit wird gerade Schülern angeboten, bitte zuerst das Angebot zurückziehen";
+  if (sofort) return "";
   const anderer = (te.data || []).some((x) => x.id !== t.id && !x.geloescht && !x.admin_entfernt_am && !["abgebrochen", "storniert", "abgesagt", "nicht erschienen"].includes(String(x.status || "")) && trifft(x));
   return anderer ? "zu der Zeit steht schon ein anderer Termin im Kalender" : "";
 }
 async function nwWiederherstellen(t, nachher, still) {
   if (!t) return;
-  const vergeben = await nwZeitVergeben(t);
+  const vergeben = await nwZeitVergeben(t, still);
   if (vergeben) { toast("Nicht zurückgeholt: " + vergeben, true); return; }
   const res = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).eq("id", t.id).select("*");
   if (res.error || !res.data || !res.data.length) { toast("Zurückholen ging nicht: " + nwFehlerText(res.error, "keine Berechtigung"), true); return; }

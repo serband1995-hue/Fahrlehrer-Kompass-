@@ -586,7 +586,15 @@ await pruefe("R1", "M2: Zur selben Zeit steht die Stunde eines ANDEREN Schülers
 });
 await pruefe("R2", "M2: Termin desselben Schülers oder ohne Schüler → wird verknüpft, kein zweiter Termin", async () => {
   const f = [];
-  for (const sid of ["g", null]) { const r = await pull([{ id: "alt", sid }], {}, [GINA, OTTO]); if (r.termine.length !== 1 || r.termine[0].bid !== "r2n-b" || r.vermerk !== "alt") f.push(sid + ": " + JSON.stringify(r)); }
+  for (const sid of ["g", null]) { const r = await pull([{ id: "alt", sid }], {}, [GINA, OTTO]); if (r.termine.length !== 1 || r.termine[0].bid !== "r2n-b" || r.vermerk !== "alt" || r.termine[0].sid !== "g") f.push(sid + ": " + JSON.stringify(r)); }
+  return f;
+});
+await pruefe("R2b", "Termin nur mit Namen: anderer Name → eigener Termin; Schüler nicht eindeutig, aber gemeinsamer Namensteil → verknüpft; ganz anderer Schüler → eigener Termin", async () => {
+  const f = [];
+  let r = await pull([{ id: "alt", sid: null, name: "Otto Original" }], {}, [GINA, OTTO]); if (r.termine.length !== 2 || r.termine.find((t) => t.id === "alt").bid) f.push("nur Name: " + JSON.stringify(r));
+  const MAXI = { id: "m", name: "Maximilian Muster", telefon: "" };
+  r = await pull([{ id: "alt", sid: "m" }], { schueler_name: "Max Muster" }, [MAXI, OTTO]); if (r.termine.length !== 1 || r.vermerk !== "alt") f.push("Namensteil: " + JSON.stringify(r));
+  r = await pull([{ id: "alt", sid: "o" }], { schueler_name: "Max Muster" }, [MAXI, OTTO]); if (r.termine.length !== 2) f.push("fremd: " + JSON.stringify(r));
   return f;
 });
 await pruefe("R3", "M3: schueler_id der Buchung gilt, auch wenn der Schüler einem Kollegen gehört (Name bleibt sichtbar)", async () => {

@@ -370,7 +370,7 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   k = rechne({ belege: [{ id: 1, betrag: 150, zweck: "Reaktivierung 2026", datum: "2026-01-11" }] }); gleich("Konto: Freitext „Reaktivierung 2026“ zählt nicht als Zahlung", "0|false", k.bezahltCent + "|" + (k.status === "guthaben"));
   // R2n K3: nur „Reaktivierung“ (auch mit Jahr/Datum) ist eine eigene Leistung; „Reaktivierung und Fahrstunden“ zählt gegen die Ausbildung
   { const bez = (zweck) => rechne({ belege: [{ id: 1, betrag: 150, zweck, datum: "2026-01-11" }] }).bezahltCent;
-    gleich("Konto K3: nur Reaktivierung, auch mit Jahr oder Datum", "0,0,0,0,0,0", ["Reaktivierung", " reaktivierung 2026", "Reaktivierung 11.01.2026", "Reaktivierung (2026)", "Reaktivierung 2026-01-11", "Reaktivierung, 01/2026"].map(bez).join(","));
+    gleich("Konto K3: nur Reaktivierung, auch mit Jahr oder Datum", "0,0,0,0,0,0,0,0,0,0", ["Reaktivierungsgebühr", "Reaktivierung bezahlt", "Reaktivierung Januar 2026", "Reaktivierung bis 11.01.2026", "Reaktivierung", " reaktivierung 2026", "Reaktivierung 11.01.2026", "Reaktivierung (2026)", "Reaktivierung 2026-01-11", "Reaktivierung, 01/2026"].map(bez).join(","));
     gleich("Konto K3: „Reaktivierung und Fahrstunden“ u. Ä. zählen mit", "15000,15000,15000", ["Reaktivierung und Fahrstunden", "Reaktivierung + Grundbetrag", "Reaktivierung 2026 und 2 Fahrstunden"].map(bez).join(",")); }
   // 13. Reihenfolge der Leistungen nach Datum, Eingabe wird nicht verändert
   const eingabe = [fs("2026-03-01", "10:00", "10:45"), fs("2026-02-01", "10:00", "10:45")];

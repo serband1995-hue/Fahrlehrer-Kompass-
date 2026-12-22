@@ -340,7 +340,7 @@ async function mitBuchungen(fahrlehrerId: string, von: string, bis: string, extr
   const out: AutoBelegung = {};
   for (const [tag, liste] of Object.entries(extra || {})) out[tag] = liste.slice();
   for (const b of data || []) {
-    const tag = String(b.datum).slice(0, 10), v = String(b.von || "").slice(0, 5), e = String(b.bis || "").slice(0, 5);
+    const tag = String(b.datum).slice(0, 10), v = String(b.von || "").slice(0, 5).padStart(5, "0"), e = String(b.bis || "").slice(0, 5).padStart(5, "0"); // „9:00“ ist in der Tabelle erlaubt
     if (gueltigeZeit(v) && gueltigeZeit(e)) (out[tag] = out[tag] || []).push({ von: hm2min(v), bis: hm2min(e) });
   }
   return out;
@@ -660,9 +660,9 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
     const { data: emp, error: empErr } = await supa.from("nachbesetzung_empfaenger").select("schueler_id").eq("id", r.empfaenger_id).maybeSingle();
     if (empErr || !emp) throw new Error("Empfänger nicht geladen");
     const schuelerId = String(emp.schueler_id);
-    const { data: schueler, error: schErr } = await supa.from("schueler").select("id, inaktiv_seit").eq("id", schuelerId).maybeSingle();
+    const { data: schueler, error: schErr } = await supa.from("schueler").select("id, inaktiv_seit, zahlung_gesperrt_seit").eq("id", schuelerId).maybeSingle();
     if (schErr) throw new Error("Schüler nicht geladen");
-    if (!schueler || schueler.inaktiv_seit) {
+    if (!schueler || schueler.inaktiv_seit || schueler.zahlung_gesperrt_seit) {
       await freigeben("offen", null); // die anderen Angeschriebenen können ihn weiter nehmen
       return json({ status: "gesperrt", titel: "Gerade nicht möglich", text: "Du kannst diesen Termin nicht mehr online annehmen. Bitte melde dich bei deiner Fahrschule." });
     }
