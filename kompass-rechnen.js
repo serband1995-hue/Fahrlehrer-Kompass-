@@ -711,12 +711,13 @@
   }
   function kontoDatumDE(iso) { const p = String(iso || "").slice(0, 10).split("-"); return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : ""; }
   // Wofür ein Beleg bezahlt wurde, wenn es dafür in dieser Rechnung keine Leistung gibt: Text, sonst "" (zählt gegen die Ausbildung)
-  function kontoFremdZweck(zweck, paketArten) {
+  function kontoFremdZweck(zweck, paketArten, hatSim) {
+    // nur der genaue Vorschlagswert zählt als „eigene Leistung“; freier Text („Grundbetrag und Lernapp“) zählt gegen die Ausbildung
     const z = String(zweck || "").trim().toLowerCase();
-    if (/^reaktivierung/.test(z)) return "Reaktivierung";
-    if (/lernapp|fahr-akademie/.test(z)) return paketArten.lernapp ? "" : "Lernapp";
-    if (/simulator/.test(z)) return paketArten.simulator ? "" : "Simulator";
-    if (/theoretische/.test(z)) return "Theorieprüfung";
+    if (z === "reaktivierung") return "Reaktivierung";
+    if (z === "lernapp" || z === "fahr-akademie lernapp") return paketArten.lernapp ? "" : "Lernapp";
+    if (z === "simulator") return paketArten.simulator || hatSim ? "" : "Simulator";
+    if (z === "vorstellung zur theoretischen prüfung") return paketArten.pruefung_theorie ? "" : "Theorieprüfung";
     return "";
   }
   /* o: { heute, jetztMin, vertragAm, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
@@ -762,7 +763,7 @@
       const posten = Array.isArray(paket.posten) ? paket.posten : [];
       for (const p of posten) { const k = paketSchluessel(p); if (k) frei[k] = (frei[k] || 0) + (Number(p.anzahl) || 0); if (p && p.art) paketArten[p.art] = true; }
       const tag = paket.verkauft_am ? String(paket.verkauft_am).slice(0, 10) : (vertrag || heute);
-      startTag = vertrag && vertrag < tag ? vertrag : tag;
+      startTag = tag; // mit Paket beginnt die Rechnung mit dem Verkauf
       const kurz = posten.map((p) => (Number(p.anzahl) || 0) + " × " + (p.bezeichnung || p.art)).join(", ");
       leistungen.push({ datum: tag, art: "paket", text: "Paket „" + (paket.name || "") + "“", detail: kurz, menge: 1, einzelCent: Number(paket.gesamt_cent) || 0, cent: Number(paket.gesamt_cent) || 0, fehlt: false, entfaellt: false });
     } else if (vertrag) {
@@ -790,7 +791,7 @@
     for (const b of o.belege || []) {
       if (!b) continue;
       const c = Math.round((Number(b.betrag) || 0) * 100);
-      const f = kontoFremdZweck(artVon(b).zweck, paketArten);
+      const f = kontoFremdZweck(artVon(b).zweck, paketArten, einzel.some((e) => e.k === "simulator"));
       if (f === "Reaktivierung") reaktCent += c;
       if (f) { fremdCent += c; fremd[f] = (fremd[f] || 0) + c; }
       zahlungen.push({ id: b.id, nummer: b.nummer, datum: b.datum ? String(b.datum).slice(0, 10) : "", text: String(b.zweck || "Zahlung"), cent: c, storno: !!b.storno_von, reakt: f === "Reaktivierung", fremd: f });
@@ -800,15 +801,14 @@
     const leistungCent = leistungen.reduce((s, z) => s + (z.cent || 0), 0);
     const bezahltCent = zahlungen.filter((z) => !z.fremd).reduce((s, z) => s + z.cent, 0);
     const offenCent = leistungCent - bezahltCent;
-    const teilweise = !!(o.termineAb && startTag && startTag < o.termineAb);
+    const teilweise = !!(o.termineAb && ((startTag && startTag < o.termineAb) || ohneVertrag)); // ohne Vertragsdatum ist der Anfang unbekannt
     if (angenommen.length) hinweise.push("Für Leistungen vor dem ersten Preis in der Preisliste gilt der früheste Preis (vom " + angenommen.map(kontoDatumDE).join(", ") + " angenommen).");
     const leer = !leistungen.length && !zahlungen.length && !ohneVertrag;
-    const status = leer ? "leer" : offenCent > 0 ? "offen" : offenCent < 0 ? (teilweise ? "unklar" : "guthaben") : "ausgeglichen";
-    return { leistungen, zahlungen, leistungCent, bezahltCent, offenCent, reaktCent, fremdCent, fremd, fehlt, unvollstaendig: fehlt.length > 0, angenommen, teilweise, hinweise, status, hatPaket: !!paket, ohneVertrag };
+    const status = leer ? "leer" : offenCent > 0 ? "offen" : offenCent < 0 ? (teilweise || fehlt.length ? "unklar" : "guthaben") : "ausgeglichen";
+    return { leistungen, zahlungen, leistungCent, bezahltCent, offenCent, reaktCent, fremdCent, fremd, fehlt, unvollstaendig: fehlt.length > 0, angenommen, teilweise, startTag, hinweise, status, hatPaket: !!paket, ohneVertrag };
   }
   /* Mehrere Konten zusammen („Offen gesamt“): nur wer wirklich etwas schuldet (offen > 0) zählt zur Summe; Guthaben und Überzahlungen
-     werden nicht dagegen verrechnet, sondern extra gezählt (nicht bei „teilweise“ gerechneten Konten: dort fehlen Termine, ein Guthaben
-     wäre geraten). unvollstaendig / angenommen / teilweise = bei so vielen Schülern ist die Zahl nicht ganz sicher. */
+     werden nicht dagegen verrechnet, sondern extra gezählt (nicht bei „teilweise“ oder unvollständig gerechneten Konten: dort fehlen Termine, Preise oder das Vertragsdatum). unvollstaendig / angenommen / teilweise = bei so vielen Schülern ist die Zahl nicht ganz sicher. */
   function kontoSumme(konten) {
     const r = { offenCent: 0, anzahl: 0, guthabenCent: 0, guthabenAnzahl: 0, unvollstaendig: 0, angenommen: 0, teilweise: 0 };
     for (const k of konten || []) {
@@ -817,7 +817,7 @@
       if (k.angenommen && k.angenommen.length) r.angenommen++;
       if (k.teilweise) r.teilweise++;
       if (k.offenCent > 0) { r.offenCent += k.offenCent; r.anzahl++; }
-      else if (k.offenCent < 0 && !k.teilweise) { r.guthabenCent += -k.offenCent; r.guthabenAnzahl++; }
+      else if (k.offenCent < 0 && !k.teilweise && !k.unvollstaendig) { r.guthabenCent += -k.offenCent; r.guthabenAnzahl++; }
     }
     return r;
   }

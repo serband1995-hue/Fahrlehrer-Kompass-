@@ -1677,7 +1677,7 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 /* R2 T5 (Nachtrag): große Beträge brechen um statt zu verbreitern; Schrift wächst mit der Breite, aber nie über die Kachel */
 .kto-kachel,.kto-kachel .kz-kopf,.kto-kachel .kz-fuss{min-width:0;}
 .kto-kachel .kz-zahl{font-size:clamp(20px,2.4vw,32px);overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;}
-.kto-kachel[data-kz="konto"] .kz-zahl{font-size:clamp(20px,1.9vw,26px);}
+.kto-kachel[data-kz="konto"] .kz-zahl{font-size:clamp(18px,1.6vw,26px);overflow-wrap:normal;word-break:normal;}
 @media (max-width:1100px){ .kto-kachel[data-kz="konto"] .kz-zahl{font-size:clamp(22px,3.4vw,32px);} }
 @media (max-width:640px){ .kto-reihe .kz-zahl{font-size:clamp(20px,6.5vw,28px);} }
 .kto-w,.kto-name b{overflow-wrap:anywhere;}

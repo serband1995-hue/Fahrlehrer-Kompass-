@@ -347,6 +347,25 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   // 20. Storniertes Paket zählt nicht (der Verkauf erlaubt nur ein aktives Paket je Schüler: Index schueler_pakete_ein_aktives)
   k = rechne({ paket: Object.assign({}, paket, { storniert_am: "2026-02-01T10:00:00Z" }), vertragAm: "2026-01-10" });
   gleich("Konto storniertes Paket: keine Paket-Leistung", 0, k.leistungen.filter((z) => z.art === "paket").length);
+  // 21. Richter B1: unvollständiges Konto zeigt nie „Guthaben“
+  k = rechne({ grundbetragPflicht: true, termine: [fs("2026-02-01", "10:00", "10:45")], belege: [beleg(1, "2026-02-01", 390, "Grundbetrag")] });
+  gleich("Konto ohne Vertragsdatum und 390 € bezahlt: unklar statt Guthaben", "unklar", k.status); gleich("Konto ohne Vertragsdatum: nicht in der Guthaben-Summe", 0, KR.kontoSumme([k]).guthabenAnzahl);
+  k = rechne({ grundbetragPflicht: true, termineAb: "2025-11-21", termine: [fs("2026-02-01", "10:00", "10:45")] }); gleich("Konto ohne Vertragsdatum mit geladenem Zeitraum: teilweise", true, k.teilweise);
+  k = rechne({ vertragAm: "2026-01-05", termine: [fs("2026-02-01", "10:00", "10:45")], preis: (a) => (a === "grundbetrag" ? 39000 : undefined), belege: [beleg(1, "2026-01-05", 500, "Fahrstunden")] });
+  gleich("Konto Fahrstundenpreis fehlt, 500 € bezahlt (Leistung 390 €): unklar statt Guthaben 110 €", "unklar", k.status); gleich("Konto unvollständig: kein Guthaben in der Summe", 0, KR.kontoSumme([k]).guthabenCent);
+  k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 500, "Fahrstunden")] }); gleich("Konto vollständig mit Überzahlung bleibt Guthaben", "guthaben", k.status);
+  // 22. Richter B2: Simulator ohne Paket – Beleg zählt, wenn es eine Simulator-Leistung gibt, sonst eigene Leistung
+  const sim = fs("2026-02-01", "10:00", "10:45", { art: "simulator" });
+  k = rechne({ vertragAm: "2026-01-05", termine: [sim], preis: (a) => (a === "simulator" ? 4900 : a === "grundbetrag" ? 39000 : undefined), belege: [beleg(1, "2026-01-05", 390, "Grundbetrag"), beleg(2, "2026-02-01", 49, "Simulator")] });
+  gleich("Konto Simulator-Termin + Simulator-Beleg: kein doppeltes Offen", 0, k.offenCent);
+  k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 390, "Grundbetrag"), beleg(2, "2026-02-01", 49, "Simulator")] }); gleich("Konto Simulator-Beleg ohne Simulator-Leistung: eigene Leistung", 4900, k.fremd.Simulator);
+  k = rechne({ paket: Object.assign({}, paket, { posten: paket.posten.concat([{ art: "pruefung_theorie", bezeichnung: "Theorie", anzahl: 1, preis_cent: 0 }]) }), belege: [beleg(1, "2026-01-10", 1000, "Paket"), beleg(2, "2026-01-11", 180, "Vorstellung zur theoretischen Prüfung")] });
+  gleich("Konto Theorieprüfung im Paket: Beleg zählt", 118000, k.bezahltCent);
+  // 23. Richter: Freitext zählt nur bei genauem Treffer als eigene Leistung
+  k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 439, "Grundbetrag und Lernapp"), beleg(2, "2026-01-06", 10, "Lernapp ")] });
+  gleich("Konto „Grundbetrag und Lernapp“ zählt mit, „Lernapp“ genau nicht", "43900|1000", k.bezahltCent + "|" + (k.fremd.Lernapp || 0));
+  // 24. Paket: die Rechnung beginnt mit dem Verkauf
+  k = rechne({ paket, vertragAm: "2025-01-01" }); gleich("Konto Paket: Beginn = Verkaufstag", "2026-01-10", k.startTag);
   // 13. Reihenfolge der Leistungen nach Datum, Eingabe wird nicht verändert
   const eingabe = [fs("2026-03-01", "10:00", "10:45"), fs("2026-02-01", "10:00", "10:45")];
   k = rechne({ termine: eingabe });

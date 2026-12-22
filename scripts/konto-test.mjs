@@ -1,4 +1,4 @@
-// Test Schülerkonto (Runde 2, Team 5): Akte › Konto, Heute › „Offen gesamt“, Seite Konten. Echter Browser, erfundene Vorführdaten.
+// Test Schülerkonto (Runde 2, Team 5): Akte › Konto, Heute › „Offene Beträge“, Seite Konten. Echter Browser, erfundene Vorführdaten.
 // Prüft: Zahlen im Beispielkonto, Kacheln und Listen, Überzahlung, archivierter Schüler, fehlender Preis, nur Anzeige (kein Schreiben),
 // Rollen (Fahrlehrer sieht nichts), Zurück-Taste, 412 und 1366 px hell und dunkel ohne seitliches Scrollen, keine Konsolenfehler.
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/konto-test.mjs [ordner-fuer-fotos]
@@ -110,13 +110,13 @@ async function seitlich(page, name) {
   await ctx.close();
 }
 
-// 3) Heute: Kachel „Offen gesamt“, Klick, Seite Konten, Zurück-Taste
+// 3) Heute: Kachel „Offene Beträge“, Klick, Seite Konten, Zurück-Taste
 {
   const { page, ctx, konsole } = await oeffne({ hash: "#heute" });
   await page.waitForSelector('.kz-kachel[data-kz="konto"]', { timeout: 5000 }).catch(() => fehler("Heute: Kachel Offen gesamt fehlt"));
   await warte(page, 800);
   const name = await page.$eval('.kz-kachel[data-kz="konto"] .kz-name', (e) => e.textContent.trim()).catch(() => "");
-  pruefe("Heute: Kachel heißt Offen gesamt", name === "Offen gesamt", name);
+  pruefe("Heute: Kachel heißt Offene Beträge", name === "Offene Beträge", name);
   const andere = await page.$eval('.kz-kachel[data-kz="zahlungen"] .kz-name', (e) => e.textContent.trim());
   pruefe("Heute: Kachel „Zahlung offen / Reaktivierung“ bleibt", andere === "Zahlung offen / Reaktivierung", andere);
   const soll = await page.evaluate(() => { const { s } = kontoGesamt(); return { cent: s.offenCent, n: s.anzahl }; });
@@ -255,17 +255,65 @@ async function seitlich(page, name) {
       await ctx.close();
     }
   }
-  // wenig Belege: Demo hat Belege bei 3 von 20 aktiven Schülern (15 %) → Hinweis
+  // Demo liegt über der Schwelle (mindestens 20 % der aktiven Schüler mit Beleg): Kachel zeigt eine Euro-Summe
   const { page, ctx } = await oeffne({ hash: "#heute" });
   await warte(page, 800);
-  const f = await page.$eval('.kz-kachel[data-kz="konto"] .kz-fuss', (e) => e.textContent.replace(/\s+/g, " ")).catch(() => "");
-  const an = await page.evaluate(() => kontoWenigBelege());
-  pruefe("Wenige Belege: Hinweis auf der Kachel (nur wenn < 20 %)", an === /vorsichtig lesen/.test(f), an + " / " + f);
+  const an = await page.evaluate(() => kontoAussage().ok);
+  const wert = await page.$eval('.kz-kachel[data-kz="konto"] .kz-zahl', (e) => e.textContent.trim());
+  pruefe("Über der Schwelle: Summe in Euro", an === true && /€/.test(wert), an + " / " + wert);
   await page.goto(basis + "buero.html#konto"); await warte(page, 800);
-  pruefe("Wenige Belege: Hinweis auf der Konten-Seite passend", an === !!(await page.$("[data-konto-vorsicht]")), String(an));
-  const viele = await page.evaluate(() => { const alt = kontoBelege; window.kontoBelege = () => S.schueler.map((x, i) => ({ id: "t" + i, schueler_id: x.id, betrag: 1, datum: "2026-01-01", zweck: "x", nummer: i })); try { return kontoWenigBelege(); } finally { window.kontoBelege = alt; } });
-  pruefe("Viele Belege: kein Hinweis", viele === false, String(viele));
+  pruefe("Dauerhafter Hinweis zum ersten Beleg auf der Konten-Seite", /erster Beleg: \d\d\.\d\d\.\d{4}.*Frühere Zahlungen fehlen/.test(await page.$eval("[data-konto-belegtext]", (e) => e.textContent).catch(() => "")));
+  pruefe("Über der Schwelle: kein Satz „Noch nicht aussagekräftig“ auf der Seite", !(await page.$("[data-konto-vorsicht]")));
   await ctx.close();
+}
+
+// 6c) Lage wie in der Praxis: fast alle ohne Vertragsdatum, 1 Beleg, kein Paket → keine Summe, kein Rot
+{
+  const vb = function () {
+    F.tabellen.zahlungsbelege = [F.tabellen.zahlungsbelege[0]];
+    F.tabellen.schueler_pakete = [];
+    F.tabellen.schueler.forEach((x, i) => { if (i > 1) x.vertrag_am = null; });
+    F.tabellen.belege_zaehler_fake = [{ fs: "fs-test-1", letzte: 1 }];
+  };
+  const { page, ctx, konsole } = await oeffne({ hash: "#heute", vorbereiten: vb });
+  await warte(page, 800);
+  const t = await page.$eval('.kz-kachel[data-kz="konto"]', (e) => ({ wert: e.querySelector(".kz-zahl").textContent.trim(), fuss: e.querySelector(".kz-fuss").textContent.replace(/\s+/g, " ").trim(), klasse: e.className, href: e.getAttribute("href") }));
+  const akt = await page.evaluate(() => S.schueler.filter((x) => !x.inaktiv_seit).length);
+  pruefe("Praxislage: Kachel zeigt „–“ statt Summe", t.wert === "–", t.wert);
+  pruefe("Praxislage: Satz „Noch nicht aussagekräftig: 1 von N Schülern hat einen Beleg“", t.fuss.startsWith("Noch nicht aussagekräftig: 1 von " + akt + " Schülern hat einen Beleg"), t.fuss);
+  pruefe("Praxislage: kein Rot, Klick führt zu Konten", !/kto-offen/.test(t.klasse) && t.href === "#konto", t.klasse + " " + t.href);
+  await foto(page, "praxislage-heute-1366");
+  await page.goto(basis + "buero.html#konto"); await warte(page, 800);
+  const v = await page.$eval("[data-konto-vorsicht]", (e) => e.textContent).catch(() => "");
+  pruefe("Praxislage: Konten-Seite nennt denselben Satz oben", /Noch nicht aussagekräftig: 1 von \d+ Schülern hat einen Beleg/.test(v), v);
+  const rot = await page.$$eval(".kto-reihe .kto-kachel", (l) => l.filter((e) => /kto-offen|kto-guthaben|kto-ausgeglichen/.test(e.className)).length);
+  pruefe("Praxislage: Summen-Kacheln neutral", rot === 0, String(rot));
+  pruefe("Praxislage: Liste bleibt", (await page.$$("a.kto-zeile")).length > 0);
+  await foto(page, "praxislage-konten-1366");
+  await page.goto(basis + "buero.html#akte?id=s1&reiter=konto"); await warte(page, 800);
+  const o = await page.$eval('.kto-kachel[data-kz="kto-offen"]', (e) => e.className + "|" + e.querySelector(".kz-zahl").textContent.trim());
+  pruefe("Praxislage: Akte „Offen“ neutral (nicht rot), Zahlen normal", !/kto-offen/.test(o.split("|")[0]) && /€/.test(o.split("|")[1]), o);
+  pruefe("Praxislage: keine Konsolenfehler", konsole.length === 0, konsole.join(" / "));
+  await ctx.close();
+}
+
+// 6d) Richter B1/B3 im Browser: ohne Vertragsdatum nie grünes Guthaben; Akte mit Vertrag vor dem ersten Beleg
+{
+  const { page, ctx } = await oeffne({ hash: "#akte?id=s3&reiter=konto", vorbereiten: function () {
+    F.tabellen.schueler.find((x) => x.id === "s3").vertrag_am = null;
+    F.tabellen.zahlungsbelege.find((b) => b.schueler_id === "s3").betrag = 900;
+    const t = F.tabellen.kalender_termine.find((x) => x.schueler_id === "s3" && x.datum < new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) && x.art === "fahrstunde");
+    if (t) { t.buero_fc_status = "abgegeben"; t.buero_fc_anzahl = null; }
+  } });
+  await warte(page, 800);
+  const k = await kacheln(page);
+  pruefe("Akte ohne Vertragsdatum und mit Überzahlung: nicht „Guthaben“, Stand unklar", k[2].name === "Offen" && /Stand unklar/.test(k[2].fuss) && !/kto-guthaben/.test(k[2].klasse), k[2].name + " / " + k[2].fuss);
+  await ctx.close();
+  const b = await oeffne({ hash: "#akte?id=s3&reiter=konto" });
+  await warte(b.page, 800);
+  const h = await b.page.$eval("[data-konto-hinweise]", (e) => e.textContent).catch(() => "");
+  pruefe("Akte: „Vertrag vor dem ersten Beleg im Kompass“", /Vertrag vor dem ersten Beleg im Kompass: frühere Zahlungen können fehlen/.test(h), h.slice(0, 160));
+  await b.ctx.close();
 }
 
 // 7) Handy 412 und dunkel: Akte, Konten und Heute ohne seitliches Scrollen, Bilder

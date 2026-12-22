@@ -224,8 +224,8 @@ function vorfuehrZusatz(tab, heute) {
   }
   if (!tab.zahlungsbelege || !tab.zahlungsbelege.length) {
     const beleg = (n, sid, tage, betrag, zweck, zahlart) => ({ id: "vb-" + n, fahrschule_id: FS, nummer: n, schueler_id: sid, schueler_name: (tab.schueler.find((x) => x.id === sid) || {}).name || "", datum: addTage(heute, -tage), betrag, zweck, zahlart, fahrschule_daten: {}, steuer: null, storno_von: null, erstellt_am: addTage(heute, -tage) + "T10:00:00Z", erstellt_von: "bu-1", bearbeiter: "Mia Muster" });
-    tab.zahlungsbelege = [beleg(1, "s1", 58, 500, "Paket", "ueberweisung"), beleg(2, "s1", 20, 400, "Paket", "ec"), beleg(3, "s3", 30, 390, "Grundbetrag", "ueberweisung"), beleg(4, "s4", 10, 450, "Grundbetrag", "ec")];
-    tab.belege_zaehler_fake = [{ fs: FS, letzte: 4 }];
+    tab.zahlungsbelege = [beleg(1, "s1", 60, 500, "Paket", "ueberweisung"), beleg(2, "s1", 20, 400, "Paket", "ec"), beleg(3, "s3", 30, 390, "Grundbetrag", "ueberweisung"), beleg(4, "s4", 10, 450, "Grundbetrag", "ec"), beleg(5, "s6", 40, 100, "Grundbetrag", "bar"), beleg(6, "s8", 35, 100, "Grundbetrag", "ec"), beleg(7, "s9", 25, 100, "Grundbetrag", "ec"), beleg(8, "s11", 15, 100, "Grundbetrag", "ueberweisung"), beleg(9, "s12", 5, 100, "Grundbetrag", "ec")];
+    tab.belege_zaehler_fake = [{ fs: FS, letzte: 9 }];
   }
   let fcListe = null;
   Object.defineProperty(tab, "fc_abgaben", { configurable: true, enumerable: true,
