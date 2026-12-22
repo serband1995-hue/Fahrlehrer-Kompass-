@@ -860,6 +860,9 @@ for (const R of ROLLEN) {
       // Werkstatt 13: eine Vorlage mit festem Preis, damit „Schüler anlegen mit Paket“ ohne Preisliste geht
       d.tabellen.fahrschule_pakete.push({ id: "p-rolle", fahrschule_id: d.tabellen.fahrschulen[0].id, name: "Rollen-Paket", reihenfolge: 9, aktiv: true, klasse: "B", posten: [{ art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent_fest: 30000 }] });
       d.tabellen.schueler_pakete = [];
+      // R2 T2: eine neue Online-Anmeldung (Büro › Anmeldungen)
+      d.tabellen.anmeldungen = [{ id: "an-r1", fahrschule_id: d.tabellen.fahrschulen[0].id, status: "neu", vorname: "Rolle", nachname: "Anmeldung", geburtsdatum: "2001-02-03", telefon: "0151 7770001", email: "rolle@example.org", strasse: "Weg 9", plz: "12345", ort: "Musterstadt", klasse: "B", vorbesitz: [], nachricht: null, datenschutz_am: "2026-12-20T08:00:00Z", eingegangen_am: "2026-12-20T08:00:00Z", geaendert_am: "2026-12-20T08:00:00Z", geloescht_am: null, schueler_id: null, uebernommen_am: null }];
+      d.tabellen.anmelde_links = []; d.tabellen.anmelde_vertraege = [];
       if (schleife) try { sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "buero", t: Date.now() })); } catch (e) {}
       d.tabellen.profiles.push({ id: "ad-2", name: "Leitung Fährt Muster", email: "ad-2@example.org", rolle: "fahrschule_admin", faehrt_selbst: true, fahrschule_id: d.tabellen.fahrschulen[0].id, aktiv: true, agb_akzeptiert_version: "1.0" });
     }, [daten, { user: { id: B.id, email: B.id + "@example.org" } }, !!B.schleife]);
@@ -889,6 +892,41 @@ for (const R of ROLLEN) {
       const da = await page.evaluate(() => [...document.querySelectorAll('#ansicht a[href="datenschutz.html"], #ansicht a[href="impressum.html"]')].filter((e) => e.getClientRects().length > 0).length);
       await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 900);
       return (B.id === "sa-1") === (da > 0) ? null : da ? "Links sichtbar, obwohl nicht Super-Admin" : "Links fehlen für den Super-Admin";
+    });
+    // R2 T4 Dokumente am Schüler: Büro, Leitung und Super-Admin sehen in der Akte den Reiter und das Upload-Formular; „Endgültig löschen“ nur Leitung/Super-Admin;
+    // ein Fahrlehrer kommt gar nicht auf die Büro-Seite (R13) und hat auch per Rolle kein Formular (Datenbank: siehe scripts/dokumente-sql-test.mjs)
+    await pruefe("R46", `[${B.n}] Büro-Seite: Akte › Dokumente ${B.id === "bu-1" ? "(Büro: ohne endgültig löschen)" : "(mit endgültig löschen)"}`, async () => {
+      const hash0 = await page.evaluate(() => location.hash);
+      const fs0 = await page.evaluate(() => S.fsId);
+      const r = await page.evaluate(async (fs) => {
+        const sid = S.schueler[0].id;
+        window.DOK = window.DOK || {};
+        DOK[sid] = { fs, liste: [{ id: "rt-1", fahrschule_id: fs, schueler_id: sid, art: "sonstiges", dateiname: "Test.pdf", mime: "application/pdf", groesse: 1000, pfad: fs + "/" + sid + "/rt-1.pdf", erstellt_am: new Date().toISOString(), erstellt_von: null, geloescht_am: new Date().toISOString() }], am: Date.now() };
+        location.hash = "#akte?id=" + encodeURIComponent(sid) + "&reiter=dokumente"; await new Promise((ok) => setTimeout(ok, 900));
+        return { tab: !!document.querySelector('.akte-tabs [data-akte-reiter="dokumente"]'), form: !!document.getElementById("dokForm"), endg: document.querySelectorAll("[data-dok-endgueltig]").length, zur: document.querySelectorAll("[data-dok-zurueck]").length };
+      }, fs0);
+      await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 700);
+      const f = [];
+      if (!r.tab) f.push("Reiter fehlt"); if (!r.form) f.push("Upload-Formular fehlt"); if (r.zur !== 1) f.push("Wiederherstellen fehlt");
+      if ((B.id === "bu-1") !== (r.endg === 0)) f.push(B.id === "bu-1" ? "Büro sieht „Endgültig löschen“" : "Leitung/Super-Admin ohne „Endgültig löschen“");
+      return f;
+    });
+    // R2 T2: Online-Anmeldung. Büro, Leitung und Super-Admin sehen „Anmeldungen“ (Zähler 1) und übernehmen mit einem Klick; der Vertrags-Teil (Entwurf) nur der Super-Admin
+    await pruefe("R47", `[${B.n}] Büro › Anmeldungen (unter Schüler, kein eigener Leistenpunkt), Zähler 1, Übernehmen mit einem Klick legt den Schüler an, Vertrag ${B.id === "sa-1" ? "sichtbar (nur Super-Admin)" : "nicht sichtbar"}`, async () => {
+      const hash0 = await page.evaluate(() => location.hash);
+      await page.evaluate(() => { location.hash = "#anmeldungen"; }); await warte(page, 1200);
+      const nav = await page.evaluate(() => ({ punkt: !!document.querySelector('#nav a[href="#anmeldungen"]'), n: BAnmeldung._stand.liste.filter((a) => a.status === "neu").length, hinweis: !!document.querySelector("#ansicht h1, #ansicht") }));
+      const f = []; if (nav.punkt || nav.n !== 1) f.push("Leiste/Zähler: " + JSON.stringify(nav));
+      await page.click('[data-an-ansehen="an-r1"]'); await page.waitForSelector("dialog[open]"); await warte(page, 200);
+      const vertrag = await page.locator("dialog[open] #anVertrag").count(); if ((vertrag === 1) !== (B.id === "sa-1")) f.push("Vertrag-Teil: " + vertrag);
+      await page.keyboard.press("Escape"); await warte(page, 200); if (await page.locator("dialog[open]").count()) await page.click("dialog[open] [data-schliessen]");
+      const vorher = (await page.evaluate(() => window.__FAKE.tabellen.schueler.length));
+      await page.click('[data-an-uebernehmen="an-r1"]'); await warte(page, 1400);
+      const nach = await page.evaluate(() => ({ n: window.__FAKE.tabellen.schueler.length, s: window.__FAKE.tabellen.schueler.find((x) => x.name === "Rolle Anmeldung"), a: window.__FAKE.tabellen.anmeldungen[0].status }));
+      if (nach.n !== vorher + 1 || !nach.s || nach.a !== "uebernommen") f.push(`Übernahme: ${nach.n}/${vorher + 1}, ${nach.a}, Dialog offen: ${await page.locator("dialog[open]").count()}`);
+      else if (!nach.s.fahrschule_id || (nach.s.ausbildung || {}).geburtsdatum !== "2001-02-03") f.push("Schüler unvollständig");
+      await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 700);
+      return f;
     });
     // W37: Knopf „Zur Fahrlehrer-Ansicht“ ohne Menü sichtbar, am PC und am Handy (360/412 hoch, quer)
     const knopfMass = () => page.evaluate(() => { const b = document.getElementById("zurApp"); const r = b && b.getBoundingClientRect();
@@ -938,6 +976,24 @@ for (const R of ROLLEN) {
         return null;
       });
       await pruefe("R39", `[${B.n}] Büro-Kalender „⋯“ → „Mehrere Termine absagen“ (W43)`, () => m);
+    }
+    // R40 (R2/T3, Nachbesetzung bei Absage): Büro, Leitung und Super-Admin kommen über „⋯“ im Kalender zur Seite „Angebote“ (Kennzahlen, Liste);
+    // das Einstellungs-Thema „Nachbesetzung“ ist da und die Automatik ist AUS. Fahrlehrer kommen nie auf die Büro-Seite (R13).
+    if (B.knoepfe) {
+      const m = await page.evaluate(async () => {
+        location.hash = "#kalender"; await new Promise((r) => setTimeout(r, 700));
+        document.getElementById("kMehr").click(); await new Promise((x) => setTimeout(x, 200));
+        const e = document.querySelector('[data-mamenue="angebote"]'); if (!e) return "Menü ohne „Freie Termine anbieten“";
+        e.click(); await new Promise((x) => setTimeout(x, 900));
+        if (location.hash !== "#angebote") return "Adresse: " + location.hash;
+        const t = document.getElementById("titel").textContent; if (t !== "Angebote") return "Titel: " + t;
+        if (document.querySelectorAll("#ansicht .kz-kachel").length !== 4) return "Kennzahlen: " + document.querySelectorAll("#ansicht .kz-kachel").length;
+        if (document.querySelectorAll("#ansicht .plan-reiter a.tab").length > 3) return "„Angebote“ steht in der Plan-Reiterzeile";
+        const kern = window.BUERO_NACHBESETZUNG && window.BUERO_NACHBESETZUNG.lesen(); if (!kern || kern.automatik !== false) return "Automatik nicht aus";
+        location.hash = "#schueler"; await new Promise((x) => setTimeout(x, 400));
+        return null;
+      });
+      await pruefe("R40", `[${B.n}] Büro-Kalender „⋯“ → „Freie Termine anbieten“ → Seite „Angebote“ (Automatik aus)`, () => (m ? m : konsole.length ? konsole : null));
     }
     // R19 (Werkstatt 13): Schüler anlegen mit Paket – Büro, Leitung und Super-Admin verkaufen es beim Speichern (feste Kopie)
     if (B.knoepfe) {

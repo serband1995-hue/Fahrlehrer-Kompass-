@@ -451,22 +451,29 @@ function bkFest(posten, klasse) {
 }
 /* Schritt 2: „noch offen“ je Posten. Gleiche Rechnung wie in der App (KR.paketQuelleAusTerminen, KR.paketVerbrauch). Quelle: Termine im
    Büro-Kalender (mit ganzem Verlauf, bkVerlaufLaden) mit dem Fahrcheck-Haken des Büros, Praxisprüfungen mit Ergebnis (App und Tafel). */
-function bkVerbrauchQuelle(x, voll) {
-  const d = new Date(), heute = KR.todayISO();
+// Kalender-Zeile → Form, die KR.paketQuelleAusTerminen liest (auch vom Schülerkonto genutzt)
+function bkTerminFuerZaehler(t) {
+  const pl = t.payload || {};
+  return { art: t.art, datum: t.datum, von: t.von, bis: t.bis, status: pl.status || t.status, sonderArt: pl.sonderArt, srcSonder: pl.srcSonder, fc: pl.fc || null, bueroFc: t.buero_fc_status || "offen", bueroFcAnzahl: t.buero_fc_anzahl == null ? null : t.buero_fc_anzahl };
+}
+function bkVerbrauchTermine(x, voll) {
+  const heute = KR.todayISO();
   // Termine: die geladenen (letzte DATEN_TAGE Tage, die das Büro frisch hält) und aus dem Verlauf dieses Schülers (voll) nur, was
   // davor liegt. Sonst brächte der beim Öffnen geladene Verlauf einen inzwischen abgesagten Termin zurück (Prüf-Team Daten).
   const grenze = KR.addDaysISO(heute, -DATEN_TAGE);
   const nachId = new Map();
   for (const t of (voll && voll.termine) || []) if (t.datum < grenze) nachId.set(t.id, t);
   for (const t of S.termine || []) if (t.schueler_id === x.id) nachId.set(t.id, t);
-  const termine = [...nachId.values()].filter((t) => t.schueler_id === x.id && !t.geloescht).map((t) => {
-    const pl = t.payload || {};
-    return { art: t.art, datum: t.datum, von: t.von, bis: t.bis, status: pl.status || t.status, sonderArt: pl.sonderArt, srcSonder: pl.srcSonder, fc: pl.fc || null, bueroFc: t.buero_fc_status || "offen", bueroFcAnzahl: t.buero_fc_anzahl == null ? null : t.buero_fc_anzahl };
-  });
+  const termine = [...nachId.values()].filter((t) => t.schueler_id === x.id && !t.geloescht).map(bkTerminFuerZaehler);
   const pruefDaten = typeof pruefErgebnisse === "function" ? pruefErgebnisse("praxis").filter((e) => e.schueler_id === x.id).map((e) => e.datum) : [];
   for (const p of (voll && voll.tafel) || []) if (p.art === "praxis" && (p.status === "bestanden" || p.status === "nicht_bestanden") && p.datum && p.datum < grenze) pruefDaten.push(p.datum);
+  return { termine, pruefDaten };
+}
+// R2 T5: gleiche Termine auch für das Schülerkonto (buero-konto.js) – eine Quelle, eine Rechnung
+function bkVerbrauchQuelle(x, voll) {
+  const d = new Date(), heute = KR.todayISO(), t = bkVerbrauchTermine(x, voll);
   // Fahrstunden und Sonderfahrten zählen erst mit dem Fahrcheck-Haken des Büros (KR.paketQuelleAusTerminen), der Plan der App nicht
-  return KR.paketQuelleAusTerminen(termine, heute, d.getHours() * 60 + d.getMinutes(), { pruefDaten });
+  return KR.paketQuelleAusTerminen(t.termine, heute, d.getHours() * 60 + d.getMinutes(), { pruefDaten: t.pruefDaten });
 }
 /* Folgeauftrag W13: Das Büro lädt Termine und Prüfungstafel nur DATEN_TAGE Tage zurück. Für „noch offen“ zählt aber die ganze
    Ausbildung (Geld!). Darum beim Öffnen der Akte gezielt diesen einen Schüler ganz nachladen, statt alles neu zu laden.

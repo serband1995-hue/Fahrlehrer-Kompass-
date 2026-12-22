@@ -147,7 +147,7 @@ const WARTE = (page) => page.waitForTimeout(350);
   const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", hash: "#heute" });
   await page.waitForSelector(".kz-kachel", { timeout: 4000 }).catch(() => fehler("Heute: keine Kennzahl-Kacheln"));
   const kach = await page.$$eval(".kz-kachel", (l) => l.map((a) => ({ id: a.dataset.kz, href: a.getAttribute("href"), zahl: a.querySelector(".kz-zahl").textContent.trim(), wandel: !!a.querySelector(".wandel"), spark: !!a.querySelector(".mini") })));
-  if (kach.length !== 4) fehler(`Heute: ${kach.length} statt 4 Kacheln`);
+  if (kach.length !== 5) fehler(`Heute: ${kach.length} statt 5 Kacheln`); // R2 T5: dazu „Offen gesamt“ (Euro)
   const ist = Object.fromEntries(kach.map((k) => [k.id, k]));
   // Erwartung aus den Vorführdaten: aktive Schüler (inaktiv_seit leer) und Fahrstunden heute
   const daten = bauDaten(HEUTE).tabellen;
@@ -161,11 +161,11 @@ const WARTE = (page) => page.waitForTimeout(350);
   if (!ist.fahrstunden || ist.fahrstunden.zahl !== fahrErw) fehler(`Kachel Fahrstunden heute zeigt ${ist.fahrstunden && ist.fahrstunden.zahl}, erwartet ${fahrErw}`);
   if (!ist.pruefungen || ist.pruefungen.zahl !== prErw) fehler(`Kachel Prüfungen bis Sonntag zeigt ${ist.pruefungen && ist.pruefungen.zahl}, erwartet ${prErw}`);
   if (aktivErw < 1) fehler("Vorführdaten ohne aktive Schüler");
-  for (const k of kach) { if (!/^\d+$/.test(k.zahl)) fehler(`Kachel ${k.id}: keine Zahl „${k.zahl}“`); if (!k.wandel) fehler(`Kachel ${k.id}: keine Veränderung`); }
+  for (const k of kach) { if (!(k.id === "konto" ? /^([\d.]+,\d\d\s€|–)$/ : /^\d+$/).test(k.zahl)) fehler(`Kachel ${k.id}: keine Zahl „${k.zahl}“`); if (!k.wandel) fehler(`Kachel ${k.id}: keine Veränderung`); }
   for (const id of ["schueler", "fahrstunden", "pruefungen"]) if (ist[id] && !ist[id].spark) fehler(`Kachel ${id}: keine Mini-Kurve`);
   // Beschriftungen, offene Zahlungen ohne Vorwochen-Vergleich, alte Zahlenreihe unten weg, Zeile „ohne Fahrlehrer“
   const namen = await page.$$eval(".kz-kachel .kz-name", (l) => l.map((x) => x.textContent.trim()));
-  if (!namen.includes("Fahrstunden heute (UE)") || !namen.includes("Prüfungen bis Sonntag") || !namen.includes("Zahlung offen / Reaktivierung")) fehler("Kachel-Namen: " + namen.join(" | "));
+  if (!namen.includes("Fahrstunden heute (UE)") || !namen.includes("Prüfungen bis Sonntag") || !namen.includes("Zahlung offen / Reaktivierung") || !namen.includes("Offene Beträge")) fehler("Kachel-Namen: " + namen.join(" | "));
   const zText = await page.$eval('.kz-kachel[data-kz="zahlungen"] .kz-fuss', (el) => el.textContent.replace(/\s+/g, " ").trim());
   if (!/^neu seit 7 Tagen: \d+$/.test(zText) || /Vorwoche|%/.test(zText)) fehler("Offene Zahlungen: Vergleich oder falscher Text: " + zText);
   if (await page.$(".kacheln, .kachel")) fehler("Heute: alte Kennzahlenreihe (.kachel) noch da");
@@ -249,8 +249,8 @@ const WARTE = (page) => page.waitForTimeout(350);
   await ctx.close();
   const z = await oeffne({ nutzer: "bu-1", breite: 1024, hoehe: 800, hash: "#heute" });
   await z.page.waitForTimeout(500);
-  const hoehen = await z.page.$$eval(".kz-kachel .wandel", (l) => l.map((x) => x.getBoundingClientRect().height));
-  if (!hoehen.length || hoehen.some((h) => h > 24)) fehler("1024 px: Veränderung bricht um: " + hoehen.join(","));
+  const hoehen = await z.page.$$eval(".kz-kachel:not(.kto-kachel) .wandel", (l) => l.map((x) => x.getBoundingClientRect().height));
+  if (!hoehen.length || hoehen.some((h) => h > 24)) fehler("1024 px: Veränderung bricht um (die Konto-Kachel hat bewusst einen längeren Satz und bricht um): " + hoehen.join(","));
   await z.ctx.close();
 }
 

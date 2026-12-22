@@ -182,6 +182,14 @@ function vorfuehrZusatz(tab, heute) {
     { id: "vn-3", fahrschule_id: FS, schueler_id: "s5", text: "Prüfungstermin bestätigt. Bitte an die Brille erinnern.", art: "info", bearbeiter: "Noah Muster", erstellt_am: vor(0, "08:20"), erledigt_am: null },
     { id: "vn-4", fahrschule_id: FS, schueler_id: "s12", text: "Mutter ruft wegen Ratenzahlung an, bitte kurz Bescheid geben.", art: "info", bearbeiter: "Mia Muster", erstellt_am: vor(6, "11:00"), erledigt_am: vor(3, "17:45"), erledigt_bearbeiter: "Paula Muster" },
   ];
+  // R2 T4: Beispieldokumente (nur Einträge im Speicher, es gibt keine echten Dateien; Ansehen zeigt eine erfundene Probeseite)
+  tab.schueler_dokumente = [
+    { id: "vd-1", fahrschule_id: FS, schueler_id: "s1", art: "sehtest", dateiname: "Sehtest-Beispiel.pdf", mime: "application/pdf", groesse: 182400, pfad: FS + "/s1/vd-1.pdf", erstellt_am: vor(9, "10:15"), erstellt_von: "bu-1", geloescht_am: null },
+    { id: "vd-2", fahrschule_id: FS, schueler_id: "s1", art: "erste_hilfe", dateiname: "Erste-Hilfe-Bescheinigung-Beispiel.jpg", mime: "image/jpeg", groesse: 845000, pfad: FS + "/s1/vd-2.jpg", erstellt_am: vor(8, "09:40"), erstellt_von: "bu-1", geloescht_am: null },
+    { id: "vd-3", fahrschule_id: FS, schueler_id: "s1", art: "vertrag", dateiname: "Ausbildungsvertrag-Beispiel.pdf", mime: "application/pdf", groesse: 412000, pfad: FS + "/s1/vd-3.pdf", erstellt_am: vor(30, "14:00"), erstellt_von: null, geloescht_am: null },
+    { id: "vd-4", fahrschule_id: FS, schueler_id: "s1", art: "sonstiges", dateiname: "Doppelt-hochgeladen-Beispiel.pdf", mime: "application/pdf", groesse: 182400, pfad: FS + "/s1/vd-4.pdf", erstellt_am: vor(9, "10:20"), erstellt_von: "bu-1", geloescht_am: vor(3, "08:00") },
+    { id: "vd-5", fahrschule_id: FS, schueler_id: "s2", art: "ausweis", dateiname: "Ausweis-Beispiel.png", mime: "image/png", groesse: 1250000, pfad: FS + "/s2/vd-5.png", erstellt_am: vor(5, "11:30"), erstellt_von: "ad-1", geloescht_am: null },
+  ];
   tab.schueler_notiz_gelesen = [{ notiz_id: "vn-2", fahrlehrer_id: lehrerVon("s4"), gelesen_am: vor(1, "18:05") }];
   /* Fahrcheck-Quittungen im letzten abgeschlossenen Zeitraum: Anton vollständig, Berta mit einem fehlenden Zettel.
      „Erwartet“ kommt aus derselben Rechnung wie auf der Seite (KR.fcSoll). KR wird erst nach dieser Datei geladen,
@@ -205,6 +213,28 @@ function vorfuehrZusatz(tab, heute) {
     }
     return liste;
   };
+  /* R2 T5 (Schülerkonto): ein Beispielkonto zum Anschauen. Preisliste, ein verkauftes Paket und ein paar Belege (alles erfunden).
+     s1: Paket, teils bezahlt (offen). s3: ohne Paket, Preise aus der Liste, voll bezahlt. s4: zu viel bezahlt (Guthaben). */
+  if (!tab.fahrschule_preise || !tab.fahrschule_preise.length) {
+    const preis = (id, art, klasse, bez, einheit, cent) => ({ id: "vp-" + klasse + "-" + id, fahrschule_id: FS, art, klasse, bezeichnung: bez, einheit, betrag_cent: cent, gueltig_ab: "2025-01-01", angelegt_von: "ad-1", angelegt_am: "2025-01-01T08:00:00Z", bearbeiter: "Mia Muster" });
+    tab.fahrschule_preise = [];
+    for (const kl of ["B", "B78", "B197", "CE"]) {
+      const zuschlag = kl === "CE" ? 4 : 1; // Lkw ist teurer (erfundene Preise)
+      tab.fahrschule_preise.push(preis(1, "grundbetrag", kl, "Grundbetrag", "pauschal", 39000 * zuschlag), preis(2, "fahrstunde", kl, "Übungsfahrstunde", "45min", 5500 * zuschlag),
+        preis(3, "sonderfahrt", kl, "Überlandfahrt", "45min", 6500), preis(4, "sonderfahrt", kl, "Autobahnfahrt", "45min", 6500),
+        preis(5, "sonderfahrt", kl, "Fahrt bei Dämmerung oder Dunkelheit", "45min", 6500), preis(6, "pruefung_praxis", kl, "Vorstellung zur praktischen Prüfung", "pauschal", 18000 * zuschlag));
+    }
+  }
+  if (!tab.schueler_pakete || !tab.schueler_pakete.length) {
+    tab.schueler_pakete = [{ id: "vsp-1", fahrschule_id: FS, schueler_id: "s1", vorlage_id: "p-1", name: "Boost-Paket 1", klasse: "B", posten: [
+      { art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent: 39000 }, { art: "fahrstunde", bezeichnung: "Übungsstunden", anzahl: 20, preis_cent: 5500 }], gesamt_cent: 149000,
+      verkauft_am: addTage(heute, -60) + "T09:00:00Z", verkauft_von: "bu-1", bearbeiter: "Mia Muster", storniert_am: null, storniert_von: null }];
+  }
+  if (!tab.zahlungsbelege || !tab.zahlungsbelege.length) {
+    const beleg = (n, sid, tage, betrag, zweck, zahlart) => ({ id: "vb-" + n, fahrschule_id: FS, nummer: n, schueler_id: sid, schueler_name: (tab.schueler.find((x) => x.id === sid) || {}).name || "", datum: addTage(heute, -tage), betrag, zweck, zahlart, fahrschule_daten: {}, steuer: null, storno_von: null, erstellt_am: addTage(heute, -tage) + "T10:00:00Z", erstellt_von: "bu-1", bearbeiter: "Mia Muster" });
+    tab.zahlungsbelege = [beleg(1, "s1", 60, 500, "Paket", "ueberweisung"), beleg(2, "s1", 20, 400, "Paket", "ec"), beleg(3, "s3", 30, 390, "Grundbetrag", "ueberweisung"), beleg(4, "s4", 10, 450, "Grundbetrag", "ec"), beleg(5, "s6", 40, 100, "Grundbetrag", "bar"), beleg(6, "s8", 495, 100, "Grundbetrag", "ec"), beleg(7, "s9", 25, 100, "Grundbetrag", "ec"), beleg(8, "s11", 15, 100, "Grundbetrag", "ueberweisung"), beleg(9, "s12", 5, 100, "Grundbetrag", "ec")];
+    tab.belege_zaehler_fake = [{ fs: FS, letzte: 9 }];
+  }
   let fcListe = null;
   Object.defineProperty(tab, "fc_abgaben", { configurable: true, enumerable: true,
     get() { if (!fcListe) fcListe = quittungen(); return fcListe || []; }, set(v) { fcListe = v; } });
@@ -982,6 +1012,19 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
             if (!f) return { data: null, error: { message: "function fehlt: " + name } };
             try { return { data: await f(opt && opt.body, F), error: null }; } catch (e) { return { data: null, error: { message: e.message } }; }
           }
+        },
+        // R2 T4: Speicher-Attrappe (nur im Speicher des Browsers, es wird nichts hochgeladen). Ansehen/Herunterladen liefert eine erfundene Probeseite.
+        storage: {
+          from: (bucket) => ({
+            upload: async (pfad, datei) => { if (F.speicherVerzoegerung) await new Promise((r) => setTimeout(r, F.speicherVerzoegerung)); F.log.push({ storage: "upload", bucket, groesse: datei && datei.size }); (F.dateien = F.dateien || {})[pfad] = { groesse: datei && datei.size, art: datei && datei.type }; return { data: { path: pfad }, error: null }; },
+            createSignedUrl: async (pfad, sek, opt) => {
+              F.log.push({ storage: "signiert", bucket, sek, download: opt && opt.download });
+              const html = "<!doctype html><meta charset=utf-8><title>Beispiel</title><body style='font-family:sans-serif;padding:2em'><h1>Beispiel-Dokument</h1><p>Das ist nur eine Probeseite der Vorführung. Es gibt keine echte Datei.</p>";
+              return { data: { signedUrl: URL.createObjectURL(new Blob([html], { type: "text/html" })) }, error: null }; // blob: (data: darf ein Fenster nicht öffnen)
+            },
+            download: async (pfad) => { F.log.push({ storage: "download", bucket }); return { data: new Blob(["Beispiel-Dokument der Vorführung (keine echte Datei)."], { type: "text/plain" }), error: null }; },
+            remove: async (pfade) => { F.log.push({ storage: "remove", bucket, n: (pfade || []).length }); (pfade || []).forEach((p) => { if (F.dateien) delete F.dateien[p]; }); return { data: F.entfernenLeer ? [] : (pfade || []).map((name) => ({ name })), error: null }; }, // entfernenLeer: wie ein Speicher, der die Datei nicht löschen darf
+          }),
         },
         auth: {
           getSession: async () => ({ data: { session: F.session }, error: null }),

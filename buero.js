@@ -187,13 +187,16 @@ const ICONS = {
   backups: NAV_ICON('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><path d="M12 8.5V12l2.5 1.5"/>'),
   einstellungen: NAV_ICON('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   strecken: NAV_ICON('<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>'),
+  anmeldungen: NAV_ICON('<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6"/><path d="M9.5 16.5l1.8 1.8 3.4-3.4"/>'),
   neuigkeiten: NAV_ICON('<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/>'), // Ohne KI-Look: Blatt mit Zeilen statt Funkel-Stern
 };
 const BEREICHE = [
-  { id: "heute", titel: "Heute", render: renderHeute, nachher: bindeHeute, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
+  { id: "heute", titel: "Heute", render: () => (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderHeute(), nachher: bindeHeute, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
   { id: "kalender", titel: "Kalender", render: renderKalender, nachher: bindeKalender },
-  { id: "schueler", titel: "Schüler", render: renderSchueler, nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
+  { id: "schueler", titel: "Schüler", render: () => (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderSchueler(), nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
   // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
+  // R2 T2: Online-Anmeldung (buero-anmeldung.js): neue Anmeldungen ansehen, ändern, ablehnen, in die Schülerliste übernehmen
+  { id: "anmeldungen", titel: "Anmeldungen", leiste: false, eltern: "schueler", wenn: () => !!window.BAnmeldung && BAnmeldung.sichtbar(), render: (...a) => BAnmeldung.render(...a), nachher: (...a) => BAnmeldung.binde(...a) },
   { id: "akte", titel: "Schüler-Akte", leiste: false, eltern: "schueler", render: renderAkte, nachher: bindeAkte },
   { id: "pruefungen", titel: "Prüfungen", render: renderPruefungen, nachher: bindePruefungen, zahl: () => zaehlePruefungen().handeln || "" },
   { id: "fristen", titel: "Fristen", render: renderFristen, nachher: bindeFristen, zahl: () => zaehleFristen().handeln || "" },
@@ -208,6 +211,8 @@ const BEREICHE = [
   // Werkstatt 16 liefert buero-verwaltung.js: die drei Punkte erscheinen nur, wenn die Funktionen da sind (sonst fällt die Adresse auf Heute zurück)
   { id: "urlaub", titel: "Urlaub", leiste: false, eltern: "kalender", wenn: () => typeof renderUrlaub === "function", render: (...a) => planReiter("urlaub") + renderUrlaub(...a), nachher: (...a) => typeof bindeUrlaub === "function" && bindeUrlaub(...a) },
   { id: "schichtplan", titel: "Schichtplan", leiste: false, eltern: "kalender", wenn: () => typeof renderSchichtplan === "function", render: (...a) => planReiter("schichtplan") + renderSchichtplan(...a), nachher: (...a) => typeof bindeSchichtplan === "function" && bindeSchichtplan(...a) },
+  // R2/T3 (buero-nachbesetzung.js): frei gewordene Termine anbieten, Angebote verfolgen. Nur Büro, Leitung, Super-Admin.
+  { id: "angebote", titel: "Angebote", leiste: false, eltern: "kalender", wenn: () => typeof renderAngebote === "function" && nbDarf(), render: (...a) => renderAngebote(...a), nachher: (...a) => bindeAngebote(...a) },
   // W16 Teil 2 (mit W11 abgestimmt): Backups auch für das Büro, wie in der App und laut Datenbank (is_buero darf sichern und lesen)
   { id: "backups", titel: "Backups", leiste: false, eltern: "einstellungen", wenn: () => typeof renderBackups === "function", render: (...a) => renderBackups(...a), nachher: (...a) => typeof bindeBackups === "function" && bindeBackups(...a) },
   // W35: Strecken per GPS (buero-strecken.js): lesen, Google Maps, löschen (Büro/Leitung). Aufnehmen nur in der App.
@@ -221,6 +226,8 @@ const BEREICHE = [
   { id: "preise", titel: "Preise & Pakete", leiste: false, eltern: "zahlungen", render: (...a) => zahlungsReiter(preisReiter()) + renderPreisSeite(...a), nachher: (...a) => bindePreisSeite(...a) },
   { id: "verkaeufe", titel: "Verkäufe & Provision", leiste: false, eltern: "zahlungen", render: () => zahlungsReiter("verkaeufe") + renderVerkaeufe(), nachher: bindeVerkaeufe },
   // W19 Teil 2: Zahlungsbelege (buero-belege.js), nur Büro, Leitung, Super-Admin
+  // R2 T5: Schülerkonten (buero-konto.js): wer schuldet noch etwas; nur Büro, Leitung, Super-Admin
+  { id: "konto", titel: "Konten", leiste: false, eltern: "zahlungen", wenn: () => typeof renderKonto === "function" && typeof kontoDa === "function" && kontoDa(), render: () => renderKonto(), nachher: (...a) => bindeKonto(...a) },
   { id: "belege", titel: "Belege", leiste: false, eltern: "zahlungen", wenn: () => typeof renderBelege === "function" && typeof belegDarf === "function" && belegDarf(), render: () => zahlungsReiter("belege") + renderBelege(), nachher: (...a) => bindeBelege(...a) },
 ];
 // Reiterzeile der Seite „Zahlungen“ (auch auf #preise und #verkaeufe): EINE Zeile „Preise · Pakete · Verkäufe & Provision“.
@@ -561,7 +568,8 @@ function kennzahlenHeute() {
     bdKachel({ id: "schueler", href: "#schueler", symbol: sy.schueler, name: "Aktive Schüler", hinweis: "Der Vergleich mit der Vorwoche ist eine Näherung: er rechnet aus Anlegedatum und Archiv-Datum zurück.", wert: zahlDE(aktiv), wandel: bdWandel(aktiv, aktivVor), spark: bdMini(reihe(8, (i) => kzSchuelerAm(KR.addDaysISO(heute, -7 * i))), { titel: "Aktive Schüler, letzte 8 Wochen" }) }) +
     bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute (UE)", hinweis: "Gefahrene und geplante Fahrstunden, in Unterrichtseinheiten (UE).", wert: zahlDE(fahrHeute, fahrHeute % 1 ? 1 : 0), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => ue1(jeTag[KR.addDaysISO(heute, -i)] || 0)), { titel: "Fahrstunden (UE) je Tag, letzte 14 Tage" }) }) +
     bdKachel({ id: "pruefungen", href: "#pruefungen?ansicht=kommend", symbol: sy.pruefung, name: "Prüfungen bis Sonntag", wert: zahlDE(prDiese), wandel: bdWandel(prDiese, prVor), spark: bdMini(reihe(8, (i) => prWoche[wocheN(i)] || 0), { titel: "Prüfungen je Woche, letzte 8 Wochen" }) }) +
-    bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Zahlung offen / Reaktivierung", wert: zahlDE(offen), wandel: `<span class="wandel gleich"><span class="wandel-text">neu seit 7 Tagen: ${neuGesperrt}</span></span>`, hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. „Neu“ zählt, was seit 7 Tagen als „Zahlung ausstehend“ eingetragen wurde." })
+    bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Zahlung offen / Reaktivierung", wert: zahlDE(offen), wandel: `<span class="wandel gleich"><span class="wandel-text">neu seit 7 Tagen: ${neuGesperrt}</span></span>`, hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. „Neu“ zählt, was seit 7 Tagen als „Zahlung ausstehend“ eingetragen wurde." }) +
+    (typeof kontoKachel === "function" ? kontoKachel() : "") // R2 T5: „Offen gesamt“ (Euro), eigene Rechnung, nicht dasselbe wie die Kachel davor
   );
   const wochen = reihe(KZ_WOCHEN, (i) => ue1(jeWocheFahrt[wocheN(i)] || 0));
   const beschr = reihe(KZ_WOCHEN, (i) => "KW " + String(kalenderwoche(wocheN(i))).padStart(2, "0"));
@@ -2242,7 +2250,7 @@ function bindeSchueler(ziel) {
    Adresse: #akte?id=<Schüler>&reiter=uebersicht|nachweis|pruefungen|zahlungen|notizen. Oben Kopf mit Name und Eckdaten, darunter die Reiter.
    Ein Reiterwechsel ersetzt nur die Adresse (kein neuer Verlaufseintrag): Zurück führt zur Liste, nicht durch jeden Reiter.
    Bearbeiten öffnet weiter das Fenster (schuelerDialog); die Seite zeigt danach den neuen Stand. */
-const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["notizen", "Notizen"]];
+const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["konto", "Konto"], ["dokumente", "Dokumente"], ["notizen", "Notizen"]];
 let akteNachholen = false, akteBelegLaedt = false;
 function akteId() { return fristenParam("id"); }
 function akteReiter() { const r = fristenParam("reiter"); return AKTE_REITER.some((t) => t[0] === r) ? r : "uebersicht"; }
@@ -2269,7 +2277,7 @@ function akteKopf(x, reiter) {
   const kn = kundennummerAnzeige(x);
   const eck = [kn && "Kundennummer " + kn, klasseVon(x) && "Klasse " + klasseVon(x), x.ausbildungsart && artName(x.ausbildungsart), x.fahrlehrer_id && "Fahrlehrer " + lehrerName(x.fahrlehrer_id), x.vertrag_am && "Vertrag seit " + datumDE(x.vertrag_am)].filter(Boolean);
   const offeneN = offeneNotizen(x.id).length + S.aufgaben.filter((a) => a.schueler_id === x.id && !a.erledigt_am).length;
-  const tabs = AKTE_REITER.map(([k, t]) => `<a class="tab" href="${akteLink(x.id, k)}" data-akte-reiter="${k}"${k === reiter ? ' aria-current="page"' : ""}>${esc(t)}${k === "notizen" && offeneN ? ` <span class="zahl">${offeneN}</span>` : ""}</a>`).join("");
+  const tabs = AKTE_REITER.filter(([k]) => k !== "konto" || (typeof kontoDa === "function" && kontoDa())).map(([k, t]) => `<a class="tab" href="${akteLink(x.id, k)}" data-akte-reiter="${k}"${k === reiter ? ' aria-current="page"' : ""}>${esc(t)}${k === "notizen" && offeneN ? ` <span class="zahl">${offeneN}</span>` : ""}</a>`).join("");
   const ausg = ausgeblendetAm(x);
   return `<header class="akte-kopf">
       <div class="akte-wer">
@@ -2444,7 +2452,7 @@ function renderAkte() {
   if (!x) return `<div class="karte"><p class="leer">Schüler nicht gefunden. Er gehört vielleicht zu einer anderen Fahrschule oder wurde entfernt.</p><p><a class="knopf haupt" href="#schueler">Zur Schülerliste</a></p></div>`;
   const r = akteReiter();
   const inhalt = r === "nachweis" ? `<section class="karte akte-karte akte-nachweis"><div class="karte-kopf"><h3>Ausbildungsnachweis</h3><div class="akte-nw-aktion"><span id="akteTeil"></span><button type="button" class="knopf haupt" id="akteNwDruck">Nachweis erstellen</button></div></div><div id="akteNachweis" data-entwurf></div></section>`
-    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
+    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "konto" && typeof kontoAkte === "function" ? kontoAkte(x) : r === "dokumente" && typeof akteDokumente === "function" ? akteDokumente(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
   return akteKopf(x, r) + `<div class="akte-reiter" id="akteReiter" role="region" aria-label="${esc(AKTE_REITER.find((t) => t[0] === r)[1])}">${inhalt}</div>`;
 }
 function bindeAkte(ziel) {
@@ -2464,6 +2472,7 @@ function bindeAkte(ziel) {
   }));
   // Fenster aus der Akte: die Mail-Blöcke der Seite zuerst entfernen (es gibt sie nur einmal im Dokument; im Fenster stehen sie auch)
   const vorFenster = () => ziel.querySelectorAll("#zmBlock, #emBlock").forEach((e) => e.remove());
+  { const nav = ziel.querySelector(".akte-tabs"), akt = nav && nav.querySelector('[aria-current="page"]'); if (akt) nav.scrollLeft = Math.max(0, akt.offsetLeft - (nav.clientWidth - akt.offsetWidth) / 2); } // Handy: aktiven Reiter in die Mitte der Leiste
   const b = ziel.querySelector("#akteBearb"); if (b) b.addEventListener("click", () => { vorFenster(); schuelerDialog(id); });
   ziel.querySelectorAll("[data-akte-serie]").forEach((k) => k.addEventListener("click", () => luSerienDialog(id)));
   if (ziel.querySelector("#akteAk")) bindeAkademieZugang(ziel.querySelector("#akteAk"), x);
@@ -2475,6 +2484,8 @@ function bindeAkte(ziel) {
     ziel.querySelector("#akteNwDruck").addEventListener("click", () => nw.drucken());
   } else if (r === "nachweis") ziel.querySelector("#akteNachweis").innerHTML = `<p class="leise">Der Ausbildungsnachweis wird noch geladen. Bitte die Seite neu laden.</p>`;
   if (r === "zahlungen") { if (typeof zmBindeBlock === "function") zmBindeBlock(ziel, id); if (typeof emBindeBlock === "function") emBindeBlock(ziel, id); }
+  if (r === "konto" && typeof kontoBinde === "function") kontoBinde(ziel, x); // R2 T5
+  if (r === "dokumente" && typeof bindeAkteDokumente === "function") bindeAkteDokumente(ziel, x); // R2 T4
   if (r === "notizen") {
     bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
     const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
@@ -2510,6 +2521,7 @@ for (const ev of ["popstate", "hashchange"]) window.addEventListener(ev, () => {
 function akteEntwurfOffen(ziel) {
   const ae = document.activeElement;
   if (ae && ziel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+  if (typeof dokEntwurfOffen === "function" && dokEntwurfOffen(ziel)) return true; // R2 T4: gewählte Dateien oder laufender Upload gehen nicht verloren
   return [...ziel.querySelectorAll("textarea")].some((t) => t.value.trim());
 }
 // Nach dem Schließen eines Fensters (Bearbeiten, Beleg, Fahrstunde …) und wenn der Cursor ein Feld verlässt: nachholen, was übersprungen wurde
@@ -3177,8 +3189,9 @@ function kundennummerFeld(x, id) {
   const k = kundennummerAnzeige(x);
   return `<p class="kundennr-kopf" data-kundennummer>Kundennummer: <b>${k ? esc(k) : "wird vergeben"}</b></p>`;
 }
-function schuelerDialog(id) {
-  const x = id ? S.schueler.find((y) => y.id === id) : { ausbildungsart: "ersterwerb", klasse: "B", vertrag_am: KR.todayISO() };
+// vorgabe (nur beim Anlegen, R2 T2 „Neue Anmeldung übernehmen“): { werte: Vorbelegung der Felder, geburtsdatum, nachAnlegen(zeile) }. Gespeichert wird genauso wie sonst.
+function schuelerDialog(id, vorgabe) {
+  const x = id ? S.schueler.find((y) => y.id === id) : Object.assign({ ausbildungsart: "ersterwerb", klasse: "B", vertrag_am: KR.todayISO() }, vorgabe && vorgabe.werte);
   if (!x) return;
   // Werkstatt 13: „Normale Anmeldung“ oder Paket verkaufen (buero-pakete.js). Ohne neue Datenbank: die alte Paket-Auswahl
   const mitVerkauf = typeof bkVerkaufDa === "function" && bkVerkaufDa();
@@ -3235,7 +3248,7 @@ function schuelerDialog(id) {
     const offenerText = form.querySelector("#nzText");
     if (offenerText && offenerText.value.trim()) { toast("Die Notiz ist noch nicht gesendet. Bitte „An Fahrlehrer senden“ tippen oder den Text löschen.", true); return false; }
     const doppelt = d.telefon && S.schueler.find((y) => y.id !== id && y.telefon && y.telefon.replace(/\D/g, "").slice(-9) === d.telefon.replace(/\D/g, "").slice(-9));
-    if (doppelt && !id && !(await bestaetige("Telefonnummer gibt es schon", `${doppelt.name} hat dieselbe Telefonnummer. Trotzdem neu anlegen?`, "Ja, anlegen"))) return false;
+    if (doppelt && !id && !(vorgabe && vorgabe.dublettenGefragt) && !(await bestaetige("Telefonnummer gibt es schon", `${doppelt.name} hat dieselbe Telefonnummer. Trotzdem neu anlegen?`, "Ja, anlegen"))) return false;
     if (!KR.plzOk(d.plz)) { const pf = form.querySelector("[name=plz]"); if (pf) { pf.setCustomValidity("Bitte 5 Ziffern eintragen."); pf.reportValidity(); pf.focus(); pf.addEventListener("input", () => pf.setCustomValidity(""), { once: true }); } toast("Die PLZ hat 5 Ziffern.", true); return false; }
     const werte = {
       name, telefon: (d.telefon || "").trim() || null, email: (d.email || "").trim() || null,
@@ -3263,6 +3276,8 @@ function schuelerDialog(id) {
       const zeile = Object.assign({ id: neueId, fahrschule_id: S.fsId, fahrlehrer_id: neuerLehrer, status: "aktiv", erstellt_von: S.user.id,
         ausbildung: Object.assign({ form: formAusKlasse(werte.klasse), umschreiber: werte.ausbildungsart === "umschreibung" },
           werte.ausbildungsart === "umschreibung" ? { umschreiberVomBuero: { am: new Date().toISOString(), vorherApp: false } } : {}) }, werte);
+      if (vorgabe && vorgabe.geburtsdatum) zeile.ausbildung.geburtsdatum = vorgabe.geburtsdatum; // wie im CSV-Import (Schülerliste liest ausbildung.geburtsdatum)
+      if (vorgabe && typeof vorgabe.vorAnlegen === "function" && (await vorgabe.vorAnlegen()) === false) return false; // z. B. Anmeldung inzwischen übernommen: nichts anlegen
       let res = await supa.from("schueler").insert(zeile).select("*");
       if (res.error && adresseSpalteFehlt(res.error) && ADRESS_FELDER.some((k) => k in zeile)) {
         ADRESS_FELDER.forEach((k) => { delete zeile[k]; });
@@ -3271,6 +3286,7 @@ function schuelerDialog(id) {
       }
       if (res.error || !res.data || !res.data.length) { toast("Nicht angelegt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       S.schueler.push(res.data[0]);
+      if (vorgabe && typeof vorgabe.nachAnlegen === "function") { try { await vorgabe.nachAnlegen(res.data[0]); } catch (e) { toast("Der Schüler ist angelegt, aber die Anmeldung konnte nicht abgehakt werden. Bitte in „Anmeldungen“ prüfen.", true); } }
       const elt = elternBasis ? await speichereElternSicher(neueId, elternBasis, elternNeu) : { ok: true };
       if (!elt.ok) toast(`${name} ist angelegt, aber die E-Mail der Eltern ist nicht gespeichert. Bitte in der Akte nachtragen.`, true); // Fenster zu: sonst legte ein zweites Speichern den Schüler doppelt an
       else toast(`${name} angelegt${neuerLehrer ? " und " + lehrerName(neuerLehrer) + " zugeordnet" : " (noch ohne Fahrlehrer)"}`);
@@ -3336,6 +3352,7 @@ function schuelerDialog(id) {
   if (aktivBox) aktivBox.addEventListener("change", () => { dlg.querySelector("#aktivText").textContent = aktivBox.checked ? "Aktiv" : "Im Archiv"; });
   if (id) bindeAkademieZugang(dlg, x);
   bindeElternFelder(dlg);
+  return dlg;
 }
 // Wie schuelerVerschieben in index.html: erst künftige Termine (auf Wunsch), dann Schüler, dann Übergabe-Eintrag
 async function verschiebeSchueler(x, neuerLehrer) {
@@ -5832,7 +5849,7 @@ function geistMachen(dlg) {
     const r = dlg.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
     const host = document.createElement("div");
     host.setAttribute("aria-hidden", "true"); host.inert = true;
-    host.style.cssText = "position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:16px/1.5 'Manrope',system-ui,sans-serif;color:var(--txt);";
+    host.style.cssText = "position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:16px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--txt);";
     const root = host.attachShadow({ mode: "closed" });
     root.adoptedStyleSheets = [css];
     const kopie = dlg.cloneNode(true);

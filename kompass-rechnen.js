@@ -686,6 +686,142 @@
     const zaehle = (a) => (Array.isArray(a) ? a.filter((o) => !!(o && o.iso) && (!heute || String(o.iso).slice(0, 10) <= heute)).length : 0);
     return { ueberland: zaehle(sd.ueberland), autobahn: zaehle(sd.autobahn), nacht: zaehle(sd.nacht) };
   }
+  /* ----- Schülerkonto (Runde 2, Team 5): Leistungen − Zahlungen = offen. NUR LESEND, rechnet mit dem, was schon da ist.
+     Leistungen:
+       Mit verkauftem Paket: der Paketpreis (gesamt_cent, feste Kopie vom Verkauf). Was über die Stückzahl des Pakets hinaus gefahren
+       wurde (gleiche Zählung wie „noch offen“ im Paket: paketQuelleAusTerminen, Büro-Haken), kommt einzeln nach Preisliste dazu.
+       Ohne Paket: Grundbetrag (Vertragsdatum) plus Fahrstunden, Sonderfahrten, Simulator, Prüfungsvorstellung, je nach Preisliste.
+     Preise: preis(art, bezeichnung, datum) in CENT (undefined = nicht in der Preisliste, null = „entfällt“) – von außen, damit hier
+       keine Preislogik wohnt. Der Tag ist das Vertragsdatum (alte Verträge behalten ihren Preis), sonst der Tag der Leistung.
+     Zahlungen: Belege (Betrag in Euro, Storno-Gegenbeleg negativ, beide stehen in der Liste). Zweck „Reaktivierung“ ist eine eigene
+       Leistung ohne Gegenstück hier und zählt nicht mit (steht extra als reaktCent).
+     Ein fehlender Preis wird NIE als 0 € gerechnet: die Zeile steht mit „Preis fehlt“, das Konto ist dann „unvollständig“. */
+  const KONTO_POSTEN = {
+    fahrstunde: { art: "fahrstunde", bez: "Übungsfahrstunde", text: "Fahrstunde (45 Min.)" },
+    ueberland: { art: "sonderfahrt", bez: "Überlandfahrt", text: "Überlandfahrt (45 Min.)" },
+    autobahn: { art: "sonderfahrt", bez: "Autobahnfahrt", text: "Autobahnfahrt (45 Min.)" },
+    nacht: { art: "sonderfahrt", bez: "Fahrt bei Dämmerung oder Dunkelheit", text: "Fahrt bei Dämmerung/Dunkelheit (45 Min.)" },
+    simulator: { art: "simulator", bez: "Simulator", text: "Simulator" },
+    pruefung_praxis: { art: "pruefung_praxis", bez: "Vorstellung zur praktischen Prüfung", text: "Vorstellung zur praktischen Prüfung" },
+  };
+  function kontoPruefTage(tage) { // wie paketPruefZahl, aber mit den Tagen (Kalendertermin und Ergebnis bis 3 Tage danach = dieselbe Prüfung)
+    const aus = []; let anker = null;
+    for (const d of Array.from(new Set(tage)).sort()) { if (anker && daysBetweenISO(anker, d) <= 3) continue; aus.push(d); anker = d; }
+    return aus;
+  }
+  function kontoDatumDE(iso) { const p = String(iso || "").slice(0, 10).split("-"); return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : ""; }
+  // Wofür ein Beleg bezahlt wurde, wenn es dafür in dieser Rechnung keine Leistung gibt: Text, sonst "" (zählt gegen die Ausbildung)
+  function kontoFremdZweck(zweck, paketArten, hatSim) {
+    // nur der genaue Vorschlagswert zählt als „eigene Leistung“; freier Text („Grundbetrag und Lernapp“) zählt gegen die Ausbildung
+    const z = String(zweck || "").trim().toLowerCase();
+    if (/^reaktivierung/.test(z)) return "Reaktivierung"; // auch „Reaktivierung 2026“
+    if (z === "lernapp" || z === "fahr-akademie lernapp") return paketArten.lernapp ? "" : "Lernapp";
+    if (z === "simulator") return paketArten.simulator || hatSim ? "" : "Simulator";
+    if (z === "vorstellung zur theoretischen prüfung") return paketArten.pruefung_theorie ? "" : "Theorieprüfung";
+    return "";
+  }
+  /* o: { heute, jetztMin, vertragAm, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
+     preis(art, bez, datum) → Cent | null („entfällt“) | undefined (fehlt) | { cent, einheit, angenommenAb } (Einheit „fahrt“/„pauschal“: je Termin
+     statt je 45 Minuten; angenommenAb: Tag vor dem ersten Preis, es gilt der früheste).
+     termineAb: ab diesem Tag sind Termine geladen (ältere fehlen). Liegt der Vertrag davor, ist das Konto „teilweise“ gerechnet und nie Guthaben. */
+  function kontoRechnen(o) {
+    o = o || {};
+    const heute = o.heute || todayISO(), jetzt = Number(o.jetztMin) || 0, vertrag = o.vertragAm ? String(o.vertragAm).slice(0, 10) : "";
+    const preis = typeof o.preis === "function" ? o.preis : function () { return undefined; };
+    const paket = o.paket && !o.paket.storniert_am ? o.paket : null;
+    const leistungen = [], fehlt = [], angenommen = [];
+    const FAHRT = { fahrstunde: 1, ueberland: 1, autobahn: 1, nacht: 1 };
+    const zeile = (datum, art, text, menge, roh, extra) => {
+      const p = roh !== null && typeof roh === "object" ? roh : { cent: roh };
+      const z = Object.assign({ datum, art, text, menge, einzelCent: null, cent: null, fehlt: false, entfaellt: false }, extra || {});
+      const einheit = p.einheit === "fahrt" || p.einheit === "pauschal" ? "fahrt" : "";
+      if (einheit && FAHRT[art]) { z.menge = menge > 0 ? 1 : 0; z.text = text.replace(/\(45 Min\.\)/, "(je Fahrt)"); }
+      if (p.angenommenAb) { z.angenommen = p.angenommenAb; if (!angenommen.includes(p.angenommenAb)) angenommen.push(p.angenommenAb); }
+      if (p.cent === undefined) { z.fehlt = true; fehlt.push(text); }
+      else if (p.cent === null) { z.entfaellt = true; z.einzelCent = 0; z.cent = 0; }
+      else { z.einzelCent = p.cent; z.cent = Math.round(p.cent * z.menge); }
+      leistungen.push(z);
+    };
+    // 1. Was wurde gefahren: je Termin gezählt (gleiche Regeln wie im Paket), in Datumsreihenfolge
+    const termine = (o.termine || []).filter((t) => t && t.datum).slice().sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")));
+    const einzel = [], pTage = [];
+    for (const t of termine) {
+      const q = paketQuelleAusTerminen([t], heute, jetzt, null);
+      if (q.fahrstunden) einzel.push({ datum: t.datum, k: "fahrstunde", n: q.fahrstunden });
+      for (const a of ["ueberland", "autobahn", "nacht"]) if (q.sonder[a]) einzel.push({ datum: t.datum, k: a, n: q.sonder[a] });
+      if (q.simulator) einzel.push({ datum: t.datum, k: "simulator", n: q.simulator });
+      if (q.pruefungen) pTage.push(t.datum);
+    }
+    for (const d of o.pruefDaten || []) { const dd = d ? String(d).slice(0, 10) : ""; if (dd && dd <= heute) pTage.push(dd); }
+    for (const d of kontoPruefTage(pTage)) einzel.push({ datum: d, k: "pruefung_praxis", n: 1 });
+    einzel.sort((a, b) => a.datum.localeCompare(b.datum));
+    const hinweise = paketHinweise(paketQuelleAusTerminen(termine, heute, jetzt, { pruefDaten: o.pruefDaten })).map((h) => (paket ? h : h.replace(/im Paket/g, "im Konto")));
+    // 2. Leistungen
+    const frei = {}, paketArten = {};
+    let startTag = vertrag;
+    if (paket) {
+      const posten = Array.isArray(paket.posten) ? paket.posten : [];
+      for (const p of posten) { const k = paketSchluessel(p); if (k) frei[k] = (frei[k] || 0) + (Number(p.anzahl) || 0); if (p && p.art) paketArten[p.art] = true; }
+      const tag = paket.verkauft_am ? String(paket.verkauft_am).slice(0, 10) : (vertrag || heute);
+      startTag = vertrag && vertrag < tag ? vertrag : tag; // Fahrten vor dem Verkauf zählen auch ins Paket: sonst fehlt die 400-Tage-Marke
+      const kurz = posten.map((p) => (Number(p.anzahl) || 0) + " × " + (p.bezeichnung || p.art)).join(", ");
+      leistungen.push({ datum: tag, art: "paket", text: "Paket „" + (paket.name || "") + "“", detail: kurz, menge: 1, einzelCent: Number(paket.gesamt_cent) || 0, cent: Number(paket.gesamt_cent) || 0, fehlt: false, entfaellt: false });
+    } else if (vertrag) {
+      const p = preis("grundbetrag", "Grundbetrag", vertrag);
+      const pc = p !== null && typeof p === "object" ? p.cent : p;
+      // Gibt es in der Preisliste überhaupt einen Grundbetrag (grundbetragPflicht), aber keinen für diese Klasse: Preis fehlt statt still 0 €
+      if (pc !== undefined || o.grundbetragPflicht) zeile(vertrag, "grundbetrag", "Grundbetrag", 1, p);
+    }
+    let ohneVertrag = false;
+    if (!paket && !vertrag && o.grundbetragPflicht && (einzel.length || (o.belege || []).length)) {
+      ohneVertrag = true; fehlt.push("Grundbetrag (Vertragsdatum fehlt)");
+      hinweise.push("Das Vertragsdatum fehlt: der Grundbetrag ist nicht gerechnet. Bitte in der Akte unter „Bearbeiten“ eintragen.");
+    }
+    for (const e of einzel) {
+      const m = KONTO_POSTEN[e.k];
+      let n = ueRund(e.n);
+      if (paket && frei[e.k] > 0) { const im = Math.min(n, frei[e.k]); frei[e.k] = ueRund(frei[e.k] - im); n = ueRund(n - im); }
+      if (n <= 0) continue;
+      zeile(e.datum, e.k, m.text + (paket ? ", über das Paket hinaus" : ""), n, preis(m.art, m.bez, vertrag || e.datum), { ueberPaket: !!paket });
+    }
+    // 3. Zahlungen. Ein Gegenbeleg (Storno) hat als Zweck den freien Grund: die Art kommt vom Original (storno_von).
+    const zahlungen = [], nach = new Map((o.belege || []).filter(Boolean).map((b) => [b.id, b]));
+    const artVon = (b) => { let q = b, i = 0; while (q && q.storno_von && nach.has(q.storno_von) && i++ < 3) q = nach.get(q.storno_von); return q; };
+    let reaktCent = 0, fremdCent = 0; const fremd = {};
+    for (const b of o.belege || []) {
+      if (!b) continue;
+      const c = Math.round((Number(b.betrag) || 0) * 100);
+      const f = kontoFremdZweck(artVon(b).zweck, paketArten, einzel.some((e) => e.k === "simulator"));
+      if (f === "Reaktivierung") reaktCent += c;
+      if (f) { fremdCent += c; fremd[f] = (fremd[f] || 0) + c; }
+      zahlungen.push({ id: b.id, nummer: b.nummer, datum: b.datum ? String(b.datum).slice(0, 10) : "", text: String(b.zweck || "Zahlung"), cent: c, storno: !!b.storno_von, reakt: f === "Reaktivierung", fremd: f });
+    }
+    zahlungen.sort((a, b) => a.datum.localeCompare(b.datum) || (Number(a.nummer) || 0) - (Number(b.nummer) || 0));
+    leistungen.sort((a, b) => a.datum.localeCompare(b.datum));
+    const leistungCent = leistungen.reduce((s, z) => s + (z.cent || 0), 0);
+    const bezahltCent = zahlungen.filter((z) => !z.fremd).reduce((s, z) => s + z.cent, 0);
+    const offenCent = leistungCent - bezahltCent;
+    const teilweise = !!(o.termineAb && ((startTag ? startTag < o.termineAb : leistungen.length || zahlungen.length) || ohneVertrag)); // ohne Vertragsdatum ist der Anfang unbekannt
+    if (angenommen.length) hinweise.push("Für Leistungen vor dem ersten Preis in der Preisliste gilt der früheste Preis (vom " + angenommen.map(kontoDatumDE).join(", ") + " angenommen).");
+    const leer = !leistungen.length && !zahlungen.length && !ohneVertrag;
+    const status = leer ? "leer" : offenCent > 0 ? "offen" : offenCent < 0 ? (teilweise || fehlt.length ? "unklar" : "guthaben") : "ausgeglichen";
+    return { leistungen, zahlungen, leistungCent, bezahltCent, offenCent, reaktCent, fremdCent, fremd, fehlt, unvollstaendig: fehlt.length > 0, angenommen, teilweise, startTag, hinweise, status, hatPaket: !!paket, ohneVertrag };
+  }
+  /* Mehrere Konten zusammen („Offen gesamt“): nur wer wirklich etwas schuldet (offen > 0) zählt zur Summe; Guthaben und Überzahlungen
+     werden nicht dagegen verrechnet, sondern extra gezählt (nicht bei „teilweise“ oder unvollständig gerechneten Konten: dort fehlen Termine, Preise oder das Vertragsdatum). unvollstaendig / angenommen / teilweise = bei so vielen Schülern ist die Zahl nicht ganz sicher. */
+  function kontoSumme(konten) {
+    const r = { offenCent: 0, anzahl: 0, guthabenCent: 0, guthabenAnzahl: 0, unvollstaendig: 0, angenommen: 0, teilweise: 0 };
+    for (const k of konten || []) {
+      if (!k) continue;
+      if (k.unvollstaendig) r.unvollstaendig++;
+      if (k.angenommen && k.angenommen.length) r.angenommen++;
+      if (k.teilweise) r.teilweise++;
+      if (k.offenCent > 0) { r.offenCent += k.offenCent; r.anzahl++; }
+      else if (k.offenCent < 0 && !k.teilweise && !k.unvollstaendig) { r.guthabenCent += -k.offenCent; r.guthabenAnzahl++; }
+    }
+    return r;
+  }
+
   /* ----- Fahrcheck-Topf (Werkstatt 10.12.2026, 🗣 Serband) -----
      „Übrige Fahrchecks“ in der Schülerakte. Quelle sind die Kästchen im Ausbildungsplan der App (nicht der Kalender, kein Büro-Haken):
      🗣 10.12.: „Ich drücke auf das Plus, dann wird der Slot mit Datum erstellt … neben dem Kalender ein 45-min-Symbol. Dort gedrückt
@@ -836,7 +972,7 @@
     abschliessen();
     return res;
   }
-  const api = { fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
+  const api = { kontoRechnen, kontoSumme, kontoPruefTage, fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
     kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, archivPflicht, archivStand, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };

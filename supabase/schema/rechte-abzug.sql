@@ -12,6 +12,24 @@
 --   Auslöser trg_pt_archiv_auto / trg_pt_archiv_auto_del auf pruefungstermine (security definer, rufen archiv_auto_pruefen), trg_schueler_archiv_auto_testfahrt (B197) und
 --   trg_schueler_archiv_merker_leeren (before update auf schueler). schueler_buero_felder_schutz lässt inaktiv_seit/archiv_auto_pt durch, wenn kompass.archiv_auto = '1'
 --   (nur innerhalb von archiv_auto_pruefen gesetzt, am Ende zurückgenommen); archiv_auto_pt darf ein Fahrlehrer nie selbst ändern. Funktionen ohne EXECUTE für anon/authenticated.
+-- R2 T4 (Migration 20261221_r2_t4_01, NUR als Datei nachgetragen, NICHT live): Dokumente am Schüler. Neu: privater Bucket schueler-dokumente (10 MB, PDF/JPG/PNG/HEIC/WebP),
+--   Tabelle schueler_dokumente (RLS an). Lesen/Anlegen/Ändern = zm_darf(fahrschule_id) (aktives Konto, Büro/Leitung der EIGENEN Fahrschule oder Super-Admin; Fahrlehrer und anon nichts);
+--   Löschen = sd_leitung(fahrschule_id) (nur Leitung/Super-Admin) und nur aus dem Papierkorb (geloescht_am nicht leer). Ändern darf nur Name, Art, Papierkorb (Auslöser sd_nur_name_art_papierkorb).
+--   storage.objects (nur bucket_id = schueler-dokumente): lesen/hochladen = zm_darf(erstes Pfadsegment = Fahrschule), Pfad genau <fahrschule>/<schüler>/<datei>; löschen = sd_datei_loeschbar (Waise: Büro/Leitung; mit Zeile: Leitung, nur Papierkorb; Hilfsfunktion sd_leitung); kein UPDATE.
+-- R2/T3 (Migration 20261221_r2_t3_01, aus der Datei nachgetragen, nicht live gezogen): Nachbesetzung bei Absage. Neu: Tabellen nachbesetzung_angebote und
+--   nachbesetzung_empfaenger (RLS an). anon: kein Recht. authenticated: nur SELECT (Büro und Leitung der Fahrschule, Fahrlehrer des Termins, Super-Admin);
+--   die Empfänger-Zeilen (Name, E-Mail) lesen nur Büro, Leitung, Super-Admin, nicht der Fahrlehrer; die Spalte token ist für authenticated NICHT lesbar (Spaltenrecht). Schreiben nur über Funktionen: nachbesetzung_anlegen/ansehen/annehmen/
+--   abschliessen/freigeben/aufraeumen nur für die Service-Rolle (Edge Function public-booking); nachbesetzung_zurueckziehen zusätzlich für authenticated
+--   (prüft Rolle und Fahrschule selbst). „Wer zuerst“: nachbesetzung_annehmen sperrt die Zeile des Angebots (FOR UPDATE), dazu ein eindeutiger Index
+--   „höchstens ein Gewinner je Angebot“.
+-- R2/T2 (Migration 20261221_r2_t2_01, aus der Datei nachgetragen, nicht live gezogen): Online-Anmeldung. Drei neue Tabellen, RLS an, anon KEIN Zugriff (revoke all).
+--   * anmelde_links (ein Link je Fahrschule, standardmäßig aus): SELECT nur zm_darf(fahrschule_id) (Büro/Leitung der eigenen Fahrschule, Super-Admin); Schreiben nur über
+--     die Funktionen anmeldung_link_holen/_schalten/_erneuern (security definer, prüfen zm_darf). Kein INSERT/UPDATE/DELETE-Recht für Clients.
+--   * anmeldungen: SELECT und UPDATE für zm_darf(fahrschule_id) (USING und WITH CHECK, Rolle also auch beim Schreiben geprüft); KEIN INSERT (nur Edge Function public-anmeldung mit
+--     Service-Rolle), KEIN DELETE (Papierkorb: status 'abgelehnt' + geloescht_am). Auslöser trg_anmeldungen_schutz hält fahrschule_id, eingegangen_am, ip_hash, datenschutz_am fest.
+--   * anmelde_vertraege: SELECT für zm_darf; Anlegen nur über anmeldung_vertrag_vorbereiten (security definer; solange vertrag_fuer_alle() = false nur Super-Admin),
+--     Unterschriften schreibt nur die Edge Function. Links bestehen aus Zufalls-Schlüsseln, gespeichert wird nur der SHA-256-Hash.
+--   * anmeldung_ip_aufraeumen(): ohne EXECUTE für anon/authenticated (nur Service-Rolle).
 -- W20 (Migrationen 20261201_w20_01/_02, aus der Datei nachgetragen, nicht live gezogen):
 --   * Tabellenrechte: anon hat auf KEINER Tabelle/Sicht in public mehr Rechte, ausser SELECT auf quiz_raeume/quiz_spieler (Quiz ohne
 --     Konto, Realtime). anon und authenticated haben nirgends TRUNCATE/TRIGGER/REFERENCES. authenticated behaelt SELECT/INSERT/UPDATE/
@@ -298,6 +316,10 @@ create policy "Pruefungstermine Super Admin" on public.pruefungstermine as PERMI
 create policy "Buero Admin lesen Buchungen der Fahrschule" on public.public_bookings as PERMISSIVE for SELECT to authenticated
   using (((is_buero(auth.uid()) OR is_fahrschule_admin(auth.uid())) AND (EXISTS ( SELECT 1 FROM profiles p
     WHERE ((p.id = public_bookings.fahrlehrer_id) AND (p.fahrschule_id = my_fahrschule_id()))))));
+create policy "Nachbesetzung Angebote lesen" on public.nachbesetzung_angebote as PERMISSIVE for SELECT to authenticated
+  using ((is_super_admin(auth.uid()) OR ((is_buero(auth.uid()) OR is_fahrschule_admin(auth.uid())) AND (fahrschule_id = my_fahrschule_id())) OR (fahrlehrer_id = auth.uid())));
+create policy "Nachbesetzung Empfaenger lesen" on public.nachbesetzung_empfaenger as PERMISSIVE for SELECT to authenticated
+  using ((is_super_admin(auth.uid()) OR ((is_buero(auth.uid()) OR is_fahrschule_admin(auth.uid())) AND (fahrschule_id = my_fahrschule_id()))));
 create policy fahrlehrer_liest_eigene_bookings on public.public_bookings as PERMISSIVE for SELECT to public
   using ((auth.uid() = fahrlehrer_id));
 create policy fahrlehrer_updated_eigene_bookings on public.public_bookings as PERMISSIVE for UPDATE to public
@@ -484,3 +506,19 @@ create policy "Fuhrpark Verursacher lesen nur Buero und Leitung" on public.fahrz
   using (public.fuhrpark_darf_alles(fahrschule_id) or public.fuhrpark_ist_buero(fahrschule_id));
 create policy "Fuhrpark Verursacher schreiben" on public.fahrzeug_eintrag_verursacher for all to authenticated
   using (public.fuhrpark_darf_alles(fahrschule_id)) with check (public.fuhrpark_darf_alles(fahrschule_id));
+-- R2 T4 (Datei, nicht live): Dokumente am Schüler
+create policy "Dokumente lesen Buero Leitung" on public.schueler_dokumente for select to authenticated
+  using (public.zm_darf(fahrschule_id));
+create policy "Dokumente anlegen Buero Leitung" on public.schueler_dokumente for insert to authenticated
+  with check (public.zm_darf(fahrschule_id) and geloescht_am is null and erstellt_von = auth.uid()
+    and exists (select 1 from public.schueler s where s.id = schueler_dokumente.schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
+create policy "Dokumente aendern Buero Leitung" on public.schueler_dokumente for update to authenticated
+  using (public.zm_darf(fahrschule_id)) with check (public.zm_darf(fahrschule_id));
+create policy "Dokumente endgueltig loeschen Leitung" on public.schueler_dokumente for delete to authenticated
+  using (public.sd_leitung(fahrschule_id) and geloescht_am is not null);
+create policy "sd Dateien lesen" on storage.objects for select to authenticated
+  using (bucket_id = 'schueler-dokumente' and public.sd_pfad_fs(name) is not null and public.zm_darf(public.sd_pfad_fs(name)));
+create policy "sd Dateien hochladen" on storage.objects for insert to authenticated
+  with check (bucket_id = 'schueler-dokumente' and public.sd_pfad_fs(name) is not null and public.zm_darf(public.sd_pfad_fs(name)) and name ~ '^[^/]+/[^/]+/[^/]+$');
+create policy "sd Dateien loeschen" on storage.objects for delete to authenticated
+  using (bucket_id = 'schueler-dokumente' and public.sd_datei_loeschbar(name));  -- Waise: Büro/Leitung; mit Zeile: Leitung, nur Papierkorb

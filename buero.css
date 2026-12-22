@@ -223,7 +223,7 @@ nav{display:flex;flex-direction:column;gap:12px;}
 .haken-reihe.gross .haken{width:56px;height:56px;font-size:28px;}
 .legende{display:flex;gap:22px;flex-wrap:wrap;color:var(--muted);font-size:15px;margin:4px 0 6px;}
 .trenner{width:1px;background:var(--line);margin:0 6px;}
-.warnkarte{border-color:var(--rot);background:linear-gradient(0deg,var(--rot-soft),var(--rot-soft)),var(--surface);}
+.warnkarte{border-color:var(--rot);background:var(--surface);} /* R2 T1: flache Fläche, nur dünne rote Linie */
 .warnzeile td{background:var(--rot-soft);}
 /* Prüfungs-Tabellen: gleiche Spalten über alle Tage */
 .ptabelle{table-layout:fixed;}
@@ -1383,7 +1383,7 @@ body.kiosk .zur-app{display:none !important;}
 #kMehr{min-width:44px;min-height:44px;font-size:20px;font-weight:800;line-height:1;padding:0 12px;}
 .ma-menue{position:absolute;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-karte);box-shadow:var(--schatten-auf);padding:6px;min-width:240px;}
 .ma-menue button{display:block;width:100%;min-height:44px;text-align:left;padding:0 14px;border:none;background:none;color:var(--txt);font:inherit;font-weight:600;border-radius:var(--r-feld);cursor:pointer;}
-.ma-menue button:hover,.ma-menue button:focus-visible{background:var(--rot-soft);}
+.ma-menue button:hover,.ma-menue button:focus-visible{background:var(--surface-2);} /* R2 T1: neutral statt rötlich */
 .ma-dialog .ma-filter{margin:10px 0;}
 .ma-schnell{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px;}
 .ma-schnell .knopf,.ma-tag .knopf{min-height:44px;}
@@ -1411,22 +1411,29 @@ body.kiosk .zur-app{display:none !important;}
 .fc-buero.fc-leer b{color:#b0392b;}
 
 /* ===== Ohne KI-Look, Teil 2 (17.12.2026): weniger Kästen =====
-   Kennzahlen stehen nicht mehr als einzelne Kacheln, sondern als Zellen in EINEM Block mit dünnen Trennlinien.
-   PC: nebeneinander (Linien zwischen den Zellen), Handy: Zeilen „Zahl links, Beschriftung rechts“. Druck bleibt wie bisher (eigene Regeln in @media print). */
+   Seit R2 T1 (21.12.2026): Kennzahlen wieder als einzelne Kacheln im Design B (siehe unten).
+   PC: nebeneinander, Handy: Zeilen „Zahl links, Beschriftung rechts“. Druck bleibt wie bisher (eigene Regeln in @media print). */
 @media screen{
-  .kacheln{display:flex;flex-wrap:wrap;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;}
-  .kacheln > .kachel{flex:1 1 210px;min-width:0;border:0;border-radius:0;box-shadow:-1px 0 0 var(--line-soft),0 -1px 0 var(--line-soft);background:transparent;padding:18px 22px;}
-  .kachel .wert{font-size:30px;}
-  a.kachel{transition:background .12s;}
-  a.kachel:hover,a.kachel:focus-visible{background:var(--surface-2);}
-  a.kachel:focus-visible{outline-offset:-3px;} /* Block hat overflow:hidden: Fokus-Ring nach innen, sonst abgeschnitten */
-  .kachel.rot{background:transparent;}
+  /* R2 T1 (Design B): Kennzahlen als einzelne Kacheln wie auf Heute (.kz-kachel): 16 px Rundung, 1 px Linie, Name oben, große Zahl in Archivo 800 */
+  .kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(188px,1fr));gap:16px;margin-bottom:20px;background:none;border:0;border-radius:0;overflow:visible;}
+  .kacheln > .kachel{display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid var(--line);border-radius:var(--kachel-r);box-shadow:none;background:var(--surface);padding:18px 18px 16px;margin:0;}
+  .kacheln > .kachel .name{order:-1;margin:0;font-size:15px;line-height:1.3;}
+  .kachel .wert{font-size:34px;}
+  .kacheln > .kachel .wert{overflow-wrap:anywhere;font-size:clamp(26px,2.5vw,34px);margin-top:auto;} /* lange Namen/Beträge bleiben in der Kachel; Zahlen einer Reihe unten bündig */
+  a.kachel{transition:border-color .12s;}
+  a.kachel:hover,a.kachel:focus-visible{background:var(--surface);border-color:var(--feld);}
+  a.kachel:focus-visible{outline:3px solid var(--akzent-line);outline-offset:2px;}
+  .kachel.rot{background:var(--surface);}
+  .kachel.rot .wert{color:var(--pill-rot);}
 }
+/* R2 T1: Fuhrpark-Hauptknopf im Büro dunkel (ink) wie .knopf.haupt, nicht grün */
+body .fp-k.haupt{background:var(--ink);border-color:var(--ink);color:var(--ink-auf);}
 @media screen and (max-width:640px){
   .kacheln{display:grid;grid-template-columns:minmax(0,1fr) !important;}
+  .kacheln{gap:10px;}
   .kacheln > .kachel{display:grid;grid-template-columns:5.4em minmax(0,1fr);align-items:center;column-gap:12px;min-height:56px;padding:10px 16px;}
-  .kacheln > .kachel .wert{font-size:20px;text-align:left;overflow-wrap:anywhere;}
-  .kacheln > .kachel .name{margin:0;text-align:left;font-size:15px;} /* feste Zahlenspalte, Beschriftung linksbündig dahinter */
+  .kacheln > .kachel .wert{font-size:22px;text-align:left;overflow-wrap:anywhere;margin-top:0;}
+  .kacheln > .kachel .name{order:0;margin:0;text-align:left;font-size:15px;} /* feste Zahlenspalte, Beschriftung linksbündig dahinter */
   .kacheln > .kachel > :not(.wert):not(.name){grid-column:1 / -1;}
 }
 /* Heute, „Fristen und Warnungen“: Zeilen mit Trennlinie statt getönter Einzelkästen; die Zahl trägt die Farbe (rot dringend, gelb bald) */
@@ -1633,3 +1640,183 @@ a.dn-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:1px
 .imp-letzter{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .imp-liste{margin:6px 0 10px 18px;}
 @media print{.csv-leiste{display:none;}}
+
+/* R2 T5: Schülerkonto (Akte › Konto, Heute › „Offen gesamt“, Seite Konten). Design B: Kacheln zuerst, Haarlinien, kein Schatten, kein Symbol-Quadrat */
+.kto-reihe{grid-template-columns:repeat(3,minmax(0,1fr));}
+.kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(5,minmax(0,1fr));}
+.kto-kachel.kto-offen .kz-zahl{color:var(--pill-rot);}
+.kto-kachel.kto-guthaben .kz-zahl{color:var(--pill-gruen);}
+.kto-kachel.kto-ausgeglichen .kz-zahl{color:var(--pill-gruen);}
+.kto-kachel.kto-gelb .kz-zahl{color:var(--pill-gelb);}
+.kto-kachel[data-kz="konto"] .kz-zahl{font-size:26px;}
+.kto-kachel .wandel{display:block;white-space:normal;}
+.kto-kachel .wandel-text{overflow-wrap:anywhere;}
+.kto-hinweise{padding:12px 18px;}
+.kto-hinweise p{margin:4px 0;}
+.kto-akte .akte-karte{margin-bottom:16px;}
+/* Listen statt Tabellen: Datum klein über der Beschreibung, Betrag rechts fest */
+.kto-liste{list-style:none;margin:0;padding:0;}
+.kto-z{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 2px;border-top:1px solid var(--line-soft);}
+.kto-z:first-child{border-top:0;}
+.kto-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;align-items:flex-start;}
+.kto-d{color:var(--muted);font-size:13px;}
+.kto-w{overflow-wrap:anywhere;}
+.kto-b{flex:0 0 auto;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.kto-b.minus{color:var(--pill-rot);}
+.kto-summe{border-top:2px solid var(--line-soft);font-weight:700;}
+/* Konten-Seite: ganze Zeile antippbar (mindestens 44 px), Name in Tinte */
+.kto-zurueck{margin:0 0 10px;}
+.kto-konten{list-style:none;margin:0 0 12px;padding:0;}
+.kto-konten li{border-top:1px solid var(--line-soft);}
+.kto-konten li:first-child{border-top:0;}
+.kto-zeile{display:flex;align-items:center;gap:14px;min-height:44px;padding:8px 6px;color:var(--txt);text-decoration:none;}
+a.kto-zeile:hover{background:var(--surface-2);}
+a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3px;}
+.kto-name{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
+.kto-zahl{flex:0 0 110px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.kto-betrag{flex-basis:120px;}
+.kto-kopfzeile{color:var(--muted);font-size:14px;min-height:0;padding-top:0;}
+.kto-seite .kz-reihe{margin-bottom:16px;}
+@media (max-width:1250px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(3,minmax(0,1fr));} }
+@media (max-width:1100px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(2,minmax(0,1fr));} .kz-reihe:has(.kto-kachel[data-kz="konto"]) .kto-kachel[data-kz="konto"]{grid-column:1/-1;} .kto-kachel[data-kz="konto"] .kz-zahl{font-size:32px;} .kto-zahl.nur-breit{display:none;} }
+@media (max-width:640px){ .kto-reihe{grid-template-columns:minmax(0,1fr);gap:10px;} .kto-reihe .kz-zahl{font-size:28px;} .kto-zahl{flex-basis:auto;} }
+@media print{.kto-reihe{grid-template-columns:repeat(3,1fr) !important;}}
+/* R2 T5 (Nachtrag): große Beträge brechen um statt zu verbreitern; Schrift wächst mit der Breite, aber nie über die Kachel */
+.kto-kachel,.kto-kachel .kz-kopf,.kto-kachel .kz-fuss{min-width:0;}
+.kto-kachel .kz-zahl{font-size:clamp(20px,2.4vw,32px);overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;}
+.kto-kachel[data-kz="konto"] .kz-zahl{font-size:clamp(18px,1.6vw,26px);overflow-wrap:normal;word-break:normal;}
+@media (max-width:1100px){ .kto-kachel[data-kz="konto"] .kz-zahl{font-size:clamp(22px,3.4vw,32px);} }
+@media (max-width:640px){ .kto-reihe .kz-zahl{font-size:clamp(20px,6.5vw,28px);} }
+.kto-w,.kto-name b{overflow-wrap:anywhere;}
+.kto-b,.kto-zahl{max-width:55%;overflow-wrap:anywhere;white-space:normal;}
+.kto-vorsicht{border-left:3px solid var(--gelb);padding:8px 12px;margin:0 0 12px;}
+/* R2 T4: Dokumente am Schüler (Reiter in der Akte). Design B: Kennzahlen zuerst, Haarlinien, keine Schatten */
+.dok-seite{display:flex;flex-direction:column;gap:16px;min-width:0;}
+.dok-seite .kz-reihe{grid-template-columns:repeat(4,minmax(0,1fr));margin:0;}
+.dok-form{display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr) auto;gap:12px 16px;align-items:end;}
+.dok-feld{display:flex;flex-direction:column;gap:4px;min-width:0;font-weight:600;font-size:14px;color:var(--muted);}
+.dok-feld select,.dok-feld input[type=file]{width:100%;min-height:44px;font:inherit;color:var(--txt);}
+.dok-form .knopf{min-height:44px;}
+#dokStatus{margin:10px 0 0;min-height:1.3em;}
+.dok-liste{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line-soft);}
+.dok-zeile{display:flex;justify-content:space-between;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line-soft);}
+.dok-info{min-width:0;flex:1 1 260px;}
+.dok-kopf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.dok-name{font-family:var(--f-kopf);font-weight:600;overflow-wrap:anywhere;}
+.dok-meta{margin-top:2px;}
+.dok-knoepfe{display:flex;gap:8px;flex-wrap:wrap;}
+.dok-knoepfe .knopf{min-height:44px;}
+.dok-im-korb .dok-name{color:var(--muted);text-decoration:line-through;}
+.dok-korb>summary{cursor:pointer;font-family:var(--f-kopf);font-weight:600;min-height:44px;display:flex;align-items:center;}
+.dok-korb[open]>summary{margin-bottom:4px;}
+@media (max-width:900px){ .dok-seite .kz-reihe{grid-template-columns:repeat(2,minmax(0,1fr));} .dok-form{grid-template-columns:minmax(0,1fr);} .dok-form .knopf{width:100%;} .dok-dateizeile{flex-wrap:wrap;} .dok-form .dok-dateiknopf{width:auto;} .dok-dateiname{flex:1 1 140px;} }
+@media (max-width:520px){ .dok-knoepfe{width:100%;} .dok-knoepfe .knopf{flex:1 1 calc(50% - 8px);min-height:44px;} .dok-seite .akte-karte{padding:16px;} }
+#dokInhalt{display:flex;flex-direction:column;gap:16px;min-width:0;}
+/* R2 T4 (Nachbesserung): Pflicht-Status zuerst, eigener Dateiknopf, Aktionen hinter „⋯“ */
+.dok-stand{padding:16px 20px;}
+.dok-status-text{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-family:var(--f-kopf);font-weight:700;font-size:18px;}
+.dok-pfliste{list-style:none;margin:0;padding:0;}
+.dok-pf{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--line-soft);}
+.dok-pf-name{flex:1 1 auto;font-weight:600;min-width:0;}
+.dok-pf-stand{color:var(--muted);white-space:nowrap;}
+.dok-pf.fehlt .dok-pf-stand{color:var(--txt);font-weight:700;}
+.dok-haken{color:var(--akzent-dark);font-weight:800;}
+.dok-pf .knopf{min-height:44px;}
+.dok-neu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;width:fit-content;padding:0 18px;}
+.dok-neu>summary::-webkit-details-marker{display:none;}
+.dok-neu[open]>summary{margin-bottom:14px;}
+.dok-wahl{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);color:var(--txt);font:inherit;}
+.dok-dateizeile{display:flex;align-items:center;gap:12px;min-width:0;}
+.dok-dateiknopf{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;flex:0 0 auto;}
+.dok-dateiname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;}
+.dok-versteckt{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden;pointer-events:none;}
+.dok-datei:focus-within .dok-dateiknopf{outline:2px solid var(--fokus,var(--akzent));outline-offset:2px;}
+.dok-knoepfe{align-items:center;}
+.dok-mehr{position:relative;}
+.dok-mehr>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;font-weight:800;}
+.dok-mehr>summary::-webkit-details-marker{display:none;}
+.dok-menue{position:absolute;right:0;top:100%;z-index:5;margin-top:4px;display:flex;flex-direction:column;gap:4px;padding:6px;min-width:190px;background:var(--surface);border:1px solid var(--line);border-radius:10px;}
+.dok-menue .knopf{justify-content:flex-start;text-align:left;min-height:44px;}
+@media (max-width:520px){ .dok-knoepfe{width:auto;margin-left:auto;} .dok-knoepfe .knopf{flex:0 0 auto;min-height:44px;} .dok-neu>summary{width:100%;} .dok-mehr>summary{min-height:44px;} .dok-stand{padding:14px 16px;} .dok-pf-stand{font-size:14px;} }
+.dok-datei{position:relative;} .dok-versteckt{left:0;top:0;}
+/* Status immer zuerst (PC und Handy), leise „fehlt“ bei freiwilligen Nachweisen */
+.dok-seite #dokInhalt{display:contents;}
+.dok-stand{order:1;} .dok-neu{order:2;} .dok-karte{order:3;} .dok-korb{order:4;}
+.dok-pf.optional.fehlt .dok-pf-stand{color:var(--muted);font-weight:400;}
+/* R2 T3: Nachbesetzung bei Absage (Seite „Angebote“, Fenster „Freien Termin anbieten“). Haarlinien, keine Schatten, keine Farbverläufe */
+.nb-karte .karte-kopf{margin-bottom:6px;}
+.nb-tab td.aktionen{text-align:right;white-space:nowrap;}
+.nb-tab .unter{font-size:14px;color:var(--muted);}
+.nb-dialog{width:min(640px,96vw);}
+.nb-kopf{margin:0 0 6px;font-size:16px;}
+.nb-felder{display:flex;flex-direction:column;gap:6px;margin:10px 0;}
+.nb-auto{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;}
+.nb-auto select{width:auto;min-width:9em;}
+.nb-haken{display:flex;align-items:flex-start;gap:12px;min-height:44px;font-weight:500;padding:4px 0;}
+.nb-haken input{width:24px;height:24px;flex:0 0 auto;margin-top:2px;accent-color:var(--gruen,#3a7350);}
+.nb-mailbox{border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin:8px 0;background:var(--surface-2);}
+.nb-alle{margin:0 0 6px;text-align:right;}
+.nb-zurueck{margin:0 0 12px;}
+.nb-auto select{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--txt);}
+.nb-liste{max-height:42vh;overflow:auto;border:1px solid var(--line-soft);border-radius:10px;margin:8px 0;}
+.nb-zeile{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;border-bottom:1px solid var(--line-soft);cursor:pointer;}
+.nb-zeile:last-child{border-bottom:none;}
+.nb-zeile input{width:24px;height:24px;flex:0 0 auto;accent-color:var(--gruen,#3a7350);}
+.nb-zeile .nb-name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;}
+.nb-zeile .nb-name .leise{font-size:14px;overflow-wrap:anywhere;}
+.nb-zeile .nb-mail{flex:0 0 auto;font-size:14px;color:var(--muted);}
+.nb-zeile.ohne .nb-mail{color:var(--pill-gelb);font-weight:600;}
+.nb-ergebnis{list-style:none;margin:10px 0;padding:0;border:1px solid var(--line-soft);border-radius:10px;}
+.nb-erg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line-soft);min-height:48px;}
+.nb-erg:last-child{border-bottom:none;}
+.nb-erg .nb-st{flex:0 0 11em;font-size:14px;}
+.nb-erg .knopf{min-height:44px;}
+@media (max-width:600px){.nb-zeile{flex-wrap:wrap;}.nb-zeile .nb-mail{flex:1 1 100%;padding-left:34px;}.nb-tab td.aktionen{white-space:normal;}}
+[data-nb-neu],.nb-karte .knopf.klein{min-height:44px;}
+@media (max-width:600px){
+  .nb-tab,.nb-tab tbody,.nb-tab tr,.nb-tab td{display:block;width:100%;}
+  .nb-tab thead{display:none;}
+  .nb-tab tr{border-bottom:1px solid var(--line-soft);padding:10px 0;}
+  .nb-tab td{border:none;padding:2px 0;}
+  .nb-tab td.aktionen{text-align:left;padding-top:8px;}
+  .nb-tab td.aktionen .knopf{width:100%;}
+}
+@media print{.nb-dialog{display:none;}}
+/* R2 T2: Online-Anmeldung (Büro-Seite „Anmeldungen“, Einstellungen, Vertrag). Design B: Haarlinien, runde Marken, keine Schatten */
+.an-karte{margin-top:var(--a4);}
+.an-hinweis{display:flex;flex-wrap:wrap;gap:var(--a2) var(--a3);align-items:center;margin:0 0 var(--a4);}
+.an-marken .marke-pill{border-radius:12px;}
+.an-reiter{margin:0 0 var(--a3);}
+.an-reiter .tab .zahl{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:700;text-align:center;}
+.an-reiter .tab[aria-current="page"] .zahl{background:rgba(255,255,255,.2);color:inherit;}
+.an-tabelle td{vertical-align:top;}
+.an-tabelle .aktionen-box{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;}
+.an-marken{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;white-space:normal;}
+.an-marken .marke-pill{white-space:normal;}
+.an-kopf{margin:0 0 var(--a3);}
+.an-weiter{margin-top:var(--a3);align-items:center;gap:var(--a3);}
+.an-vertrag{margin-top:var(--a4);padding-top:var(--a3);border-top:1px solid var(--line-soft);}
+.an-vertrag h3{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:16px;margin:0 0 6px;}
+.an-sign{margin:6px 0 8px 18px;padding:0;}
+.an-links{margin-top:var(--a3);border:1px solid var(--line);border-radius:var(--r-feld);padding:var(--a3);background:var(--surface);}
+.an-links p{margin:0 0 var(--a2);}
+.an-block{padding:10px 0;border-bottom:1px solid var(--line-soft);}
+.an-block .es-name{margin-bottom:var(--a2);}
+.an-einleitung{margin:0 0 var(--a3);}
+.an-link-wert{display:flex;gap:var(--a2);align-items:center;flex-wrap:wrap;}
+.an-link-wert input{flex:1 1 260px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--feld);border-radius:var(--r-feld);background:var(--surface);font-size:15px;}
+.an-qr-inhalt{display:flex;gap:var(--a4);align-items:flex-end;flex-wrap:wrap;}
+.an-qr .lu-qr-bild{display:block;width:200px;height:200px;border:1px solid var(--line);border-radius:var(--r-feld);background:#fff;}
+@media (max-width:900px){ .an-tabelle .aktionen-box .knopf{min-height:44px;} }
+/* R2 T2: am Handy je Anmeldung eine Karte statt Tabelle (Knöpfe immer erreichbar, nichts läuft rechts aus dem Bild) */
+@media (max-width:900px){
+  .an-tabelle,.an-tabelle tbody,.an-tabelle tr,.an-tabelle td{display:block;width:100%;min-width:0;}
+  .an-tabelle thead{display:none;}
+  .an-tabelle tr{padding:12px 0;border-bottom:1px solid var(--line-soft);}
+  .an-tabelle td,.an-tabelle td.nur-breit{display:block;padding:2px 0;border:0;white-space:normal;}
+  .an-tabelle .aktionen-box{justify-content:flex-start;min-width:0;max-width:none;margin:8px 0 0;}
+}
+.an-zurueck{margin:0 0 var(--a3);}
+
+/* R2 T2: Zeilenknöpfe auch am Tablet (bis 1100 px) mindestens 44 px hoch */
+@media (max-width:1100px){ .an-tabelle .aktionen-box .knopf{min-height:44px;} }

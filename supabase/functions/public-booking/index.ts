@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
 import { absageErlaubt, absageZuSpaetText, buchungsGrund, filtereSlots, grundText, leseRegeln, regelnFuerSeite, SCHLUESSEL as REGEL_SCHLUESSEL, stundenText, type Regeln, STANDARD as REGEL_STANDARD } from "./regeln.ts";
+import { ablaufMs, angebotsGrund, angebotsMail, BEDARF_TAGE, belegtAusBuchungen, belegtAusTerminen, ergebnisText, leseEinstellung, MAX_EMPFAENGER, SCHLUESSEL as NB_SCHLUESSEL, vorname, waehleKandidaten, wartetTheorie, zaehleFahrstunden, type Kandidat, type Treffer, type Zeitraum } from "./nachbesetzung.ts";
 
 const SUPA_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -445,6 +446,236 @@ async function ipSchluessel(req: Request): Promise<string | null> {
 // Fehler „Spalte gibt es nicht“ (PostgREST PGRST204 / Postgres 42703): Datenbank ist älter als die Edge Function
 function spalteFehlt(e: any): boolean { return !!e && (e.code === "PGRST204" || e.code === "42703"); }
 
+// ===== R2/T3 (21.12.2026): Nachbesetzung bei Absage =====
+// Ein frei gewordener Termin wird per Knopf (Büro) oder – nur wenn die Fahrschule die Automatik eingeschaltet hat – nach einer Absage
+// passenden Schülern angeboten. Wer zuerst bestätigt, bekommt ihn: das entscheidet die Datenbank (nachbesetzung_annehmen sperrt das Angebot).
+// Alte Aktionen (availability, slots, book, cancel, teacher_update, send_reminders) bleiben unverändert; fehlt die Migration, melden nur offer_* einen Fehler.
+const ANGEBOT_BASIS = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/angebot.html";
+function angebotsLink(token: string): string { return `${ANGEBOT_BASIS}?token=${encodeURIComponent(token)}`; }
+
+// Bestätigungs-Mail der Buchung (dieselbe wie beim normalen Buchen; Link zum Stornieren, Absagefrist aus den Terminregeln)
+async function sendeBuchungsMail(email: string, name: string, date: string, von: string, bis: string, stornoToken: string, regeln: Regeln): Promise<boolean> {
+  const link = esc(stornoLinkFor(stornoToken));
+  return await sendEmail(email, "Termin bestätigt: " + fmtDatum(date), emailShell("Termin bestätigt ✓", `
+          <p>Hey ${esc(String(name).trim().split(" ")[0])},</p>
+          <p>deine Fahrstunde ist gebucht:</p>
+          <p style="font-size:17px;font-weight:700;">${esc(fmtDatum(date))} · ${esc(von)}–${esc(bis)} Uhr</p>
+          <p>Falls du absagen musst: ${regeln.absage_std > 0 ? `bis <b>${esc(stundenText(regeln.absage_std))} vorher</b>` : "bis <b>zum Beginn des Termins</b>"} hier möglich —<br>
+          <a href="${link}" style="color:#3a7350;">${link}</a></p>
+          <p style="font-size:13px;color:#6a6a5f;background:#eee9db;padding:10px 12px;border-radius:8px;margin-top:10px;">
+          Wichtig: ${regeln.absage_std > 0 ? `Bei einer Absage <b>weniger als ${esc(stundenText(regeln.absage_std))}</b> vor dem Termin` : "Nach dem Beginn des Termins"} ist eine Online-Stornierung nicht mehr möglich. Bitte melde dich dann direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.</p>
+        `));
+}
+
+async function ladeFahrschulEinstellung(fahrschuleId: string | null, schluessel: string): Promise<unknown> {
+  try {
+    if (!fahrschuleId) return null;
+    const { data, error } = await svc().from("fahrschule_einstellungen").select("wert").eq("fahrschule_id", fahrschuleId).eq("schluessel", schluessel).maybeSingle();
+    return error || !data ? null : data.wert;
+  } catch (_e) { return null; }
+}
+async function ladeProfil(id: string): Promise<any | null> {
+  const { data } = await svc().from("profiles").select("id, name, slug, rolle, fahrschule_id, aktiv, ohne_app, faehrt_selbst").eq("id", id).maybeSingle();
+  return data || null;
+}
+
+// Zeiten, die an diesem Tag schon belegt sind: Kalender der Fahrschule (kalender_termine, sonst der Stand der App) plus Online-Buchungen.
+async function belegtAm(lehrer: any, datum: string, ausser: string | null = null): Promise<Zeitraum[]> {
+  const supa = svc();
+  let belegt: Zeitraum[];
+  if (lehrer.fahrschule_id) {
+    const { data, error } = await supa.from("kalender_termine").select("id, von, bis, status, geloescht, admin_entfernt_am").eq("fahrlehrer_id", lehrer.id).eq("datum", datum).eq("geloescht", false);
+    if (error) throw new Error("Kalender nicht lesbar");
+    // der gerade abgesagte Termin (ausser) steht evtl. noch aktiv im Kalender: nicht mitzählen
+    belegt = belegtAusTerminen((data || []).filter((t: any) => !ausser || String(t.id) !== String(ausser)));
+    // Theorie-Woche der Arbeitszeiten (Fahrlehrer-Stand der App), wie beim normalen Buchen
+    try { const snap = await getSnapshot(lehrer.id); belegt = belegt.concat(occupiedIntervals(datum, { workCfg: snap.workCfg, lessons: [], termine: [] }).map((o) => ({ von: o.von, bis: o.bis }))); } catch (_e) { /* ohne Stand: wie bisher */ }
+  } else {
+    belegt = occupiedIntervals(datum, await getSnapshot(lehrer.id));
+  }
+  const { data: bu, error: be } = await supa.from("public_bookings").select("von, bis, status").eq("fahrlehrer_id", lehrer.id).eq("datum", datum).eq("status", "bestaetigt");
+  if (be) throw new Error("Buchungen nicht lesbar");
+  return belegt.concat(belegtAusBuchungen(bu || []));
+}
+
+// Läuft für diese Zeit schon ein anderes offenes Angebot (auch überlappend)?
+async function angebotUeberlappt(lehrerId: string, datum: string, von: string, bis: string): Promise<boolean> {
+  const { data, error } = await svc().from("nachbesetzung_angebote").select("von, bis, status").eq("fahrlehrer_id", lehrerId).eq("datum", datum).in("status", ["offen", "reserviert"]);
+  if (error) return false; // fehlt die Tabelle, meldet anlegen den Fehler
+  return (data || []).some((a: any) => minutenVon(von) < minutenVon(String(a.bis)) && minutenVon(bis) > minutenVon(String(a.von)));
+}
+// Angebot anlegen und (wenn mail) die Mails senden. Wirft nie bei Mail-Fehlern; Ergebnis je Empfänger.
+async function legeAngebotAn(o: { lehrer: any; datum: string; von: string; bis: string; typ: string; subtyp: string; quelle: string | null; regeln: Regeln; vonWem: string | null; automatisch: boolean; mail: boolean; empfaenger: Treffer[] }): Promise<{ status: number; body: any }> {
+  const beginn = berlinZeitpunkt(o.datum, o.von);
+  const ablauf = new Date(ablaufMs(o.regeln, beginn)).toISOString();
+  if (await angebotUeberlappt(o.lehrer.id, o.datum, o.von, o.bis)) return { status: 409, body: { error: "Diese Zeit wird schon angeboten. Bitte zieh das alte Angebot zurück oder warte, bis es abläuft.", code: "schon_angeboten" } };
+  const { data, error } = await svc().rpc("nachbesetzung_anlegen", {
+    p_fahrschule: o.lehrer.fahrschule_id, p_fahrlehrer: o.lehrer.id, p_datum: o.datum, p_von: o.von, p_bis: o.bis, p_typ: o.typ, p_subtyp: o.subtyp,
+    p_quelle: o.quelle, p_ablauf: ablauf, p_von_wem: o.vonWem, p_auto: o.automatisch,
+    p_empfaenger: o.empfaenger.map((e) => ({ schueler_id: e.id, name: e.name, email: e.email, telefon: e.telefon })),
+  });
+  if (error) { console.warn("nachbesetzung_anlegen:", error.message || error); return { status: 503, body: { error: "Das Angebot konnte nicht angelegt werden. Bitte später nochmal." } }; }
+  if (!data || data.ok !== true) {
+    const g = data && data.grund;
+    return { status: 409, body: { error: g === "schon_angeboten" ? "Dieser Termin wird schon angeboten. Bitte zieh das alte Angebot zurück oder warte, bis es abläuft." : g === "zu_viele" ? `Höchstens ${MAX_EMPFAENGER} Schüler auf einmal.` : "Bitte wähle mindestens einen Schüler.", code: g || "fehler" } };
+  }
+  const frist = (() => { const t = berlinTeile(new Date(ablauf)); return fmtDatum(t.datum) + ", " + t.zeit + " Uhr"; })();
+  const lehrerVor = vorname(o.lehrer.name || "");
+  const ergebnis: any[] = [];
+  for (const e of data.empfaenger as any[]) {
+    const s = o.empfaenger.find((x) => x.id === e.schueler_id);
+    const link = angebotsLink(e.token);
+    let mail = "keine_adresse";
+    if (s && s.email && o.mail) {
+      const m = angebotsMail({ name: s.name, datumText: fmtDatum(o.datum), von: o.von, bis: o.bis, lehrerVorname: lehrerVor, link, fristText: frist });
+      const gesendet = await sendEmail(s.email, m.subject, emailShell(m.titel, m.body));
+      mail = gesendet ? "gesendet" : "fehler";
+      try { await svc().from("nachbesetzung_empfaenger").update(gesendet ? { mail_gesendet_am: new Date().toISOString() } : { mail_fehler: true }).eq("id", e.id); } catch (_x) { /* nur Anzeige */ }
+    } else if (s && s.email && !o.mail) mail = "nicht_gesendet";
+    ergebnis.push({ schueler_id: e.schueler_id, name: s ? s.name : "", link, mail });
+  }
+  return { status: 200, body: { ok: true, angebot_id: data.angebot_id, ablauf_am: ablauf, empfaenger: ergebnis } };
+}
+
+// Automatik (nur wenn die Fahrschule sie eingeschaltet hat, Standard AUS): nach einer Absage einer Online-Buchung passende Schüler anschreiben.
+// Läuft nach der Absage, ein Fehler hier ändert nie das Ergebnis der Absage.
+async function autoNachbesetzung(booking: any): Promise<void> {
+  try {
+    const lehrer = await ladeProfil(booking.fahrlehrer_id);
+    if (!lehrer || !lehrer.fahrschule_id || !darfOnlineGebuchtWerden(lehrer)) return;
+    if (!leseEinstellung(await ladeFahrschulEinstellung(lehrer.fahrschule_id, NB_SCHLUESSEL)).automatik) return;
+    const regeln = await ladeRegeln(lehrer.id);
+    const datum = String(booking.datum).slice(0, 10), von = String(booking.von).slice(0, 5), bis = String(booking.bis).slice(0, 5);
+    const belegt = await belegtAm(lehrer, datum, booking.merged_lesson_id ? String(booking.merged_lesson_id) : null);
+    if (angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt)) return;
+    const supa = svc();
+    const { data: sch } = await supa.from("schueler").select("id, name, email, telefon, fahrlehrer_id, ausbildung, theorie_bestanden_am, inaktiv_seit, zahlung_gesperrt_seit")
+      .eq("fahrschule_id", lehrer.fahrschule_id).eq("fahrlehrer_id", lehrer.id).is("inaktiv_seit", null).not("email", "is", null).is("zahlung_gesperrt_seit", null).limit(300);
+    const liste = (sch || []).filter((s: any) => s.email && String(s.email).trim().toLowerCase() !== String(booking.schueler_email || "").trim().toLowerCase());
+    if (!liste.length) return;
+    const heute = todayISO(), bisTag = new Date(Date.now() + BEDARF_TAGE * 86400000).toISOString().slice(0, 10);
+    let tz: any[] = [];
+    for (let i = 0; i < liste.length; i += 50) { // in Blöcken; ein Lesefehler = lieber nichts senden als an Falsche
+      const { data: blk, error: tErr } = await supa.from("kalender_termine").select("schueler_id, art, status, geloescht").in("schueler_id", liste.slice(i, i + 50).map((s: any) => s.id)).gte("datum", heute).lte("datum", bisTag).eq("geloescht", false);
+      if (tErr) return;
+      tz = tz.concat(blk || []);
+    }
+    const anz = zaehleFahrstunden(tz);
+    const treffer = waehleKandidaten(liste.map((s: any): Kandidat => ({ id: s.id, name: s.name || "", email: s.email, telefon: s.telefon, aktiv: true, fahrlehrer_id: s.fahrlehrer_id,
+      wartet: wartetTheorie(s.ausbildung, s.theorie_bestanden_am) ? "theorie" : "", kuenftig: anz[s.id] || 0 })), lehrer.id, { max: MAX_EMPFAENGER, nurMitMail: true });
+    if (!treffer.length) return;
+    const typ = booking.fahrzeug_typ === "automatik" ? "automatik" : "schalt";
+    await legeAngebotAn({ lehrer, datum, von, bis, typ, subtyp: booking.subtyp === "sonder" ? "sonder" : "uebung", quelle: booking.merged_lesson_id ? String(booking.merged_lesson_id) : null,
+      regeln, vonWem: null, automatisch: true, mail: true, empfaenger: treffer });
+  } catch (e) { console.warn("Automatische Nachbesetzung nicht gelaufen:", String(e)); }
+}
+function nachAbsage(booking: any): Promise<void> {
+  const p = autoNachbesetzung(booking);
+  const er = (globalThis as any).EdgeRuntime;
+  if (er && typeof er.waitUntil === "function") { er.waitUntil(p); return Promise.resolve(); }
+  return p;
+}
+
+// Angebot ansehen (GET): ändert nichts
+async function angebotInfo(token: string | null): Promise<Response> {
+  if (!token || !RE_UUID.test(token)) return json({ status: "unbekannt", ...ergebnisText("unbekannt") }, 400);
+  const { data, error } = await svc().rpc("nachbesetzung_ansehen", { p_token: token });
+  if (error || !data) return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 503);
+  const lehrer = data.fahrlehrer_id ? await ladeProfil(data.fahrlehrer_id) : null;
+  const t = ergebnisText(data.ergebnis);
+  return json({ status: data.ergebnis, datum: data.datum, von: data.von, bis: data.bis, ablauf_am: data.ablauf_am, name: vorname(data.name || ""), lehrer: vorname(lehrer ? lehrer.name || "" : ""), titel: t.titel, text: t.text });
+}
+
+// Angebot bestätigen (POST): wer zuerst kommt. Reservieren (Datenbank, gesperrt) → Terminregeln und Belegung prüfen → Buchung eintragen → abschließen.
+async function angebotAnnehmen(token: string | null): Promise<Response> {
+  if (!token || !RE_UUID.test(token)) return json({ status: "unbekannt", ...ergebnisText("unbekannt") }, 400);
+  const supa = svc();
+  const { data: r, error } = await supa.rpc("nachbesetzung_annehmen", { p_token: token });
+  if (error || !r) return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 503);
+  if (r.ergebnis !== "ok") return json({ status: r.ergebnis, datum: r.datum, von: r.von, bis: r.bis, ...ergebnisText(r.ergebnis) });
+  const freigeben = async (neu: string, grund: string | null) => { try { await supa.rpc("nachbesetzung_freigeben", { p_angebot: r.angebot_id, p_empfaenger: r.empfaenger_id, p_neu: neu, p_grund: grund }); } catch (_e) { /* die Reservierung läuft nach 2 Minuten von selbst ab */ } };
+  try {
+    const lehrer = await ladeProfil(r.fahrlehrer_id);
+    if (!lehrer || !darfOnlineGebuchtWerden(lehrer)) { await freigeben("zurueckgezogen", "belegt"); return json({ status: "zurueckgezogen", ...ergebnisText("zurueckgezogen") }); }
+    const regeln = await ladeRegeln(lehrer.id);
+    const datum = String(r.datum).slice(0, 10), von = String(r.von).slice(0, 5), bis = String(r.bis).slice(0, 5);
+    // Ausnahme „abgesagte Stunde“ nur für automatische Angebote, und nur solange die auslösende Buchung wirklich storniert ist.
+    // Beim Angebot per Knopf gilt sie nie: wurde der Termin aus dem Papierkorb wiederhergestellt, ist die Zeit belegt.
+    let ausser: string | null = null;
+    if (r.automatisch === true && r.quelle) {
+      const { data: st } = await supa.from("public_bookings").select("id").eq("merged_lesson_id", String(r.quelle)).eq("status", "storniert").limit(1);
+      if (st && st.length) ausser = String(r.quelle);
+    }
+    const belegt = await belegtAm(lehrer, datum, ausser);
+    const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
+    if (g) {
+      if (g.code === "belegt") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben"), text: "Dieser Termin ist leider nicht mehr frei: Die Zeit ist inzwischen anderweitig belegt." }); }
+      await freigeben("abgelaufen", "abgelaufen");
+      return json({ status: "abgelaufen", ...ergebnisText("abgelaufen"), hinweis: g.text });
+    }
+    const zeile: Record<string, unknown> = {
+      fahrlehrer_id: lehrer.id, fahrzeug_typ: r.fahrzeug_typ, subtyp: r.subtyp, datum, von, bis,
+      schueler_name: String(r.name).trim(), schueler_telefon: r.telefon ? String(r.telefon).trim() : null, schueler_email: r.email ? String(r.email).trim() : null,
+    };
+    const schutz = { kontakt_email: normEmail(r.email), kontakt_telefon: normTelefon(r.telefon), ip_hash: null };
+    let { data: ins, error: iErr } = await supa.from("public_bookings").insert({ ...zeile, ...schutz }).select("id, storno_token, created_at").single();
+    if (iErr && spalteFehlt(iErr)) ({ data: ins, error: iErr } = await supa.from("public_bookings").insert(zeile).select("id, storno_token, created_at").single());
+    if (iErr) {
+      if ((iErr as any).code === "23505") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben") }); }
+      if ((iErr as any).code === "P0001") { await freigeben("offen", null); return json({ status: "gesperrt", titel: "Gerade nicht möglich", text: "Online buchen geht gerade nicht. Bitte melde dich bei deiner Fahrschule." }); } // Zahlungssperre (Datenbank-Auslöser)
+      await freigeben("offen", null);
+      return json({ error: "Konnte den Termin nicht speichern. Bitte versuche es gleich noch einmal." }, 500);
+    }
+    const { data: fertig } = await supa.rpc("nachbesetzung_abschliessen", { p_angebot: r.angebot_id, p_empfaenger: r.empfaenger_id, p_buchung: ins.id });
+    if (r.email) await sendeBuchungsMail(r.email, r.name, datum, von, bis, ins.storno_token, regeln);
+    await sendPushToFahrlehrer(lehrer.id, "🔔 Neue Online-Buchung", `${String(r.name).trim()} · ${fmtDatum(datum)} ${von} Uhr (freier Termin angenommen)`);
+    return json({ status: "gebucht", datum, von, bis, storno_token: ins.storno_token, abgeschlossen: fertig === true, titel: "Termin gebucht ✓" });
+  } catch (e) {
+    console.warn("Angebot annehmen:", String(e));
+    await freigeben("offen", null);
+    return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500);
+  }
+}
+
+// Angebot anlegen (POST, angemeldet): Büro/Leitung der Fahrschule, der Fahrlehrer selbst oder Super-Admin
+async function angebotAnlegen(req: Request): Promise<Response> {
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!jwt) return json({ error: "Nicht angemeldet" }, 401);
+  const supa = svc();
+  const { data: userData, error: userErr } = await supa.auth.getUser(jwt);
+  if (userErr || !userData?.user) return json({ error: "Nicht angemeldet" }, 401);
+  const caller = await ladeProfil(userData.user.id);
+  if (!caller || !caller.aktiv) return json({ error: "Kein aktiver Zugang" }, 403);
+  const body = await req.json().catch(() => null);
+  const { fahrlehrer_id, datum, von, bis, typ, subtyp, quelle_termin_id, schueler_ids } = body || {};
+  if (typeof fahrlehrer_id !== "string" || !RE_UUID.test(fahrlehrer_id)) return json({ error: "Fahrlehrer fehlt" }, 400);
+  if (!gueltigesDatum(datum) || !gueltigeZeit(von) || !gueltigeZeit(bis) || !imBuchungsfenster(datum) || minutenVon(von) >= minutenVon(bis)) return json({ error: "Datum/Zeit fehlt" }, 400);
+  if (!gueltigerTyp(typ)) return json({ error: "Ungültiger Fahrzeugtyp" }, 400);
+  if (!Array.isArray(schueler_ids) || !schueler_ids.length || schueler_ids.some((x: unknown) => typeof x !== "string" || !x || x.length > 64)) return json({ error: "Bitte wähle mindestens einen Schüler." }, 400);
+  if (new Set(schueler_ids).size > MAX_EMPFAENGER) return json({ error: `Höchstens ${MAX_EMPFAENGER} Schüler auf einmal.` }, 400);
+  const lehrer = await ladeProfil(fahrlehrer_id);
+  if (!lehrer || !lehrer.fahrschule_id) return json({ error: "Fahrlehrer nicht gefunden" }, 404);
+  const darf = caller.rolle === "super_admin" || caller.id === lehrer.id
+    || ((caller.rolle === "buero" || caller.rolle === "fahrschule_admin") && caller.fahrschule_id && caller.fahrschule_id === lehrer.fahrschule_id);
+  if (!darf) return json({ error: "Keine Berechtigung" }, 403);
+  if (!darfOnlineGebuchtWerden(lehrer)) return json({ error: "Bei diesem Fahrlehrer ist keine Online-Buchung möglich." }, 409);
+  const regeln = await ladeRegeln(lehrer.id);
+  const belegt = await belegtAm(lehrer, datum, null); // die Zeit muss im Kalender wirklich frei sein (ein wiederhergestellter Termin blockiert)
+  const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
+  if (g) return json({ error: g.text, code: g.code }, 409);
+  let sq = supa.from("schueler").select("id, name, email, telefon, fahrschule_id, fahrlehrer_id, inaktiv_seit, zahlung_gesperrt_seit").in("id", [...new Set(schueler_ids as string[])]).eq("fahrschule_id", lehrer.fahrschule_id);
+  if (!["buero", "fahrschule_admin", "super_admin"].includes(caller.rolle)) sq = sq.eq("fahrlehrer_id", caller.id); // nur Büro, Leitung, Super-Admin dürfen fremde Schüler anschreiben
+  const { data: sch, error: sErr } = await sq;
+  if (sErr) return json({ error: "Schüler nicht geladen, bitte später nochmal." }, 503);
+  const empfaenger: Treffer[] = (sch || []).filter((s: any) => !s.inaktiv_seit && !s.zahlung_gesperrt_seit).map((s: any) => ({ id: s.id, name: s.name || "Schüler", email: s.email && String(s.email).trim() ? String(s.email).trim() : null, telefon: s.telefon || null, grund: "", gleicherLehrer: true, rang: 0 }));
+  if (!empfaenger.length) return json({ error: "Diese Schüler sind nicht (mehr) aktiv." }, 409);
+  const erg = await legeAngebotAn({ lehrer, datum, von, bis, typ, subtyp: subtyp === "sonder" ? "sonder" : "uebung", quelle: typeof quelle_termin_id === "string" ? quelle_termin_id.slice(0, 64) : null,
+    regeln, vonWem: caller.id, automatisch: false, mail: body.mail !== false, empfaenger });
+  return json(erg.body, erg.status);
+}
+function minutenVon(z: string): number { return Number(z.slice(0, 2)) * 60 + Number(z.slice(3, 5)); }
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders() });
   const url = new URL(req.url);
@@ -549,18 +780,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Konnte Termin nicht speichern." }, 500);
       }
       // Bekannt und gewollt: Die Mail nennt die Frist vom Buchungstag; der Storno-Link prüft immer die aktuell eingestellte Frist.
-      if (email) {
-        const link = esc(stornoLinkFor(inserted.storno_token));
-        await sendEmail(email, "Termin bestätigt: " + fmtDatum(date), emailShell("Termin bestätigt ✓", `
-          <p>Hey ${esc(String(name).trim().split(" ")[0])},</p>
-          <p>deine Fahrstunde ist gebucht:</p>
-          <p style="font-size:17px;font-weight:700;">${esc(fmtDatum(date))} · ${esc(von)}–${esc(bis)} Uhr</p>
-          <p>Falls du absagen musst: ${regeln.absage_std > 0 ? `bis <b>${esc(stundenText(regeln.absage_std))} vorher</b>` : "bis <b>zum Beginn des Termins</b>"} hier möglich —<br>
-          <a href="${link}" style="color:#3a7350;">${link}</a></p>
-          <p style="font-size:13px;color:#6a6a5f;background:#eee9db;padding:10px 12px;border-radius:8px;margin-top:10px;">
-          Wichtig: ${regeln.absage_std > 0 ? `Bei einer Absage <b>weniger als ${esc(stundenText(regeln.absage_std))}</b> vor dem Termin` : "Nach dem Beginn des Termins"} ist eine Online-Stornierung nicht mehr möglich. Bitte melde dich dann direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.</p>
-        `));
-      }
+      if (email) await sendeBuchungsMail(email, String(name), date, von, bis, inserted.storno_token, regeln);
       await sendPushToFahrlehrer(fahrlehrerId, "🔔 Neue Online-Buchung", `${String(name).trim()} · ${fmtDatum(date)} ${von} Uhr`);
       return json({ ok: true, storno_token: inserted.storno_token, gebucht_am: inserted.created_at });
     }
@@ -590,6 +810,7 @@ Deno.serve(async (req: Request) => {
         .eq("id", booking.id).eq("status", "bestaetigt");
       if (updErr) return json({ error: "Konnte nicht stornieren." }, 500);
       await sendPushToFahrlehrer(booking.fahrlehrer_id, "Termin storniert", `${booking.schueler_name} hat storniert · ${fmtDatum(booking.datum)} ${booking.von} Uhr`);
+      await nachAbsage(booking); // R2/T3: nur wenn die Fahrschule die Automatik eingeschaltet hat (Standard aus)
       return json({ status: "cancelled", datum: booking.datum, von: booking.von });
     }
 
@@ -661,6 +882,11 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
+    // R2/T3: Nachbesetzung bei Absage
+    if (action === "offer_info") return await angebotInfo(url.searchParams.get("token"));
+    if (action === "offer_accept" && req.method === "POST") return await angebotAnnehmen(url.searchParams.get("token"));
+    if (action === "offer_create" && req.method === "POST") return await angebotAnlegen(req);
+
     if (action === "send_reminders") {
       // Nur der eigene Cron-Job (Kopfzeile x-cron-secret aus dem Vault) darf Erinnerungen auslösen.
       const erwartet = await getSecret("booking_cron_secret");
@@ -680,6 +906,7 @@ Deno.serve(async (req: Request) => {
       }
       // IP-Schlüssel älter als 30 Tage leeren (Datensparsamkeit); fehlt die Funktion (alte Datenbank), egal
       try { await supa.rpc("buchung_ip_hash_aufraeumen"); } catch (_e) { /* egal */ }
+      try { await supa.rpc("nachbesetzung_aufraeumen"); } catch (_e) { /* egal: Migration R2/T3 noch nicht eingespielt */ }
       // 2) Erinnerungen. W45: keine Erinnerung, wenn die Fahrstunde im Kalender schon abgesagt/gelöscht ist (merged_lesson_id
       //    zeigt auf kalender_termine bzw. bei Fahrlehrern ohne Fahrschule auf den Kalender-Stand der App).
       const { data: candidates } = await supa.from("public_bookings").select("*")

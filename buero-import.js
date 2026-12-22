@@ -482,5 +482,5 @@
     return dlg;
   }
 
-  window.BImport = { importDialog, darfImport, zuordnen, zeileBauen, datumLesen, klasseLesen, letzterLauf };
+  window.BImport = { importDialog, darfImport, zuordnen, zeileBauen, datumLesen, klasseLesen, letzterLauf, dublettenPruefen }; // dublettenPruefen: auch für „Anmeldung übernehmen“ (R2 T2)
 })();
