@@ -6,7 +6,7 @@
 window.KOMPASS_NEU = [
   { version: "2026.12.22.2", datum: "2026-12-22", kurz: "Freie Termine: keine doppelten Buchungen mehr.",
     punkte: ["Eine Zeit, die schon online gebucht ist, kann niemand mehr überschneidend buchen, auch wenn sie noch nicht in deinem Kalender steht.",
-             "Eine Online-Buchung landet nie mehr in der Stunde eines anderen Schülers. Nimmt ein Schüler eines Kollegen einen freien Termin an, steht sein Name in deinem Kalender.",
+             "Eine Online-Buchung landet nicht mehr in der Stunde eines anderen Schülers. Nimmt ein Schüler eines Kollegen einen freien Termin an, steht sein Name in deinem Kalender.",
              "Im Büro wird eine gelöschte Fahrstunde nicht zurückgeholt, wenn die Zeit inzwischen gebucht, angeboten oder anders belegt ist. Du bekommst den Grund angezeigt.",
              "Wer einen Termin angenommen hat, der später abgesagt wurde, sieht das jetzt auf seiner Seite.",
              "Bei der Online-Anmeldung können sich jetzt auch mehrere Leute im selben WLAN anmelden.",

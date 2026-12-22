@@ -6122,10 +6122,15 @@ async function pullPublicBookings() {
         const bsid = istSperre ? null : r.schueler_id || (bs ? bs.id : null);
         // Passt der vorhandene Termin zur Buchung? Gleicher Schüler; ohne Schüler nur, wenn kein anderer Name dasteht; ist der Bucher
         // keinem Schüler eindeutig zuzuordnen, genügt ein gemeinsamer Namensteil („Max Muster“ / „Maximilian Muster“).
-        const teile = n => nameVergleich(n).split(" ").filter(t => t.length > 2);
+        // Bei zwei vollen Namen muss auch der Vorname passen („Ben Müller“ gehört nicht zu Anna Müller).
+        const teile = n => String(n || "").trim().split(/\s+/).map(nameVergleich).filter(t => t && !["von", "van", "der", "den", "del", "de"].includes(t));
+        const namePasst = (a, b) => { const p = teile(a), q = teile(b); if (!p.some(t => q.includes(t))) return false;
+          if (p.length < 2 || q.length < 2) return true;
+          const p1 = p.filter(t => !q.includes(t)), q1 = q.filter(t => !p.includes(t)); // was nicht gleich ist, muss ähnlich anfangen
+          return !p1.length || !q1.length || p1.some(t => q1.some(u => t.slice(0, 3) === u.slice(0, 3))); };
         const passt = x => { if (x.sid && bsid) return x.sid === bsid;
           const n = x.sid ? ((DB.students || []).find(s => s.id === x.sid) || {}).name : x.name;
-          return !n ? !x.sid : teile(n).some(t => teile(r.schueler_name).includes(t)); };
+          return !n ? !x.sid : namePasst(n, r.schueler_name); };
         if (!l) {
           // Steht zur selben Zeit schon ein (von Hand eingetragener) Termin, wird die Buchung daran gehängt statt
           // einen zweiten anzulegen - Absage oder Verschiebung wirken dann auf diesen Termin.
@@ -6137,7 +6142,7 @@ async function pullPublicBookings() {
             l.onlineBookingId = r.id;
             l.onlineVerknuepft = true; // eigener Termin - darf beim Zurücknehmen der Buchung nicht gelöscht werden
             if (!l.fahrzeug && r.fahrzeug) l.fahrzeug = r.fahrzeug;
-            if (!istSperre && !l.sid && bsid) l.sid = bsid; // der Termin ohne Schüler bekommt den aus der Buchung
+            if (!istSperre && !l.sid && bsid && !_zahlungGesperrt(bsid)) l.sid = bsid; // der Termin ohne Schüler bekommt den aus der Buchung
             warSchonDa = true;
           }
         }

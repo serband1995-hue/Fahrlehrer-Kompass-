@@ -594,6 +594,7 @@ await pruefe("R2b", "Termin nur mit Namen: anderer Name → eigener Termin; Sch�
   let r = await pull([{ id: "alt", sid: null, name: "Otto Original" }], {}, [GINA, OTTO]); if (r.termine.length !== 2 || r.termine.find((t) => t.id === "alt").bid) f.push("nur Name: " + JSON.stringify(r));
   const MAXI = { id: "m", name: "Maximilian Muster", telefon: "" };
   r = await pull([{ id: "alt", sid: "m" }], { schueler_name: "Max Muster" }, [MAXI, OTTO]); if (r.termine.length !== 1 || r.vermerk !== "alt") f.push("Namensteil: " + JSON.stringify(r));
+  for (const [da, bucht] of [["Anna Müller", "Ben Müller"], ["Anna von Berg", "Ben von Stein"]]) { r = await pull([{ id: "alt", sid: "x" }], { schueler_name: bucht }, [{ id: "x", name: da, telefon: "" }]); if (r.termine.length !== 2) f.push(bucht + " an " + da + ": " + JSON.stringify(r)); }
   r = await pull([{ id: "alt", sid: "o" }], { schueler_name: "Max Muster" }, [MAXI, OTTO]); if (r.termine.length !== 2) f.push("fremd: " + JSON.stringify(r));
   return f;
 });

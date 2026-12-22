@@ -714,7 +714,7 @@
   // („Reaktivierung und Fahrstunden“), ist es freier Text und zählt gegen die Ausbildung.
   function kontoIstReaktivierung(zweck) {
     const z = String(zweck || "").trim().toLowerCase();
-    return z.startsWith("reaktivierung") && !/\bund\b|[+&]|\/\s*[a-zäöü]|stunde|fahrt|grundbetrag|paket|prüfung|lernapp|simulator|ausbildung|anzahlung|rate\b/.test(z);
+    return z.startsWith("reaktivierung") && !/\bund\b|[+&]|\/\s*[a-zäöü]|stunde|fahrt|grundbetrag|paket|prüfung|lernapp|simulator|anzahlung/.test(z);
   }
   // Wofür ein Beleg bezahlt wurde, wenn es dafür in dieser Rechnung keine Leistung gibt: Text, sonst "" (zählt gegen die Ausbildung)
   function kontoFremdZweck(zweck, paketArten, hatSim) {
