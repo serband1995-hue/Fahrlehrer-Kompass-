@@ -2,6 +2,7 @@
 -- ACHTUNG: löscht alle Anmeldungen, Verträge und Unterschriften (Daten gehen verloren). Vorher bei Bedarf sichern.
 -- Bereits abgelegte Vertrags-PDFs in schueler_dokumente (Team T4) bleiben bestehen.
 begin;
+do $cron$ begin if to_regnamespace('cron') is not null then perform cron.unschedule(jobid) from cron.job where jobname = 'anmeldung_ip_aufraeumen'; end if; end $cron$;
 drop function if exists public.anmeldung_vertrag_zurueckziehen(uuid);
 drop function if exists public.anmeldung_vertrag_vorbereiten(uuid);
 drop table if exists public.anmelde_vertraege;

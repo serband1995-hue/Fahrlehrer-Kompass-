@@ -128,6 +128,9 @@ ok("IP-Schlüssel nach 30 Tagen wirklich leer (Wert geprüft, Schutz-Auslöser a
 ok("Büro kann ip_hash weder lesen noch ändern; select * geht nicht, die Spaltenliste schon", [true, true, true, true], [
   /permission denied/.test(await fehler(() => als(BU, () => q(`select ip_hash from public.anmeldungen`)))), /permission denied/.test(await fehler(() => als(BU, () => q(`select * from public.anmeldungen`)))),
   /permission denied/.test(await fehler(() => als(BU, () => q(`update public.anmeldungen set ip_hash = null where vorname = 'Jung'`)))), (await als(BU, () => q(`select id, vorname, status from public.anmeldungen`))).length > 0]);
+ok("Büro: update … returning <Spaltenliste> geht, returning * nicht (die Büro-Seite darf nie „*“ anfordern)", [true, true], [
+  (await als(BU, () => q(`update public.anmeldungen set telefon = telefon where id = '${a1.id}' returning id, vorname, status, geaendert_am`))).length === 1,
+  /permission denied/.test(await fehler(() => als(BU, () => q(`update public.anmeldungen set telefon = telefon where id = '${a1.id}' returning *`))))]);
 ok("Papierkorb leeren: nur abgelehnte, nur ältere als die Frist, Frist Pflicht, nicht für Clients", { n: 1, uebrig: true, fehler: true, client: true }, await (async () => {
   await q(`update public.anmeldungen set status = 'abgelehnt', geloescht_am = now() - interval '100 days' where vorname = 'Alt'`);
   await q(`update public.anmeldungen set status = 'abgelehnt', geloescht_am = now() - interval '10 days' where vorname = 'Jung'`);

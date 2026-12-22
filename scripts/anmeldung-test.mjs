@@ -117,11 +117,13 @@ function builder(tab) {
     then(okF, nein) {
       const fertig = (x) => Promise.resolve(x).then(okF, nein);
       if (ins) {
-        let z; if (tab === "anmeldungen") T[tab].push(z = { id: "an" + (T[tab].length + 1), eingegangen_am: new Date().toISOString(), ...ins }); else T[tab].push(z = { ...ins });
+        let z; if (tab === "anmeldungen") T[tab].push(z = { id: "an" + (T[tab].length + 1), eingegangen_am: new Date().toISOString(), geaendert_am: new Date().toISOString(), ...ins }); else T[tab].push(z = { ...ins });
         if (storage.nachInsert && tab === "anmeldungen") storage.nachInsert(z); // Wettlauf: andere Anfragen kommen gleichzeitig dazu
         return fertig({ data: mitSelect ? (einzel ? z : [z]) : null, error: storage.dbFehler === tab ? { code: "23514", message: "x" } : null });
       }
       if (del) { T[tab] = T[tab].filter((r) => !f.every((g) => g(r))); return fertig({ data: null, error: null }); }
+      if (kopf && storage.zaehlFehler) return fertig({ count: null, error: { message: "db weg" } });
+      if (upd && storage.vorUpdate) storage.vorUpdate(tab);
       let rows = (T[tab] || []).filter((r) => f.every((g) => g(r))).slice(0, grenze);
       if (upd) { rows.forEach((r) => Object.assign(r, upd)); return fertig({ data: mitSelect ? rows.map((r) => ({ id: r.id })) : null, error: null }); }
       if (kopf) return fertig({ count: rows.length, error: null });
@@ -167,10 +169,14 @@ ok("info: Fahrschule gesperrt → 404", 404, await (async () => { T.fahrschulen[
   ok("senden: gespeichert, Antwort ok", [200, true, 1], [r.status, r.data.ok, T.anmeldungen.length]);
   const a = T.anmeldungen[0];
   ok("gespeicherte Felder: nur die erlaubten, Fahrschule vom Link, E-Mail klein, Status neu", { fs: FS, status: "neu", email: "mia@example.org", keys: ["datenschutz_am", "email", "fahrschule_id", "geburtsdatum", "ip_hash", "klasse", "nachname", "nachricht", "ort", "plz", "status", "strasse", "telefon", "vorbesitz", "vorname"] },
-    { fs: a.fahrschule_id, status: a.status, email: a.email, keys: Object.keys(a).filter((k) => k !== "id" && k !== "eingegangen_am").sort() });
+    { fs: a.fahrschule_id, status: a.status, email: a.email, keys: Object.keys(a).filter((k) => k !== "id" && k !== "eingegangen_am" && k !== "geaendert_am").sort() });
   ok("IP wird nie im Klartext gespeichert (nur 32 Zeichen Hash)", true, /^[0-9a-f]{32}$/.test(a.ip_hash) && !JSON.stringify(a).includes("203.0.113.7")); }
-ok("Dublette (gleiche Person nochmal, noch neu): gleiche Antwort wie sonst, kein zweiter Eintrag, die NEUEN Angaben gelten, Antwort verrät nichts", [200, '{"ok":true}', 1, "0170 7776666", "Weg 99"], await (async () => { const r = await senden({ telefon: "0170 7776666", strasse: "Weg 99" }); return [r.status, JSON.stringify(r.data), T.anmeldungen.length, T.anmeldungen[0].telefon, T.anmeldungen[0].strasse]; })());
-ok("Dublette einer übernommenen Anmeldung ist keine Dublette (neue Zeile)", 2, await (async () => { T.anmeldungen[0].status = "uebernommen"; await senden(); const n = T.anmeldungen.length; T.anmeldungen[0].status = "neu"; return n; })());
+ok("Doppeltippen (sofort nochmal, gleiche Angaben): gleiche Antwort, nichts geändert, eine Zeile", ["200", '{"ok":true}', 1, "Weg 1"], await (async () => { const r = await senden({ strasse: "Weg 77" }, 4500); return [String(r.status), JSON.stringify(r.data), T.anmeldungen.length, T.anmeldungen[0].strasse]; })());
+ok("Dieselbe Person später nochmal (Name, E-Mail, Geburtsdatum, Telefon gleich): die NEUEN Angaben gelten, eine Zeile, gleiche Antwort", [200, '{"ok":true}', 1, "Weg 99"], await (async () => { const r = await senden({ strasse: "Weg 99" }, 25000); return [r.status, JSON.stringify(r.data), T.anmeldungen.length, T.anmeldungen[0].strasse]; })());
+ok("Fremder mit gleichem Namen und gleicher E-Mail, aber anderem Telefon/Geburtsdatum: überschreibt NICHT, zweite Zeile, gleiche Antwort", [200, '{"ok":true}', 2, "Weg 99", "0170 7776666"], await (async () => { const r = await senden({ telefon: "0170 7776666", geburtsdatum: "1999-09-09", strasse: "Fremdweg 1" }, 25000, TOK, { "cf-connecting-ip": "198.51.100.77" }); return [r.status, JSON.stringify(r.data), T.anmeldungen.length, T.anmeldungen[0].strasse, T.anmeldungen[1].telefon]; })());
+ok("Dublette einer übernommenen Anmeldung ist keine Dublette (neue Zeile)", 3, await (async () => { T.anmeldungen[0].status = "uebernommen"; await senden({ strasse: "Weg 5" }, 25000, TOK, { "cf-connecting-ip": "198.51.100.78" }); const n = T.anmeldungen.length; T.anmeldungen[0].status = "neu"; return n; })());
+neu();
+ok("Datenbank-Zählfehler: Anmeldung wird abgelehnt (503, bitte später), nichts gespeichert (Grenze fällt nicht weg)", [503, 0], await (async () => { const i = await info(); versatz += 5000; storage.zaehlFehler = true; const r = await rufe({ action: "senden", t: TOK, ts: i.data.ts, sig: i.data.sig, ...FORM }, { "cf-connecting-ip": "203.0.113.9" }); storage.zaehlFehler = false; return [r.status, T.anmeldungen.length]; })());
 ok("Fahrschule kommt vom Link, nicht aus dem Body (fahrschule_id im Body wird ignoriert)", FS, await (async () => { neu(); await senden({ fahrschule_id: FS2, status: "uebernommen", schueler_id: "x" }); return T.anmeldungen[0].fahrschule_id + (T.anmeldungen[0].schueler_id ? "!" : ""); })());
 neu();
 ok("Honigtopf gefüllt → gleiche Antwort wie ein Erfolg (200, ok), nichts gespeichert", [200, true, 0], await (async () => { const r = await senden({ webseite: "http://spam.example" }); return [r.status, r.data.ok === true && !r.data.error, T.anmeldungen.length]; })());
@@ -214,6 +220,7 @@ const unter = (v, extra = {}) => rufe({ action: "vertrag_unterschreiben", v, unt
 ok("Unterschrift ohne Haken „gelesen“ → 400", 400, (await unter(TS, { bestaetigt: false })).status);
 ok("Unterschrift ungültig (kein JPEG) → 400", 400, (await unter(TS, { unterschrift: "data:image/png;base64,AAAA" })).status);
 ok("Eltern ohne Namen → 400", 400, (await unter(TE)).status);
+ok("Unterschrift: wird der Link zwischen Lesen und Speichern erneuert (neuer Hash), wird nichts gespeichert (409)", [409, null], await (async () => { const alt = T.anmelde_vertraege[0].token_schueler_hash; storage.vorUpdate = (tab) => { if (tab === "anmelde_vertraege") { T.anmelde_vertraege[0].token_schueler_hash = "9".repeat(64); storage.vorUpdate = null; } }; const r = await unter(TS); storage.vorUpdate = null; T.anmelde_vertraege[0].token_schueler_hash = alt; return [r.status, T.anmelde_vertraege[0].schueler_unterschrift]; })());
 { const r = await unter(TS);
   ok("Schüler unterschreibt: gespeichert, noch nicht fertig, wartet auf die Eltern", [200, false, "eltern", true], [r.status, r.data.fertig, r.data.wartet_auf, !!T.anmelde_vertraege[0].schueler_unterschrift]);
   ok("Zeitstempel gesetzt, Status noch offen", [true, "offen"], [!!T.anmelde_vertraege[0].schueler_unterschrieben_am, T.anmelde_vertraege[0].status]); }

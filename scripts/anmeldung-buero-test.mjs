@@ -44,6 +44,8 @@ async function oeffne(B, { viewport = { width: 1366, height: 860 }, dunkel = fal
   const vorhanden = daten.tabellen.schueler.find((x) => x.fahrschule_id === fs && x.status === "aktiv" && !x.inaktiv_seit && x.telefon);
   await page.addInitScript((a) => {
     const { d, ses, fsId, vh, a2geb, vor18, ohne } = a;
+    // Spaltenrechte der Datenbank nachbilden: select/returning „*“ (oder ip_hash) auf anmeldungen gibt „permission denied“
+    let sb; Object.defineProperty(window, "supabase", { configurable: true, get: () => sb, set(v) { sb = { ...v, createClient: (...x) => { const c = v.createClient(...x); const o = c.from; c.from = (n) => { const q = o(n); if (n === "anmeldungen") { const s = q.select.bind(q); q.select = (col) => { if (!col || col === "*" || /ip_hash/.test(col)) q.ausfuehren = () => ({ data: null, error: { message: "permission denied for table anmeldungen" } }); return s(col); }; } return q; }; return c; } }; } });
     const F = window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: ses };
     const eint = (n) => `2026-12-${String(n).padStart(2, "0")}T0${n % 9}:15:00Z`;
     const basis = { fahrschule_id: fsId, datenschutz_am: "2026-12-20T08:00:00Z", geaendert_am: "2026-12-20T08:00:00Z", geloescht_am: null, schueler_id: null, uebernommen_am: null };

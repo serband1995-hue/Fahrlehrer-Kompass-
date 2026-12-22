@@ -101,7 +101,7 @@ export function baueDokument(d: Dok): Uint8Array {
   type Seite = { ops: string[]; bilder: number[] };
   const seiten: Seite[] = [];
   const bilder: { jpeg: Uint8Array; info: { w: number; h: number; komp: number } }[] = [];
-  let s: Seite, y = 0;
+  let s!: Seite; let y = 0;
   const neueSeite = () => { s = { ops: [], bilder: [] }; seiten.push(s); y = SEITE_H - RAND; };
   const text = (x: number, yy: number, t: string, gr: number, fett = false, grau = 0) => {
     s.ops.push(`BT /${fett ? "F2" : "F1"} ${gr} Tf ${grau} g ${x.toFixed(2)} ${yy.toFixed(2)} Td (${esc(winAnsi(t))}) Tj ET`);
