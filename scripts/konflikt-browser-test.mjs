@@ -157,7 +157,11 @@ for (const breite of [360, 412]) {
       return r.left >= qr.left - 1 && r.right <= qr.left + 60 ? true : "Uhrzeit nach dem Wischen bei " + Math.round(r.left - qr.left) + " px statt links"; });
     if (z !== null && z !== true) r.push(z);
     // Echte Wischgeste im Raster: Raster scrollt, der Tag bleibt (Fund Bedienung W27)
-    const g = await page.evaluate(() => { const q = document.querySelector(".ct-quer"); if (!q) return null; q.scrollLeft = 0; const b = q.getBoundingClientRect(); return { y: Math.min(b.top + 150, innerHeight - 120), datum: _calDate }; });
+    // Startpunkt im Raster suchen: an Feiertagen schiebt der Hinweis das Raster nach unten, dann läge der feste Punkt auf dem Plus-Knopf
+    const g = await page.evaluate((x) => { const q = document.querySelector(".ct-quer"); if (!q) return null; q.scrollLeft = 0; const b = q.getBoundingClientRect();
+      let y = Math.min(b.top + 150, innerHeight - 120); const imRaster = (p) => { const e = document.elementFromPoint(x, p); return !!e && q.contains(e); };
+      for (let p = y; !imRaster(y) && p > b.top + 10; p -= 10) if (imRaster(p)) y = p;
+      return { y, datum: _calDate }; }, breite - 40);
     if (g) {
       const cdp = await ctx.newCDPSession(page), pt = (x) => [{ x, y: g.y, id: 1 }];
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(breite - 40) });
