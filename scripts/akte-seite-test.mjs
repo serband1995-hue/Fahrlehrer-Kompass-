@@ -57,7 +57,7 @@ function testSchueler(heute) {
 const top = (page) => page.locator("dialog[open]").last();
 
 
-const REITER = ["uebersicht", "nachweis", "pruefungen", "zahlungen", "notizen"];
+const REITER = ["uebersicht", "nachweis", "pruefungen", "zahlungen", "dokumente", "notizen"];
 const sid = testSchueler();
 
 // ---------- 1. Liste, Name, Nachweis-Knopf, Reiter ----------
@@ -278,7 +278,7 @@ for (const dunkel of [false, true]) for (const breite of [1280, 1024, 412]) {
       const seite = document.documentElement.scrollWidth, fenster = innerWidth;
       const zu = [...document.querySelectorAll("#ansicht *")].filter((e) => e.offsetParent && !kasten(e) && e.getBoundingClientRect().right > fenster + 1).slice(0, 3).map((e) => e.tagName + "." + e.className);
       const klein = [...document.querySelectorAll("#ansicht .tab, #ansicht .akte-aktionen .knopf")].filter((e) => e.getBoundingClientRect().height < 43).map((e) => e.textContent.trim());
-      const knoepfe = [...document.querySelectorAll("#ansicht button, #ansicht a.knopf, #ansicht .tab")].filter((b) => b.offsetParent).map((b) => { const q = b.getBoundingClientRect(); if (q.width === 0 || q.bottom < 0 || q.top > innerHeight * 3) return null; const mx = q.left + q.width / 2; if (mx < 0 || mx > innerWidth - 1) return null; const my = q.top + q.height / 2; if (my < 0 || my > innerHeight) return null; const z = document.elementFromPoint(mx, my); return z && (z === b || b.contains(z) || z.contains(b)) ? null : b.textContent.trim().slice(0, 20); }).filter(Boolean);
+      const knoepfe = [...document.querySelectorAll("#ansicht button, #ansicht a.knopf, #ansicht .tab")].filter((b) => b.offsetParent && !(b.closest("details") && !b.closest("details").open && !b.closest("summary"))).map((b) => { const q = b.getBoundingClientRect(); if (q.width === 0 || q.bottom < 0 || q.top > innerHeight * 3) return null; const mx = q.left + q.width / 2; if (mx < 0 || mx > innerWidth - 1) return null; const my = q.top + q.height / 2; if (my < 0 || my > innerHeight) return null; const z = document.elementFromPoint(mx, my); return z && (z === b || b.contains(z) || z.contains(b)) ? null : b.textContent.trim().slice(0, 20); }).filter(Boolean);
       return { seite, fenster, zu, klein, knoepfe };
     });
     const tag = `${breite} px ${dunkel ? "dunkel" : "hell"} ${r}`;

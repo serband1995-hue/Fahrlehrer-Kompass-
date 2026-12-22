@@ -2245,7 +2245,7 @@ function bindeSchueler(ziel) {
    Adresse: #akte?id=<Schüler>&reiter=uebersicht|nachweis|pruefungen|zahlungen|notizen. Oben Kopf mit Name und Eckdaten, darunter die Reiter.
    Ein Reiterwechsel ersetzt nur die Adresse (kein neuer Verlaufseintrag): Zurück führt zur Liste, nicht durch jeden Reiter.
    Bearbeiten öffnet weiter das Fenster (schuelerDialog); die Seite zeigt danach den neuen Stand. */
-const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["konto", "Konto"], ["notizen", "Notizen"]];
+const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["konto", "Konto"], ["dokumente", "Dokumente"], ["notizen", "Notizen"]];
 let akteNachholen = false, akteBelegLaedt = false;
 function akteId() { return fristenParam("id"); }
 function akteReiter() { const r = fristenParam("reiter"); return AKTE_REITER.some((t) => t[0] === r) ? r : "uebersicht"; }
@@ -2447,7 +2447,7 @@ function renderAkte() {
   if (!x) return `<div class="karte"><p class="leer">Schüler nicht gefunden. Er gehört vielleicht zu einer anderen Fahrschule oder wurde entfernt.</p><p><a class="knopf haupt" href="#schueler">Zur Schülerliste</a></p></div>`;
   const r = akteReiter();
   const inhalt = r === "nachweis" ? `<section class="karte akte-karte akte-nachweis"><div class="karte-kopf"><h3>Ausbildungsnachweis</h3><div class="akte-nw-aktion"><span id="akteTeil"></span><button type="button" class="knopf haupt" id="akteNwDruck">Nachweis erstellen</button></div></div><div id="akteNachweis" data-entwurf></div></section>`
-    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "konto" && typeof kontoAkte === "function" ? kontoAkte(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
+    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "konto" && typeof kontoAkte === "function" ? kontoAkte(x) : r === "dokumente" && typeof akteDokumente === "function" ? akteDokumente(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
   return akteKopf(x, r) + `<div class="akte-reiter" id="akteReiter" role="region" aria-label="${esc(AKTE_REITER.find((t) => t[0] === r)[1])}">${inhalt}</div>`;
 }
 function bindeAkte(ziel) {
@@ -2480,6 +2480,7 @@ function bindeAkte(ziel) {
   } else if (r === "nachweis") ziel.querySelector("#akteNachweis").innerHTML = `<p class="leise">Der Ausbildungsnachweis wird noch geladen. Bitte die Seite neu laden.</p>`;
   if (r === "zahlungen") { if (typeof zmBindeBlock === "function") zmBindeBlock(ziel, id); if (typeof emBindeBlock === "function") emBindeBlock(ziel, id); }
   if (r === "konto" && typeof kontoBinde === "function") kontoBinde(ziel, x); // R2 T5
+  if (r === "dokumente" && typeof bindeAkteDokumente === "function") bindeAkteDokumente(ziel, x); // R2 T4
   if (r === "notizen") {
     bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
     const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
@@ -2515,6 +2516,7 @@ for (const ev of ["popstate", "hashchange"]) window.addEventListener(ev, () => {
 function akteEntwurfOffen(ziel) {
   const ae = document.activeElement;
   if (ae && ziel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+  if (typeof dokEntwurfOffen === "function" && dokEntwurfOffen(ziel)) return true; // R2 T4: gewählte Dateien oder laufender Upload gehen nicht verloren
   return [...ziel.querySelectorAll("textarea")].some((t) => t.value.trim());
 }
 // Nach dem Schließen eines Fensters (Bearbeiten, Beleg, Fahrstunde …) und wenn der Cursor ein Feld verlässt: nachholen, was übersprungen wurde
