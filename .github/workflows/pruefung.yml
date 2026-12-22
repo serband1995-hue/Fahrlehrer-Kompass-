@@ -67,6 +67,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/vorlagen-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/erinnerung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/papierkorb-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node --experimental-strip-types scripts/papierkorb7-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/belege-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w19-probe-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/punkte-sql-test.mjs

@@ -170,8 +170,6 @@
   const KE_SONDER = { schluessel: "fahrstunden.sonderfahrt", feld: "minuten", std: 45, min: 30, max: 90, einheit: "Min.", name: "Länge", kurz: "Sonderfahrt",
     hinweis: "So lang ist eine Sonderfahrt (Überland, Autobahn, Nacht) im Ausbildungsplan und im Nachweis. Fahrchecks und Unterricht bleiben bei 45 Min. Gilt auch für ältere Termine im Nachweis.",
     nach: (n) => { if (typeof KR !== "undefined" && KR.setzeSonderMinuten) KR.setzeSonderMinuten(n); } };
-  const KE_PAPIERKORB = { schluessel: "papierkorb.tage", feld: "tage", std: 30, min: 7, max: 90, einheit: "Tage", name: "Aufbewahrung", kurz: "Papierkorb",
-    hinweis: "Gelöschte Termine bleiben so lange im Papierkorb, danach sind sie endgültig weg. Unterschriebene und stornierte Stunden bleiben immer.<div class=\"es-fett\">Kürzer stellen wirkt sofort auf alles, was schon im Papierkorb liegt.</div>" };
   const KE_RUECK = { schluessel: "rueckgaengig.sekunden", feld: "sekunden", std: 6, min: 4, max: 30, einheit: "Sek.", name: "Anzeigedauer", kurz: "Rückgängig",
     hinweis: "So lange kann man nach dem Löschen oder Ändern noch „Rückgängig“ tippen. Absage-Mails gehen erst danach raus." };
   const nurSuper = (was) => `<span class="leise klein">${was} ändert der Super-Admin.</span>`;
@@ -249,9 +247,8 @@
     { id: "loeschen", titel: "Löschen & Rückgängig", reihenfolge: 65,
       verlassen: () => !entwurfDa("loeschen"), verwerfen: () => entwurfWeg("loeschen"),
       render(el, ctx) {
-        el.innerHTML = `${abschnitt("Papierkorb")}${keKarteHTML(KE_PAPIERKORB, ctx.darfSchreiben)}
+        el.innerHTML = `${abschnitt("Papierkorb")}<p class="es-hinweis es-satz" id="esKorb">Gelöschtes liegt höchstens <b>7 Tage</b> im Papierkorb und ist danach für immer weg. Das gilt für Termine (auch gefahrene und unterschriebene Stunden), Dokumente, abgelehnte Anmeldungen und Einträge bei den Autos. Früher löschen geht direkt im Papierkorb.</p>
           ${abschnitt("Rückgängig")}${keKarteHTML(KE_RUECK, ctx.darfSchreiben)}`;
-        keKarteBinden(el, ctx, "loeschen", KE_PAPIERKORB);
         keKarteBinden(el, ctx, "loeschen", KE_RUECK);
       } },
     { id: "team", titel: "Team & Zugänge", reihenfolge: 70,
