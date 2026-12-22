@@ -2547,6 +2547,7 @@ body:not(.light) .heute2{--h-karte:var(--surface);--h-rand:var(--line);--h-tinte
 .h2-wetter.h2-wetter-leise{border-color:var(--gelb);}.h2-wetter.h2-wetter-leise .h2-wetter-t{font-size:14px;}.h2-wetter.h2-wetter-leise .h2-wetter-ic{color:var(--gelb);display:flex;align-items:center;justify-content:center;}
 .h2-kopf>div:first-child{min-width:0;}
 /* W37 (🗣 Serband 30.11.2026): Weg zur Büro-Seite sofort sichtbar (Super-Admin, Leitung fährt selbst), gleiche Form wie „Zur Fahrlehrer-Ansicht“ im Büro */
+body:not([data-zeit]) .nav-item[data-nav="zeit"]{display:none;} /* R3 T3 */
 .h2-buero{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:48px;margin:12px 0 0;padding:8px 14px;border-radius:12px;border:1.5px solid var(--akzent-bright);background:rgba(76,175,114,.12);color:var(--h-tinte,var(--txt));font-size:16px;font-weight:700;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .h2-buero svg{flex:0 0 auto;color:var(--akzent-bright);}
 .h2-buero .h2b-t{flex:1 1 auto;min-width:0;line-height:1.25;}
@@ -3430,6 +3431,9 @@ if(_tok&&!_bio){ document.getElementById("loginOverlay").classList.add("hidden")
     <button class="nav-item" data-nav="autos"><!-- W44: Autos, die du fährst (Fristen, Mängel, Km) -->
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2-6a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 6"/><rect x="2" y="13" width="20" height="5" rx="1.5"/><path d="M6 18v2M18 18v2"/></svg>
       Autos<span class="fp-nav-zahl" id="navAutosZahl" hidden></span></button>
+    <button class="nav-item" data-nav="zeit" hidden><!-- R3 T3: nur sichtbar, wenn eingeschaltet (body[data-zeit]) -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>
+      Zeiterfassung</button>
     <button class="nav-item" data-nav="stats">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
       Verdienst &amp; Statistik</button>
@@ -4775,6 +4779,7 @@ function _lokaleNutzerdatenLoeschen() {
   try { if (window.PW) PW.vergessen(); } catch (e) {} // K5: gemeinsames Prüfer-Wissen dieses Kontos
   try { if (window.STR) STR.vergessen(); } catch (e) {} // W35: Strecken-Liste dieses Kontos (Zwischenspeicher)
   try { if (window.FPA) FPA.vergessen(); } catch (e) {} // W44: Fuhrpark dieses Kontos
+  try { if (window.ZAPP) ZAPP.vergessen(); } catch (e) {} // R3 T3: Zeiterfassung dieses Kontos
   try { localStorage.removeItem("kompass-su-v1"); } catch (e) {} // K6: Merker Schüler-Überblick
   try { localStorage.removeItem("kompass-su-sort-v1"); } catch (e) {} // W18: Sortierung/Filter (Fahrlehrer-Name) des Schüler-Überblicks
   try { if (window.SYNC) SYNC.vergessen(); } catch (e) {} // W23: Sync-Punkt dieses Kontos
@@ -5082,6 +5087,7 @@ async function afterLogin(user) {
   }
   _zeigeSaStreifen();
   if (window.FPA && FPA.zahlLaden) setTimeout(() => FPA.zahlLaden(true), 1500); // W44: Zahl fälliger Fristen gleich nach dem Anmelden
+  if (window.ZAPP) setTimeout(() => ZAPP.pruefen(), 800); // R3 T3: Zeiterfassung an? Menüpunkt und Stempel-Knopf
   // AGB-Zustimmungssperre: muss vor jedem weiteren App-Zugriff erfolgen, sobald sich der
   // Text inhaltlich ändert (AGB_VERSION hochzählen) müssen alle Nutzer erneut bestätigen.
   if (prof && prof.agb_akzeptiert_version !== AGB_VERSION) {
@@ -6990,6 +6996,9 @@ function _fsDrawerNavHTML(zeigeEinstellungen){
     <button class="nav-item" data-nav="autos">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>
       Autos: Fristen und Mängel<span class="fp-nav-zahl" id="navAutosZahl" hidden></span></button>
+    <button class="nav-item" data-nav="zeit"${document.body.dataset.zeit?"":" hidden"}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>
+      Zeiterfassung</button>
     <button class="nav-item" data-nav="fs_stats">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
       Statistiken</button>
@@ -7013,6 +7022,7 @@ function _fsSetDrawer(fahrschuleMode){
   navEl.innerHTML = fahrschuleMode ? _fsDrawerNavHTML(_startHatWahl()) : _normalDrawerNavHTML; // W16: kein Umschalter mehr im Menü
   const brandEye=document.querySelector(".brand-eye");
   if(brandEye) brandEye.textContent = fahrschuleMode && _fsAgg ? (_fsAgg.fahrschule.name||"Fahrschule") : (_authProfile&&_authProfile.name?"Fahrlehrer "+_authProfile.name:"Fahrlehrer");
+  navEl.querySelectorAll('[data-nav="zeit"]').forEach(b=>{ b.hidden=!document.body.dataset.zeit; }); // R3 T3
   if(window.FPA&&FPA.zahlZeigen) FPA.zahlZeigen(); // W44: das Menü wurde neu gebaut, die Zahl bei „Autos“ wieder eintragen
 }
 
@@ -7252,6 +7262,7 @@ function routeFahrschuleDashboard(){
   $("#tbTitle").textContent="Start"; setFab(false); view.scrollTop=0;
   view.innerHTML=`<div class="view-inner view-wide fade-up">
     <div class="hero compact"><div class="greet">Guten Tag,</div><div class="hero-brand">${esc(name)}</div><div class="hero-tag">${lehrer.length} Fahrlehrer, ${act} aktive Schüler, ${heuteCount} Termine heute</div></div>
+    <div id="zeitKarte" hidden></div>
     <button class="res-block" style="animation:none;width:100%;text-align:left;cursor:pointer;background:var(--surface);border:1.5px solid var(--akzent,var(--orange));" onclick="routeKalender()">
       <h4 style="margin-bottom:4px;">Kalender</h4>
       <p style="font-size:13.5px;color:var(--muted);">Termine je Fahrlehrer oder Fahrzeug</p>
@@ -7286,6 +7297,7 @@ function routeFahrschuleDashboard(){
     else if(k==="fahrzeuge")routeFahrschuleFahrzeuge(); else if(k==="stats")routeFahrschuleStatistik();
   }));
   renderFsEmpfehlungenListe();
+  if(window.ZAPP)ZAPP.karte(); // R3 T3
 }
 // Empfehlungen-Übersicht fürs Büro (Bug-Fix + neues Empfehlungs-Feature): zeigt, welcher
 // Fahrlehrer für welchen Schüler Simulator/Videoakademie empfohlen hat, mit Status-Pflege.
@@ -8997,7 +9009,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.22.2";
+const APP_VERSION="2026.12.22.4";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -10066,6 +10078,7 @@ document.querySelector(".drawer-nav").addEventListener("click",(e)=>{
     else if(nav==="draw")routeDraw();
     else if(nav==="strecken")routeStrecken();
     else if(nav==="autos")routeAutos(); // W44
+    else if(nav==="zeit")routeZeiterfassung(); // R3 T3
     else if(nav==="settings")routeSettings();
     else if(nav==="neuigkeiten")routeNeuigkeiten();
     else if(nav==="buchqr")routeBuchungsQR();
@@ -10094,6 +10107,8 @@ function routeStreckeDetail(id){ if(window.STR)STR.detail(id); else routeStrecke
 /* W44 Fuhrpark (fuhrpark-kern.js, fuhrpark.js, fuhrpark-app.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
 function routeAutos(){ if(window.FPA)FPA.liste(); else { $("#tbTitle").textContent="Autos"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Autos laden … bitte die App neu öffnen.</p></div>`; } }
 function routeAutoAkte(id,reiter){ if(window.FPA)FPA.akte(id,reiter); else routeAutos(); }
+/* R3 T3 Zeiterfassung (zeit-kern.js, zeit-app.js) */
+function routeZeiterfassung(){ if(window.ZAPP)ZAPP.seite(); else { $("#tbTitle").textContent="Zeiterfassung"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Zeiterfassung lädt … bitte die App neu öffnen.</p></div>`; } }
 // W34 (🗣 Serband 29.11.2026): grüner Plus-Knopf auf „Prüfungen“. Gleiche Regeln wie der frühere Knopf oben:
 // neue Prüfungstage aktiv → „Prüfungstag“, nur noch neue Tage ohne Recht zum Anlegen → kein Knopf, sonst alter „Prüfungstermin“.
 function _pruefNeuArt(){ return _ptAktiv()?"tag":_ptNurNeu()?"":"termin"; }
@@ -18519,6 +18534,7 @@ function routeDashboard(){
       ${wetterAn?`<button class="h2-wetter" id="h2Wetter" aria-label="Wetter" style="visibility:hidden"><span class="h2-wetter-ic"></span><span class="h2-wetter-text"><span class="h2-wetter-t">…</span><span class="h2-wetter-d"></span></span></button>`:''}
     </header>
     ${_h2BueroHTML()}
+    <div id="zeitKarte" hidden></div>
     ${_h2FortsetzenHTML(e)}
     ${_h2JetztHTML(e)}
     ${hinweise.length?`<section class="h2-achtung"><div class="h2-ueber">Achtung, ${hinweise.length}</div><div class="h2-chips">${hinweise.map(h=>`<button class="h2-chip ${h.farbe}" ${h.backup?'data-h2backup="1"':h.pruef?'data-h2pruef="1"':`data-h2akte="${esc(h.sid)}"`}><b>${esc(h.name)}</b><span>${esc(h.text)}</span></button>`).join("")}</div></section>`:''}
@@ -18529,6 +18545,7 @@ function routeDashboard(){
     ${sichtbar('dash_capacity')?capacityCardHTML():''}
   </div>`;
   _bindWasNeuBanner();
+  if(window.ZAPP)ZAPP.karte(); // R3 T3: Stempel-Knopf
   _h2Stand=_h2Signatur();
   document.querySelectorAll("#view [data-h2akte]").forEach(b=>b.addEventListener("click",()=>routeDetail(b.dataset.h2akte)));
   document.querySelectorAll("#view [data-h2fortsetzen]").forEach(b=>b.addEventListener("click",()=>routeFahrstunde(b.dataset.h2fortsetzen)));
@@ -20357,7 +20374,7 @@ function _navStelleZurueck(y){
 const SEITE2_ROUTEN=new Set(["routeKalender","routePruefungen","routePruefungenWoche","routeTodos","routeStats","routeNichtBesteher","routeArchive","routeSettings",
   "routeWaitlist","routeArbeitszeit","routeDetail","routePlan","routeNotes","routeHistorie","routeExam","routeAkteTermine","routeAktePruefung",
   "routePrueferListe","routePruefer","routePrueferAkte","routeFCMissing","routeFCAbgabe","routeSchuelerTexte","routePlanVorlagen","routePlanVorlageEdit","routeWetter",
-  "routeStrecken","routeStreckeDetail","routeAutos","routeAutoAkte"]);
+  "routeStrecken","routeStreckeDetail","routeAutos","routeAutoAkte","routeZeiterfassung"]);
 let _seite2Zaehler=0;
 function _titelDoppeltPruefen(){
   // Steht derselbe Titel groß in der Seite, oben nur das Logo zeigen (wie auf Heute). Der Text bleibt für die Reiter-Markierung.
@@ -20493,6 +20510,9 @@ routeDashboard();
 <script src="fuhrpark.js"></script><!-- W44: Fuhrpark (Daten und Bildschirme, gemeinsam mit dem Büro) -->
 <script src="fuhrpark-app.js"></script><!-- W44: Anschluss an die App (Menü › Autos) -->
 <script src="schueler-ueberblick.js"></script>
+<script src="buero-export.js"></script><!-- R3 T3: CSV-Baustein (nur reine Funktionen) -->
+<script src="zeit-kern.js"></script><!-- R3 T3: Zeiterfassung (Rechnen, Daten; gemeinsam mit dem Büro) -->
+<script src="zeit-app.js"></script><!-- R3 T3: Stempel-Knopf und Seite -->
 <script>
 /* Redesign v2: markiert nur den aktiven Tab anhand des Seitentitels — reine Anzeige, keine Logik. */
 (function(){

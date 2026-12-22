@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.22.4", datum: "2026-12-22", kurz: "Neu: Arbeitszeit erfassen (stempeln).",
+    punkte: ["Die Leitung kann im Büro unter Einstellungen die Zeiterfassung einschalten. Sie ist zuerst aus.",
+             "Dann gibt es auf „Heute“ die Knöpfe Arbeit beginnen, Pause und Arbeit beenden. Vergessenes trägt man nach.",
+             "Unter „Zeiterfassung“ siehst du deine Tage und Monatssummen, kannst sie drucken oder als CSV speichern. Jede Änderung wird mit Name und Uhrzeit festgehalten.",
+             "Leitung und Büro sehen im Büro eine Monatsübersicht aller Personen. Fremde Zeiten ändert nur die Leitung.",
+             "Gelöschte Zeiten werden ausgeblendet und nach 2 Jahren endgültig entfernt. Die Leitung kann sie bis dahin zurückholen."] },
   { version: "2026.12.22.2", datum: "2026-12-22", kurz: "Freie Termine: keine doppelten Buchungen mehr.",
     punkte: ["Eine Zeit, die schon online gebucht ist, kann niemand mehr überschneidend buchen, auch wenn sie noch nicht in deinem Kalender steht.",
              "Eine Online-Buchung landet nicht mehr in der Stunde eines anderen Schülers. Nimmt ein Schüler eines Kollegen einen freien Termin an, steht sein Name in deinem Kalender.",
