@@ -104,6 +104,7 @@ async function starteApp(page, prof, { behalte = false, vorher = "" } = {}) {
       // W34: Kollegen und Belegung (fremder Termin mit Schülerfeldern, die die App NIE zeigen darf)
       const heuteIso = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
       const rpcAntwort = (name) => name === "fs_kollegen" ? [{ id: "u-anna", name: "Anna Muster", klassen: ["B"] }]
+        : name === "kalender_abo_status" ? { darf: true, aktiv: false }
         : name === "fs_fahrzeug_belegung" ? [{ id: "fremd-1", datum: heuteIso, von: "10:00", bis: "11:30", art: "fahrstunde", fahrzeug: "Q2 Muster", fahrlehrer_id: "u-anna", fahrlehrer_name: "Anna Muster", eigen: false, schueler_name: "GEHEIM Schüler", payload: { note: "GEHEIM" } }] : null;
       const baue = (tab) => {
         const st = { tab, art: "select", einzeln: false, werte: null };
@@ -190,6 +191,17 @@ for (const R of ROLLEN) {
       const st = document.getElementById("saStreifen"); if (st && !st.hidden) f.push("Streifen oben sichtbar");
       return f;
     }));
+    // R3 T4: Kalender-Abo in den Einstellungen nur in der eigenen Ansicht bei Fahrlehrer, Super-Admin und Leitung, die selbst fährt
+    const aboSoll = R.eigen && R.prof.fahrschule_id !== null && (R.prof.rolle === "fahrlehrer" || R.prof.rolle === "super_admin" || (R.prof.rolle === "fahrschule_admin" && R.prof.faehrt_selbst === true));
+    await pruefe("R38", `${P} Einstellungen: Kalender-Abo ${aboSoll ? "da" : "nicht da"}`, () => page.evaluate(async (soll) => {
+      routeSettings();
+      // auf die Status-Antwort warten statt fester 200 ms (unter Last zu knapp); soll er fehlen, 800 ms lang nicht auftauchen
+      const sicht = () => { const k = document.getElementById("kalAboKasten"); return !!k && !k.hidden; };
+      for (let t = 0; t < (soll ? 3000 : 800) && !sicht(); t += 50) await new Promise((r) => setTimeout(r, 50));
+      const da = sicht();
+      routeDashboard();
+      return da === soll ? null : "ist " + (da ? "da" : "nicht da");
+    }, aboSoll));
     // W37: auf „Heute“ der eigenen Ansicht oben der Knopf „Zur Büro-Seite“, genau bei denen, die auch die Büro-Seite haben
     if (!R.zumBuero) {
       const hbSoll = !!(R.wahl && R.wahl.includes("buero") && R.wahl.includes("eigen"));

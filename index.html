@@ -4748,7 +4748,7 @@ function _lokalerDatenEigentuemer() {
 // Entfernt alle personenbezogenen App-Daten vom Gerät (nicht die App-Version und Geräte-Einstellungen).
 function _lokaleNutzerdatenLoeschen() {
   ["serband-app-v1", "serband-sync-stamp", "serband-restore-stamp", "serband-session-cache", "serband-backup-stamp",
-   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", OWNER_KEY].forEach(k => {
+   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", "kompass-kalenderabo-v1", OWNER_KEY].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
@@ -13370,6 +13370,7 @@ function routeSettings(){
           <div class="field"><input type="text" id="qrEingabe" placeholder="https://…" autocomplete="off" value="https://serband1995-hue.github.io/Fahrlehrer-Kompass-/check.html"></div>
           <div class="btn-row"><button class="btn btn-ghost" id="qrErzeugen">Code erzeugen</button></div>
           <div id="qrAusgabe" style="margin-top:12px;text-align:center;"></div></div>
+        <div class="res-block" id="kalAboKasten" style="animation:none;" hidden></div>
       </div></div>
     </div>
 
@@ -13548,6 +13549,98 @@ function routeSettings(){
   });
   if(isSuperAdmin())renderAkademieVermittlungCfg();
   _startseiteEinbauen();
+  _kalAboEinbauen();
+}
+/* ===================== KALENDER-ABO (ICS) =====================
+   Eigene Termine im Handy-Kalender (Edge Function kalender-abo). Die Datenbank kennt nur den Prüfwert des geheimen Schlüssels,
+   darum merkt sich nur dieses Gerät den Link (wird beim Abmelden mit gelöscht). Ohne die Migration bleibt der Abschnitt unsichtbar. */
+const _KALABO_KEY="kompass-kalenderabo-v1";
+let _kalAboAnleitungOffen=false;
+function _kalAboDarf(){
+  const p=_authProfile;
+  return !!(_authUser&&!_fsAgg&&p&&p.fahrschule_id&&(p.rolle==="fahrlehrer"||p.rolle==="super_admin"||_leitungFaehrtSelbst()));
+}
+function _kalAboGemerkt(erstellt){
+  try{ const o=JSON.parse(localStorage.getItem(_KALABO_KEY)||"null");
+    if(o&&_authUser&&o.uid===_authUser.id&&o.erstellt_am===erstellt&&/^[0-9a-f]{64}$/.test(o.token))return o.token; }catch(e){}
+  return null;
+}
+function _kalAboHier(){
+  try{ const o=JSON.parse(localStorage.getItem(_KALABO_KEY)||"null"); return !!(o&&_authUser&&o.uid===_authUser.id); }catch(e){ return false; }
+}
+const _kalAboLink=t=>SUPA_URL+"/functions/v1/kalender-abo/kalender.ics?t="+t;
+async function _kalAboEinbauen(){
+  const k=document.getElementById("kalAboKasten"); if(!k||!_kalAboDarf())return;
+  let st=null;
+  let netzWeg=false;
+  const offline=m=>navigator.onLine===false||/fetch|network|load failed/i.test(String(m||""));
+  try{ const r=await getSupa().rpc("kalender_abo_status"); if(!r.error)st=r.data; else netzWeg=offline(r.error.message); }catch(e){ netzWeg=offline(e&&e.message); }
+  if(!k.isConnected)return;
+  // Ohne Netz: Abschnitt nicht verschwinden lassen, wenn dieses Gerät schon einen Link hat (nie über vorhandenen Inhalt schreiben)
+  if(netzWeg&&!k.innerHTML&&_kalAboHier()){
+    k.innerHTML=`<h4>Kalender-Abo</h4><p>Gerade kein Internet. Dein Abo ist auf diesem Gerät gemerkt – schau später nochmal rein.</p>`; k.hidden=false; return;
+  }
+  if(!st||!st.darf)return;
+  _kalAboZeigen(k,st);
+}
+function _kalAboZeigen(k,st){
+  const token=st.aktiv?_kalAboGemerkt(st.erstellt_am):null, link=token?_kalAboLink(token):"";
+  const text='style="font-size:13px;color:var(--muted);margin-top:8px;"';
+  const android=/android/i.test(navigator.userAgent); // Android kennt webcal: nicht
+  let h=`<h4>Kalender-Abo</h4><p>Deine eigenen Termine im Kalender vom Handy, nur zum Ansehen. Ändern geht weiter hier im Kompass.</p>`;
+  if(!st.aktiv){
+    h+=`<div class="btn-row"><button type="button" class="btn btn-primary" data-kalabo="neu">Abo einschalten</button></div>`;
+  }else{
+    h+=link?`<div class="field" id="kalAboLinkFeld" style="margin-top:10px;" hidden><label for="kalAboLink">Dein geheimer Link</label><input id="kalAboLink" type="text" readonly value="${esc(link)}"></div>
+      <div class="btn-row">${android?"":`<button type="button" class="btn btn-primary" data-kalabo="oeffnen">In Kalender öffnen</button>`}<button type="button" class="btn ${android?"btn-primary":"btn-ghost"}" data-kalabo="kopieren">Link kopieren</button></div>`
+      :`<p ${text}>Das Abo ist an. Den Link zeigen wir aus Sicherheit nur auf dem Gerät, auf dem er erstellt wurde. Brauchst du ihn hier, erzeuge einen neuen.</p>`;
+    h+=`<div class="field" style="margin-top:12px;"><label for="kalAboNamen">Schülernamen im Kalender</label><select id="kalAboNamen">
+        ${[["kurz","Kurz (Max M.)"],["voll","Voller Name"],["ohne","Ohne Namen"]].map(([w,t])=>`<option value="${w}"${st.namen===w?" selected":""}>${t}</option>`).join("")}</select></div>
+      <p ${text}>${st.zuletzt_abgerufen_am?"Zuletzt abgerufen: "+esc(new Date(st.zuletzt_abgerufen_am).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})):"Noch von keinem Kalender abgerufen."}</p>`;
+  }
+  h+=`<details style="margin-top:10px;"${_kalAboAnleitungOffen?" open":""}><summary style="color:var(--muted);font-size:13px;cursor:pointer;min-height:44px;padding:13px 0;box-sizing:border-box;">So richtest du es ein</summary>
+      <p ${text}><b>iPhone:</b> „In Kalender öffnen“ antippen und bestätigen. Sonst: Einstellungen › Apps › Kalender › Accounts › Account hinzufügen › Andere › Kalenderabo hinzufügen, Link einfügen.</p>
+      <p ${text}><b>Google (Android):</b> Dafür brauchst du einmal einen Computer. Dort calendar.google.com öffnen › bei „Weitere Kalender“ auf + klicken › „Per URL“ › Link einfügen. Danach erscheint er auch am Handy.</p>
+      <p ${text}>Gezeigt werden 30 Tage zurück und 180 Tage voraus. Abgesagte Termine verschwinden.</p></details>
+    <p ${text}>Google holt Änderungen oft erst nach Stunden – aktuell ist immer der Kompass.</p>
+    <p ${text}>Der Link ist wie ein Schlüssel: nicht weitergeben. Die Termine liegen dann auch bei Apple, Google oder deinem Kalender-Anbieter.</p>`;
+  if(st.aktiv)h+=`<div class="btn-row"><button type="button" class="btn btn-ghost" data-kalabo="neu">Neuen Link erzeugen</button><button type="button" class="btn btn-ghost" data-kalabo="aus">Abo ausschalten</button></div>`;
+  k.innerHTML=h; k.hidden=false;
+  k.querySelector("details").addEventListener("toggle",e=>{ _kalAboAnleitungOffen=e.target.open; });
+  const sel=k.querySelector("#kalAboNamen");
+  if(sel)sel.addEventListener("change",()=>_kalAboTun(k,"namen",st,sel.value));
+  k.querySelectorAll("[data-kalabo]").forEach(b=>b.addEventListener("click",()=>{
+    const was=b.dataset.kalabo;
+    if(was==="oeffnen"){ location.href=link.replace(/^https:/,"webcal:"); return; }
+    if(was==="kopieren"){
+      const feld=k.querySelector("#kalAboLink"), fehl=()=>{ k.querySelector("#kalAboLinkFeld").hidden=false; feld.select(); toast("Kopieren ging nicht. Link bitte markieren und kopieren."); };
+      try{ navigator.clipboard.writeText(link).then(()=>toast("Link kopiert ✓")).catch(fehl); }catch(e){ fehl(); }
+      return;
+    }
+    _kalAboTun(k,was,st);
+  }));
+}
+async function _kalAboTun(k,was,st,wert){
+  if(was==="neu"&&st.aktiv&&!confirm("Neuen Link erzeugen? Der alte Link geht dann nicht mehr. Du musst den Kalender neu einrichten."))return;
+  if(was==="aus"&&!confirm("Kalender-Abo ausschalten? Der Link geht dann nicht mehr. Den Kalender kannst du am Handy löschen."))return;
+  if(!_kalAboDarf())return;
+  k.querySelectorAll("button,select").forEach(e=>e.disabled=true);
+  let fehler=null;
+  try{
+    const supa=getSupa();
+    const r=was==="neu"?await supa.rpc("kalender_abo_neu"):was==="aus"?await supa.rpc("kalender_abo_aus"):await supa.rpc("kalender_abo_namen",{p_namen:wert});
+    if(r.error)throw r.error;
+    if(was==="neu"){
+      try{ localStorage.setItem(_KALABO_KEY,JSON.stringify({uid:_authUser.id,token:r.data.token,erstellt_am:r.data.erstellt_am})); }catch(e){}
+    }
+    if(was==="aus")try{ localStorage.removeItem(_KALABO_KEY); }catch(e){}
+  }catch(e){ fehler=e; }
+  if(fehler)toast("Das ging nicht. Bitte Internet prüfen und nochmal versuchen.");
+  else toast(was==="aus"?"Kalender-Abo ist aus ✓":was==="neu"?"Neuer Link ist da ✓":"Gespeichert ✓");
+  if(fehler){ const s=k.querySelector("#kalAboNamen"); if(s)s.value=st.namen; } // nicht gespeichert: Auswahl zeigt wieder den Server-Wert
+  await _kalAboEinbauen();
+  // Neu laden ging nicht (kein Netz): Knöpfe wieder frei
+  k.querySelectorAll("button,select").forEach(e=>e.disabled=false);
 }
 /* ===================== ERWEITERUNG: Dashboard · Prüfungen · Statistik · Archiv ===================== */
 const READY_MIN=90;

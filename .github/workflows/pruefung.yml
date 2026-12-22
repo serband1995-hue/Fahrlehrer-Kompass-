@@ -30,6 +30,8 @@ jobs:
           node-version: 22
       - name: Release-Check (Versionen, Geheimnisse, Hinweis auf fremde E-Mails)
         run: bash scripts/release-check.sh
+      - name: "R3 T4: Kalender-Abo (ICS-Ausgabe, nur eigene Termine, falscher Schlüssel)"
+        run: node --experimental-strip-types scripts/kalender-abo-test.mjs
       - name: Rechen-Test
         run: node scripts/rechnen-test.mjs && node scripts/konflikt-test.mjs && node scripts/komma-test.mjs
       - name: "Übrige Fahrchecks: Rechnung (Werkstatt 10.12.)"
@@ -89,6 +91,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/dokumente-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/kalender-abo-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
           bash scripts/kunden-parallel-test.sh
 
@@ -111,6 +114,8 @@ jobs:
           npx -y playwright@1.63.0 install --with-deps chromium
       - name: "Rollen-Test (jede Rolle: Startansicht, Schüler anlegen, gespeichert)"
         run: NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs
+      - name: "R3 T4: Kalender-Abo in den Einstellungen"
+        run: NODE_PATH=$(npm root -g) node scripts/kalender-abo-app-test.mjs
       - name: "Zurück-Taste zwischen App und Büro-Seite (18.12.2026: Vor/Zurück, kein Aufblähen des Verlaufs)"
         run: NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs
       - name: "R2 T2: Online-Anmeldung (öffentliche Seite am Handy, Büro-Seite je Rolle, Übernahme, Vertrag)"
