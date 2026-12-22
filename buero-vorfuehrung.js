@@ -931,6 +931,8 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
         // wie der Trigger in der Datenbank: wer die Aufgabe anlegt, kommt aus der PIN-Sitzung
         if (this.name === "schueler_aufgaben") { const si = meineSitzung(); const p = si && personen().find((x) => x.id === si.person); daten.forEach((r) => { r.von_person_id = si ? si.person : null; r.bearbeiter = p ? p.name : null; }); }
         // wie der Schutz-Trigger der Preisliste (K9): Verfasser und Zeit vom Server
+        // wie die Vorgaben der Tabelle rechnungen (R3 T1): ein neuer Datensatz ist immer ein Entwurf
+        if (this.name === "rechnungen") daten.forEach((r) => Object.assign(r, { status: "entwurf", art: "rechnung", nummer: null, lfd: null, geloescht_am: null, storno_von: null }));
         if (this.name === "fahrschule_preise") { const si = meineSitzung(); const p = si && personen().find((x) => x.id === si.person); daten.forEach((r) => { r.angelegt_von = (F.session && F.session.user && F.session.user.id) || null; r.angelegt_am = new Date().toISOString(); r.bearbeiter = p ? p.name : null; }); }
         // W26: Kundennummer vergibt nur der Server (fortlaufend je Fahrschule, nie vom Client)
         if (this.name === "schueler") daten.forEach((r) => { r.kundennummer = t.concat(daten.filter((y) => y !== r && y.kundennummer)).filter((x) => x.fahrschule_id === r.fahrschule_id).reduce((a, x) => Math.max(a, Number(x.kundennummer) || 0), 0) + 1; }); // fortlaufend auch innerhalb eines Mehrfach-Inserts (R1 T4: CSV-Import)

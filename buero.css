@@ -1832,3 +1832,34 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 
 /* R2 T2: Zeilenknöpfe auch am Tablet (bis 1100 px) mindestens 44 px hoch */
 @media (max-width:1100px){ .an-tabelle .aktionen-box .knopf{min-height:44px;} }
+
+/* ---------- R3 T1: Rechnungen (Liste, Papierkorb, Positionen im Entwurf) ---------- */
+@media (max-width:1100px){ .re-seite .knopf,.re-akte .knopf{min-height:44px;} }
+.re-seite .filterzeile input[type=date]{min-height:46px;padding:0 12px;margin-left:6px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);font-size:16px;}
+.re-b.storniert{text-decoration:line-through;color:var(--muted);}
+.re-offen{margin-left:auto;text-align:right;}
+.re-offen small{display:block;font-size:13px;}
+.re-hinweise ul{margin:0 0 8px;padding-left:18px;}
+.re-trotzdem{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;}
+.re-trotzdem input{width:20px;height:20px;flex:none;}
+.re-seite>.knopfreihe{justify-content:space-between;margin-bottom:14px;}
+.re-liste{list-style:none;margin:0 0 12px;padding:0;}
+.re-z{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 0;border-bottom:1px solid var(--line-soft);}
+.re-z:last-child{border-bottom:none;}
+.re-wahl{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;}
+.re-wahl input,.re-seite .filterzeile .wahl input{width:20px;height:20px;}
+.re-seite .filterzeile .wahl{display:inline-flex;align-items:center;gap:8px;min-height:44px;}
+.re-t{flex:1 1 200px;min-width:0;overflow-wrap:anywhere;}
+.re-t small{display:block;font-size:14px;}
+.re-b{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.re-k{justify-content:flex-end;}
+.re-korb summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;}
+.re-h{margin:18px 0 6px;font-size:18px;}
+.re-posten{list-style:none;margin:0 0 10px;padding:0;}
+.re-pos{display:grid;grid-template-columns:minmax(0,1fr) 72px 120px auto;gap:8px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line-soft);}
+.re-pos label{display:grid;gap:4px;font-weight:600;font-size:14px;min-width:0;}
+.re-pos input{min-width:0;width:100%;min-height:44px;padding:0 10px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);font-weight:400;font-size:16px;}
+.re-pos small{font-weight:400;}
+.re-pos .knopf{margin-top:22px;}
+.re-summe{font-weight:700;font-size:18px;}
+@media (max-width:600px){.re-pos{grid-template-columns:1fr 1fr;}.re-pos-text{grid-column:1/-1;}.re-pos .knopf{grid-column:1/-1;margin-top:0;}.re-k{width:100%;justify-content:flex-start;}}

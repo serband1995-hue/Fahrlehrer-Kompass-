@@ -40,6 +40,8 @@ const CORE_FILES = [
   "./buero-diagramm.js",   // Runde 1: Kennzahl- und Diagramm-Bausteine
   "./buero-papierkorb.js",
   "./buero-dokumente.js",   // R2 T4: Dokumente am Schüler
+  "./rechnung-kern.js",   // R3 T1: Rechnungen (Rechnen, DATEV)
+  "./buero-rechnungen.js",   // R3 T1: Rechnungen (Büro)
   "./vendor/supabase-js-2.119.2.js",
   "./fonts/barlow-latin-400-normal.woff2",
   "./fonts/barlow-latin-500-normal.woff2",
