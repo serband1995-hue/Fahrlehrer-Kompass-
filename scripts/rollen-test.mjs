@@ -957,6 +957,24 @@ for (const R of ROLLEN) {
       });
       await pruefe("R39", `[${B.n}] Büro-Kalender „⋯“ → „Mehrere Termine absagen“ (W43)`, () => m);
     }
+    // R40 (R2/T3, Nachbesetzung bei Absage): Büro, Leitung und Super-Admin kommen über „⋯“ im Kalender zur Seite „Angebote“ (Kennzahlen, Liste);
+    // das Einstellungs-Thema „Nachbesetzung“ ist da und die Automatik ist AUS. Fahrlehrer kommen nie auf die Büro-Seite (R13).
+    if (B.knoepfe) {
+      const m = await page.evaluate(async () => {
+        location.hash = "#kalender"; await new Promise((r) => setTimeout(r, 700));
+        document.getElementById("kMehr").click(); await new Promise((x) => setTimeout(x, 200));
+        const e = document.querySelector('[data-mamenue="angebote"]'); if (!e) return "Menü ohne „Freie Termine anbieten“";
+        e.click(); await new Promise((x) => setTimeout(x, 900));
+        if (location.hash !== "#angebote") return "Adresse: " + location.hash;
+        const t = document.getElementById("titel").textContent; if (t !== "Angebote") return "Titel: " + t;
+        if (document.querySelectorAll("#ansicht .kz-kachel").length !== 4) return "Kennzahlen: " + document.querySelectorAll("#ansicht .kz-kachel").length;
+        if (document.querySelectorAll("#ansicht .plan-reiter a.tab").length > 3) return "„Angebote“ steht in der Plan-Reiterzeile";
+        const kern = window.BUERO_NACHBESETZUNG && window.BUERO_NACHBESETZUNG.lesen(); if (!kern || kern.automatik !== false) return "Automatik nicht aus";
+        location.hash = "#schueler"; await new Promise((x) => setTimeout(x, 400));
+        return null;
+      });
+      await pruefe("R40", `[${B.n}] Büro-Kalender „⋯“ → „Freie Termine anbieten“ → Seite „Angebote“ (Automatik aus)`, () => (m ? m : konsole.length ? konsole : null));
+    }
     // R19 (Werkstatt 13): Schüler anlegen mit Paket – Büro, Leitung und Super-Admin verkaufen es beim Speichern (feste Kopie)
     if (B.knoepfe) {
       const v = await page.evaluate(async () => {

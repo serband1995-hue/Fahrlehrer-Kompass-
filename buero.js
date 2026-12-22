@@ -208,6 +208,8 @@ const BEREICHE = [
   // Werkstatt 16 liefert buero-verwaltung.js: die drei Punkte erscheinen nur, wenn die Funktionen da sind (sonst fällt die Adresse auf Heute zurück)
   { id: "urlaub", titel: "Urlaub", leiste: false, eltern: "kalender", wenn: () => typeof renderUrlaub === "function", render: (...a) => planReiter("urlaub") + renderUrlaub(...a), nachher: (...a) => typeof bindeUrlaub === "function" && bindeUrlaub(...a) },
   { id: "schichtplan", titel: "Schichtplan", leiste: false, eltern: "kalender", wenn: () => typeof renderSchichtplan === "function", render: (...a) => planReiter("schichtplan") + renderSchichtplan(...a), nachher: (...a) => typeof bindeSchichtplan === "function" && bindeSchichtplan(...a) },
+  // R2/T3 (buero-nachbesetzung.js): frei gewordene Termine anbieten, Angebote verfolgen. Nur Büro, Leitung, Super-Admin.
+  { id: "angebote", titel: "Angebote", leiste: false, eltern: "kalender", wenn: () => typeof renderAngebote === "function" && nbDarf(), render: (...a) => renderAngebote(...a), nachher: (...a) => bindeAngebote(...a) },
   // W16 Teil 2 (mit W11 abgestimmt): Backups auch für das Büro, wie in der App und laut Datenbank (is_buero darf sichern und lesen)
   { id: "backups", titel: "Backups", leiste: false, eltern: "einstellungen", wenn: () => typeof renderBackups === "function", render: (...a) => renderBackups(...a), nachher: (...a) => typeof bindeBackups === "function" && bindeBackups(...a) },
   // W35: Strecken per GPS (buero-strecken.js): lesen, Google Maps, löschen (Büro/Leitung). Aufnehmen nur in der App.

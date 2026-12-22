@@ -20,10 +20,11 @@ const strip = (q) => typeof mod.stripTypeScriptTypes === "function" ? mod.stripT
 let quelle = readFileSync(join(ROOT, "supabase/functions/public-booking/index.ts"), "utf8");
 quelle = quelle.replace(/^import \{ createClient \} from .*$/m, "const { createClient } = globalThis.__supa;")
   .replace(/^import webpush from .*$/m, "const webpush = { setVapidDetails() {}, async sendNotification() {} };")
-  .replace('"./regeln.ts"', '"./regeln.mjs"');
+  .replace('"./regeln.ts"', '"./regeln.mjs"').replace('"./nachbesetzung.ts"', '"./nachbesetzung.mjs"');
 const dir = mkdtempSync(join(tmpdir(), "terminregeln-"));
 writeFileSync(join(dir, "fn.mjs"), strip(quelle));
 writeFileSync(join(dir, "regeln.mjs"), strip(readFileSync(join(ROOT, "supabase/functions/public-booking/regeln.ts"), "utf8")));
+writeFileSync(join(dir, "nachbesetzung.mjs"), strip(readFileSync(join(ROOT, "supabase/functions/public-booking/nachbesetzung.ts"), "utf8").replace('"./regeln.ts"', '"./regeln.mjs"'))); // R2/T3: neue Datei neben index.ts
 const R = await import(pathToFileURL(join(dir, "regeln.mjs")).href);
 
 let bad = 0, n = 0;

@@ -18,7 +18,7 @@ const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 let quelle = readFileSync(join(ROOT, "supabase/functions/public-booking/index.ts"), "utf8");
 quelle = quelle.replace(/^import \{ createClient \} from .*$/m, "const { createClient } = globalThis.__supa;")
   .replace(/^import webpush from .*$/m, "const webpush = { setVapidDetails() {}, async sendNotification() {} };")
-  .replace('"./regeln.ts"', '"./regeln.mjs"'); // Terminregeln (T3): eigene Datei neben index.ts
+  .replace('"./regeln.ts"', '"./regeln.mjs"').replace('"./nachbesetzung.ts"', '"./nachbesetzung.mjs"'); // Terminregeln (T3): eigene Datei neben index.ts
 const mod = await import("node:module");
 const js = typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(quelle, { mode: "strip" })
   : (() => { const ts = require("typescript"); return ts.transpileModule(quelle, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText; })();
@@ -109,6 +109,9 @@ writeFileSync(join(dir, "fn.mjs"), js);
   writeFileSync(join(dir, "regeln.mjs"), typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(rq, { mode: "strip" })
     : require("typescript").transpileModule(rq, { compilerOptions: { module: require("typescript").ModuleKind.ESNext, target: require("typescript").ScriptTarget.ES2022 } }).outputText); }
 const warn = console.warn; console.warn = () => {}; console.error = () => {};
+{ const nq = readFileSync(join(ROOT, "supabase/functions/public-booking/nachbesetzung.ts"), "utf8").replace('"./regeln.ts"', '"./regeln.mjs"'); // R2/T3: neue Datei neben index.ts
+  writeFileSync(join(dir, "nachbesetzung.mjs"), typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(nq, { mode: "strip" })
+    : require("typescript").transpileModule(nq, { compilerOptions: { module: require("typescript").ModuleKind.ESNext, target: require("typescript").ScriptTarget.ES2022 } }).outputText); }
 await import(pathToFileURL(join(dir, "fn.mjs")).href);
 
 let bad = 0, n = 0;

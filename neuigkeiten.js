@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.21.4", datum: "2026-12-21", kurz: "Büro: Frei gewordene Termine anderen Schülern anbieten.",
+    punkte: ["Sagt jemand einen Fahrstunden-Termin ab, kannst du ihn im Büro mit „Freien Termin anbieten“ passenden Schülern schicken (Kalender, Reiter „Angebote“, oder im Papierkorb).",
+             "Du siehst vorher die Liste der Schüler und kannst einzelne abwählen. Höchstens 10 auf einmal. Wer zuerst bestätigt, bekommt den Termin, alle anderen sehen „schon vergeben“.",
+             "Es wird nie etwas ungefragt gesendet. Eine Automatik gibt es nur, wenn du sie unter Einstellungen, Nachbesetzung, selbst einschaltest. Sie ist ausgeschaltet.",
+             "Unter „Angebote“ siehst du, was offen, vergeben oder abgelaufen ist. Ein Angebot kannst du zurückziehen und wieder öffnen."] },
   { version: "2026.12.21.3", datum: "2026-12-21", kurz: "Büro: Dokumente beim Schüler ablegen (Sehtest, Ausweis …).",
     punkte: ["In der Schüler-Akte gibt es den neuen Reiter „Dokumente“. Dort legst du Sehtest, Erste Hilfe, Ausweis, Vertrag und andere Dateien ab (PDF oder Foto, bis 10 MB).",
              "Du kannst ein Dokument ansehen, herunterladen, umbenennen oder die Art ändern.",

@@ -1739,3 +1739,42 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .dok-menue .knopf{justify-content:flex-start;text-align:left;min-height:44px;}
 @media (max-width:520px){ .dok-knoepfe{width:auto;margin-left:auto;} .dok-knoepfe .knopf{flex:0 0 auto;min-height:44px;} .dok-neu>summary{width:100%;} .dok-mehr>summary{min-height:44px;} .dok-stand{padding:14px 16px;} .dok-pf-stand{font-size:14px;} }
 .dok-datei{position:relative;} .dok-versteckt{left:0;top:0;}
+/* R2 T3: Nachbesetzung bei Absage (Seite „Angebote“, Fenster „Freien Termin anbieten“). Haarlinien, keine Schatten, keine Farbverläufe */
+.nb-karte .karte-kopf{margin-bottom:6px;}
+.nb-tab td.aktionen{text-align:right;white-space:nowrap;}
+.nb-tab .unter{font-size:14px;color:var(--muted);}
+.nb-dialog{width:min(640px,96vw);}
+.nb-kopf{margin:0 0 6px;font-size:16px;}
+.nb-felder{display:flex;flex-direction:column;gap:6px;margin:10px 0;}
+.nb-auto{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;}
+.nb-auto select{width:auto;min-width:9em;}
+.nb-haken{display:flex;align-items:flex-start;gap:12px;min-height:44px;font-weight:500;padding:4px 0;}
+.nb-haken input{width:24px;height:24px;flex:0 0 auto;margin-top:2px;accent-color:var(--gruen,#3a7350);}
+.nb-mailbox{border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin:8px 0;background:var(--surface-2);}
+.nb-alle{margin:0 0 6px;text-align:right;}
+.nb-zurueck{margin:0 0 12px;}
+.nb-auto select{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--txt);}
+.nb-liste{max-height:42vh;overflow:auto;border:1px solid var(--line-soft);border-radius:10px;margin:8px 0;}
+.nb-zeile{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;border-bottom:1px solid var(--line-soft);cursor:pointer;}
+.nb-zeile:last-child{border-bottom:none;}
+.nb-zeile input{width:24px;height:24px;flex:0 0 auto;accent-color:var(--gruen,#3a7350);}
+.nb-zeile .nb-name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;}
+.nb-zeile .nb-name .leise{font-size:14px;overflow-wrap:anywhere;}
+.nb-zeile .nb-mail{flex:0 0 auto;font-size:14px;color:var(--muted);}
+.nb-zeile.ohne .nb-mail{color:var(--pill-gelb);font-weight:600;}
+.nb-ergebnis{list-style:none;margin:10px 0;padding:0;border:1px solid var(--line-soft);border-radius:10px;}
+.nb-erg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line-soft);min-height:48px;}
+.nb-erg:last-child{border-bottom:none;}
+.nb-erg .nb-st{flex:0 0 11em;font-size:14px;}
+.nb-erg .knopf{min-height:44px;}
+@media (max-width:600px){.nb-zeile{flex-wrap:wrap;}.nb-zeile .nb-mail{flex:1 1 100%;padding-left:34px;}.nb-tab td.aktionen{white-space:normal;}}
+[data-nb-neu],.nb-karte .knopf.klein{min-height:44px;}
+@media (max-width:600px){
+  .nb-tab,.nb-tab tbody,.nb-tab tr,.nb-tab td{display:block;width:100%;}
+  .nb-tab thead{display:none;}
+  .nb-tab tr{border-bottom:1px solid var(--line-soft);padding:10px 0;}
+  .nb-tab td{border:none;padding:2px 0;}
+  .nb-tab td.aktionen{text-align:left;padding-top:8px;}
+  .nb-tab td.aktionen .knopf{width:100%;}
+}
+@media print{.nb-dialog{display:none;}}
