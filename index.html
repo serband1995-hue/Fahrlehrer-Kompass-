@@ -5469,11 +5469,11 @@ async function _w46Konflikte(tabelle, art, offen, merk) {
     if (error) throw error; // nichts schreiben, nächster Lauf (wie bei jedem anderen Lesefehler)
     (data || []).forEach(r => server.set(r.id, r));
   }
-  // P7 (22.12.2026): Gelöscht ist gelöscht. Fehlt ein Termin auf dem Server, den dieses Gerät schon abgeglichen hatte, kann er nach 7 Tagen
-  // (oder von Hand) endgültig gelöscht sein. Dann nicht als „neu“ wieder anlegen, sondern auch hier entfernen. Lesefehler: nichts schreiben, nächster Lauf.
+  // P7 (22.12.2026): Gelöscht ist gelöscht. Fehlt ein Termin auf dem Server, kann er neu sein oder nach 7 Tagen (oder von Hand) endgültig
+  // gelöscht. Immer fragen, auch ohne Gedächtnis (Backup eingespielt, Antwort beim Schreiben verloren). Dann nicht als „neu“ wieder anlegen, sondern auch hier entfernen. Lesefehler: nichts schreiben, nächster Lauf.
   const endgueltig = new Set();
   if (art === "termine") {
-    const fehlt = offen.filter(o => !server.has(o.e.id) && (merk[o.e.id] !== undefined || o.e._syncedAt)).map(o => o.e.id);
+    const fehlt = offen.filter(o => !server.has(o.e.id)).map(o => o.e.id);
     for (let i = 0; i < fehlt.length; i += 150) {
       const { data, error } = await supa.rpc("termine_endgueltig_weg", { p_ids: fehlt.slice(i, i + 150) });
       if (error) { if (error.code === "PGRST202") break; throw error; } // Datenbank kennt die Funktion noch nicht: wie bisher
@@ -6604,6 +6604,13 @@ async function pullTermineZuweisungen() {
       const { data: fremd, error: fErr } = await supa.rpc("termine_nicht_mehr_meine", { p_ids: unklar });
       if (!fErr && Array.isArray(fremd)) weggegeben = new Set(fremd);
     }
+    // P7: Termine ohne _syncedAt (z. B. aus dem Cloud-Stand eines anderen Geräts), die endgültig gelöscht sind, auch hier entfernen
+    const ohneStand = DB.lessons.filter(l => !remoteIds.has(l.id) && !l._syncedAt && l.id).map(l => l.id); const endgueltigWeg = new Set();
+    for (let i = 0; i < ohneStand.length; i += 150) {
+      const { data: w, error: wErr } = await supa.rpc("termine_endgueltig_weg", { p_ids: ohneStand.slice(i, i + 150) });
+      if (wErr) break; // alte Datenbank oder kein Netz: nichts entfernen
+      (Array.isArray(w) ? w : []).forEach(id => endgueltigWeg.add(id));
+    }
     // Hat eine Brücke geschrieben, während gelesen wurde, sind die Zeilen schon veraltet: Runde verwerfen.
     if (gen !== _abglGen) return;
     const localById = {};
@@ -6658,7 +6665,7 @@ async function pullTermineZuweisungen() {
     const vorherAnzahl = DB.lessons.length + bueroWeg;
     if (rows.length || abgeglichen <= 3) {
       DB.lessons = DB.lessons.filter(l => {
-        const bleibt = !weggegeben.has(l.id) && (remoteIds.has(l.id) || !l._syncedAt);
+        const bleibt = !weggegeben.has(l.id) && !endgueltigWeg.has(l.id) && (remoteIds.has(l.id) || !l._syncedAt);
         if (!bleibt) {
           delete mem.termine[l.id];
           // W13 PR 3: vom Büro abgesagt oder gelöscht → die Kästchen im Plan werden frei (wie beim Löschen auf dem Gerät)

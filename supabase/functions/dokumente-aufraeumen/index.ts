@@ -1,4 +1,5 @@
 // P7 (22.12.2026): löscht die Dateien zu endgültig gelöschten Schüler-Dokumenten.
+// Einspielen OHNE JWT-Prüfung (--no-verify-jwt / verify_jwt=false): der Zeitplan schickt nur x-cron-secret, sonst lehnt Supabase jeden Aufruf ab.
 // Aufruf nur vom Zeitplan (stündlich, wenn etwas auf der Merkliste steht) mit Kopfzeile x-cron-secret aus dem Vault.
 // Die Merkliste public.sd_datei_muell füllt ein Auslöser beim Löschen der Zeile in schueler_dokumente (von Hand oder nach 7 Tagen).
 // Direktes SQL auf storage.objects ist gesperrt, darum der Weg über die Storage-Schnittstelle. Keine Dateinamen in Antworten oder Protokollen.

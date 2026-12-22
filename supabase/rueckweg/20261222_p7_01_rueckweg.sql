@@ -1,5 +1,6 @@
 -- Rückweg zu 20261222_p7_01_papierkorb_7_tage.sql: wieder Frist je Fahrschule (7–90, Vorgabe 30), Archiv für gefahrene/unterschriebene Stunden.
 -- Endgültig Gelöschtes kommt nicht zurück (nur über eine nächtliche Sicherung). Vorher die alte App-Version ausliefern.
+-- Früher eingestellte Fristen (papierkorb.tage) kommen auch nicht zurück, es gilt wieder 30.
 -- Die Edge Function dokumente-aufraeumen danach im Dashboard löschen. Das Vault-Geheimnis dokumente_cron_secret schadet nicht.
 do $plan$
 begin
@@ -13,6 +14,46 @@ drop table if exists public.sd_datei_muell;
 drop function if exists public.papierkorb_rest_leeren();
 drop function if exists public.anmeldungen_endgueltig_loeschen(uuid[]);
 drop function if exists public.termine_endgueltig_weg(text[]);
+drop trigger if exists trg_termin_aa_weg_bleibt_weg on public.kalender_termine;
+drop function if exists public.termin_weg_bleibt_weg();
+do $w24$
+begin
+  if to_regprocedure('public.w24_backup_inhalt(uuid)') is null then return; end if;
+  execute $sql$
+create or replace function public.w24_backup_inhalt(p_backup uuid)
+ returns jsonb language sql stable security definer set search_path to 'public'
+as $function$
+  select jsonb_build_object(
+    'tabellen', coalesce(b.daten -> 'tabellen', '{}'::jsonb) || coalesce(p.daten, '{}'::jsonb),
+    'pruefsumme_ok', b.pruefsumme is not null
+       and b.pruefsumme in (md5(b.daten::text || '|' || coalesce(p.daten, '{}'::jsonb)::text), case when p.backup_id is null then md5(b.daten::text) end))
+  from public.fahrschule_backups b left join public.fahrschule_backups_privat p on p.backup_id = b.id
+  where b.id = p_backup
+$function$
+  $sql$;
+end $w24$;
+drop function if exists public.termin_ist_endgueltig_weg(text);
+create or replace function public.sd_nur_name_art_papierkorb() returns trigger
+ language plpgsql set search_path to 'public'
+as $function$
+begin
+  if new.id is distinct from old.id or new.fahrschule_id is distinct from old.fahrschule_id or new.schueler_id is distinct from old.schueler_id
+     or new.pfad is distinct from old.pfad or new.mime is distinct from old.mime or new.groesse is distinct from old.groesse
+     or new.erstellt_am is distinct from old.erstellt_am or new.erstellt_von is distinct from old.erstellt_von then
+    raise exception 'Bei einem Dokument kann nur Name, Art und Papierkorb geändert werden.';
+  end if;
+  return new;
+end $function$;
+create or replace function public.anmeldungen_schutz() returns trigger
+ language plpgsql set search_path to 'public' as $function$
+begin
+  -- Herkunft und Einwilligung sind fest; nur das Büro-Formular-Feld (Name, Kontakt, Klasse …) und der Status dürfen sich ändern
+  new.fahrschule_id := old.fahrschule_id; new.eingegangen_am := old.eingegangen_am; new.datenschutz_am := old.datenschutz_am;
+  if new.ip_hash is not null then new.ip_hash := old.ip_hash; end if; -- Wert festhalten, aber Leeren (Datensparsamkeit, anmeldung_ip_aufraeumen) bleibt erlaubt
+  new.geaendert_am := now();
+  return new;
+end $function$;
+
 drop function if exists public.termine_endgueltig_loeschen(text[]);
 create or replace function public.papierkorb_leeren()
  returns integer

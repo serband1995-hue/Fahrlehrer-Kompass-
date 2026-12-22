@@ -309,6 +309,23 @@ if (P.erg) {
 r = await eins(db, "select (select count(*)::int from public.fahrschulen where name like 'W24 Probe%') fs, (select count(*)::int from auth.users where email like 'w24-%') u");
 ok("Probe hinterlässt nichts", r.fs === 0 && r.u === 0, r);
 
+// ---------- 5b. P7 (22.12.2026): endgültig gelöschte Termine kommen auch aus einer Sicherung nicht zurück ----------
+{
+  const P7 = lies("supabase/migrations/20261222_p7_01_papierkorb_7_tage.sql");
+  const stueck = (von, bis) => { const i = P7.indexOf(von); return P7.slice(i, P7.indexOf(bis, i) + bis.length); };
+  await db.exec(stueck("create or replace function public.termin_ist_endgueltig_weg(", "$function$;") + "\n" + stueck("do $w24$", "end $w24$;"));
+  await db.query("insert into public.kalender_termine (id, fahrschule_id, fahrlehrer_id, datum) values ('p7-weg', $1, $2, '2027-01-05'), ('p7-fehlt', $1, $2, '2027-01-06')", [FS, U.fl1]);
+  const bk = (await als(db, U.leitung, "select public.fahrschule_backup_erstellen($1, false) id", [FS])).rows[0].id;
+  await db.exec("delete from public.kalender_termine where id in ('p7-weg', 'p7-fehlt')");
+  await db.query("insert into public.aenderungsprotokoll (fahrschule_id, tabelle, datensatz_id, feld, neu) values ($1, 'kalender_termine', 'p7-weg', 'endgueltig_geloescht', 'fahrstunde')", [FS]);
+  for (const modus of ["ergaenzen", "komplett"]) {
+    const v = (await als(db, U.leitung, "select public.fahrschule_backup_vorschau($1, $2, null) v", [bk, modus])).rows[0].v;
+    const w = await als(db, U.leitung, "select public.fahrschule_backup_wiederherstellen($1, $2, null, $3) v", [bk, modus, v.code]);
+    const da = await eins(db, "select coalesce(string_agg(id, ',' order by id), '') ids from public.kalender_termine where id like 'p7-%'");
+    ok("P7 " + modus + ": Fehlendes kommt, endgültig Gelöschtes nicht, Nachprüfung bestanden", !w.fehler && v.wiederherstellbar === true && da.ids === "p7-fehlt", { w, da });
+  }
+}
+
 // ---------- 6. Rückweg ----------
 f = ""; try { await db.exec(R); } catch (e) { f = String(e.message); }
 ok("Rückweg läuft durch", f === "", f);

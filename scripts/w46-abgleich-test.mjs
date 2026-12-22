@@ -562,6 +562,20 @@ fall("P7c fehlt auf dem Server, aber nicht endgültig gelöscht; und neuer Termi
   await bruecke();
   if (!(await zeile("kalender_termine", "W5"))) f("nicht hochgeladen");
 });
+fall("P7e Backup eingespielt (ohne Gedächtnis und Zeitstempel): endgültig Gelöschtes kommt nicht zurück, Neues schon", async (f) => {
+  await neu(); await ruf(() => { window.__weg = ["W9"]; window.__wegFehler = null; });
+  await setzeLokal("lessons", [termin("W9"), termin("W10", { von: "12:00", bis: "13:30" })]); await bruecke();
+  if (await zeile("kalender_termine", "W9")) f("aus dem Backup wieder angelegt");
+  if (await ruf(() => DB.lessons.some((x) => x.id === "W9"))) f("steht noch am Handy");
+  if (!(await zeile("kalender_termine", "W10"))) f("neuer Termin nicht hochgeladen");
+});
+fall("P7f Geist aus dem Cloud-Stand eines anderen Geräts: der Abruf entfernt ihn", async (f) => {
+  await neu(); await setzeLokal("lessons", [termin("W12", { von: "12:00", bis: "13:30" })]); await bruecke();
+  await ruf(() => { window.__weg = ["W11"]; DB.lessons.push({ ...DB.lessons[0], id: "W11", _syncedAt: undefined }); return pullTermineZuweisungen(); });
+  if (await ruf(() => DB.lessons.some((x) => x.id === "W11"))) f("Geist bleibt im Kalender");
+  if (!(await ruf(() => DB.lessons.some((x) => x.id === "W12")))) f("anderer Termin weg");
+  await ruf(() => { window.__weg = []; });
+});
 fall("P7d Abfrage scheitert (Netz): nichts schreiben, nichts verlieren; Funktion fehlt (alte Datenbank): wie bisher", async (f) => {
   await neu(); await setzeLokal("lessons", [termin("W7"), termin("W8", { von: "12:00", bis: "13:30" })]); await bruecke();
   await ruf(() => { window.__weg = ["W7"]; window.__wegFehler = { code: "", message: "Failed to fetch" }; const T = window.__fake.T; T.kalender_termine = T.kalender_termine.filter((r) => r.id !== "W7"); DB.lessons.find((x) => x.id === "W7").note = "x"; });

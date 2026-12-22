@@ -1,6 +1,6 @@
 // Reine Logik (ohne Deno), damit scripts/papierkorb-dateien-test.mjs sie prüfen kann.
 export const BUCKET = "schueler-dokumente";
-export const JE_LAUF = 100;
+export const JE_LAUF = 40; // die Pfade stehen in der Adresse der Abfrage: klein halten
 
 // deno-lint-ignore no-explicit-any
 export async function aufraeumen(supa: any): Promise<{ geloescht: number; behalten: number; fehler?: string }> {

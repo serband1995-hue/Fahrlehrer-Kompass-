@@ -83,7 +83,17 @@ ok("über 1000 abgelehnt", true, /1000/.test(await fehler(() => hand(BU, Array.f
 const wegAuskunft = (uid, ids) => als(uid, async () => (await q(`select public.termine_endgueltig_weg($1::text[]) w`, [ids]))[0].w.sort().join(","));
 ok("Handy: genau die endgültig gelöschten der eigenen Fahrschule", "a6,a_neu", await wegAuskunft(FL, ["a6", "a_neu", "a8", "a_aktiv", "b8", "nie"]));
 ok("Handy fremde Fahrschule: nur eigene", "b8", await wegAuskunft(FB, ["a6", "b8"]));
-await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload) values ('a6','${A}','{}')`); ok("aus Sicherung wieder da: gilt nicht mehr als weg", "a_neu", await wegAuskunft(FL, ["a6", "a_neu"]));
+// Sperre: niemand legt ihn wieder an (auch kein altes Handy per Upsert); Prüfungen dürfen dieselbe Kennung wieder benutzen
+await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload,art) values ('a6','${A}','{}','fahrstunde'),('ganz_neu','${A}','{}','fahrstunde') on conflict (id) do update set payload = excluded.payload`);
+ok("a6 bleibt weg, neuer Termin geht", [false, true], [(await rest()).split(",").includes("a6"), (await rest()).includes("ganz_neu")]);
+await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload,art,geloescht) values ('pt-1','${A}','{}','pruefung',true)`); await hand(BU, ["pt-1"]);
+ok("Prüfung: gilt nicht als gesperrt", "", await wegAuskunft(FL, ["pt-1"]));
+await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload,art) values ('pt-1','${A}','{}','pruefung')`); ok("Prüfung neu geplant: gleiche Kennung geht", true, (await rest()).includes("pt-1"));
+// Uhr des Büro-PCs zählt nicht
+await db.exec(`insert into public.schueler_dokumente (id,fahrschule_id,schueler_id,art,dateiname,mime,groesse,pfad) values ('00000000-0000-4000-8000-0000000000aa','${A}','s1','ausweis','u.pdf','application/pdf',10,'${A}/s1/u.pdf')`);
+const uhr = async (z) => { await als(BU, () => q(`update public.schueler_dokumente set geloescht_am=$1 where dateiname='u.pdf'`, [z])); return (await q(`select (geloescht_am between now()-interval '1 minute' and now()+interval '1 minute') x from public.schueler_dokumente where dateiname='u.pdf'`))[0].x; };
+ok("Löschzeit vom Server (PC-Uhr 2026-01), Nachschieben wirkt nicht, Zurückholen geht", [true, true, null], [await uhr("2026-01-01"), await uhr("2099-01-01"), await uhr(null)]);
+await db.exec(`delete from public.schueler_dokumente; delete from public.sd_datei_muell`);
 // Rest
 await db.exec(`
   insert into public.schueler_dokumente (fahrschule_id,schueler_id,art,dateiname,mime,groesse,pfad,geloescht_am) values
@@ -117,5 +127,6 @@ s = attrappe({ speicherfehler: true }); ok("Speicherfehler: Merkliste bleibt", [
 await db.exec(sql("rueckweg/20261222_p7_01_rueckweg.sql"));
 ok("Rückweg: alte Funktion", true, (await q(`select pg_get_functiondef('public.papierkorb_leeren()'::regprocedure) d`))[0].d === defAlt);
 ok("Rückweg: neue Teile weg", [null, null], [(await q(`select to_regclass('public.sd_datei_muell')::text x`))[0].x, (await q(`select to_regprocedure('public.termine_endgueltig_loeschen(text[])')::text x`))[0].x]);
+await db.exec(`insert into public.kalender_termine (id,fahrschule_id,payload) values ('nach_rueckweg','${A}','{}')`);
 await db.exec(`delete from public.schueler_dokumente`);
 console.log(bad ? `P7-Test: ${bad} Fehler` : "P7-Test: alles in Ordnung"); if (bad) process.exit(1);
