@@ -85,6 +85,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/fuhrpark-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w46-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/archiv-auto-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/dokumente-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
@@ -249,6 +250,10 @@ jobs:
         run: |
           NODE_PATH=$(npm root -g) node scripts/nachbesetzung-test.mjs
           NODE_PATH=$(npm root -g) node scripts/nachbesetzung-buero-test.mjs
+      - name: "R2: Dokumente am Schüler und Schülerkonto (Büro-Akte, Rechnung, Rollen)"
+        run: |
+          NODE_PATH=$(npm root -g) node scripts/dokumente-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/konto-test.mjs
       - name: "W18 Live-Probe als Trockenlauf in PGlite (Rücknahme, Trennung, Migration Rolle im WITH CHECK)"
         run: |
           npm i --silent --no-save --prefix /tmp/w18-pg @electric-sql/pglite@0.2.17

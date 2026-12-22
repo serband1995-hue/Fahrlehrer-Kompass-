@@ -280,6 +280,21 @@ for (const B of ROLLEN) {
     await schliesseAlle(page);
     return /schon geleistete Unterschrift des Schülers/.test(t) || t.slice(0, 120);
   });
+  await pruefe("B14", `${P} Kacheln der Seite „Anmeldungen“: je genau ein Symbol, nicht ineinander`, async () => {
+    await page.evaluate(() => { location.hash = "#anmeldungen"; }); await warte(page, 600);
+    const m = await page.evaluate(() => [...document.querySelectorAll('#ansicht .kz-kachel[data-kz^="an-"]')].map((k) => k.querySelectorAll(".sym").length));
+    return m.join() === "1,1,1,1" || JSON.stringify(m);
+  });
+  await pruefe("B15", `${P} andere Fahrschule gewählt: der Hinweis der alten verschwindet sofort und die neue wird gleich geladen`, async () => {
+    await page.evaluate(() => { location.hash = "#heute"; }); await warte(page, 700);
+    const m = await page.evaluate(async () => {
+      const alt = S.fsId, vorher = !!BAnmeldung.hinweis(); S.fsId = "fs-ohne-anmeldungen";
+      const sofort = BAnmeldung.hinweis(), t = Date.now(); while (BAnmeldung._stand.fs !== S.fsId && Date.now() - t < 5000) await new Promise((ok) => setTimeout(ok, 100));
+      const geladen = BAnmeldung._stand.fs === S.fsId; S.fsId = alt; await BAnmeldung.laden(true);
+      return { vorher, sofort, geladen };
+    });
+    return (m.vorher && m.sofort === "" && m.geladen) || JSON.stringify(m);
+  });
   await pruefe("B13", `${P} keine JS-Fehler`, () => js.length === 0 || js);
   await ctx.close();
 }

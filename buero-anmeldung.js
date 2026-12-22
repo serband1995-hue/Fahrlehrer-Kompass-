@@ -64,16 +64,16 @@
   }
   // Hinweiszeile oben auf „Schüler“ und „Heute“ (Anmeldungen sind eine Unterseite von „Schüler“, kein eigener Punkt in der Leiste)
   function hinweis() {
-    const n = AN.da === true ? AN.liste.filter((a) => a.status === "neu").length : 0;
+    const n = AN.da === true && AN.fs === S.fsId ? AN.liste.filter((a) => a.status === "neu").length : 0;
     return n ? `<p class="an-hinweis"><a class="knopf klein haupt" href="#anmeldungen">${n} neue ${n === 1 ? "Anmeldung" : "Anmeldungen"} ansehen</a><span class="leise klein"> Schüler, die sich online angemeldet haben</span></p>` : "";
   }
   const sichtbar = () => darf() && AN.da !== false; // gleich da (die Leiste springt nicht); fehlt die Tabelle, verschwindet der Punkt nach dem ersten Laden
-  const zaehler = () => (AN.da === true ? AN.liste.filter((a) => a.status === "neu").length || "" : "");
+  const zaehler = () => (AN.da === true && AN.fs === S.fsId ? AN.liste.filter((a) => a.status === "neu").length || "" : "");
   // Zähler in der Leiste schon vor dem ersten Öffnen der Seite: erst wenn die Büro-Daten geladen sind, dann alle 2 Minuten leise nachladen
   setInterval(() => {
     if (!S || !S.geladenAm || !darf() || document.hidden || AN.laeuft) return;
     const neu = AN.fs !== S.fsId;
-    if (Date.now() - AN.am < (neu && AN.da === null ? 0 : 120000) || (neu && AN.fehler && Date.now() - AN.am < 120000)) return;
+    if (Date.now() - AN.am < (neu ? 0 : 120000) || (neu && AN.fehler && Date.now() - AN.am < 120000)) return;
     laden(true).then((geaendert) => { if ((neu || geaendert) && !document.querySelector("dialog[open]") && !W.__anBeschaeftigt && ["heute", "schueler", "anmeldungen"].includes(document.body.dataset.bereich)) zeichne(); }); // nur dort, wo Hinweis/Liste stehen: andere Seiten (z. B. Einstellungen mit Eingaben) nie unter den Händen neu zeichnen
   }, 1000);
 
@@ -120,10 +120,10 @@
     const uebern30 = uebern.filter((a) => tagBerlin(a.uebernommen_am || a.geaendert_am) >= vor30).length;
     const an = !!(AN.link && AN.link.aktiv);
     const kacheln = bdKachelReihe(
-      bdKachel({ id: "an-neu", href: "#anmeldungen?reiter=neu", symbol: bdSymbol(SY.schueler), name: "Neue Anmeldungen", wert: String(neu.length), hinweis: "Online angemeldet, noch nicht in der Schülerliste." }) +
-      bdKachel({ id: "an-uebern", href: "#anmeldungen?reiter=uebernommen", symbol: bdSymbol(SY.haken), name: "Übernommen (30 Tage)", wert: String(uebern30) }) +
-      bdKachel({ id: "an-weg", href: "#anmeldungen?reiter=abgelehnt", symbol: bdSymbol(SY.korb), name: "Im Papierkorb", wert: String(weg.length), hinweis: "Abgelehnte Anmeldungen. Wiederherstellen geht jederzeit." }) +
-      bdKachel({ id: "an-link", href: "#einstellungen?thema=anmeldung", symbol: bdSymbol(SY.link), name: "Online-Anmeldung", wert: an ? "An" : "Aus", hinweis: "Link und QR-Code stehen in den Einstellungen." }));
+      bdKachel({ id: "an-neu", href: "#anmeldungen?reiter=neu", symbol: SY.schueler, name: "Neue Anmeldungen", wert: String(neu.length), hinweis: "Online angemeldet, noch nicht in der Schülerliste." }) +
+      bdKachel({ id: "an-uebern", href: "#anmeldungen?reiter=uebernommen", symbol: SY.haken, name: "Übernommen (30 Tage)", wert: String(uebern30) }) +
+      bdKachel({ id: "an-weg", href: "#anmeldungen?reiter=abgelehnt", symbol: SY.korb, name: "Im Papierkorb", wert: String(weg.length), hinweis: "Abgelehnte Anmeldungen. Wiederherstellen geht jederzeit." }) +
+      bdKachel({ id: "an-link", href: "#einstellungen?thema=anmeldung", symbol: SY.link, name: "Online-Anmeldung", wert: an ? "An" : "Aus", hinweis: "Link und QR-Code stehen in den Einstellungen." }));
     const tab = (id, t, n) => `<a class="tab" href="#anmeldungen?reiter=${id}"${r === id ? ' aria-current="page"' : ""}>${t}${n ? ` <span class="zahl">${n}</span>` : ""}</a>`;
     const liste = r === "neu" ? neu : r === "uebernommen" ? uebern : weg;
     const KN = KLASSE_NAME();
