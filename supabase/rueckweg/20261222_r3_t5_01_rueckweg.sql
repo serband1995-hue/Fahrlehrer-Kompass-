@@ -9,4 +9,5 @@ drop function if exists public.theorie_qr_starten(text[], timestamptz, integer, 
 drop function if exists public.theorie_qr_ausweis(text, boolean);
 drop function if exists public.theorie_qr_code_fuer(text, bigint);
 drop table if exists public.theorie_qr_versuche, public.theorie_qr_checkins, public.theorie_qr_sitzungen, public.theorie_qr_ausweise;
+-- Die vier Namen in w24_ausgenommen() dürfen stehen bleiben (es gibt die Tabellen dann nicht mehr).
 commit;

@@ -36,6 +36,7 @@ await db.exec(`
   create function public.my_fahrschule_id() returns uuid language sql stable security definer as $$ select fahrschule_id from public.profiles where id = auth.uid() $$;
   create function public.theorie_darf(p_fs uuid) returns boolean language sql stable security definer as $$ select exists (select 1 from public.profiles p where p.id = auth.uid() and coalesce(p.aktiv, true) and p.fahrschule_id = p_fs and p.rolle in ('fahrlehrer','buero','fahrschule_admin','super_admin')) $$;
   create function public.buero_bearbeiter() returns text language sql stable as $$ select null::text $$;
+  create function public.w24_ausgenommen() returns text[] language sql immutable as $$ select array['fahrschule_backups']::text[] $$;
   grant usage on schema public to authenticated, anon;
   alter default privileges in schema public grant execute on functions to anon, authenticated;
   insert into public.fahrschulen values ('${A}','Muster'),('${B}','Fremd');
@@ -45,6 +46,9 @@ await db.exec(`
 await db.exec(sql("migrations/20261222_r3_t5_01_theorie_qr.sql"));
 await db.exec(sql("migrations/20261222_r3_t5_01_theorie_qr.sql"));
 ok("zweimal einspielbar, 4 Tabellen mit RLS", 4, (await q(`select count(*)::int n from pg_class where relname like 'theorie_qr_%' and relkind='r' and relrowsecurity`))[0].n);
+
+ok("Sicherung: vier QR-Tabellen ausgenommen, alte Einträge bleiben, nichts doppelt", ["fahrschule_backups", "theorie_qr_ausweise", "theorie_qr_checkins", "theorie_qr_sitzungen", "theorie_qr_versuche"],
+  (await q(`select public.w24_ausgenommen() a`))[0].a.slice().sort());
 
 for (const t of ["ausweise", "sitzungen", "checkins", "versuche"]) {
   ok(`anon/angemeldet: Tabelle ${t} ist zu`, [true, true], [
@@ -70,6 +74,11 @@ ok("Datum weit weg", "datum", (await f(FL, "public.theorie_qr_starten(array['1']
 const S = (await start(FL, ["1", "2"], 0)).sitzung;
 ok("Start liefert Sitzung", true, !!S);
 ok("Neustart derselben Stunde: dieselbe Sitzung", S, (await start(FL, ["2", "1"], 0)).sitzung);
+const fenster = async () => (await q(`select ab, bis from public.theorie_qr_sitzungen where id='${S}'`)).map((r) => [+r.ab, +r.bis])[0];
+await start(FL, ["1", "2"], 0, 15, 90);
+const lang = await fenster();
+await start(FL, ["1", "2"], 0, 0, 30);
+ok("laufendes Fenster wird nie verkürzt", lang, await fenster());
 ok("aktive Sitzung wird gefunden", S, (await f(FL, "public.theorie_qr_sitzung_aktiv()")).sitzung);
 const stand = () => f(FL, "public.theorie_qr_stand($1)", [S]);
 const code = async () => (await stand()).code;
@@ -117,6 +126,12 @@ const S2 = (await start(FL, ["4"], 0)).sitzung;
 for (let i = 0; i < 10; i++) await ein(S2, "0000000000", k1, G(5));
 ok("Bremse je Handy/Schüler", ["zu_oft", "zu_oft"], [(await ein(S2, "0000000000", k1, G(5))).fehler, (await ein(S2, "0000000000", k1, G(6))).fehler]);
 ok("andere Schüler trotzdem ok", true, (await ein(S2, (await f(FL, "public.theorie_qr_stand($1)", [S2])).code, k2, G(2))).ok);
+await db.query(`delete from public.theorie_qr_versuche`);
+await db.query(`insert into public.theorie_qr_versuche (sitzung_id, geraet) select $1, 'flut' || g from generate_series(1, 300) g`, [S2]);
+ok("Flut ohne Ausweis: neues Handy wird gebremst", "zu_oft", (await ein(S2, "0000000000", "f".repeat(64), G(7))).fehler);
+for (let i = 0; i < 10; i++) await ein(S2, "0000000000", k2, G(8));
+ok("während der Flut greift die Bremse je Schüler trotzdem", "zu_oft", (await ein(S2, "0000000000", k2, G(8))).fehler);
+ok("während der Flut: anderer Schüler kommt rein", true, (await ein(S2, (await f(FL, "public.theorie_qr_stand($1)", [S2])).code, k1, G(1))).ok);
 await db.query(`delete from public.theorie_qr_versuche`);
 await db.query(`update public.schueler set inaktiv_seit = current_date where id='s3'`);
 ok("inaktiver Schüler: abgelehnt", "ausweis", (await ein(S2, (await f(FL, "public.theorie_qr_stand($1)", [S2])).code, k3, G(3))).fehler);

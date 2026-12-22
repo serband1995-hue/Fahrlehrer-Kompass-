@@ -2020,6 +2020,23 @@ body.light .vd-offen.vd-wartet,body.light .vd-offen.vd-wartet b{color:var(--txt)
 .tb-zeile{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:9px;padding:6px 2px;}
 .ta-lekt-zeile{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 8px;font-weight:700;}
 .ta-lekt-zeile .btn{min-height:44px;padding:8px 16px;flex:0 0 auto;}
+/* R3/T5: der QR-Code füllt den ganzen Bildschirm (Leinwand): nichts von der App sichtbar, keine Namen */
+#sheet.open:has(#tqLive){top:0;bottom:0;left:0;right:0;width:100%;max-width:none;margin:0;height:100dvh;max-height:100dvh !important;transform:none;border-radius:0 !important;background:var(--bg,#0c1410) !important;z-index:10000;padding:calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));}
+#sheet:has(#tqLive) .sheet-griff{display:none;}
+#tqLive{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:10px;min-height:100%;text-align:center;}
+#tqLive .tq-kopf .sheet-h{margin-bottom:2px !important;padding:0 40px;}
+#tqLive p{margin:0;}
+#tqLive .tq-code{width:min(90vw,65vh);aspect-ratio:1;background:#fff;border-radius:14px;padding:6px;display:flex;align-items:center;justify-content:center;}
+#tqLive #tqBild{width:100%;height:100%;image-rendering:pixelated;}
+#tqLive #tqHinweis{color:#1c1c1c;font-weight:700;margin:12px;}
+#tqLive #tqZahl{font-size:clamp(28px,4vw,64px);font-weight:800;line-height:1.15;}
+#tqLive .tq-tasten{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:460px;}
+#tqLive .tq-tasten .btn{min-height:44px;padding:8px 6px;font-size:14px;}
+@media (orientation:landscape){
+  #tqLive{grid-template-columns:auto minmax(0,460px);grid-template-rows:1fr auto auto auto 1fr;grid-template-areas:"code ." "code kopf" "code stand" "code tasten" "code .";justify-content:center;column-gap:24px;}
+  #tqLive .tq-code{grid-area:code;align-self:center;width:min(calc(100dvh - 32px - env(safe-area-inset-bottom)),60vw);}
+  #tqLive .tq-kopf{grid-area:kopf;} #tqLive .tq-stand{grid-area:stand;} #tqLive .tq-tasten{grid-area:tasten;}
+}
 .field select{width:100%;max-width:100%;}
 .ta-lekt .pill{min-width:44px;}
 .ta-zahl{float:right;font-weight:600;color:var(--muted);font-size:12.5px;}
@@ -11955,13 +11972,18 @@ async function openTheorieAnwesenheit(l){
     const titel=lekt.length?lekt.map(k=>"Lektion "+k).join(" + "):"Lektion wählen";
     $("#sheet").innerHTML=_SHEET_KOPF+`<div class="sheet-h">Anwesenheit, ${isoDE(datum)}${l.von?", "+esc(l.von):""}</div>
       <div class="ta-lekt-zeile"><span>${esc(titel)}</span><button type="button" class="btn btn-ghost" id="taLektAuf">${pillsOffen?"fertig":"ändern"}</button></div>
-      ${qr?`<button type="button" class="btn btn-ghost" id="taQR" style="margin-top:8px;">Mit QR-Code erfassen</button>`:""}
+      ${qr?`<button type="button" class="btn btn-ghost" id="taQR" style="margin-top:8px;width:100%;">Mit QR-Code erfassen</button>`:""}
       ${pillsOffen?`<div class="pills ta-lekt sheet-pills" id="taLekt">${alleLekt.map(k=>`<button type="button" class="pill ${lekt.includes(k)?"sel":""}" data-k="${esc(k)}" title="${esc(lektionTitel(k))}">${esc(k)}</button>`).join("")}</div>`:""}
       <div class="field" style="margin-top:8px;"><label>Wer war da? <span class="ta-zahl" id="taZahl">${an.size} anwesend</span></label><input type="search" id="taSuche" placeholder="Name suchen" autocomplete="off"></div>
       <div id="taListe" class="ta-liste">${sortiert.map(x=>`<label class="ta-zeile" data-name="${esc(String(x.name||"").toLowerCase())}"><input type="checkbox" value="${esc(x.id)}"${an.has(x.id)?" checked":""}><span>${esc(x.name||"")}</span><small>${esc(x.klasse||"")}${x.fahrlehrer_id===meineId?", deiner":""}</small></label>`).join("")||'<p class="muted-p" style="padding:12px;">Keine aktiven Schüler.</p>'}<p class="muted-p ta-leer" id="taLeer" hidden style="padding:12px;">Kein Name gefunden.</p></div>
       <div class="btn-row sheet-knoepfe"><button class="btn btn-ghost" id="taAbbr" style="flex:0;padding:13px 18px;">Abbrechen</button><button class="btn btn-primary" id="taSpeichern">Speichern</button></div>`;
     $("#taAbbr").addEventListener("click",closeSheet);
-    if(qr)$("#taQR").addEventListener("click",()=>tqStartBlatt({datum,lektionen:lekt,von:l.von}));
+    if(qr)$("#taQR").addEventListener("click",async()=>{ // R3/T5: ungespeicherte Haken nie still verwerfen
+      const basis=[...da].filter(id=>liste.some(x=>x.id===id));
+      const offen=an.size!==basis.length||basis.some(id=>!an.has(id));
+      if(offen){ if(!confirm("Deine Haken sind noch nicht gespeichert. Jetzt speichern und dann den QR-Code zeigen?"))return; if(!await speichern(true))return; }
+      tqStartBlatt({datum,lektionen:lekt,von:l.von});
+    });
     $("#taLektAuf").addEventListener("click",()=>{ pillsOffen=!pillsOffen; zeichne(); });
     document.querySelectorAll("#taListe input").forEach(i=>i.addEventListener("change",()=>{ if(i.checked){ an.add(i.value); aus.delete(i.value); } else { an.delete(i.value); aus.add(i.value); } $("#taZahl").textContent=an.size+" anwesend"; }));
     $("#taSuche").addEventListener("input",e=>{ const q=e.target.value.trim().toLowerCase(); let n=0; document.querySelectorAll("#taListe .ta-zeile").forEach(z=>{ const zeig=!q||z.dataset.name.includes(q); z.style.display=zeig?"":"none"; if(zeig)n++; }); $("#taLeer").hidden=n>0; });
@@ -11974,20 +11996,31 @@ async function openTheorieAnwesenheit(l){
       da.forEach(id=>{ if(!aus.has(id)&&liste.some(x=>x.id===id)) an.add(id); });
       zeichne();
     }));
-    $("#taSpeichern").addEventListener("click",async()=>{
-      if(!lekt.length){ toast("Bitte die Lektion(en) des Abends wählen"); pillsOffen=true; zeichne(); return; }
-      if(!daGeladen){ toast("Eingetragene nicht geladen – bitte Lektion nochmal antippen"); return; }
-      const ids=[...an];
-      if(!ids.length&&da.size&&!confirm("Niemand angehakt – sollen alle bisherigen Einträge dieses Abends entfernt werden?"))return;
-      const b=$("#taSpeichern"); b.disabled=true; b.textContent="Speichert …";
-      const {data,error}=await supa.rpc("theorie_teilnahme_setzen",{p_datum:datum,p_lektionen:lekt,p_schueler:ids});
-      if(!nochAktuell()){ if(!error&&data&&!data.fehler) toast(`✓ Anwesenheit gespeichert (${ids.length})`); return; }
-      b.disabled=false; b.textContent="Speichern";
-      if(error||!data||data.fehler){ toast("Nicht gespeichert"+(data&&data.fehler?" ("+data.fehler+")":"")+" – bitte nochmal"); return; }
+    $("#taSpeichern").addEventListener("click",()=>speichern(false));
+  };
+  // vorQR: danach nicht schließen, sondern weiter zum QR-Code. Ergebnis: true = gespeichert.
+  const speichern=async(vorQR)=>{
+    if(!lekt.length){ toast("Bitte die Lektion(en) des Abends wählen"); pillsOffen=true; zeichne(); return false; }
+    if(!daGeladen){ toast("Eingetragene nicht geladen – bitte Lektion nochmal antippen"); return false; }
+    if(!an.size&&da.size&&!confirm("Niemand angehakt – sollen alle bisherigen Einträge dieses Abends entfernt werden?"))return false;
+    const b=$("#taSpeichern"); if(!b||b.disabled)return false; b.disabled=true; b.textContent="Speichert …";
+    const zurueck=(text)=>{ b.disabled=false; b.textContent="Speichern"; toast(text); return false; };
+    const lektJetzt=lekt.slice();
+    try{
+      // R3/T5: theorie_teilnahme_setzen setzt den vollen Stand. Vorher neu lesen, damit inzwischen Gescannte (anderes Gerät) nicht ausgetragen werden.
+      const frisch=await supa.rpc("theorie_teilnahme_tag",{p_datum:datum,p_lektionen:lektJetzt});
+      if(!nochAktuell())return false;
+      if(frisch.error||!Array.isArray(frisch.data))return zurueck("Nicht gespeichert – bitte nochmal");
+      const ids=[...new Set([...an,...frisch.data.map(x=>x.schueler_id).filter(id=>!da.has(id)&&!aus.has(id))])];
+      const {data,error}=await supa.rpc("theorie_teilnahme_setzen",{p_datum:datum,p_lektionen:lektJetzt,p_schueler:ids});
+      if(!nochAktuell()){ if(!error&&data&&!data.fehler) toast(`✓ Anwesenheit gespeichert (${ids.length})`); return false; }
+      if(error||!data||data.fehler)return zurueck("Nicht gespeichert"+(data&&data.fehler?" ("+data.fehler+")":"")+" – bitte nochmal");
       // eigene Schüler sofort in der Akte aktualisieren
-      if(_theorieBesuch){ (DB.students||[]).forEach(st=>{ const sid=st.id; const alt=(_theorieBesuch[sid]||[]).filter(x=>!(x.datum===datum&&lekt.includes(x.lektion))); if(ids.includes(sid)) lekt.forEach(k=>alt.push({lektion:k,datum})); _theorieBesuch[sid]=alt; }); }
-      closeSheet(); toast(`✓ ${ids.length} Schüler für ${lekt.map(k=>"Lektion "+k).join(" + ")} eingetragen`);
-    });
+      if(_theorieBesuch){ (DB.students||[]).forEach(st=>{ const sid=st.id; const alt=(_theorieBesuch[sid]||[]).filter(x=>!(x.datum===datum&&lektJetzt.includes(x.lektion))); if(ids.includes(sid)) lektJetzt.forEach(k=>alt.push({lektion:k,datum})); _theorieBesuch[sid]=alt; }); }
+      if(!vorQR) closeSheet();
+      toast(`✓ ${ids.length} Schüler für ${lektJetzt.map(k=>"Lektion "+k).join(" + ")} eingetragen`);
+      return true;
+    }catch(e){ return zurueck("Keine Verbindung – bitte nochmal"); }
   };
   zeichne();
 }

@@ -98,7 +98,8 @@ begin
     where fahrschule_id = fs and erstellt_von = auth.uid() and datum = d and beendet_am is null and lektionen @> lk and lektionen <@ lk
     order by erstellt_am desc limit 1;
   if sid is not null then
-    update public.theorie_qr_sitzungen set beginn = p_beginn, ab = p_beginn - make_interval(mins => v), bis = p_beginn + make_interval(mins => n) where id = sid;
+    -- ein laufendes Fenster wird nie verkürzt (kürzer geht nur über „beenden“)
+    update public.theorie_qr_sitzungen set beginn = p_beginn, ab = least(ab, p_beginn - make_interval(mins => v)), bis = greatest(bis, p_beginn + make_interval(mins => n)) where id = sid;
   else
     insert into public.theorie_qr_sitzungen (fahrschule_id, lektionen, datum, beginn, ab, bis, erstellt_von, bearbeiter)
       values (fs, lk, d, p_beginn, p_beginn - make_interval(mins => v), p_beginn + make_interval(mins => n), auth.uid(),
@@ -192,10 +193,13 @@ begin
         and (v.geraet = p_geraet or (sch.id is not null and v.schueler_id = sch.id))) >= 10 then
     return jsonb_build_object('fehler', 'zu_oft');
   end if;
+  -- Ohne gültigen Ausweis höchstens 300 Protokollzeilen je Minute, danach nur noch „zu oft“. Mit gültigem Ausweis wird jeder
+  -- Fehlversuch gezählt (höchstens 10 je Schüler), damit die Bremse auch während einer Flut greift.
+  if sch.id is null and (select count(*) from public.theorie_qr_versuche v where v.sitzung_id = s.id and v.schueler_id is null and v.zeit > now() - interval '1 minute') >= 300 then
+    return jsonb_build_object('fehler', 'zu_oft');
+  end if;
   if sch.id is null or p_code not in (public.theorie_qr_code_fuer(s.geheim, takt), public.theorie_qr_code_fuer(s.geheim, takt - 1)) then
-    if (select count(*) from public.theorie_qr_versuche v where v.sitzung_id = s.id and v.zeit > now() - interval '1 minute') < 300 then
-      insert into public.theorie_qr_versuche (sitzung_id, schueler_id, geraet) values (s.id, sch.id, p_geraet);
-    end if;
+    insert into public.theorie_qr_versuche (sitzung_id, schueler_id, geraet) values (s.id, sch.id, p_geraet);
     return jsonb_build_object('fehler', case when sch.id is null then 'ausweis' else 'code_alt' end);
   end if;
 
@@ -228,4 +232,17 @@ revoke all on function public.theorie_qr_ausweis(text, boolean), public.theorie_
 grant execute on function public.theorie_qr_ausweis(text, boolean), public.theorie_qr_starten(text[], timestamptz, integer, integer), public.theorie_qr_sitzung_aktiv(),
   public.theorie_qr_stand(uuid), public.theorie_qr_beenden(uuid), public.theorie_qr_manuell(uuid, text, boolean) to authenticated;
 grant execute on function public.theorie_qr_einchecken(uuid, text, text, text) to anon, authenticated;
+
+-- Sicherung (W24): die vier Tabellen gehören NICHT hinein (Schlüssel und Code-Geheimnis; Geräte-Kennungen sind kurzlebig).
+-- Ohne diesen Eintrag würden sie „entdeckt“ und mitgesichert. Die vorhandene Liste wird nur ergänzt.
+do $do$
+declare neu text[];
+begin
+  if to_regprocedure('public.w24_ausgenommen()') is null then return; end if;
+  select public.w24_ausgenommen() || coalesce(array_agg(x), '{}') into neu
+    from unnest(array['theorie_qr_ausweise', 'theorie_qr_sitzungen', 'theorie_qr_checkins', 'theorie_qr_versuche']) x
+   where x <> all (public.w24_ausgenommen());
+  execute format('create or replace function public.w24_ausgenommen() returns text[] language sql immutable set search_path to ''public'' as %L',
+    format('select %L::text[]', neu));
+end $do$;
 commit;

@@ -36,7 +36,8 @@ async function neueSeite(breite = 360, hoehe = 780) {
   const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE", serviceWorkers: "block" });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => jsFehler.push(e.message));
-  page.on("dialog", (d) => d.accept());
+  page.dialoge = []; // page.nein = true: Rückfragen ablehnen
+  page.on("dialog", (d) => { page.dialoge.push(d.message()); return page.nein ? d.dismiss() : d.accept(); });
   await page.addInitScript(() => { try { localStorage.setItem("serband-akte-klapp", JSON.stringify({ ausbildung: 1, empfehlungen: 1, daten: 1 })); } catch (e) {} });
   await page.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
   return page;
@@ -67,8 +68,9 @@ async function app(migration) {
       if (name.startsWith("theorie_qr_") && !migration) return { data: null, error: { code: "PGRST202", message: "fehlt" } };
       const d = (data) => ({ data, error: null });
       if (name === "theorie_schuelerliste") return d(liste);
-      if (name === "theorie_teilnahme_tag") return d([]);
-      if (name === "theorie_qr_sitzung_aktiv") return d({ ok: true, sitzung: null });
+      if (name === "theorie_teilnahme_tag") return d((window.__tag || []).map((id) => ({ schueler_id: id, lektion: "1" })));
+      if (name === "theorie_teilnahme_setzen") return d({ ok: true });
+      if (name === "theorie_qr_sitzung_aktiv") return d({ ok: true, sitzung: window.__aktiv || null, datum: KR.todayISO() });
       if (name === "theorie_qr_starten") return d({ ok: true, sitzung: "00000000-0000-4000-8000-000000000001" });
       if (name === "theorie_qr_stand") return d({ ok: true, zustand: window.__zustand, lektionen: ["1", "2"], ab: new Date().toISOString(), bis: new Date(Date.now() + 1800000).toISOString(),
         code: window.__zustand === "offen" ? window.__code : null, rest: 20, anwesend: window.__da.map((id) => ({ id, name: liste.find((x) => x.id === id).name })) });
@@ -156,6 +158,62 @@ const oeffneAnwesenheit = async (page) => { await page.evaluate(() => openTheori
   await page.context().close();
 }
 
+/* ===== Zwei Geräte, ungespeicherte Haken, laufende Anwesenheit ===== */
+{
+  const page = await app(true);
+  const rufe = (n) => page.evaluate((n) => window.__rpc.filter((x) => x.name === n), n);
+  await oeffneAnwesenheit(page);
+  await page.click('#taListe input[value="b1"]');
+  await page.evaluate(() => { window.__tag = ["b2"]; }); // zweites Gerät: Bruno scannt, während die Liste offen ist
+  await page.click("#taSpeichern"); await page.waitForTimeout(400);
+  await pruefe("D1", "Speichern trägt inzwischen Gescannte nicht aus", async () => { const r = await rufe("theorie_teilnahme_setzen"); return r.length === 1 && r[0].args.p_schueler.slice().sort().join() === "b1,b2" || JSON.stringify(r); });
+  await page.evaluate(() => { window.__rpc = []; window.__tag = ["b2"]; });
+  await oeffneAnwesenheit(page);
+  await page.click('#taListe input[value="b2"]'); await page.click("#taSpeichern"); await page.waitForTimeout(400);
+  await pruefe("D2", "bewusst Abgewählte bleiben abgewählt", async () => { const r = await rufe("theorie_teilnahme_setzen"); return r.length === 1 && !r[0].args.p_schueler.includes("b2") || JSON.stringify(r); });
+  await page.evaluate(() => { window.__rpc = []; window.__tag = []; });
+  await oeffneAnwesenheit(page);
+  await page.click('#taListe input[value="b1"]');
+  page.nein = true; await page.click("#taQR"); await page.waitForTimeout(300); page.nein = false;
+  await pruefe("D3", "QR mit offenen Haken: Nein lässt Liste und Haken stehen", () => page.evaluate(() => (!!$("#taSpeichern") && $('#taListe input[value="b1"]').checked && !window.__rpc.some((x) => x.name === "theorie_teilnahme_setzen")) || "verworfen"));
+  await page.click("#taQR"); await page.waitForTimeout(500);
+  await pruefe("D4", "QR mit offenen Haken: Ja speichert erst, dann Start-Blatt mit eingeklappter Lektion", async () => {
+    const r = await rufe("theorie_teilnahme_setzen");
+    if (r.length !== 1 || r[0].args.p_schueler.join() !== "b1") return JSON.stringify(r);
+    return page.evaluate(() => (!!$("#tqLos") && $("#tqLekt").style.display === "none" && $("#tqWahl").textContent.includes("Lektion 1")) || $("#sheet").textContent);
+  });
+  await page.fill("#tqNach", "90"); await page.click("#tqLos"); await page.waitForTimeout(500);
+  await page.click("#tqNamen"); await page.waitForTimeout(300); await page.click('#tqListe input[value="b2"]'); await page.waitForTimeout(200);
+  page.dialoge.length = 0; page.nein = true;
+  await page.goBack(); await page.waitForTimeout(600); page.nein = false;
+  await pruefe("D5", "Zurück nach dem Nachtragen fragt nicht nach „Eingaben verwerfen“", () => page.evaluate(() => !!$("#tqLive")).then((da) => (da && !page.dialoge.length) || "Rückfrage"));
+  await page.evaluate(() => { closeSheet(); window.__rpc = []; });
+  await oeffneAnwesenheit(page); await page.click("#taQR"); await page.click("#tqLos"); await page.waitForTimeout(400);
+  await pruefe("D6", "gewählte 90 Minuten bleiben vorgewählt", async () => { const r = await rufe("theorie_qr_starten"); return r[0] && r[0].args.p_nach === 90 || JSON.stringify(r); });
+  await page.evaluate(() => { closeSheet(); window.__rpc = []; window.__aktiv = "00000000-0000-4000-8000-000000000001"; });
+  await oeffneAnwesenheit(page); await page.click("#taQR"); await page.waitForTimeout(500);
+  await pruefe("D7", "laufende Anwesenheit wird direkt wieder gezeigt", async () => (await page.evaluate(() => !!$("#tqLive"))) && !(await rufe("theorie_qr_starten")).length || "neu gestartet");
+  for (const [w, h] of [[360, 780], [740, 360], [1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400); await bild(page, `7-voll-${w}x${h}`);
+    await pruefe("D8", `Vollbild ${w}×${h}: deckt alles, QR groß, alle Knöpfe sichtbar, kein Scrollen`, () => page.evaluate(() => {
+      const f = [], sh = $("#sheet"), r = sh.getBoundingClientRect(), q = $(".tq-code").getBoundingClientRect();
+      if (r.top > 0.5 || r.left > 0.5 || r.width < innerWidth - 1 || r.height < innerHeight - 1) f.push("nicht Vollbild " + [r.top, r.left, r.width, r.height].join());
+      const bg = getComputedStyle(sh).backgroundColor; if (/rgba\(.*, 0(\.\d+)?\)$/.test(bg)) f.push("durchsichtig " + bg);
+      const min = innerWidth > innerHeight ? Math.min(innerHeight * 0.85, innerWidth * 0.55) : Math.min(innerWidth * 0.85, innerHeight * 0.6);
+      if (q.width < min || Math.abs(q.width - q.height) > 2) f.push("QR " + Math.round(q.width) + "×" + Math.round(q.height));
+      for (const e of [...document.querySelectorAll("#tqLive button, #tqLive .tq-code, #tqZahl")]) {
+        const b = e.getBoundingClientRect();
+        if (b.bottom > innerHeight + 0.5 || b.top < -0.5 || b.right > innerWidth + 0.5) { f.push("außerhalb " + (e.id || e.className)); continue; }
+        const o = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        if (!(e === o || e.contains(o))) f.push("verdeckt " + (e.id || e.className));
+      }
+      if (sh.scrollHeight > sh.clientHeight + 1) f.push("scrollt " + sh.scrollHeight + ">" + sh.clientHeight);
+      return f;
+    }));
+  }
+  await page.context().close();
+}
+
 /* ===== Schüler ===== */
 {
   const page = await neueSeite();
@@ -193,6 +251,12 @@ const oeffneAnwesenheit = async (page) => { await page.evaluate(() => openTheori
     await page.click("#nochmal"); await page.waitForTimeout(300);
     return (await text()).includes("schon eingetragen") || (await text());
   });
+  await geh("k=" + K);
+  page.dialoge.length = 0; page.nein = true;
+  await geh("k=" + "d".repeat(64));
+  page.nein = false; const frage = page.dialoge.join();
+  await pruefe("C7", "fremder Ausweis-Link ersetzt nur nach Rückfrage", async () => ((await page.evaluate(() => localStorage.getItem("tq-ausweis"))) === K && frage.includes("ersetzen")) || frage || "keine Rückfrage");
+  await geh(`s=${S}&c=abcdefabcd`);
   await pruefe("C6", "gleiches Handy bleibt gleich; Ausweis lässt sich entfernen", async () => {
     if (new Set(aufrufe.map((a) => a.p_geraet)).size !== 1) return "Kennung wechselt";
     await page.click("#vergessen");

@@ -13,11 +13,11 @@
   .karte.schlecht{background:rgba(224,138,122,.12);border-color:rgba(224,138,122,.45);}
   #titel{font-size:19px;font-weight:700;margin:0 0 8px;}
   #text{font-size:15px;line-height:1.5;margin:0;color:#cfdcd4;}
-  button{min-height:44px;padding:12px 18px;border-radius:12px;border:none;font-size:15px;font-weight:700;cursor:pointer;margin-top:14px;}
+  button{font-family:inherit;min-height:44px;padding:12px 18px;border-radius:12px;border:none;font-size:15px;font-weight:700;cursor:pointer;margin-top:14px;}
   #nochmal{background:#4a8b45;color:#fff;width:100%;}
   #vergessen{background:none;color:#9db3a8;text-decoration:underline;font-weight:400;font-size:13.5px;}
   .klein{font-size:12.5px;color:#9db3a8;line-height:1.5;margin-top:18px;}
-  .klein a{color:#9db3a8;}
+  .klein a{color:#9db3a8;display:inline-block;padding:13px 10px;min-height:44px;}
 </style></head><body><div class="wrap">
   <h1>Theorie-Anwesenheit</h1>
   <div class="karte" id="karte" role="status" aria-live="polite"><p id="titel">Einen Moment …</p><p id="text"></p><button type="button" id="nochmal" hidden>Nochmal versuchen</button></div>
@@ -59,7 +59,7 @@ const FEHLER = {
 let laeuft = false;
 async function einchecken() {
   const schluessel = lies("tq-ausweis");
-  if (!schluessel) { zeige("schlecht", "Dein Handy ist noch nicht eingerichtet", "Bitte deinen Fahrlehrer um deinen persönlichen Theorie-Ausweis (einmalig). Danach den Code im Raum noch einmal scannen."); return; }
+  if (!schluessel) { zeige("schlecht", "Dein Handy ist noch nicht eingerichtet", "Frag deinen Fahrlehrer nach deinem persönlichen Theorie-Ausweis. Danach den Code im Raum noch einmal scannen."); return; }
   if (laeuft) return; laeuft = true;
   zeige("", "Einen Moment …", "");
   try {
@@ -82,7 +82,10 @@ function start() {
   // Der Ausweis und der Code verschwinden gleich aus der Adresszeile (Verlauf, Bildschirmfoto)
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   if (k !== null) {
-    if (/^[0-9a-f]{64}$/.test(k) && merke("tq-ausweis", k)) zeige("gut", "Dein Handy ist eingerichtet", "Jetzt den Code auf dem Bildschirm im Theorieraum scannen. Deinen persönlichen Link bitte aufheben und nicht weitergeben.");
+    const alt = lies("tq-ausweis");
+    // ein fremder Link darf den gespeicherten Ausweis nicht unbemerkt ersetzen
+    if (/^[0-9a-f]{64}$/.test(k) && alt && alt !== k && !confirm("Auf diesem Handy ist schon ein Ausweis gespeichert. Durch den neuen ersetzen?\nNur bestätigen, wenn der neue Link für dich ist.")) zeige("", "Nichts geändert", "Dein bisheriger Ausweis bleibt auf diesem Handy gespeichert.");
+    else if (/^[0-9a-f]{64}$/.test(k) && merke("tq-ausweis", k)) zeige("gut", "Dein Handy ist eingerichtet", "Dein Ausweis ist auf diesem Handy gespeichert. Nicht weitergeben. Jetzt den Code auf dem Bildschirm im Theorieraum scannen.");
     else zeige("schlecht", "Einrichten ging nicht", "Bitte öffne den Link in Safari oder Chrome, nicht im privaten Fenster.");
     return;
   }
