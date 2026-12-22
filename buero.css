@@ -1778,3 +1778,41 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
   .nb-tab td.aktionen .knopf{width:100%;}
 }
 @media print{.nb-dialog{display:none;}}
+/* R2 T2: Online-Anmeldung (Büro-Seite „Anmeldungen“, Einstellungen, Vertrag). Design B: Haarlinien, runde Marken, keine Schatten */
+.an-karte{margin-top:var(--a4);}
+.an-hinweis{display:flex;flex-wrap:wrap;gap:var(--a2) var(--a3);align-items:center;margin:0 0 var(--a4);}
+.an-marken .marke-pill{border-radius:12px;}
+.an-reiter{margin:0 0 var(--a3);}
+.an-reiter .tab .zahl{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:700;text-align:center;}
+.an-reiter .tab[aria-current="page"] .zahl{background:rgba(255,255,255,.2);color:inherit;}
+.an-tabelle td{vertical-align:top;}
+.an-tabelle .aktionen-box{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;}
+.an-marken{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;white-space:normal;}
+.an-marken .marke-pill{white-space:normal;}
+.an-kopf{margin:0 0 var(--a3);}
+.an-weiter{margin-top:var(--a3);align-items:center;gap:var(--a3);}
+.an-vertrag{margin-top:var(--a4);padding-top:var(--a3);border-top:1px solid var(--line-soft);}
+.an-vertrag h3{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:16px;margin:0 0 6px;}
+.an-sign{margin:6px 0 8px 18px;padding:0;}
+.an-links{margin-top:var(--a3);border:1px solid var(--line);border-radius:var(--r-feld);padding:var(--a3);background:var(--surface);}
+.an-links p{margin:0 0 var(--a2);}
+.an-block{padding:10px 0;border-bottom:1px solid var(--line-soft);}
+.an-block .es-name{margin-bottom:var(--a2);}
+.an-einleitung{margin:0 0 var(--a3);}
+.an-link-wert{display:flex;gap:var(--a2);align-items:center;flex-wrap:wrap;}
+.an-link-wert input{flex:1 1 260px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--feld);border-radius:var(--r-feld);background:var(--surface);font-size:15px;}
+.an-qr-inhalt{display:flex;gap:var(--a4);align-items:flex-end;flex-wrap:wrap;}
+.an-qr .lu-qr-bild{display:block;width:200px;height:200px;border:1px solid var(--line);border-radius:var(--r-feld);background:#fff;}
+@media (max-width:900px){ .an-tabelle .aktionen-box .knopf{min-height:44px;} }
+/* R2 T2: am Handy je Anmeldung eine Karte statt Tabelle (Knöpfe immer erreichbar, nichts läuft rechts aus dem Bild) */
+@media (max-width:900px){
+  .an-tabelle,.an-tabelle tbody,.an-tabelle tr,.an-tabelle td{display:block;width:100%;min-width:0;}
+  .an-tabelle thead{display:none;}
+  .an-tabelle tr{padding:12px 0;border-bottom:1px solid var(--line-soft);}
+  .an-tabelle td,.an-tabelle td.nur-breit{display:block;padding:2px 0;border:0;white-space:normal;}
+  .an-tabelle .aktionen-box{justify-content:flex-start;min-width:0;max-width:none;margin:8px 0 0;}
+}
+.an-zurueck{margin:0 0 var(--a3);}
+
+/* R2 T2: Zeilenknöpfe auch am Tablet (bis 1100 px) mindestens 44 px hoch */
+@media (max-width:1100px){ .an-tabelle .aktionen-box .knopf{min-height:44px;} }

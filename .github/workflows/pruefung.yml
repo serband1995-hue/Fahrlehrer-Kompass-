@@ -56,6 +56,10 @@ jobs:
         run: node scripts/zugang-regeln-test.mjs
       - name: Startseite je Rolle (Weiterleitung ohne Schleife)
         run: node scripts/startseite-test.mjs
+      - name: "R2 T2: Online-Anmeldung, Edge-Function-Logik (Eingabeprüfung, Spam-Schutz, Vertrag, PDF, Ablage)"
+        run: |
+          sudo apt-get install -y -qq poppler-utils
+          node scripts/anmeldung-test.mjs
       - name: "Datenbank in echtem Postgres (PGlite): W15 Reaktivierungs-Sperre, W11 Papierkorb-Frist je Fahrschule"
         run: |
           npm i --silent --no-save --prefix /tmp/w15-pg @electric-sql/pglite@0.2.17
@@ -82,6 +86,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w46-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/archiv-auto-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
           node scripts/fuhrpark-kern-test.mjs
           bash scripts/kunden-parallel-test.sh
 
@@ -106,6 +111,10 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs
       - name: "Zurück-Taste zwischen App und Büro-Seite (18.12.2026: Vor/Zurück, kein Aufblähen des Verlaufs)"
         run: NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs
+      - name: "R2 T2: Online-Anmeldung (öffentliche Seite am Handy, Büro-Seite je Rolle, Übernahme, Vertrag)"
+        run: |
+          NODE_PATH=$(npm root -g) node scripts/anmeldung-formular-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/anmeldung-buero-test.mjs
       - name: "Strecken per GPS (W35: Aufnahme mit simulierten Positionen, Speichern, Maps-Link, Rechte)"
         run: NODE_PATH=$(npm root -g) node scripts/strecken-test.mjs
       - name: "Verkauf ohne Provision (Büro, keine Provision ans Büro)"
