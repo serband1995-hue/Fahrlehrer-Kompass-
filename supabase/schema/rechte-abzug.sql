@@ -15,7 +15,7 @@
 -- R2 T4 (Migration 20261221_r2_t4_01, NUR als Datei nachgetragen, NICHT live): Dokumente am Schüler. Neu: privater Bucket schueler-dokumente (10 MB, PDF/JPG/PNG/HEIC/WebP),
 --   Tabelle schueler_dokumente (RLS an). Lesen/Anlegen/Ändern = zm_darf(fahrschule_id) (aktives Konto, Büro/Leitung der EIGENEN Fahrschule oder Super-Admin; Fahrlehrer und anon nichts);
 --   Löschen = sd_leitung(fahrschule_id) (nur Leitung/Super-Admin) und nur aus dem Papierkorb (geloescht_am nicht leer). Ändern darf nur Name, Art, Papierkorb (Auslöser sd_nur_name_art_papierkorb).
---   storage.objects (nur bucket_id = schueler-dokumente): lesen/hochladen = zm_darf(erstes Pfadsegment = Fahrschule), Pfad genau <fahrschule>/<schüler>/<datei>; löschen = sd_leitung; kein UPDATE.
+--   storage.objects (nur bucket_id = schueler-dokumente): lesen/hochladen = zm_darf(erstes Pfadsegment = Fahrschule), Pfad genau <fahrschule>/<schüler>/<datei>; löschen = sd_datei_loeschbar (Waise: Büro/Leitung; mit Zeile: Leitung, nur Papierkorb; Hilfsfunktion sd_leitung); kein UPDATE.
 -- W20 (Migrationen 20261201_w20_01/_02, aus der Datei nachgetragen, nicht live gezogen):
 --   * Tabellenrechte: anon hat auf KEINER Tabelle/Sicht in public mehr Rechte, ausser SELECT auf quiz_raeume/quiz_spieler (Quiz ohne
 --     Konto, Realtime). anon und authenticated haben nirgends TRUNCATE/TRIGGER/REFERENCES. authenticated behaelt SELECT/INSERT/UPDATE/
@@ -493,7 +493,7 @@ create policy "Dokumente lesen Buero Leitung" on public.schueler_dokumente for s
   using (public.zm_darf(fahrschule_id));
 create policy "Dokumente anlegen Buero Leitung" on public.schueler_dokumente for insert to authenticated
   with check (public.zm_darf(fahrschule_id) and geloescht_am is null and erstellt_von = auth.uid()
-    and exists (select 1 from public.schueler s where s.id = schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
+    and exists (select 1 from public.schueler s where s.id = schueler_dokumente.schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
 create policy "Dokumente aendern Buero Leitung" on public.schueler_dokumente for update to authenticated
   using (public.zm_darf(fahrschule_id)) with check (public.zm_darf(fahrschule_id));
 create policy "Dokumente endgueltig loeschen Leitung" on public.schueler_dokumente for delete to authenticated

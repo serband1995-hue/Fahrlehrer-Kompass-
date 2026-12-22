@@ -63,7 +63,7 @@ create policy "Dokumente lesen Buero Leitung" on public.schueler_dokumente for s
 drop policy if exists "Dokumente anlegen Buero Leitung" on public.schueler_dokumente;
 create policy "Dokumente anlegen Buero Leitung" on public.schueler_dokumente for insert to authenticated
   with check (public.zm_darf(fahrschule_id) and geloescht_am is null and erstellt_von = auth.uid()
-    and exists (select 1 from public.schueler s where s.id = schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
+    and exists (select 1 from public.schueler s where s.id = schueler_dokumente.schueler_id and s.fahrschule_id = schueler_dokumente.fahrschule_id));
 drop policy if exists "Dokumente aendern Buero Leitung" on public.schueler_dokumente;
 create policy "Dokumente aendern Buero Leitung" on public.schueler_dokumente for update to authenticated
   using (public.zm_darf(fahrschule_id)) with check (public.zm_darf(fahrschule_id));
@@ -119,6 +119,7 @@ create policy "sd Dateien loeschen" on storage.objects for delete to authenticat
 -- ===== 5. Rechte =====
 revoke all on public.schueler_dokumente from anon;
 revoke all on public.schueler_dokumente from authenticated;
+grant select, insert, update, delete on public.schueler_dokumente to service_role; -- Edge Functions (T2: Vertrag aus der Online-Anmeldung)
 grant select, insert, update, delete on public.schueler_dokumente to authenticated;
 revoke all on function public.sd_leitung(uuid) from public, anon;
 grant execute on function public.sd_leitung(uuid) to authenticated;

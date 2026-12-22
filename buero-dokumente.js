@@ -23,6 +23,8 @@ function dokEntwurfOffen(ziel) {
   const f = ziel.querySelector("#dokDatei"), k = ziel.querySelector("#dokInhalt");
   return !!((f && f.files && f.files.length) || (k && DOK_LAEUFT[k.dataset.sid]));
 }
+// ein einziger Lauscher: „⋯“-Menüs schließen bei Klick daneben
+if (!window.__dokMenueZu) { window.__dokMenueZu = true; document.addEventListener("click", (e) => document.querySelectorAll("#dokInhalt details.dok-mehr[open]").forEach((m) => { if (!m.contains(e.target)) m.open = false; })); }
 function dokDarf() { return !!(S.profil && ["buero", "fahrschule_admin", "super_admin"].includes(S.profil.rolle)); }
 function dokLeitung() { return !!(S.profil && ["fahrschule_admin", "super_admin"].includes(S.profil.rolle)); }
 function dokArtName(a) { const x = DOK_ARTEN.find((y) => y[0] === a); return x ? x[1] : "Sonstiges"; }
@@ -104,7 +106,7 @@ function dokStatusHTML(aktiv) {
     : `<p class="dok-status-text"><span class="status-punkt gruen" aria-hidden="true"></span>Alle Nachweise sind abgelegt</p>`;
   const zeile = ([k, t], pflicht) => {
     const z = n(k);
-    return `<li class="dok-pf${z ? " da" : " fehlt"}" data-dok-pf="${k}"><span class="dok-pf-name">${esc(t)}${pflicht ? "" : ' <span class="leise klein">(freiwillig)</span>'}</span>
+    return `<li class="dok-pf${z ? " da" : " fehlt"}${pflicht ? "" : " optional"}" data-dok-pf="${k}"><span class="dok-pf-name">${esc(t)}${pflicht ? "" : ' <span class="leise klein">(freiwillig)</span>'}</span>
       <span class="dok-pf-stand">${z ? `<span class="dok-haken" aria-hidden="true">✓</span> ${z === 1 ? "abgelegt" : z + " Dateien"}` : "fehlt"}</span>
       ${z ? "" : `<button type="button" class="knopf klein" data-dok-hoch="${k}" aria-label="${esc(t)} hochladen">Hochladen</button>`}</li>`;
   };
@@ -142,8 +144,8 @@ function akteDokumente(x) {
 }
 
 /* ---------- Aktionen ---------- */
-async function dokUrl(d, herunterladen) {
-  const res = await supa.storage.from(DOK_BUCKET).createSignedUrl(d.pfad, 60, herunterladen ? { download: true } : undefined) // download: true = fester Name der Datei, kein Dateiname (Schülername) in der Adresse;
+async function dokUrl(d) {
+  const res = await supa.storage.from(DOK_BUCKET).createSignedUrl(d.pfad, 60);
   if (res.error || !res.data || !res.data.signedUrl) throw new Error(res.error ? dokFehlerText(res.error) : "Die Datei konnte nicht geöffnet werden.");
   return res.data.signedUrl;
 }
@@ -151,17 +153,21 @@ async function dokAnsehen(d) {
   const w = window.open("about:blank", "_blank"); // sofort öffnen (Klick zählt), die Adresse folgt
   if (w) { try { w.opener = null; } catch (e) { /* egal */ } }
   try {
-    const url = await dokUrl(d, false);
+    const url = await dokUrl(d);
     if (w) w.location.href = url;
     else toast("Der Browser hat das neue Fenster blockiert. Bitte „Herunterladen“ nehmen.", true);
   } catch (e) { if (w) w.close(); toast(dokFehlerText(e), true); }
 }
 async function dokHerunterladen(d) {
+  // Als Blob laden und mit dem echten Dateinamen speichern (bei fremder Adresse ignoriert der Browser das download-Attribut)
   try {
-    const url = await dokUrl(d, true);
+    const res = await supa.storage.from(DOK_BUCKET).download(d.pfad);
+    if (res.error || !res.data) throw new Error(res.error ? dokFehlerText(res.error) : "Die Datei konnte nicht heruntergeladen werden.");
+    const url = URL.createObjectURL(res.data);
     const a = document.createElement("a");
     a.href = url; a.download = d.dateiname; a.rel = "noopener"; a.style.display = "none";
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000); // nicht zu früh: der Browser liest die Datei erst nach dem Klick
   } catch (e) { toast(dokFehlerText(e), true); }
 }
 async function dokHochladen(x, art, dateien, status) {
@@ -247,7 +253,6 @@ function bindeAkteDokumente(ziel, x) {
   laden(false);
   const up = ziel.querySelector("#dokUpload"); if (up && window.innerWidth >= 900) up.open = true; // am PC gleich offen, am Handy erst nach Tipp
   const tab = ziel.querySelector('.akte-tabs [aria-current="page"]'); if (tab && tab.scrollIntoView) tab.scrollIntoView({ block: "nearest", inline: "center" });
-  document.addEventListener("click", (e) => { if (!kasten.isConnected) return; kasten.querySelectorAll("details.dok-mehr[open]").forEach((m) => { if (!m.contains(e.target)) m.open = false; }); });
   ziel.querySelector("#dokDatei").addEventListener("change", (e) => { const f = e.target.files; ziel.querySelector("#dokDateiName").textContent = !f || !f.length ? "Keine Datei gewählt" : f.length === 1 ? f[0].name : f.length + " Dateien gewählt"; });
   kasten.addEventListener("toggle", (e) => { if (e.target.id === "dokKorb" && DOK[sid]) DOK[sid].korbOffen = e.target.open; }, true);
   kasten.addEventListener("click", (e) => {

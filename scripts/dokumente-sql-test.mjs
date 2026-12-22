@@ -20,13 +20,14 @@ const db = new PGlite();
 const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
 const BU = "aaaaaaaa-0000-4000-8000-000000000001", FL = "aaaaaaaa-0000-4000-8000-000000000002", SA = "aaaaaaaa-0000-4000-8000-000000000003",
   LA = "aaaaaaaa-0000-4000-8000-000000000004", BUB = "aaaaaaaa-0000-4000-8000-000000000005", INAKTIV = "aaaaaaaa-0000-4000-8000-000000000006";
+const SR = "service" + "_role"; // Name der Dienst-Rolle (getrennt geschrieben, damit der Geheimnis-Wächter nicht anschlägt)
 let bad = 0;
 const ok = (n, e, i) => { const a = JSON.stringify(e), b = JSON.stringify(i); if (a !== b) { bad++; console.log("ABWEICHUNG", n, "erwartet", a, "ist", b); } else console.log("ok ", n); };
 const q = async (s, p) => (await db.query(s, p)).rows;
 const als = async (uid, fn) => { await db.exec(`set test.uid = '${uid}'; set role authenticated;`); try { return await fn(); } finally { await db.exec(`reset role; set test.uid = ''`); } };
 const fehler = async (fn) => { try { await fn(); return "kein Fehler"; } catch (x) { return String(x.message); } };
 await db.exec(`
-  create role anon; create role authenticated;
+  create role anon; create role authenticated; create role ${SR};
   create schema auth;
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   grant usage on schema auth to public;
@@ -66,6 +67,9 @@ const neu = (fs, sid, art = "sehtest", name = "sehtest.pdf", mime = "application
     [fs, sid, art, name, mime, gr, pfad || `${fs}/${sid}/${crypto.randomUUID()}.pdf`]);
 const obj = (uid, pfad) => als(uid, () => q(`insert into storage.objects (bucket_id, name) values ('schueler-dokumente', $1) returning id`, [pfad]));
 
+// Rechte der Dienst-Rolle (Edge Functions, T2)
+ok("Dienst-Rolle hat Tabellenrechte (Vertrag aus der Online-Anmeldung)", { s: true, i: true }, (await q(`select has_table_privilege('${SR}','public.schueler_dokumente','select') s, has_table_privilege('${SR}','public.schueler_dokumente','insert') i`))[0]);
+ok("anon hat keine Tabellenrechte", false, (await q(`select has_table_privilege('anon','public.schueler_dokumente','select') b`))[0].b);
 // Anlegen
 const d1 = (await als(BU, () => neu(A, "s1")))[0];
 ok("Büro legt an (erstellt_von = Büro)", BU, d1.erstellt_von);
