@@ -98,6 +98,7 @@
   }
 
   /* ---------- Seite ---------- */
+  const gewaehlt = new Set(); // markiert im Papierkorb
   function reiter() { const m = location.hash.match(/[?&]reiter=([a-z]+)/); return m && ["neu", "uebernommen", "abgelehnt"].includes(m[1]) ? m[1] : "neu"; }
   const vertragVon = (a) => AN.vertraege.find((v) => v.anmeldung_id === a.id) || null;
   function vertragMarke(v) {
@@ -122,7 +123,7 @@
     const kacheln = bdKachelReihe(
       bdKachel({ id: "an-neu", href: "#anmeldungen?reiter=neu", symbol: SY.schueler, name: "Neue Anmeldungen", wert: String(neu.length), hinweis: "Online angemeldet, noch nicht in der Schülerliste." }) +
       bdKachel({ id: "an-uebern", href: "#anmeldungen?reiter=uebernommen", symbol: SY.haken, name: "Übernommen (30 Tage)", wert: String(uebern30) }) +
-      bdKachel({ id: "an-weg", href: "#anmeldungen?reiter=abgelehnt", symbol: SY.korb, name: "Im Papierkorb", wert: String(weg.length), hinweis: "Abgelehnte Anmeldungen. Wiederherstellen geht jederzeit." }) +
+      bdKachel({ id: "an-weg", href: "#anmeldungen?reiter=abgelehnt", symbol: SY.korb, name: "Im Papierkorb", wert: String(weg.length), hinweis: "Abgelehnte Anmeldungen. Nach 7 Tagen für immer weg." }) +
       bdKachel({ id: "an-link", href: "#einstellungen?thema=anmeldung", symbol: SY.link, name: "Online-Anmeldung", wert: an ? "An" : "Aus", hinweis: "Link und QR-Code stehen in den Einstellungen." }));
     const tab = (id, t, n) => `<a class="tab" href="#anmeldungen?reiter=${id}"${r === id ? ' aria-current="page"' : ""}>${t}${n ? ` <span class="zahl">${n}</span>` : ""}</a>`;
     const liste = r === "neu" ? neu : r === "uebernommen" ? uebern : weg;
@@ -134,12 +135,12 @@
         ? `<button class="knopf klein haupt" type="button" data-an-uebernehmen="${esc(a.id)}">Übernehmen</button><button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen / ändern</button><button class="knopf klein" type="button" data-an-ablehnen="${esc(a.id)}">Ablehnen</button>`
         : r === "uebernommen"
           ? `<button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen</button><button class="knopf klein" type="button" data-an-zurueck="${esc(a.id)}">Zurück auf „neu“</button>`
-          : `<button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen</button><button class="knopf klein haupt" type="button" data-an-holen="${esc(a.id)}">Wiederherstellen</button>`;
+          : `<button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen</button><button class="knopf klein haupt" type="button" data-an-holen="${esc(a.id)}">Wiederherstellen</button><button class="knopf klein gefahr" type="button" data-an-weg="${esc(a.id)}">Endgültig löschen</button>`;
       return `<tr data-an-zeile="${esc(a.id)}">
-        <td><b>${esc(name(a))}</b><div class="unter">${esc(datumDE(String(a.geburtsdatum).slice(0, 10)))}${al != null ? ` (${al} Jahre)` : ""}</div></td>
+        <td>${r === "abgelehnt" ? pkKasten(a.id, "Anmeldung von " + name(a), gewaehlt) : ""}<b>${esc(name(a))}</b><div class="unter">${esc(datumDE(String(a.geburtsdatum).slice(0, 10)))}${al != null ? ` (${al} Jahre)` : ""}</div></td>
         <td class="nur-breit">${esc(a.telefon || "")}<div class="unter">${esc(a.email || "")}</div></td>
         <td>${esc(KN[a.klasse] || a.klasse)}${(a.vorbesitz || []).length ? `<div class="unter">hat: ${esc(a.vorbesitz.join(", "))}</div>` : ""}</td>
-        <td class="zeitspalte">${esc(zeitDE(a.eingegangen_am))}${marken ? `<div class="unter an-marken">${marken}</div>` : ""}</td>
+        <td class="zeitspalte">${esc(zeitDE(a.eingegangen_am))}${r === "abgelehnt" ? `<div class="unter">${esc(pkRestText(a.geloescht_am))}</div>` : ""}${marken ? `<div class="unter an-marken">${marken}</div>` : ""}</td>
         <td class="aktionen"><div class="aktionen-box">${aktion}</div></td></tr>`;
     }).join("");
     const leer = { neu: "Keine neuen Anmeldungen.", uebernommen: "Noch nichts übernommen.", abgelehnt: "Der Papierkorb ist leer." }[r];
@@ -147,16 +148,18 @@
       <div class="karte an-karte">
         <div class="tabs an-reiter" role="tablist" aria-label="Anmeldungen">${tab("neu", "Neu", neu.length)}${tab("uebernommen", "Übernommen", uebern.length)}${tab("abgelehnt", "Papierkorb", weg.length)}</div>
         ${AN.fehler ? `<p class="fl-warnung">${esc(AN.fehler)}</p>` : ""}
+        ${r === "abgelehnt" && liste.length ? pkLeisteHTML(true) : ""}
         ${liste.length ? `<table class="tabelle an-tabelle" data-csv="Anmeldungen"><thead><tr><th>Name</th><th class="nur-breit">Kontakt</th><th>Klasse</th><th>Eingegangen</th><th></th></tr></thead><tbody>${zeilen}</tbody></table>` : `<p class="leer">${leer}</p>`}
         ${!an && !L.length ? `<p class="leise klein">Die Online-Anmeldung ist ausgeschaltet. Einschalten, Link und QR-Code: <a href="#einstellungen?thema=anmeldung">Einstellungen › Online-Anmeldung</a>.</p>` : ""}
-        <p class="leise klein">„Übernehmen“ legt den Schüler in der Schülerliste an (Fahrlehrer wählst du danach in der Akte). „Ablehnen“ legt die Anmeldung in den Papierkorb, zurückholen geht jederzeit.</p>
+        <p class="leise klein">„Übernehmen“ legt den Schüler in der Schülerliste an (Fahrlehrer wählst du danach in der Akte). „Ablehnen“ legt die Anmeldung in den Papierkorb. Dort kannst du sie 7 Tage lang zurückholen, danach ist sie für immer weg.</p>
       </div>`;
   }
   function bindeAnmeldungen(ziel) {
     const n = ziel.querySelector("#anNochmal"); if (n) n.addEventListener("click", () => { AN.fehler = ""; AN.da = null; zeichne(); });
     const nach = (sel, fn) => ziel.querySelectorAll(sel).forEach((b) => b.addEventListener("click", () => fn(b.dataset[Object.keys(b.dataset).find((k) => k.startsWith("an"))])));
     nach("[data-an-uebernehmen]", (id) => uebernehmen(id, true)); nach("[data-an-ansehen]", dialog); nach("[data-an-ablehnen]", ablehnen);
-    nach("[data-an-holen]", holen); nach("[data-an-zurueck]", zurueckAufNeu);
+    nach("[data-an-holen]", holen); nach("[data-an-zurueck]", zurueckAufNeu); nach("[data-an-weg]", (id) => endgueltig([id]));
+    pkLeisteBinden(ziel, { gewaehlt, zurueckGeht: () => true, zurueck: vieleHolen, weg: endgueltig });
   }
 
   /* ---------- Ändern, ablehnen, zurückholen ---------- */
@@ -180,6 +183,20 @@
     const a = findA(id); if (!a) return;
     if (!(await setze(id, { status: "neu", geloescht_am: null }, { status: "abgelehnt" }))) return;
     zeichne(); toast(`${name(a)} ist wieder bei den neuen Anmeldungen`);
+  }
+  async function vieleHolen(ids) {
+    let n = 0;
+    for (const id of ids) { if (await setze(id, { status: "neu", geloescht_am: null }, { status: "abgelehnt" })) { n++; gewaehlt.delete(id); } }
+    zeichne(); if (n === ids.length) toast(n === 1 ? "1 Anmeldung ist wieder bei „Neu“" : `${n} Anmeldungen sind wieder bei „Neu“`);
+  }
+  async function endgueltig(ids, leeren) {
+    if (!ids.length || !(await pkFrageWeg(ids.length, ["Anmeldung", "Anmeldungen"], leeren))) return;
+    const res = await supa.rpc("anmeldungen_endgueltig_loeschen", { p_ids: ids });
+    if (res.error) { toast("Nicht gelöscht: " + (typeof dbFehlerText === "function" ? dbFehlerText(res.error) : res.error.message), true); return; }
+    const weg = new Set(res.data || []); AN.liste = AN.liste.filter((a) => !weg.has(a.id)); weg.forEach((id) => gewaehlt.delete(id));
+    if (weg.size < ids.length) { await laden(true); toast(`${weg.size} endgültig gelöscht, ${ids.length - weg.size} nicht (inzwischen geändert).`, true); }
+    else toast(weg.size === 1 ? "Endgültig gelöscht" : `${weg.size} Anmeldungen endgültig gelöscht`);
+    zeichne();
   }
   async function zurueckAufNeu(id) {
     const a = findA(id); if (!a) return;

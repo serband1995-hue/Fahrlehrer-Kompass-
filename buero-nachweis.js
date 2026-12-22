@@ -119,27 +119,50 @@ function nwFehlerText(e, sonst) {
   if (/Zahlung ausstehend/.test(e.message || "")) return typeof ZAHLUNG_MELDUNG === "string" ? ZAHLUNG_MELDUNG : "Zahlung ausstehend";
   return e.code === "P0001" ? "die Leitung hat diesen Termin entfernt" : e.message;
 }
-// K7: Papierkorb – gelöscht und im Archiv aufbewahrt oder Fehleintrag (nach den eingestellten Tagen endgültig weg, Vorgabe 30)
-// Tage im Papierkorb: Einstellung papierkorb.tage (7–90, Vorgabe 30), der Server leert danach (W11 S3)
-function nwPapierkorbTage() { try { return window.KE && KE.zahl ? KE.zahl("papierkorb.tage", "tage", 30, 7, 90) : 30; } catch (e) { return 30; } }
-const NW_ARCHIV_TEXT = "Gelöscht, bleibt im Archiv (Aufbewahrungspflicht)";
+// P7 (22.12.2026): Gelöscht ist gelöscht. Alles liegt höchstens 7 Tage im Papierkorb, auch gefahrene und unterschriebene Stunden, dann löscht es
+// der Server endgültig (papierkorb_leeren). Kein Archiv, keine einstellbare Frist mehr.
+const PK_TAGE = 7;
 function nwStorno(t) { const s = (t.payload || {}).storno; return s && typeof s === "object" ? s : null; }
-function nwRestTage(t) {
-  const ab = Date.parse(t.geloescht_am || t.aktualisiert_am || "");
-  const tage = nwPapierkorbTage();
-  if (isNaN(ab)) return tage;
-  return Math.max(0, tage - Math.floor((Date.now() - ab) / 86400000));
-}
+// Resttage ab dem Löschen; Text für alle Papierkörbe im Büro (Termine, Dokumente, Anmeldungen)
+function pkRestTage(ab) { const z = Date.parse(ab || ""); return isNaN(z) ? PK_TAGE : Math.max(0, PK_TAGE - Math.floor((Date.now() - z) / 86400000)); }
+function pkRestText(ab) { const n = pkRestTage(ab); return n > 1 ? `wird in ${n} Tagen endgültig gelöscht` : n === 1 ? "wird morgen endgültig gelöscht" : "wird heute endgültig gelöscht"; }
 function nwPapierkorbText(t) {
-  // Aufbewahrt wird nur, was der Server so vermerkt hat (payload.storno) oder was unterschrieben ist (wie pkHTML). Alles andere löscht der Server nach den eingestellten Tagen.
-  const p = t.payload || {}, st = nwStorno(t);
-  if (st || p.signed || (p.signaturUngueltig && typeof p.signaturUngueltig === "object")) {
-    const g = st && !st.automatisch && st.grund && st.grund !== "ohne Grund" ? st.grund : ""; // der automatische Vermerk des Servers hat keinen echten Grund
-    return NW_ARCHIV_TEXT + (g ? `, Grund: „${g}“` : "");
-  }
-  if (!t.geloescht_am) return "liegt im Papierkorb";
-  const n = nwRestTage(t);
-  return n > 1 ? `wird in ${n} Tagen endgültig gelöscht` : n === 1 ? "wird morgen endgültig gelöscht" : "wird heute endgültig gelöscht";
+  const st = nwStorno(t);
+  const g = st && !st.automatisch && st.grund && st.grund !== "ohne Grund" ? st.grund : ""; // der automatische Vermerk des Servers hat keinen echten Grund
+  return (t.geloescht_am ? pkRestText(t.geloescht_am) : "liegt im Papierkorb") + (g ? `, Grund: „${g}“` : "");
+}
+/* Markieren und gemeinsam handeln: gleiche Leiste für Termine, Dokumente und Anmeldungen.
+   pkLeisteHTML(anzahl, o) zeichnet sie, pkLeisteBinden(box, o) hält Kästchen, Zähler und Knöpfe zusammen.
+   o = { gewaehlt: Set, endgueltig: darf endgültig löschen, zurueckGeht(id), zurueck(ids), weg(ids), alleIds() } */
+function pkKasten(id, name, gewaehlt) { return `<label class="pk-kasten"><input type="checkbox" data-pkwahl="${esc(id)}"${gewaehlt.has(id) ? " checked" : ""} aria-label="${esc(name)} markieren"></label>`; }
+function pkLeisteHTML(endgueltig) {
+  return `<div class="pk-leiste"><label class="pk-alle"><input type="checkbox" data-pkalle> <span>Alle markieren</span></label>
+    <span class="pk-tun"><button type="button" class="knopf klein" data-pkviele="zurueck" disabled>Wiederherstellen</button>${endgueltig ? `<button type="button" class="knopf klein gefahr" data-pkviele="weg" disabled>Endgültig löschen</button><button type="button" class="knopf klein gefahr" data-pkviele="leeren">Papierkorb leeren</button>` : ""}</span></div>`;
+}
+function pkLeisteBinden(box, o) {
+  const leiste = box.querySelector(".pk-leiste"); if (!leiste) return;
+  const kaesten = () => [...box.querySelectorAll("[data-pkwahl]")], alle = leiste.querySelector("[data-pkalle]");
+  const knopf = (k) => leiste.querySelector(`[data-pkviele="${k}"]`);
+  const stand = () => {
+    const ids = kaesten().map((k) => k.dataset.pkwahl); [...o.gewaehlt].forEach((id) => { if (!ids.includes(id)) o.gewaehlt.delete(id); });
+    const n = o.gewaehlt.size, z = [...o.gewaehlt].filter((id) => o.zurueckGeht(id)).length;
+    alle.checked = n > 0 && n === ids.length; alle.indeterminate = n > 0 && n < ids.length;
+    knopf("zurueck").disabled = !z; knopf("zurueck").textContent = z ? `Wiederherstellen (${z})` : "Wiederherstellen";
+    const w = knopf("weg"); if (w) { w.disabled = !n; w.textContent = n ? `Endgültig löschen (${n})` : "Endgültig löschen"; }
+  };
+  kaesten().forEach((k) => k.addEventListener("change", () => { if (k.checked) o.gewaehlt.add(k.dataset.pkwahl); else o.gewaehlt.delete(k.dataset.pkwahl); stand(); }));
+  alle.addEventListener("change", () => { kaesten().forEach((k) => { k.checked = alle.checked; if (alle.checked) o.gewaehlt.add(k.dataset.pkwahl); else o.gewaehlt.delete(k.dataset.pkwahl); }); stand(); });
+  leiste.querySelectorAll("[data-pkviele]").forEach((b) => b.addEventListener("click", async () => {
+    const ids = b.dataset.pkviele === "leeren" ? kaesten().map((k) => k.dataset.pkwahl) : [...o.gewaehlt];
+    const knoepfe = [...leiste.querySelectorAll("button")]; knoepfe.forEach((x) => { x.disabled = true; });
+    try { if (b.dataset.pkviele === "zurueck") await o.zurueck(ids.filter((id) => o.zurueckGeht(id))); else await o.weg(ids, b.dataset.pkviele === "leeren"); }
+    finally { if (leiste.isConnected) { knoepfe.forEach((x) => { x.disabled = false; }); stand(); } }
+  }));
+  stand();
+}
+// Eine Rückfrage für alles Endgültige (lässt sich nicht rückgängig machen)
+function pkFrageWeg(n, was, leeren) {
+  return bestaetige(leeren ? "Papierkorb leeren?" : "Endgültig löschen?", `${n === 1 ? "1 " + was[0] + " wird" : n + " " + was[1] + " werden"} jetzt für immer gelöscht.\nDas lässt sich nicht rückgängig machen.`, "Ja, endgültig löschen", "Nein, behalten", true);
 }
 function nwSpurWer(p) { return p.bearbeiter || (teamPerson(p.geaendert_von) || {}).name || (p.geaendert_von ? "unbekannt" : "System"); }
 function nwSpurZeile(p, t) {
@@ -185,7 +208,7 @@ function nwUebersichtHTML(x, d, st) {
     <div class="nw-kopf"><h3>Gefahrene Stunden (${st.gelaufen.length})</h3><button type="button" class="knopf klein" id="nwNeu">+ Fahrstunde nachtragen</button></div>
     ${zeilen ? `<ul class="nw-liste">${zeilen}</ul>` : `<p class="leise klein">Noch keine gefahrene Stunde im Kalender.</p>`}
     <details class="nw-details"><summary>Papierkorb (${d.papierkorb.length})</summary>
-      ${d.papierkorb.length ? `<ul class="nw-liste">${d.papierkorb.map((t) => `<li class="nw-zeile"><span class="nw-wann">${esc(datumDE(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")}</span><span class="nw-was">${esc(nwArtText(t))}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}</span></span><span class="nw-knoepfe"><button type="button" class="knopf klein" data-nwzurueck="${esc(t.id)}">Wiederherstellen</button></span></li>`).join("")}</ul>` : `<p class="leise klein">Leer. Gelöschte Stunden landen hier und lassen sich zurückholen.</p>`}
+      ${d.papierkorb.length ? `<ul class="nw-liste">${d.papierkorb.map((t) => `<li class="nw-zeile"><span class="nw-wann">${esc(datumDE(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")}</span><span class="nw-was">${esc(nwArtText(t))}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}</span></span><span class="nw-knoepfe"><button type="button" class="knopf klein" data-nwzurueck="${esc(t.id)}">Wiederherstellen</button></span></li>`).join("")}</ul>` : `<p class="leise klein">Leer. Gelöschte Stunden landen hier und lassen sich 7 Tage lang zurückholen.</p>`}
     </details>
     <details class="nw-details"><summary>Verlauf der Änderungen (${d.spur.length})</summary>
       ${d.spurFehlt ? `<p class="leise klein">Verlauf konnte nicht geladen werden.</p>` : d.spur.length ? `<ul class="nw-spur">${d.spur.map((p) => `<li>${nwSpurZeile(p, termin(p.datensatz_id))}</li>`).join("")}</ul>` : `<p class="leise klein">Noch keine Änderung. Jede Änderung wird hier mit Name, Zeit, altem und neuem Wert festgehalten.</p>`}
@@ -491,12 +514,11 @@ function nwDrucken(x, d, st, teil) {
   k("nwDruck", () => DRUCK.drucken(w)); k("nwZu", () => w.close());
 }
 
-/* ---------- K7: Papierkorb der ganzen Fahrschule (unten im Kalender, einklappbar) ----------
-   Gelöschte Termine der letzten Zeit mit „Wiederherstellen“. Fehleinträge: „wird in X Tagen endgültig gelöscht“
-   (Datenbank-Funktion papierkorb_leeren, täglich und beim Laden). Gefahrene/unterschriebene Stunden: eigene Liste,
-   bleiben aufbewahrt. Läuft auch mit alter Datenbank (ohne geloescht_am / papierkorb_leeren). */
+/* ---------- K7/P7: Papierkorb der ganzen Fahrschule (unten im Kalender, einklappbar) ----------
+   Alle gelöschten Termine, höchstens 7 Tage lang (Datenbank-Funktion papierkorb_leeren, täglich und beim Laden).
+   Einzeln oder markiert: wiederherstellen oder sofort endgültig löschen (termine_endgueltig_loeschen); „Papierkorb leeren“ nimmt alles, was gezeigt wird. */
 const PK_MAX = 300;
-const PK = { fs: null, voll: false, daten: null, zeit: 0, laedt: false, offen: false, stornoOffen: false, geleert: false, fehler: "" };
+const PK = { fs: null, voll: false, daten: null, zeit: 0, laedt: false, offen: false, geleert: false, fehler: "", gewaehlt: new Set() };
 async function pkHolen() {
   if (PK.laedt) return; PK.laedt = true;
   const fs = S.fsId;
@@ -518,42 +540,56 @@ function pkArt(t) { return NW_FAHRT_ARTEN.includes(t.art || "fahrstunde") ? nwAr
 // Abgesagte Prüfung (Prüfungstafel hat die Verknüpfung gelöst) und online gebuchte Stunde (Absage ist raus): nicht zurückholen
 function pkNichtZurueck(t) { return t.art === "pruefung" ? "Prüfung: bitte auf der Prüfungstafel neu planen" : (t.payload || {}).onlineBookingId ? "online gebucht: Absage ist raus, bitte neu buchen" : ""; }
 function pkZeile(t) {
-  const nein = pkNichtZurueck(t);
-  return `<li class="nw-zeile"><span class="nw-wann"><b>${esc(datumDE(t.datum))}</b> ${esc(t.von || "")}–${esc(t.bis || "")}</span>
-    <span class="nw-was">${esc(pkArt(t))}, ${esc(schuelerName(t.schueler_id) || "ohne Schüler")}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}</span></span>
-    <span class="nw-knoepfe">${nein ? `<span class="leise klein">${esc(nein)}</span>` : `<button type="button" class="knopf klein" data-pkzurueck="${esc(t.id)}">Wiederherstellen</button>`}${typeof nbPapierkorbKnopf === "function" ? nbPapierkorbKnopf(t) : ""}</span></li>`;
+  const nein = pkNichtZurueck(t), kurz = `${pkArt(t)} vom ${datumDE(t.datum)}`;
+  return `<li class="nw-zeile pk-zeile">${pkKasten(t.id, kurz, PK.gewaehlt)}<span class="nw-wann"><b>${esc(datumDE(t.datum))}</b> ${esc(t.von || "")}–${esc(t.bis || "")}</span>
+    <span class="nw-was">${esc(pkArt(t))}, ${esc(schuelerName(t.schueler_id) || "ohne Schüler")}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}${nein ? "<br>" + esc(nein) : ""}</span></span>
+    <span class="nw-knoepfe">${nein ? "" : `<button type="button" class="knopf klein" data-pkzurueck="${esc(t.id)}">Wiederherstellen</button>`}${typeof nbPapierkorbKnopf === "function" ? nbPapierkorbKnopf(t) : ""}<button type="button" class="knopf klein gefahr" data-pkweg="${esc(t.id)}" aria-label="${esc(kurz)} endgültig löschen">Endgültig löschen</button></span></li>`;
 }
 function pkHTML() {
   const alle = PK.daten || [];
-  const bleibt = alle.filter((t) => { const p = t.payload || {}; return nwStorno(t) || p.signed || (p.signaturUngueltig && typeof p.signaturUngueltig === "object"); });
-  const weg = alle.filter((t) => !bleibt.includes(t));
   return `<details class="karte nw-details pk-karte" id="pkKarte"${PK.offen ? " open" : ""}><summary>Papierkorb (${PK.daten ? alle.length + (PK.voll ? "+" : "") : "…"})</summary>
     ${PK.fehler ? `<p class="leise klein">Papierkorb konnte nicht geladen werden.</p>` : !PK.daten ? `<p class="leise klein">Lädt …</p>` : `
-    <p class="leise klein">Gelöschte Termine. Fehleinträge werden nach ${nwPapierkorbTage()} Tagen endgültig gelöscht; gefahrene und unterschriebene Stunden bleiben im Archiv (Aufbewahrungspflicht). Der Verlauf jeder Stunde bleibt.</p>
+    <p class="leise klein">Gelöschte Termine liegen hier höchstens ${PK_TAGE} Tage. Danach sind sie für immer weg, auch gefahrene und unterschriebene Stunden.</p>
     ${PK.voll ? `<p class="leise klein">Gezeigt werden die letzten ${PK_MAX} gelöschten Termine.</p>` : ""}
-    ${weg.length ? `<ul class="nw-liste">${weg.map(pkZeile).join("")}</ul>` : `<p class="leise klein">Keine gelöschten Termine.</p>`}
-    ${bleibt.length ? `<details class="nw-details" id="pkStorno"${PK.stornoOffen ? " open" : ""}><summary>Gelöscht, bleibt im Archiv (Aufbewahrungspflicht) (${bleibt.length})</summary><ul class="nw-liste">${bleibt.map(pkZeile).join("")}</ul></details>` : ""}`}
+    ${alle.length ? pkLeisteHTML(true) + `<ul class="nw-liste">${alle.map(pkZeile).join("")}</ul>` : `<p class="leise klein">Keine gelöschten Termine.</p>`}`}
   </details>`;
+}
+// Mehrere zurückholen: nacheinander, damit eine Sperre (Zahlung ausstehend, Doppelbuchung) nur den einen Termin trifft
+async function pkZurueckholen(ids) {
+  const da = [], nicht = [];
+  for (const id of ids) {
+    const t = (PK.daten || []).find((x) => x.id === id); if (!t || pkNichtZurueck(t)) continue;
+    const res = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).eq("id", id).eq("geloescht", true).select("*");
+    if (res.error || !res.data || !res.data.length) { nicht.push(`${datumDE(t.datum)} ${t.von || ""}: ${nwFehlerText(res.error, "nicht mehr im Papierkorb")}`); continue; }
+    da.push(t); PK.daten = PK.daten.filter((x) => x.id !== id); PK.gewaehlt.delete(id); nwMerken(res.data[0]);
+  }
+  if (da.length) zeichne();
+  if (nicht.length) { PK.zeit = 0; toast(`${da.length ? da.length + " wieder da, " : ""}${nicht.length} nicht zurückgeholt. ${nicht[0]}`, true); if (!da.length) zeichne(); }
+  else if (da.length) toast(da.length === 1 ? `${pkArt(da[0])} vom ${datumDE(da[0].datum)} ist wieder da` : `${da.length} Termine sind wieder da`);
+}
+async function pkEndgueltig(ids, leeren) {
+  if (!ids.length || !(await pkFrageWeg(ids.length, ["Termin", "Termine"], leeren))) return;
+  const res = await supa.rpc("termine_endgueltig_loeschen", { p_ids: ids });
+  if (res.error) { toast("Nicht gelöscht: " + nwFehlerText(res.error, "keine Berechtigung"), true); return; }
+  const weg = new Set(res.data || []);
+  PK.daten = (PK.daten || []).filter((x) => !weg.has(x.id)); weg.forEach((id) => PK.gewaehlt.delete(id));
+  if (weg.size < ids.length || PK.voll) PK.zeit = 0; // etwas blieb liegen (inzwischen zurückgeholt?) oder es gibt noch mehr: neu laden
+  zeichne();
+  if (weg.size < ids.length) toast(`${weg.size} endgültig gelöscht, ${ids.length - weg.size} nicht (inzwischen geändert). Die Liste wird neu geladen.`, true);
+  else toast(weg.size === 1 ? "Endgültig gelöscht" : `${weg.size} Termine endgültig gelöscht`);
 }
 function pkZeigen(ziel) {
   if (!ziel || !S.fsId) return;
-  if (PK.fs !== S.fsId) { PK.fs = S.fsId; PK.daten = null; PK.zeit = 0; PK.geleert = false; PK.fehler = ""; } // andere Fahrschule: nichts von der vorigen zeigen
+  if (PK.fs !== S.fsId) { PK.fs = S.fsId; PK.daten = null; PK.zeit = 0; PK.geleert = false; PK.fehler = ""; PK.gewaehlt.clear(); } // andere Fahrschule: nichts von der vorigen zeigen
   let box = ziel.querySelector("#buPapierkorb");
   if (!box) { box = document.createElement("div"); box.id = "buPapierkorb"; ziel.appendChild(box); }
   const neu = () => {
     box.innerHTML = pkHTML();
     const k = box.querySelector("#pkKarte"); if (k) k.addEventListener("toggle", () => { PK.offen = k.open; });
-    const s = box.querySelector("#pkStorno"); if (s) s.addEventListener("toggle", () => { PK.stornoOffen = s.open; });
+    pkLeisteBinden(box, { gewaehlt: PK.gewaehlt, zurueckGeht: (id) => { const t = (PK.daten || []).find((x) => x.id === id); return !!t && !pkNichtZurueck(t); }, zurueck: pkZurueckholen, weg: pkEndgueltig });
+    box.querySelectorAll("[data-pkweg]").forEach((b) => b.addEventListener("click", () => pkEndgueltig([b.dataset.pkweg])));
     box.querySelectorAll("[data-nb-pk]").forEach((b) => b.addEventListener("click", () => { const t = (PK.daten || []).find((x) => x.id === b.dataset.nbPk); if (t && typeof nbAnbietenSicher === "function") nbAnbietenSicher(t); })); // R2/T3: Freien Termin anbieten
-    box.querySelectorAll("[data-pkzurueck]").forEach((b) => b.addEventListener("click", async () => {
-      const t = (PK.daten || []).find((x) => x.id === b.dataset.pkzurueck); if (!t) return;
-      b.disabled = true;
-      const res = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).eq("id", t.id).select("*");
-      if (res.error || !res.data || !res.data.length) { b.disabled = false; toast("Zurückholen ging nicht: " + nwFehlerText(res.error, "keine Berechtigung"), true); return; }
-      PK.daten = (PK.daten || []).filter((x) => x.id !== t.id);
-      nwMerken(res.data[0]); zeichne();
-      toast(`${pkArt(t)} vom ${datumDE(t.datum)} ist wieder da`);
-    }));
+    box.querySelectorAll("[data-pkzurueck]").forEach((b) => b.addEventListener("click", async () => { b.disabled = true; await pkZurueckholen([b.dataset.pkzurueck]); if (b.isConnected) b.disabled = false; }));
   };
   neu();
   if (!PK.daten || Date.now() - PK.zeit > 60000) pkHolen().then(() => { if (box.isConnected) neu(); });

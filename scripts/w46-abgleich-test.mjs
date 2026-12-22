@@ -126,8 +126,9 @@ function attrappeEinbauen() {
   }
   fake.client = {
     from: bauer,
-    rpc(name) {
+    rpc(name, args) {
       let data = null;
+      if (name === "termine_endgueltig_weg") { if (window.__wegFehler) { const error = window.__wegFehler; return { then(ok, fail) { return Promise.resolve({ data: null, error }).then(ok, fail); } }; } data = (args.p_ids || []).filter((id) => (window.__weg || []).includes(id)); }
       if (name === "termine_nicht_mehr_meine") data = [];
       else if (name === "schueler_uebergabe_historie") data = { fahrstunden: [], pruefungen: [] };
       return { then(ok, fail) { return Promise.resolve({ data, error: null }).then(ok, fail); } };
@@ -539,6 +540,38 @@ fall("R2 Richter: erst Konflikt gemeldet, dann übernimmt das Handy die Büro-Ko
   if (nachher.length) f("roter Eintrag bleibt: " + nachher);
   const z = await zeile("kalender_pruefungen", "P5");
   if (z.result !== "pass") f("Büro-Ergebnis überschrieben: " + z.result);
+});
+
+fall("P7a Termin offline geändert, inzwischen endgültig gelöscht: kommt NICHT zurück, verschwindet am Handy", async (f) => {
+  await neu(); await setzeLokal("lessons", [termin("W1"), termin("W2", { von: "12:00", bis: "13:30" })]); await bruecke();
+  await ruf(() => { window.__weg = ["W1"]; window.__wegFehler = null; const T = window.__fake.T; T.kalender_termine = T.kalender_termine.filter((r) => r.id !== "W1"); DB.lessons.find((x) => x.id === "W1").note = "im Funkloch"; });
+  await bruecke();
+  if (await zeile("kalender_termine", "W1")) f("endgültig Gelöschtes wieder angelegt");
+  if (await ruf(() => DB.lessons.some((x) => x.id === "W1"))) f("liegt noch am Handy");
+  if (!(await zeile("kalender_termine", "W2"))) f("anderer Termin verschwunden");
+});
+fall("P7b dasselbe mit frischer Unterschrift: bleibt gelöscht (ohne Ausnahme)", async (f) => {
+  await neu(); await setzeLokal("lessons", [termin("W3"), termin("W4", { von: "12:00", bis: "13:30" })]); await bruecke();
+  await ruf(() => { window.__weg = ["W3"]; const T = window.__fake.T; T.kalender_termine = T.kalender_termine.filter((r) => r.id !== "W3"); DB.lessons.find((x) => x.id === "W3").signed = true; });
+  await bruecke();
+  if (await zeile("kalender_termine", "W3")) f("wieder angelegt");
+});
+fall("P7c fehlt auf dem Server, aber nicht endgültig gelöscht; und neuer Termin: wird wie bisher hochgeladen", async (f) => {
+  await neu(); await setzeLokal("lessons", [termin("W5"), termin("W6", { von: "12:00", bis: "13:30" })]); await bruecke();
+  await ruf(() => { window.__weg = []; const T = window.__fake.T; T.kalender_termine = T.kalender_termine.filter((r) => r.id !== "W5"); DB.lessons.find((x) => x.id === "W5").note = "geändert"; });
+  await bruecke();
+  if (!(await zeile("kalender_termine", "W5"))) f("nicht hochgeladen");
+});
+fall("P7d Abfrage scheitert (Netz): nichts schreiben, nichts verlieren; Funktion fehlt (alte Datenbank): wie bisher", async (f) => {
+  await neu(); await setzeLokal("lessons", [termin("W7"), termin("W8", { von: "12:00", bis: "13:30" })]); await bruecke();
+  await ruf(() => { window.__weg = ["W7"]; window.__wegFehler = { code: "", message: "Failed to fetch" }; const T = window.__fake.T; T.kalender_termine = T.kalender_termine.filter((r) => r.id !== "W7"); DB.lessons.find((x) => x.id === "W7").note = "x"; });
+  await bruecke();
+  if (await zeile("kalender_termine", "W7")) f("trotz Lesefehler geschrieben");
+  if (!(await ruf(() => DB.lessons.some((x) => x.id === "W7")))) f("trotz Lesefehler am Handy entfernt");
+  await ruf(() => { window.__wegFehler = { code: "PGRST202", message: "Could not find the function" }; });
+  await bruecke();
+  if (!(await zeile("kalender_termine", "W7"))) f("ohne Funktion nicht hochgeladen");
+  await ruf(() => { window.__wegFehler = null; window.__weg = []; });
 });
 
 let rot = 0;

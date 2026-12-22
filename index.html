@@ -5469,11 +5469,24 @@ async function _w46Konflikte(tabelle, art, offen, merk) {
     if (error) throw error; // nichts schreiben, nächster Lauf (wie bei jedem anderen Lesefehler)
     (data || []).forEach(r => server.set(r.id, r));
   }
+  // P7 (22.12.2026): Gelöscht ist gelöscht. Fehlt ein Termin auf dem Server, den dieses Gerät schon abgeglichen hatte, kann er nach 7 Tagen
+  // (oder von Hand) endgültig gelöscht sein. Dann nicht als „neu“ wieder anlegen, sondern auch hier entfernen. Lesefehler: nichts schreiben, nächster Lauf.
+  const endgueltig = new Set();
+  if (art === "termine") {
+    const fehlt = offen.filter(o => !server.has(o.e.id) && (merk[o.e.id] !== undefined || o.e._syncedAt)).map(o => o.e.id);
+    for (let i = 0; i < fehlt.length; i += 150) {
+      const { data, error } = await supa.rpc("termine_endgueltig_weg", { p_ids: fehlt.slice(i, i + 150) });
+      if (error) { if (error.code === "PGRST202") break; throw error; } // Datenbank kennt die Funktion noch nicht: wie bisher
+      (Array.isArray(data) ? data : []).forEach(id => endgueltig.add(id));
+    }
+  }
   const mem = _abglLaden(); const weg = (mem.weg && mem.weg[art]) || {};
   const raus = new Set(); const konflikte = [];
   const bekanntNie = o => merk[o.e.id] === undefined && !o.e._syncedAt; let gleich = false;
   offen.forEach(o => {
-    const r = server.get(o.e.id); if (!r) return; // neu (oder einem anderen Fahrlehrer gegeben – die Datenbank lehnt das ab)
+    const r = server.get(o.e.id);
+    if (!r && endgueltig.has(o.e.id)) { raus.add(o.e.id); konflikte.push({ o, r: { id: o.e.id, datum: o.e.date, von: o.e.von }, wie: "weg" }); return; }
+    if (!r) return; // neu (oder einem anderen Fahrlehrer gegeben – die Datenbank lehnt das ab)
     const rZeit = _w46Ms(r.aktualisiert_am);
     if (r.geloescht) {
       if (weg[o.e.id] != null && weg[o.e.id] === rZeit) return; // selbst gelöscht: „Rückgängig“ darf zurück
@@ -8944,7 +8957,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.21.5";
+const APP_VERSION="2026.12.22.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -9384,7 +9397,7 @@ async function _fsSyncAggJetztKern(){
       if(anders) teile.push(`${anders===1?"eine Angabe war":"einige Angaben waren"} inzwischen woanders geändert, der neue Stand bleibt`);
       if(weg) teile.push(`${weg===1?"ein Eintrag wurde":weg+" Einträge wurden"} inzwischen woanders gelöscht`);
       if(nichtWeg.length) teile.push(`${nichtWeg.length===1?nichtWeg[0]+" wurde":nichtWeg.length+" Einträge wurden"} inzwischen geändert und nicht gelöscht, bitte nochmal ansehen`);
-      // Ein „Rückgängig“-Hinweis (z. B. „Stunde storniert“) bleibt stehen, solange nur „Gespeichert ✓“ zu sagen ist
+      // Ein „Rückgängig“-Hinweis (z. B. „Stunde gelöscht“) bleibt stehen, solange nur „Gespeichert ✓“ zu sagen ist
       const tEl=document.getElementById("toast");
       if(!teile.length&&tEl&&tEl.classList.contains("show")&&tEl.classList.contains("undo")) return true;
       toast(teile.length?"Gespeichert ✓ – "+teile.join(". "):"Gespeichert ✓");
@@ -13931,7 +13944,7 @@ function openEventSheet(kind,id,sid){
       <button class="es-act" id="esCancel">Abgebrochen</button>`}
       ${fcRelevant?`<button class="es-act" id="esGift">Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?`, <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
       ${l.status&&l.status!=="geplant"?`<button class="es-act" id="esReset">Status zurücksetzen</button>`:''}
-      ${_ptIstSpiegel(l)?"":`<button class="es-act danger" id="esDelete">${istNachweisStunde(l)?"Stornieren":"Termin löschen"}</button>`}
+      ${_ptIstSpiegel(l)?"":`<button class="es-act danger" id="esDelete">${istNachweisStunde(l)?"Stunde löschen":"Termin löschen"}</button>`}
       ${_ptIstSpiegel(l)||l.art==="block"||istNachweisStunde(l)||isAbsolved(l.date,l.bis||l.von)?"":`<button class="es-act danger ma-einstieg" id="esMehrAbsagen">Weitere Termine mit absagen …</button>`}
     </div>`);
   { const b1=$("#esPtErg"); if(b1)b1.addEventListener("click",()=>{ closeSheet(); routeErgebnis(l.sid); }); const b2=$("#esToPruef"); if(b2)b2.addEventListener("click",()=>{ closeSheet(); routePruefungen(); }); }
@@ -15554,9 +15567,9 @@ function _loeschenMitRueckgaengig(holen, eintrag, text, neuZeichnen, nachAblauf,
     try{ nachAblauf(); }catch(e){} }; setTimeout(pruef,_undoMs()+300); }
 }
 /* K7 Löschen (🗣 Serband 22.11.2026: „Ich will keinen unnötigen Ballast.“ / „keine Meldungen, wo ich etwas bestätigen soll“)
-   Fehleintrag → sofort weg, „Rückgängig“ (Dauer einstellbar, Vorgabe 6 s; Cloud: Papierkorb, nach den eingestellten Tagen, Vorgabe 30, endgültig leer).
-   Gelaufene oder (je) unterschriebene Nachweis-Stunde → nicht löschen, nur „stornieren“ mit kurzem Grund: sie bleibt
-   im Ausbildungsnachweis als storniert aufbewahrt (gleiche Regel wie termin_ist_nachweis in der Datenbank). */
+   Fehleintrag → sofort weg, „Rückgängig“ (Dauer einstellbar, Vorgabe 6 s; Cloud: Papierkorb, nach spätestens 7 Tagen endgültig weg, P7).
+   Gelaufene oder (je) unterschriebene Nachweis-Stunde → löschen mit kurzem Grund (steht 7 Tage im
+   Papierkorb des Büros). P7, Serband 22.12.2026: auch sie ist danach endgültig weg, es gibt kein Archiv mehr. */
 function istNachweisStunde(l){
   if(!l||!["fahrstunde","sonder","nacht","schalt"].includes(l.art||"fahrstunde"))return false;
   if(l.signed||(l.signaturUngueltig&&typeof l.signaturUngueltig==="object"))return true;
@@ -15654,7 +15667,7 @@ function _lessonEntfernen(l, text, neuZeichnen, nachAblauf, beiRueckgaengig, ohn
     ()=>{ if(absage)_absageVergessen(id); if(l.srcSonder&&sonderAlt&&sonderAlt.length){ const [sid,grp]=l.srcSonder.split(":"); const st=DB.students.find(x=>x.id===sid); if(st)_sfZurueck(st,grp,sonderAlt); }
       try{ beiRueckgaengig&&beiRueckgaengig(); }catch(e){} });
 }
-// Termin löschen mit Rückgängig (ohne Rückfrage). Gelaufene/unterschriebene Stunde: stattdessen Stornieren mit Grund.
+// Termin löschen mit Rückgängig (ohne Rückfrage). Gelaufene/unterschriebene Stunde: vorher kurz nach dem Grund fragen.
 function deleteLessonMitRueckgaengig(id, neuZeichnen){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return false;
   if(istNachweisStunde(l)){ openStornoSheet(id,neuZeichnen); return false; }
@@ -15667,14 +15680,14 @@ function openStornoSheet(id, neuZeichnen){
   const st=DB.students.find(s=>s.id===l.sid);
   // Design K7: ein alter Hinweis (z. B. „Wiederhergestellt“) gehört nicht zu diesem Fenster; laufendes Rückgängig bleibt
   try{ const tt=$("#toast"); if(tt&&!tt.classList.contains("undo"))tt.classList.remove("show"); }catch(e){}
-  openSheet(`<div class="sheet-h">Stunde stornieren</div>
-    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st?esc(st.name)+", ":""}${isoDE(l.date)}, ${esc(l.von||"")}–${esc(l.bis||"")}<br>${l.signed?"Schon unterschrieben.":"Schon gelaufen."} Sie verschwindet aus Kalender und Zählung${_authProfile&&_authProfile.fahrschule_id?" und bleibt im Nachweis als storniert":", der Grund bleibt im Verlauf"}. Warum?</p>
+  openSheet(`<div class="sheet-h">Stunde löschen</div>
+    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st?esc(st.name)+", ":""}${isoDE(l.date)}, ${esc(l.von||"")}–${esc(l.bis||"")}<br>${l.signed?"Schon unterschrieben.":"Schon gelaufen."} Sie verschwindet aus Kalender, Nachweis und Zählung${_authProfile&&_authProfile.fahrschule_id?". Das Büro kann sie 7 Tage lang zurückholen, danach ist sie für immer weg":""}. Warum?</p>
     <div class="es-actions" id="stoGruende">
       ${STORNO_GRUENDE.map((g,i)=>`<button class="es-act" type="button" data-stogrund="${i}">${esc(g)}</button>`).join("")}
     </div>
     <label class="muted-p" for="stoText" style="display:block;font-size:13px;margin:14px 0 6px;">Anderer Grund</label>
     <div style="display:flex;gap:8px;align-items:stretch;"><input id="stoText" type="text" maxlength="120" autocomplete="off" data-kein-entwurf placeholder="kurz, z. B. Schüler krank" style="flex:1;min-width:0;min-height:44px;background:var(--surface);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;">
-    <button class="btn" id="stoLos" type="button" style="min-height:44px;flex:none;" disabled>Stornieren</button></div>`);
+    <button class="btn" id="stoLos" type="button" style="min-height:44px;flex:none;" disabled>Löschen</button></div>`);
   const los=grund=>{ grund=String(grund||"").trim().slice(0,120); if(!grund)return; closeSheet(); stornoLesson(id,grund,neuZeichnen); };
   document.querySelectorAll("[data-stogrund]").forEach(b=>b.addEventListener("click",()=>los(STORNO_GRUENDE[+b.dataset.stogrund])));
   const t=$("#stoText"), k=$("#stoLos");
@@ -15693,7 +15706,7 @@ function stornoLesson(id, grund, neuZeichnen){
   const st=DB.students.find(s=>s.id===l.sid);
   let hEintrag=null;
   if(st)try{ logHist(st,"storno",`Fahrstunde ${isoDE(l.date)} ${l.von||""}–${l.bis||""} storniert: ${grund}`); hEintrag=st.hist[st.hist.length-1]; }catch(e){}
-  _lessonEntfernen(l, "Stunde storniert", neuZeichnen, null, ()=>{ _stornoVergessen(id);
+  _lessonEntfernen(l, "Stunde gelöscht", neuZeichnen, null, ()=>{ _stornoVergessen(id);
     if(st&&hEintrag&&Array.isArray(st.hist)){ const i=st.hist.indexOf(hEintrag); if(i>=0)st.hist.splice(i,1); } },
     !isAbsolved(l.date,l.bis)?false:true); // gelaufene Stunde: keine Absage-Mail an den Schüler; künftige (unterschrieben): ja
   return true;
@@ -15892,7 +15905,7 @@ function _maNichtZeigen(nicht){
     return `<li>${l?esc(isoDE(l.date)+" "+(l.von||"")+"–"+(l.bis||"")+(st?", "+st.name:"")):"Termin"} – ${esc(x.grund)}</li>`; };
   openSheet(`<div class="sheet-h">${nicht.length===1?"1 Termin wurde nicht abgesagt":nicht.length+" Termine wurden nicht abgesagt"}</div>
     <ul class="ma-folgen" id="maNichtListe">${nicht.map(zeile).join("")}</ul>
-    ${nicht.some(x=>(DB.lessons||[]).some(l=>l.id===x.id))?`<p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender. Gelaufene oder unterschriebene Stunden bitte einzeln stornieren.</p>`:""}
+    ${nicht.some(x=>(DB.lessons||[]).some(l=>l.id===x.id))?`<p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender. Gelaufene oder unterschriebene Stunden bitte einzeln löschen.</p>`:""}
     <div class="ma-fuss zwei"><button type="button" class="btn btn-primary" id="maNichtOk" style="flex:1;min-height:50px;">Verstanden</button></div>`);
   $("#maNichtOk").addEventListener("click",()=>closeSheet());
 }

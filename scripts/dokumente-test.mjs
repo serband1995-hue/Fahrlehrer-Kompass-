@@ -226,7 +226,7 @@ for (const user of ["ad-1", "sa-1"]) {
     await page.evaluate(() => { window.__FAKE.entfernenLeer = true; window.__FAKE.tabellen.schueler_dokumente.push({ id: "vd-9", fahrschule_id: window.__FAKE.tabellen.schueler_dokumente[0].fahrschule_id, schueler_id: "s1", art: "sonstiges", dateiname: "x.pdf", mime: "application/pdf", groesse: 5, pfad: "a/s1/x.pdf", erstellt_am: new Date().toISOString(), erstellt_von: null, geloescht_am: new Date().toISOString() }); delete DOK.s1; });
     await zurDok(page, "s2"); await zurDok(page, "s1"); await warte(page, 400); await korbAuf(page);
     await page.click('[data-dok-endgueltig="vd-9"]'); await page.waitForSelector("dialog[open]"); await page.click("dialog[open] button[value=ok]"); await warte(page, 500);
-    pruef(/konnte nicht entfernt werden/.test(await page.locator("#toast").innerText()), "leeres remove-Ergebnis wird nicht gemeldet");
+    pruef(/Die Datei löscht der Server/.test(await page.locator("#toast").innerText()), "leeres remove-Ergebnis wird nicht gemeldet");
   }
   pruef(await page.evaluate(() => !window.__FAKE.tabellen.schueler_dokumente.some((d) => d.id === "vd-4")), `${user}: Zeile nicht gelöscht`);
   pruef(await korbZeilen(page) === 0, `${user}: Papierkorb zeigt das Dokument noch`);

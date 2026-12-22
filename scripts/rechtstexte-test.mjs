@@ -1,7 +1,7 @@
 // Rechtstexte-Test (Runde 1, T5): datenschutz.html, impressum.html, avv.html, unterauftragnehmer.html
 //   R1 jede Seite lädt bei 360 und 1366 px ohne Konsolenfehler, ohne seitliches Wischen
 //   R2 jede Seite zeigt oben „Entwurf – vor Veröffentlichung von einem Anwalt prüfen lassen“ und sichtbare Platzhalter ([…], gelb)
-//   R3 Datenschutz nennt Papierkorb 7 bis 90 Tage, § 31 FahrlG als „rechtlich zu prüfen“, kein Tracking
+//   R3 Datenschutz nennt Papierkorb höchstens 7 Tage, § 31 FahrlG als „rechtlich zu prüfen“, kein Tracking
 //   R4 Büro-Seite: Link „Datenschutz“ führt hin, Zurück-Taste führt zurück zur Büro-Seite
 //   R5 App (Einstellungen): Link führt hin, Zurück-Taste führt zurück
 //   R6 Querverweise zwischen den vier Seiten; Seiten stehen in sw.js CORE_FILES
@@ -66,8 +66,8 @@ for (const w of [360, 1366]) {
     await pruefe("R7", `${P} Link „Zurück“ oben`, async () => (await page.locator("#zurueckLink").isVisible() ? null : "Zurück-Link fehlt"));
     await pruefe("R6", `${P} Querverweise zu allen vier Seiten`, () => SEITEN.filter((x) => !info.links.includes(x)).map((x) => "fehlt " + x));
     if (s === "datenschutz.html" && w === 360) {
-      await pruefe("R3", `${P} Papierkorb 7 bis 90 Tage, § 31 FahrlG „rechtlich zu prüfen“, kein Tracking`, () => [
-        ...(/7 bis 90 Tage/.test(info.text) ? [] : ["Papierkorb-Frist fehlt"]),
+      await pruefe("R3", `${P} Papierkorb höchstens 7 Tage, § 31 FahrlG „rechtlich zu prüfen“, kein Tracking`, () => [
+        ...(/höchstens 7 Tage im Papierkorb/.test(info.text) && !/7 bis 90 Tage/.test(info.text) ? [] : ["Papierkorb-Frist fehlt"]),
         ...(/§ 31 FahrlG/.test(info.text) && /Rechtlich zu prüfen/.test(info.text) ? [] : ["§ 31 FahrlG nicht als zu prüfen markiert"]),
         ...(/kein Tracking/.test(info.text) ? [] : ["Tracking-Hinweis fehlt"]),
         ...(/Kurzwert \(Hash\) der IP-Adresse gespeichert und nach 30 Tagen gelöscht/.test(info.text) ? [] : ["IP-Hash-Satz fehlt"]),

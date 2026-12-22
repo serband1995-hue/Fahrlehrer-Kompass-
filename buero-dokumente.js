@@ -94,8 +94,8 @@ function dokZeileHTML(d, korb) {
     : `<button type="button" class="knopf klein haupt" data-dok-ansehen="${esc(d.id)}">Ansehen</button>
        <details class="dok-mehr"><summary class="knopf klein" aria-label="Weitere Aktionen für dieses Dokument" title="Weitere Aktionen">⋯</summary><div class="dok-menue">
          <button type="button" class="knopf klein" data-dok-laden="${esc(d.id)}">Herunterladen</button><button type="button" class="knopf klein" data-dok-name="${esc(d.id)}">Umbenennen</button><button type="button" class="knopf klein" data-dok-korb="${esc(d.id)}">In den Papierkorb</button></div></details>`;
-  return `<li class="dok-zeile${korb ? " dok-im-korb" : ""}" data-dok="${esc(d.id)}">
-      <div class="dok-info"><div class="dok-kopf"><span class="marke-pill">${esc(dokArtName(d.art))}</span><strong class="dok-name">${esc(d.dateiname)}</strong></div><div class="leise klein dok-meta">${esc(info)}</div></div>
+  return `<li class="dok-zeile${korb ? " dok-im-korb" : ""}" data-dok="${esc(d.id)}">${korb ? pkKasten(d.id, d.dateiname, dokGewaehlt(d.schueler_id)) : ""}
+      <div class="dok-info"><div class="dok-kopf"><span class="marke-pill">${esc(dokArtName(d.art))}</span><strong class="dok-name">${esc(d.dateiname)}</strong></div><div class="leise klein dok-meta">${esc(info)}${korb ? "<br>" + esc(pkRestText(d.geloescht_am)) : ""}</div></div>
       <div class="dok-knoepfe">${knoepfe}</div></li>`;
 }
 // Pflichtnachweise: Status zuerst (Farbe UND Text), fehlende mit „Hochladen“
@@ -123,7 +123,7 @@ function dokInhaltHTML(sid) {
       ${aktiv.length ? `<ul class="dok-liste">${aktiv.map((d) => dokZeileHTML(d, false)).join("")}</ul>` : `<p class="leer">Noch keine Dokumente. Oben „Dokument hochladen“ öffnen und eine Datei wählen.</p>`}
     </section>
     <details class="karte akte-karte dok-korb" id="dokKorb"${korb.length && c.korbOffen ? " open" : ""}><summary>Papierkorb (${korb.length})</summary>
-      ${korb.length ? `<ul class="dok-liste">${korb.map((d) => dokZeileHTML(d, true)).join("")}</ul><p class="leise klein">${dokLeitung() ? "Aus dem Papierkorb kannst du Dokumente wiederherstellen oder endgültig löschen. Endgültig gelöscht ist nicht rückgängig zu machen." : "Aus dem Papierkorb kannst du Dokumente wiederherstellen. Endgültig löschen darf nur die Leitung."}</p>` : `<p class="leer">Der Papierkorb ist leer.</p>`}
+      ${korb.length ? `${pkLeisteHTML(dokLeitung())}<ul class="dok-liste">${korb.map((d) => dokZeileHTML(d, true)).join("")}</ul><p class="leise klein">Nach ${PK_TAGE} Tagen wird ein Dokument hier von selbst endgültig gelöscht.${dokLeitung() ? "" : " Früher endgültig löschen darf nur die Leitung."}</p>` : `<p class="leer">Der Papierkorb ist leer.</p>`}
     </details>`;
 }
 // Reiter „Dokumente“ der Schüler-Akte: Hülle mit Upload-Formular; Inhalt füllt bindeAkteDokumente
@@ -226,6 +226,28 @@ async function dokWiederherstellen(x, d, neuZeichnen) {
 }
 // Endgültig: erst die Zeile (Papierkorb-Regel der Datenbank), dann die Datei. So kann ein zweiter Büro-PC, der gerade wiederherstellt, nie ein
 // Dokument ohne Datei zurückbekommen. Scheitert das Löschen der Datei danach, sagt die Seite es offen.
+const DOK_WAHL = {}; // markierte Dokumente im Papierkorb je Schüler
+function dokGewaehlt(sid) { return DOK_WAHL[sid] || (DOK_WAHL[sid] = new Set()); }
+async function dokVieleZurueck(x, ids, neuZeichnen) {
+  let n = 0, fehler = "";
+  for (const id of ids) { try { await dokAendern(x.id, id, { geloescht_am: null }); n++; } catch (e) { fehler = e.message; } }
+  neuZeichnen();
+  if (fehler) toast(`${n} wieder da, ${ids.length - n} nicht: ${fehler}`, true); else toast(n === 1 ? "Dokument ist wieder da." : `${n} Dokumente sind wieder da.`);
+}
+async function dokVieleWeg(x, ids, neuZeichnen, leeren) {
+  if (!dokLeitung()) { toast("Endgültig löschen darf nur die Leitung.", true); return; }
+  if (!ids.length || !(await pkFrageWeg(ids.length, ["Dokument", "Dokumente"], leeren))) return;
+  try {
+    const del = await supa.from("schueler_dokumente").delete().in("id", ids).not("geloescht_am", "is", null).select("id,pfad");
+    if (del.error) throw new Error(dokFehlerText(del.error));
+    const weg = del.data || [], raus = new Set(weg.map((z) => z.id));
+    const c = DOK[x.id]; if (c) { c.liste = c.liste.filter((y) => !raus.has(y.id)); c.korbOffen = true; }
+    // Dateien gleich mitlöschen; was hier scheitert, holt der Server stündlich nach (Merkliste sd_datei_muell)
+    if (weg.length) { try { await supa.storage.from(DOK_BUCKET).remove(weg.map((z) => z.pfad)); } catch (e) { /* Server holt es nach */ } }
+    if (weg.length < ids.length) { await dokLaden(x.id, true); if (DOK[x.id]) DOK[x.id].korbOffen = true; neuZeichnen(); toast(`${weg.length} endgültig gelöscht, ${ids.length - weg.length} nicht (inzwischen geändert).`, true); return; }
+    neuZeichnen(); toast(weg.length === 1 ? "Dokument endgültig gelöscht." : `${weg.length} Dokumente endgültig gelöscht.`);
+  } catch (e) { toast(e.message, true); }
+}
 async function dokEndgueltig(x, d, neuZeichnen) {
   if (!dokLeitung()) { toast("Endgültig löschen darf nur die Leitung.", true); return; }
   const ja = await bestaetige("Dokument endgültig löschen?", `„${d.dateiname}“ wird jetzt für immer gelöscht, die Datei und der Eintrag. Das lässt sich nicht rückgängig machen.`, "Ja, endgültig löschen", "Nein, behalten", true);
@@ -237,7 +259,7 @@ async function dokEndgueltig(x, d, neuZeichnen) {
     const c = DOK[x.id]; if (c) { c.liste = c.liste.filter((y) => y.id !== d.id); c.korbOffen = true; }
     neuZeichnen();
     const rm = await supa.storage.from(DOK_BUCKET).remove([d.pfad]);
-    if (rm.error || !rm.data || !rm.data.length) { toast("Der Eintrag ist gelöscht, aber die Datei im Speicher konnte nicht entfernt werden. Bitte der Leitung oder dem Betreiber melden.", true); return; }
+    if (rm.error || !rm.data || !rm.data.length) { toast("Der Eintrag ist gelöscht. Die Datei löscht der Server innerhalb der nächsten Stunde."); return; }
     toast("Dokument endgültig gelöscht.");
   } catch (e) { toast(e.message, true); }
 }
@@ -247,7 +269,9 @@ function bindeAkteDokumente(ziel, x) {
   const kasten = ziel.querySelector("#dokInhalt"), form = ziel.querySelector("#dokForm");
   if (!kasten || !form) return;
   const sid = x.id;
-  const neuZeichnen = () => { const k = document.querySelector("#dokInhalt"); if (k && k.dataset.sid === sid) { const offen = k.querySelector("#dokKorb"); if (offen && DOK[sid]) DOK[sid].korbOffen = offen.open; k.innerHTML = dokInhaltHTML(sid); } };
+  const neuZeichnen = () => { const k = document.querySelector("#dokInhalt"); if (k && k.dataset.sid === sid) { const offen = k.querySelector("#dokKorb"); if (offen && DOK[sid]) DOK[sid].korbOffen = offen.open; k.innerHTML = dokInhaltHTML(sid); korbLeiste(k); } };
+  const korbLeiste = (k) => pkLeisteBinden(k, { gewaehlt: dokGewaehlt(sid), zurueckGeht: () => true, zurueck: (ids) => dokVieleZurueck(x, ids, neuZeichnen), weg: (ids, leeren) => dokVieleWeg(x, ids, neuZeichnen, leeren) });
+  korbLeiste(kasten);
   const finde = (id) => ((DOK[sid] && DOK[sid].liste) || []).find((d) => d.id === id);
   const laden = (erz) => dokLaden(sid, erz).then(() => { if (document.body.dataset.bereich === "akte" && kasten.isConnected) neuZeichnen(); });
   laden(false);

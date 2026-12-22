@@ -202,7 +202,7 @@
     const w = wer();
     return `<details class="fp-korb"><summary>Papierkorb (${zeilen.length})</summary><ul class="fp-eintraege">${zeilen.map((z) => `<li class="fp-eintrag"><span class="fp-wann">${esc(K.datumDE(String(z.geloescht_am).slice(0, 10)))}</span>
       <span class="fp-was"><b>${esc(titel(z))}</b><span class="fp-unter">gelöscht</span></span>
-      <span class="fp-neben">${(tabelle === "fahrzeug_fristen" ? K.darfFristAendern(z, w) : K.darfEintragAendern(z, w)) ? `<button type="button" class="fp-k" data-fp-zurueck="${esc(z.id)}" data-tab="${tabelle}">Zurückholen</button>` : ""}${w && w.alles ? `<button type="button" class="fp-k" data-fp-endgueltig="${esc(z.id)}" data-tab="${tabelle}">Endgültig löschen</button>` : ""}</span></li>`).join("")}</ul></details>`;
+      <span class="fp-neben">${(tabelle === "fahrzeug_fristen" ? K.darfFristAendern(z, w) : K.darfEintragAendern(z, w)) ? `<button type="button" class="fp-k" data-fp-zurueck="${esc(z.id)}" data-tab="${tabelle}">Zurückholen</button>` : ""}${w && w.alles ? `<button type="button" class="fp-k" data-fp-endgueltig="${esc(z.id)}" data-tab="${tabelle}">Endgültig löschen</button>` : ""}</span></li>`).join("")}</ul><p class="fp-hinweis">Nach 7 Tagen wird alles hier von selbst endgültig gelöscht.</p></details>`;
   }
   const tunKnoepfe = (id, kurz) => kurz
     ? `<div class="fp-tun"><button type="button" data-fp-tun="km" data-auto="${esc(id)}">${IK.km}<span>Km</span></button><button type="button" data-fp-tun="mangel" data-auto="${esc(id)}">${IK.mangel}<span>Mangel</span></button><button type="button" data-fp-auto="${esc(id)}" aria-label="Mehr: Akte öffnen, Eintrag, Erinnerung">${IK.akte}<span>Mehr</span></button></div>`

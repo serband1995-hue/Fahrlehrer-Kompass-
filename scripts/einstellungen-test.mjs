@@ -485,33 +485,26 @@ try {
 
     await setzeHash(page, "#einstellungen?thema=loeschen");
     const t = await page.locator("#esBox").innerText();
-    pruefe("E13i" + nm, "Thema „Löschen & Rückgängig“: Papierkorb 30 Tage, Rückgängig 6 Sek., Hinweistext", (await page.inputValue("input[name=tage]")) === "30" && (await page.inputValue("input[name=sekunden]")) === "6" && /Gelöschte Termine bleiben so lange im Papierkorb, danach sind sie endgültig weg\. Unterschriebene und stornierte Stunden bleiben immer\./.test(t) ? null : t);
-    await page.fill("input[name=tage]", "6"); await page.click('form[data-es-ke="tage"] button[type=submit]'); await warte(page, 300);
-    pruefe("E13j" + nm, "Papierkorb 6: abgelehnt (7 bis 90)", /7 bis 90/.test(await page.locator(".es-kefehler:not([hidden])").first().innerText()) && (await keZeile(page, "papierkorb.tage")).length === 0 ? null : "?");
-    await page.fill("input[name=tage]", "91"); await page.click('form[data-es-ke="tage"] button[type=submit]'); await warte(page, 300);
-    pruefe("E13k" + nm, "Papierkorb 91: abgelehnt", (await keZeile(page, "papierkorb.tage")).length === 0 ? null : "gespeichert");
-    await page.fill("input[name=tage]", "14"); await page.click('form[data-es-ke="tage"] button[type=submit]'); await warte(page, 500);
-    const zt = await keZeile(page, "papierkorb.tage");
-    pruefe("E13l" + nm, "Papierkorb 14: Zeile papierkorb.tage {tage:14}", zt.length === 1 && zt[0].wert.tage === 14 ? null : JSON.stringify(zt));
-    const rest = await page.evaluate(() => { const vor = new Date(Date.now() - 3 * 86400000).toISOString(); return [nwRestTage({ geloescht_am: vor }), nwPapierkorbText({ geloescht_am: vor, payload: {} }), nwRestTage({ geloescht_am: "kaputt" })]; });
-    pruefe("E13m" + nm, "Büro-Papierkorb rechnet mit 14 Tagen: nach 3 Tagen noch 11, Standardwert 14 bei unlesbarem Datum", rest[0] === 11 && /11 Tagen/.test(rest[1]) && rest[2] === 14 ? null : JSON.stringify(rest));
+    pruefe("E13i" + nm, "Thema „Löschen & Rückgängig“: fest 7 Tage (kein Feld), auch unterschriebene Stunden; Rückgängig 6 Sek.", (await page.locator("input[name=tage]").count()) === 0 && (await page.inputValue("input[name=sekunden]")) === "6" && /höchstens 7 Tage im Papierkorb/.test(t) && /auch gefahrene und unterschriebene Stunden/.test(t) ? null : t);
+    const rest = await page.evaluate(() => { const vor = new Date(Date.now() - 3 * 86400000).toISOString(); return [pkRestTage(vor), nwPapierkorbText({ geloescht_am: vor, payload: { signed: true } }), pkRestTage("kaputt")]; });
+    pruefe("E13m" + nm, "Büro-Papierkorb rechnet mit 7 Tagen: nach 3 Tagen noch 4, auch unterschrieben; 7 bei unlesbarem Datum", rest[0] === 4 && /in 4 Tagen endgültig/.test(rest[1]) && rest[2] === 7 ? null : JSON.stringify(rest));
     await page.fill("input[name=sekunden]", "3"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 300);
     pruefe("E13n" + nm, "Rückgängig 3: abgelehnt (4 bis 30)", /4 bis 30/.test(await page.locator(".es-kefehler:not([hidden])").first().innerText()) && (await keZeile(page, "rueckgaengig.sekunden")).length === 0 ? null : "?");
     await page.fill("input[name=sekunden]", "31"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 300);
     pruefe("E13o" + nm, "Rückgängig 31: abgelehnt", (await keZeile(page, "rueckgaengig.sekunden")).length === 0 ? null : "gespeichert");
     await page.fill("input[name=sekunden]", "10"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 500);
     const zs = await keZeile(page, "rueckgaengig.sekunden");
-    pruefe("E13p" + nm, "Rückgängig 10: Zeile rueckgaengig.sekunden {sekunden:10}; der Papierkorb-Wert bleibt 14", zs.length === 1 && zs[0].wert.sekunden === 10 && (await page.inputValue("input[name=tage]")) === "14" ? null : JSON.stringify(zs));
+    pruefe("E13p" + nm, "Rückgängig 10: Zeile rueckgaengig.sekunden {sekunden:10}", zs.length === 1 && zs[0].wert.sekunden === 10 ? null : JSON.stringify(zs));
     const ms = await page.evaluate(() => { const w = []; const alt = window.setTimeout; window.setTimeout = function (f, m) { w.push(m); return alt.apply(window, arguments); }; toastUndo("Test gelöscht", () => {}); window.setTimeout = alt; undoAblaufen(); return [w, undoMs()]; });
     pruefe("E13q" + nm, "Büro-toastUndo: Hinweis steht 10000 ms (aus den Einstellungen)", ms[0].includes(10000) && ms[1] === 10000 ? null : JSON.stringify(ms));
     await page.click('form[data-es-ke="sekunden"] [data-es-std]'); await warte(page, 500);
     pruefe("E13r" + nm, "Rückgängig auf Standard: Zeile weg, wieder 6000 ms", (await keZeile(page, "rueckgaengig.sekunden")).length === 0 && (await page.evaluate(() => undoMs())) === 6000 && (await page.inputValue("input[name=sekunden]")) === "6" ? null : "?");
     // Entwurf: nur das geänderte Feld zählt
-    await page.fill("input[name=tage]", "20");
+    await page.fill("input[name=sekunden]", "20");
     await page.click('.es-thema[data-es-thema="team"]'); await warte(page, 400);
     pruefe("E13s" + nm, "Eingabe nicht gespeichert: Wechsel des Themas fragt nach", /Änderungen verwerfen\?/.test(await frage(page)) ? null : "keine Frage");
     await page.click('dialog[open] button:has-text("Ja, verwerfen")'); await warte(page, 400);
-    await page.click('form[data-es-ke="tage"] [data-es-std]').catch(() => {});
+    await page.click('form[data-es-ke="sekunden"] [data-es-std]').catch(() => {});
     pruefe("E12p" + nm, "keine Konsolenfehler", konsole.length ? konsole : null);
     await ctx.close();
   }
@@ -550,24 +543,24 @@ try {
   for (const [b, h] of [[360, 740], [412, 860]]) {
     const { page, ctx, konsole } = await oeffne({ breite: b, hoehe: h, hash: "#einstellungen?thema=loeschen" });
     const nm = ` ${b}x${h}`;
-    await page.fill("input[name=tage]", "45"); await page.click('form[data-es-ke="tage"] button[type=submit]'); await warte(page, 500);
-    const k = await page.evaluate(() => { const f = document.querySelector('form[data-es-ke="tage"]'), bs = [...f.querySelectorAll(".es-fuss .knopf")].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((x) => { const r = x.getBoundingClientRect(); return { t: x.textContent.trim(), top: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width) }; }); const wb = f.querySelector(".es-fuss").getBoundingClientRect(); return { bs, fuss: Math.round(wb.width), toast: !!document.querySelector(".toast.zeigen") && /gespeichert/i.test(document.querySelector(".toast.zeigen").textContent) }; });
+    await page.fill("input[name=sekunden]", "25"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 500);
+    const k = await page.evaluate(() => { const f = document.querySelector('form[data-es-ke="sekunden"]'), bs = [...f.querySelectorAll(".es-fuss .knopf")].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((x) => { const r = x.getBoundingClientRect(); return { t: x.textContent.trim(), top: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width) }; }); const wb = f.querySelector(".es-fuss").getBoundingClientRect(); return { bs, fuss: Math.round(wb.width), toast: !!document.querySelector(".toast.zeigen") && /gespeichert/i.test(document.querySelector(".toast.zeigen").textContent) }; });
     pruefe("E15a" + nm, "zwei Knöpfe untereinander, volle Breite, gleiche Höhe ≥ 44, „Speichern“ oben, einzeilig", k.bs.length === 2 && /Speichern/.test(k.bs[0].t) && /Standard/.test(k.bs[1].t) && k.bs[0].top < k.bs[1].top && k.bs.every((x) => x.h >= 44 && x.h === k.bs[0].h && x.w >= k.fuss - 2 && x.h < 60) ? null : JSON.stringify(k));
-    pruefe("E15b" + nm, "kein Toast „Einstellungen gespeichert“ (nur die Meldung an der Karte)", !k.toast && /Gespeichert/.test(await page.locator('form[data-es-ke="tage"] .es-keok').innerText()) ? null : JSON.stringify(k));
-    await page.fill("input[name=tage]", "3"); await page.click('form[data-es-ke="tage"] button[type=submit]'); await warte(page, 700);
-    const f = await page.evaluate(() => { const i = document.querySelector("input[name=tage]"), e = document.querySelector('form[data-es-ke="tage"] .es-kefehler'), r = e.getBoundingClientRect(); return { alarm: e.getAttribute("role"), text: e.textContent, invalid: i.getAttribute("aria-invalid"), fokus: document.activeElement === i, rot: i.closest(".es-wert").hasAttribute("data-fehler"), sichtbar: r.top >= 0 && r.bottom <= window.innerHeight && !e.hidden }; });
-    pruefe("E15c" + nm, "Fehler an der Karte: role=alert, nennt „Papierkorb“ und 7 bis 90, Feld rot, aria-invalid, Fokus, im Bild", f.alarm === "alert" && /^Papierkorb: .*7 bis 90/.test(f.text) && f.invalid === "true" && f.fokus && f.rot && f.sichtbar ? null : JSON.stringify(f));
-    await page.fill("input[name=tage]", "20");
-    pruefe("E15d" + nm, "beim Tippen verschwindet der Fehler", (await page.locator('form[data-es-ke="tage"] .es-kefehler').isHidden()) ? null : "noch da");
-    pruefe("E15e" + nm, "Zahl-Feld ohne Auf/Ab-Pfeile", await page.evaluate(() => getComputedStyle(document.querySelector("input[name=tage]")).appearance === "textfield" || getComputedStyle(document.querySelector("input[name=tage]")).webkitAppearance === "textfield") ? null : "Pfeile da");
+    pruefe("E15b" + nm, "kein Toast „Einstellungen gespeichert“ (nur die Meldung an der Karte)", !k.toast && /Gespeichert/.test(await page.locator('form[data-es-ke="sekunden"] .es-keok').innerText()) ? null : JSON.stringify(k));
+    await page.fill("input[name=sekunden]", "3"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 700);
+    const f = await page.evaluate(() => { const i = document.querySelector("input[name=sekunden]"), e = document.querySelector('form[data-es-ke="sekunden"] .es-kefehler'), r = e.getBoundingClientRect(); return { alarm: e.getAttribute("role"), text: e.textContent, invalid: i.getAttribute("aria-invalid"), fokus: document.activeElement === i, rot: i.closest(".es-wert").hasAttribute("data-fehler"), sichtbar: r.top >= 0 && r.bottom <= window.innerHeight && !e.hidden }; });
+    pruefe("E15c" + nm, "Fehler an der Karte: role=alert, nennt „Papierkorb“ und 4 bis 30, Feld rot, aria-invalid, Fokus, im Bild", f.alarm === "alert" && /^Papierkorb: .*4 bis 30/.test(f.text) && f.invalid === "true" && f.fokus && f.rot && f.sichtbar ? null : JSON.stringify(f));
+    await page.fill("input[name=sekunden]", "20");
+    pruefe("E15d" + nm, "beim Tippen verschwindet der Fehler", (await page.locator('form[data-es-ke="sekunden"] .es-kefehler').isHidden()) ? null : "noch da");
+    pruefe("E15e" + nm, "Zahl-Feld ohne Auf/Ab-Pfeile", await page.evaluate(() => getComputedStyle(document.querySelector("input[name=sekunden]")).appearance === "textfield" || getComputedStyle(document.querySelector("input[name=sekunden]")).webkitAppearance === "textfield") ? null : "Pfeile da");
     pruefe("E12r" + nm, "keine Konsolenfehler", konsole.length ? konsole : null);
     await ctx.close();
   }
   {
     const { page, ctx } = await oeffne({ hash: "#einstellungen?thema=loeschen" });
-    pruefe("E15f", "„Standard: 30“ am Feld, solange nichts gespeichert ist; danach weg", /Standard: 30/.test(await page.locator("#esBox").innerText()) ? null : "fehlt");
-    await page.fill("input[name=tage]", "40"); await page.click('form[data-es-ke="tage"] button[type=submit]'); await warte(page, 500);
-    pruefe("E15g", "nach dem Speichern kein „Standard: 30“ mehr beim Papierkorb", !/Standard: 30/.test(await page.locator('form[data-es-ke="tage"]').innerText()) ? null : "noch da");
+    pruefe("E15f", "„Standard: 6“ am Feld, solange nichts gespeichert ist; danach weg", /Standard: 6/.test(await page.locator("#esBox").innerText()) ? null : "fehlt");
+    await page.fill("input[name=sekunden]", "12"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 500);
+    pruefe("E15g", "nach dem Speichern kein „Standard: 6“ mehr beim Rückgängig", !/Standard: 6/.test(await page.locator('form[data-es-ke="sekunden"]').innerText()) ? null : "noch da");
     // Werte kommen später an (KE nach dem Zeichnen): Feld zieht nach, Entwurf bleibt
     await page.fill("input[name=sekunden]", "12");
     await page.evaluate(() => { window.__FAKE.tabellen.fahrschule_einstellungen.push({ fahrschule_id: "fs-test-1", schluessel: "fahrstunden.sonderfahrt", wert: { minuten: 60 } }); return KE.lade(supa, "fs-test-1"); });
