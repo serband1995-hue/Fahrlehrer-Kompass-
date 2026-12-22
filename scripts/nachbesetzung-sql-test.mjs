@@ -256,6 +256,7 @@ ok("Erste Buchung geht", !(await buche("09:30", "11:00")).fehler);
 for (const [n, v, b] of [["später angefangen", "10:00", "11:30"], ["früher angefangen", "09:15", "10:45"], ["ganz innen", "09:45", "10:15"], ["außen herum", "09:00", "12:00"], ["genau gleich", "09:30", "11:00"]]) {
   const r = await buche(v, b); ok("Überlappung abgewiesen: " + n, /nicht mehr frei/.test(r.fehler || ""), r.fehler || "angenommen");
 }
+{ const d = `${jahr}-03-12`; await buche("9:00", "10:30", { datum: d }); const r = await buche("10:00", "11:30", { datum: d }); ok("Uhrzeit ohne führende Null (9:00): Überlappung erkannt", /nicht mehr frei/.test(r.fehler || ""), r.fehler || "angenommen"); }
 const code = await db.query("insert into public.public_bookings (fahrlehrer_id, datum, von, bis) values ($1,$2,'10:00','11:00')", [U.fl1, DATUM]).then(() => "angenommen", (e) => e.code);
 ok("Eigener Fehlercode KB001", code === "KB001", code);
 ok("Direkt davor und danach geht", !(await buche("08:00", "09:30")).fehler && !(await buche("11:00", "12:30")).fehler);

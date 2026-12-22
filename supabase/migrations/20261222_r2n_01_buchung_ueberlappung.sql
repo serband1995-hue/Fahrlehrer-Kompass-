@@ -29,7 +29,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('kompass-buchung:' || new.fahrlehrer_id::text || ':' || new.datum::text, 0));
   if exists (select 1 from public.public_bookings b
               where b.fahrlehrer_id = new.fahrlehrer_id and b.datum = new.datum and b.status = 'bestaetigt'
-                and b.von < new.bis and b.bis > new.von) then
+                and lpad(b.von, 5, '0') < lpad(new.bis, 5, '0') and lpad(b.bis, 5, '0') > lpad(new.von, 5, '0')) then -- Text; „9:00“ ohne führende Null ist erlaubt
     raise exception 'Termin ist nicht mehr frei' using errcode = 'KB001';
   end if;
   return new;
