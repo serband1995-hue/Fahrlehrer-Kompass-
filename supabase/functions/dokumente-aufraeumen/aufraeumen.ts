@@ -1,4 +1,4 @@
-// Reine Logik (ohne Deno), damit scripts/papierkorb-dateien-test.mjs sie prüfen kann.
+// Reine Logik (ohne Deno), damit scripts/papierkorb7-sql-test.mjs sie prüfen kann.
 export const BUCKET = "schueler-dokumente";
 export const JE_LAUF = 40; // die Pfade stehen in der Adresse der Abfrage: klein halten
 
