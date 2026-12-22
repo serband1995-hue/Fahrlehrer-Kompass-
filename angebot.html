@@ -42,6 +42,7 @@ function ergebnis(d){
   }
   if(s === "gebucht"){ zeige("Termin gebucht ✓", "ok", ["Dein Termin: " + fmt(d.datum, d.von) + ".", "Du bekommst eine Bestätigung per E-Mail, falls wir eine Adresse von dir haben. Falls du doch absagen musst, steht der Link dazu in dieser E-Mail."], null); return; }
   if(s === "deins"){ zeige("Der Termin ist deiner ✓", "ok", ["Du hast diesen Termin schon bestätigt" + (d.datum ? ": " + fmt(d.datum, d.von) + "." : ".")]); return; }
+  if(s === "abgesagt"){ zeige(d.titel || "Termin wurde abgesagt", "warn", [d.text || "Dieser Termin wurde abgesagt."]); return; }
   if(s === "vergeben"){ zeige("Schon vergeben", "warn", [d.text || "Dieser Termin hat leider schon jemand anderes bestätigt."]); return; }
   if(s === "abgelaufen" || s === "zurueckgezogen" || s === "unbekannt" || s === "gesperrt"){ zeige(d.titel || "Nicht verfügbar", "warn", [d.text || "Dieses Angebot gibt es nicht mehr."]); return; }
   fehler();

@@ -397,8 +397,37 @@ async function nwLoeschenEcht(t, nachher) {
   PK.zeit = 0; nwMerken(res.data[0]); zeichne(); nachher();
   toastUndo("Fahrstunde gelöscht", async () => { await nwWiederherstellen(res.data[0], nachher, true); });
 }
+// R2n M2: Bevor eine künftige Fahrstunde zurückkommt, frisch prüfen, ob die Zeit inzwischen weg ist (online gebucht, Schülern angeboten
+// oder vergeben, anderer Termin). "" = frei, sonst der Grund in einfachen Worten. Lesefehler → nicht zurückholen.
+// sofort = „Rückgängig“ direkt nach dem Löschen: was sich schon vorher im Kalender überschnitt, zählt dann nicht.
+async function nwZeitVergeben(t, sofort) {
+  if (!t || !t.fahrlehrer_id || !t.datum || !t.von || !NW_FAHRT_ARTEN.includes(t.art || "fahrstunde")) return "";
+  const jetzt = new Date(), heute = KR.todayISO(), jetztMin = jetzt.getHours() * 60 + jetzt.getMinutes();
+  if (nwVorbei(t, heute, jetztMin)) return "";
+  const von = KR.hm2min(t.von), bis = t.bis ? KR.hm2min(t.bis) : 1440;
+  const trifft = (x) => von < (x.bis ? KR.hm2min(x.bis) : 1440) && bis > (x.von ? KR.hm2min(x.von) : 0);
+  const fehlt = (e) => !!e && (e.code === "42P01" || e.code === "PGRST205"); // Tabelle gibt es (noch) nicht
+  const lies = (tab, spalten) => supa.from(tab).select(spalten).eq("fahrlehrer_id", t.fahrlehrer_id).eq("datum", t.datum);
+  const [bu, an, te] = await Promise.all([
+    lies("public_bookings", "id, von, bis, status, merged_lesson_id"),
+    lies("nachbesetzung_angebote", "von, bis, status, ablauf_am, buchung_id"),
+    lies("kalender_termine", "id, von, bis, status, geloescht, admin_entfernt_am"),
+  ]);
+  if ((bu.error && !fehlt(bu.error)) || (an.error && !fehlt(an.error)) || te.error) return "die Zeit konnte nicht geprüft werden, bitte nochmal versuchen";
+  const buchungen = bu.data || [];
+  if (buchungen.some((b) => b.status === "bestaetigt" && b.merged_lesson_id !== t.id && trifft(b))) return "die Zeit ist inzwischen online gebucht";
+  const laeuft = (a) => a.status === "reserviert" || (a.status === "offen" && Date.parse(a.ablauf_am) > Date.now())
+    || (a.status === "vergeben" && !!bu.error); // sonst sagt die Buchung selbst, ob die Zeit weg ist (eigene Stunde, verschoben, abgesagt)
+  const angebot = (an.data || []).find((a) => laeuft(a) && trifft(a));
+  if (angebot) return angebot.status === "vergeben" ? "die Zeit ist inzwischen an einen Schüler vergeben" : "die Zeit wird gerade Schülern angeboten, bitte zuerst das Angebot zurückziehen";
+  if (sofort) return "";
+  const anderer = (te.data || []).some((x) => x.id !== t.id && !x.geloescht && !x.admin_entfernt_am && !["abgebrochen", "storniert", "abgesagt", "nicht erschienen"].includes(String(x.status || "")) && trifft(x));
+  return anderer ? "zu der Zeit steht schon ein anderer Termin im Kalender" : "";
+}
 async function nwWiederherstellen(t, nachher, still) {
   if (!t) return;
+  const vergeben = await nwZeitVergeben(t, still);
+  if (vergeben) { toast("Nicht zurückgeholt: " + vergeben, true); return; }
   const res = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).eq("id", t.id).select("*");
   if (res.error || !res.data || !res.data.length) { toast("Zurückholen ging nicht: " + nwFehlerText(res.error, "keine Berechtigung"), true); return; }
   PK.zeit = 0; nwMerken(res.data[0]); zeichne(); nachher();
@@ -522,6 +551,8 @@ async function pkZurueckholen(ids) {
   const da = [], nicht = [];
   for (const id of ids) {
     const t = (PK.daten || []).find((x) => x.id === id); if (!t || pkNichtZurueck(t)) continue;
+    const vergeben = await nwZeitVergeben(t); // einzeln nacheinander: ein eben zurückgeholter Termin zählt schon mit
+    if (vergeben) { nicht.push(`${datumDE(t.datum)} ${t.von || ""}: ${vergeben}`); continue; }
     const res = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).eq("id", id).eq("geloescht", true).select("*");
     if (res.error || !res.data || !res.data.length) { nicht.push(`${datumDE(t.datum)} ${t.von || ""}: ${nwFehlerText(res.error, "nicht mehr im Papierkorb")}`); continue; }
     da.push(t); PK.daten = PK.daten.filter((x) => x.id !== id); PK.gewaehlt.delete(id); nwMerken(res.data[0]);

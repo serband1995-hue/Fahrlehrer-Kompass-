@@ -106,9 +106,9 @@ const ALLE = ["08:00", "09:30", "11:00", "13:00", "14:30", "16:00"];
 
 ok("ohne auto: Patrick wie bisher alle Fenster", ALLE, await zeiten("&lehrer=patrick"));
 abfragen = []; await zeiten("&lehrer=patrick");
-ok("ohne auto: keine zusätzliche Abfrage (nur Profil + Fahrschule (W45) + Kalender-Stand + Terminregeln der Fahrschule (T3: Profil, Einstellungen))", ["profiles", "fahrschulen", "snapshots", "profiles", "fahrschule_einstellungen"], abfragen);
+ok("ohne auto: keine zusätzliche Abfrage (nur Profil + Fahrschule (W45) + Kalender-Stand + eigene Online-Buchungen (R2n) + Terminregeln der Fahrschule (T3: Profil, Einstellungen))", ["profiles", "fahrschulen", "snapshots", "public_bookings", "profiles", "fahrschule_einstellungen"], abfragen);
 ok("auto=Q2, Patrick: Ramis Q2-Termin, Ramis Termin ohne Auto (Stamm), Ramis offene Online-Buchung belegt", ["11:00", "13:00", "16:00"], await zeiten("&lehrer=patrick&auto=" + Q2));
-ok("auto=Q2, Rami: Patricks Q2-Termin 16:00 belegt (Ramis eigene über seinen Kalender-Stand)", ["08:00", "09:30", "11:00", "13:00", "14:30"], await zeiten("&lehrer=rami&auto=" + Q2));
+ok("auto=Q2, Rami: Patricks Q2-Termin 16:00 belegt, dazu Ramis eigene bestätigte Online-Buchungen 13:00 und 14:30 (R2n M1)", ["08:00", "09:30", "11:00"], await zeiten("&lehrer=rami&auto=" + Q2));
 ok("auto=A1, Emel (allein): nichts von Kollegen außer Ramis Termin mit A1 13:00", ["08:00", "09:30", "11:00", "14:30", "16:00"], await zeiten("&lehrer=emel&auto=" + A1));
 ok("auto=A4, Patrick: Cesar hat zwei Schalter → Termin ohne Auto zählt nicht, mit A4 schon; Termin ohne Fahrlehrer mit A4 zählt", ["08:00", "09:30", "11:00", "16:00"], await zeiten("&lehrer=patrick&auto=" + A4));
 ok("auto=A1, Patrick nicht zugeordnet → 404", "404 Fahrzeug nicht gefunden", await zeiten("&lehrer=patrick&auto=" + A1));

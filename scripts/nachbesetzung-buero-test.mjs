@@ -317,6 +317,52 @@ await pruefe("N10", "angebot.html ohne Netz: Meldung mit Knopf „Nochmal versuc
   await ctx.close();
   return /Netzwerkfehler/.test(t) && k === "Nochmal versuchen" ? null : "Karte: " + t.slice(0, 80) + " / " + k;
 });
+// ---------- R2n M2: Zurückholen aus dem Papierkorb nur, wenn die Zeit noch frei ist ----------
+const Z = await oeffne({ hash: "#kalender" });
+const zurueck = (fall) => Z.page.evaluate(async ({ fall, morgen }) => {
+  const T = window.__FAKE.tabellen; const zeile = T.kalender_termine.find((t) => t.id === "tx-1");
+  zeile.geloescht = true;
+  T.kalender_termine = T.kalender_termine.filter((t) => t.id === "tx-1" || !(t.fahrlehrer_id === "fl-1" && t.datum === morgen));
+  T.nachbesetzung_angebote = []; T.public_bookings = [];
+  const basis = { fahrlehrer_id: "fl-1", datum: morgen, von: "10:00", bis: "11:30" }, morgenSpaet = new Date(Date.now() + 86400000).toISOString();
+  if (fall === "online") T.public_bookings = [Object.assign({ id: "b1", status: "bestaetigt" }, basis)];
+  if (fall === "storniert") T.public_bookings = [Object.assign({ id: "b1", status: "storniert" }, basis)];
+  if (fall === "offen" || fall === "vergeben") T.nachbesetzung_angebote = [Object.assign({ id: "a1", fahrschule_id: "fs-test-1", status: fall, ablauf_am: morgenSpaet }, basis)];
+  if (fall === "vergeben") { T.public_bookings = [Object.assign({ id: "b1", status: "bestaetigt" }, basis)]; T.nachbesetzung_angebote[0].buchung_id = "b1"; }
+  // die gelöschte Stunde stammt selbst aus dem Angebot (eigene Buchung) bzw. die Buchung wurde auf einen anderen Tag verschoben
+  if (fall === "eigene" || fall === "verschoben") {
+    T.nachbesetzung_angebote = [Object.assign({ id: "a1", fahrschule_id: "fs-test-1", status: "vergeben", buchung_id: "b1", ablauf_am: morgenSpaet }, basis)];
+    T.public_bookings = [Object.assign({ id: "b1", status: "bestaetigt", merged_lesson_id: fall === "eigene" ? "tx-1" : "tx-woanders" }, basis, fall === "verschoben" ? { datum: "2099-01-01" } : {})];
+  }
+  if (fall === "termin" || fall === "termin-sofort") T.kalender_termine.push(Object.assign({ id: "tx-neu", fahrschule_id: "fs-test-1", schueler_id: "s3", art: "fahrstunde", status: "geplant", geloescht: false }, basis));
+  const meld = []; const alt = window.toast; window.toast = (t) => meld.push(String(t));
+  PK.daten = [Object.assign({}, zeile)];
+  try {
+    await pkZurueckholen(["tx-1"]);
+    const nachPk = T.kalender_termine.find((t) => t.id === "tx-1").geloescht;
+    T.kalender_termine.find((t) => t.id === "tx-1").geloescht = true;
+    await nwWiederherstellen(Object.assign({}, zeile), () => {}, fall === "termin-sofort");
+    return { pk: nachPk, nw: T.kalender_termine.find((t) => t.id === "tx-1").geloescht, meld };
+  } finally { window.toast = alt; }
+}, { fall, morgen: MORGEN });
+for (const [fall, grund] of [["online", /online gebucht/], ["offen", /angeboten/], ["vergeben", /online gebucht/], ["termin", /anderer Termin/]]) {
+  await pruefe("N11", `Zurückholen (Papierkorb und Nachweis) wird abgelehnt: ${fall}`, async () => {
+    const r = await zurueck(fall);
+    return r.pk === true && r.nw === true && r.meld.length === 2 && r.meld.every((m) => grund.test(m)) ? null : JSON.stringify(r);
+  });
+}
+for (const fall of ["frei", "storniert", "eigene", "verschoben"]) {
+  await pruefe("N11", `Zurückholen geht, wenn die Zeit frei ist (${fall})`, async () => {
+    const r = await zurueck(fall);
+    return r.pk === false && r.nw === false ? null : JSON.stringify(r);
+  });
+}
+await pruefe("N11", "„Rückgängig“ direkt nach dem Löschen geht auch, wenn sich die Stunde schon vorher überschnitt; der Papierkorb bleibt streng", async () => {
+  const r = await zurueck("termin-sofort"); return r.pk === true && r.nw === false ? null : JSON.stringify(r);
+});
+await pruefe("N11", "Zurückholen: keine Fehler in der Konsole", () => Z.konsole);
+await Z.ctx.close();
+
 await browser.close(); server.close();
 console.log(`\nNachbesetzung-Büro-Test: ${fehler ? fehler + " FEHLER, " : ""}${ok} ok`);
 process.exit(fehler ? 1 : 0);

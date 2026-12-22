@@ -108,6 +108,7 @@ export function ergebnisText(e: string): { titel: string; text: string } {
     case "abgelaufen": return { titel: "Abgelaufen", text: "Dieses Angebot ist abgelaufen. Bitte melde dich bei deiner Fahrschule, wenn du einen Termin möchtest." };
     case "zurueckgezogen": return { titel: "Nicht mehr verfügbar", text: "Dieses Angebot wurde zurückgezogen." };
     case "deins": return { titel: "Der Termin ist deiner ✓", text: "Du hast diesen Termin schon bestätigt." };
+    case "abgesagt": return { titel: "Termin wurde abgesagt", text: "Dieser Termin wurde abgesagt. Bitte melde dich bei deiner Fahrschule, wenn du einen neuen möchtest." };
     case "unbekannt": return { titel: "Nicht gefunden", text: "Diesen Link kennen wir nicht. Bitte prüfe, ob du ihn vollständig kopiert hast." };
     default: return { titel: "Termin frei", text: "" };
   }

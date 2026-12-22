@@ -14,7 +14,7 @@ export const GRENZEN = { name: 60, telefon_min: 6, telefon: 40, email: 200, stra
 export const MIN_SEKUNDEN = 4;
 export const MAX_STUNDEN = 6;
 // Ratenbegrenzung (großzügig: Fahrschul-WLAN und Mobilfunk teilen sich eine IP)
-export const RATEN = { ip_stunde: 5, ip_tag: 15, fahrschule_stunde: 40, gleiche_mail_tag: 3, fahrschule_stunde_ohne_ip: 10 } as const;
+export const RATEN = { ip_stunde: 20, ip_tag: 40, fahrschule_stunde: 40, gleiche_mail_tag: 3, fahrschule_stunde_ohne_ip: 10 } as const;
 
 export type Daten = {
   vorname: string; nachname: string; geburtsdatum: string; telefon: string; email: string;

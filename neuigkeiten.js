@@ -4,6 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.22.2", datum: "2026-12-22", kurz: "Freie Termine: keine doppelten Buchungen mehr.",
+    punkte: ["Eine Zeit, die schon online gebucht ist, kann niemand mehr überschneidend buchen, auch wenn sie noch nicht in deinem Kalender steht.",
+             "Eine Online-Buchung landet nicht mehr in der Stunde eines anderen Schülers. Nimmt ein Schüler eines Kollegen einen freien Termin an, steht sein Name in deinem Kalender.",
+             "Im Büro wird eine gelöschte Fahrstunde nicht zurückgeholt, wenn die Zeit inzwischen gebucht, angeboten oder anders belegt ist. Du bekommst den Grund angezeigt.",
+             "Wer einen Termin angenommen hat, der später abgesagt wurde, sieht das jetzt auf seiner Seite.",
+             "Bei der Online-Anmeldung können sich jetzt auch mehrere Leute im selben WLAN anmelden.",
+             "Im Schülerkonto zählt ein Beleg wie „Reaktivierung und Fahrstunden“ jetzt mit."] },
   { version: "2026.12.22.1", datum: "2026-12-22", kurz: "Gelöscht ist gelöscht: nach 7 Tagen für immer weg.",
     punkte: ["Gelöschtes liegt höchstens 7 Tage im Papierkorb und ist danach für immer weg. Das gilt auch für gefahrene und unterschriebene Fahrstunden, für Dokumente, abgelehnte Anmeldungen und Einträge bei den Autos.",
              "Im Büro kannst du im Papierkorb mehrere Einträge markieren und zusammen wiederherstellen oder sofort endgültig löschen. „Papierkorb leeren“ löscht alles auf einmal.",
