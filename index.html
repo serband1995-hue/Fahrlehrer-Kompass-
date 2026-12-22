@@ -869,7 +869,8 @@ body.light .fc-zeile.leer .fcz-z b,body.light .fc-zeile.leer .fcz-s,body.light .
 /* W40: Auf der Tafel nur EINE Kopfzeile (Werkzeugleiste übernimmt Zurück und Titel); Vollbild blendet auch die Reiterleiste aus */
 body:has(#tvWrap) .topbar{display:none !important;}
 body.tv-vollbild:has(#tvWrap) .tabbar{display:none !important;}
-body:has(#tvWrap) .toast{pointer-events:none;} /* Hinweise auf der Tafel fangen keine Tipps ab */
+body:has(#tvWrap) .toast{pointer-events:none;}
+body:has(#tqLive) .toast{z-index:10001;} /* Hinweise bleiben über dem QR-Vollbild sichtbar */ /* Hinweise auf der Tafel fangen keine Tipps ab */
 @media (max-width:699px) and (orientation:portrait){ body:has(#tvWrap .tv-leiste.open) .toast{bottom:auto !important;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%) translateY(-12px);}
   body:has(#tvWrap .tv-leiste.open) .toast.show{transform:translateX(-50%) translateY(0);} } /* Handy mit offenem Blatt: Hinweis oben statt über Suche und Reitern */
 /* Die Tafel nutzt die Schrift aus dem Entwurf (Manrope, Titel Playfair) */

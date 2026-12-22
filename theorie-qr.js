@@ -38,13 +38,19 @@ const _tqLektText = (l) => (l || []).slice().sort((a, b) => _lektOrd(a) - _lektO
 let _tqLaeuft = false; // Doppeltipp-Sperre für Blätter, die erst den Server fragen
 const _tqMerk = (k, ersatz) => { try { return parseInt(localStorage.getItem(k), 10) || ersatz; } catch (e) { return ersatz; } };
 const _tqBlattOffen = () => $("#sheet").classList.contains("open");
+// Laufende Sitzung nur wiederverwenden, wenn sie genau die Lektionen dieses Termins hat (sonst falsche Lektion im Nachweis)
+function tqGleicheLektionen(lauf, termin) {
+  if (!Array.isArray(lauf) || !termin || !termin.length) return true;
+  const a = lauf.map(String).sort().join(","), b = termin.map(String).sort().join(",");
+  return a === b;
+}
 async function tqStartBlatt({ datum, lektionen, von }) {
   if (datum !== todayISO()) { toast("QR-Code nur für den heutigen Unterricht"); return; }
   if (_tqLaeuft) return; _tqLaeuft = true;
   // Läuft schon eine Anwesenheit, direkt wieder zeigen: nichts neu starten, Zeitfenster bleibt
   const offen = _tqBlattOffen(), unten = $("#sheet").lastElementChild;
   let lauf = null;
-  try { const a = await getSupa().rpc("theorie_qr_sitzung_aktiv"); if (a.data && a.data.ok && a.data.sitzung && a.data.datum === datum) lauf = a.data.sitzung; }
+  try { const a = await getSupa().rpc("theorie_qr_sitzung_aktiv"); if (a.data && a.data.ok && a.data.sitzung && a.data.datum === datum && tqGleicheLektionen(a.data.lektionen, lektionen)) lauf = a.data.sitzung; }
   catch (e) { /* offline: das Start-Blatt meldet es beim Starten */ }
   finally { _tqLaeuft = false; }
   if (offen && (!_tqBlattOffen() || $("#sheet").lastElementChild !== unten)) return; // inzwischen zu oder ein anderes Blatt

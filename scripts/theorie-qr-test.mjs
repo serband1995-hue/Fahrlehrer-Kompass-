@@ -70,7 +70,7 @@ async function app(migration) {
       if (name === "theorie_schuelerliste") return d(liste);
       if (name === "theorie_teilnahme_tag") return d((window.__tag || []).map((id) => ({ schueler_id: id, lektion: "1" })));
       if (name === "theorie_teilnahme_setzen") return d({ ok: true });
-      if (name === "theorie_qr_sitzung_aktiv") return d({ ok: true, sitzung: window.__aktiv || null, datum: KR.todayISO() });
+      if (name === "theorie_qr_sitzung_aktiv") return d({ ok: true, sitzung: window.__aktiv || null, datum: KR.todayISO(), ...(window.__aktivLekt ? { lektionen: window.__aktivLekt } : {}) });
       if (name === "theorie_qr_starten") return d({ ok: true, sitzung: "00000000-0000-4000-8000-000000000001" });
       if (name === "theorie_qr_stand") return d({ ok: true, zustand: window.__zustand, lektionen: ["1", "2"], ab: new Date().toISOString(), bis: new Date(Date.now() + 1800000).toISOString(),
         code: window.__zustand === "offen" ? window.__code : null, rest: 20, anwesend: window.__da.map((id) => ({ id, name: liste.find((x) => x.id === id).name })) });
@@ -211,6 +211,10 @@ const oeffneAnwesenheit = async (page) => { await page.evaluate(() => openTheori
       return f;
     }));
   }
+  await page.evaluate(() => { closeSheet(); window.__rpc = []; window.__aktivLekt = ["99"]; });
+  await oeffneAnwesenheit(page); await page.click("#taQR"); await page.waitForTimeout(500);
+  await pruefe("D7b", "laufende Anwesenheit einer anderen Lektion wird nicht gezeigt, sondern das Start-Blatt", () => page.evaluate(() => !$("#tqLive") && !!$("#tqLos")).then((ok) => ok || "falsche Sitzung gezeigt"));
+  await page.evaluate(() => { closeSheet(); window.__aktivLekt = null; });
   await page.context().close();
 }
 
