@@ -1,12 +1,12 @@
 // Löschen-Test (K7, 🗣 Serband 22.11.2026: „keine Meldungen, wo ich etwas bestätigen soll“ / „kein unnötiger Ballast“).
 // Regel: Fehleintrag (noch nicht gelaufen, nie unterschrieben) → sofort weg, 6 s „Rückgängig“, kein Dialog.
-//        Gelaufene oder (je) unterschriebene Fahrstunde → nicht löschen, nur „Stornieren“ mit Grund; bleibt aufbewahrt.
+//        Gelaufene oder (je) unterschriebene Fahrstunde → löschen mit Grund; P7: nach 7 Tagen endgültig weg, kein Archiv.
 // App (Handy 360 px, Attrappe der Datenbank im Arbeitsspeicher, nur erfundene „Muster“-Namen):
 //   L1 künftige Stunde löschen ohne Dialog + Rückgängig      L2 gelaufene Stunde → Stornieren, Grund, Brücke schreibt Storno-Zeile
 //   L3 unterschriebene künftige Stunde → Stornieren (+ Rückgängig nimmt Storno zurück)
 //   L4 online gebucht: Absage erst nach Ablauf, nach Rückgängig gar nicht      L5 Schüler ausblenden ohne Dialog, Termine bleiben, Rückgängig
 //   L6 Leitung in der Fahrschul-Ansicht storniert eine gelaufene Stunde → Storno-Zeile
-//   L7 Büro: Papierkorb im Kalender (zu, aufklappen, Resttage, „Gelöscht, bleibt im Archiv“, Wiederherstellen), Nachweis-Löschen ohne Grund-Abfrage
+//   L7 Büro: Papierkorb im Kalender (zu, aufklappen, Resttage, Markieren, Wiederherstellen, endgültig löschen, leeren), Nachweis-Löschen ohne Grund-Abfrage
 //   L8 keine JS-Fehler, kein Dialog
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/loeschen-test.mjs
 import { createRequire } from "node:module";
@@ -160,14 +160,14 @@ await pruefe("L1", "künftige Stunde: „Termin löschen“ ohne Dialog, sofort 
   return f;
 });
 
-await pruefe("L2", "gelaufene Stunde: Knopf „Stornieren“, Fenster mit Grund-Knöpfen und Freitext, weg aus DB.lessons, Brücke schreibt Storno-Zeile mit Grund", async () => {
+await pruefe("L2", "gelaufene Stunde: Knopf „Stunde löschen“, Fenster mit Grund-Knöpfen und Freitext, weg aus DB.lessons, Brücke schreibt Storno-Zeile mit Grund", async () => {
   const f = []; const d0 = dialoge(); await toastWeg();
   await stunde("l2", { date: -1 }); await bruecke("l2"); await p.evaluate(() => { window.__schreib.length = 0; });
   await oeffneStunde("l2");
-  const k = await sheetKnopf(); if (k !== "Stornieren") f.push("Knopf heißt „" + k + "“");
+  const k = await sheetKnopf(); if (k !== "Stunde löschen") f.push("Knopf heißt „" + k + "“");
   await p.click("#esDelete"); await warte(p, 450);
   const so = await p.evaluate(() => ({ titel: (document.querySelector("#sheet .sheet-h") || {}).textContent, gruende: document.querySelectorAll("[data-stogrund]").length, text: !!document.getElementById("stoText"), los: !!document.getElementById("stoLos"), losAus: (document.getElementById("stoLos") || {}).disabled }));
-  if (so.titel !== "Stunde stornieren") f.push("Fenster „" + so.titel + "“");
+  if (so.titel !== "Stunde löschen") f.push("Fenster „" + so.titel + "“");
   if (so.gruende !== 3) f.push(so.gruende + " Grund-Knöpfe statt 3");
   if (!so.text || !so.los) f.push("Freitext oder Knopf fehlt");
   if (!so.losAus) f.push("Stornieren ohne Grund nicht gesperrt");
@@ -175,7 +175,7 @@ await pruefe("L2", "gelaufene Stunde: Knopf „Stornieren“, Fenster mit Grund-
   await p.fill("#stoText", "Schüler krank"); await p.click("#stoLos"); await warte(p, 400);
   if (await lokal("l2")) f.push("Stunde noch in DB.lessons");
   const s = (await storno()).l2; if (!s || s.grund !== "Schüler krank") f.push("kein Storno-Eintrag mit Grund: " + JSON.stringify(s));
-  if (!/storniert/.test(await toastText())) f.push("Hinweis: " + (await toastText()));
+  if (!/Stunde gelöscht/.test(await toastText())) f.push("Hinweis: " + (await toastText()));
   // Brücke (4 s) schreibt genau für diese id die Storno-Zeile
   await p.waitForFunction(() => window.__schreib.some((x) => x.tab === "kalender_termine" && x.art === "update" && x.werte && x.werte.payload && x.werte.payload.storno), null, { timeout: 12000 }).catch(() => {});
   const z = await schreibzeilen("l2"); const u = z.find((x) => x.art === "update" && x.werte.payload && x.werte.payload.storno);
@@ -195,12 +195,12 @@ await pruefe("L2", "gelaufene Stunde: Knopf „Stornieren“, Fenster mit Grund-
   return f;
 });
 
-await pruefe("L3", "unterschriebene künftige Stunde: „Stornieren“, Grund-Knopf genügt; Rückgängig nimmt Storno zurück (kein Eintrag, nichts geschrieben)", async () => {
+await pruefe("L3", "unterschriebene künftige Stunde: „Stunde löschen“, Grund-Knopf genügt; Rückgängig nimmt Storno zurück (kein Eintrag, nichts geschrieben)", async () => {
   const f = []; const d0 = dialoge(); await toastWeg();
   await stunde("l3", { date: 2, signed: true, signatureSnap: "data:image/png;base64,AAAA", signedAt: "2026-11-20" }); await bruecke("l3"); await p.evaluate(() => { window.__schreib.length = 0; });
   const hist0 = await p.evaluate(() => (DB.students[0].hist || []).filter((h) => h.typ === "storno").length);
   await oeffneStunde("l3");
-  const k = await sheetKnopf(); if (k !== "Stornieren") f.push("Knopf heißt „" + k + "“");
+  const k = await sheetKnopf(); if (k !== "Stunde löschen") f.push("Knopf heißt „" + k + "“");
   await p.click("#esDelete"); await warte(p, 450);
   await p.click('[data-stogrund="0"]'); await warte(p, 400);
   if (await lokal("l3")) f.push("Stunde noch da");
@@ -289,12 +289,12 @@ await A.ctx.close();
   };
   const L = await starteApp({ rolle: "fahrschule_admin" }, tabellen);
   const q = L.page;
-  await pruefe("L6", "Leitung (Fahrschul-Ansicht): gelaufene Stunde → „Stornieren“, Grund; geschrieben wird genau diese Stunde mit Storno-Vermerk und Grund", async () => {
+  await pruefe("L6", "Leitung (Fahrschul-Ansicht): gelaufene Stunde → „Stunde löschen“, Grund; geschrieben wird genau diese Stunde mit Storno-Vermerk und Grund", async () => {
     const f = []; const d0 = L.js.filter((x) => /^Dialog/.test(x)).length;
     const agg = await q.evaluate(() => ({ agg: !!_fsAgg, n: (DB.lessons || []).length })); if (!agg.agg) return "nicht in der Fahrschul-Ansicht";
     if (agg.n !== 1) return "Termin der Fahrschule nicht geladen (" + agg.n + ")";
     await q.evaluate(() => { window.__schreib.length = 0; closeSheet(); openEventSheet("lesson", "gt1", "gs1"); }); await warte(q, 400);
-    const k = await q.evaluate(() => (document.getElementById("esDelete") || {}).textContent); if ((k || "").trim() !== "Stornieren") f.push("Knopf heißt „" + (k || "").trim() + "“");
+    const k = await q.evaluate(() => (document.getElementById("esDelete") || {}).textContent); if ((k || "").trim() !== "Stunde löschen") f.push("Knopf heißt „" + (k || "").trim() + "“");
     await q.click("#esDelete"); await warte(q, 450);
     if (!(await q.$("#stoGruende"))) return f.concat("Storno-Fenster fehlt");
     await q.click('[data-stogrund="2"]'); await warte(q, 400);
@@ -353,18 +353,23 @@ await A.ctx.close();
     const quer = await b.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (quer > 0) f.push(quer + " px zu breit");
     return f;
   });
-  await pruefe("L7b", "aufklappen: Fehleintrag mit „wird in 25 Tagen endgültig gelöscht“; Unterliste „Gelöscht, bleibt im Archiv (Aufbewahrungspflicht) (2)“ mit Grund", async () => {
+  await pruefe("L7b", "aufklappen: alle 3 in einer Liste mit Resttagen (höchstens 7), auch gefahrene und unterschriebene; Grund steht dabei; kein Archiv", async () => {
     const f = [];
     await b.evaluate(() => { document.getElementById("pkKarte").open = true; }); await warte(b, 200);
     const t = await b.evaluate(() => document.getElementById("pkKarte").innerText);
-    if (!/wird in 25 Tagen endgültig gelöscht/.test(t)) f.push("Resttage fehlen: " + t.replace(/\s+/g, " ").slice(0, 200));
-    const u = await b.evaluate(() => { const s = document.getElementById("pkStorno"); return s ? { kopf: s.querySelector("summary").textContent.trim(), zeilen: s.querySelectorAll("li").length, text: s.textContent.replace(/\s+/g, " ") } : null; });
-    if (!u) return f.concat("Unterliste „Gelöscht, bleibt im Archiv“ fehlt");
-    if (!/^Gelöscht, bleibt im Archiv \(Aufbewahrungspflicht\) \(2\)$/.test(u.kopf)) f.push("Unterkopf „" + u.kopf + "“");
-    if (!/Schüler krank/.test(u.text)) f.push("Grund „Schüler krank“ fehlt"); if (!/bleibt im Archiv \(Aufbewahrungspflicht\)/.test(u.text)) f.push("unterschriebene Stunde nicht als „bleibt im Archiv“");
-    if (/endgültig gelöscht/.test(u.text)) f.push("aufbewahrte Stunde mit Löschfrist");
-    const hoch = await b.evaluate(() => [...document.querySelectorAll("#pkKarte [data-pkzurueck]")].map((x) => Math.round(x.getBoundingClientRect().height)));
-    if (hoch.some((h) => h < 40)) f.push("Wiederherstellen-Knopf nur " + Math.min(...hoch) + " px hoch");
+    if (!/wird in 5 Tagen endgültig gelöscht/.test(t)) f.push("Resttage fehlen: " + t.replace(/\s+/g, " ").slice(0, 300));
+    if (/Archiv|Aufbewahrungspflicht/.test(t) || await b.$("#pkStorno")) f.push("verspricht noch ein Archiv");
+    if (!/Schüler krank/.test(t)) f.push("Grund „Schüler krank“ fehlt");
+    const z = await b.evaluate(() => ({ li: document.querySelectorAll("#pkKarte li").length, frist: [...document.querySelectorAll("#pkKarte li")].filter((l) => /endgültig gelöscht/.test(l.innerText)).length, kasten: document.querySelectorAll("#pkKarte [data-pkwahl]").length }));
+    if (z.li !== 3 || z.frist !== 3 || z.kasten !== 3) f.push("Zeilen/Fristen/Kästchen: " + JSON.stringify(z));
+    const hoch = await b.evaluate(() => [...document.querySelectorAll("#pkKarte button, #pkKarte .pk-kasten")].map((x) => Math.round(x.getBoundingClientRect().height)));
+    if (hoch.some((h) => h < 44)) f.push("Tippfläche nur " + Math.min(...hoch) + " px hoch");
+    const quer = await b.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (quer > 0) f.push(quer + " px zu breit");
+    for (const w of [641, 740, 1024, 1200, 1366]) { // Text braucht Platz neben den Knöpfen (Opus-Prüfer: 0 px bei 641)
+      await b.setViewportSize({ width: w, height: 740 }); await warte(b, 150);
+      const m = await b.evaluate(() => Math.min(...[...document.querySelectorAll("#pkKarte .nw-was")].map((x) => x.getBoundingClientRect().width))); if (m < 220) f.push(`${w} px: Text nur ${Math.round(m)} px breit`);
+    }
+    await b.setViewportSize({ width: 360, height: 740 }); await warte(b, 150);
     return f;
   });
   await pruefe("L7c", "Wiederherstellen: schreibt geloescht:false, Eintrag verschwindet aus dem Papierkorb, kein Dialog", async () => {
@@ -376,6 +381,52 @@ await A.ctx.close();
     const r = await b.evaluate(() => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === "pk-fehl")); if (!r || r.geloescht !== false) f.push("Zeile bleibt im Papierkorb");
     const kopf = await b.evaluate(() => document.querySelector("#pkKarte summary").textContent.trim()); if (kopf !== "Papierkorb (2)") f.push("Kopf danach „" + kopf + "“");
     if (await b.$('[data-pkzurueck="pk-fehl"]')) f.push("Zeile noch in der Liste");
+    return f;
+  });
+  await pruefe("L7e", "markieren: Zähler an den Knöpfen; endgültig löschen fragt einmal, „Nein“ ändert nichts, „Ja“ löscht genau die Markierten", async () => {
+    const f = [];
+    await b.evaluate(() => {
+      const T = window.__FAKE.tabellen.kalender_termine, basis = T.find((t) => t.id === "pk-fehl");
+      window.__pkVorher = T.filter((t) => t.geloescht).map((t) => ({ ...t }));
+      for (const n of [1, 2, 3]) T.push({ ...basis, id: "pk-n" + n, geloescht: true, geloescht_am: new Date(Date.now() - n * 864e5).toISOString(), payload: {} });
+      window.__FAKE.rpcs.termine_endgueltig_loeschen = (a, F) => { const weg = F.tabellen.kalender_termine.filter((t) => a.p_ids.includes(t.id) && t.geloescht).map((t) => t.id); F.tabellen.kalender_termine = F.tabellen.kalender_termine.filter((t) => !weg.includes(t.id)); return weg; };
+      PK.zeit = 0; zeichne();
+    }); await warte(b, 600);
+    const tun = (k) => b.evaluate((k) => { const x = document.querySelector(`#pkKarte [data-pkviele="${k}"]`); return { t: x.textContent, aus: x.disabled }; }, k);
+    if (!(await tun("weg")).aus || !(await tun("zurueck")).aus) f.push("Knöpfe ohne Markierung nicht gesperrt");
+    await b.check('[data-pkwahl="pk-n1"]'); await b.check('[data-pkwahl="pk-n2"]');
+    if ((await tun("weg")).t !== "Endgültig löschen (2)" || (await tun("zurueck")).t !== "Wiederherstellen (2)") f.push("Zähler: " + JSON.stringify([await tun("weg"), await tun("zurueck")]));
+    await b.click('#pkKarte [data-pkviele="weg"]'); await warte(b, 250);
+    const d = b.locator("dialog[open]").last(); const dt = await d.innerText();
+    if (!/2 Termine werden jetzt für immer gelöscht/.test(dt)) f.push("Rückfrage: " + dt.slice(0, 120));
+    await d.locator('button:has-text("Nein, behalten")').click(); await warte(b, 300);
+    if (await b.evaluate(() => window.__FAKE.log.some((l) => l.rpc === "termine_endgueltig_loeschen"))) f.push("nach „Nein“ gelöscht");
+    await b.click('#pkKarte [data-pkviele="weg"]'); await warte(b, 250);
+    await b.locator("dialog[open]").last().locator('button:has-text("Ja, endgültig löschen")').click(); await warte(b, 500);
+    const ids = await b.evaluate(() => window.__FAKE.log.filter((l) => l.rpc === "termine_endgueltig_loeschen").map((l) => l.args.p_ids.slice().sort().join(",")));
+    if (ids.length !== 1 || ids[0] !== "pk-n1,pk-n2") f.push("Aufruf: " + JSON.stringify(ids));
+    if (await b.$('[data-pkwahl="pk-n1"]') || !(await b.$('[data-pkwahl="pk-n3"]'))) f.push("Liste danach falsch");
+    return f;
+  });
+  await pruefe("L7f", "alle markieren + Wiederherstellen holt mehrere zurück; Prüfungen bleiben liegen; „Papierkorb leeren“ löscht alles Gezeigte", async () => {
+    const f = [];
+    await b.evaluate(() => { const T = window.__FAKE.tabellen.kalender_termine; const basis = T.find((t) => t.id === "pk-n3"); T.push({ ...basis, id: "pk-pruef", art: "pruefung" }, { ...basis, id: "pk-n4" }); PK.zeit = 0; zeichne(); }); await warte(b, 600);
+    const alle = await b.evaluate(() => document.querySelectorAll("#pkKarte [data-pkwahl]").length);
+    await b.check("#pkKarte [data-pkalle]");
+    const t = await b.evaluate(() => [...document.querySelectorAll("#pkKarte [data-pkviele]")].map((x) => x.textContent));
+    if (t[0] !== `Wiederherstellen (${alle - 1})` || t[1] !== `Endgültig löschen (${alle})`) f.push("Zähler: " + t);
+    await b.evaluate(() => { window.__FAKE.log.length = 0; });
+    await b.click('#pkKarte [data-pkviele="zurueck"]');
+    await b.evaluate(() => { zeichne(); const k = document.querySelector('#pkKarte [data-pkviele="zurueck"]'); if (k) k.click(); }); await warte(b, 900); // neu gezeichnet und noch einmal getippt
+    if (await b.evaluate(() => /nicht zurückgeholt/.test(document.getElementById("toast").textContent))) f.push("falsche Fehlermeldung nach Neuzeichnen");
+    const rest = await b.evaluate(() => window.__FAKE.tabellen.kalender_termine.filter((x) => x.geloescht).map((x) => x.id));
+    if (rest.join() !== "pk-pruef") f.push("noch im Papierkorb: " + rest);
+    if (await b.evaluate(() => window.__FAKE.log.some((l) => l.art === "delete"))) f.push("hart gelöscht statt zurückgeholt");
+    await b.evaluate(() => { const T = window.__FAKE.tabellen.kalender_termine; const basis = T.find((t) => t.id === "pk-pruef"); T.push({ ...basis, id: "pk-n5", art: "fahrstunde" }); PK.zeit = 0; zeichne(); }); await warte(b, 600);
+    await b.click('#pkKarte [data-pkviele="leeren"]'); await warte(b, 250);
+    await b.locator("dialog[open]").last().locator('button:has-text("Ja, endgültig löschen")').click(); await warte(b, 500);
+    if (await b.evaluate(() => window.__FAKE.tabellen.kalender_termine.some((x) => x.geloescht))) f.push("nach dem Leeren liegt noch etwas da");
+    const kopf = await b.evaluate(() => document.querySelector("#pkKarte summary").textContent.trim()); if (kopf !== "Papierkorb (0)") f.push("Kopf „" + kopf + "“");
     return f;
   });
   await pruefe("L7d", "Büro-Nachweis: Knopf heißt „Löschen“, keine Grund-Abfrage, schreibt nur geloescht=true (Archiv macht die Datenbank), hart nichts gelöscht", async () => {
@@ -406,15 +457,14 @@ await A.ctx.close();
     await top.locator(".nw-details summary:has-text('Papierkorb')").click(); await warte(b, 150);
     const pk = await top.locator(".nw-details", { hasText: "Papierkorb" }).first().innerText();
     if (/storniert/i.test(pk)) f.push("Nachweis-Papierkorb sagt noch „storniert“: " + pk.replace(/\s+/g, " ").slice(0, 160));
-    // D4: ohne Vermerk des Servers (payload.storno) wird kein Archiv versprochen
-    if (/bleibt im Archiv/.test(pk)) f.push("Archiv-Text ohne Vermerk des Servers: " + pk.replace(/\s+/g, " ").slice(0, 160));
-    // Der Server-Auslöser vermerkt gelaufene Stunden automatisch (grund „ohne Grund“): Archiv-Text, aber der Grund wird nicht gezeigt (D5)
-    await b.evaluate((id) => { const t = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === id); t.payload = Object.assign({}, t.payload, { storno: { am: new Date().toISOString(), grund: "ohne Grund", automatisch: true } }); nachweisDialog(t.schueler_id); }, id);
+    // P7: kein Archiv mehr, auch nicht mit dem automatischen Vermerk des Servers (grund „ohne Grund“ wird nicht gezeigt, D5)
+    if (/Archiv/.test(pk)) f.push("Archiv-Text: " + pk.replace(/\s+/g, " ").slice(0, 160));
+    await b.evaluate((id) => { const t = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === id); t.geloescht_am = new Date().toISOString(); t.payload = Object.assign({}, t.payload, { storno: { am: new Date().toISOString(), grund: "ohne Grund", automatisch: true } }); nachweisDialog(t.schueler_id); }, id);
     await warte(b, 700);
     const top2 = b.locator("dialog[open]").last();
     await top2.locator(".nw-details summary:has-text('Papierkorb')").click(); await warte(b, 150);
     const pk2 = await top2.locator(".nw-details", { hasText: "Papierkorb" }).first().innerText();
-    if (!/Gelöscht, bleibt im Archiv \(Aufbewahrungspflicht\)/.test(pk2)) f.push("Nachweis-Papierkorb ohne Archiv-Text: " + pk2.replace(/\s+/g, " ").slice(0, 160));
+    if (/Archiv/.test(pk2) || !/wird in 7 Tagen endgültig gelöscht/.test(pk2)) f.push("Nachweis-Papierkorb ohne 7-Tage-Frist: " + pk2.replace(/\s+/g, " ").slice(0, 160));
     if (/ohne Grund|Grund:/.test(pk2)) f.push("„ohne Grund“ wird als Grund gezeigt: " + pk2.replace(/\s+/g, " ").slice(0, 160));
     return f;
   });
