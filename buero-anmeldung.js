@@ -78,6 +78,17 @@
   }, 1000);
 
   /* ---------- Dubletten (wie im CSV-Import) ---------- */
+  // Dublette zwischen zwei NEUEN Anmeldungen (z. B. jemand meldet sich zweimal mit anderer Schreibweise an, oder ein Fremder nutzt die Daten eines anderen)
+  function zwischen(a) {
+    const ziff = (t) => String(t || "").replace(/\D/g, "").slice(-9), nm = (x) => (name(x) + "|" + String(x.geburtsdatum).slice(0, 10)).toLowerCase();
+    for (const o of AN.liste) {
+      if (o.id === a.id || o.status !== "neu") continue;
+      if (nm(o) === nm(a)) return { grund: "Name und Geburtsdatum", mit: name(o) + " (andere Anmeldung)" };
+      if (ziff(a.telefon).length >= 7 && ziff(o.telefon) === ziff(a.telefon)) return { grund: "Telefonnummer", mit: name(o) + " (andere Anmeldung)" };
+      if (o.email && o.email === a.email) return { grund: "E-Mail", mit: name(o) + " (andere Anmeldung)" };
+    }
+    return null;
+  }
   // Rückgabe: Treffer-Objekt, null = geprüft und nichts gefunden, undefined = Prüfung nicht möglich (fehlt oder wirft)
   function dublette(a) {
     if (!W.BImport || !hat(W.BImport.dublettenPruefen)) return undefined;
@@ -117,7 +128,7 @@
     const liste = r === "neu" ? neu : r === "uebernommen" ? uebern : weg;
     const KN = KLASSE_NAME();
     const zeilen = liste.map((a) => {
-      const d = r === "neu" ? dublette(a) : null, v = vertragSichtbar() ? vertragVon(a) : null, al = alter(a.geburtsdatum);
+      const d = r === "neu" ? (dublette(a) || zwischen(a)) : null, v = vertragSichtbar() ? vertragVon(a) : null, al = alter(a.geburtsdatum);
       const marken = [d ? `<span class="marke-pill gelb" title="${esc(`Gleicher ${d.grund} wie ${d.mit}`)}">Schon da? ${esc(d.grund)}: ${esc(d.mit)}</span>` : "", al != null && al < 18 ? `<span class="marke-pill gelb">unter 18</span>` : "", vertragMarke(v)].filter(Boolean).join(" ");
       const aktion = r === "neu"
         ? `<button class="knopf klein haupt" type="button" data-an-uebernehmen="${esc(a.id)}">Übernehmen</button><button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen / ändern</button><button class="knopf klein" type="button" data-an-ablehnen="${esc(a.id)}">Ablehnen</button>`
@@ -153,7 +164,7 @@
   async function setze(id, werte, bedingung) {
     let q = supa.from("anmeldungen").update(werte).eq("id", id);
     if (bedingung) for (const [k, v] of Object.entries(bedingung)) q = v === null ? q.is(k, null) : q.eq(k, v);
-    const res = await q.select("*");
+    const res = await q.select(SPALTEN); // nie „*“: ip_hash ist für das Büro gesperrt
     if (res.error) { toast("Nicht gespeichert: " + (typeof dbFehlerText === "function" ? dbFehlerText(res.error) : res.error.message), true); return null; }
     if (!res.data || !res.data.length) { toast("Das hat sich inzwischen geändert (anderer PC?). Die Liste wird neu geladen.", true); await laden(true); zeichne(); return null; }
     const i = AN.liste.findIndex((a) => a.id === id); if (i >= 0) AN.liste[i] = res.data[0];

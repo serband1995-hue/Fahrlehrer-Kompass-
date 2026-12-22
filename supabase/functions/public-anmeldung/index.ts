@@ -44,7 +44,9 @@ async function ipSchluessel(req: Request): Promise<string | null> {
     return Array.from(sig.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
   } catch (_e) { return null; }
 }
-const zaehle = async (q: any): Promise<number> => { const { count, error } = await q; return error ? 0 : (count || 0); };
+// Zählen schlägt fehl (Datenbank): NICHT als 0 werten (sonst fiele die Ratengrenze weg), sondern ablehnen
+class ZaehlFehler extends Error {}
+const zaehle = async (q: any): Promise<number> => { const { count, error } = await q; if (error) throw new ZaehlFehler("zaehlen"); return count || 0; };
 
 // Link → Fahrschule (nur wenn der Link eingeschaltet und die Fahrschule aktiv ist). Sonst null (die Antwort verrät nicht, ob es den Link gibt).
 async function ladeLink(t: unknown): Promise<{ fahrschule_id: string; name: string; token: string } | null> {
@@ -182,15 +184,20 @@ Deno.serve(async (req: Request) => {
         gleiche_mail_tag: await zaehle(zeilen().eq("fahrschule_id", l.fahrschule_id).eq("email", d.email).gte("eingegangen_am", vor24h)),
       };
       // Doppelt abgeschickt (zweimal getippt, Zurück-Taste): dieselbe Person mit demselben Namen, noch „neu“
-      const { data: gleiche } = await supa.from("anmeldungen").select("id").eq("fahrschule_id", l.fahrschule_id).eq("email", d.email)
+      const { data: gleiche } = await supa.from("anmeldungen").select("id, geburtsdatum, telefon, geaendert_am").eq("fahrschule_id", l.fahrschule_id).eq("email", d.email)
         .eq("vorname", d.vorname).eq("nachname", d.nachname).eq("status", "neu").gte("eingegangen_am", new Date(Date.now() - 7 * 86400000).toISOString()).limit(1);
-      const dup = gleiche && gleiche[0];
-      const rg = ratenGrund(dup ? { ...raten, gleiche_mail_tag: 0 } : raten, !ipHash);
+      // Überschreiben nur, wenn auch Geburtsdatum und Telefon (Ziffern) übereinstimmen: ein Fremder mit Name und E-Mail allein kann eine echte Anmeldung nicht ersetzen (dann gibt es eine zweite Zeile, das Büro sieht beide)
+      const ziff = (t: unknown) => String(t || "").replace(/\D/g, "");
+      const dup = (gleiche || []).find((g: any) => String(g.geburtsdatum).slice(0, 10) === d.geburtsdatum && ziff(g.telefon) === ziff(d.telefon));
+      const rg = ratenGrund(gleiche && gleiche.length ? { ...raten, gleiche_mail_tag: 0 } : raten, !ipHash);
       if (rg) return json({ error: rg }, 429);
-      if (dup) { // dieselbe Person schickt noch einmal: die neuen Angaben ersetzen die alten, nach außen sieht es aus wie jede Anmeldung
-        const u = await supa.from("anmeldungen").update({ ...d }).eq("id", dup.id).eq("status", "neu");
+      if (dup) {
+        // sofortiges zweites Abschicken (Doppeltippen): nichts tun, gleiche Antwort; später: die neuen Angaben ersetzen die alten (zählt damit nicht unbegrenzt: höchstens alle 20 Sekunden)
+        if (Date.now() - Date.parse(dup.geaendert_am || "") < 20000) return json({ ok: true });
+        const u = await supa.from("anmeldungen").update({ ...d }).eq("id", dup.id).eq("status", "neu").select("id");
         if (u.error) return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500);
-        return json({ ok: true });
+        if (u.data && u.data.length) return json({ ok: true });
+        // 0 Zeilen: inzwischen übernommen oder abgelehnt → als neue Anmeldung einfügen
       }
       const ins = await supa.from("anmeldungen").insert({
         fahrschule_id: l.fahrschule_id, status: "neu", ...d, datenschutz_am: new Date().toISOString(), ip_hash: ipHash,
@@ -239,7 +246,7 @@ Deno.serve(async (req: Request) => {
       const upd = rolle === "schueler"
         ? { schueler_unterschrift: body.unterschrift, schueler_unterschrieben_am: jetztIso }
         : { eltern_unterschrift: body.unterschrift, eltern_unterschrieben_am: jetztIso, eltern_name: name };
-      const u = await supa.from("anmelde_vertraege").update(upd).eq("id", row.id).is(rolle === "schueler" ? "schueler_unterschrift" : "eltern_unterschrift", null).select("id");
+      const u = await supa.from("anmelde_vertraege").update(upd).eq("id", row.id).eq(rolle === "schueler" ? "token_schueler_hash" : "token_eltern_hash", await sha256Hex(body.v)).is(rolle === "schueler" ? "schueler_unterschrift" : "eltern_unterschrift", null).select("id");
       if (u.error) return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500);
       if (!u.data || !u.data.length) return json({ error: "Hier wurde schon unterschrieben." }, 409);
       const { data: neu } = await supa.from("anmelde_vertraege").select("*").eq("id", row.id).maybeSingle();
@@ -272,6 +279,7 @@ Deno.serve(async (req: Request) => {
 
     return json({ error: "Unbekannte Aktion" }, 400);
   } catch (e) {
+    if (e instanceof ZaehlFehler) return json({ error: "Gerade ist die Anmeldung nicht möglich. Bitte versuche es später noch einmal." }, 503);
     console.error("public-anmeldung Fehler:", String(e));
     return json({ error: "Da ist etwas schiefgelaufen. Bitte versuche es noch einmal." }, 500);
   }

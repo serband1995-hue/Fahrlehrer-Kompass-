@@ -129,6 +129,17 @@ begin
 end $function$;
 revoke all on function public.anmeldung_ip_aufraeumen() from public, anon, authenticated;
 
+-- IP-Schlüssel täglich leeren lassen (03:41 UTC), nur wenn pg_cron da ist (wie buero_sitzungen_aufraeumen in 20261201_w20_02)
+do $cron$
+begin
+  if to_regnamespace('cron') is not null then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'anmeldung_ip_aufraeumen';
+    perform cron.schedule('anmeldung_ip_aufraeumen', '41 3 * * *', 'select public.anmeldung_ip_aufraeumen()');
+  else
+    raise notice 'R2_T2: pg_cron fehlt – kein täglicher Auftrag; die Edge Function leert die IP-Schlüssel zufällig bei Anmeldungen.';
+  end if;
+end $cron$;
+
 -- Vorbereitet, NICHT geplant: Löschfrist für abgelehnte Anmeldungen (Papierkorb). Die Frist legt der Betreiber fest (Vorschlag 90 Tage);
 -- z. B. täglich per pg_cron: select public.anmeldung_papierkorb_leeren(90). Löscht nur 'abgelehnt' (samt Vertrag, on delete cascade). Nur Service-Rolle.
 create or replace function public.anmeldung_papierkorb_leeren(p_tage integer) returns integer
