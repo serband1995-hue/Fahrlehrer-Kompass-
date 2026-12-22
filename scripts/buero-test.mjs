@@ -1900,10 +1900,10 @@ for (const nutzer of ["ad-1", "sa-1"]) {
   const dlgVorA = await page.locator("dialog[open]").count();
   await page.click("[data-agweg]"); await page.waitForTimeout(300);
   if ((await page.locator("dialog[open]").count()) > dlgVorA) fehler("K7: Aufgabe löschen fragt noch nach");
-  if ((await tab("schueler_aufgaben")).length !== 0) fehler("P2 D13: Aufgabe nicht gelöscht");
+  if ((await tab("schueler_aufgaben")).some((x) => !x.geloescht_am)) fehler("P2 D13: Aufgabe nicht gelöscht"); // R3 T2: liegt jetzt im Papierkorb
   await undo().locator("[data-undo]").click(); await page.waitForTimeout(300);
   const ag = await tab("schueler_aufgaben");
-  if (ag.length !== 1 || ag[0].id !== aid || ag[0].faellig_am !== "2999-05-05") fehler("P2 D13: Rückgängig nach Aufgabe löschen " + JSON.stringify(ag));
+  if (ag.length !== 1 || ag[0].id !== aid || ag[0].geloescht_am || ag[0].faellig_am !== "2999-05-05") fehler("P2 D13: Rückgängig nach Aufgabe löschen " + JSON.stringify(ag));
   await page.keyboard.press("Escape"); await page.waitForTimeout(150);
 
   // „Heute“: Erledigt → Rückgängig stellt „heute“ wieder her; Bearbeiten und Löschen auch dort
@@ -1920,7 +1920,7 @@ for (const nutzer of ["ad-1", "sa-1"]) {
   await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await page.waitForTimeout(300);
   if ((await tab("schueler_aufgaben"))[0].text !== "Heute zurückrufen") fehler("P2: Aufgabe auf „Heute“ bearbeiten klappt nicht");
   await page.click("[data-hagweg]"); await page.waitForTimeout(300); // K7: ohne Rückfrage
-  if ((await tab("schueler_aufgaben")).length !== 0) fehler("P2: Aufgabe auf „Heute“ löschen klappt nicht");
+  if ((await tab("schueler_aufgaben")).some((x) => !x.geloescht_am)) fehler("P2: Aufgabe auf „Heute“ löschen klappt nicht");
   if (konsole.length) fehler("P2 Notizen/Aufgaben: Konsole: " + konsole.join(" | "));
   await ctx.close();
 }

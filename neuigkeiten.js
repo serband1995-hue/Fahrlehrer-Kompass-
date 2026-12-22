@@ -4,8 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.12.22.3", datum: "2026-12-22", kurz: "Neu: Kalender-Abo, Theorie per QR, Arbeitszeit.",
-    punkte: ["Kalender-Abo: Unter Einstellungen › Kalender & Arbeit gibt es das Kalender-Abo: ein geheimer Link für iPhone- oder Google-Kalender.",
+  { version: "2026.12.22.3", datum: "2026-12-22", kurz: "Neu: Aufgaben, Kalender-Abo, Theorie-QR, Arbeitszeit.",
+    punkte: ["Aufgaben: Eine Aufgabe kann jetzt auch an einen Fahrlehrer gehen, mit Notiz und Uhrzeit.",
+             "Büro: Auf „Heute“ zeigt eine Kachel offene, heute fällige und überfällige Aufgaben. Antippen öffnet die Liste mit Filtern.",
+             "Büro: Gelöschte Aufgaben liegen 7 Tage im Papierkorb. Aus einer Frist wird mit einem Knopf eine Aufgabe.",
+             "Fahrlehrer: Unter To-Dos stehen Aufgaben vom Büro. Zum Erledigen abhaken.",
+             "Kalender-Abo: Unter Einstellungen › Kalender & Arbeit gibt es das Kalender-Abo: ein geheimer Link für iPhone- oder Google-Kalender.",
              "Schülernamen stehen dort nur kurz (Max M.). Du kannst auch den vollen Namen oder gar keinen wählen.",
              "Den Link kannst du jederzeit neu erzeugen oder das Abo ausschalten.",
              "Theorie: Im Theorie-Termin unter „Anwesenheit eintragen“ gibt es „Mit QR-Code erfassen“: Großer Code für den Raum, er wechselt alle 30 Sekunden. Daneben steht nur die Anzahl, keine Namen.",

@@ -198,6 +198,8 @@ const BEREICHE = [
   // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
   // R2 T2: Online-Anmeldung (buero-anmeldung.js): neue Anmeldungen ansehen, ändern, ablehnen, in die Schülerliste übernehmen
   { id: "anmeldungen", titel: "Anmeldungen", leiste: false, eltern: "schueler", wenn: () => !!window.BAnmeldung && BAnmeldung.sichtbar(), render: (...a) => BAnmeldung.render(...a), nachher: (...a) => BAnmeldung.binde(...a) },
+  // R3 T2 (buero-aufgaben.js): alle Aufgaben mit Filtern und Papierkorb (Unterseite von „Heute“, Einstieg über die Kachel)
+  { id: "aufgaben", titel: "Aufgaben", leiste: false, eltern: "heute", wenn: () => typeof renderAufgaben === "function" && S.aufgabenNeu !== false, render: (...a) => renderAufgaben(...a), nachher: (...a) => bindeAufgabenSeite(...a) },
   { id: "akte", titel: "Schüler-Akte", leiste: false, eltern: "schueler", render: renderAkte, nachher: bindeAkte },
   { id: "pruefungen", titel: "Prüfungen", render: renderPruefungen, nachher: bindePruefungen, zahl: () => zaehlePruefungen().handeln || "" },
   { id: "fristen", titel: "Fristen", render: renderFristen, nachher: bindeFristen, zahl: () => zaehleFristen().handeln || "" },
@@ -574,6 +576,7 @@ function kennzahlenHeute() {
     bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute (UE)", hinweis: "Gefahrene und geplante Fahrstunden, in Unterrichtseinheiten (UE).", wert: zahlDE(fahrHeute, fahrHeute % 1 ? 1 : 0), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => ue1(jeTag[KR.addDaysISO(heute, -i)] || 0)), { titel: "Fahrstunden (UE) je Tag, letzte 14 Tage" }) }) +
     bdKachel({ id: "pruefungen", href: "#pruefungen?ansicht=kommend", symbol: sy.pruefung, name: "Prüfungen bis Sonntag", wert: zahlDE(prDiese), wandel: bdWandel(prDiese, prVor), spark: bdMini(reihe(8, (i) => prWoche[wocheN(i)] || 0), { titel: "Prüfungen je Woche, letzte 8 Wochen" }) }) +
     bdKachel({ id: "zahlungen", href: "#fristen", symbol: sy.euro, name: "Zahlung offen / Reaktivierung", wert: zahlDE(offen), wandel: `<span class="wandel gleich"><span class="wandel-text">neu seit 7 Tagen: ${neuGesperrt}</span></span>`, hinweis: "Schüler mit Zahlung ausstehend oder überfälliger Reaktivierung. „Neu“ zählt, was seit 7 Tagen als „Zahlung ausstehend“ eingetragen wurde." }) +
+    (typeof agKachel === "function" ? agKachel() : "") + // R3 T2
     (typeof kontoKachel === "function" ? kontoKachel() : "") // R2 T5: „Offen gesamt“ (Euro), eigene Rechnung, nicht dasselbe wie die Kachel davor
   );
   const wochen = reihe(KZ_WOCHEN, (i) => ue1(jeWocheFahrt[wocheN(i)] || 0));
@@ -643,11 +646,11 @@ function renderHeute() {
   // Aufgaben mit späterem Datum erscheinen erst an dem Tag (alle sieht man unter „Alle offenen“)
   const zeigen = fuer.filter((a) => alleZeigen || aufgabeStufe(a) !== "spaeter" || !a.faellig_am);
   const spaeter = fuer.length - zeigen.length;
-  const vonMir = S.sitzung ? sortiereAufgaben(offeneAufgabenAlle().filter((a) => a.von_person_id === S.sitzung.id && a.fuer_person_id && a.fuer_person_id !== S.sitzung.id)) : [];
+  const vonMir = S.sitzung ? sortiereAufgaben(offeneAufgabenAlle().filter((a) => a.von_person_id === S.sitzung.id && (a.fuer_profil_id || (a.fuer_person_id && a.fuer_person_id !== S.sitzung.id)))) : [];
   const hallo = S.sitzung ? `Hallo ${esc(S.sitzung.name)}` : "Aufgaben";
-  const grenze7 = KR.addDaysISO(heute, -7), aktiveIds = new Set(aktiveSchueler().map((x) => x.id));
-  const kuerzlich = S.aufgaben.filter((a) => a.erledigt_am && String(a.erledigt_am).slice(0, 10) >= grenze7 && (!a.schueler_id || aktiveIds.has(a.schueler_id))
-    && (alleZeigen || !S.sitzung || !a.fuer_person_id || a.fuer_person_id === S.sitzung.id || a.von_person_id === S.sitzung.id))
+  const grenze7 = KR.addDaysISO(heute, -7), sichtbar = aufgabeSichtbar();
+  const kuerzlich = S.aufgaben.filter((a) => a.erledigt_am && String(a.erledigt_am).slice(0, 10) >= grenze7 && sichtbar(a)
+    && (alleZeigen || !S.sitzung || (!a.fuer_person_id && !a.fuer_profil_id) || a.fuer_person_id === S.sitzung.id || a.von_person_id === S.sitzung.id))
     .sort((a, b) => String(b.erledigt_am).localeCompare(String(a.erledigt_am))).slice(0, 15);
   const fuerKarte = `<div class="karte fuer-dich"><div class="karte-kopf"><h2>${hallo}${S.sitzung ? " – für dich" : ""} (${zeigen.length})</h2>
       <div class="knopfreihe"><div class="tabs klein" role="tablist"><a class="tab" href="#heute"${alleZeigen ? "" : ' aria-current="page"'}>${S.sitzung ? "Für mich" : "Wichtig"}</a><a class="tab" href="#heute?alle=1"${alleZeigen ? ' aria-current="page"' : ""}>Alle offenen</a></div>
@@ -909,7 +912,7 @@ function laeuftBaldListe(heute) {
     if (u.stufe === "bald") dazu(Object.assign(wer(), { art: "umschreiber", was: "Ausländischer Führerschein gilt nur noch bis", datum: u.bis, tage: u.tage }));
   }
   for (const l of S.lehrer.filter((y) => y.aktiv !== false)) {
-    for (const x of KR.fahrlehrerFristen(l, heute)) if (x.stufe === "bald") dazu({ wer: "fahrlehrer", id: l.id, name: l.name || l.email, unter: "Fahrlehrer", art: "fahrlehrer", was: x.titel + " läuft ab", datum: x.bis, tage: x.tage });
+    for (const x of KR.fahrlehrerFristen(l, heute)) if (x.stufe === "bald") dazu({ wer: "fahrlehrer", id: l.id, name: l.name || l.email, unter: "Fahrlehrer", art: "fahrlehrer", frist: x.key, was: x.titel + " läuft ab", datum: x.bis, tage: x.tage });
   }
   return liste.sort((x, y) => x.datum.localeCompare(y.datum) || String(x.name || "").localeCompare(String(y.name || ""), "de") || x.art.localeCompare(y.art));
 }
@@ -973,7 +976,7 @@ function renderFristen() {
       <td class="zeitspalte">${s.antrag_am ? esc(datumDE(s.antrag_am)) : '<span class="leise">fehlt</span>'}</td>
       <td class="zeitspalte">${a.ablauf ? esc(datumDE(a.ablauf)) : "–"}${a.grund === "theorie" ? '<div class="unter">verlängert durch Theorie</div>' : ""}</td>
       <td><span class="marke-pill ${af}">${at}</span>${s.theorie_frist_bis ? `<div class="unter"><span class="marke-pill ${ff}">${ft}</span> ${esc(datumDE(s.theorie_frist_bis))}</div>` : ""}</td>
-      <td class="aktionen"><div class="aktionen-box">${a.stufe === "abgelaufen" || a.stufe === "bald" ? `<button class="knopf klein haupt" data-antragneu="${esc(s.id)}" type="button">Neu eingereicht</button>` : ""}<button class="knopf klein" data-fristen="${esc(s.id)}" type="button">Bearbeiten</button></div></td>
+      <td class="aktionen"><div class="aktionen-box">${a.stufe === "abgelaufen" || a.stufe === "bald" ? `<button class="knopf klein haupt" data-antragneu="${esc(s.id)}" type="button">Neu eingereicht</button>` : ""}${typeof agFristKnopf !== "function" ? "" : a.stufe === "abgelaufen" || a.stufe === "bald" ? agFristKnopf("antrag", "schueler", s.id, String(a.ablauf).slice(0, 10), a.stufe === "bald" ? "Führerscheinantrag läuft ab" : "Führerscheinantrag abgelaufen") : ""}<button class="knopf klein" data-fristen="${esc(s.id)}" type="button">Bearbeiten</button></div></td>
     </tr>`;
   }).join("");
   const baldListe = ansicht !== "bald" ? [] : laeuftBaldListe(heute).filter((x) => !suche || String(x.name || "").toLowerCase().includes(suche)
@@ -984,7 +987,7 @@ function renderFristen() {
       <td class="bald-was">${esc(x.was)}${baldErinnert(x)}</td>
       <td class="zeitspalte bald-am">${esc(datumDE(x.datum))}</td>
       <td class="bald-noch"><span class="marke-pill ${x.stufe === "bald" ? "gelb" : "blau"}">${esc(noch(x.tage))}</span></td>
-      <td class="aktionen bald-akte"><div class="aktionen-box">${baldErinnernKnopf(x)}<button class="knopf klein" type="button" data-baldakte="${esc(x.id)}" data-baldwer="${esc(x.wer)}">Akte öffnen</button></div></td>
+      <td class="aktionen bald-akte"><div class="aktionen-box">${baldErinnernKnopf(x)}<button class="knopf klein" type="button" data-baldakte="${esc(x.id)}" data-baldwer="${esc(x.wer)}">Akte öffnen</button>${typeof agFristKnopf === "function" ? agFristKnopf(x.frist ? x.art + "." + x.frist : x.art, x.wer, x.id, x.datum, x.was) : ""}</div></td>
     </tr>`).join("");
   const umschreibZeilen = ansicht !== "umschreiber" ? "" : liste.map(({ s, u }) => {
     const [uf, ut] = UMSCHREIB_TEXT[u.stufe];
@@ -995,7 +998,7 @@ function renderFristen() {
       <td class="zeitspalte nur-breit">${s.wohnsitz_de_seit ? esc(datumDE(s.wohnsitz_de_seit)) : '<span class="leise">–</span>'}</td>
       <td><span class="marke-pill ${uf}">${ut}</span>${u.bis ? `<div class="unter">${u.tage < 0 ? "seit " : "bis "}${esc(datumDE(u.bis))}</div>` : ""}</td>
       <td class="nur-breit">${s.uebersetzung_vorhanden ? '<span class="marke-pill gruen">liegt vor</span>' : '<span class="leise">nein</span>'}</td>
-      <td class="aktionen"><div class="aktionen-box"><button class="knopf klein" data-umschueler="${esc(s.id)}" type="button">Bearbeiten</button></div></td>
+      <td class="aktionen"><div class="aktionen-box">${typeof agFristKnopf !== "function" ? "" : u.stufe === "abgelaufen" || u.stufe === "bald" ? agFristKnopf("umschreiber", "schueler", s.id, String(u.bis).slice(0, 10), u.stufe === "bald" ? "Ausländischer Führerschein läuft aus" : "Ausländischer Führerschein gilt nicht mehr") : ""}<button class="knopf klein" data-umschueler="${esc(s.id)}" type="button">Bearbeiten</button></div></td>
     </tr>`;
   }).join("");
   const zeilen = liste.map(({ s, r, t, a, tf, u }) => {
@@ -1014,7 +1017,7 @@ function renderFristen() {
       <td class="zeitspalte nur-breit">${s.vertrag_am ? esc(datumDE(s.vertrag_am)) : '<span class="leise">fehlt</span>'}</td>
       <td><span class="marke-pill ${rf}">${rt}</span>${rDatum}</td>
       <td><span class="marke-pill ${tfarbe}">${tt}</span>${tDatum}${tf.stufe === "abgelaufen" || tf.stufe === "bald" ? `<div class="unter"><span class="marke-pill ${FRIST_TEXT[tf.stufe][0]}">${FRIST_TEXT[tf.stufe][1]}</span> ${esc(datumDE(tf.ablauf))}</div>` : ""}${u.stufe === "abgelaufen" || u.stufe === "bald" ? `<div class="unter"><span class="marke-pill ${UMSCHREIB_TEXT[u.stufe][0]}">Umschreiber: ${UMSCHREIB_TEXT[u.stufe][1]}</span></div>` : ""}${a.stufe === "abgelaufen" || a.stufe === "bald" ? `<div class="unter"><span class="marke-pill ${ANTRAG_TEXT[a.stufe][0]}">Antrag ${a.stufe === "abgelaufen" ? "abgelaufen" : "bis " + esc(datumDE(a.ablauf))}</span></div>` : ""}</td>
-      <td class="aktionen"><div class="aktionen-box">${zahlen}<button class="knopf klein" data-fristen="${esc(s.id)}" type="button">Bearbeiten</button></div></td>
+      <td class="aktionen"><div class="aktionen-box">${zahlen}${typeof agFristAusZeile === "function" ? agFristAusZeile({ s, r, t, a, tf, u }) : ""}<button class="knopf klein" data-fristen="${esc(s.id)}" type="button">Bearbeiten</button></div></td>
     </tr>`;
   }).join("");
   return kacheln + `<div class="karte">
@@ -1035,6 +1038,7 @@ function renderFristen() {
   </div>${typeof zmEinstellungenHTML === "function" && S.profil && ["buero", "fahrschule_admin", "super_admin"].includes(S.profil.rolle) ? `<p class="leise klein nicht-drucken" id="fristenEinstHinweis">Die Zahlungsdaten für die Mails an Schüler stehen jetzt in den Einstellungen: <a href="#einstellungen?thema=zahlungen">Zahlungsdaten in den Einstellungen</a>.</p>` : ""}`; // Werkstatt 11 Schritt 2: Formulare sind nach #einstellungen umgezogen
 }
 function bindeFristen(ziel) {
+  if (typeof agBindeFristen === "function") agBindeFristen(ziel);
   const suche = ziel.querySelector("#fristenSuche");
   if (suche) {
     let t = null;
@@ -2494,8 +2498,12 @@ function bindeAkte(ziel) {
   if (r === "notizen") {
     bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
     const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
-    if (m) { delete AKTE_ENTWURF[id]; if (typeof nwSchluessel === "function" && m.wer !== nwSchluessel()) m.nz = m.ag = ""; // andere Person: fremder Text wird verworfen
-     if (m.nz || m.ag) { const nz = ziel.querySelector("#nzText"), ag = ziel.querySelector("#agText"); if (nz && m.nz) nz.value = m.nz; if (ag && m.ag) ag.value = m.ag; toast("Dein angefangener Text ist wieder da."); } }
+    if (m) { delete AKTE_ENTWURF[id]; // Text einer anderen Person wird verworfen
+     let da = false;
+     for (const [feld, wert] of [["#nzText", m.nz], ["#agText", m.ag], ["#agNotiz", m.agn], ["#agDatum", m.agd], ["#agUhr", m.agu]]) { const f = ziel.querySelector(feld); if (f && wert && m.wer === (typeof nwSchluessel === "function" ? nwSchluessel() : "")) { f.value = wert; da = true; } }
+     if (da && "agf" in m) { const f = ziel.querySelector("#agFuer"); if (f && [...f.options].some((o) => o.value === m.agf)) f.value = m.agf; }
+     if (da && m.agdr) { const f = ziel.querySelector("#agDringend"); if (f) f.checked = true; }
+     if (da) toast("Dein angefangener Text ist wieder da."); }
   }
 }
 // Angefangener Text (Notiz, Aufgabe) auf der Akte-Seite: Reiter, „‹ Zurück“, Menü und Links fragen erst („Eingaben verwerfen?“), wie bei Fenstern.
@@ -2503,10 +2511,13 @@ function bindeAkte(ziel) {
 const AKTE_ENTWURF = {};
 function akteEntwurfText() { return document.body.dataset.bereich === "akte" && [...$("ansicht").querySelectorAll("textarea")].some((t) => t.value.trim()); }
 function akteEntwurfRetten() {
-  const z = $("ansicht"), m = /[?&]id=([^&]*)/.exec(z.dataset.kontext || ""), nz = z.querySelector("#nzText"), ag = z.querySelector("#agText");
+  const z = $("ansicht"), m = /[?&]id=([^&]*)/.exec(z.dataset.kontext || "");
   if (!m || !String(z.dataset.kontext).startsWith("akte|")) return;
-  const sid = decodeURIComponent(m[1]), e = { nz: nz ? nz.value.trim() : "", ag: ag ? ag.value.trim() : "", wer: typeof nwSchluessel === "function" ? nwSchluessel() : "" };
-  if (e.nz || e.ag) AKTE_ENTWURF[sid] = e;
+  const wert = (id) => { const f = z.querySelector(id); return f ? f.value.trim() : ""; };
+  const sid = decodeURIComponent(m[1]), e = { nz: wert("#nzText"), ag: wert("#agText"), agn: wert("#agNotiz"), agd: wert("#agDatum"), agu: wert("#agUhr") };
+  const fuer = z.querySelector("#agFuer"), dr = z.querySelector("#agDringend");
+  if (Object.values(e).some(Boolean) && (e.ag || e.agn)) { if (fuer) e.agf = fuer.value; if (dr) e.agdr = dr.checked; } // „Für wen?“/„Dringend“ nur mit angefangener Aufgabe
+  if (Object.values(e).some((w) => typeof w === "string" && w)) AKTE_ENTWURF[sid] = Object.assign(e, { wer: typeof nwSchluessel === "function" ? nwSchluessel() : "" });
 }
 document.addEventListener("click", (e) => {
   if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !akteEntwurfText()) return;
@@ -2527,7 +2538,7 @@ function akteEntwurfOffen(ziel) {
   const ae = document.activeElement;
   if (ae && ziel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
   if (typeof dokEntwurfOffen === "function" && dokEntwurfOffen(ziel)) return true; // R2 T4: gewählte Dateien oder laufender Upload gehen nicht verloren
-  return [...ziel.querySelectorAll("textarea")].some((t) => t.value.trim());
+  return [...ziel.querySelectorAll("textarea, #agUhr, #agDatum")].some((t) => t.value.trim());
 }
 // Nach dem Schließen eines Fensters (Bearbeiten, Beleg, Fahrstunde …) und wenn der Cursor ein Feld verlässt: nachholen, was übersprungen wurde
 document.addEventListener("close", (e) => { if (e.target && e.target.tagName === "DIALOG" && document.body.dataset.bereich === "akte") setTimeout(() => { if (document.body.dataset.bereich === "akte") zeichne(); }, 0); }, true);
@@ -2653,21 +2664,26 @@ function bindeNotizBlock(dlg, sid, fahrlehrerId) {
   };
   bind();
 }
-/* ---------- Interne Aufgaben je Schüler (nur Büro, der Fahrlehrer sieht sie nicht) ---------- */
+/* ---------- Aufgaben je Schüler (intern; Fahrlehrer sehen nur die ihnen zugewiesenen, R3 T2) ---------- */
 function offeneAufgaben(sid) { return S.aufgaben.filter((a) => a.schueler_id === sid && !a.erledigt_am); }
 // „Heute zu tun“: ausdrücklich so markiert, oder das Fälligkeitsdatum ist heute oder früher
 function heuteAufgaben() {
   return offeneAufgabenAlle().filter((a) => aufgabeStufe(a) !== "spaeter");
 }
-// Offene Aufgaben: ohne Schüler (Büro untereinander) oder zu einem aktiven Schüler
+// Offene Aufgaben: ohne Schüler (Büro untereinander) oder zu einem aktiven Schüler; Fahrlehrer-Aufgaben auch bei archiviertem Schüler
+// (der Fahrlehrer sieht sie weiter in der App, also muss das Büro sie auch sehen)
+function aufgabeSichtbar() {
+  const aktive = new Set(aktiveSchueler().map((x) => x.id)), alle = new Set(S.schueler.map((x) => x.id));
+  return (a) => !a.schueler_id || aktive.has(a.schueler_id) || (!!a.fuer_profil_id && alle.has(a.schueler_id));
+}
 function offeneAufgabenAlle() {
-  const aktive = new Set(aktiveSchueler().map((x) => x.id));
-  return S.aufgaben.filter((a) => !a.erledigt_am && (!a.schueler_id || aktive.has(a.schueler_id)));
+  const sichtbar = aufgabeSichtbar();
+  return S.aufgaben.filter((a) => !a.erledigt_am && sichtbar(a));
 }
 // Farbe = Dringlichkeit: rot = überfällig oder dringend, orange = heute, grau = später (🗣 Serband 13.10.2026: rot nur dafür)
 function aufgabeStufe(a) {
   const h = KR.todayISO();
-  if (a.dringend || (a.faellig_am && a.faellig_am < h)) return "rot";
+  if (a.dringend || (a.faellig_am && a.faellig_am < h) || (typeof agUeberfaellig === "function" && agUeberfaellig(a))) return "rot";
   if (a.heute || a.faellig_am === h) return "heute";
   return "spaeter";
 }
@@ -2680,46 +2696,56 @@ function sortiereAufgaben(l) {
 // Für mich: an mich oder an alle. Ohne PIN-Sitzung (Leitung, Super-Admin) sieht man alle offenen.
 function fuerMich() {
   const ich = S.sitzung && S.sitzung.id;
-  return sortiereAufgaben(offeneAufgabenAlle().filter((a) => !ich || !a.fuer_person_id || a.fuer_person_id === ich));
+  const ichProfil = S.user && S.user.id;
+  return sortiereAufgaben(offeneAufgabenAlle().filter((a) => a.fuer_profil_id ? a.fuer_profil_id === ichProfil : (!ich || !a.fuer_person_id || a.fuer_person_id === ich)));
 }
 function personName(id) { const p = (S.personen || []).find((x) => x.id === id); return p ? p.name : ""; }
 function aufgabeWerAn(a) {
   const von = personName(a.von_person_id) || a.bearbeiter || "Büro";
-  const an = a.fuer_person_id ? personName(a.fuer_person_id) || "?" : "alle";
+  const an = a.fuer_profil_id ? lehrerName(a.fuer_profil_id) : a.fuer_person_id ? personName(a.fuer_person_id) || "?" : "alle";
   return `${von} → ${an}`;
 }
+function aufgabeFaellig(a) {
+  const h = KR.todayISO();
+  const um = a.faellig_um ? `, ${String(a.faellig_um).slice(0, 5)} Uhr` : "";
+  const faellig = a.faellig_am ? (a.faellig_am < h ? `überfällig seit ${datumDE(a.faellig_am)}` : a.faellig_am === h ? (typeof agUeberfaellig === "function" && agUeberfaellig(a) ? "überfällig seit heute" : "heute fällig") : `fällig ${datumDE(a.faellig_am)}`) + um : (a.heute ? "heute" : "");
+  return faellig;
+}
 function aufgabeZeile(a, mitSchueler) {
-  const st = aufgabeStufe(a), h = KR.todayISO();
-  const faellig = a.faellig_am ? (a.faellig_am < h ? `überfällig seit ${datumDE(a.faellig_am)}` : a.faellig_am === h ? "heute fällig" : `fällig ${datumDE(a.faellig_am)}`) : (a.heute ? "heute" : "");
+  const st = aufgabeStufe(a), faellig = aufgabeFaellig(a);
   const gelesen = a.fuer_person_id && S.sitzung && a.von_person_id === S.sitzung.id && a.fuer_person_id !== S.sitzung.id
     ? (a.gelesen_am ? ', <span class="gelesen">✓ gelesen</span>' : ", noch nicht gelesen") : "";
   return `<li class="notiz aufgabe-zeile ${st}">
-      <div>${a.dringend ? '<span class="marke-pill rot">dringend</span> ' : ""}${mitSchueler === "text" && a.schueler_id ? `<b>${esc(schuelerName(a.schueler_id) || "Schüler")}:</b> ` : mitSchueler && a.schueler_id ? `<button type="button" class="knopf klein" data-hagschueler="${esc(a.schueler_id)}">${esc(schuelerName(a.schueler_id) || "Schüler")}</button> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>
-      <div class="unter">${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${faellig ? `, <b class="faellig">${esc(faellig)}</b>` : ""}${gelesen}</div>
-      <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-hagweg="${esc(a.id)}">Löschen</button><button type="button" class="knopf klein" data-hagerledigt="${esc(a.id)}">Erledigt</button></div></li>`;
+      <div>${a.dringend ? '<span class="marke-pill rot">dringend</span> ' : ""}${mitSchueler === "text" && a.schueler_id ? `<b>${esc(schuelerName(a.schueler_id) || "Schüler")}:</b> ` : mitSchueler && a.schueler_id ? `<button type="button" class="knopf klein" data-hagschueler="${esc(a.schueler_id)}">${esc(schuelerName(a.schueler_id) || "Schüler")}</button> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>${a.notiz ? `
+      <div class="unter">${esc(a.notiz)}</div>` : ""}
+      <div class="unter">${faellig ? `<b class="faellig">${esc(faellig)}</b>, ` : ""}${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${gelesen}</div>
+      <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagerledigt="${esc(a.id)}">Erledigt</button><button type="button" class="knopf klein" data-hagbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein ag-loesch" data-hagweg="${esc(a.id)}">Löschen</button></div></li>`;
 }
 // Neue Aufgabe (auch ohne Schüler, an eine Kollegin oder an alle)
 function aufgabeDialog(vorgabe) {
   const v = vorgabe || {};
   const personen = aktivePersonen().filter((p) => !S.sitzung || p.id !== S.sitzung.id);
   const ich = S.sitzung ? `<option value="${esc(S.sitzung.id)}">mich selbst</option>` : "";
+  const zusatz = typeof agFuerOptionen === "function";
   const schuelerOpt = `<option value="">– kein Schüler –</option>` + aktiveSchueler().slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "de"))
     .map((x) => `<option value="${esc(x.id)}"${x.id === v.schueler_id ? " selected" : ""}>${esc(x.name)}</option>`).join("");
   oeffneDialog("Neue Aufgabe", `<div class="formular">
-      <label class="voll">Was ist zu tun?<textarea name="text" rows="3" maxlength="500" required placeholder="z. B. Rechnung Werkstatt anrufen, Unterlagen von … nachfordern"></textarea></label>
-      <label>Für wen?<select name="fuer"><option value="">alle im Büro</option>${ich}${personen.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
-      <label>Fällig am (optional)<input type="date" name="faellig"></label>
+      <label class="voll">Was ist zu tun?<textarea name="text" rows="3" maxlength="500" required placeholder="z. B. Rechnung Werkstatt anrufen, Unterlagen von … nachfordern">${esc(v.text || "")}</textarea></label>
+      <label>Für wen?<select name="fuer"><option value="">alle im Büro</option>${ich}${zusatz ? agFuerOptionen(v, personen) : personen.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
+      <label>Fällig am (optional)<input type="date" name="faellig" value="${esc(v.faellig_am || "")}"></label>
+      ${zusatz ? agZusatzFelder({}) : ""}
       <label class="voll">Schüler (optional)<select name="schueler">${schuelerOpt}</select></label>
       <label class="voll login-zeig"><input type="checkbox" name="dringend"> Dringend (wird rot angezeigt)</label></div>
-      <p class="leise klein">Keine Gesundheits- oder Privatdaten. Die Person sieht die Aufgabe nach ihrer PIN sofort.</p>`, async (form) => {
+      <p class="leise klein">Keine Gesundheits- oder Privatdaten. ${S.aufgabenNeu ? "Büro-Personen sehen die Aufgabe nach ihrer PIN, Fahrlehrer in der App unter To-Dos." : "Die Person sieht die Aufgabe nach ihrer PIN sofort."}</p>`, async (form) => {
     const text = form.text.value.trim();
     if (!text) { toast("Bitte eintragen, was zu tun ist.", true); return false; }
     const zeile = { fahrschule_id: S.fsId, schueler_id: form.schueler.value || null, text, heute: false, faellig_am: form.faellig.value || null,
       fuer_person_id: form.fuer.value || null, dringend: form.dringend.checked, erstellt_von: S.user.id };
+    if (zusatz) { Object.assign(zeile, agFuerWerte(form.fuer.value), agZusatzWerte(form, zeile.faellig_am)); if (agAn() && v.frist_schluessel) zeile.frist_schluessel = v.frist_schluessel; }
     const res = await supa.from("schueler_aufgaben").insert(zeile).select("*");
     if (res.error || !res.data || !res.data.length) { toast("Aufgabe nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
     S.aufgaben.unshift(res.data[0]);
-    toast(zeile.fuer_person_id && (!S.sitzung || zeile.fuer_person_id !== S.sitzung.id) ? `Aufgabe an ${personName(zeile.fuer_person_id)} geschickt` : "Aufgabe gespeichert");
+    toast(zeile.fuer_profil_id ? `Aufgabe an ${lehrerName(zeile.fuer_profil_id)} geschickt` : zeile.fuer_person_id && (!S.sitzung || zeile.fuer_person_id !== S.sitzung.id) ? `Aufgabe an ${personName(zeile.fuer_person_id)} geschickt` : "Aufgabe gespeichert");
     zeichne();
     return true;
   }, "Aufgabe speichern");
@@ -2754,20 +2780,22 @@ function aufgabenBlockHTML(sid) {
     const st = a.erledigt_am ? "" : aufgabeStufe(a);
     return `<li class="notiz aufgabe-zeile ${st}">
       <div>${a.dringend && !a.erledigt_am ? '<span class="marke-pill rot">dringend</span> ' : ""}${st === "heute" ? `<span class="marke-pill orange">Heute zu tun</span> ` : ""}<span class="notiz-text">${esc(a.text)}</span></div>
-      <div class="unter">${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${a.faellig_am && !a.erledigt_am ? `, fällig ${esc(datumDE(a.faellig_am))}` : ""}${a.erledigt_am ? `, erledigt${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}` : ""}</div>
-      ${a.erledigt_am ? `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-agweg="${esc(a.id)}">Löschen</button><button type="button" class="knopf klein" data-agoeffnen="${esc(a.id)}">Wieder öffnen</button></div>` : `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein" data-agweg="${esc(a.id)}">Löschen</button>${a.heute || aufgabeStufe(a) === "spaeter" ? `<button type="button" class="knopf klein" data-agheute="${esc(a.id)}">${a.heute ? "Nicht mehr heute" : "Heute zu tun"}</button>` : ""}<button type="button" class="knopf klein" data-agerledigt="${esc(a.id)}">Erledigt</button></div>`}</li>`;
+      ${a.notiz ? `<div class="unter">${esc(a.notiz)}</div>` : ""}<div class="unter">${!a.erledigt_am && aufgabeFaellig(a) ? `<b class="faellig">${esc(aufgabeFaellig(a))}</b>, ` : ""}${esc(aufgabeWerAn(a))}, ${esc(notizZeit(a))}${a.erledigt_am ? `, erledigt ${esc(datumDE(String(a.erledigt_am).slice(0, 10)))}${a.erledigt_bearbeiter ? " von " + esc(a.erledigt_bearbeiter) : ""}` : ""}</div>
+      ${a.erledigt_am ? `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agoeffnen="${esc(a.id)}">Wieder öffnen</button><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button><button type="button" class="knopf klein ag-loesch" data-agweg="${esc(a.id)}">Löschen</button></div>` : `<div class="notiz-aktion"><button type="button" class="knopf klein" data-agerledigt="${esc(a.id)}">Erledigt</button><button type="button" class="knopf klein" data-agbearb="${esc(a.id)}">Bearbeiten</button>${a.heute || aufgabeStufe(a) === "spaeter" ? `<button type="button" class="knopf klein" data-agheute="${esc(a.id)}">${a.heute ? "Nicht mehr heute" : "Heute zu tun"}</button>` : ""}<button type="button" class="knopf klein ag-loesch" data-agweg="${esc(a.id)}">Löschen</button></div>`}</li>`;
   };
-  return `<h3>Interne Aufgaben (nur Büro)</h3>
+  return `<h3>${S.aufgabenNeu ? "Aufgaben (Büro und Fahrlehrer)" : "Interne Aufgaben (nur Büro)"}</h3>
     <div class="notiz-neu">
       <textarea id="agText" rows="2" maxlength="500" placeholder="z. B. Unterlagen nachfordern, Mutter zurückrufen" aria-label="Text der Aufgabe"></textarea>
+      ${S.aufgabenNeu ? `<textarea id="agNotiz" rows="2" maxlength="2000" placeholder="Notiz (optional)" aria-label="Notiz zur Aufgabe"></textarea>` : ""}
       <div class="ag-zeile"><label class="datum-klein">Fällig am (optional)<input type="date" id="agDatum"></label>
-      <label class="datum-klein">Für wen?<select id="agFuer"><option value="">alle im Büro</option>${aktivePersonen().map((p) => `<option value="${esc(p.id)}"${S.sitzung && p.id === S.sitzung.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+      ${S.aufgabenNeu ? `<label class="datum-klein">Uhrzeit<input type="time" id="agUhr"></label>` : ""}
+      <label class="datum-klein">Für wen?<select id="agFuer"><option value="">alle im Büro</option>${typeof agFuerOptionen === "function" ? agFuerOptionen({ fuer_person_id: S.sitzung && S.sitzung.id }, aktivePersonen()) : aktivePersonen().map((p) => `<option value="${esc(p.id)}"${S.sitzung && p.id === S.sitzung.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
       <label class="login-zeig"><input type="checkbox" id="agDringend"> Dringend</label></div>
       <div class="knopfreihe"><button type="button" class="knopf haupt" id="agSpeichern">Aufgabe speichern</button><button type="button" class="knopf" id="agHeute">Heute zu tun</button></div>
     </div>
     ${offen.length ? `<ul class="notizliste">${offen.map(zeile).join("")}</ul>` : `<p class="leise klein">Keine offene Aufgabe.</p>`}
     ${erledigt.length ? `<details><summary>Erledigt (${erledigt.length})</summary><ul class="notizliste">${erledigt.slice(0, 20).map(zeile).join("")}</ul></details>` : ""}
-    <p class="leise klein">Offene Aufgaben stehen bei der gewählten Person auf der Startseite „Heute“ (rot = überfällig oder dringend, orange = heute). Keine Gesundheits- oder Privatdaten.</p>`;
+    <p class="leise klein">Offene Aufgaben stehen bei der gewählten Person auf der Startseite „Heute“${S.aufgabenNeu ? ", bei Fahrlehrern in der App unter To-Dos" : ""} (rot = überfällig oder dringend, orange = heute). Keine Gesundheits- oder Privatdaten.</p>`;
 }
 async function aendereAufgabe(id, werte, hinweis) {
   const res = await supa.from("schueler_aufgaben").update(werte).eq("id", id).select("*");
@@ -2791,6 +2819,13 @@ async function erledigeAufgabe(id, nachher) {
 async function loescheAufgabe(id, nachher) {
   const a = S.aufgaben.find((x) => x.id === id);
   if (!a) return false; // K7: ohne Rückfrage, mit Rückgängig
+  // hat die Zeile die Spalte, gibt es den Papierkorb, auch wenn die Prüfung beim Laden (kurzer Fehler) noch offen ist
+  if (typeof agInKorb === "function" && (agAn() || "geloescht_am" in a)) { // R3 T2: in den Papierkorb (7 Tage) statt sofort weg
+    if (!(await agInKorb(id))) return false;
+    nachher();
+    toastUndo("Aufgabe gelöscht", async () => { if (await agWiederherstellen(id)) nachher(); });
+    return true;
+  }
   const res = await supa.from("schueler_aufgaben").delete().eq("id", id).select("id");
   if (res.error || !res.data || !res.data.length) { toast("Nicht gelöscht: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
   S.aufgaben = S.aufgaben.filter((x) => x.id !== id);
@@ -2808,18 +2843,22 @@ function bearbeiteAufgabe(id, nachher) {
   const a = S.aufgaben.find((x) => x.id === id);
   if (!a) return;
   const personen = aktivePersonen();
-  const opt = personen.map((p) => `<option value="${esc(p.id)}"${p.id === a.fuer_person_id ? " selected" : ""}>${esc(p.name)}</option>`).join("")
+  const zusatz = typeof agFuerOptionen === "function";
+  const opt = (zusatz ? agFuerOptionen(a, personen) : personen.map((p) => `<option value="${esc(p.id)}"${p.id === a.fuer_person_id ? " selected" : ""}>${esc(p.name)}</option>`).join(""))
     + (a.fuer_person_id && !personen.some((p) => p.id === a.fuer_person_id) ? `<option value="${esc(a.fuer_person_id)}" selected>${esc(personName(a.fuer_person_id) || "(ausgetreten)")}</option>` : "");
   oeffneDialog("Aufgabe bearbeiten", `<div class="formular">
       <label class="voll">Was ist zu tun?<textarea name="text" rows="3" maxlength="500" required>${esc(a.text || "")}</textarea></label>
       <label>Für wen?<select name="fuer"><option value="">alle im Büro</option>${opt}</select></label>
       <label>Fällig am (optional)<input type="date" name="faellig" value="${esc(a.faellig_am || "")}"></label>
+      ${zusatz ? agZusatzFelder(a) : ""}
       <label class="voll login-zeig"><input type="checkbox" name="dringend"${a.dringend ? " checked" : ""}> Dringend (wird rot angezeigt)</label></div>
       <p class="leise klein">Keine Gesundheits- oder Privatdaten.</p>`, async (form) => {
     const text = form.text.value.trim();
     if (!text) { toast("Bitte eintragen, was zu tun ist.", true); return false; }
     const werte = { text, fuer_person_id: form.fuer.value || null, faellig_am: form.faellig.value || null, dringend: form.dringend.checked };
-    if (werte.text === a.text && werte.fuer_person_id === (a.fuer_person_id || null) && werte.faellig_am === (a.faellig_am || null) && werte.dringend === !!a.dringend) return true;
+    if (zusatz) Object.assign(werte, agFuerWerte(form.fuer.value), agZusatzWerte(form, werte.faellig_am));
+    const vorher = (k) => k === "dringend" ? !!a.dringend : k === "faellig_um" ? (agUhr(a) || null) : k === "text" ? a.text : (a[k] || null);
+    if (Object.keys(werte).every((k) => werte[k] === vorher(k))) return true;
     // Neue Person: die Aufgabe ist für sie wieder ungelesen
     if (werte.fuer_person_id !== (a.fuer_person_id || null)) werte.gelesen_am = null;
     if (!(await aendereAufgabe(id, werte, "Aufgabe geändert"))) return false;
@@ -2835,8 +2874,11 @@ function bindeAufgabenBlock(dlg, sid) {
     if (!text) { toast("Bitte einen Text eintragen.", true); return; }
     knopf.disabled = true;
     const faellig = block.querySelector("#agDatum").value || null;
-    const res = await supa.from("schueler_aufgaben").insert({ fahrschule_id: S.fsId, schueler_id: sid, text, heute, faellig_am: faellig, erstellt_von: S.user.id,
-      fuer_person_id: block.querySelector("#agFuer").value || null, dringend: block.querySelector("#agDringend").checked }).select("*");
+    const zeile = { fahrschule_id: S.fsId, schueler_id: sid, text, heute, faellig_am: faellig, erstellt_von: S.user.id,
+      fuer_person_id: block.querySelector("#agFuer").value || null, dringend: block.querySelector("#agDringend").checked };
+    if (typeof agFuerWerte === "function" && agAn()) Object.assign(zeile, agFuerWerte(block.querySelector("#agFuer").value),
+      { notiz: block.querySelector("#agNotiz").value.trim() || null, faellig_um: faellig && block.querySelector("#agUhr").value ? block.querySelector("#agUhr").value : null });
+    const res = await supa.from("schueler_aufgaben").insert(zeile).select("*");
     if (res.error || !res.data || !res.data.length) { toast("Aufgabe nicht gespeichert: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); knopf.disabled = false; return; }
     S.aufgaben.unshift(res.data[0]);
     toast(heute ? "Aufgabe steht jetzt unter „Heute“." : "Aufgabe gespeichert.");
@@ -5992,7 +6034,7 @@ async function ladeDaten() {
   setStatus("", "lade …");
   if (window.KE) { KE.lade(supa, fsId); if (KR.setzeSonderMinuten) KR.setzeSonderMinuten(KE.zahl("fahrstunden.sonderfahrt", "minuten", 45, 30, 90)); } // W11: Einstellungen der Fahrschule (wirft nie); W13: Einheit sofort aus dem Gemerkten
   try {
-    const [fs, lehrer, schueler, termine, pruefungen, fahrzeuge, pakete, pTermine, fcAbg, verk, prov, team, notizen, gelesen, aufgaben, personen, theorie, fahrzeugeWeg, preise, zahlungsdaten, zahlungsMails, konfGes, verkauft, eltern, erinnerungsMails, reaktRegel, ptTage] = await Promise.all([
+    const [fs, lehrer, schueler, termine, pruefungen, fahrzeuge, pakete, pTermine, fcAbg, verk, prov, team, notizen, gelesen, aufgaben, personen, theorie, fahrzeugeWeg, preise, zahlungsdaten, zahlungsMails, konfGes, verkauft, eltern, erinnerungsMails, reaktRegel, ptTage, aufgabenSpalten] = await Promise.all([
       supa.from("fahrschulen").select("*").eq("id", fsId).single(),
       // Fahrlehrer: auch die Leitung, die selbst fährt (faehrt_selbst), nicht die reine Leitung
       supa.from("profiles").select("*").eq("fahrschule_id", fsId).in("rolle", ["fahrlehrer", "super_admin", "fahrschule_admin"]).order("name"),
@@ -6024,6 +6066,7 @@ async function ladeDaten() {
       alleSeiten(() => supa.from("erinnerungs_mails").select("*").eq("fahrschule_id", fsId).order("angelegt_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX),   // W15 S5; fehlt die Tabelle → keine Erinnerungs-Knöpfe
       holeReaktRegel(fsId),   // W15: Regel der Reaktivierung (entfällt, Monate); fehlt die Funktion → alte Regel
       typeof ptLaden === "function" ? ptLaden(fsId) : null,   // W21: Prüfungstage (Fenster); null = Migration fehlt → alte Tafel
+      supa.from("schueler_aufgaben").select("geloescht_am,fuer_profil_id").limit(1),   // R3 T2: gibt es die neuen Spalten schon?
     ]);
     if (nr !== S.ladeNr) return; // inzwischen wurde neu geladen oder die Fahrschule gewechselt
     S.fs = pruefe(fs, "Fahrschule");
@@ -6043,7 +6086,13 @@ async function ladeDaten() {
     S.team = pruefe(team, "Team") || [];
     S.notizen = (notizen && !notizen.error && notizen.data) || [];   // Notizen sind Zusatz: Fehler ignorieren
     S.gelesen = (gelesen && !gelesen.error && gelesen.data) || [];
-    S.aufgaben = (aufgaben && !aufgaben.error && aufgaben.data) || [];   // Aufgaben sind Zusatz: Fehler ignorieren
+    const agAlle = (aufgaben && !aufgaben.error && aufgaben.data) || [];   // Aufgaben sind Zusatz: Fehler ignorieren
+    S.aufgaben = agAlle.filter((a) => !a.geloescht_am);
+    S.aufgabenKorb = agAlle.filter((a) => a.geloescht_am);   // R3 T2: Papierkorb
+    // fehlen die Spalten (alte Datenbank): false; ein anderer Ladefehler behält den letzten Stand
+    if (aufgabenSpalten && !aufgabenSpalten.error) S.aufgabenNeu = true;
+    else if (aufgabenSpalten && /geloescht_am|fuer_profil_id|42703|does not exist/i.test(String(aufgabenSpalten.error.message || "") + aufgabenSpalten.error.code)) S.aufgabenNeu = false;
+    else if (agAlle.length && "geloescht_am" in agAlle[0]) S.aufgabenNeu = true; // Prüfung kurz fehlgeschlagen: die Zeilen zeigen es selbst
     if (personen && !personen.error) S.personen = personen.data || [];
     S.theorie = theorie && !theorie.error ? (theorie.data || []) : null;   // null = nicht geladen: dann „Stand unbekannt“ statt 0/14
     // K9: null = Preisliste (noch) nicht da → alter Reaktivierungsbetrag. Ein kurzer Ladefehler behält den letzten Stand (Prüf-Team).

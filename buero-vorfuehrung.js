@@ -918,7 +918,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
   }
   class Abfrage {
     constructor(name) { this.name = name; this.filter = []; this.art = "select"; this.einzeln = null; this.sort = []; this.grenze = null; this.nachher = false; }
-    select() { if (this.art !== "select") this.nachher = true; return this; }
+    select(spalten) { if (this.art !== "select") this.nachher = true; this.spalten = spalten; return this; }
     eq(k, v) { this.filter.push((r) => r[k] === v); return this; }
     neq(k, v) { this.filter.push((r) => r[k] !== v); return this; }
     in(k, l) { this.filter.push((r) => l.includes(r[k])); return this; }
@@ -942,6 +942,9 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     ausfuehren() {
       const t = tabelle(this.name);
       if (F.fehler && F.fehler[this.name]) return { data: null, error: { message: F.fehler[this.name] } };
+      // Tests: Datenbank ohne neue Spalten (F.spaltenFehlen = { tabelle: ["spalte"] })
+      { const weg = F.spaltenFehlen && F.spaltenFehlen[this.name]; const w = weg && weg.find((c) => String(this.spalten || "").includes(c));
+        if (w) return { data: null, error: { code: "42703", message: `column ${this.name}.${w} does not exist` } }; }
       { const fp = fuhrparkRegel(this); if (fp) return fp; } // W44
       let daten;
       if (this.art === "insert") {

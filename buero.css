@@ -661,6 +661,16 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 .aufgabe-zeile:is(.rot,.heute) .faellig::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--punkt);}
 .aufgabe-zeile.rot .faellig{color:var(--rot);} .aufgabe-zeile.heute .faellig{color:var(--orange);}
 .aufgabe-zeile .gelesen{color:var(--pill-gruen);font-weight:600;}
+.aufgabe-zeile .unter{overflow-wrap:anywhere;} /* lange Notiz oder Link: kein seitliches Wischen */
+.aufgabe-zeile .notiz-aktion{justify-content:flex-start;}
+.aufgabe-zeile .knopf.ag-loesch{margin-left:auto;background:transparent;border-color:transparent;color:var(--muted);}
+.wandel-text .ag-ueber{color:var(--pill-rot);font-weight:700;}
+/* Aufgaben am Handy und Tablet: Tippflächen mindestens 44 px */
+@media screen and (max-width:900px), screen and (pointer:coarse){
+  .aufgabe-zeile .knopf.klein,[data-agfrist],[data-agfristda],#agKorb .knopf,#agNeu{min-height:44px;}
+  [data-agfristda],.fuer-dich .tab{display:inline-flex;align-items:center;min-height:44px;}
+  #agKorb summary,.von-mir summary{min-height:44px;line-height:44px;}
+}
 .marke-pill.orange{background:var(--orange-soft);color:var(--orange);}
 .fuer-dich .karte-kopf{flex-wrap:wrap;gap:10px;}
 .fuer-dich .tabs{margin:0;}
@@ -1711,6 +1721,9 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .kto-seite .kz-reihe{margin-bottom:16px;}
 @media (max-width:1250px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(3,minmax(0,1fr));} }
 @media (max-width:1100px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]){grid-template-columns:repeat(2,minmax(0,1fr));} .kz-reihe:has(.kto-kachel[data-kz="konto"]) .kto-kachel[data-kz="konto"]{grid-column:1/-1;} .kto-kachel[data-kz="konto"] .kz-zahl{font-size:32px;} .kto-zahl.nur-breit{display:none;} }
+/* R3 T2: mit der Aufgaben-Kachel sind es bis zu sechs: am PC zwei volle Reihen zu je drei, am Handy unten in voller Breite */
+@media (min-width:1101px){ .kz-reihe:has(.kz-kachel[data-kz="aufgaben"]){grid-template-columns:repeat(3,minmax(0,1fr));} }
+@media (max-width:1100px){ .kz-reihe:has(.kto-kachel[data-kz="konto"]) .kz-kachel[data-kz="aufgaben"]{grid-column:1/-1;} }
 @media (max-width:640px){ .kto-reihe{grid-template-columns:minmax(0,1fr);gap:10px;} .kto-reihe .kz-zahl{font-size:28px;} .kto-zahl{flex-basis:auto;} }
 @media print{.kto-reihe{grid-template-columns:repeat(3,1fr) !important;}}
 /* R2 T5 (Nachtrag): große Beträge brechen um statt zu verbreitern; Schrift wächst mit der Breite, aber nie über die Kachel */

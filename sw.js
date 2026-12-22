@@ -37,6 +37,7 @@ const CORE_FILES = [
   "./fonts/plus-jakarta-sans-latin-ext-600-normal.woff2",
   "./fonts/plus-jakarta-sans-latin-ext-700-normal.woff2",
   "./buero-anmeldung.js",   // R2 T2: Online-Anmeldung (Büro)
+  "./buero-aufgaben.js",   // R3 T2: Aufgaben (Büro)
   "./buero-diagramm.js",   // Runde 1: Kennzahl- und Diagramm-Bausteine
   "./buero-papierkorb.js",
   "./buero-dokumente.js",   // R2 T4: Dokumente am Schüler
