@@ -66,6 +66,8 @@
 --   Rückweg: supabase/rueckweg/20261208_w37b_02_rueckweg.sql
 -- R2n (Migration 20261222_r2n_01, NUR als Datei nachgetragen, NICHT live): public_bookings.schueler_id; Auslöser trg_buchung_ueberlappung (BEFORE INSERT,
 --   keine überlappenden bestätigten Buchungen je Fahrlehrer und Tag, außer lc_termin_id/art gesetzt); neue Regel „Super Admin liest Buchungen“ (select).
+-- R4_a (Migration 20261223_r4_a_01, NUR als Datei nachgetragen, NICHT live): public_bookings.absage_std/absage_ab (zugesagte Absagefrist),
+--   fahrschule_pakete.serientermine. Keine neuen Regeln, Rechte oder Auslöser. Rückweg: supabase/rueckweg/20261223_r4_a_01_rueckweg.sql
 -- Wichtig zu wissen:
 --   * profiles: jeder darf sein EIGENES Profil ändern („Eigenes Profil ändern“). Rolle, Fahrschule, E-Mail, aktiv
 --     (und ab Migration 20261121_zugang_02 faehrt_selbst) schützt der Trigger profil_schutz (nur Super-Admin oder Server).

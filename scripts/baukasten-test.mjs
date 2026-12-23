@@ -183,8 +183,12 @@ try {
     await page.waitForTimeout(500); // nach dem Schließen nimmt die Liste kurz keine Tipps an (Geister-Tipp)
     await page.locator('[data-bk-bearbeiten="p-turbo"]').click(); await page.waitForTimeout(150);
     const dt = page.locator(dlgSel).last();
-    pruefe("B4f Turboboost: Name nicht änderbar (⚡ hängt am Namen)", await dt.locator('input[name="name"]').getAttribute("readonly") !== null && /bleibt so/.test(await dt.innerText()));
-    await dt.locator("[data-schliessen]").first().click();
+    pruefe("B4f Turboboost: Name änderbar, Haken „Serientermine erlauben“ ist gesetzt", await dt.locator('input[name="name"]').getAttribute("readonly") === null && await dt.locator('input[name="serientermine"]').isChecked());
+    await dt.locator('input[name="serientermine"]').uncheck(); await dt.locator("button[value=ok]").click(); await page.waitForTimeout(300);
+    pruefe("B4h Haken weg und gespeichert: Merkmal aus, Name bleibt", await page.evaluate(() => { const p = S.pakete.find((x) => x.id === "p-turbo"); return p.serientermine === false && p.name === "Turboboost" && !KR.paketSerien(p); }));
+    await page.click("[data-undo]"); await page.waitForTimeout(300);
+    pruefe("B4i Rückgängig: Merkmal wieder an", await page.evaluate(() => S.pakete.find((x) => x.id === "p-turbo").serientermine === true));
+    pruefe("B4j Regel: Merkmal zählt, ohne Spalte (alte Datenbank) nur der Name „Turboboost“", await page.evaluate(() => [KR.paketSerien({ name: "Turboboost Automatik", serientermine: true }), KR.paketSerien({ name: "Turboboost", serientermine: false }), KR.paketSerien({ name: "Turboboost" }), KR.paketSerien({ name: "Turboboost Automatik" }), KR.paketSerien(null)].join() === "true,false,true,false,false"));
     pruefe("B4g keine Konsolenfehler", !konsole.length, konsole.join(" | "));
     await ctx.close();
   }
@@ -282,6 +286,13 @@ try {
     pruefe("B12c „1.299,00“ → 129900 Cent", !!neu && neu.posten[0].preis_cent_fest === 129900, neu && JSON.stringify(neu.posten[0]));
     await ctx.close();
   }
+  // B13b Erstes Paket einer Fahrschule: Der Haken „Serientermine erlauben“ ist schon beim Anlegen da
+  {
+    const { page, ctx } = await oeffne({ nutzer: "ad-1", vorbereiten: function () { F.tabellen.fahrschule_pakete = []; } });
+    await page.evaluate(() => bkPruefeSpalten());
+    pruefe("B13b ohne Vorlagen: Spalte „serientermine“ wird erkannt", await page.evaluate(() => bkSerienDa() === true));
+    await ctx.close();
+  }
   // B14 Alte Datenbank und gar keine Vorlagen: Nachfrage erkennt die fehlende Spalte, kein Reiter
   {
     const { page, ctx } = await oeffne({ nutzer: "ad-1", vorbereiten: function () { F.tabellen.fahrschule_pakete = []; } });
@@ -298,7 +309,7 @@ try {
     let d = page.locator(dlgSel).last();
     await d.locator('input[name="name"]').fill("turboboost");
     await d.locator("button[value=ok]").click(); await page.waitForTimeout(200);
-    pruefe("B15a „turboboost“ als neuer Name abgelehnt", await page.locator(dlgSel).count() === 1 && (await pakete(page)).length === 2);
+    pruefe("B15a „turboboost“ als neuer Name abgelehnt (gibt es schon)", await page.locator(dlgSel).count() === 1 && (await pakete(page)).length === 2);
     await d.locator('input[name="name"]').fill("Boost-Paket 1");
     await d.locator("button[value=ok]").click(); await page.waitForTimeout(200);
     pruefe("B15b doppelter Name abgelehnt", await page.locator(dlgSel).count() === 1 && (await pakete(page)).length === 2);

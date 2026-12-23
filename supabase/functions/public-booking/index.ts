@@ -1,7 +1,7 @@
 // Fahrlehrer-Kompass — Buchungs-API + E-Mail + Web-Push-Benachrichtigungen
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
-import { absageErlaubt, absageZuSpaetText, buchungsGrund, filtereSlots, grundText, leseRegeln, regelnFuerSeite, SCHLUESSEL as REGEL_SCHLUESSEL, stundenText, type Regeln, STANDARD as REGEL_STANDARD } from "./regeln.ts";
+import { absageErlaubt, absageFrist, absageZuSpaetText, buchungsGrund, filtereSlots, geltendeAbsage, grundText, leseRegeln, regelnFuerSeite, SCHLUESSEL as REGEL_SCHLUESSEL, stundenText, type Regeln, STANDARD as REGEL_STANDARD } from "./regeln.ts";
 import { ablaufMs, angebotsGrund, angebotsMail, BEDARF_TAGE, belegtAusBuchungen, belegtAusTerminen, ergebnisText, leseEinstellung, MAX_EMPFAENGER, SCHLUESSEL as NB_SCHLUESSEL, vorname, waehleKandidaten, wartetTheorie, zaehleFahrstunden, type Kandidat, type Treffer, type Zeitraum } from "./nachbesetzung.ts";
 
 const SUPA_URL = Deno.env.get("SUPABASE_URL")!;
@@ -468,18 +468,36 @@ function spalteFehlt(e: any): boolean { return !!e && (e.code === "PGRST204" || 
 const ANGEBOT_BASIS = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/angebot.html";
 function angebotsLink(token: string): string { return `${ANGEBOT_BASIS}?token=${encodeURIComponent(token)}`; }
 
+// Ist die Absagefrist beim Buchen schon vorbei (kurzfristiger Termin)? Dann sagen Mail und Seite das, statt einen Link zu versprechen.
+function absageVorbei(regeln: Regeln, datum: string, von: string): boolean { return !absageErlaubt(absageFrist(regeln, datum, von, berlinZeitpunkt), Date.now()); }
 // Bestätigungs-Mail der Buchung (dieselbe wie beim normalen Buchen; Link zum Stornieren, Absagefrist aus den Terminregeln)
 async function sendeBuchungsMail(email: string, name: string, date: string, von: string, bis: string, stornoToken: string, regeln: Regeln): Promise<boolean> {
   const link = esc(stornoLinkFor(stornoToken));
+  const frist = absageFrist(regeln, date, von, berlinZeitpunkt);
+  const fristTag = frist.tag ? `${esc(fmtDatum(frist.tag))}, ${esc(frist.uhr)} Uhr` : "";
+  // Kurzfristig gebucht: die Absagefrist ist schon vorbei. Dann nichts versprechen, was der Link ablehnt.
+  const vorbei = absageVorbei(regeln, date, von);
+  const bisWann = fristTag ? `bis <b>${fristTag}</b>` : regeln.absage_std > 0 ? `bis <b>${esc(stundenText(regeln.absage_std))} vorher</b>` : "bis <b>zum Beginn des Termins</b>";
+  const abWann = fristTag ? `Nach <b>${fristTag}</b>` : regeln.absage_std > 0 ? `Bei einer Absage <b>weniger als ${esc(stundenText(regeln.absage_std))}</b> vor dem Termin` : "Nach dem Beginn des Termins";
   return await sendEmail(email, "Termin bestätigt: " + fmtDatum(date), emailShell("Termin bestätigt ✓", `
           <p>Hey ${esc(String(name).trim().split(" ")[0])},</p>
           <p>deine Fahrstunde ist gebucht:</p>
           <p style="font-size:17px;font-weight:700;">${esc(fmtDatum(date))} · ${esc(von)}–${esc(bis)} Uhr</p>
-          <p>Falls du absagen musst: ${regeln.absage_std > 0 ? `bis <b>${esc(stundenText(regeln.absage_std))} vorher</b>` : "bis <b>zum Beginn des Termins</b>"} hier möglich —<br>
-          <a href="${link}" style="color:#3a7350;">${link}</a></p>
+          ${vorbei ? "" : `<p>Falls du absagen musst: ${bisWann} hier möglich —<br>
+          <a href="${link}" style="color:#3a7350;">${link}</a></p>`}
           <p style="font-size:13px;color:#6a6a5f;background:#eee9db;padding:10px 12px;border-radius:8px;margin-top:10px;">
-          Wichtig: ${regeln.absage_std > 0 ? `Bei einer Absage <b>weniger als ${esc(stundenText(regeln.absage_std))}</b> vor dem Termin` : "Nach dem Beginn des Termins"} ist eine Online-Stornierung nicht mehr möglich. Bitte melde dich dann direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.</p>
+          Wichtig: ${vorbei ? "Weil der Termin so bald ist," : abWann} ist eine Online-Stornierung nicht mehr möglich. Bitte melde dich ${vorbei ? "bei einer Absage" : "dann"} direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.</p>
         `));
+}
+
+// Buchung eintragen. stufen = Zeilen von neu nach alt: Fehlt der Datenbank eine Spalte (Migration noch nicht eingespielt), zählt die nächste.
+async function buchungEintragen(supa: any, stufen: Record<string, unknown>[]): Promise<{ data: any; error: any }> {
+  let r: { data: any; error: any } = { data: null, error: null };
+  for (const zeile of stufen) {
+    r = await supa.from("public_bookings").insert(zeile).select("id, storno_token, created_at").single();
+    if (!spalteFehlt(r.error)) break;
+  }
+  return r;
 }
 
 async function ladeFahrschulEinstellung(fahrschuleId: string | null, schluessel: string): Promise<unknown> {
@@ -684,9 +702,8 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
     };
     const schutz = { kontakt_email: normEmail(r.email), kontakt_telefon: normTelefon(r.telefon), ip_hash: null };
     // M3: schueler_id mitspeichern, damit die App den richtigen Schüler nimmt (auch den eines Kollegen)
-    let { data: ins, error: iErr } = await supa.from("public_bookings").insert({ ...zeile, ...schutz, schueler_id: schuelerId }).select("id, storno_token, created_at").single();
-    if (iErr && spalteFehlt(iErr)) ({ data: ins, error: iErr } = await supa.from("public_bookings").insert({ ...zeile, ...schutz }).select("id, storno_token, created_at").single());
-    if (iErr && spalteFehlt(iErr)) ({ data: ins, error: iErr } = await supa.from("public_bookings").insert(zeile).select("id, storno_token, created_at").single());
+    const zusage = { absage_std: regeln.absage_std, absage_ab: regeln.absage_ab }; // zugesagte Absagefrist, wie in der Mail
+    const { data: ins, error: iErr } = await buchungEintragen(supa, [{ ...zeile, ...schutz, schueler_id: schuelerId, ...zusage }, { ...zeile, ...schutz, schueler_id: schuelerId }, { ...zeile, ...schutz, ...zusage }, { ...zeile, ...schutz }, zeile]);
     if (iErr) {
       if ((iErr as any).code === "23505" || (iErr as any).code === "KB001") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben") }); }
       if ((iErr as any).code === "P0001") { await freigeben("offen", null); return json({ status: "gesperrt", titel: "Gerade nicht möglich", text: "Online buchen geht gerade nicht. Bitte melde dich bei deiner Fahrschule." }); } // Zahlungssperre (Datenbank-Auslöser)
@@ -696,7 +713,7 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
     const { data: fertig } = await supa.rpc("nachbesetzung_abschliessen", { p_angebot: r.angebot_id, p_empfaenger: r.empfaenger_id, p_buchung: ins.id });
     if (r.email) await sendeBuchungsMail(r.email, r.name, datum, von, bis, ins.storno_token, regeln);
     await sendPushToFahrlehrer(lehrer.id, "🔔 Neue Online-Buchung", `${String(r.name).trim()} · ${fmtDatum(datum)} ${von} Uhr (freier Termin angenommen)`);
-    return json({ status: "gebucht", datum, von, bis, storno_token: ins.storno_token, abgeschlossen: fertig === true, titel: "Termin gebucht ✓" });
+    return json({ status: "gebucht", datum, von, bis, storno_token: ins.storno_token, absage_vorbei: absageVorbei(regeln, datum, von), abgeschlossen: fertig === true, titel: "Termin gebucht ✓" });
   } catch (e) {
     console.warn("Angebot annehmen:", String(e));
     await freigeben("offen", null);
@@ -842,9 +859,8 @@ Deno.serve(async (req: Request) => {
       // Den letzten Rest (zwei Anfragen im selben Augenblick) fängt die Datenbank-Sperre ab (Migration 20261222_r2n_01, Code KB001).
       const frisch = (await mitBuchungen(fahrlehrerId, date, date, null))[date] || [];
       if (frisch.some((o) => hm2min(von) < o.bis && hm2min(bis) > o.von)) return json({ error: ZEIT_WEG }, 409);
-      let { data: inserted, error } = await supa.from("public_bookings").insert({ ...zeile, ...schutz }).select("id, storno_token, created_at").single();
-      // Datenbank noch ohne die W45-Spalten (Migration 20261211_w45_01 nicht eingespielt): wie vorher speichern
-      if (error && spalteFehlt(error)) ({ data: inserted, error } = await supa.from("public_bookings").insert(zeile).select("id, storno_token, created_at").single());
+      const zusage = { absage_std: regeln.absage_std, absage_ab: regeln.absage_ab }; // zugesagte Absagefrist, wie in der Mail
+      const { data: inserted, error } = await buchungEintragen(supa, [{ ...zeile, ...schutz, ...zusage }, { ...zeile, ...schutz }, zeile]);
       if (error) {
         if ((error as any).code === "KB001") return json({ error: ZEIT_WEG }, 409);
         if ((error as any).code === "23505") {
@@ -852,10 +868,10 @@ Deno.serve(async (req: Request) => {
         }
         return json({ error: "Konnte Termin nicht speichern." }, 500);
       }
-      // Bekannt und gewollt: Die Mail nennt die Frist vom Buchungstag; der Storno-Link prüft immer die aktuell eingestellte Frist.
+      // Die Mail nennt die Frist vom Buchungstag. Genau diese steht in der Buchung und gilt weiter, auch wenn die Fahrschule sie später verkürzt.
       if (email) await sendeBuchungsMail(email, String(name), date, von, bis, inserted.storno_token, regeln);
       await sendPushToFahrlehrer(fahrlehrerId, "🔔 Neue Online-Buchung", `${String(name).trim()} · ${fmtDatum(date)} ${von} Uhr`);
-      return json({ ok: true, storno_token: inserted.storno_token, gebucht_am: inserted.created_at });
+      return json({ ok: true, storno_token: inserted.storno_token, absage_vorbei: absageVorbei(regeln, date, von), gebucht_am: inserted.created_at });
     }
 
     if (action === "cancel") {
@@ -867,18 +883,18 @@ Deno.serve(async (req: Request) => {
       const { data: booking } = await supa.from("public_bookings").select("*").eq("storno_token", token).maybeSingle();
       if (!booking) return json({ error: "not_found" }, 404);
       if (booking.status === "storniert") return json({ status: "already_cancelled", datum: booking.datum, von: booking.von });
-      const stundenBis = (berlinZeitpunkt(booking.datum, booking.von) - Date.now()) / 3600000;
-      const regeln = await ladeRegeln(booking.fahrlehrer_id);
-      if (!absageErlaubt(regeln, stundenBis)) {
+      const { regeln, frist } = geltendeAbsage(booking, await ladeRegeln(booking.fahrlehrer_id), berlinZeitpunkt);
+      const fristFelder = { absage_std: regeln.absage_std, absage_ab: regeln.absage_ab, absage_bis: frist.tag ? { datum: frist.tag, uhr: frist.uhr } : null };
+      if (!absageErlaubt(frist, Date.now())) {
         return json({
           status: "too_late",
           datum: booking.datum,
           von: booking.von,
-          absage_std: regeln.absage_std,
+          ...fristFelder,
           message: absageZuSpaetText(regeln),
         });
       }
-      if (req.method !== "POST") return json({ status: "cancellable", datum: booking.datum, von: booking.von, bis: booking.bis, absage_std: regeln.absage_std });
+      if (req.method !== "POST") return json({ status: "cancellable", datum: booking.datum, von: booking.von, bis: booking.bis, ...fristFelder });
       const { error: updErr } = await supa.from("public_bookings").update({ status: "storniert", storniert_at: new Date().toISOString(), cancel_synced: false })
         .eq("id", booking.id).eq("status", "bestaetigt");
       if (updErr) return json({ error: "Konnte nicht stornieren." }, 500);

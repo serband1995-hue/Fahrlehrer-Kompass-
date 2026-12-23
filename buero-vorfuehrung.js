@@ -141,7 +141,7 @@ function bauDaten(heute) {
       // Werkstatt 13: mit Klasse und Posten (Paket-Baukasten). Ohne „posten“ gilt die Datenbank als alt (Reiter „Pakete“ verborgen).
       fahrschule_pakete: [
         { id: "p-1", fahrschule_id: FS, name: "Boost-Paket 1", reihenfolge: 1, aktiv: true, klasse: "B", posten: [{ art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent_fest: null }, { art: "fahrstunde", bezeichnung: "Übungsstunden", anzahl: 20, preis_cent_fest: null }], aktualisiert_am: null, bearbeiter: null },
-        { id: "p-turbo", fahrschule_id: FS, name: "Turboboost", reihenfolge: 0, aktiv: true, klasse: null, posten: [], aktualisiert_am: null, bearbeiter: null },
+        { id: "p-turbo", fahrschule_id: FS, name: "Turboboost", reihenfolge: 0, aktiv: true, klasse: null, posten: [], serientermine: true, aktualisiert_am: null, bearbeiter: null },
       ],
       // Büro-Personen (erfunden). _pin gibt es nur in der Attrappe; die echte Datenbank speichert die PIN verschlüsselt.
       buero_personen: [
@@ -216,7 +216,7 @@ function vorfuehrZusatz(tab, heute) {
   /* R2 T5 (Schülerkonto): ein Beispielkonto zum Anschauen. Preisliste, ein verkauftes Paket und ein paar Belege (alles erfunden).
      s1: Paket, teils bezahlt (offen). s3: ohne Paket, Preise aus der Liste, voll bezahlt. s4: zu viel bezahlt (Guthaben). */
   if (!tab.fahrschule_preise || !tab.fahrschule_preise.length) {
-    const preis = (id, art, klasse, bez, einheit, cent) => ({ id: "vp-" + klasse + "-" + id, fahrschule_id: FS, art, klasse, bezeichnung: bez, einheit, betrag_cent: cent, gueltig_ab: "2025-01-01", angelegt_von: "ad-1", angelegt_am: "2025-01-01T08:00:00Z", bearbeiter: "Mia Muster" });
+    const preis = (id, art, klasse, bez, einheit, cent) => ({ id: "vp-" + klasse + "-" + id, fahrschule_id: FS, art, klasse, bezeichnung: bez, einheit, betrag_cent: cent, gueltig_ab: "2025-01-01", angelegt_von: "ad-1", angelegt_am: "2025-01-01T08:00:00Z", bearbeiter: "Mia Muster", runde_id: null });
     tab.fahrschule_preise = [];
     for (const kl of ["B", "B78", "B197", "CE"]) {
       const zuschlag = kl === "CE" ? 4 : 1; // Lkw ist teurer (erfundene Preise)
@@ -549,6 +549,25 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     try { schritt(pa, { pruefungstag_id: null, fenster: null }); schritt(pb, { pruefungstag_id: sa.pruefungstag_id, fenster: sa.fenster }); schritt(pa, { pruefungstag_id: sb.pruefungstag_id, fenster: sb.fenster }); }
     catch (e) { Object.assign(pa, sa); Object.assign(pb, sb); if (/W21:fenster_(belegt|ungueltig)/.test(e.message)) throw new Error("W21:tausch_passt_nicht"); throw e; }
     return null;
+  };
+  // Preisrunde (R4_b): wie der Server, alles oder nichts
+  R.preisrunde_speichern = ({ p_fahrschule, p_ab, p_stand, p_anzahl, p_preise, p_pakete }) => {
+    const T = F.tabellen, runde = "runde-" + (++F.zaehler || (F.zaehler = 1)) + "-" + Date.now(), am = new Date().toISOString(), uid = (F.session && F.session.user && F.session.user.id) || null;
+    const morgen = new Date(Date.now() + 86400000).toLocaleDateString("sv-SE");
+    if (!p_ab || p_ab < morgen) throw new Error("Eine Preisrunde gilt frühestens ab morgen.");
+    if ((T.fahrschule_preise || []).some((r) => r.fahrschule_id === p_fahrschule && (!p_stand || String(r.angelegt_am) > p_stand)) || (T.fahrschule_preise || []).filter((r) => r.fahrschule_id === p_fahrschule).length !== p_anzahl) throw new Error("Die Preisliste wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal rechnen.");
+    const pakete = (p_pakete || []).map((pk) => { const v = (T.fahrschule_pakete || []).find((x) => x.id === pk.id); if (!v || (v.aktualisiert_am || null) !== (pk.stand || null)) throw new Error("Das Paket wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal rechnen."); return [v, pk]; });
+    T.fahrschule_preise = (T.fahrschule_preise || []).concat((p_preise || []).map((r, i) => Object.assign({}, r, { id: runde + "-" + i, fahrschule_id: p_fahrschule, gueltig_ab: p_ab, runde_id: runde, angelegt_von: uid, angelegt_am: am, bearbeiter: null })));
+    for (const [v, pk] of pakete) { for (const p of pk.posten) v.posten[p.i].preis_ab = (v.posten[p.i].preis_ab || []).concat({ ab: p_ab, cent: p.cent, runde }); v.aktualisiert_am = am; }
+    return runde;
+  };
+  R.preisrunde_zurueck = ({ p_runde }) => {
+    const T = F.tabellen, heute = new Date().toLocaleDateString("sv-SE"), weg = (T.fahrschule_preise || []).filter((r) => r.runde_id === p_runde);
+    if (weg.some((r) => r.gueltig_ab <= heute)) throw new Error("Diese Preise gelten schon.");
+    let n = weg.length;
+    T.fahrschule_preise = (T.fahrschule_preise || []).filter((r) => r.runde_id !== p_runde);
+    for (const v of T.fahrschule_pakete || []) for (const p of v.posten || []) if (p.preis_ab) { const rest = p.preis_ab.filter((x) => x.runde !== p_runde); n += p.preis_ab.length - rest.length; p.preis_ab = rest; }
+    return n;
   };
   for (const [k, f] of Object.entries(R)) if (!F.rpcs[k]) F.rpcs[k] = f;
   window.__FAKE = F;

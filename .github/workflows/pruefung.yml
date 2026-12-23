@@ -91,6 +91,8 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/archiv-auto-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/dokumente-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/absage-zusage-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/preisrunde-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/kalender-abo-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/theorie-qr-sql-test.mjs
@@ -211,6 +213,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/zeiterfassung-test.mjs
       - name: "Preisliste im Büro (K9: gültig ab, Verlauf, Herunterladen)"
         run: NODE_PATH=$(npm root -g) node scripts/preisliste-test.mjs
+      - name: "Preisrunde im Büro (R4: alle Preise und Pakete ab einem Tag, Zurücknehmen, Simulator-Flat)"
+        run: NODE_PATH=$(npm root -g) node scripts/preisrunde-test.mjs
       - name: "W15 Reaktivierung entfällt laut Preisliste = keine Sperre (Büro und App)"
         run: NODE_PATH=$(npm root -g) node scripts/reakt-entfaellt-test.mjs
       - name: "W15 Fristen: Reiter „Läuft bald ab“ (alle Fristen nach Datum, Schüler und Fahrlehrer)"

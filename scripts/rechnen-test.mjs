@@ -360,7 +360,8 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   gleich("Konto Simulator-Termin + Simulator-Beleg: kein doppeltes Offen", 0, k.offenCent);
   k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 390, "Grundbetrag"), beleg(2, "2026-02-01", 49, "Simulator")] }); gleich("Konto Simulator-Beleg ohne Simulator-Leistung: eigene Leistung", 4900, k.fremd.Simulator);
   k = rechne({ paket: Object.assign({}, paket, { posten: paket.posten.concat([{ art: "pruefung_theorie", bezeichnung: "Theorie", anzahl: 1, preis_cent: 0 }]) }), belege: [beleg(1, "2026-01-10", 1000, "Paket"), beleg(2, "2026-01-11", 180, "Vorstellung zur theoretischen Prüfung")] });
-  gleich("Konto Theorieprüfung im Paket: Beleg zählt", 118000, k.bezahltCent);
+  // Richter 23.12. (R4 A): Posten mit 0 € und Paket schon ganz bezahlt → die Zahlung ist eine eigene Leistung, kein Guthaben (vorher 118000)
+  gleich("Konto Theorieprüfung mit 0 € im bezahlten Paket: eigene Leistung, kein Guthaben", "100000|18000|ausgeglichen", [k.bezahltCent, k.fremdCent, k.status].join("|"));
   // 23. Richter: Freitext zählt nur bei genauem Treffer als eigene Leistung
   k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 439, "Grundbetrag und Lernapp"), beleg(2, "2026-01-06", 10, "Lernapp ")] });
   gleich("Konto „Grundbetrag und Lernapp“ zählt mit, „Lernapp“ genau nicht", "43900|1000", k.bezahltCent + "|" + (k.fremd.Lernapp || 0));
@@ -389,6 +390,16 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
     gleich("Ausfall: Paket-Zähler unverändert", 0, KR.paketQuelleAusTerminen([ns("2")], HEUTE, 600, null).fahrstunden);
     const proFahrt = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1"), ns("2", { datum: "2026-02-04" })], preis: () => ({ cent: 10000, einheit: "fahrt" }) }); gleich("Ausfall: Preis je Fahrt → halb und ganz", "5000,10000", proFahrt.leistungen.map((z) => z.cent).join(","));
     const ohne = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1")], preis: () => undefined }); gleich("Ausfall: ohne Preis nie still 0 €", true, ohne.unvollstaendig); }
+  // 12b. Theorieprüfung steckt im Paket als „Sonstiges“: die Zahlung dafür zählt zum Paket; ohne sie im Paket bleibt sie eine eigene Leistung
+  { const mitTheorie = (bez) => KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, paket: { name: "P", verkauft_am: "2026-01-02", gesamt_cent: 100000, posten: [{ art: "sonstiges", bezeichnung: bez, anzahl: 1, preis_cent: 12900 }] }, belege: [{ id: "t1", nummer: 1, datum: "2026-01-03", betrag: 129, zweck: "Vorstellung zur theoretischen Prüfung" }] });
+    const a = mitTheorie(" Vorstellung zur theoretischen Prüfung"), b = mitTheorie("Testfahrt");
+    gleich("Theorieprüfung im Paket: Zahlung zählt", "12900,0,87100", [a.bezahltCent, a.fremdCent, a.offenCent].join()); gleich("Theorieprüfung nicht im Paket: eigene Leistung", "0,12900,100000", [b.bezahltCent, b.fremdCent, b.offenCent].join()); }
+  // 12c. Wiederholte Theorieprüfung: nur bis zum Preis im Paket und nur solange etwas offen ist, sonst eigene Leistung (nie falsches Guthaben)
+  { const T = "Vorstellung zur theoretischen Prüfung", rechneT = (belege) => { const r = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, paket: { name: "P", verkauft_am: "2026-01-02", gesamt_cent: 100000, posten: [{ art: "sonstiges", bezeichnung: T, anzahl: 1, preis_cent: 12900 }] }, belege: belege.map(([betrag, zweck, storno_von], i) => ({ id: "t" + i, nummer: i + 1, datum: "2026-01-0" + (i + 3), betrag, zweck, storno_von })) }); return [r.bezahltCent, r.fremdCent, r.offenCent, r.status].join(); };
+    gleich("Theorie: Paket ganz bezahlt, Wiederholung 25 €: kein Guthaben", "100000,2500,0,ausgeglichen", rechneT([[1000, "Paket"], [25, T]]));
+    gleich("Theorie: Erstprüfung zählt, Wiederholung nicht", "100000,12900,0,ausgeglichen", rechneT([[871, "Paket"], [129, T], [129, T]]));
+    gleich("Theorie: noch viel offen, trotzdem höchstens der Preis im Paket", "12900,12900,87100,offen", rechneT([[129, T], [129, T]]));
+    gleich("Theorie: stornierte Zahlung hebt sich auf, die neue zählt", "12900,0,87100,offen", rechneT([[129, T], [-129, "Tippfehler", "t0"], [129, T]])); }
   // 13. Reihenfolge der Leistungen nach Datum, Eingabe wird nicht verändert
   const eingabe = [fs("2026-03-01", "10:00", "10:45"), fs("2026-02-01", "10:00", "10:45")];
   k = rechne({ termine: eingabe });

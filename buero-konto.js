@@ -41,7 +41,7 @@ function kontoPreisFn(x) {
 }
 function kontoEingabe(x, termine, pruefDaten, belege, paket, termineAb) {
   const d = new Date();
-  return { heute: KR.todayISO(), jetztMin: d.getHours() * 60 + d.getMinutes(), vertragAm: x.vertrag_am || "", paket: paket || null, grundbetragPflicht: (S.preise || []).some((r) => r.art === "grundbetrag"),
+  return { heute: KR.todayISO(), jetztMin: d.getHours() * 60 + d.getMinutes(), vertragAm: x.vertrag_am || "", preisTag: schuelerPreisTag(x), paket: paket || null, grundbetragPflicht: (S.preise || []).some((r) => r.art === "grundbetrag"),
     termine: termine || [], pruefDaten: pruefDaten || [], belege: belege || [], preis: kontoPreisFn(x), termineAb: termineAb || null };
 }
 // Alle bekannten Belege (schlanke Abfrage + S.belege), nach id vereinigt, nur dieser Fahrschule
@@ -134,6 +134,17 @@ function kontoZahlungenHTML(k) {
   const zeilen = k.zahlungen.map((z) => `<li class="kto-z"><span class="kto-t"><small class="kto-d">${esc(datumDE(z.datum))}${z.nummer != null ? ", Beleg " + esc(String(z.nummer)) : ""}</small><span class="kto-w">${esc(z.text)}${z.storno ? ` <span class="marke-pill rot">Storno</span>` : ""}${z.fremd ? ` <span class="marke-pill">zählt hier nicht (${esc(z.fremd)})</span>` : ""}</span></span><b class="kto-b${z.cent < 0 ? " minus" : ""}">${esc(kontoEuro(z.cent))}</b></li>`).join("");
   return `<ul class="kto-liste">${zeilen}<li class="kto-z kto-summe"><span class="kto-t"><span class="kto-w">Bezahlt zusammen</span></span><b class="kto-b">${esc(kontoEuro(k.bezahltCent))}</b></li></ul>`;
 }
+/* Vertrag älter als 6 Monate und die Preisliste ist seitdem anders: nur ein Hinweis. Gerechnet wird weiter mit den Preisen vom Vertrag,
+   erhöht wird nie von selbst (Entscheidung der Hauptsitzung 23.12.2026). */
+function kontoPreisHinweis(x) {
+  const ohne = !x.vertrag_am, v = schuelerPreisTag(x), heute = KR.todayISO();
+  if (!v || !S.preise || !istAktiv(x) || (!ohne && KR.addMonthsISO(v, 6) > heute)) return "";
+  const preis = kontoPreisFn(x), cent = (art, bez, tag) => { const p = preis(art, bez, tag); return p ? p.cent : undefined; };
+  const anders = [["fahrstunde", "Übungsfahrstunde"], ...PR_SONDER.map((b) => ["sonderfahrt", b]), ["pruefung_praxis", "Vorstellung zur praktischen Prüfung"]]
+    .some(([art, bez]) => { const a = cent(art, bez, v), n = cent(art, bez, heute); return a != null && n != null && a !== n; });
+  if (anders && ohne) return `Das Vertragsdatum fehlt. Gerechnet wird mit den Preisen vom ${datumDE(v)}, dem Tag, an dem der Schüler angelegt wurde. Seitdem hat sich die Preisliste geändert.`;
+  return anders ? "Der Vertrag ist älter als 6 Monate, und die Preisliste hat sich seitdem geändert. Gerechnet wird weiter mit den Preisen vom Vertrag." : "";
+}
 function kontoHinweise(k) {
   const h = [];
   for (const f of Object.keys(k.fremd || {})) h.push(`${f}: ${kontoEuro(k.fremd[f])} bezahlt. Das ist eine eigene Leistung und steht nicht in dieser Rechnung.`);
@@ -158,6 +169,7 @@ function kontoAkte(x) {
   if (k.unvollstaendig && !preisNull) hinweise.push("Nicht gerechnet, weil etwas fehlt: " + [...new Set(k.fehlt)].join(", ") + ". „Offen“ kann zu niedrig sein.");
   for (const h of k.hinweise) hinweise.push(h);
   for (const h of kontoHinweise(k)) hinweise.push(h);
+  const alt = kontoPreisHinweis(x); if (alt) hinweise.push(alt);
   const ersterB = kontoErsterBeleg(), vorBeleg = !!k.startTag && (!ersterB || k.startTag < ersterB), aus = kontoAussage();
   if (stand === "da" && vorBeleg) hinweise.push(ersterB ? "Vertrag vor dem ersten Beleg im Kompass: frühere Zahlungen können fehlen." : "Es gibt noch keinen Beleg im Kompass: frühere Zahlungen können fehlen.");
   if (stand === "da" && !aus.ok) hinweise.push(kontoAussageText(aus) + ": „Offen“ ist darum nur ein Anhaltspunkt.");
@@ -173,7 +185,7 @@ function kontoAkte(x) {
   </div>`;
   return `<div class="akte-spalte kto-akte" data-konto-sid="${esc(x.id)}">
     ${kacheln}
-    ${hinweise.length ? `<div class="karte kto-hinweise" data-konto-hinweise>${hinweise.map((h) => `<p class="leise klein">${esc(h)}</p>`).join("")}</div>` : ""}
+    ${hinweise.length ? `<div class="karte kto-hinweise" data-konto-hinweise>${hinweise.map((h) => /Preisliste (hat sich seitdem )?geändert/.test(h) ? `<p data-konto-altpreis><b>Der alte Preis gilt weiter.</b> ${esc(h)}</p>` : `<p class="leise klein">${esc(h)}</p>`).join("")}</div>` : ""}
     <section class="karte akte-karte"><div class="karte-kopf"><h3>Leistungen</h3></div>${kontoLeistungenHTML(k)}</section>
     <section class="karte akte-karte"><div class="karte-kopf"><h3>Zahlungen</h3>${typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}</div>${zahlenDa ? kontoZahlungenHTML(k) : `<p class="leise">${stand === "laedt" ? "Wird geladen …" : "Gerade nicht verfügbar."}</p>`}</section>
     ${typeof reAkteKarte === "function" ? reAkteKarte(x) : ""}
