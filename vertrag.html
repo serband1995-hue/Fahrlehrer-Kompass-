@@ -61,6 +61,8 @@
   .uebersicht{border-top:1px solid var(--line);margin:18px 0 12px;padding:14px 0 0;}
   .uebersicht h3{font-size:16px;margin:0 0 6px;}
   .uebersicht ul{margin:0;padding-left:20px;font-size:15px;}
+  .kurz{margin:0 0 12px;padding:12px 14px 12px 30px;border-radius:12px;background:var(--surface-2);}
+  .kurz li{margin:2px 0;} .kurz li:first-child{font-weight:700;}
   .stand{list-style:none;margin:0 0 10px;padding:0;}
   .stand li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line-soft);}
   .stand b{font-weight:600;}
@@ -92,8 +94,8 @@
   .vertrag .kl{font-size:13px;color:var(--muted);}
   .vertrag hr{border:0;border-top:2px solid var(--line);margin:22px 0;}
   noscript p{padding:16px;}
-  @media (orientation:landscape) and (max-height:500px){ .unterschrift-feld{height:160px;} }
   @media (min-width:700px){ .unterschrift-feld{height:220px;} .karte{padding:22px;} .knoepfe{flex-direction:row;flex-wrap:wrap;} .knoepfe .knopf{flex:1;} }
+  @media (orientation:landscape) and (max-height:500px){ .unterschrift-feld{height:160px;} } /* nach der Tablet-Regel, sonst gewinnt die */
 </style>
 </head>
 <body>
@@ -218,7 +220,9 @@ function zeigeOffen(d, hinweis) {
     el("p", { class: "klein", text: [d.klasse ? "Führerschein Klasse " + d.klasse : "", d.bis ? "Der Link gilt bis " + datum(d.bis) + "." : ""].filter(Boolean).join(" · ") }),
     (d.andere || []).some((a) => a.rolle !== "fahrschule") ? el("p", { class: "klein", text: "Außer " + w("dir", "Ihnen") + " unterschreibt:" }) : null,
     andereListe(d.andere),
-    el("p", { class: "klein", style: "margin:0", text: w("Lies dir den Vertrag in Ruhe durch. Unterschrieben wird ganz unten.", "Lesen Sie den Vertrag in Ruhe durch. Unterschrieben wird ganz unten.") }));
+    (d.kurz || []).length ? el("ul", { class: "kurz", id: "kurz" }, d.kurz.map((z) => el("li", { text: z }))) : null,
+    el("p", { class: "klein", style: "margin:0", text: w("Lies dir den Vertrag in Ruhe durch. Unterschrieben wird ganz unten.", "Lesen Sie den Vertrag in Ruhe durch. Unterschrieben wird ganz unten.") }),
+    el("div", { class: "knoepfe" }, knopf("Zur Unterschrift", "", () => form.scrollIntoView({ block: "start" }), { id: "zurUnterschrift" })));
   const pdfMeld = el("p", { class: "meldung", role: "alert", hidden: true });
   const ansehen = el("div", { class: "karte" }, pdfMeld, el("div", { class: "knoepfe", style: "margin:0" }, knopf("Als PDF ansehen", "", (k) => pdf("av_ansehen", k, pdfMeld, false), { id: "ansehen" })));
 
@@ -235,6 +239,7 @@ function zeigeOffen(d, hinweis) {
   const form = el("form", { class: "karte", novalidate: true },
     el("h2", { text: "Unterschreiben" }),
     el("p", {}, "Name: ", el("b", { id: "signName", text: d.name })),
+    d.weg === "vor_ort" ? el("p", { class: "klein", id: "hier", text: w("Du unterschreibst in der Fahrschule. Bist du schon zu Hause, unterschreib hier nicht: Die Fahrschule schickt dir dann einen anderen Link.", "Sie unterschreiben in der Fahrschule. Sind Sie schon zu Hause, unterschreiben Sie hier nicht: Die Fahrschule schickt Ihnen dann einen anderen Link.") }) : null,
     el("div", { class: "feldkopf" }, el("span", { text: "Unterschrift" }), knopf("Löschen", "", () => feld.leeren(), { id: "loeschen" })),
     canvas, el("p", { class: "klein", style: "margin:6px 0 0", text: "Mit Finger, Stift oder Maus im weißen Feld unterschreiben." }), fUnterschrift,
     hakenBox, fGelesen,
@@ -300,7 +305,7 @@ function zeigeSchon(d, r) {
     (d.andere || []).some((a) => !a.da) ? el("p", { text: "Es fehlt noch eine Unterschrift. Erst dann gilt der Vertrag." }) : null,
     andereListe(d.andere),
     r && r.mail === "gesendet" ? el("p", { class: "klein", text: "Die Kopie kommt per E-Mail." }) : null,
-    el("p", { class: "klein", text: w("Du kannst diese Seite schließen. Über denselben Link siehst du später den Stand.", "Sie können diese Seite schließen. Über denselben Link sehen Sie später den Stand.") })),
+    el("p", { class: "klein", text: d.weg === "vor_ort" ? w("Fertig. Hast du auf dem Gerät der Fahrschule unterschrieben, gib es bitte zurück.", "Fertig. Haben Sie auf dem Gerät der Fahrschule unterschrieben, geben Sie es bitte zurück.") : w("Du kannst diese Seite schließen. Über denselben Link siehst du später den Stand.", "Sie können diese Seite schließen. Über denselben Link sehen Sie später den Stand.") })),
     d.weg === "online" ? widerrufKarte(d, w("Du hast von zu Hause aus unterschrieben. Du kannst den Vertrag schon jetzt widerrufen.", "Sie haben von zu Hause aus unterschrieben. Sie können den Vertrag schon jetzt widerrufen.")) : null);
 }
 const MAIL = {
@@ -316,13 +321,29 @@ function zeigeFertig(d, o) {
     el("h2", { text: weg ? "Der Vertrag wurde widerrufen" : "Der Vertrag ist unterschrieben" }),
     weg && d.widerrufen_am ? el("p", { text: `Der Widerruf ist am ${datum(d.widerrufen_am)} um ${uhr(d.widerrufen_am)} Uhr eingegangen.` }) : null,
     !weg && d.unterschrieben_am ? el("p", { text: "Unterschrieben am " + datum(d.unterschrieben_am) + "." }) : null,
+    !weg && opt.frisch && d.weg === "vor_ort" ? el("p", { text: w("Hast du auf dem Gerät der Fahrschule unterschrieben, gib es bitte zurück.", "Haben Sie auf dem Gerät der Fahrschule unterschrieben, geben Sie es bitte zurück.") }) : null,
     !weg && opt.mail && MAIL[opt.mail] ? el("p", { id: "mailHinweis", text: MAIL[opt.mail]() }) : null,
     meld,
     // kopie: false = hier kein Download mehr (oder, nach frühem Widerruf, nie ein fertiger Vertrag)
     d.kopie === false ? (weg ? null : el("p", { class: "klein", text: w("Deinen Vertrag bekommst du bei der Fahrschule.", "Den Vertrag bekommen Sie bei der Fahrschule.") }))
       : el("div", { class: "knoepfe" }, knopf("Vertrag als PDF speichern", "haupt", (k) => pdf("av_kopie", k, meld, true), { id: "kopie" })));
   const widerruf = !weg && d.widerruf_bis ? widerrufKarte(d, w("Du hast den Vertrag von zu Hause aus geschlossen. Du kannst ihn hier widerrufen.", "Der Vertrag wurde von zu Hause aus geschlossen. Sie können ihn hier widerrufen.")) : null;
-  zeige("Ausbildungsvertrag", karte, widerruf);
+  zeige("Ausbildungsvertrag", karte, weg && d.bestaetigt === false ? bestaetigungKarte() : null, widerruf);
+}
+
+// Der Widerruf gilt, aber die E-Mail dazu ging nicht raus: ehrlich sagen und noch einmal schicken lassen
+function bestaetigungKarte() {
+  const text = el("p", { role: "status", text: w("Die Bestätigung per E-Mail ging gerade nicht raus. Der Widerruf ist trotzdem gespeichert. Mach am besten ein Bildschirmfoto von dieser Seite.", "Die Bestätigung per E-Mail ging gerade nicht raus. Der Widerruf ist trotzdem gespeichert. Machen Sie am besten ein Bildschirmfoto von dieser Seite.") });
+  const k = knopf("Bestätigung noch einmal schicken", "", async (b) => {
+    b.disabled = true;
+    try {
+      const r = await api({ action: "av_widerruf", u: TOKEN, bestaetigt: true });
+      if (r.mail === "gesendet") { text.textContent = "Die Bestätigung ist verschickt."; b.remove(); return; }
+      text.textContent = "Es hat wieder nicht geklappt. Bitte " + w("versuch", "versuchen Sie") + " es später noch einmal.";
+    } catch (e) { text.textContent = e.message; }
+    b.disabled = false;
+  }, { id: "bestaetigungNochmal" });
+  return el("div", { class: "karte", id: "bestaetigung" }, text, el("div", { class: "knoepfe" }, k));
 }
 
 /* ---------- Widerruf in zwei Schritten (§ 356a BGB) ---------- */
@@ -350,13 +371,14 @@ function zeigeWiderrufForm(d) {
     laeuft = true; ab.disabled = true; ab.textContent = "Wird gesendet …";
     try {
       const r = await api({ action: "av_widerruf", u: TOKEN, name: name.value.trim(), email: mail.value.trim(), bestaetigt: true });
-      D = Object.assign({}, d, { stand: "widerrufen", widerrufen_am: r.am, widerruf_bis: null, kopie: d.stand === "schon" ? false : d.kopie });
+      D = Object.assign({}, d, { stand: "widerrufen", bestaetigt: r.mail !== "fehler", widerrufen_am: r.am, widerruf_bis: null, kopie: d.stand === "schon" ? false : d.kopie });
       history.replaceState(null, "");
       zeige("Ausbildungsvertrag", el("div", { class: "karte fertig", id: "eingegangen" }, el("div", { class: "haken-gross", "aria-hidden": "true", text: "✓" }),
         el("h2", { text: "Widerruf eingegangen" }),
         el("p", { text: `Eingegangen am ${datum(r.am)} um ${uhr(r.am)} Uhr.` }),
-        r.schon ? el("p", { text: "Der Vertrag war schon widerrufen." }) : el("p", { text: "Die Bestätigung geht an " + mail.value.trim() + "." }),
-        el("p", { class: "klein", text: w("Kommt keine E-Mail an, merke dir Datum und Uhrzeit und sag der Fahrschule Bescheid.", "Kommt keine E-Mail an, notieren Sie Datum und Uhrzeit und geben Sie der Fahrschule Bescheid.") })));
+        r.schon ? el("p", { text: "Der Vertrag war schon widerrufen." }) : r.mail === "gesendet" ? el("p", { text: "Die Bestätigung geht an " + mail.value.trim() + "." }) : null,
+        r.mail === "fehler" ? null : el("p", { class: "klein", text: w("Kommt keine E-Mail an, merke dir Datum und Uhrzeit und sag der Fahrschule Bescheid.", "Kommt keine E-Mail an, notieren Sie Datum und Uhrzeit und geben Sie der Fahrschule Bescheid.") })),
+        r.mail === "fehler" ? bestaetigungKarte() : null);
     } catch (err) {
       laeuft = false; ab.disabled = false; ab.textContent = "Widerruf bestätigen";
       const g = err.data && err.data.grund;
@@ -380,7 +402,9 @@ function zeichne(d, hinweis) {
   const text = d.stand === "abgelaufen" ? "Dieser Link ist abgelaufen. Bitte " + w("frag", "fragen Sie") + " die Fahrschule nach einem neuen Link."
     : d.stand === "zu" ? "Über diesen Link kann nicht mehr unterschrieben werden. Der Vertrag wurde geändert oder abgebrochen. Bitte " + w("frag", "fragen Sie") + " die Fahrschule."
     : "Diese Seite kennt den Stand des Vertrags nicht. Bitte " + w("frag", "fragen Sie") + " die Fahrschule.";
-  zeige("Ausbildungsvertrag", el("div", { class: "karte", id: "stand-" + d.stand }, el("p", { class: "meldung", role: "alert", text })));
+  const tel = String(d.telefon || "").replace(/[^\d+]/g, "");
+  zeige("Ausbildungsvertrag", el("div", { class: "karte", id: "stand-" + d.stand }, el("p", { class: "meldung", role: "alert", text }),
+    tel.length > 5 ? el("div", { class: "knoepfe" }, el("a", { class: "knopf", href: "tel:" + tel, text: "Fahrschule anrufen" })) : null));
 }
 async function laden(hinweis) {
   zeige("Ausbildungsvertrag", el("p", { class: "klein", text: "Einen Moment …" }));

@@ -106,12 +106,15 @@ async function fertigesPdf(u: Umgebung, row: Row): Promise<Uint8Array | null> {
     const d = await hole(u.svc().from("schueler_dokumente").select("pfad, geloescht_am").eq("id", row.dokument_id).maybeSingle());
     if (d && !d.geloescht_am) {
       const { data, error } = await u.svc().storage.from(BUCKET).download(d.pfad);
-      if (!error && data) return new Uint8Array(await data.arrayBuffer());
+      const b = !error && data ? new Uint8Array(await data.arrayBuffer()) : null;
+      if (b && (!row.pdf_summe || await sha256(b) === row.pdf_summe)) return b; // ausgetauscht oder beschädigt: aus den gespeicherten Unterschriften neu bauen
     }
   }
   if (!await kern(u, row)) return null;
   const liste = await unterschriften(u, row.id);
-  return liste.length && liste.every((x) => x.bild) ? fertigBauen(u, row, liste) : null;
+  if (!liste.length || !liste.every((x) => x.bild)) return null;
+  const neu = fertigBauen(u, row, liste);
+  return !row.pdf_summe || await sha256(neu) === row.pdf_summe ? neu : null;
 }
 
 /* Fertiges PDF bei den Schüler-Dokumenten ablegen (art='vertrag'), nie doppelt: Nummer und Pfad sind fest aus dem Vertrag abgeleitet,
@@ -129,13 +132,14 @@ async function ablegen(u: Umgebung, vertragId: string, userId: string | null): P
     const h = await sha256(new TextEncoder().encode(row.id + ":" + row.dokument_id)); // im Papierkorb oder gelöscht: nächste feste Nummer
     id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
   }
-  const merken = async () => { const r = await supa.from("ausbildungsvertraege").update({ dokument_id: id }).eq("id", row.id); if (r.error) throw new Error("merken"); };
-  if (await dok(id)) { await merken(); return { ok: true, dokument_id: id }; }
   const liste = await unterschriften(u, row.id);
-  if (!await kern(u, row) || !liste.every((x) => x.bild)) return { ok: false, grund: "fassung" };
-  const bytes = fertigBauen(u, row, liste), pfad = `${row.fahrschule_id}/${row.schueler_id}/${id}.pdf`;
+  const bytes = await kern(u, row) && liste.every((x) => x.bild) ? fertigBauen(u, row, liste) : null, summeNeu = bytes && await sha256(bytes);
+  const merken = async () => { const r = await supa.from("ausbildungsvertraege").update({ dokument_id: id, ...(summeNeu && !row.pdf_summe ? { pdf_summe: summeNeu } : {}) }).eq("id", row.id); if (r.error) throw new Error("merken"); };
+  if (await dok(id)) { await merken(); return { ok: true, dokument_id: id }; }
+  if (!bytes || (row.pdf_summe && row.pdf_summe !== summeNeu)) return { ok: false, grund: "fassung" };
+  const pfad = `${row.fahrschule_id}/${row.schueler_id}/${id}.pdf`;
   const up = await supa.storage.from(BUCKET).upload(pfad, bytes, { contentType: "application/pdf", upsert: false });
-  if (up.error && !await dateiIst(u, pfad, await sha256(bytes))) return { ok: false, grund: "ablage_fehlt" };
+  if (up.error && !await dateiIst(u, pfad, summeNeu!)) return { ok: false, grund: "ablage_fehlt" };
   const ins = await supa.from("schueler_dokumente").insert({
     id, fahrschule_id: row.fahrschule_id, schueler_id: row.schueler_id, art: "vertrag", dateiname: vertragsName(leseVertrag(row.inhalt)), mime: "application/pdf",
     groesse: bytes.length, pfad, erstellt_von: userId,
@@ -170,7 +174,10 @@ async function kopieSenden(u: Umgebung, vertragId: string, link: string | null):
   const supa = u.svc();
   const row = await hole(supa.from("ausbildungsvertraege").select("*").eq("id", vertragId).maybeSingle()) as Row;
   const v = leseVertrag(row.inhalt), an = v.schueler.email;
-  if (!mailOk(an)) return "keine_adresse";
+  if (!mailOk(an)) { // merken, damit das Büro nicht dauernd „noch nicht verschickt“ sieht
+    if (row.kopie_an == null) await supa.from("ausbildungsvertraege").update({ kopie_an: "" }).eq("id", row.id);
+    return "keine_adresse";
+  }
   if (row.kopie_an && row.kopie_am) return "gesendet";
   const bytes = await fertigesPdf(u, row);
   if (!bytes) return "fehler";
@@ -189,14 +196,16 @@ async function kopieSenden(u: Umgebung, vertragId: string, link: string | null):
   await supa.from("ausbildungsvertraege").update(ok ? { kopie_an: an } : { kopie_am: null }).eq("id", row.id);
   return ok ? "gesendet" : "fehler";
 }
-async function widerrufMails(u: Umgebung, row: Row, am: string, name: string, email: string): Promise<boolean> {
+// Eingangsbestätigung an die Person, die widerruft. Erst wenn sie raus ist, wird sie als verschickt gemerkt; sonst lässt sie sich nachholen. fahrschule = auch die Fahrschule benachrichtigen (nur beim ersten Mal)
+async function widerrufMails(u: Umgebung, row: Row, am: string, name: string, email: string, fahrschule: boolean): Promise<boolean> {
   const v = leseVertrag(row.inhalt), wann = zeitDE(am);
   const erklaerung = `„Ich widerrufe den Ausbildungsvertrag vom ${datumDE(v.datum)} mit ${v.firma.name}.“ Name: ${name}. E-Mail: ${email}.`;
   const ok = await sende(u, {
     from: absender(v.firma.name), to: [email], subject: "Eingang Ihres Widerrufs", ...(mailOk(v.firma.email) ? { reply_to: v.firma.email } : {}),
     ...brief([`Guten Tag ${name},`, `Ihr Widerruf ist am ${wann} eingegangen.`, `Ihre Erklärung: ${erklaerung}`, "Die Fahrschule meldet sich bei Ihnen. Bitte heben Sie diese E-Mail auf.", `Viele Grüße, ${v.firma.name}`]),
   });
-  if (mailOk(v.firma.email)) await sende(u, {
+  if (ok) { const r = await u.svc().from("ausbildungsvertraege").update({ widerruf_bestaetigt_am: new Date().toISOString() }).eq("id", row.id); if (r.error) console.warn("Widerruf: Bestätigung nicht gemerkt"); }
+  if (fahrschule && mailOk(v.firma.email)) await sende(u, {
     from: absender(v.firma.name), to: [v.firma.email], reply_to: email, subject: "Widerruf eines Ausbildungsvertrags",
     ...brief([`Am ${wann} ist ein Widerruf eingegangen.`, `Vertrag von: ${personName(v)}`, `Erklärung: ${erklaerung}`, "Bitte prüfen und gegebenenfalls Geld zurückzahlen. In der App steht dazu eine Aufgabe beim Schüler."]),
   });
@@ -204,14 +213,17 @@ async function widerrufMails(u: Umgebung, row: Row, am: string, name: string, em
 }
 
 // ---------- Seite: Stand und Inhalt ----------
-function uebersicht(v: Vertrag): string[] {
+// Was es kostet: steht oben auf der Seite und noch einmal in der Übersicht direkt über dem Knopf
+function kosten(v: Vertrag): { preise: string[]; gebuehren: string } {
   const preis = (p: { bezeichnung: string; preis_cent: number; einheit: string }) => `${p.bezeichnung}: ${euro(p.preis_cent)}${p.einheit ? " " + p.einheit : ""}`;
   const stunde = v.posten.slice(1).find((p) => /fahrstunde/i.test(p.bezeichnung));
-  const z = [`Führerschein Klasse ${v.klasse_name} bei ${v.firma.name}`];
-  if (v.paket) z.push(`Paket „${v.paket.name}“: ${euro(summe(v.posten))}`);
-  else { z.push(preis(v.posten[0])); if (stunde) z.push(preis(stunde)); }
-  z.push("Alle weiteren Preise stehen in der Tabelle im Vertrag");
-  z.push(v.gebuehren.length ? `Prüfgebühren kommen dazu: ${v.gebuehren.map((p) => `${p.bezeichnung} ${euro(p.preis_cent)}`).join(", ")}` : "Gebühren der Prüfstelle und der Führerscheinstelle kommen dazu");
+  return {
+    preise: v.paket ? [`Paket „${v.paket.name}“: ${euro(summe(v.posten))}`] : [preis(v.posten[0]), ...(stunde ? [preis(stunde)] : [])],
+    gebuehren: v.gebuehren.length ? `Prüfgebühren kommen dazu: ${v.gebuehren.map((p) => `${p.bezeichnung} ${euro(p.preis_cent)}`).join(", ")}` : "Gebühren der Prüfstelle und der Führerscheinstelle kommen dazu",
+  };
+}
+function uebersicht(v: Vertrag): string[] {
+  const k = kosten(v), z = [`Führerschein Klasse ${v.klasse_name} bei ${v.firma.name}`, ...k.preise, "Alle weiteren Preise stehen in der Tabelle im Vertrag", k.gebuehren];
   z.push(`Laufzeit: bis zur bestandenen praktischen Prüfung${v.regeln.reaktivierung_cent != null ? `, nach ${v.regeln.laufzeit_monate} Monaten Reaktivierung ${euro(v.regeln.reaktivierung_cent)}` : ""}`);
   z.push("Kündigen geht jederzeit in Textform, zum Beispiel per E-Mail");
   return z;
@@ -252,14 +264,14 @@ export async function avAktion(u: Umgebung, action: string, body: any, req: Requ
     if (stand === "fertig" || stand === "widerrufen") {
       const am = letzteUnterschrift(await unterschriften(u, row.id));
       const bis = row.weg === "online" && stand === "fertig" && row.unterschrieben_am ? plusTage(row.unterschrieben_am, WIDERRUF_TAGE) : null;
-      return json({ ...grund, unterschrieben_am: row.unterschrieben_am, kopie: Date.now() <= am + KOPIE_TAGE * 86400000, widerruf_bis: bis && berlinTag(Date.now()) <= bis ? bis : null, widerrufen_am: row.widerrufen_am || null });
+      return json({ ...grund, unterschrieben_am: row.unterschrieben_am, kopie: Date.now() <= am + KOPIE_TAGE * 86400000, widerruf_bis: bis && berlinTag(Date.now()) <= bis ? bis : null, widerrufen_am: row.widerrufen_am || null, bestaetigt: !row.widerrufen_am || !!row.widerruf_bestaetigt_am });
     }
-    if (!k) return json(grund);
+    if (!k) return json({ ...grund, telefon: v.firma.telefon || null }); // zum Nachfragen antippbar
     const logo = k.v.firma.logo ? row.inhalt.firma.logo : null;
     return json({
       ...grund, schueler: personName(k.v), klasse: k.v.klasse_name, bis: zeile.gueltig_bis,
       bloecke: vertragOhneUnterschrift(k.v, u.entwurf).blocks.map((b) => (b.art === "kopf" ? { ...b, logo: null } : b)), logo,
-      pruefsumme: k.summe, uebersicht: uebersicht(k.v), andere: andere(await unterschriften(u, row.id), zeile.id), sofort_frage: row.weg === "online" && zeile.rolle === "schueler",
+      pruefsumme: k.summe, uebersicht: uebersicht(k.v), kurz: [...kosten(k.v).preise, kosten(k.v).gebuehren], andere: andere(await unterschriften(u, row.id), zeile.id), sofort_frage: row.weg === "online" && zeile.rolle === (k.v.minderjaehrig ? "eltern" : "schueler"), // bei Minderjährigen entscheiden die Eltern
     });
   }
 
@@ -306,6 +318,11 @@ export async function avAktion(u: Umgebung, action: string, body: any, req: Requ
 
   // av_widerruf
   if (body.bestaetigt !== true) return json({ error: "Bitte bestätige den Widerruf." }, 400);
+  if (row.widerrufen_am) { // schon widerrufen: Zeitpunkt bleibt, eine nicht verschickte Bestätigung wird nachgeholt (an die damals eingetragene Adresse)
+    let ok = !!row.widerruf_bestaetigt_am;
+    if (!ok) try { ok = await widerrufMails(u, row, row.widerrufen_am, row.widerruf_name, row.widerruf_email, false); } catch (_e) { /* bleibt offen */ }
+    return json({ ok: true, am: row.widerrufen_am, schon: true, mail: ok ? "gesendet" : "fehler" });
+  }
   const name = sauber(body.name), email = sauber(body.email);
   if (name.length < 2 || name.length > 120) return json({ error: "Bitte trage deinen Namen ein." }, 400);
   if (!mailOk(email)) return json({ error: "Bitte trage eine gültige E-Mail-Adresse ein." }, 400);
@@ -318,7 +335,7 @@ export async function avAktion(u: Umgebung, action: string, body: any, req: Requ
   }
   if (r.data.schon) return json({ ok: true, am: r.data.am, schon: true }); // keine zweite Mail
   let ok = false;
-  try { ok = await widerrufMails(u, row, r.data.am, name, email); } catch (_e) { /* der Widerruf ist gespeichert */ }
+  try { ok = await widerrufMails(u, row, r.data.am, name, email, true); } catch (_e) { /* der Widerruf ist gespeichert */ }
   return json({ ok: true, am: r.data.am, schon: false, mail: ok ? "gesendet" : "fehler" });
 }
 
@@ -335,6 +352,11 @@ async function buero(u: Umgebung, action: string, body: any, req: Request): Prom
   }
   const digital = !!row && !!row.weg && row.weg !== "papier";
 
+  if (action === "av_ablegen" && digital && row!.widerrufen_am) { // nach einem Widerruf fehlt höchstens noch die Eingangsbestätigung
+    let ok = !!row!.widerruf_bestaetigt_am;
+    if (!ok) try { ok = await widerrufMails(u, row!, row!.widerrufen_am, row!.widerruf_name, row!.widerruf_email, false); } catch (_e) { /* bleibt offen */ }
+    return json({ ok: true, dokument_id: row!.dokument_id || null, mail: ok ? "gesendet" : "fehler" });
+  }
   if (action === "av_ablegen") {
     if (!digital || row!.status !== "unterschrieben") return json({ error: "Das geht erst, wenn alle am Gerät oder per Link unterschrieben haben." }, 409);
     const a = await ablegen(u, row!.id, p.id);

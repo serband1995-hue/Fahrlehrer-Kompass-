@@ -1979,7 +1979,7 @@ form[data-av-bk] textarea{width:100%;min-height:160px;font:inherit;}
 .formular fieldset.av-weg{border:1px solid var(--line);border-radius:var(--r-klein);padding:6px 14px 10px;margin:0;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:0;}
 .av-weg legend{font-weight:600;padding:0 6px;}
 .av-form .av-weg label.wahl{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400;}
-.av-weg input{width:22px;height:22px;flex:0 0 auto;margin:0;}
+.av-weg input{width:22px;height:22px;flex:0 0 auto;margin:0;accent-color:var(--akzent);}
 .av-feldkopf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;}
 .av-zeichenfeld{display:block;width:100%;height:180px;background:#fff;border:1px solid var(--feld);border-radius:var(--r-klein);cursor:crosshair;}
 .av-alle{margin:0 0 8px;padding:10px 14px;border-radius:var(--r-klein);background:var(--gelb-soft);font-weight:600;}
@@ -1988,12 +1988,20 @@ form[data-av-bk] textarea{width:100%;min-height:160px;font:inherit;}
 .av-karte{border:1px solid var(--line);border-radius:var(--r-klein);padding:12px 14px;min-width:0;}
 .av-karte.da{background:var(--gruen-soft);}
 .av-karte.da .av-kinhalt{display:none;}
-.av-kk,.av-kstand{margin:0 0 6px;overflow-wrap:anywhere;}
-.av-kinhalt{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;}
+.av-kk,.av-kstand{display:block;overflow-wrap:anywhere;}
+.av-kstand{color:var(--muted);}
+.av-karte>summary{position:relative;cursor:pointer;list-style:none;min-height:44px;padding-right:28px;}
+.av-karte>summary::-webkit-details-marker{display:none;}
+.av-karte>summary::after{content:"";position:absolute;right:6px;top:14px;width:9px;height:9px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);}
+.av-karte[open]>summary::after{top:18px;transform:rotate(225deg);}
+.av-karte.da>summary{pointer-events:none;} .av-karte.da>summary::after{display:none;}
+.av-kinhalt{display:grid;gap:6px;margin-top:10px;}
+.av-anders>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+.av-abbruch{margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft);}
 .av-qr{width:200px;max-width:100%;height:auto;margin:0 auto;border:1px solid var(--line-soft);border-radius:6px;background:#fff;}
-.av-kknoepfe{display:grid;gap:8px;flex:1 1 220px;min-width:0;}
-.av-kknoepfe a.knopf{color:var(--txt);}
-.av-linkfeld{width:100%;min-width:0;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-klein);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;}
+.av-kknoepfe{display:grid;gap:8px;min-width:0;}
+.av-kknoepfe a.knopf:not(.haupt){color:var(--txt);}
+.av-linkfeld{width:100%;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-klein);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;}
 .av-wer{list-style:none;margin:0;padding:0;}
 .av-wer li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line-soft);overflow-wrap:anywhere;}
 .av-widerruf{margin:0 0 12px;padding:12px 14px;border:2px solid var(--rot);border-radius:var(--r-klein);background:var(--rot-soft);}

@@ -19,8 +19,8 @@
   const darf = () => !!(S.profil && ["buero", "fahrschule_admin", "super_admin"].includes(S.profil.rolle));
   const da = () => darf() && Array.isArray(S.vertragsdaten);
   const t = (x) => String(x == null ? "" : x).trim();
-  // Alter für den Vertrag: heute oder am Vertragstag, der frühere Tag zählt (wie auf dem Server). Sonst fehlen die Eltern, wenn jemand dazwischen 18 wird.
-  const alterVertrag = (geb, datum) => { const h = KR.todayISO(); return alter(geb, datum && datum < h ? datum : h); };
+  // Alter für den Vertrag: am Handy zählt heute, der Tag der Unterschrift (wie auf dem Server), auf Papier der Vertragstag
+  const alterVertrag = (geb, datum, weg) => alter(geb, weg === "vor_ort" || weg === "online" ? KR.todayISO() : datum || KR.todayISO());
   const alter = (geb, am) => /^\d{4}-\d{2}-\d{2}$/.test(geb || "") ? +am.slice(0, 4) - +geb.slice(0, 4) - (am.slice(5) < geb.slice(5) ? 1 : 0) : null;
   const centAus = (x) => { const r = t(x).replace(/[€\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return /^\d+(\.\d{1,2})?$/.test(r) ? Math.round(Number(r) * 100) : null; };
   const centFeld = (c) => (c / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
@@ -147,7 +147,7 @@
   function firma(b) { const f = {}; for (const [k] of BK_FELDER) f[k] = t(b[k]); f.farbe = t(b.farbe); f.logo = b.logo || null; return f; }
   // f = Werte aus dem Fenster
   function inhalt(x, f, b) {
-    const jung = alterVertrag(f.geburtsdatum, f.datum), paket = f.paket, pr = preise({ klasse: f.klasse, datum: f.datum, paket, grund: f.grund, umschreiber: istUmschreiber(x), weg: lkwWegBuero(x), briefkopf: b, reakt: f.reakt });
+    const jung = alterVertrag(f.geburtsdatum, f.datum, f.art), paket = f.paket, pr = preise({ klasse: f.klasse, datum: f.datum, paket, grund: f.grund, umschreiber: istUmschreiber(x), weg: lkwWegBuero(x), briefkopf: b, reakt: f.reakt });
     if (!paket && !pr.fahrstunde) pr.posten = []; // ohne Preis für die Fahrstunde ist die Preisliste dieser Klasse nicht vollständig: „Preise … fehlen“ (Büro und Server)
     return {
       datum: f.datum, weg: f.art === "online" ? "online" : "vor_ort", firma: firma(b), klasse: f.klasse, klasse_name: klName(f.klasse), vorbesitz: Array.isArray(x.vorbesitz) ? x.vorbesitz.slice() : [],
@@ -157,10 +157,12 @@
     };
   }
   // Was fehlt noch? [Text, Feldname]. Gleiche Liste prüft der Server noch einmal (fehlt() in ausbildungsvertrag.ts, scripts/vertrag-test.mjs vergleicht beide)
+  const fremd = (x) => /(?!\p{Script=Latin})\p{L}/u.test(x || ""); // Kyrillisch usw. kann das PDF nicht drucken
   function fehlt(v) {
     const l = [], s = v.schueler, a = v.firma, n = (w, feld, wenn) => { if (wenn) l.push([w, feld]); };
     n("Name und Anschrift der Fahrschule (Einstellungen)", "thema:vertrag", !a.name || !a.strasse || !a.plz || !a.ort);
     n("Vor- und Nachname", s.vorname ? "nachname" : "vorname", !s.vorname || !s.nachname);
+    n("Namen und Anschrift in lateinischen Buchstaben (wie im Ausweis)", fremd(s.vorname) ? "vorname" : fremd(s.nachname) ? "nachname" : fremd(s.geburtsort) ? "geburtsort" : fremd(s.strasse) ? "strasse" : fremd(s.ort) ? "ort" : "eltern1", [s.vorname, s.nachname, s.geburtsort, s.strasse, s.ort, ...v.eltern].some(fremd));
     n("Geburtsdatum", "geburtsdatum", !/^\d{4}-\d{2}-\d{2}$/.test(s.geburtsdatum));
     n("Anschrift", !s.strasse ? "strasse" : !s.plz ? "plz" : "ort", !s.strasse || !s.plz || !s.ort);
     n("Telefon oder E-Mail", "telefon", !s.telefon && !s.email);
@@ -294,7 +296,7 @@
       const g = (n) => t(form[n] && form[n].value), reakt = mitReakt() ? centAus(g("reakt")) : null, datum = g("datum"), geb = g("geburtsdatum");
       const f = { vorname: g("vorname"), nachname: g("nachname"), geburtsdatum: geb, geburtsort: g("geburtsort"), strasse: g("strasse"), plz: g("plz"), ort: g("ort"), telefon: g("telefon"), email: g("email"), eltern: [g("eltern1"), g("eltern2")].filter(Boolean),
         bf17: form.bf17.checked, art: (form.av_weg && form.av_weg.value) || "papier", klasse, paket, datum, grund: wahl.find((r) => prSchluessel(r) === g("grund")) || null, reakt, fehler: "" };
-      const a = alterVertrag(geb, datum);
+      const a = alterVertrag(geb, datum, f.art);
       if (!datum) f.fehler = "Bitte das Vertragsdatum eintragen.";
       else if (f.plz && !KR.plzOk(f.plz)) f.fehler = "Die PLZ hat 5 Ziffern.";
       else if (a != null && (a < 14 || a > 100)) f.fehler = "Bitte das Geburtsdatum prüfen.";
@@ -376,11 +378,13 @@
   // Kurz warten, bis ein gerade geschlossenes Fenster seinen Verlaufseintrag zurückgenommen hat
   const pause = () => new Promise((ok) => setTimeout(ok, 150));
 
+  const meldungWeg = (dlg) => { const m = dlg.querySelector(".dialog-meldung"), t = document.getElementById("toast"); if (m) m.remove(); if (t && t.classList.contains("fehler")) t.classList.remove("zeigen"); };
+
   // Schritt 2: erst unterschreibt die Person im Büro für die Fahrschule
   function firmaUnterschreiben(x, v, fassung, erstes) {
     const ich = t((S.sitzung && S.sitzung.name) || S.werAnzeige || (S.profil && S.profil.name));
     let feld = null;
-    const dlg = oeffneDialog("Zuerst unterschreibst du für die Fahrschule", `<div class="formular">
+    const dlg = oeffneDialog("Für die Fahrschule unterschreiben", `<div class="formular">
         <label class="voll">Dein Name<input type="text" name="av_name" maxlength="120" autocomplete="off" value="${esc(ich)}"></label>
         <div class="voll"><div class="av-feldkopf"><b>Deine Unterschrift</b><button type="button" class="knopf klein" data-av-leeren>Löschen</button></div>
           <canvas class="av-zeichenfeld" role="img" aria-label="Feld für die Unterschrift der Fahrschule"></canvas></div>
@@ -397,14 +401,17 @@
         await pause(); r = await ruf(a === "ja" ? "ersetzen" : "behalten");
       }
       if (r.error || !r.data || !r.data.ok) { toast("Nicht gespeichert: " + (r.error ? dbFehlerText(r.error) : "keine Antwort"), true); return false; }
-      delete V.liste[x.id];
+      meldungWeg(dlg); delete V.liste[x.id];
       linkFenster(x, { id: r.data.vertrag, weg: v.weg, firma: v.firma.name, personen: r.data.links });
       erstes.dataset.geaendert = ""; erstes.close();
       zeichne();
       return true;
-    }, "Links erstellen", { abbrechenText: "Zurück" });
+    }, "Unterschreiben und weiter", { abbrechenText: "Zurück" });
     dlg.classList.add("av-zeichnen");
-    feld = W.KompassUnterschrift(dlg.querySelector("canvas"), { onChange: () => { if (feld && feld.hatInhalt()) dlg.dataset.geaendert = "1"; } });
+    feld = W.KompassUnterschrift(dlg.querySelector("canvas"), { onChange: () => {
+      if (!feld || !feld.hatInhalt()) return;
+      dlg.dataset.geaendert = "1"; meldungWeg(dlg); // „Bitte im Feld unterschreiben“ stimmt dann nicht mehr
+    } });
     dlg.querySelector("[data-av-leeren]").addEventListener("click", () => feld.leeren());
     dlg.addEventListener("close", () => feld.ende());
     if (document.activeElement) document.activeElement.blur(); // am Handy nicht gleich die Tastatur aufklappen
@@ -421,21 +428,30 @@
         const url = linkVon(p.token), eltern = p.rolle === "eltern", qr = typeof luQrBild === "function" ? luQrBild(url, 440) : null;
         const text = eltern ? `Guten Tag ${p.name}, hier ist der Ausbildungsvertrag von ${o.firma} zum Unterschreiben (bis ${datumDE(tagIso(p.bis))}): ${url}` : `Hallo ${luVorname(p.name)}, hier ist dein Ausbildungsvertrag von ${o.firma} zum Unterschreiben (bis ${datumDE(tagIso(p.bis))}): ${url}`;
         const mail = `mailto:${eltern ? "" : encodeURIComponent(x.email || "").replace(/%40/g, "@")}?subject=${encodeURIComponent("Ausbildungsvertrag zum Unterschreiben")}&body=${encodeURIComponent(text)}`;
-        innen = `<div class="av-kinhalt">${qr ? `<img class="av-qr" src="${qr}" alt="QR-Code zum Unterschreiben für ${esc(p.name)}">` : ""}
-          <div class="av-kknoepfe"><button type="button" class="knopf${vorOrt ? " haupt" : ""}" data-av-auf="${esc(url)}">Auf diesem Gerät unterschreiben</button><button type="button" class="knopf" data-av-kopieren="${esc(url)}">Link kopieren</button>
-          <a class="knopf" data-av-wa href="${esc(luWaLink(eltern ? "" : x.telefon, text))}" target="_blank" rel="noopener">WhatsApp</a><a class="knopf" data-av-mail href="${esc(mail)}">E-Mail</a>
-          <input class="av-linkfeld" type="text" readonly value="${esc(url)}" aria-label="Link für ${esc(p.name)}"></div></div>`;
+        // Von zu Hause: schicken steht vorn, das Gerät zugeklappt darunter. In der Fahrschule wird nichts verschickt: zu Hause unterschrieben bräuchte es Belehrung und Widerruf.
+        const hier = `${qr ? `<img class="av-qr" src="${qr}" alt="QR-Code zum Unterschreiben für ${esc(p.name)}">` : ""}<button type="button" class="knopf${vorOrt ? " haupt" : ""}" data-av-auf="${esc(url)}">Auf diesem Gerät unterschreiben</button>`;
+        const schicken = `<a class="knopf${vorOrt ? "" : " haupt"}" data-av-wa href="${esc(luWaLink(eltern ? "" : x.telefon, text))}" target="_blank" rel="noopener">WhatsApp</a><a class="knopf" data-av-mail href="${esc(mail)}">E-Mail</a><button type="button" class="knopf" data-av-kopieren="${esc(url)}">Link kopieren</button>
+          <input class="av-linkfeld" type="text" readonly value="${esc(url)}" aria-label="Link für ${esc(p.name)}">`;
+        innen = `<div class="av-kinhalt"><div class="av-kknoepfe">${vorOrt ? hier : schicken}</div>${vorOrt ? "" : `
+          <details class="av-anders"><summary>Doch auf diesem Gerät unterschreiben</summary><div class="av-kknoepfe">${hier}</div></details>`}</div>`;
       }
-      return `<section class="av-karte" data-av-person="${esc(schluessel(p))}"><p class="av-kk"><b>${esc(p.name)}</b> <span class="leise">${rolleText(p.rolle)}</span></p><p class="av-kstand"></p>${innen}</section>`;
+      const kopf = `<span class="av-kk"><b>${esc(p.name)}</b> <span class="leise">${rolleText(p.rolle)}</span></span><span class="av-kstand"></span>`;
+      return innen ? `<details class="av-karte" name="av-karte" data-av-person="${esc(schluessel(p))}"><summary>${kopf}</summary>${innen}</details>` : `<section class="av-karte" data-av-person="${esc(schluessel(p))}">${kopf}</section>`;
     };
     const dlg = oeffneDialog("Zur Unterschrift", `<p class="av-alle" data-av-alle role="status"></p>
-        <p class="leise klein">${vorOrt ? "Mit dem Handy den QR-Code scannen oder direkt auf diesem Gerät unterschreiben." : "Schick jeder Person ihren Link."} Die Links siehst du nur jetzt${bis ? `, sie gelten bis ${esc(datumDE(tagIso(bis)))}` : ""}. Später machst du im Reiter „Vertrag“ einen neuen.</p>
+        <p class="leise klein">${vorOrt ? "Mit dem Handy den QR-Code scannen oder direkt auf diesem Gerät unterschreiben. Der Code gilt nur heute und nur hier." : `Schick jeder Person ihren Link. Die Links siehst du nur jetzt${bis ? `, sie gelten bis ${esc(datumDE(tagIso(bis)))}` : ""}.`} Später machst du im Reiter „Vertrag“ einen neuen.</p>
         <div class="av-karten">${liste.map(karte).join("")}</div>`, async () => true, "Fertig", { festhalten: true });
     dlg.classList.add("av-links");
+    // Immer nur eine Person offen, damit niemand den falschen Code scannt
+    const naechste = () => { const k = dlg.querySelector("details.av-karte:not(.da)"); if (k) k.open = true; };
+    naechste();
+    dlg.querySelectorAll("details.av-karte").forEach((k) => k.addEventListener("toggle", () => { if (k.open) dlg.querySelectorAll("details.av-karte[open]").forEach((a) => { if (a !== k) a.open = false; }); }));
     const zeigStand = (l, status) => {
       for (const p of l) {
         const k = dlg.querySelector(`[data-av-person="${schluessel(p)}"]`); if (!k) continue;
+        const neuDa = !!p.am && !k.classList.contains("da");
         k.classList.toggle("da", !!p.am);
+        if (neuDa && k.open) { k.open = false; naechste(); }
         k.querySelector(".av-kstand").textContent = p.am ? `✓ Unterschrieben am ${tagVon(p.am)} um ${zeitVon(p.am)} Uhr` : p.token || liste.some((q) => q.token && schluessel(q) === schluessel(p)) ? "Wartet auf die Unterschrift" : "Wartet auf die Unterschrift (mit dem früher geschickten Link)";
       }
       const alle = dlg.querySelector("[data-av-alle]"), fehlen = l.filter((p) => !p.am).length;
@@ -491,7 +507,7 @@
     if (!f && error) { try { const b = await error.context.json(); f = b && b.error; } catch (e) { /* keine Erklärung */ } }
     knopf.disabled = false;
     if (f || error || !data || !data.ok) { toast(f || "Gerade nicht erreichbar. Bitte noch einmal versuchen.", true); return; }
-    toast(data.mail === "keine_adresse" ? "Abgelegt. Für die Kopie fehlt eine E-Mail-Adresse." : data.mail === "fehler" ? "Die E-Mail ging gerade nicht raus. Bitte später noch einmal." : data.mail === "gesendet" ? "Erledigt. Die Kopie ist verschickt." : "Erledigt.", data.mail === "fehler");
+    toast(data.mail === "keine_adresse" ? "Abgelegt. Für die Kopie fehlt eine E-Mail-Adresse." : data.mail === "fehler" ? "Die E-Mail ging gerade nicht raus. Bitte später noch einmal." : data.mail === "gesendet" ? (knopf.dataset.avWas === "widerruf" ? "Erledigt. Die Bestätigung ist verschickt." : "Erledigt. Die Kopie ist verschickt.") : "Erledigt.", data.mail === "fehler");
     delete V.liste[x.id]; zeichne();
   }
 
@@ -582,7 +598,7 @@
 
   /* ---------- Reiter „Vertrag“ in der Akte ---------- */
   const SPALTEN = "id,schueler_id,status,weg,fassung,vertrag_am,unterschrieben_am,bearbeiter,erstellt_am";
-  const SPALTEN_DIGITAL = ",dokument_id,kopie_am,widerrufen_am,widerruf_name"; // erst mit 20261223_r4_c_02
+  const SPALTEN_DIGITAL = ",dokument_id,kopie_an,widerrufen_am,widerruf_name,widerruf_email,widerruf_bestaetigt_am"; // erst mit 20261223_r4_c_02
   async function listeLaden(sid) {
     const fs = S.fsId, vorher = V.liste[sid], neu = await tabDa();
     let r = neu === null ? { error: { message: "Failed to fetch" } } : await supa.from("ausbildungsvertraege").select(SPALTEN + (neu ? SPALTEN_DIGITAL : "")).eq("fahrschule_id", fs).eq("schueler_id", sid).order("erstellt_am", { ascending: false });
@@ -604,16 +620,18 @@
     const alle = (v.personen || []).filter((u) => u.rolle === "fahrschule").concat(personen(v.personen));
     return `<p class="av-status">${aktePunkt("gelb", "Wartet auf Unterschrift")}</p><p class="leise klein">${v.weg === "online" ? "Per Link von zu Hause" : "Am Handy oder Tablet in der Fahrschule"}. Vertragsdatum ${esc(datumDE(v.vertrag_am))}.</p>
       <ul class="av-wer">${alle.map((u) => `<li><span><b>${esc(u.name)}</b> <span class="leise">${u.rolle === "fahrschule" ? "Fahrschule" : rolleText(u.rolle)}</span><br>${esc(zeile(u))}</span>${u.rolle !== "fahrschule" && !u.am ? `<button type="button" class="knopf klein" data-av-link="${esc(u.id)}">Neuer Link</button>` : ""}</li>`).join("")}</ul>
-      <div class="knopfreihe"><button type="button" class="knopf" data-av-neuladen>Stand neu laden</button><button type="button" class="knopf" data-av-druck="${esc(v.id)}">Vertrag ansehen</button><button type="button" class="knopf" data-av-abbrechen="${esc(v.id)}">Abbrechen</button></div>`;
+      <div class="knopfreihe"><button type="button" class="knopf" data-av-neuladen>Stand neu laden</button><button type="button" class="knopf" data-av-druck="${esc(v.id)}">Vertrag ansehen</button></div>
+      <div class="knopfreihe av-abbruch"><button type="button" class="knopf" data-av-abbrechen="${esc(v.id)}">Unterschrift abbrechen</button></div>`;
   }
-  const widerrufHTML = (v, zusatz) => `<p class="av-widerruf" role="alert"><b>Der Vertrag wurde widerrufen${zusatz ? ", " + zusatz : ""}.</b> Eingegangen am ${esc(tagVon(v.widerrufen_am))} um ${esc(zeitVon(v.widerrufen_am))} Uhr von ${esc(v.widerruf_name || "ohne Namen")}.${zusatz ? "" : " Bitte prüfen und Geld zurückzahlen."}</p>`;
+  const widerrufHTML = (v, zusatz) => `<p class="av-widerruf" role="alert"><b>Der Vertrag wurde widerrufen${zusatz ? ", " + zusatz : ""}.</b> Eingegangen am ${esc(tagVon(v.widerrufen_am))} um ${esc(zeitVon(v.widerrufen_am))} Uhr von ${esc(v.widerruf_name || "ohne Namen")}${v.widerruf_email ? `, ${esc(v.widerruf_email)}` : ""}.${zusatz ? "" : " Bitte prüfen und Geld zurückzahlen."}</p>${v.widerruf_bestaetigt_am ? "" : `<p class="av-nach">Die Bestätigung per E-Mail ist noch nicht verschickt. <button type="button" class="knopf klein" data-av-nachholen="${esc(v.id)}" data-av-was="widerruf">Nachholen</button></p>`}`;
   function digitalHTML(v, amt) { // am Handy oder per Link unterschrieben
     const weg = v.widerrufen_am;
-    const fehlt = [!v.dokument_id && "Das PDF liegt noch nicht bei den Dokumenten.", !v.kopie_am && "Die Kopie per E-Mail ist noch nicht verschickt."].filter(Boolean);
-    return `<p class="av-status">${aktePunkt(weg ? "rot" : "gruen", `Unterschrieben am ${datumDE(v.unterschrieben_am)}`)}</p>
-      ${weg ? widerrufHTML(v) : ""}
+    const fehlt = [!v.dokument_id && "Das PDF liegt noch nicht bei den Dokumenten.", v.kopie_an == null && "Die Kopie per E-Mail ist noch nicht verschickt."].filter(Boolean);
+    return `<p class="av-status">${weg ? aktePunkt("rot", `Widerrufen am ${tagVon(weg)}`) : aktePunkt("gruen", `Unterschrieben am ${datumDE(v.unterschrieben_am)}`)}</p>
+      ${weg ? widerrufHTML(v) + `<p class="leise klein">Unterschrieben am ${esc(datumDE(v.unterschrieben_am))}.</p>` : ""}
       <p class="leise klein">${v.weg === "online" ? "Per Link von zu Hause" : "Am Handy oder Tablet in der Fahrschule"}. Vertragsdatum ${esc(datumDE(v.vertrag_am))}. Preise und Text dieses Vertrags ändern sich nicht mehr.</p>
       ${!weg && fehlt.length ? `<p class="av-nach">${fehlt.join(" ")} <button type="button" class="knopf klein" data-av-nachholen="${esc(v.id)}">Nachholen</button></p>` : ""}
+      ${!weg && v.kopie_an === "" ? `<p class="leise klein">Im Vertrag steht keine E-Mail-Adresse. Bitte das PDF ausdrucken und mitgeben.</p>` : ""}
       <div class="knopfreihe"><button type="button" class="knopf" data-av-druck="${esc(v.id)}">Vertrag als PDF</button>${weg ? "" : amt(v)}<button type="button" class="knopf" data-av-machen>Neuer Vertrag</button></div>`;
   }
   const tagVon = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : datumDE(d.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })); };

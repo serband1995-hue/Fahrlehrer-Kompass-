@@ -599,7 +599,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
   };
   // Unterschrift am Handy (R4_c_02): wie die Datenbank-Funktionen (Büro). Unterschreiben selbst macht der Server über vertrag.html.
   const avToken = () => Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
-  const avBis = () => new Date(Date.now() + 14 * 864e5).toISOString();
+  const avBis = (weg) => weg === "online" ? new Date(Date.now() + 14 * 864e5).toISOString() : new Date(new Date().setHours(23, 59, 59, 0)).toISOString(); // in der Fahrschule nur heute
   R.vertrag_digital_starten = ({ p_schueler, p_fassung, p_inhalt, p_weg, p_name, p_unterschrift, p_akte_datum }) => {
     paketRolle(); const s = tabelle("schueler").find((x) => x.id === p_schueler); if (!s) throw new Error("Verträge macht nur das Büro oder die Leitung.");
     if (!["vor_ort", "online"].includes(p_weg) || p_inhalt.weg !== p_weg) throw new Error("Bitte wählen, wo unterschrieben wird.");
@@ -608,8 +608,8 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     if (s.vertrag_am && s.vertrag_am !== p_inhalt.datum && !["ersetzen", "behalten"].includes(p_akte_datum)) return { ok: false, grund: "anderes_datum", akte: s.vertrag_am, vertrag: p_inhalt.datum };
     const t = tabelle("ausbildungsvertraege"); t.forEach((v) => { if (v.schueler_id === p_schueler && ["gedruckt", "offen"].includes(v.status)) v.status = "ersetzt"; });
     const id = "00000000-0000-4000-8000-" + String(t.length + 1).padStart(12, "0"), u = tabelle("vertrag_unterschriften"), links = [];
-    t.push({ id, fahrschule_id: s.fahrschule_id, schueler_id: p_schueler, status: "offen", weg: p_weg, fassung: p_fassung, vertrag_am: p_inhalt.datum, inhalt: kopie(p_inhalt), akte_datum: p_akte_datum === "fragen" ? null : p_akte_datum, unterschrieben_am: null, vorher: null, dokument_id: null, kopie_am: null, widerrufen_am: null, widerruf_name: null, bearbeiter: paketBearbeiter(), erstellt_am: new Date().toISOString() });
-    const zeile = (rolle, nr, name, link) => { const z = { id: id.slice(0, 24) + String(u.length + 1).padStart(12, "9"), vertrag_id: id, fahrschule_id: s.fahrschule_id, rolle, nr, name, gueltig_bis: link ? avBis() : null, am: link ? null : new Date().toISOString() }; u.push(z); if (link) links.push({ rolle, nr, name, token: avToken(), bis: z.gueltig_bis }); };
+    t.push({ id, fahrschule_id: s.fahrschule_id, schueler_id: p_schueler, status: "offen", weg: p_weg, fassung: p_fassung, vertrag_am: p_inhalt.datum, inhalt: kopie(p_inhalt), akte_datum: p_akte_datum === "fragen" ? null : p_akte_datum, unterschrieben_am: null, vorher: null, dokument_id: null, kopie_an: null, kopie_am: null, widerrufen_am: null, widerruf_name: null, widerruf_email: null, widerruf_bestaetigt_am: null, bearbeiter: paketBearbeiter(), erstellt_am: new Date().toISOString() });
+    const zeile = (rolle, nr, name, link) => { const z = { id: id.slice(0, 24) + String(u.length + 1).padStart(12, "9"), vertrag_id: id, fahrschule_id: s.fahrschule_id, rolle, nr, name, gueltig_bis: link ? avBis(p_weg) : null, am: link ? null : new Date().toISOString() }; u.push(z); if (link) links.push({ rolle, nr, name, token: avToken(), bis: z.gueltig_bis }); };
     zeile("fahrschule", 1, String(p_name).trim(), false);
     zeile("schueler", 1, `${p_inhalt.schueler.vorname} ${p_inhalt.schueler.nachname}`.trim(), true);
     if (p_inhalt.minderjaehrig) p_inhalt.eltern.forEach((n, i) => zeile("eltern", i + 1, n, true));
@@ -618,7 +618,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
   R.vertrag_link_neu = ({ p_unterschrift }) => {
     paketRolle(); const u = tabelle("vertrag_unterschriften").find((x) => x.id === p_unterschrift);
     if (!u || u.am || u.rolle === "fahrschule" || avVertrag(u.vertrag_id).status !== "offen") throw new Error("Hier wartet keine Unterschrift mehr.");
-    u.gueltig_bis = avBis(); return { rolle: u.rolle, nr: u.nr, name: u.name, token: avToken(), bis: u.gueltig_bis };
+    u.gueltig_bis = avBis(avVertrag(u.vertrag_id).weg); return { rolle: u.rolle, nr: u.nr, name: u.name, token: avToken(), bis: u.gueltig_bis };
   };
   R.vertrag_abbrechen = ({ p_vertrag }) => {
     paketRolle(); const v = avVertrag(p_vertrag); if (v.status !== "offen") throw new Error("Dieser Vertrag wartet nicht mehr auf Unterschriften.");

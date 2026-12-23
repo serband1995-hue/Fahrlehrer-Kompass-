@@ -259,6 +259,7 @@ for (const B of ROLLEN) {
     });
     await pruefe("V2", `${P} Vertrag unterschrieben: Marke in der Liste, PDF herunterladen, in der Schüler-Akte ablegen (nach Übernahme)`, async () => {
       await page.evaluate(() => { const v = window.__FAKE.tabellen.anmelde_vertraege.find((x) => x.anmeldung_id === "a1"); Object.assign(v, { status: "unterschrieben", schueler_unterschrieben_am: new Date().toISOString() }); }); 
+      await page.evaluate(() => { window.__FAKE.tabellen.anmelde_vertraege.find((x) => x.anmeldung_id === "a1").dokument_id = "doc-alt"; }); // wie nach „Zurück auf neu“: Dokument liegt noch beim früheren Schüler
       await page.evaluate(() => BAnmeldung.laden(true)); await page.evaluate(() => zeichne()); await warte(page, 400);
       const f = []; if (!/Vertrag unterschrieben/.test(await page.textContent("#ansicht"))) f.push("keine Marke");
       await page.click('[data-an-ansehen="a1"]'); await page.waitForSelector("dialog[open] #anVertrag"); const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 4000 }), page.click('[data-an-vertrag="pdf"]')]);

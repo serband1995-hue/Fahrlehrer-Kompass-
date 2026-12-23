@@ -304,14 +304,14 @@ function renderBackups() {
 // Zurückschreiben darf nur die Leitung (der Server prüft das auch); vorher sichert der Server den jetzigen Stand.
 function vwBackupAnsehen(b) {
   const ks = window.KS;
-  const zeilen = ks.bereiche(b).map((x) => `<tr><td>${esc(x.name)}${x.art === "entdeckt" ? ' <span class="leise klein">(nur gesichert)</span>' : ""}</td><td class="zahl">${x.art === "fehler" ? '<span class="marke-pill rot">nicht gesichert</span>' : x.n}</td></tr>`).join("");
+  const zeilen = ks.bereiche(b).map((x) => `<tr><td>${esc(x.name)}${ks.nurGesichert(x) ? ' <span class="leise klein">(nur gesichert)</span>' : ""}</td><td class="zahl">${x.art === "fehler" ? '<span class="marke-pill rot">nicht gesichert</span>' : x.n}</td></tr>`).join("");
   const darfZurueck = ks.wiederherstellbar(b);
   const inhalt = `<p class="leise klein">${esc(ks.art(b))}, ${esc(vwBackupZeit(b))}, ${esc(ks.groesse(b.groesse_bytes))}</p>
     <table class="tabelle vw-inhalt"><thead><tr><th>Bereich</th><th class="zahl">Einträge</th></tr></thead><tbody>${zeilen}</tbody></table>
     ${darfZurueck ? `<h3>Zurückholen</h3>
     <fieldset class="vw-modus"><legend class="leise klein">Wie?</legend>
       <label><input type="radio" name="modus" value="ergaenzen" checked><span><span class="vw-modus-text">Nur Fehlendes zurückholen</span><span class="vw-modus-erkl">Ändert und löscht nichts.</span></span></label>
-      <label><input type="radio" name="modus" value="komplett"><span><span class="vw-modus-text">Alles auf diesen Stand setzen</span><span class="vw-modus-erkl">Neuere Änderungen gehen verloren. Belege, Protokolle und gelaufene Stunden bleiben immer.</span></span></label>
+      <label><input type="radio" name="modus" value="komplett"><span><span class="vw-modus-text">Alles auf diesen Stand setzen</span><span class="vw-modus-erkl">Neuere Änderungen gehen verloren. Rechnungen, Belege, Anmeldungen, Verträge, Autos und gelaufene Stunden bleiben immer.</span></span></label>
     </fieldset>
     <div id="vwVorschau" aria-live="polite"></div>` : `<p class="leise klein">Alte Sicherung: nur zum Herunterladen.</p>`}`;
   let vorschau = null;
@@ -378,7 +378,7 @@ function vwVorschauZeigen(dlg, v) {
   // Komplett: was seit dem Backup dazukam und nie gelöscht wird (Belege, Punkte, Mails, Protokoll) – Zahlungsstand am Schüler
   // kann danach davon abweichen (Richter W24)
   const bleiben = v.modus === "komplett" ? (v.tabellen || []).filter((t) => t.art === "anhaengen" && t.gewaehlt && (t.zuviel || 0) > 0) : [];
-  const anhang = bleiben.length ? `<p class="vw-warn">Seit dem Backup dazugekommen, bleibt erhalten: ${bleiben.map((t) => `${t.zuviel} ${esc(ks.name(t.tabelle))}`).join(", ")}. Bitte danach den Zahlungsstand der betroffenen Schüler ansehen.</p>` : "";
+  const anhang = bleiben.length ? `<p class="vw-warn">Seit dem Backup dazugekommen, bleibt erhalten: ${bleiben.map((t) => `${t.zuviel} ${esc(ks.name(t.tabelle))}`).join(", ")}.${bleiben.some((t) => /beleg|rechnung|punkte|zahlung/.test(t.tabelle)) ? " Bitte danach den Zahlungsstand der betroffenen Schüler ansehen." : ""}</p>` : "";
   const fest = v.bleibt_fest ? `<p class="leise klein">${v.bleibt_fest} gelaufene, unterschriebene oder stornierte Stunden bleiben beim Zurückholen, wie sie sind.</p>` : "";
   // Handys behalten ihren eigenen Stand (Handy-Stände werden hier nicht mit zurückgeholt)
   // Gesamtprüfung (W24 × W23): auch Termine und Prüfungsergebnisse – das Handy behält eingetragene Ergebnisse, neuere Termine verschwinden dort

@@ -53,9 +53,9 @@ const BLOECKE = JSON.parse(JSON.stringify(A.vertragOhneUnterschrift(A.leseVertra
 const PDF64 = Buffer.from(baueDokument(A.vertragOhneUnterschrift(A.leseVertrag(MUSTER)))).toString("base64");
 const TOKEN = "a".repeat(64);
 const OFFEN = () => ({ ok: true, stand: "offen", rolle: "schueler", name: "Kim Muster", fahrschule: "Fahrschule Muster GmbH", weg: "online", entwurf: "Entwurf – noch nicht anwaltlich geprüft", schueler: "Kim Muster", klasse: "B (Schaltwagen)", bis: "2027-01-06T12:00:00Z",
-  bloecke: BLOECKE, logo: null, pruefsumme: "b".repeat(64), uebersicht: ["Führerschein Klasse B (Schaltwagen), Paket B", "Paketpreis 899,00 €", "Weitere Fahrstunde 60,00 € je 45 Minuten", "Prüfgebühren der Prüfstelle kommen dazu", "Läuft bis zur bestandenen Prüfung"],
+  bloecke: BLOECKE, logo: null, pruefsumme: "b".repeat(64), kurz: ["Paket B: 899,00 €", "Prüfgebühren kommen dazu"], uebersicht: ["Führerschein Klasse B (Schaltwagen), Paket B", "Paketpreis 899,00 €", "Weitere Fahrstunde 60,00 € je 45 Minuten", "Prüfgebühren der Prüfstelle kommen dazu", "Läuft bis zur bestandenen Prüfung"],
   andere: [{ name: "Alex Muster", rolle: "fahrschule", da: true }, { name: "Pat Muster", rolle: "eltern", da: false }, { name: "Chris Muster", rolle: "eltern", da: false }], sofort_frage: true });
-const FERTIG = (extra) => Object.assign({ ok: true, stand: "fertig", rolle: "schueler", name: "Kim Muster", fahrschule: "Fahrschule Muster GmbH", weg: "online", entwurf: null, unterschrieben_am: HEUTE, kopie: true, widerruf_bis: "2027-01-13", widerrufen_am: null }, extra || {});
+const FERTIG = (extra) => Object.assign({ ok: true, stand: "fertig", rolle: "schueler", name: "Kim Muster", fahrschule: "Fahrschule Muster GmbH", weg: "online", entwurf: null, unterschrieben_am: HEUTE, kopie: true, widerruf_bis: "2027-01-13", widerrufen_am: null, bestaetigt: true }, extra || {});
 
 // antworten(body, nr) → { status?, data } | "netz"
 async function kunde(antworten, { breite = 360, hoehe = 740, dunkel = false, token = TOKEN, verzoegern = 0 } = {}) {
@@ -194,7 +194,7 @@ try {
   }
   { // ---------- Widerruf in zwei Schritten
     const am = "2026-12-23T13:05:00Z";
-    const { page, ctx, anfragen, fehler } = await kunde((q, nr) => (q.action === "av_laden" ? { data: FERTIG() } : nr === 1 ? "netz" : { data: { ok: true, am, schon: false } }));
+    const { page, ctx, anfragen, fehler } = await kunde((q, nr) => (q.action === "av_laden" ? { data: FERTIG() } : nr === 1 ? "netz" : { data: { ok: true, am, schon: false, mail: "gesendet" } }));
     await bild(page, "seite-widerruf-knopf");
     await page.click("#widerrufStart"); await page.waitForSelector("#widerrufSenden");
     pruefe("W1 erster Schritt sendet nichts, Name vorbelegt", !anfragen.some((q) => q.action === "av_widerruf") && await page.inputValue("#wName") === "Kim Muster" && await page.locator("#widerrufSenden").innerText() === "Widerruf bestätigen");
@@ -210,9 +210,19 @@ try {
     const x = await kunde(() => ({ data: FERTIG({ stand: "widerrufen", widerruf_bis: null, widerrufen_am: am }) }));
     pruefe("W6 Stand widerrufen: Datum und Uhrzeit, kein zweiter Widerruf", /widerrufen/.test(await inhalt(x.page)) && /um 14:05 Uhr/.test(await inhalt(x.page)) && await x.page.locator("#widerrufStart").count() === 0); await x.ctx.close();
   }
+  { // ---------- Bestätigung per E-Mail ging nicht raus
+    const am = "2026-12-23T13:05:00Z"; let nr = 0;
+    const { page, ctx, anfragen, fehler } = await kunde((q) => (q.action === "av_laden" ? { data: FERTIG() } : { data: { ok: true, am, schon: nr > 0, mail: nr++ < 2 ? "fehler" : "gesendet" } }));
+    await page.click("#widerrufStart"); await page.fill("#wMail", "kim@example.org"); await page.click("#widerrufSenden"); await page.waitForSelector("#bestaetigung");
+    pruefe("W10 E-Mail nicht raus: Widerruf gespeichert, ehrlich gesagt, Knopf zum Wiederholen", /Eingegangen am 23\.12\.2026/.test(await inhalt(page)) && /ging gerade nicht raus/.test(await inhalt(page)) && !/Die Bestätigung geht an/.test(await inhalt(page))); await bild(page, "seite-widerruf-mail-fehlt");
+    await page.click("#bestaetigungNochmal"); await page.waitForFunction(() => /wieder nicht geklappt/.test(document.querySelector("#bestaetigung").textContent));
+    await page.goBack(); await page.waitForSelector("#widerrufen"); pruefe("W11 auch im Stand „widerrufen“ steht der Knopf", await page.locator("#bestaetigungNochmal").isEnabled());
+    await page.click("#bestaetigungNochmal"); await page.waitForFunction(() => /Bestätigung ist verschickt/.test(document.querySelector("#bestaetigung").textContent));
+    pruefe("W12 geklappt: Knopf weg, Widerruf nur einmal ausgefüllt", await page.locator("#bestaetigungNochmal").count() === 0 && anfragen.filter((q) => q.action === "av_widerruf" && q.name).length === 1 && !fehler.length, fehler.join()); await ctx.close();
+  }
   { // ---------- Widerruf, solange noch jemand fehlt („schon“ + online)
     const SCHON = { ok: true, stand: "schon", rolle: "schueler", name: "Kim Muster", fahrschule: "Fahrschule Muster GmbH", weg: "online", entwurf: null, andere: [{ name: "Pat Muster", rolle: "eltern", da: false }] };
-    const { page, ctx, anfragen, fehler } = await kunde((q) => (q.action === "av_laden" ? { data: SCHON } : { data: { ok: true, am: "2026-12-23T13:05:00Z", schon: false } }));
+    const { page, ctx, anfragen, fehler } = await kunde((q) => (q.action === "av_laden" ? { data: SCHON } : { data: { ok: true, am: "2026-12-23T13:05:00Z", schon: false, mail: "gesendet" } }));
     pruefe("W7 „schon“ von zu Hause: Widerruf angeboten, ohne Frist-Datum", await page.locator("#widerrufStart").isVisible() && !/\d{2}\.\d{2}\.\d{4}/.test(await inhalt(page))); await bild(page, "seite-schon-widerruf");
     await page.click("#widerrufStart"); await page.fill("#wMail", "kim@example.org"); await page.click("#widerrufSenden"); await page.waitForSelector("#eingegangen");
     await page.goBack(); await page.waitForSelector("#widerrufen");
@@ -303,7 +313,9 @@ try {
     pruefe("B3 Schritt 2: Name vorbelegt, vor der Unterschrift nichts angelegt", (await z.locator("[name=av_name]").inputValue()).length > 2 && await tab(page, () => window.__FAKE.tabellen.ausbildungsvertraege.length) === 0);
     await z.locator("button[value=ok]").click(); await page.waitForTimeout(200);
     pruefe("B4 ohne Unterschrift kein Vertrag", await z.isVisible() && await tab(page, () => window.__FAKE.tabellen.ausbildungsvertraege.length) === 0);
-    await zeichnen(page); await z.locator("[name=av_name]").fill("Büro Muster"); await bild(page, "buero-unterschrift");
+    pruefe("B4b rote Meldung im Fenster", await z.locator(".dialog-meldung").count() === 1);
+    await zeichnen(page); pruefe("B4c unterschrieben: die rote Meldung ist weg, auch unten", await z.locator(".dialog-meldung").count() === 0 && !(await page.locator("#toast").evaluate((t) => t.classList.contains("zeigen"))));
+    await z.locator("[name=av_name]").fill("Büro Muster"); await bild(page, "buero-unterschrift");
     await z.locator("button[value=ok]").click();
     await page.locator("dialog[open]", { hasText: "Welches Vertragsdatum gilt" }).waitFor();
     pruefe("B5 anderes Datum in der Akte: Rückfrage wie beim Papier", true);
@@ -311,10 +323,13 @@ try {
     const l = page.locator("dialog.av-links"); await l.waitFor(); await page.waitForTimeout(500);
     const db = await tab(page, () => ({ v: window.__FAKE.tabellen.ausbildungsvertraege[0], u: window.__FAKE.tabellen.vertrag_unterschriften.map((u) => u.rolle + u.nr + ":" + u.name + ":" + !!u.am), offen: document.querySelectorAll("dialog[open]").length }));
     pruefe("B6 Vertrag offen (vor_ort), Wahl im Inhalt, Fahrschule unterschrieben, drei Personen offen", db.v.status === "offen" && db.v.weg === "vor_ort" && db.v.inhalt.weg === "vor_ort" && db.v.akte_datum === "ersetzen" && db.u.join() === "fahrschule1:Büro Muster:true,schueler1:Kim Jung:false,eltern1:Pat Jung:false,eltern2:Chris Jung:false" && db.offen === 1, JSON.stringify(db.u) + " offen " + db.offen);
-    const links = await l.locator(".av-linkfeld").evaluateAll((a) => a.map((i) => i.value));
+    const links = await l.locator("[data-av-auf]").evaluateAll((a) => a.map((i) => i.dataset.avAuf));
     pruefe("B7 drei Karten mit QR-Code und eigenem Link", await l.locator(".av-karte").count() === 3 && await l.locator("img.av-qr").count() === 3 && new Set(links).size === 3 && links.every((u) => /\/vertrag\.html\?u=[0-9a-f]{64}$/.test(u)));
-    const wa = await l.locator("[data-av-wa]").first().getAttribute("href"), mail = await l.locator("[data-av-mail]").first().getAttribute("href"), waE = await l.locator("[data-av-wa]").nth(1).getAttribute("href");
-    pruefe("B8 WhatsApp und E-Mail tragen den Link; Eltern ohne Nummer des Schülers", wa.startsWith("https://wa.me/49170000001?text=") && decodeURIComponent(wa).includes(links[0]) && mail.startsWith("mailto:kim@example.org?") && waE.startsWith("https://wa.me/?text=") && /Guten Tag Pat Jung/.test(decodeURIComponent(waE)), wa);
+    const offenK = () => l.locator("details.av-karte[open]").evaluateAll((a) => a.map((k) => k.dataset.avPerson).join());
+    pruefe("B7b nur eine Person offen: der Schüler, sichtbar ist nur sein Code", await offenK() === "schueler1" && await l.locator("img.av-qr:visible").count() === 1);
+    await l.locator("[data-av-person=eltern2] > summary").click(); await page.waitForTimeout(100); pruefe("B7c andere Person antippen: die erste geht zu", await offenK() === "eltern2" && await l.locator("img.av-qr:visible").count() === 1);
+    await l.locator("[data-av-person=schueler1] > summary").click(); await page.waitForTimeout(100);
+    pruefe("B7d vor Ort: nur Code und dieses Gerät, nichts zum Verschicken, gilt nur heute", await l.locator("[data-av-person=schueler1] [data-av-auf]").isVisible() && await l.locator("[data-av-wa], [data-av-mail], [data-av-kopieren]").count() === 0 && /gilt nur heute und nur hier/.test(await l.innerText()));
     await bild(page, "buero-links");
     const [neu] = await Promise.all([ctx.waitForEvent("page"), l.locator("[data-av-auf]").first().click()]);
     pruefe("B9 „Auf diesem Gerät unterschreiben“ öffnet vertrag.html im neuen Fenster", neu.url().includes("vertrag.html?u=")); await neu.close();
@@ -323,6 +338,7 @@ try {
     await tab(page, () => { window.__FAKE.tabellen.vertrag_unterschriften.find((u) => u.rolle === "schueler").am = new Date().toISOString(); });
     await l.locator(".av-karte.da").first().waitFor({ timeout: 7000 });
     pruefe("B11 Häkchen kommt von selbst, der Code verschwindet", /✓ Unterschrieben/.test(await l.locator("[data-av-person=schueler1]").innerText()) && !(await l.locator("[data-av-person=schueler1] img").isVisible()) && /2 Unterschriften/.test(await l.locator("[data-av-alle]").innerText()));
+    pruefe("B11b danach ist der nächste Elternteil offen", await offenK() === "eltern1");
     await tab(page, () => { const F = window.__FAKE; F.tabellen.vertrag_unterschriften.forEach((u) => { u.am = u.am || new Date().toISOString(); }); Object.assign(F.tabellen.ausbildungsvertraege[0], { status: "unterschrieben", unterschrieben_am: F.tabellen.ausbildungsvertraege[0].vertrag_am }); });
     await page.waitForFunction(() => /Der Vertrag gilt/.test(document.querySelector("dialog.av-links [data-av-alle]").textContent), null, { timeout: 7000 });
     await page.waitForTimeout(600); const abfragen = await tab(page, () => window.__FAKE.log.length); await page.waitForTimeout(4600);
@@ -336,10 +352,12 @@ try {
     const [pdfF] = await Promise.all([ctx.waitForEvent("page"), page.click(".av-seite [data-av-druck]")]); await page.waitForTimeout(400);
     pruefe("B16 „Vertrag als PDF“ holt av_pdf mit der Vertragsnummer", gerufen.some((q) => q.action === "av_pdf" && q.vertrag_id)); await pdfF.close();
     await page.click("[data-av-amt]"); await page.locator("dialog[open]", { hasText: "Führerscheinstelle" }).waitFor(); pruefe("B17 „Für die Führerscheinstelle“ geht", true); await page.keyboard.press("Escape"); await page.waitForTimeout(400);
-    await tab(page, () => Object.assign(window.__FAKE.tabellen.ausbildungsvertraege[0], { widerrufen_am: "2026-12-23T13:05:00Z", widerruf_name: "Pat <b>Jung</b>" }));
+    await tab(page, () => Object.assign(window.__FAKE.tabellen.ausbildungsvertraege[0], { widerrufen_am: "2026-12-23T13:05:00Z", widerruf_name: "Pat <b>Jung</b>", widerruf_email: "pat@example.org" }));
     await tab(page, () => { location.hash = "#schueler"; }); await page.waitForTimeout(300); await tab(page, () => { BVertrag._test.V.liste = {}; location.hash = "#akte?id=s2&reiter=vertrag"; });
     await page.waitForSelector(".av-widerruf");
-    pruefe("B18 Widerruf: rote Meldung mit Datum, Uhrzeit, Name (als Text)", /widerrufen.*23\.12\.2026 um 14:05 Uhr von Pat <b>Jung<\/b>/s.test(await page.locator(".av-widerruf").innerText()) && await page.locator(".av-widerruf b").count() === 1); await bild(page, "buero-widerrufen");
+    pruefe("B18 Widerruf: rote Meldung mit Datum, Uhrzeit, Name (als Text)", /widerrufen.*23\.12\.2026 um 14:05 Uhr von Pat <b>Jung<\/b>, pat@example\.org/s.test(await page.locator(".av-widerruf").innerText()) && await page.locator(".av-widerruf b").count() === 1); await bild(page, "buero-widerrufen");
+    gerufen = []; await page.click("[data-av-was=widerruf]"); await page.waitForTimeout(400);
+    pruefe("B18a Bestätigung nicht verschickt: Hinweis mit „Nachholen“", gerufen.some((q) => q.action === "av_ablegen" && q.vertrag_id));
     await tab(page, () => { Object.assign(window.__FAKE.tabellen.ausbildungsvertraege[0], { status: "ersetzt", unterschrieben_am: null }); BVertrag._test.V.liste = {}; location.hash = "#schueler"; }); await page.waitForTimeout(300); await tab(page, () => { location.hash = "#akte?id=s2&reiter=vertrag"; });
     await page.waitForSelector(".av-widerruf");
     pruefe("B18b früh widerrufen (ersetzt): rote Meldung bleibt oben, kein Geld-Satz", /bevor alle unterschrieben hatten.*14:05 Uhr/s.test(await page.locator(".av-widerruf").innerText()) && !/zurückzahlen/.test(await page.locator(".av-widerruf").innerText()) && /widerrufen am 23\.12\.2026/.test(await page.locator(".av-alte").textContent()) && await page.locator("[data-av-machen]").count() === 1);
@@ -354,6 +372,17 @@ try {
     pruefe("L2 Tippen springt ins E-Mail-Feld", await page.evaluate(() => document.activeElement.name) === "email");
     await bild(page, "buero-handy-fehlt");
     await d.locator("[name=email]").fill("erika@example.org");
+    { // Alter: am Handy zählt heute, auf Papier der Vertragstag
+      const merk = await tab(page, () => { const f = document.querySelector("dialog.av-dialog form") || document.querySelector("dialog.av-dialog"); return { d: f.querySelector("[name=datum]").value, g: f.querySelector("[name=geburtsdatum]").value, n: f.querySelector("[name=nachname]").value }; });
+      const eltern = () => d.locator("[data-av-eltern]").isVisible();
+      if (await d.locator("[name=geburtsdatum]").isEditable()) {
+        await d.locator("[name=geburtsdatum]").fill((Number(HEUTE.slice(0, 4)) - 18) + HEUTE.slice(4)); await d.locator("[name=datum]").fill(new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10));
+        const online = await eltern(); await d.locator("[name=av_weg][value=papier]").check(); const papier = await eltern(); await d.locator("[name=av_weg][value=online]").check();
+        pruefe("L2b heute 18, Vertragsdatum davor: Eltern nur auf Papier nötig", online === false && papier === true, online + " " + papier);
+        await d.locator("[name=geburtsdatum]").fill(merk.g); await d.locator("[name=datum]").fill(merk.d);
+      } else pruefe("L2b Geburtsdatum änderbar", false);
+      if (await d.locator("[name=nachname]").isEditable()) { await d.locator("[name=nachname]").fill("Иванов"); pruefe("L2c Name in fremder Schrift: steht unter „Es fehlt noch“", /lateinischen Buchstaben/.test(await d.locator("[data-av-stand]").innerText()) && await d.locator("button[value=ok]").isDisabled()); await d.locator("[name=nachname]").fill(merk.n); }
+    }
     pruefe("L3 am Handy passt das Fenster", await d.locator("button[value=ok]").isEnabled() && await dlgPasst(page, "dialog.av-dialog"));
     await d.locator("button[value=ok]").click();
     const z = await zeichnen(page); await bild(page, "buero-handy-unterschrift");
@@ -362,7 +391,11 @@ try {
     const l = page.locator("dialog.av-links"); await l.waitFor(); await page.waitForTimeout(500);
     pruefe("L5 weg online, E-Mail im Inhalt und in der Akte, eine Karte", await tab(page, () => { const v = window.__FAKE.tabellen.ausbildungsvertraege[0]; return v.weg === "online" && v.inhalt.weg === "online" && v.inhalt.schueler.email === "erika@example.org" && window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").email === "erika@example.org"; }) && await l.locator(".av-karte").count() === 1);
     pruefe("L6 Karten-Fenster passt am Handy", await dlgPasst(page, "dialog.av-links")); await bild(page, "buero-handy-links");
+    pruefe("L6b von zu Hause: WhatsApp zuerst, Code zugeklappt", await l.locator("[data-av-wa].haupt").isVisible() && !(await l.locator("img.av-qr").isVisible()) && await l.locator("[data-av-person=schueler1]").evaluate((k) => k.open));
+    await l.locator(".av-anders > summary").click(); pruefe("L6c „Doch hier unterschreiben“ zeigt den Code", await l.locator("img.av-qr").isVisible() && await l.locator("[data-av-auf]").isVisible());
     const erster = await l.locator(".av-linkfeld").inputValue();
+    const wa = await l.locator("[data-av-wa]").getAttribute("href"), mail = await l.locator("[data-av-mail]").getAttribute("href");
+    pruefe("L6d WhatsApp und E-Mail tragen den Link", wa.startsWith("https://wa.me/") && decodeURIComponent(wa).includes(erster) && mail.startsWith("mailto:erika@example.org?") && decodeURIComponent(mail).includes(erster), wa);
     await l.locator("button[value=ok]").click(); await page.waitForSelector("[data-av-link]");
     pruefe("L7 Reiter: „Wartet auf Unterschrift“, je Person Stand und Frist", /Wartet auf Unterschrift/.test(await akte(page)) && /unterschrieben am/.test(await akte(page)) && /offen, Link gilt bis/.test(await akte(page)) && await page.locator("[data-av-link]").count() === 1); await bild(page, "buero-handy-wartet", true);
     await page.click("[data-av-link]");

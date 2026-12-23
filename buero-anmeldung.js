@@ -14,7 +14,7 @@
   const VERTRAG_FUER_ALLE = false;
   const BASIS = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/anmelden.html";
   const ROLLEN = ["buero", "fahrschule_admin", "super_admin"];
-  const AN = { da: null, fs: null, liste: [], vertraege: [], link: null, am: 0, laeuft: false, fehler: "", dubl: null };
+  const AN = { da: null, fs: null, liste: [], vertraege: [], link: null, am: 0, laeuft: false, fehler: "", dubl: null, nichtAbgelegt: new Set() };
   const hat = (f) => typeof f === "function";
   const darf = () => !!(S && S.profil && ROLLEN.includes(S.profil.rolle));
   const vertragSichtbar = () => VERTRAG_FUER_ALLE || !!(S && S.profil && S.profil.rolle === "super_admin");
@@ -228,7 +228,7 @@
         if (!z) return;
         if (W.BVertrag) await BVertrag.ausAnmeldung(s, a); // R4 C: Vorname, Nachname und Geburtsdatum für den Ausbildungsvertrag
         await laden(true); const vv = vertragVon(a); // frischer Stand (der Vertrag kann inzwischen fertig sein)
-        if (vv && vv.status === "unterschrieben" && !vv.dokument_id) { const r = await edge("vertrag_ablegen", id); if (r.ok) toast("Der Vertrag liegt jetzt bei den Dokumenten des Schülers."); else toast("Vertrag noch nicht abgelegt: " + r.text, true); await laden(true); }
+        if (vv && vv.status === "unterschrieben") { const r = await edge("vertrag_ablegen", id); if (r.ok) { AN.nichtAbgelegt.delete(id); toast("Der Vertrag liegt jetzt bei den Dokumenten des Schülers."); } else { AN.nichtAbgelegt.add(id); toast("Vertrag noch nicht abgelegt: " + r.text, true); } await laden(true); } // auch mit alter dokument_id: nach „Zurück auf neu“ ist es ein anderer Schüler
         zeichne();
       },
     };
@@ -308,7 +308,7 @@
     return `${kopf}<ul class="an-sign">${zeile("Schüler", v.schueler_unterschrieben_am)}${v.eltern_noetig ? zeile("Eltern", v.eltern_unterschrieben_am, v.eltern_name) : ""}</ul>
       <p class="${fertig ? "" : "leise klein"}">${fertig ? `<span class="marke-pill gruen">Der Vertrag gilt: alle nötigen Unterschriften sind da.</span>` : `Der Vertrag gilt erst mit allen nötigen Unterschriften.${abg ? " <b>Der Eltern-Link ist abgelaufen.</b>" : ""}`}</p>
       <div class="knopfreihe">${fertig
-        ? `<button type="button" class="knopf" data-an-vertrag="pdf">PDF herunterladen</button>${v.dokument_id ? `<span class="marke-pill gruen">Bei den Dokumenten des Schülers abgelegt</span>` : a.status === "uebernommen" ? `<button type="button" class="knopf haupt" data-an-vertrag="ablegen">In der Schüler-Akte ablegen</button>` : `<span class="leise klein">Wird bei „Übernehmen“ automatisch in der Schüler-Akte abgelegt.</span>`}`
+        ? `<button type="button" class="knopf" data-an-vertrag="pdf">PDF herunterladen</button>${v.dokument_id && a.status === "uebernommen" && !AN.nichtAbgelegt.has(a.id) ? `<span class="marke-pill gruen">Bei den Dokumenten des Schülers abgelegt</span>` : a.status === "uebernommen" ? `<button type="button" class="knopf haupt" data-an-vertrag="ablegen">In der Schüler-Akte ablegen</button>` : `<span class="leise klein">Wird bei „Übernehmen“ automatisch in der Schüler-Akte abgelegt.</span>`}`
         : `<button type="button" class="knopf" data-an-vertrag="vorbereiten">Neue Links erzeugen</button><button type="button" class="knopf" data-an-vertrag="zurueckziehen">Vertrag zurückziehen</button>`}</div><div id="anLinks"></div>`;
   }
   async function edge(action, anmeldungId) {
@@ -356,7 +356,7 @@
         } else if (was === "ablegen") {
           const r = await edge("vertrag_ablegen", a.id);
           if (!r.ok) { toast(r.text, true); return; }
-          toast("Der Vertrag liegt jetzt bei den Dokumenten des Schülers."); await laden(true); const nb = dlg.querySelector("#anVertrag"); if (nb) nb.innerHTML = vertragHTML(findA(a.id) || a, vertragVon(a)); zeichne();
+          AN.nichtAbgelegt.delete(a.id); toast("Der Vertrag liegt jetzt bei den Dokumenten des Schülers."); await laden(true); const nb = dlg.querySelector("#anVertrag"); if (nb) nb.innerHTML = vertragHTML(findA(a.id) || a, vertragVon(a)); zeichne();
         }
       } finally { b.disabled = false; }
     });

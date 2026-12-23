@@ -56,7 +56,7 @@ function neu(inhalt = INHALT(), extra = {}) {
   T = {
     fahrschulen: [{ id: FS }], schueler: [{ id: "s1", fahrschule_id: FS, status: "aktiv", inaktiv_seit: null }],
     profiles: [{ id: BU, rolle: "buero", aktiv: true, fahrschule_id: FS }, { id: FL, rolle: "fahrlehrer", aktiv: true, fahrschule_id: FS }, { id: BUB, rolle: "buero", aktiv: true, fahrschule_id: FS2 }],
-    ausbildungsvertraege: [{ id: V, fahrschule_id: FS, schueler_id: "s1", status: "offen", weg: inhalt.weg, fassung: A.VERTRAG_FASSUNG, inhalt, pruefsumme: null, dokument_id: null, kopie_an: null, kopie_am: null, unterschrieben_am: null, widerrufen_am: null, ...extra }],
+    ausbildungsvertraege: [{ id: V, fahrschule_id: FS, schueler_id: "s1", status: "offen", weg: inhalt.weg, fassung: A.VERTRAG_FASSUNG, inhalt, pruefsumme: null, dokument_id: null, pdf_summe: null, kopie_an: null, kopie_am: null, unterschrieben_am: null, widerrufen_am: null, widerruf_bestaetigt_am: null, ...extra }],
     vertrag_unterschriften: [{ id: "u0", vertrag_id: V, rolle: "fahrschule", nr: 1, name: "Erika Beispiel", link_hash: null, gueltig_bis: null, bild: SIG, am: jetzt(), sofort_beginn: null },
       ...links.map(([rolle, nr, name, tok], i) => ({ id: "u" + (i + 1), vertrag_id: V, rolle, nr, name, link_hash: sha(tok), gueltig_bis: new Date(Date.now() + 14 * TAG).toISOString(), bild: null, am: null, sofort_beginn: null }))],
     schueler_dokumente: [], aufgaben: [],
@@ -102,7 +102,7 @@ function rpc(name, p) {
     if (Date.parse(u.gueltig_bis) < Date.now()) return { ok: false, grund: "abgelaufen" };
     if (v.pruefsumme && v.pruefsumme !== p.p_pruefsumme) return { ok: false, grund: "geaendert" };
     v.pruefsumme ||= p.p_pruefsumme;
-    Object.assign(u, { bild: p.p_bild, am: jetzt(), sofort_beginn: v.weg === "online" && u.rolle === "schueler" ? !!p.p_sofort : null });
+    Object.assign(u, { bild: p.p_bild, am: jetzt(), sofort_beginn: v.weg === "online" && u.rolle === (v.inhalt.minderjaehrig ? "eltern" : "schueler") ? !!p.p_sofort : null });
     const fertig = T.vertrag_unterschriften.every((x) => x.vertrag_id !== v.id || x.bild);
     if (fertig) Object.assign(v, { status: "unterschrieben", unterschrieben_am: berlinTag(Date.now()) });
     return { ok: true, fertig, vertrag: v.id };
@@ -194,8 +194,8 @@ ok("Wiederholung nach Netzabbruch → 409 schon, nichts doppelt", [409, "schon",
   versatz = 0; }
 
 // ---------- 4) Ankreuzfeld „früher beginnen“ nur, wenn gewählt ----------
-{ const kreuze = (b) => (b.toString("latin1").match(/ l [\d.]+ [\d.]+ l S\n/g) || []).length;
-  neu(); await sign(TS, { sofort_beginn: false }); const ohne = kreuze(Buffer.from(dokDatei()));
+const kreuze = (b) => (b.toString("latin1").match(/ l [\d.]+ [\d.]+ l S\n/g) || []).length;
+{ neu(); await sign(TS, { sofort_beginn: false }); const ohne = kreuze(Buffer.from(dokDatei()));
   neu(); await sign(TS, { sofort_beginn: true }); const mit = kreuze(Buffer.from(dokDatei()));
   ok("Haken „Beginn vor Ende der 14 Tage“ steht nur im PDF, wenn gewählt", [1, true], [mit - ohne, zeile("schueler").sofort_beginn]); }
 
@@ -208,7 +208,7 @@ neu(MINDER());
   ok("ansehen nach eigener Unterschrift → 409", 409, (await av("ansehen", TS)).status);
   ok("Kopie erst, wenn alle da sind", 409, (await av("kopie", TS)).status);
   const e = await laden(TE);
-  ok("Elternteil: offen, Rolle eltern, keine Sofort-Frage, gleiche Prüfsumme", ["offen", "eltern", "Erika Muster", false, vertrag().pruefsumme], [e.stand, e.rolle, e.name, e.sofort_frage, e.pruefsumme]);
+  ok("Elternteil: offen, Rolle eltern, die Sofort-Frage bekommen bei Minderjährigen die Eltern", ["offen", "eltern", "Erika Muster", true, vertrag().pruefsumme], [e.stand, e.rolle, e.name, e.sofort_frage, e.pruefsumme]);
   const [a, b] = await Promise.all([sign(TE), sign(TE2)]);
   ok("zwei gleichzeitige letzte Unterschriften: beide ok, genau eine schließt ab", [200, 200, 1], [a.status, b.status, [a, b].filter((x) => x.data.fertig).length]);
   ok("genau ein Dokument, eine Datei, eine Mail", [1, 1, 1], [T.schueler_dokumente.length, pfadeFertig().length, MAILS.length]);
@@ -217,6 +217,11 @@ neu(MINDER());
   ok("PDF: beide Eltern mit Namen", [true, true, true], [/Gesetzliche Vertretung 1/.test(t), /Erika Muster/.test(t), /Emil Muster/.test(t)]);
   ok("Elternteil darf die Kopie laden", 200, (await av("kopie", TE2)).status);
   if (process.env.VERTRAG_PDF_AUS) writeFileSync(process.env.VERTRAG_PDF_AUS, dokDatei()); }
+
+{ const kreuz = async (e1, e2, kind) => { neu(MINDER()); await sign(TS, { sofort_beginn: kind }); await sign(TE, { sofort_beginn: e1 }); await sign(TE2, { sofort_beginn: e2 }); return kreuze(Buffer.from(dokDatei())); };
+  const ohne = await kreuz(false, false, false);
+  ok("Minderjährig: der Haken „sofort beginnen“ steht nur, wenn alle Eltern zustimmen, nie allein vom Kind", [0, 0, 1], [await kreuz(false, false, true) - ohne, await kreuz(true, false, true) - ohne, await kreuz(true, true, false) - ohne]); }
+ok("Name in fremder Schrift: fehlt, statt als „????“ gedruckt; polnisch und türkisch gehen", [true, false], [A.fehlt(A.leseVertrag(INHALT({ schueler: { ...INHALT().schueler, nachname: "Иванов" } }))).some((x) => /lateinischen/.test(x)), A.fehlt(A.leseVertrag(INHALT({ schueler: { ...INHALT().schueler, nachname: "Łukasiewicz-Çağlar" } }))).some((x) => /lateinischen/.test(x))]);
 
 // ---------- 6) Stände, in denen nicht (mehr) unterschrieben wird ----------
 const stand = async (vor, inhalt) => { neu(inhalt); const d0 = await laden(); await vor(); const d = await laden(); const r = await av("unterschreiben", TS, { unterschrift: SIG, gelesen: true, pruefsumme: d0.pruefsumme }); return [d.stand, "bloecke" in d, r.status, r.data.grund, zeile("schueler").bild]; };
@@ -245,7 +250,7 @@ neu();
 ok("Mail gleichzeitig nachholen: nur eine", 1, await (async () => { resendOk = false; await sign(); resendOk = true; await Promise.all([ablegen(), ablegen()]); return MAILS.length; })());
 ok("Schüler gelöscht: keine Ablage in fremde Akte, klare Meldung", [409, "kein_schueler"], await (async () => { neu(); S.fehlerUpload = (p) => !p.endsWith("-ohne-unterschrift.pdf"); await sign(); S.fehlerUpload = null; T.schueler = []; const r = await ablegen(); return [r.status, r.data.grund]; })());
 neu(INHALT({ weg: "vor_ort", schueler: { ...INHALT().schueler, email: "" } }));
-ok("vor Ort ohne E-Mail: keine_adresse, Protokoll sagt das, kein Widerrufsteil", ["keine_adresse", 0, true, false, false], await (async () => { const d = await laden(); const r = await sign(); const t = text(dokDatei()); return [r.data.mail, MAILS.length, /keine E-Mail-Adresse hinterlegt/.test(t), /Widerrufsbelehrung/.test(t), d.sofort_frage]; })());
+ok("vor Ort ohne E-Mail: keine_adresse (für das Büro gemerkt), Protokoll sagt das, kein Widerrufsteil", ["keine_adresse", 0, true, false, false, ""], await (async () => { const d = await laden(); const r = await sign(); const t = text(dokDatei()); return [r.data.mail, MAILS.length, /keine E-Mail-Adresse hinterlegt/.test(t), /Widerrufsbelehrung/.test(t), d.sofort_frage, vertrag().kopie_an]; })());
 
 // ---------- 8) Widerruf ----------
 const wider = (extra = {}, u = TS) => av("widerruf", u, { name: "Mia Muster", email: "mia@example.org", bestaetigt: true, ...extra });
@@ -265,6 +270,12 @@ ok("Widerruf: Angaben fehlen → 400", [400, 400, 400, 400], [(await wider({ bes
   const d = await laden();
   ok("laden widerrufen: Zeit, kein Widerrufsknopf, keine Vertragsdaten", ["widerrufen", true, null, false], [d.stand, d.widerrufen_am === r.data.am, d.widerruf_bis, "bloecke" in d]);
   ok("Kopie auch nach dem Widerruf", 200, (await av("kopie", TS)).status); }
+{ neu(); await sign(); MAILS = []; resendOk = false; const r = await wider(); const l1 = (await laden()).bestaetigt, b1 = (await ablegen()).data.mail;
+  ok("Widerruf-Mail scheitert: Widerruf gilt, aber ehrlich „fehler“, auch beim Nachholen im Büro", [true, "fehler", false, "fehler", null], [r.data.ok, r.data.mail, l1, b1, vertrag().widerruf_bestaetigt_am]);
+  resendOk = true; MAILS = []; const n = await av("widerruf", TS, { bestaetigt: true, name: "Wer Anders", email: "boese@example.org" });
+  ok("Noch einmal schicken: an die beim Widerruf eingetragene Adresse, mit der ersten Uhrzeit, Fahrschule nicht noch einmal", [true, "gesendet", r.data.am, 1, ["mia@example.org"], true], [n.data.schon, n.data.mail, n.data.am, MAILS.length, MAILS[0].to, (await laden()).bestaetigt]);
+  await wider(); await ablegen(); ok("Danach keine weitere Mail", 1, MAILS.length); }
+{ neu(); await sign(); resendOk = false; await wider(); await wider(); resendOk = true; MAILS = []; const b = await ablegen(); ok("Büro holt die Bestätigung nach", ["gesendet", 1, ["mia@example.org"]], [b.data.mail, MAILS.length, MAILS[0].to]); }
 ok("Widerruf nach 21 Tagen → 409 frist", [409, "frist"], await (async () => { neu(); await sign(); versatz = 23 * TAG; const r = await wider(); versatz = 0; return [r.status, r.data.grund]; })());
 ok("vor Ort unterschrieben: kein Widerruf über die Seite", [409, "zu", null], await (async () => { neu(INHALT({ weg: "vor_ort" })); await sign(); const r = await wider(); return [r.status, r.data.grund, (await laden()).widerruf_bis]; })());
 
@@ -275,6 +286,7 @@ ok("av_pdf offen: Querschrift NOCH NICHT UNTERSCHRIEBEN, kein Protokoll", [200, 
 ok("av_ablegen vor der letzten Unterschrift → 409", 409, (await ablegen()).status);
 await sign();
 ok("av_pdf unterschrieben: das abgelegte Original", [200, true], await (async () => { const r = await pdf(); return [r.status, bytes(r).equals(Buffer.from(dokDatei()))]; })());
+ok("Abgelegtes PDF ausgetauscht: fällt auf, geliefert wird wieder das echte", [true, false, true], await (async () => { const p = "schueler-dokumente/" + T.schueler_dokumente[0].pfad, echt = S.dateien[p]; const d0 = Buffer.from(dokDatei()); S.dateien[p] = Buffer.from("%PDF-falsch"); const r = await pdf(); S.dateien[p] = echt; return [/^[0-9a-f]{64}$/.test(vertrag().pdf_summe), bytes(r).toString("latin1").includes("falsch"), bytes(r).equals(d0)]; })());
 ok("… auch nach späterer Textänderung", [200, true], await (async () => { vertrag().fassung = "alt"; const r = await pdf(); vertrag().fassung = A.VERTRAG_FASSUNG; return [r.status, bytes(r).equals(Buffer.from(dokDatei()))]; })());
 ok("… ohne Original und mit anderem Text: lieber nichts als ein falsches Dokument", [409, "fassung"], await (async () => { T.schueler_dokumente[0].geloescht_am = jetzt(); vertrag().fassung = "alt"; const r = await pdf(); vertrag().fassung = A.VERTRAG_FASSUNG; T.schueler_dokumente[0].geloescht_am = null; return [r.status, r.data.grund]; })());
 ok("Büro: ohne Anmeldung, Fahrlehrer, fremde Fahrschule", [403, 403, 404, 403, 403, 404], [(await pdf(null)).status, (await pdf("jwt-fl")).status, (await pdf("jwt-bub")).status, (await ablegen(null)).status, (await ablegen("jwt-fl")).status, (await ablegen("jwt-bub")).status]);

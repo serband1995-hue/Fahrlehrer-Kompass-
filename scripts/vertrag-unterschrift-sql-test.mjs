@@ -44,6 +44,8 @@ await db.exec(zm.slice(zi, zm.indexOf("$function$;", zi) + 11)); await db.exec("
 const p7 = lies("supabase/migrations/20261222_p7_01_papierkorb_7_tage.sql"), pi = p7.indexOf("create table if not exists public.sd_datei_muell"); await db.exec(p7.slice(pi, p7.indexOf(");", pi) + 2));
 const W44 = lies("supabase/migrations/20261210_w44_02_fuhrpark.sql"), LISTE = W44.slice(W44.indexOf("create or replace function public.w24_tabellen_liste()")); await db.exec(LISTE.slice(0, LISTE.indexOf("$function$;") + 11));
 const W24 = lies("supabase/migrations/20261204_w24_01_sicherung_vollstaendig.sql"), PRIVAT = W24.slice(W24.indexOf("create or replace function public.w24_privat_tabellen()")); await db.exec(PRIVAT.slice(0, PRIVAT.indexOf("$function$;") + 11));
+const DOK = lies("supabase/migrations/20261221_r2_t4_01_dokumente.sql"), fn = (n) => { const i = DOK.indexOf("create or replace function public." + n); return DOK.slice(i, DOK.indexOf("$function$;", i) + 11); };
+await db.exec("create table public.schueler_dokumente (id uuid primary key, pfad text, geloescht_am timestamptz);" + fn("sd_leitung(") + fn("sd_pfad_fs(") + fn("sd_datei_loeschbar("));
 await db.exec(MIG); await db.exec(MIG2);
 await db.exec(`grant all on all tables in schema public to ${SR}`); // wie bei Supabase voreingestellt
 const als = async (uid, f) => { await db.exec(`set test.uid = '${uid}'; set role authenticated`); try { return { wert: await f() }; } catch (e) { return { fehler: String(e.message) }; } finally { await db.exec("reset role; reset test.uid"); } };
@@ -68,6 +70,10 @@ ok("Unter 18 ohne Eltern oder als volljährig ausgegeben: abgelehnt", nein(await
 const papier = await als(BUERO, async () => (await eins("select public.vertrag_anlegen('s1','2026-12',$1::jsonb) id", [JSON.stringify(INHALT())])).id);
 const a = await start(BUERO, "s1"), aid = a.wert?.vertrag, la = a.wert?.links || [];
 ok("Erwachsen, vor Ort: ein Link, die Fahrschule hat schon unterschrieben, der gedruckte Entwurf ist ersetzt", a.wert?.ok === true && la.length === 1 && la[0].rolle === "schueler" && la[0].name === "Test Eins" && /^[0-9a-f]{64}$/.test(la[0].token) && (await v(aid)).status === "offen" && (await v(papier.wert)).status === "ersetzt" && (await sig(aid)).map((x) => x.rolle + x.da).join() === "fahrschuletrue,schuelerfalse", a);
+const bisTag = async (id, r) => (await eins("select to_char(gueltig_bis at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') b from public.vertrag_unterschriften where vertrag_id = $1 and rolle = $2 and nr = 1", [id, r])).b;
+ok("In der Fahrschule gilt der Link nur bis heute Mitternacht", await bisTag(aid, "schueler") === HEUTE + " 23:59", await bisTag(aid, "schueler"));
+const beweis = `${FS}/s1/${aid}-ohne-unterschrift.pdf`, weg = (u, p) => als(u, async () => (await eins("select public.sd_datei_loeschbar($1) r", [p])).r);
+ok("Das Beweis-PDF löscht niemand über die Seite, andere Reste schon", (await weg(BUERO, beweis)).wert === false && (await weg(LEITUNG, beweis)).wert === false && (await weg(BUERO, `${FS}/s1/rest.pdf`)).wert === true && (await weg(FREMD, `${FS}/s1/rest.pdf`)).wert === false);
 ok("Der Link steht nur als Hash in der Datenbank", !JSON.stringify([await v(aid), await sig(aid)]).includes(la[0].token));
 ok("Papier-Knopf und Rückgängig greifen beim Link nicht", nein(await als(BUERO, () => db.query("select public.vertrag_unterschrieben($1,$2,'ersetzen')", [aid, HEUTE])), /als Link unterwegs/) && nein(await als(BUERO, () => db.query("select public.vertrag_unterschrift_zurueck($1)", [aid])), /Papiervertrag/));
 ok("Unterschreiben und widerrufen kann nur der Server, nicht das Büro", nein(await als(BUERO, () => db.query("select public.vertrag_unterschrift_speichern($1,$2,null,$3)", [hash(la[0].token), BILD, SUMME])), /permission denied/) && nein(await als(LEITUNG, () => db.query("select public.vertrag_widerrufen($1,'a','b')", [hash(la[0].token)])), /permission denied/) && nein(await als(BUERO, () => db.query("update public.vertrag_unterschriften set bild = $1, am = now()", [BILD])), /permission denied/) && nein(await als(BUERO, () => db.query("select public.vertrag_neu('s1','x','{}'::jsonb,'papier',null)")), /permission denied/));
@@ -77,8 +83,8 @@ ok("Neuer Link: der alte ist sofort tot", n.wert?.token && n.wert.token !== la[0
 const ua = await unter(n.wert.token);
 ok("Letzte Unterschrift: Vertrag gilt, Datum und Reaktivierung stehen in der Akte", ua.wert?.fertig === true && (await v(aid)).status === "unterschrieben" && (await v(aid)).u === HEUTE && (await v(aid)).pruefsumme === SUMME && (await akte("s1")).am === HEUTE && (await akte("s1")).r === 24000, [ua, await v(aid)]);
 ok("Zweimal unterschreiben, neuer Link und Abbrechen danach: nein", (await unter(n.wert.token)).wert?.grund === "schon" && nein(await als(BUERO, async () => db.query("select public.vertrag_link_neu($1)", [(await sig(aid))[1].id])), /wartet keine/) && nein(await als(BUERO, () => db.query("select public.vertrag_abbrechen($1)", [aid])), /wartet nicht mehr/));
-const fest = []; for (const q of ["update public.ausbildungsvertraege set status = 'ersetzt' where id = $1", "update public.ausbildungsvertraege set pruefsumme = '" + ANDERE + "' where id = $1", "update public.ausbildungsvertraege set inhalt = '{}'::jsonb where id = $1", "update public.vertrag_unterschriften set name = 'Wer Anders' where vertrag_id = $1", "update public.vertrag_unterschriften set bild = null, am = null where vertrag_id = $1"]) { try { await db.query(q, [aid]); fest.push(q); } catch (e) { if (!/nicht mehr geändert/.test(e.message)) fest.push(e.message); } }
-ok("Unterschriebenes bleibt fest, auch für den Server", !fest.length, fest);
+await db.query("update public.ausbildungsvertraege set pdf_summe = $2 where id = $1", [aid, SUMME]); const fest = []; for (const q of ["update public.ausbildungsvertraege set status = 'ersetzt' where id = $1", "update public.ausbildungsvertraege set pruefsumme = '" + ANDERE + "' where id = $1", "update public.ausbildungsvertraege set inhalt = '{}'::jsonb where id = $1", "update public.ausbildungsvertraege set pdf_summe = '" + ANDERE + "' where id = $1", "update public.vertrag_unterschriften set name = 'Wer Anders' where vertrag_id = $1", "update public.vertrag_unterschriften set bild = null, am = null where vertrag_id = $1"]) { try { await db.query(q, [aid]); fest.push(q); } catch (e) { if (!/nicht mehr geändert/.test(e.message)) fest.push(e.message); } }
+ok("Unterschriebenes bleibt fest, auch für den Server (samt Prüfsumme des fertigen PDF)", !fest.length, fest);
 await server(() => db.query("update public.ausbildungsvertraege set dokument_id = gen_random_uuid(), kopie_an = 'a@example.org', kopie_am = now() where id = $1", [aid]));
 ok("Ablage und Kopie darf der Server nachtragen", !!(await v(aid)).dokument_id && (await v(aid)).kopie_an === "a@example.org");
 ok("Vor Ort gibt es keinen Widerruf über den Link", (await widerruf(n.wert.token)).wert?.grund === "zu");
@@ -86,15 +92,15 @@ ok("Vor Ort gibt es keinen Widerruf über den Link", (await widerruf(n.wert.toke
 const frage = await start(BUERO, "s2", KIND());
 ok("Anderes Vertragsdatum in der Akte: erst nachfragen, nichts anlegen", frage.wert?.grund === "anderes_datum" && frage.wert.akte === "2026-08-14" && !(await eins("select 1 from public.ausbildungsvertraege where schueler_id = 's2'")), frage);
 const k = await start(BUERO, "s2", KIND(), { akte: "behalten" }), kid = k.wert?.vertrag, lk = k.wert?.links || [];
-ok("Unter 18, online: Links für Schüler und beide Eltern mit Namen aus dem Vertrag", lk.map((x) => x.rolle + x.nr + x.name).join() === "schueler1Kim Jung,eltern1Petra Jung,eltern2Paul Jung" && new Set(lk.map((x) => x.token)).size === 3, k);
+ok("Unter 18, online: Links für Schüler und beide Eltern mit Namen aus dem Vertrag", lk.map((x) => x.rolle + x.nr + x.name).join() === "schueler1Kim Jung,eltern1Petra Jung,eltern2Paul Jung" && new Set(lk.map((x) => x.token)).size === 3 && await bisTag(kid, "eltern") === (await tag(14)) + (await bisTag(kid, "eltern")).slice(10), k);
 const k1 = await unter(lk[1].token), k2 = await unter(lk[0].token, ANDERE), k3 = await unter(lk[0].token, SUMME, true);
 ok("Reihenfolge ist egal; anderer Text als bei der ersten Unterschrift wird nicht unterschrieben", k1.wert?.ok && k1.wert.fertig === false && k2.wert?.grund === "geaendert" && k3.wert?.fertig === false && (await v(kid)).status === "offen", [k1, k2, k3]);
 ok("Wer selbst noch nicht unterschrieben hat, kann nichts widerrufen", (await widerruf(lk[2].token)).wert?.grund === "zu" && (await v(kid)).status === "offen");
 await db.query("update public.vertrag_unterschriften set gueltig_bis = now() - interval '1 minute' where vertrag_id = $1 and nr = 2", [kid]);
 ok("Abgelaufener Link nimmt keine Unterschrift an", (await unter(lk[2].token)).wert?.grund === "abgelaufen");
 await db.query("update public.vertrag_unterschriften set gueltig_bis = now() + interval '1 day' where vertrag_id = $1 and nr = 2", [kid]);
-const k4 = await unter(lk[2].token);
-ok("Alle da: Vertrag gilt, „Datum der Akte behalten“ bleibt, Wunsch „sofort beginnen“ steht nur beim Schüler", k4.wert?.fertig === true && (await akte("s2")).am === "2026-08-14" && (await sig(kid)).map((x) => x.rolle + x.sofort_beginn).join() === "elternnull,elternnull,fahrschulenull,schuelertrue", [k4, await sig(kid)]);
+const k4 = await unter(lk[2].token, SUMME, true);
+ok("Alle da: Vertrag gilt, „Datum der Akte behalten“ bleibt, Wunsch „sofort beginnen“ zählt nur von den Eltern", k4.wert?.fertig === true && (await akte("s2")).am === "2026-08-14" && (await sig(kid)).map((x) => x.rolle + x.sofort_beginn).join() === "elternfalse,elterntrue,fahrschulenull,schuelernull", [k4, await sig(kid)]);
 const w1 = await widerruf(lk[1].token), w2 = await widerruf(lk[0].token), auf = await eins("select text, heute from public.schueler_aufgaben");
 ok("Widerruf: Zeitpunkt steht fest, zweiter Klick ändert nichts, Büro bekommt eine Aufgabe, Akte bleibt", w1.wert?.ok && w1.wert.schon === false && w2.wert?.schon === true && w2.wert.am === w1.wert.am && /^Vertrag widerrufen am \d\d\.\d\d\.\d{4}/.test(auf?.text || "") && auf.heute === true && (await db.query("select 1 from public.schueler_aufgaben")).rows.length === 1 && (await v(kid)).status === "unterschrieben" && (await akte("s2")).am === "2026-08-14", [w1, w2, auf]);
 let wf = ""; try { await db.query("update public.ausbildungsvertraege set widerrufen_am = null where id = $1", [kid]); } catch (e) { wf = e.message; }
@@ -118,16 +124,17 @@ const muell = (await db.query("select pfad from public.sd_datei_muell")).rows.ma
 ok("Schüler gelöscht: auch die Datei ohne Unterschriften kommt auf die Lösch-Liste, die des unterschriebenen Vertrags nicht", muell.some((x) => x.endsWith(`/s1/${e.wert.vertrag}-ohne-unterschrift.pdf`)) && !muell.some((x) => x.includes(aid)), muell);
 ok("Schüler gelöscht: offener Vertrag samt Links weg, unterschriebener bleibt", e.wert?.ok && !(await v(e.wert.vertrag)) && !(await sig(e.wert.vertrag)).length && (await v(aid)).status === "unterschrieben", e);
 let nochmal = ""; try { await db.exec(MIG2); } catch (x) { nochmal = x.message; }
-const grenze = await start(BUERO, "s2", INHALT({ eltern: ["Petra Eins"], minderjaehrig: true }), { akte: "behalten" });
-ok("Heute 18, am Vertragstag noch nicht (Büro meldet „minderjährig“): die Eltern bekommen einen Link, passend zum Vertragstext", grenze.wert?.ok === true && grenze.wert.links.map((x) => x.rolle).join() === "schueler,eltern", grenze); await db.query("delete from public.ausbildungsvertraege where id = $1", [grenze.wert.vertrag]);
+ok("Heute 18, aber der Vertragstext sagt „noch nicht 18“: abgelehnt, das Fenster muss neu auf", nein(await start(BUERO, "s2", INHALT({ eltern: ["Petra Eins"], minderjaehrig: true }), { akte: "behalten" }), /inzwischen 18/));
 ok("Sicherung: Unterschriften und Link-Schlüssel im geschützten Teil, die bisherigen bleiben dort", (await eins("select public.w24_privat_tabellen() p")).p.join() === "lc_zuordnung,schueler_privat,snapshots,vertrag_unterschriften", (await eins("select public.w24_privat_tabellen() p")).p);
 const sich = (await db.query("select reihe, tabelle, art from public.w24_tabellen_liste() where tabelle in ('ausbildungsvertraege','vertrag_unterschriften') order by reihe")).rows;
 ok("Sicherung holt auch die Unterschriften zurück, nach den Verträgen, je einmal", sich.map((x) => x.tabelle + ":" + x.art).join() === "ausbildungsvertraege:anhaengen,vertrag_unterschriften:anhaengen", sich);
 ok("Wiederholen ohne Fehler, Daten bleiben", !nochmal && (await sig(kid)).length === 4, nochmal);
 let sperre = ""; try { await db.exec(RUECK2); } catch (x) { sperre = x.message; }
 ok("Rückweg bricht ab, solange es digital unterschriebene Verträge gibt", /erst sichern/.test(sperre), sperre);
-await db.exec("alter table public.ausbildungsvertraege disable trigger user; delete from public.ausbildungsvertraege where status = 'unterschrieben'; alter table public.ausbildungsvertraege enable trigger user");
-let rueck = ""; try { await db.exec(RUECK2); await db.exec(MIG); await db.exec(MIG2); } catch (x) { rueck = x.message; }
-ok("Rückweg, C1 und C2 wieder einspielen", !rueck, rueck);
+await db.exec("alter table public.ausbildungsvertraege disable trigger user; delete from public.ausbildungsvertraege where status = 'unterschrieben'"); sperre = ""; try { await db.exec(RUECK2); } catch (x) { sperre = x.message; }
+ok("… und auch, solange es einen früh widerrufenen gibt", /widerrufene/.test(sperre) && !!(await v(f.wert.vertrag)), sperre);
+await db.exec("delete from public.ausbildungsvertraege; alter table public.ausbildungsvertraege enable trigger user");
+let rueck = ""; let leer = null; try { await db.exec(RUECK2); leer = (await eins("select (select count(*)::int from public.w24_tabellen_liste() where tabelle = 'vertrag_unterschriften') + (select count(*)::int from unnest(public.w24_privat_tabellen()) x where x = 'vertrag_unterschriften') n")).n; await db.exec(MIG); await db.exec(MIG2); } catch (x) { rueck = x.message; }
+ok("Rückweg (auch aus der Sicherungsliste), C1 und C2 wieder einspielen", !rueck && leer === 0, [rueck, leer]);
 console.log(`\n${faelle - fehler} von ${faelle} Prüfpunkten grün`);
 process.exit(fehler ? 1 : 0);

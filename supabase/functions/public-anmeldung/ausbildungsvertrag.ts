@@ -37,11 +37,16 @@ const leer = (t: unknown) => !String(t ?? "").trim();
 const agbText = (v: Vertrag) => (v.agb && !leer(v.agb.text) ? v.agb.text : "");
 
 // Was fehlt noch, bevor gedruckt werden darf? Leere Liste = der Knopf „Vertrag drucken“ geht an.
+// Kyrillisch, Griechisch, Arabisch: Das PDF kann das nicht drucken, und im Ausweis steht der Name auch lateinisch
+const nichtLatein = (...t: string[]) => t.some((x) => /(?!\p{Script=Latin})\p{L}/u.test(x || ""));
+// Wunsch „sofort beginnen“: der Schüler, bei Minderjährigen alle Eltern
+const sofortBeginn = (v: Vertrag, sig: Signatur[]) => { const wer = sig.filter((x) => x.rolle === (v.minderjaehrig ? "eltern" : "schueler")); return wer.length > 0 && wer.every((x) => x.sofort === true); };
 export function fehlt(v: Vertrag): string[] {
   const f: string[] = [], s = v.schueler, a = v.firma;
   if (leer(a.name) || leer(a.strasse) || leer(a.plz) || leer(a.ort)) f.push("Name und Anschrift der Fahrschule (Einstellungen)");
   if (v.leer) return f; // leeres Formular: den Rest trägt man von Hand ein
   if (leer(s.vorname) || leer(s.nachname)) f.push("Vor- und Nachname");
+  if (nichtLatein(s.vorname, s.nachname, s.geburtsort, s.strasse, s.ort, ...v.eltern)) f.push("Namen und Anschrift in lateinischen Buchstaben (wie im Ausweis)");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.geburtsdatum || "")) f.push("Geburtsdatum");
   if (leer(s.strasse) || leer(s.plz) || leer(s.ort)) f.push("Anschrift");
   if (leer(s.telefon) && leer(s.email)) f.push("Telefon oder E-Mail");
@@ -145,7 +150,7 @@ export function unterschriftFelder(v: Vertrag, sig: Signatur[]): Block[] {
     { art: "platz", hoehe: 70 + (v.weg === "online" ? 30 : 0) + reihen * 102 }, // Überschrift, Häkchen und alle Unterschriften auf einer Seite: nie ein loses Unterschriften-Blatt
     { art: "ueberschrift", text: "Bestätigung und Unterschriften" },
     { art: "haken", an: digital, text: "Ich habe die AGB und die Datenschutzhinweise vor der Unterschrift bekommen." },
-    ...(v.weg === "online" ? [{ art: "haken", an: sig.some((x) => x.rolle === "schueler" && x.sofort === true), text: "Ich möchte, dass die Ausbildung schon vor Ende der 14 Tage beginnt.", klein: "Widerrufe ich danach, bezahle ich die Leistungen, die ich bis dahin bekommen habe." } as Block] : []),
+    ...(v.weg === "online" ? [{ art: "haken", an: sofortBeginn(v, sig), text: "Ich möchte, dass die Ausbildung schon vor Ende der 14 Tage beginnt.", klein: "Widerrufe ich danach, bezahle ich die Leistungen, die ich bis dahin bekommen habe." } as Block] : []),
     { art: "abstand", hoehe: 6 },
     { art: "felder", felder },
   ];
