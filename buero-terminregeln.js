@@ -1,7 +1,7 @@
 /* Fahrlehrer-Kompass – Büro: Thema „Online-Buchung“ in den Einstellungen (Runde 1, Team T3).
    Terminregeln je Fahrschule, statt fest im Programm:
      1. Buchungsvorlauf: mindestens X Stunden vor dem Termin buchen, höchstens Y Tage im Voraus
-     2. Absagefrist für Schüler (bisher fest 24 Stunden)
+     2. Absagefrist für Schüler (bisher fest 24 Stunden), gezählt ab Termin oder ab Beginn des Termintags
      3. erlaubte Buchungszeiten je Wochentag (z. B. Mo–Fr 7–20 Uhr, Sa 8–14 Uhr)
    Ablage: fahrschule_einstellungen, Schlüssel „fahrstunden.buchung“ (KE, kompass-einstellungen.js). Lesen: Server-Funktion
    public-booking (supabase/functions/public-booking/regeln.ts, gleiche Prüfregeln). Ohne Eintrag gilt das bisherige Verhalten.
@@ -23,7 +23,7 @@
   // Gespeicherten Stand lesen (ungültige Werte = Standard, wie auf dem Server)
   function gespeichert() {
     const roh = W.KE && typeof W.KE.wert === "function" ? W.KE.wert(SCHLUESSEL, {}) : {};
-    const r = { vorlauf_min_std: STD.vorlauf_min_std, vorlauf_max_tage: STD.vorlauf_max_tage, absage_std: STD.absage_std, fenster: null };
+    const r = { vorlauf_min_std: STD.vorlauf_min_std, vorlauf_max_tage: STD.vorlauf_max_tage, absage_std: STD.absage_std, absage_ab: roh.absage_ab === "tag" ? "tag" : "termin", fenster: null };
     for (const k of Object.keys(STD)) {
       const t = typeof roh[k] === "number" ? (Number.isInteger(roh[k]) ? String(roh[k]) : "") : roh[k];
       if (typeof t === "string" && /^[0-9]{1,6}$/.test(t) && Number(t) >= GR[k][0] && Number(t) <= GR[k][1]) r[k] = Number(t);
@@ -38,9 +38,9 @@
     }
     return r;
   }
-  const istStandard = (r) => r.vorlauf_min_std === STD.vorlauf_min_std && r.vorlauf_max_tage === STD.vorlauf_max_tage && r.absage_std === STD.absage_std && !r.fenster;
+  const istStandard = (r) => r.vorlauf_min_std === STD.vorlauf_min_std && r.vorlauf_max_tage === STD.vorlauf_max_tage && r.absage_std === STD.absage_std && r.absage_ab !== "tag" && !r.fenster;
   const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const alsObjekt = (r) => { const o = { vorlauf_min_std: r.vorlauf_min_std, vorlauf_max_tage: r.vorlauf_max_tage, absage_std: r.absage_std }; if (r.fenster) o.fenster = r.fenster; return o; };
+  const alsObjekt = (r) => { const o = { vorlauf_min_std: r.vorlauf_min_std, vorlauf_max_tage: r.vorlauf_max_tage, absage_std: r.absage_std }; if (r.absage_ab === "tag") o.absage_ab = "tag"; if (r.fenster) o.fenster = r.fenster; return o; };
 
   function stil() {
     if (document.getElementById("ob-stil")) return;
@@ -66,6 +66,11 @@
     return `<div class="es-zeile"><div class="es-name"><label for="${id}">${esc(NAME[k])}</label><div class="es-hinweis">${hinweis}</div></div>
       <label class="es-wert"><input id="${id}" type="number" name="${k}" inputmode="numeric" min="${GR[k][0]}" max="${GR[k][1]}" step="1" value="${wert}"${darf ? "" : " disabled"}><span class="es-einheit">${einheit}</span></label></div>`;
   }
+  // Ab wann die Absagefrist gezählt wird (Boost-AGB: 48 Stunden vor Beginn des Termintags)
+  function abHTML(ab, darf) {
+    return `<div class="es-zeile"><div class="es-name"><label for="ob_absage_ab">Gezählt ab</label><div class="es-hinweis">Beispiel mit 48 Stunden, Termin Dienstag 14 Uhr: ab Beginn des Termins geht die Absage bis Sonntag 14 Uhr, ab Beginn des Termintags bis Samstag 24 Uhr.</div></div>
+      <label class="es-wert"><select id="ob_absage_ab" name="absage_ab"${darf ? "" : " disabled"}><option value="termin"${ab === "tag" ? "" : " selected"}>Beginn des Termins</option><option value="tag"${ab === "tag" ? " selected" : ""}>Beginn des Termintags (0 Uhr)</option></select></label></div>`;
+  }
   function tagHTML(t, name, f, darf) {
     const an = !!f, v = f || STD_FENSTER;
     return `<div class="ob-tag" data-ob-tag="${t}"><label class="ob-name"><input type="checkbox" name="tag_${t}"${an ? " checked" : ""}${darf ? "" : " disabled"}><span>${name}</span></label>
@@ -89,6 +94,7 @@
       if (!/^[0-9]{1,3}$/.test(t) || Number(t) < GR[k][0] || Number(t) > GR[k][1]) { fehler.push(`${NAME[k]}: bitte eine ganze Zahl von ${GR[k][0]} bis ${GR[k][1]}`); f[k].setAttribute("aria-invalid", "true"); r[k] = STD[k]; } else { f[k].removeAttribute("aria-invalid"); r[k] = Number(t); }
     }
     if (r.vorlauf_max_tage > 0 && r.vorlauf_min_std > r.vorlauf_max_tage * 24) { fehler.push(`„${NAME.vorlauf_min_std}“ (${r.vorlauf_min_std} Std.) ist länger als „${NAME.vorlauf_max_tage}“ (${r.vorlauf_max_tage} Tage = ${r.vorlauf_max_tage * 24} Std.). So könnte niemand buchen`); f.vorlauf_min_std.setAttribute("aria-invalid", "true"); }
+    r.absage_ab = f.absage_ab.value === "tag" ? "tag" : "termin";
     if (f.fenster_an.checked) {
       const fe = {}; let offen = 0;
       for (const [t, name] of TAGE) {
@@ -165,7 +171,8 @@
         ${zeileHTML("vorlauf_min_std", wert("vorlauf_min_std"), darf, "Stunden", "So viele Stunden vor dem Termin ist die letzte Buchung möglich. 0 = bis zum Beginn des Termins.")}
         ${zeileHTML("vorlauf_max_tage", wert("vorlauf_max_tage"), darf, "Tage", "So weit im Voraus kann man höchstens buchen. 0 = so weit wie bisher (bis zu 24 Monate).")}
         <h3 class="es-abschnitt">Absagen durch Schüler</h3>
-        ${zeileHTML("absage_std", wert("absage_std"), darf, "Stunden", "Bis dahin kann der Schüler mit seinem Link selbst absagen. Danach nur noch telefonisch, die Stunde wird berechnet. Bisher fest 24. 0 = bis zum Beginn. Gilt auch für schon gebuchte Termine.")}
+        ${zeileHTML("absage_std", wert("absage_std"), darf, "Stunden", "Bis dahin kann der Schüler mit seinem Link selbst absagen. Danach nur noch telefonisch, die Stunde wird berechnet. Bisher fest 24. 0 = bis zum Beginn. Wer schon gebucht hat, behält die Frist aus seiner Mail.")}
+        ${abHTML(r.absage_ab, darf)}
         <h3 class="es-abschnitt">Erlaubte Buchungszeiten</h3>
         <label class="ob-schalter"><input type="checkbox" name="fenster_an"${r.fenster ? " checked" : ""}${darf ? "" : " disabled"}><span>Buchungszeiten einschränken</span></label>
         <p class="es-hinweis es-satz">Ohne Haken kann zu allen freien Zeiten gebucht werden. Mit Haken nur an den angehakten Tagen und nur, wenn die ganze Fahrstunde in die Zeit passt.</p>
@@ -176,9 +183,9 @@
     const f = el.querySelector("form[data-ob]");
     if (!darf) return;
     if (Z.entwurf && Z.entwurf.fs === ctx.fahrschuleId) { // Neuzeichnen im Hintergrund: Eingaben behalten
-      for (const i of f.querySelectorAll("input[name]")) if (i.name in Z.entwurf.werte) { if (i.type === "checkbox") i.checked = Z.entwurf.werte[i.name]; else i.value = Z.entwurf.werte[i.name]; }
+      for (const i of f.querySelectorAll("input[name],select[name]")) if (i.name in Z.entwurf.werte) { if (i.type === "checkbox") i.checked = Z.entwurf.werte[i.name]; else i.value = Z.entwurf.werte[i.name]; }
     } else Z.entwurf = null;
-    const merke = () => { const w = {}; for (const i of f.querySelectorAll("input[name]")) w[i.name] = i.type === "checkbox" ? i.checked : i.value; Z.entwurf = geaendert() ? { fs: ctx.fahrschuleId, werte: w } : null; };
+    const merke = () => { const w = {}; for (const i of f.querySelectorAll("input[name],select[name]")) w[i.name] = i.type === "checkbox" ? i.checked : i.value; Z.entwurf = geaendert() ? { fs: ctx.fahrschuleId, werte: w } : null; };
     f.addEventListener("input", () => { pruefen(); merke(); });
     f.addEventListener("change", (ev) => {
       // Haken zum ersten Mal gesetzt, noch kein Tag gewählt: Mo–Fr 07:00–20:00 vorbelegen (sonst sofort der Fehler „Mindestens ein Tag“)
@@ -193,7 +200,7 @@
       if (fehler.length) { pruefen(); return; }
       speichern(neu, "Online-Buchung gespeichert");
     });
-    f.querySelector("[data-ob-standard]").addEventListener("click", () => speichern({ vorlauf_min_std: STD.vorlauf_min_std, vorlauf_max_tage: STD.vorlauf_max_tage, absage_std: STD.absage_std, fenster: null }, "Wieder die bisherigen Regeln"));
+    f.querySelector("[data-ob-standard]").addEventListener("click", () => speichern({ vorlauf_min_std: STD.vorlauf_min_std, vorlauf_max_tage: STD.vorlauf_max_tage, absage_std: STD.absage_std, absage_ab: "termin", fenster: null }, "Wieder die bisherigen Regeln"));
     pruefen();
   }
 

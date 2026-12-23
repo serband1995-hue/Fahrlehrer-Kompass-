@@ -128,6 +128,14 @@ const bisSlot = async (page) => { await page.click(`.cal-day.frei[data-iso="${is
   pruefe("A15 Absage 0: „bis zum Beginn des Termins“", /bis zum Beginn/.test(await page.locator("#regelAbsage").innerText()));
   await ctx.close();
 }
+for (const [std, vor, danach] of [[48, "Absage bis 48 Stunden vor Beginn des Termintags (0 Uhr) kostenlos möglich.", /bis 48 Stunden vor Beginn des Termintags zu stornieren/], [0, "Absage ist bis zum Tag vor dem Termin, 24 Uhr, kostenlos möglich.", /bis zum Tag vor dem Termin zu stornieren/]]) {
+  const { page, ctx, js } = await buchen({ regeln: { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: std, absage_ab: "tag", fenster: null } });
+  await bisSlot(page);
+  pruefe(`A16 gezählt ab Termintag, ${std} Std.: Satz vor dem Absenden`, (await page.locator("#regelAbsage").innerText()) === vor, await page.locator("#regelAbsage").innerText());
+  await page.click("#bookBtn"); await page.waitForSelector("#step4", { state: "visible" });
+  pruefe(`A17 gezählt ab Termintag, ${std} Std.: Satz nach dem Buchen, keine JS-Fehler`, danach.test(await page.locator("#stornoHinweis").innerText()) && !js.length, js.join(" | "));
+  await ctx.close();
+}
 if (BILDER) {
   const { page, ctx } = await buchen({ regeln: { vorlauf_min_std: 2, vorlauf_max_tage: 56, absage_std: 24, fenster: { mo: { von: "07:00", bis: "20:00" }, di: null, mi: null, do: null, fr: null, sa: { von: "08:00", bis: "14:00" }, so: null } }, schema: "dark" });
   await bisSlot(page); await page.screenshot({ path: join(BILDER, "buchen-412-dunkel.png"), fullPage: true }); await ctx.close();
@@ -146,6 +154,8 @@ async function storno(antwort) {
   pruefe("B1 Storno zu spät nennt 48 Stunden", /weniger als 48 Stunden entfernt/.test(a), a);
   const b = await storno({ status: "too_late", datum: iso, von: "10:00" });
   pruefe("B2 ohne Angabe vom Server: wie bisher 24 Stunden", /weniger als 24 Stunden entfernt/.test(b), b);
+  const c = await storno({ status: "too_late", datum: "2027-01-12", von: "14:00", absage_std: 48, absage_ab: "tag", absage_bis: { datum: "2027-01-09", uhr: "24:00" } });
+  pruefe("B3 gezählt ab Termintag: nennt den letzten Zeitpunkt", /Online absagen ging bis Samstag, 9\. Januar · 24:00 Uhr/.test(c) && !/weniger als/.test(c), c);
 }
 
 // ---------- C) Büro-Thema ----------
@@ -181,6 +191,17 @@ async function oeffne({ breite = 1366, darf = true, schema = "light" } = {}) {
   await page.locator(".toast-undo [data-undo]").click(); await page.waitForFunction(() => AUFRUFE.length === 2);
   s = await hole(page);
   pruefe("C9 Rückgängig: Eintrag gelöscht = wieder Standard, Felder 0/0/24", s.a[1][0] === "zuruecksetzen" && s.w.absage_std === 24 && (await w("absage_std").inputValue()) === "24" && (await w("vorlauf_min_std").inputValue()) === "0");
+  // Gezählt ab Beginn des Termintags
+  await w("absage_ab").selectOption("tag");
+  pruefe("C9b nur „gezählt ab“ geändert: Speichern an, verlassen() meldet Änderung", await page.locator("[data-ob-speichern]").isEnabled() && (await page.evaluate(() => thema().verlassen())) === false);
+  await page.evaluate(() => window.dispatchEvent(new Event("ke:geladen")));
+  pruefe("C9c Neuzeichnen im Hintergrund: Auswahl bleibt", (await w("absage_ab").inputValue()) === "tag");
+  await page.locator("[data-ob-speichern]").click(); await page.waitForFunction(() => AUFRUFE.length === 3);
+  s = await hole(page);
+  pruefe("C9d gespeichert mit absage_ab = tag, Feld zeigt es", JSON.stringify(s.a[2]) === JSON.stringify(["setze", "fahrstunden.buchung", { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24, absage_ab: "tag" }]) && (await w("absage_ab").inputValue()) === "tag", JSON.stringify(s.a[2]));
+  await page.locator(".toast-undo [data-undo]").click(); await page.waitForFunction(() => AUFRUFE.length === 4);
+  pruefe("C9e Rückgängig: wieder „Beginn des Termins“", (await w("absage_ab").inputValue()) === "termin");
+  await page.evaluate(() => { AUFRUFE.splice(2, 2); }); // die folgenden Prüfungen zählen die Aufrufe weiter wie bisher
   // Zeitfenster
   await page.locator('[name="fenster_an"]').check();
   pruefe("C10a Haken zum ersten Mal: Mo–Fr 07:00–20:00 vorbelegt, Sa/So aus, kein roter Fehler", await (async () => { for (const t of ["mo","di","mi","do","fr"]) if (!(await page.locator(`[name="tag_${t}"]`).isChecked()) || (await page.locator(`[name="von_${t}"]`).inputValue()) !== "07:00" || (await page.locator(`[name="bis_${t}"]`).inputValue()) !== "20:00") return false; return !(await page.locator('[name="tag_sa"]').isChecked()) && !(await page.locator('[name="tag_so"]').isChecked()) && await page.locator("[data-ob-fehler]").isHidden(); })());

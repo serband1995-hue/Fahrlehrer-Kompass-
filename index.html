@@ -8638,6 +8638,8 @@ async function fsUrlaubLoeschen(id){
   await _cloudLoeschenMitRueckgaengig("fahrschule_urlaub",id,"Urlaubseintrag gelöscht",()=>{ _fsLadeUrlaub(); if(typeof _fsRefreshAggData==="function")_fsRefreshAggData(); });
 }
 
+// Paket mit Serientermine und ⚡ (Merkmal am Paket statt fester Name). Alte kompass-rechnen.js im Speicher: wie früher am Namen.
+function _paketSerien(pk){return window.KR&&KR.paketSerien?KR.paketSerien(pk):!!pk&&pk.name==="Turboboost";}
 /* ===== Zusatzblock in der Schülerakte: Fahrlehrer verschieben + Büro-Notiz/To-do ===== */
 async function _fsInjectDetailExtras(sid){
   document.getElementById("fsDetailExtras")?.remove();
@@ -8645,7 +8647,7 @@ async function _fsInjectDetailExtras(sid){
   if(!s)return;
   const lehrer=_fsAgg.lehrer||[];
   const lehrerOptions=`<option value="">— nicht zugeordnet —</option>`+lehrer.map(l=>`<option value="${l.id}" ${l.id===s._fahrlehrerId?"selected":""}>${esc(l.name||l.email)}</option>`).join("");
-  const istTurbo=s._paketId&&(_fsAgg.pakete||[]).some(pk=>pk.id===s._paketId&&pk.name==="Turboboost");
+  const istTurbo=s._paketId&&(_fsAgg.pakete||[]).some(pk=>pk.id===s._paketId&&_paketSerien(pk));
   const zugewiesenesPaket=s._paketId?(_fsAgg.pakete||[]).find(pk=>pk.id===s._paketId):null;
   const paketBlock=zugewiesenesPaket?`<div class="field" style="margin-top:8px;"><label style="font-size:11px;">Paket</label>
     <p style="margin:2px 0 0;font-size:13.5px;font-weight:700;">${esc(zugewiesenesPaket.name)}</p>
@@ -8675,7 +8677,7 @@ async function _fsInjectDetailExtras(sid){
     <div class="field" style="margin-top:8px;"><label style="font-size:11px;">To-do / aktueller Stand</label>
       <textarea id="fsDetailBueroTodo" rows="2" style="width:100%;">${esc(s._buero_todo||"")}</textarea></div>
     <div class="btn-row" style="margin-top:8px;"><button class="btn btn-primary" onclick="fsDetailExtrasSpeichern(${_jsArg(sid)})">Speichern</button></div>
-    ${istTurbo?`<div class="btn-row" style="margin-top:8px;"><button class="btn btn-ghost" onclick="fsSerientermineSheet(${_jsArg(sid)})">Serientermine anlegen (Turboboost)</button></div>`:''}
+    ${istTurbo?`<div class="btn-row" style="margin-top:8px;"><button class="btn btn-ghost" onclick="fsSerientermineSheet(${_jsArg(sid)})">Serientermine anlegen</button></div>`:''}
   </div>`;
   const anchor=document.querySelector(".view-inner");
   if(anchor) anchor.insertAdjacentHTML("beforeend",html);
@@ -8695,7 +8697,7 @@ async function fsSerientermineSheet(sid){
   const zielLehrer=s._fahrlehrerId;
   if(!zielLehrer){toast("Erst einen Fahrlehrer zuweisen, bevor Serientermine angelegt werden können.");return;}
   openSheet(`<div class="sheet-h">Serientermine, ${esc(s.name)}</div>
-    <p class="muted-p" style="font-size:12.5px;margin:-4px 0 10px;">Nur für Turboboost, mehrere Termine auf einmal anlegen.</p>
+    <p class="muted-p" style="font-size:12.5px;margin:-4px 0 10px;">Mehrere Termine auf einmal anlegen.</p>
     <div class="field"><label>Startdatum</label><input type="date" id="stDate" value="${todayISO()}"></div>
     <div class="field"><label>Uhrzeit</label><input type="time" id="stVon" value="10:00"></div>
     <div class="field"><label>Art</label>
@@ -9084,7 +9086,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.22.4";
+const APP_VERSION="2026.12.23.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -10407,11 +10409,11 @@ function openHomeFilterSheet(){
 function cardHTML(s,i){
   const p=s.profil?PROFILE[s.profil]:null;const col=p?p.color:"var(--orange)";
   const pct=Number(s.theoriePct)||0;
-  const istTurbo=_fsAgg&&s._paketId&&(_fsAgg.pakete||[]).some(pk=>pk.id===s._paketId&&pk.name==="Turboboost");
+  const istTurbo=_fsAgg&&s._paketId&&(_fsAgg.pakete||[]).some(pk=>pk.id===s._paketId&&_paketSerien(pk));
   return `<button class="s-card" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}" data-turbo="${istTurbo?'1':'0'}" style="animation-delay:${Math.min(i*45,360)}ms">
     <div>${ring(stand(s),50,3,col)}</div>
     <div class="s-body">
-      <div class="s-name">${esc(s.name)}${s.sehhilfe?` <span class="s-sehhilfe">${_li("brille")}</span>`:''}${s.pruefungsreifManuell?` <span title="Prüfungsreif" style="color:var(--gruen);">${_li("flagge")}</span>`:''}${istTurbo?` <span title="Turboboost" style="color:#d68a3e;"><span class="ic">${ICN.bolt}</span></span>`:''}${telefonFehlt(s)?` <span class="tel-fehlt" title="Telefonnummer fehlt – kein Akademie-Zugang möglich" aria-label="Telefonnummer fehlt">${_li("handy")}</span>`:''}</div>
+      <div class="s-name">${esc(s.name)}${s.sehhilfe?` <span class="s-sehhilfe">${_li("brille")}</span>`:''}${s.pruefungsreifManuell?` <span title="Prüfungsreif" style="color:var(--gruen);">${_li("flagge")}</span>`:''}${istTurbo?` <span title="Paket mit Serienterminen" style="color:#d68a3e;"><span class="ic">${ICN.bolt}</span></span>`:''}${telefonFehlt(s)?` <span class="tel-fehlt" title="Telefonnummer fehlt – kein Akademie-Zugang möglich" aria-label="Telefonnummer fehlt">${_li("handy")}</span>`:''}</div>
       ${_kundennrKlein(s)?`<div class="s-meta" style="margin-top:2px;">${_kundennrKlein(s)}</div>`:""}
       <div class="s-meta"><span class="s-form-chip">${esc(s.form||"B")}</span>
         ${p?`<span class="s-dot" style="background:${p.color}"></span><span>${p.word}</span>`:`<span>Profil offen</span>`}</div>
@@ -10459,11 +10461,11 @@ function _slZusatz(s,hinweise){
 function _slRingFarbe(p){ return p>=90?"#1E6B46":p>=60?"#3E9A6A":p>=35?"#D99A1E":"#8FA79A"; } // wenig Stand ist kein „dringend“: kein Rot
 function cardHTML2(s,i,hinweise){
   const pct=stand(s), z=_slZusatz(s,hinweise||{});
-  const istTurbo=_fsAgg&&s._paketId&&(_fsAgg.pakete||[]).some(pk=>pk.id===s._paketId&&pk.name==="Turboboost");
+  const istTurbo=_fsAgg&&s._paketId&&(_fsAgg.pakete||[]).some(pk=>pk.id===s._paketId&&_paketSerien(pk));
   const p=s.profil?PROFILE[s.profil]:null;
   return `<button class="s-card s-row" data-id="${s.id}" data-name="${esc(((s.name||'')+' '+(s.telefon||'').replace(/\s+/g,'')).toLowerCase())}" data-turbo="${istTurbo?'1':'0'}" style="animation-delay:${Math.min(i*30,300)}ms">
     <span class="sr-ring" style="background:conic-gradient(${_slRingFarbe(pct)} ${pct*3.6}deg, var(--sr-leer) 0deg)"><span class="sr-pct">${pct}%</span></span>
-    <span class="sr-text"><span class="sr-name">${esc(s.name)}${p?` <span class="sr-dot" style="background:${p.color}" title="${esc(p.word)}"></span>`:''}${s.form&&s.form!=="B"?` <span class="sr-form">${esc(s.form)}</span>`:''}${s.sehhilfe?` <span title="Sehhilfe">${_li("brille")}</span>`:''}${telefonFehlt(s)?` <span class="tel-fehlt" title="Telefonnummer fehlt" aria-label="Telefonnummer fehlt">${_li("handy")}</span>`:''}${s.pruefungsreifManuell?` <span title="Prüfungsreif">${_li("flagge")}</span>`:''}${istTurbo?` <span title="Turboboost"><span class="ic">${ICN.bolt}</span></span>`:''}${_fsAgg&&s._fahrlehrerName?` <span class="sr-form">${esc(s._fahrlehrerName)}</span>`:''}</span>
+    <span class="sr-text"><span class="sr-name">${esc(s.name)}${p?` <span class="sr-dot" style="background:${p.color}" title="${esc(p.word)}"></span>`:''}${s.form&&s.form!=="B"?` <span class="sr-form">${esc(s.form)}</span>`:''}${s.sehhilfe?` <span title="Sehhilfe">${_li("brille")}</span>`:''}${telefonFehlt(s)?` <span class="tel-fehlt" title="Telefonnummer fehlt" aria-label="Telefonnummer fehlt">${_li("handy")}</span>`:''}${s.pruefungsreifManuell?` <span title="Prüfungsreif">${_li("flagge")}</span>`:''}${istTurbo?` <span title="Paket mit Serienterminen"><span class="ic">${ICN.bolt}</span></span>`:''}${_fsAgg&&s._fahrlehrerName?` <span class="sr-form">${esc(s._fahrlehrerName)}</span>`:''}</span>
       <span class="sr-sub ${z.k}">${esc(z.text)}</span>${_kundennrKlein(s)}</span>
     <svg class="sr-pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
   </button>`;

@@ -389,6 +389,10 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
     gleich("Ausfall: Paket-Zähler unverändert", 0, KR.paketQuelleAusTerminen([ns("2")], HEUTE, 600, null).fahrstunden);
     const proFahrt = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1"), ns("2", { datum: "2026-02-04" })], preis: () => ({ cent: 10000, einheit: "fahrt" }) }); gleich("Ausfall: Preis je Fahrt → halb und ganz", "5000,10000", proFahrt.leistungen.map((z) => z.cent).join(","));
     const ohne = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1")], preis: () => undefined }); gleich("Ausfall: ohne Preis nie still 0 €", true, ohne.unvollstaendig); }
+  // 12b. Theorieprüfung steckt im Paket als „Sonstiges“: die Zahlung dafür zählt zum Paket; ohne sie im Paket bleibt sie eine eigene Leistung
+  { const mitTheorie = (bez) => KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, paket: { name: "P", verkauft_am: "2026-01-02", gesamt_cent: 100000, posten: [{ art: "sonstiges", bezeichnung: bez, anzahl: 1, preis_cent: 12900 }] }, belege: [{ id: "t1", nummer: 1, datum: "2026-01-03", betrag: 129, zweck: "Vorstellung zur theoretischen Prüfung" }] });
+    const a = mitTheorie(" Vorstellung zur theoretischen Prüfung"), b = mitTheorie("Testfahrt");
+    gleich("Theorieprüfung im Paket: Zahlung zählt", "12900,0,87100", [a.bezahltCent, a.fremdCent, a.offenCent].join()); gleich("Theorieprüfung nicht im Paket: eigene Leistung", "0,12900,100000", [b.bezahltCent, b.fremdCent, b.offenCent].join()); }
   // 13. Reihenfolge der Leistungen nach Datum, Eingabe wird nicht verändert
   const eingabe = [fs("2026-03-01", "10:00", "10:45"), fs("2026-02-01", "10:00", "10:45")];
   k = rechne({ termine: eingabe });

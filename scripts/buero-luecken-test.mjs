@@ -406,7 +406,7 @@ if (!NUR || NUR === "L10") for (const [n, opt] of [["PC, Büro", {}], ["Handy, L
 if (!NUR || NUR === "L11") {
   const { page, ctx, konsole, dialoge } = await oeffne({});
   const sid = await page.evaluate(() => {
-    const pk = S.pakete.find((p) => p.name === "Turboboost") || (S.pakete.push({ id: "p-turbo", name: "Turboboost", fahrschule_id: S.fsId }), S.pakete[S.pakete.length - 1]);
+    const pk = { id: "p-turbo-auto", name: "Turboboost Automatik", fahrschule_id: S.fsId, aktiv: true, posten: [], serientermine: true }; S.pakete.push(pk); // R4: Merkmal statt Name
     const x = S.schueler.find((y) => y.id === "s6");
     x.fahrlehrer_id = "fl-3"; x.paket_id = pk.id; return x.id;
   });

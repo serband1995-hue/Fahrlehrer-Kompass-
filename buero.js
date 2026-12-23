@@ -2403,7 +2403,7 @@ function akteUebersicht(x) {
   return `<div class="akte-zwei">
       <div class="akte-haupt">
         <section class="karte akte-karte"><h3>Persönliche Angaben</h3>${persoenlich}</section>
-        <section class="karte akte-karte"><h3>Vertrag und Ausbildung</h3>${vertrag}${turbo ? `<div class="knopfreihe akte-serie"><button type="button" class="knopf klein" data-akte-serie>Serientermine anlegen</button><span class="leise klein">Turboboost: mehrere Termine auf einmal</span></div>` : ""}</section>
+        <section class="karte akte-karte"><h3>Vertrag und Ausbildung</h3>${vertrag}${turbo ? `<div class="knopfreihe akte-serie"><button type="button" class="knopf klein" data-akte-serie>Serientermine anlegen</button><span class="leise klein">Mehrere Termine auf einmal</span></div>` : ""}</section>
         ${akteStandKarte(x)}
         ${ak}
       </div>
@@ -3269,7 +3269,7 @@ function schuelerDialog(id, vorgabe) {
       ${id ? `<div class="voll schalter-zeile"><label class="schalter"><input type="checkbox" name="aktiv" role="switch"${istAktiv(x) ? " checked" : ""}><span class="schalter-bahn" aria-hidden="true"></span><span class="schalter-text"><b id="aktivText">${istAktiv(x) ? "Aktiv" : "Im Archiv"}</b><span class="leise klein"> Archiv heißt: bestanden oder nicht mehr dabei. Der Schüler verschwindet überall (auch aus der Fahrlehrer-App) und zählt nicht bei Fristen, Reaktivierung und Auslastung. Jederzeit zurückholbar.</span></span></label></div>` : ""}
       ${id ? `<div class="voll zahl-block" id="zahlBlock">${zahlBlockHTML(x)}</div>` : ""}
       ${id ? akademieZugangHTML() : ""}
-      ${id && typeof luIstTurbo === "function" && luIstTurbo(x) ? `<div class="voll nw-akte"><button type="button" class="knopf klein" data-luserie="${esc(id)}">Serientermine anlegen</button><span class="leise klein">Turboboost: mehrere Termine auf einmal</span></div>` : ""}
+      ${id && typeof luIstTurbo === "function" && luIstTurbo(x) ? `<div class="voll nw-akte"><button type="button" class="knopf klein" data-luserie="${esc(id)}">Serientermine anlegen</button><span class="leise klein">Mehrere Termine auf einmal</span></div>` : ""}
       ${id ? `<div class="voll">${pruefungenAkteHTML(id)}</div>` : ""}
       ${id && typeof zmBlockHTML === "function" ? zmBlockHTML(id) : ""}
       ${id && typeof emBlockHTML === "function" ? emBlockHTML(id) : ""}

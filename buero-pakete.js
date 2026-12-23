@@ -42,7 +42,9 @@ function bkSortiert(liste) {
   return liste.slice().sort((a, b) => (Number(a.reihenfolge) || 0) - (Number(b.reihenfolge) || 0) || String(a.name || "").localeCompare(String(b.name || ""), "de"));
 }
 function bkPosten(v) { return Array.isArray(v && v.posten) ? v.posten : []; }
-function bkTurbo(v) { return !!v && v.name === "Turboboost"; } // ⚡ in der App hängt am Namen: nicht umbenennen
+// Serientermine und ⚡ hängen am Merkmal „serientermine“ des Pakets. Nur ohne diese Spalte (alte Datenbank) noch am Namen „Turboboost“: dann nicht umbenennen.
+function bkSerienDa() { return (S.pakete || []).some((p) => typeof p.serientermine === "boolean"); }
+function bkTurbo(v) { return !!v && !bkSerienDa() && v.name === "Turboboost"; }
 function bkNameKey(n) { return String(n || "").trim().toLowerCase(); }
 function bkNameBelegt(name, ausserId) { return (S.pakete || []).some((p) => p.id !== ausserId && bkNameKey(p.name) === bkNameKey(name)); }
 function bkFreierName(basis) {
@@ -266,10 +268,12 @@ function bkEditor(vorlage, opt) {
     posten: bkPosten(vorlage).map((p) => ({ art: p.art, bezeichnung: p.bezeichnung, anzahl: Number(p.anzahl) || 1, preis_cent_fest: p.preis_cent_fest == null ? null : Number(p.preis_cent_fest) })),
   };
   const turbo = !neu && !verkauf && bkTurbo(vorlage);
+  const serien = !verkauf && bkSerienDa();
   const inhalt = `<div class="formular bk-form">
       <label class="voll">Name des Pakets<input type="text" name="name" maxlength="120" required value="${esc(st.name)}"${turbo ? " readonly" : ""} placeholder="z. B. Boost-Paket B"></label>
       ${turbo ? `<p class="voll leise klein bk-turbo">Der Name „Turboboost“ bleibt so: Die App zeigt daran das ⚡.</p>` : ""}
       <label>Klasse<select name="klasse">${klassenOptionen(st.klasse)}</select></label>
+      ${serien ? `<label class="wahl voll"><input type="checkbox" name="serientermine"${vorlage && KR.paketSerien(vorlage) ? " checked" : ""}> Serientermine erlauben (⚡ in der App)</label>` : ""}
     </div>
     <h3 class="bk-zwischen">Posten</h3>
     <ul class="bk-posten-liste" data-bk-liste-posten></ul>
@@ -280,7 +284,7 @@ function bkEditor(vorlage, opt) {
     const name = String(form.name.value || "").trim();
     if (!name) { toast("Bitte einen Namen für das Paket eintragen.", true); return false; }
     if (turbo && name !== "Turboboost") { toast("Der Name „Turboboost“ bleibt so.", true); return false; }
-    if (!verkauf && bkNameBelegt(name, neu ? null : vorlage.id)) { toast(bkNameKey(name) === "turboboost" ? "„Turboboost“ gibt es schon (die App zeigt daran das ⚡). Bitte einen anderen Namen wählen." : "Ein Paket mit diesem Namen gibt es schon (auch im Archiv). Bitte einen anderen Namen wählen.", true); return false; }
+    if (!verkauf && bkNameBelegt(name, neu ? null : vorlage.id)) { toast(!bkSerienDa() && bkNameKey(name) === "turboboost" ? "„Turboboost“ gibt es schon (die App zeigt daran das ⚡). Bitte einen anderen Namen wählen." : "Ein Paket mit diesem Namen gibt es schon (auch im Archiv). Bitte einen anderen Namen wählen.", true); return false; }
     for (const p of st.posten) {
       if (p._ungueltig) { toast(`Bitte bei „${p.bezeichnung || bkName(p.art)}“ einen gültigen Preis eintragen, z. B. 65,00.`, true); return false; }
       if (p.art === "sonstiges" && !String(p.bezeichnung || "").trim()) { toast("Bitte bei „Sonstiges“ einen Namen eintragen.", true); return false; }
@@ -291,6 +295,7 @@ function bkEditor(vorlage, opt) {
       name, klasse: form.klasse.value || null,
       posten: st.posten.map((p) => ({ art: p.art, bezeichnung: String(p.bezeichnung).trim(), anzahl: p.anzahl, preis_cent_fest: p.preis_cent_fest })),
     };
+    if (serien) werte.serientermine = form.serientermine.checked;
     if (verkauf) {
       if (!werte.posten.length) { toast("Bitte mindestens einen Posten hinzufügen.", true); return false; }
       const ohne = werte.posten.find((p) => bkEinzelCent(p, werte.klasse) == null);
@@ -307,6 +312,7 @@ function bkEditor(vorlage, opt) {
       return true;
     }
     const alt = { name: vorlage.name, klasse: vorlage.klasse || null, posten: bkPosten(vorlage) };
+    if (serien) alt.serientermine = !!vorlage.serientermine;
     const z = await bkSchreiben(vorlage.id, werte, vorlage.aktualisiert_am || null);
     if (!z) return bkKonflikt; // fremde Änderung: Fenster schließen, sonst scheitert jedes weitere Speichern auf dem alten Stand
     zeichne();

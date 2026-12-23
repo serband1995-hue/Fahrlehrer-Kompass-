@@ -141,7 +141,7 @@ function bauDaten(heute) {
       // Werkstatt 13: mit Klasse und Posten (Paket-Baukasten). Ohne „posten“ gilt die Datenbank als alt (Reiter „Pakete“ verborgen).
       fahrschule_pakete: [
         { id: "p-1", fahrschule_id: FS, name: "Boost-Paket 1", reihenfolge: 1, aktiv: true, klasse: "B", posten: [{ art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent_fest: null }, { art: "fahrstunde", bezeichnung: "Übungsstunden", anzahl: 20, preis_cent_fest: null }], aktualisiert_am: null, bearbeiter: null },
-        { id: "p-turbo", fahrschule_id: FS, name: "Turboboost", reihenfolge: 0, aktiv: true, klasse: null, posten: [], aktualisiert_am: null, bearbeiter: null },
+        { id: "p-turbo", fahrschule_id: FS, name: "Turboboost", reihenfolge: 0, aktiv: true, klasse: null, posten: [], serientermine: true, aktualisiert_am: null, bearbeiter: null },
       ],
       // Büro-Personen (erfunden). _pin gibt es nur in der Attrappe; die echte Datenbank speichert die PIN verschlüsselt.
       buero_personen: [

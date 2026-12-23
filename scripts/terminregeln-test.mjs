@@ -31,7 +31,7 @@ let bad = 0, n = 0;
 const ok = (name, e, i) => { n++; const a = JSON.stringify(e), b = JSON.stringify(i); if (a !== b) { bad++; console.log("ABWEICHUNG", name, "erwartet", a, "ist", b); } else console.log("ok ", name); };
 
 // ---------- 1) reine Regeln ----------
-ok("Standard: nichts eingestellt", { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24, fenster: null }, R.leseRegeln(undefined));
+ok("Standard: nichts eingestellt", { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24, absage_ab: "termin", fenster: null }, R.leseRegeln(undefined));
 ok("Standard: leeres Objekt", R.STANDARD, R.leseRegeln({}));
 ok("Standard: Müll (Text, Liste)", [R.STANDARD, R.STANDARD], [R.leseRegeln("x"), R.leseRegeln([1])]);
 ok("gültige Zahlen werden gelesen", [2, 56, 48], (({ vorlauf_min_std, vorlauf_max_tage, absage_std }) => [vorlauf_min_std, vorlauf_max_tage, absage_std])(R.leseRegeln({ vorlauf_min_std: 2, vorlauf_max_tage: "56", absage_std: 48 })));
@@ -53,8 +53,29 @@ ok("Fenster: Montag 19:00–20:30 → außerhalb (Ende nach 20:00)", "ausserhalb
 ok("Fenster: Montag 19:00–20:00 → erlaubt (genau am Rand)", null, g(FEN, "2027-01-04", "18:30", "20:00", jetzt + 1e8));
 ok("Fenster: Samstag 13:00–14:30 → außerhalb", "ausserhalb", g(FEN, "2027-01-09", "13:00", "14:30", jetzt + 1e8));
 ok("Fenster: Sonntag nicht eingetragen → zu", "ausserhalb", g(FEN, "2027-01-10", "09:00", "10:30", jetzt + 1e8));
-ok("Absage: Standard 24 Std.: 23,9 Std. → nein, 24 Std. → ja", [false, true], [R.absageErlaubt(R.STANDARD, 23.9), R.absageErlaubt(R.STANDARD, 24)]);
-ok("Absage: 0 → noch 0,1 Std. vorher ja, schon vorbei nein", [true, false], [R.absageErlaubt(R.leseRegeln({ absage_std: 0 }), 0.1), R.absageErlaubt(R.leseRegeln({ absage_std: 0 }), -1)]);
+// Ortszeit → Zeitpunkt für die reinen Regeln (Sommerzeit 2027: 28.03. bis 31.10.)
+const ortMs = (datum, zeit) => { const soll = Date.parse(`${datum}T${zeit}:00Z`); let u = soll; for (let i = 0; i < 2; i++) { const p = Object.fromEntries(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(u)).map((x) => [x.type, x.value])); u -= Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - soll; } return u; };
+const erl = (regel, stundenBis) => { const b = ortMs("2027-01-12", "14:00"); return R.absageErlaubt(R.absageFrist(R.leseRegeln(regel), "2027-01-12", "14:00", ortMs), b - stundenBis * 3600000); };
+ok("Absage: Standard 24 Std.: 23,9 Std. → nein, 24 Std. → ja", [false, true], [erl({}, 23.9), erl({}, 24)]);
+ok("Absage: 0 → noch 0,1 Std. vorher ja, schon vorbei nein", [true, false], [erl({ absage_std: 0 }, 0.1), erl({ absage_std: 0 }, -1)]);
+// Gezählt ab Beginn des Termintags (Boost-AGB): 48 Std., Termin Dienstag 12.01. 14 Uhr → Samstag 09.01., 24 Uhr
+const TAGREGEL = { absage_std: 48, absage_ab: "tag" };
+const frist = (regel, datum, von) => { const f = R.absageFrist(R.leseRegeln(regel), datum, von, ortMs); return [f.tag, f.uhr, new Date(f.ms).toISOString()]; };
+ok("Ab Termintag, 48 Std.: Dienstag 14 Uhr → Samstag 24 Uhr", ["2027-01-09", "24:00", "2027-01-09T23:00:00.000Z"], frist(TAGREGEL, "2027-01-12", "14:00"));
+ok("Ab Termintag: Uhrzeit des Termins spielt keine Rolle", frist(TAGREGEL, "2027-01-12", "07:00"), frist(TAGREGEL, "2027-01-12", "20:00"));
+ok("Ab Termintag, 12 Std.: Vortag 12 Uhr", ["2027-01-11", "12:00", "2027-01-11T11:00:00.000Z"], frist({ absage_std: 12, absage_ab: "tag" }, "2027-01-12", "14:00"));
+ok("Ab Termintag, 0 Std.: Vortag 24 Uhr", ["2027-01-11", "24:00"], frist({ absage_std: 0, absage_ab: "tag" }, "2027-01-12", "14:00").slice(0, 2));
+ok("Ab Termintag über die Zeitumstellung (28.03.): Kalendertag und Uhrzeit bleiben gleich", ["2027-03-26", "24:00", "2027-03-26T23:00:00.000Z"], frist(TAGREGEL, "2027-03-29", "09:00"));
+ok("Ab Termintag: 1 Sekunde vor Ablauf ja, 1 Sekunde danach nein", [true, false], [-1000, 1000].map((d) => R.absageErlaubt(R.absageFrist(R.leseRegeln(TAGREGEL), "2027-01-12", "14:00", ortMs), Date.parse("2027-01-09T23:00:00Z") + d)));
+ok("Unbekannter Wert bei „gezählt ab“ → ab Termin", ["termin", "termin", "tag"], [{ absage_ab: "woche" }, { absage_ab: 1 }, { absage_ab: "tag" }].map((r) => R.leseRegeln(r).absage_ab));
+// Zusage in der Buchung: es gilt die für den Schüler günstigere Frist
+const gilt = (b, regel) => { const r = R.geltendeAbsage({ datum: "2027-01-12", von: "14:00", ...b }, R.leseRegeln(regel), ortMs).regeln; return [r.absage_std, r.absage_ab]; };
+ok("24 Std. zugesagt, Einstellung jetzt 48 ab Termintag → weiter 24 ab Termin", [24, "termin"], gilt({ absage_std: 24, absage_ab: "termin" }, TAGREGEL));
+ok("48 ab Termintag zugesagt, Einstellung jetzt 24 → die lockerere gilt", [24, "termin"], gilt({ absage_std: 48, absage_ab: "tag" }, { absage_std: 24 }));
+ok("Gleiche Zusage und Einstellung", [48, "tag"], gilt({ absage_std: 48, absage_ab: "tag" }, TAGREGEL));
+ok("Ohne Zusage (ältere Buchung): Einstellung, gezählt ab Termin", [48, "termin"], gilt({}, TAGREGEL));
+ok("Kaputte Zusage → wie ohne Zusage", [[48, "termin"], [48, "termin"]], [gilt({ absage_std: "24", absage_ab: "tag" }, TAGREGEL), gilt({ absage_std: 9999, absage_ab: "tag" }, TAGREGEL)]);
+ok("Text Absage zu spät, ab Termintag", true, /innerhalb von 48 Stunden vor Beginn des Termintags nicht mehr/.test(R.absageZuSpaetText(R.leseRegeln(TAGREGEL))));
 ok("Text Absage zu spät nennt die Frist", true, /innerhalb von 48 Stunden/.test(R.absageZuSpaetText(R.leseRegeln({ absage_std: 48 }))));
 ok("Text Absage zu spät, Standard = bisheriger Wortlaut", "Eine Online-Stornierung ist innerhalb von 24 Stunden vor dem Termin nicht mehr möglich. Bitte melde dich direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.", R.absageZuSpaetText(R.STANDARD));
 
@@ -66,7 +87,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0
 const TAG = iso(d0); // ein Montag in 3 bis 4 Wochen
 const workCfg = { blockMin: 90, vorMittag: { von: "08:00", bis: "12:30" }, nachMittag: { von: "13:00", bis: "17:30" } };
 const ALLE = ["08:00", "09:30", "11:00", "13:00", "14:30", "16:00"];
-let T, fehlerTab = null;
+let T, fehlerTab = null, ohneSpalten = [];
 const REGEL = (fs, wert) => ({ fahrschule_id: fs, schluessel: "fahrstunden.buchung", wert });
 function neuStart(regeln = []) {
   T = {
@@ -87,6 +108,7 @@ function builder(tab) {
     then(okF, nein) {
       const fertig = (x) => Promise.resolve(x).then(okF, nein);
       if (fehlerTab === tab) return fertig({ data: null, count: null, error: { code: "42P01", message: "relation does not exist" } });
+      if (ins && ohneSpalten.some((s) => s in ins)) return fertig({ data: null, error: { code: "PGRST204", message: "column not found" } });
       if (ins) { const z = Object.assign({ id: "pb" + (T[tab].length + 1), storno_token: "00000000-0000-4000-8000-00000000000" + T[tab].length, created_at: new Date().toISOString(), status: "bestaetigt", reminder_sent: false }, ins); T[tab].push(z); return fertig({ data: z, error: null }); }
       let rows = (T[tab] || []).filter((r) => f.every((g2) => g2(r)));
       if (upd) { rows.forEach((r) => Object.assign(r, upd)); return fertig({ data: mitSelect ? rows.map((r) => ({ id: r.id })) : null, error: null }); }
@@ -147,6 +169,20 @@ for (const [std, soll] of [[48, /bis <b>48 Stunden vorher<\/b>/], [0, /zum Begin
   ok(`Mail bei Absagefrist ${std}: Wortlaut passt, kein „0 Stunden“`, [true, false], [soll.test(mailText), /0 Stunden/.test(mailText)]);
 }
 
+// Zusage beim Buchen: steht in der Zeile und in der Mail
+neuStart([REGEL(FS, { absage_std: 48, absage_ab: "tag" })]); mailText = "";
+await rufe("action=book&lehrer=patrick", { typ: "schalt", subtyp: "uebung", date: TAG, von: "08:00", bis: "09:30", name: "Max Test", email: "max@example.com" });
+{ const z = T.public_bookings[0] || {}; ok("Buchen: zugesagte Frist steht in der Buchung", [48, "tag"], [z.absage_std, z.absage_ab]);
+  ok("Mail ab Termintag nennt Tag und Uhrzeit (Montag → Freitag 24 Uhr), kein „vorher“", [true, false], [/bis <b>Freitag, [^<]*, 24:00 Uhr<\/b> hier möglich/.test(mailText), /48 Stunden vorher/.test(mailText)]); }
+neuStart([REGEL(FS, { absage_std: 720 })]); mailText = "";
+await rufe("action=book&lehrer=patrick", { typ: "schalt", subtyp: "uebung", date: TAG, von: "08:00", bis: "09:30", name: "Max Test", email: "max@example.com" });
+ok("Mail bei schon abgelaufener Frist: kein Absage-Link, Hinweis auf Anruf", [false, true], [/storno\.html/.test(mailText), /Weil der Termin so bald ist, ist eine Online-Stornierung nicht mehr möglich/.test(mailText)]);
+neuStart([REGEL(FS, { absage_std: 48 })]); ohneSpalten = ["absage_std"];
+ok("Datenbank ohne die neuen Spalten: Buchen geht wie vorher", [200, 1, false], await (async () => { const r = await buche("08:00", "09:30"); return [r.status, T.public_bookings.length, "absage_std" in (T.public_bookings[0] || {})]; })());
+neuStart([REGEL(FS, { absage_std: 48 })]); ohneSpalten = ["absage_std", "kontakt_email"];
+ok("Noch ältere Datenbank (auch ohne Kontakt-Spalten): Buchen geht wie vorher", [200, 1, false], await (async () => { const r = await buche("08:00", "09:30"); return [r.status, T.public_bookings.length, "kontakt_email" in (T.public_bookings[0] || {})]; })());
+ohneSpalten = [];
+
 // Je Fahrschule
 neuStart([REGEL(FS2, { vorlauf_max_tage: 7 })]);
 ok("Regel einer anderen Fahrschule gilt nicht (Patrick frei, Emel gesperrt)", [ALLE, []], [await slots("patrick"), await slots("emel")]);
@@ -171,6 +207,15 @@ mitBuchung([REGEL(FS, { absage_std: "kaputt" })], 20);
 { const r = await absage(); ok("Absage mit kaputtem Wert → Standard 24 Std.", ["too_late", 24], [r.data.status, r.data.absage_std]); }
 mitBuchung([REGEL(FS2, { absage_std: 1 })], 20);
 { const r = await absage(); ok("Absage: Regel einer anderen Fahrschule gilt nicht", "too_late", r.data.status); }
+const zusage = (std, ab) => Object.assign(T.public_bookings[0], { absage_std: std, absage_ab: ab });
+mitBuchung([REGEL(FS, { absage_std: 48, absage_ab: "tag" })], 30); zusage(24, "termin");
+{ const r = await absage(true); ok("24 Std. zugesagt, jetzt 48 ab Termintag: Termin in 30 Std. → storniert", ["cancelled", "storniert"], [r.data.status, T.public_bookings[0].status]); }
+mitBuchung([REGEL(FS, { absage_std: 48, absage_ab: "tag" })], 20); zusage(24, "termin");
+{ const r = await absage(); ok("24 Std. zugesagt: Termin in 20 Std. → zu spät, nennt 24", ["too_late", 24, "termin", null], [r.data.status, r.data.absage_std, r.data.absage_ab, r.data.absage_bis]); }
+mitBuchung([REGEL(FS, { absage_std: 48, absage_ab: "tag" })], 47); zusage(48, "tag"); T.public_bookings[0].von = "23:59";
+{ const r = await absage(); ok("48 ab Termintag zugesagt: am zweiten Tag vorher → zu spät, mit letztem Zeitpunkt", ["too_late", "24:00", true], [r.data.status, r.data.absage_bis && r.data.absage_bis.uhr, !!r.data.absage_bis && r.data.absage_bis.datum < T.public_bookings[0].datum]); }
+mitBuchung([REGEL(FS, { absage_std: 48, absage_ab: "tag" })], 80); zusage(48, "tag");
+{ const r = await absage(); ok("48 ab Termintag zugesagt: Termin in 80 Std. → möglich", ["cancellable", "tag"], [r.data.status, r.data.absage_ab]); }
 fehlerTab = "fahrschule_einstellungen"; mitBuchung([], 20); fehlerTab = "fahrschule_einstellungen";
 { const r = await absage(); ok("Absage: Tabelle fehlt → Standard 24 Std.", ["too_late", 24], [r.data.status, r.data.absage_std]); }
 fehlerTab = null;

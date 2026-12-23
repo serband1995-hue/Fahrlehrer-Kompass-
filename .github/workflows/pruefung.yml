@@ -91,6 +91,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/archiv-auto-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/dokumente-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/absage-zusage-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/kalender-abo-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/theorie-qr-sql-test.mjs

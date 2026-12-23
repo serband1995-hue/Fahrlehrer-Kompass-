@@ -146,8 +146,13 @@ function zeigeRegeln(){
   const r = REGELN; if(!r) return;
   const a = (typeof r.absage_std === "number") ? r.absage_std : 24;
   const abs = document.getElementById("regelAbsage"), sh = document.getElementById("stornoHinweis"), z = document.getElementById("regelZeiten");
-  if(abs) abs.textContent = a > 0 ? "Absage bis " + stundenText(a) + " vorher kostenlos möglich." : "Absage ist bis zum Beginn des Termins möglich.";
-  if(sh) sh.textContent = a > 0 ? "Diesen Link aufheben, um bis " + stundenText(a) + " vorher zu stornieren:" : "Diesen Link aufheben, um den Termin bis zum Beginn zu stornieren:";
+  const tag = r.absage_ab === "tag"; // gezählt ab Beginn des Termintags (0 Uhr) statt ab Beginn des Termins
+  if(tag){
+    if(abs) abs.textContent = a > 0 ? "Absage bis " + stundenText(a) + " vor Beginn des Termintags (0 Uhr) kostenlos möglich." : "Absage ist bis zum Tag vor dem Termin, 24 Uhr, kostenlos möglich.";
+    if(sh) sh.textContent = a > 0 ? "Diesen Link aufheben, um bis " + stundenText(a) + " vor Beginn des Termintags zu stornieren:" : "Diesen Link aufheben, um bis zum Tag vor dem Termin zu stornieren:";
+  }
+  else if(abs) abs.textContent = a > 0 ? "Absage bis " + stundenText(a) + " vorher kostenlos möglich." : "Absage ist bis zum Beginn des Termins möglich.";
+  if(sh && !tag) sh.textContent = a > 0 ? "Diesen Link aufheben, um bis " + stundenText(a) + " vorher zu stornieren:" : "Diesen Link aufheben, um den Termin bis zum Beginn zu stornieren:";
   const teile = [];
   const ft = fensterText(r.fenster); if(ft) teile.push("Online buchbar: " + ft + ".");
   if(r.vorlauf_min_std > 0) teile.push("Mindestens " + stundenText(r.vorlauf_min_std) + " vor dem Termin buchen.");
