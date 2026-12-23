@@ -90,7 +90,7 @@ create trigger trg_vertrag_unterschrift_fest before update on public.vertrag_unt
 create or replace function public.vertrag_neu(p_schueler text, p_fassung text, p_inhalt jsonb, p_weg text, p_akte_datum text)
  returns uuid language plpgsql security definer set search_path to 'public'
 as $function$
-declare s public.schueler; neu uuid; tag date;
+declare s public.schueler; d public.schueler_vertragsdaten; neu uuid; tag date;
 begin
   select * into s from public.schueler where id = p_schueler for update;
   if not found or not coalesce(public.zm_darf(s.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
@@ -101,8 +101,10 @@ begin
   tag := (p_inhalt->>'datum')::date;
   if tag > (now() at time zone 'Europe/Berlin')::date + 31 then raise exception 'Das Vertragsdatum liegt zu weit in der Zukunft.' using errcode = '22023'; end if;
   update public.ausbildungsvertraege set status = 'ersetzt' where schueler_id = p_schueler and status in ('gedruckt', 'offen');
-  insert into public.ausbildungsvertraege (fahrschule_id, schueler_id, fassung, vertrag_am, inhalt, bearbeiter, weg, status, akte_datum)
-  values (s.fahrschule_id, p_schueler, p_fassung, tag, p_inhalt, nullif(coalesce(public.buero_bearbeiter(), ''), ''), p_weg, case when p_weg = 'papier' then 'gedruckt' else 'offen' end, p_akte_datum) returning id into neu;
+  select * into d from public.schueler_vertragsdaten where schueler_id = p_schueler;
+  insert into public.ausbildungsvertraege (fahrschule_id, schueler_id, fassung, vertrag_am, inhalt, bearbeiter, weg, status, akte_datum, vorher)
+  values (s.fahrschule_id, p_schueler, p_fassung, tag, p_inhalt, nullif(coalesce(public.buero_bearbeiter(), ''), ''), p_weg, case when p_weg = 'papier' then 'gedruckt' else 'offen' end, p_akte_datum,
+          jsonb_build_object('reakt_cent', d.reakt_cent, 'reakt_am', d.reakt_am, 'reakt_mit', coalesce(d.reakt_mit, ''))) returning id into neu; -- vorher: wie in C1
   return neu;
 end $function$;
 
@@ -110,24 +112,28 @@ create or replace function public.vertrag_anlegen(p_schueler text, p_fassung tex
  returns uuid language sql security definer set search_path to 'public'
 as $function$ select public.vertrag_neu(p_schueler, p_fassung, p_inhalt, 'papier', null) $function$;
 
+-- Ergebnis: Betrag einer Absprache, die nach dem Erstellen vereinbart wurde und deshalb weiter gilt (sonst null).
 -- Unterschriebener Vertrag → Akte: Vertragsdatum und vereinbarte Reaktivierung. Ein anderes Datum in der Akte wird nur mit „ersetzen“ überschrieben.
 create or replace function public.vertrag_in_akte(p_vertrag uuid, p_am date, p_akte_datum text)
- returns void language plpgsql security definer set search_path to 'public'
+ returns integer language plpgsql security definer set search_path to 'public'
 as $function$
-declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer;
+declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer; spaeter boolean;
 begin
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
   select * into s from public.schueler where id = v.schueler_id for update;
   if not found or s.fahrschule_id <> v.fahrschule_id then raise exception 'Den Schüler gibt es nicht mehr.' using errcode = '22023'; end if;
   select * into d from public.schueler_vertragsdaten where schueler_id = v.schueler_id;
   cent := case when jsonb_typeof(v.inhalt->'regeln'->'reaktivierung_cent') = 'number' then (v.inhalt->'regeln'->>'reaktivierung_cent')::numeric::integer end;
+  spaeter := d.reakt_cent is not null and d.reakt_mit <> 'Ausbildungsvertrag' and v.vorher is not null
+             and (d.reakt_cent, d.reakt_am, d.reakt_mit) is distinct from ((v.vorher->>'reakt_cent')::integer, (v.vorher->>'reakt_am')::date, coalesce(v.vorher->>'reakt_mit', ''));
   update public.ausbildungsvertraege set status = 'unterschrieben', unterschrieben_am = p_am,
-         vorher = jsonb_build_object('vertrag_am', s.vertrag_am, 'reakt_cent', d.reakt_cent, 'reakt_am', d.reakt_am, 'reakt_mit', d.reakt_mit) where id = v.id;
+         vorher = jsonb_build_object('vertrag_am', s.vertrag_am, 'reakt_cent', d.reakt_cent, 'reakt_am', d.reakt_am, 'reakt_mit', d.reakt_mit, 'druck', v.vorher) where id = v.id;
   if s.vertrag_am is null or p_akte_datum = 'ersetzen' then update public.schueler set vertrag_am = v.vertrag_am where id = s.id and vertrag_am is distinct from v.vertrag_am; end if;
-  if cent is not null then
+  if cent is not null and not spaeter then
     insert into public.schueler_vertragsdaten (schueler_id, fahrschule_id, reakt_cent, reakt_am, reakt_mit) values (s.id, s.fahrschule_id, cent, v.vertrag_am, 'Ausbildungsvertrag')
     on conflict (schueler_id) do update set reakt_cent = excluded.reakt_cent, reakt_am = excluded.reakt_am, reakt_mit = excluded.reakt_mit;
   end if;
+  return case when spaeter and d.reakt_cent is distinct from cent then d.reakt_cent end;
 end $function$;
 
 create or replace function public.vertrag_unterschrieben(p_vertrag uuid, p_am date, p_akte_datum text default 'fragen')
@@ -143,8 +149,7 @@ begin
   if akte is not null and akte <> v.vertrag_am and coalesce(p_akte_datum, '') not in ('ersetzen', 'behalten') then
     return jsonb_build_object('ok', false, 'grund', 'anderes_datum', 'akte', akte, 'vertrag', v.vertrag_am);
   end if;
-  perform public.vertrag_in_akte(v.id, p_am, p_akte_datum);
-  return jsonb_build_object('ok', true);
+  return jsonb_build_object('ok', true, 'absprache_bleibt', public.vertrag_in_akte(v.id, p_am, p_akte_datum));
 end $function$;
 
 -- ===== 4. Büro: Unterschrift am Gerät starten, neuer Link, abbrechen =====
@@ -265,6 +270,17 @@ revoke all on function public.vertrag_neu(text, text, jsonb, text, text), public
   public.vertrag_unterschrift_speichern(text, text, boolean, text), public.vertrag_widerrufen(text, text, text) from public, anon, authenticated;
 grant execute on function public.vertrag_digital_starten(text, text, jsonb, text, text, text, text), public.vertrag_link_neu(uuid), public.vertrag_abbrechen(uuid) to authenticated;
 grant execute on function public.vertrag_unterschrift_speichern(text, text, boolean, text), public.vertrag_widerrufen(text, text, text) to service_role;
+
+-- ===== Sicherung (W24): Unterschriften nur anhängen, nach den Verträgen =====
+do $w24$
+declare d text;
+begin
+  if to_regprocedure('public.w24_tabellen_liste()') is null then raise notice 'R4_C2: w24_tabellen_liste fehlt'; return; end if;
+  d := pg_get_functiondef('public.w24_tabellen_liste()'::regprocedure);
+  if strpos(d, '''vertrag_unterschriften''') > 0 then return; end if;
+  if d !~* '\mvalues\s*\(' then raise exception 'R4_C2: w24_tabellen_liste hat eine unerwartete Form'; end if;
+  execute regexp_replace(d, '\mvalues\s*\(', E'values\n    (93, ''vertrag_unterschriften'', ''fs'', ''fahrschule_id'', ''anhaengen''),\n    (', 'i');
+end $w24$;
 commit;
 notify pgrst, 'reload schema';
 

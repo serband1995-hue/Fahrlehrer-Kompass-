@@ -41,6 +41,7 @@ await db.exec(`
 const zm = lies("supabase/migrations/20261124_zm_01_zahlungsmail.sql"); const zi = zm.indexOf("create or replace function public.zm_darf(fs uuid)");
 await db.exec(zm.slice(zi, zm.indexOf("$function$;", zi) + 11)); await db.exec("grant execute on function public.zm_darf(uuid) to authenticated");
 const p7 = lies("supabase/migrations/20261222_p7_01_papierkorb_7_tage.sql"), pi = p7.indexOf("create table if not exists public.sd_datei_muell"); await db.exec(p7.slice(pi, p7.indexOf(");", pi) + 2));
+const W44 = lies("supabase/migrations/20261210_w44_02_fuhrpark.sql"), LISTE = W44.slice(W44.indexOf("create or replace function public.w24_tabellen_liste()")); await db.exec(LISTE.slice(0, LISTE.indexOf("$function$;") + 11));
 await db.exec(MIG); await db.exec(MIG2);
 await db.exec("grant all on all tables in schema public to service_role"); // wie bei Supabase voreingestellt
 const als = async (uid, f) => { await db.exec(`set test.uid = '${uid}'; set role authenticated`); try { return { wert: await f() }; } catch (e) { return { fehler: String(e.message) }; } finally { await db.exec("reset role; reset test.uid"); } };
@@ -104,6 +105,9 @@ ok("Neuer Vertrag: der alte Link ist tot", (await unter(d.wert.links[0].token)).
 await unter(d2.wert.links[0].token);
 await db.exec("alter table public.ausbildungsvertraege disable trigger trg_ausbildungsvertrag_fest"); await db.query("update public.ausbildungsvertraege set unterschrieben_am = unterschrieben_am - 22 where id = $1", [d2.wert.vertrag]); await db.exec("alter table public.ausbildungsvertraege enable trigger trg_ausbildungsvertrag_fest");
 ok("Widerruf nach mehr als 21 Tagen: nicht mehr über den Link", (await widerruf(d2.wert.links[0].token)).wert?.grund === "frist");
+const g = await start(BUERO, "s3", INHALT(), { akte: "behalten" }); await db.query("insert into public.schueler_vertragsdaten (schueler_id, fahrschule_id, reakt_cent, reakt_am, reakt_mit) values ('s3',$1,9900,$2,'Mutter') on conflict (schueler_id) do update set reakt_cent = 9900, reakt_am = excluded.reakt_am, reakt_mit = 'Mutter'", [(await v(g.wert.vertrag)).fahrschule_id, HEUTE]);
+const g1 = await unter(g.wert.links[0].token);
+ok("Absprache, die nach dem Verschicken des Links vereinbart wurde, bleibt nach der Unterschrift bestehen", g1.wert?.fertig === true && (await eins("select reakt_cent c, reakt_mit m from public.schueler_vertragsdaten where schueler_id = 's3'")).c === 9900, g1);
 const f = await start(BUERO, "s3", KIND({ schueler: { vorname: "Test", nachname: "Drei", geburtsdatum: JUNG } }), { akte: "behalten" }), fl = f.wert?.links || []; await unter(fl[0].token); await db.query("delete from public.schueler_aufgaben");
 const fw = await widerruf(fl[0].token), fa = await eins("select text from public.schueler_aufgaben");
 ok("Widerruf, bevor die Eltern unterschrieben haben: Vertrag kommt nicht zustande, Büro erfährt es, niemand kann mehr unterschreiben", fw.wert?.ok && (await v(f.wert.vertrag)).status === "ersetzt" && !!(await v(f.wert.vertrag)).widerrufen_am && /bevor alle unterschrieben hatten/.test(fa?.text || "") && (await unter(fl[1].token)).wert?.grund === "zu", [f, fw, fa]);
@@ -112,6 +116,8 @@ const muell = (await db.query("select pfad from public.sd_datei_muell")).rows.ma
 ok("Schüler gelöscht: auch die Datei ohne Unterschriften kommt auf die Lösch-Liste, die des unterschriebenen Vertrags nicht", muell.some((x) => x.endsWith(`/s1/${e.wert.vertrag}-ohne-unterschrift.pdf`)) && !muell.some((x) => x.includes(aid)), muell);
 ok("Schüler gelöscht: offener Vertrag samt Links weg, unterschriebener bleibt", e.wert?.ok && !(await v(e.wert.vertrag)) && !(await sig(e.wert.vertrag)).length && (await v(aid)).status === "unterschrieben", e);
 let nochmal = ""; try { await db.exec(MIG2); } catch (x) { nochmal = x.message; }
+const sich = (await db.query("select reihe, tabelle, art from public.w24_tabellen_liste() where tabelle in ('ausbildungsvertraege','vertrag_unterschriften') order by reihe")).rows;
+ok("Sicherung holt auch die Unterschriften zurück, nach den Verträgen, je einmal", sich.map((x) => x.tabelle + ":" + x.art).join() === "ausbildungsvertraege:anhaengen,vertrag_unterschriften:anhaengen", sich);
 ok("Wiederholen ohne Fehler, Daten bleiben", !nochmal && (await sig(kid)).length === 4, nochmal);
 let sperre = ""; try { await db.exec(RUECK2); } catch (x) { sperre = x.message; }
 ok("Rückweg bricht ab, solange es digital unterschriebene Verträge gibt", /erst sichern/.test(sperre), sperre);

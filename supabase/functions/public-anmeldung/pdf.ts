@@ -134,7 +134,7 @@ export function baueDokument(d: Dok): Uint8Array {
   const neueSeite = () => {
     s = { ops: [], bilder: [] }; seiten.push(s); y = SEITE_H - (dicht ? 42 : RAND);
     if (d.quer) { // zuerst zeichnen, damit der Text darüber liegt
-      const g = 96, b = breite(d.quer, g, true) * 0.7071;
+      const g = Math.min(96, Math.floor(700 / breite(d.quer, 1, true))), b = breite(d.quer, g, true) * 0.7071; // lange Schriftzüge kleiner, damit sie auf die Seite passen
       s.ops.push(`BT /F2 ${g} Tf 0.93 g 0.7071 0.7071 -0.7071 0.7071 ${((SEITE_B - b) / 2 + 24).toFixed(2)} ${((SEITE_H - b) / 2 - 24).toFixed(2)} Tm (${esc(winAnsi(d.quer))}) Tj ET 0 g`);
     }
   };

@@ -17,7 +17,7 @@ const mod = await import("node:module");
 const strip = (q) => typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(q, { mode: "strip" })
   : require("typescript").transpileModule(q, { compilerOptions: { module: require("typescript").ModuleKind.ESNext, target: require("typescript").ScriptTarget.ES2022 } }).outputText;
 const dir = mkdtempSync(join(tmpdir(), "anmeldung-"));
-for (const n of ["regeln", "pdf", "vertrag", "ausbildungsvertrag", "index"]) {
+for (const n of ["regeln", "pdf", "vertrag", "ausbildungsvertrag", "unterschrift", "index"]) {
   let q = readFileSync(join(FN, n + ".ts"), "utf8");
   q = q.replace(/^import \{ createClient \} from .*$/m, "const { createClient } = globalThis.__supa;").replace(/from "\.\/(\w+)\.ts"/g, 'from "./$1.mjs"');
   writeFileSync(join(dir, (n === "index" ? "fn" : n) + ".mjs"), strip(q));
