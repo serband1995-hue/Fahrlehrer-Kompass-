@@ -299,15 +299,16 @@ Deno.serve(async (req: Request) => {
       let inhalt: unknown = body.inhalt;
       if (body.vertrag_id !== undefined) {
         if (typeof body.vertrag_id !== "string" || !/^[0-9a-f-]{36}$/.test(body.vertrag_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
-        const { data: a } = await svc().from("ausbildungsvertraege").select("fahrschule_id, inhalt, fassung").eq("id", body.vertrag_id).maybeSingle();
+        const { data: a } = await svc().from("ausbildungsvertraege").select("fahrschule_id, inhalt, fassung, status").eq("id", body.vertrag_id).maybeSingle();
         if (!a || (p.rolle !== "super_admin" && a.fahrschule_id !== p.fahrschule_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
         if (a.fassung !== VERTRAG_FASSUNG && !body.behoerde) return json({ error: "Der Vertragstext wurde inzwischen geändert. Ist der Vertrag schon unterschrieben, gilt das unterschriebene Papier. Sonst bitte einen neuen Vertrag machen.", grund: "fassung" }, 409);
+        if (body.behoerde && a.status !== "unterschrieben") return json({ error: "Erst wenn der Vertrag unterschrieben ist, können wir ihn der Führerscheinstelle bestätigen." }, 409);
         inhalt = a.inhalt;
       }
       const v = leseVertrag(inhalt), offen = fehlt(v);
       if (offen.length) return json({ error: "Es fehlt noch: " + offen.join(", "), fehlt: offen }, 422);
       if (body.behoerde) { // Bestätigung der Fahrschule und Checkliste zu diesem Vertrag
-        if (v.leer) return json({ error: "Dafür braucht es einen Vertrag." }, 422);
+        if (v.leer || body.vertrag_id === undefined) return json({ error: "Dafür braucht es einen unterschriebenen Vertrag." }, 422);
         const ort = (x: unknown) => typeof x === "string" ? x.trim().slice(0, 80) : "";
         return json({ ok: true, fassung: VERTRAG_FASSUNG, freigegeben: VERTRAG_FREIGEGEBEN, dateiname: `Führerscheinstelle ${`${v.schueler.nachname} ${v.schueler.vorname}`.replace(/[^\p{L}\p{N} .-]+/gu, "").trim()}.pdf`, pdf_base64: base64(baueDokument(behoerdeDok(v, leseBehoerde(body.behoerde), ort(body.pruefort), ort(body.pruefstelle), ENTWURF_AV))) });
       }

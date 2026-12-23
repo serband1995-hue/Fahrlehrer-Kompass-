@@ -104,6 +104,7 @@ export type Block =
   | { art: "absatz"; text: string }
   | { art: "zeile"; label: string; wert: string } // „Name: Mia Muster“
   | { art: "abstand"; hoehe: number }
+  | { art: "platz"; hoehe: number } // so viel muss noch auf die Seite passen, sonst neue Seite (hält Zusammengehöriges zusammen)
   | { art: "unterschrift"; rolle: string; name: string; zeit: string; jpeg: Uint8Array | null }
   // Ausbildungsvertrag (Runde 4, C): Briefkopf, Kasten je Partei, Preistabelle, Ankreuzzeilen, Unterschriftsfelder zum Ausdrucken
   | { art: "kopf"; logo: Uint8Array | null; name: string; zeilen: string[] }
@@ -223,6 +224,8 @@ export function baueDokument(d: Dok): Uint8Array {
         zeile(z.z, !!z.fett, !!z.gruppe);
       });
       y -= 8;
+    } else if (b.art === "platz") {
+      platz(b.hoehe);
     } else if (b.art === "haken") {
       const z = umbrechen(b.text, 10, INNEN - 20), k = b.klein ? umbrechen(b.klein, 8.5, INNEN - 20) : [];
       platz(z.length * 13.5 + k.length * 11 + 4);
@@ -269,8 +272,9 @@ export function baueDokument(d: Dok): Uint8Array {
   // Fuß: auf jeder Seite
   seiten.forEach((p, i) => {
     s = p;
-    text(RAND, 30, d.fuss, 8, false, 0.4);
-    const n = `Seite ${i + 1} von ${seiten.length}`;
+    const n = `Seite ${i + 1} von ${seiten.length}`, platzFuss = INNEN - breite(n, 8) - 12;
+    let fuss = d.fuss; if (breite(fuss, 8) > platzFuss) { while (fuss.length > 4 && breite(fuss + "...", 8) > platzFuss) fuss = fuss.slice(0, -1); fuss = fuss.trimEnd() + "..."; } // sehr langer Name: nie in die Seitenzahl
+    text(RAND, 30, fuss, 8, false, 0.4);
     text(SEITE_B - RAND - breite(n, 8), 30, n, 8, false, 0.4);
   });
   // Objekte schreiben: 1 Katalog, 2 Seiten, 3 F1, 4 F2, 5.. Bilder, danach je Seite (Inhalt, Seite)

@@ -146,13 +146,14 @@ try {
     pruefe("V14 erst nach der Unterschrift: Vertragsdatum und Absprache noch leer", !(await db(page, () => window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").vertrag_am)) && vd.reakt_cent == null);
     await page.waitForSelector("[data-av-unterschrieben]");
     if (BILDER) await page.screenshot({ path: join(BILDER, "akte-gedruckt.png") });
+    pruefe("B0 Führerscheinstelle erst nach der Unterschrift", !(await page.$("[data-av-amt]")));
+    await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click();
+    await page.waitForFunction(() => /Unterschrieben am/.test(document.querySelector(".av-seite").innerText));
     await page.click("[data-av-amt]"); const a = page.locator("dialog[open]"); await a.waitFor();
     pruefe("B1 Führerscheinstelle passt zur PLZ des Schülers", await a.locator("[name=amt] option:checked").innerText() === "Führerscheinstelle Musterstadt");
     const [amtF] = await Promise.all([ctx.waitForEvent("page"), a.locator("button[value=ok]").click()]); const amtPdf = await pdfAus(amtF); await amtF.close();
     pruefe("B2 Bestätigung und Checkliste mit Behörde, Termin und Stempel-Hinweis", amtPdf.startsWith("%PDF-") && /Führerscheinstelle Musterstadt/.test(amt) && /example.org\/termin/.test(amt) && /Feld für den Stempel/.test(amt) && /Erste-Hilfe/.test(amt) && /TÜV/.test(amt));
     await page.waitForFunction(() => !document.querySelector("dialog[open]")); await page.waitForTimeout(300);
-    await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click();
-    await page.waitForFunction(() => /Unterschrieben am/.test(document.querySelector(".av-seite").innerText));
     const nach = await db(page, () => ({ s: window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").vertrag_am, r: reaktBetrag(S.schueler.find((s) => s.id === "s1")), andere: reaktBetrag(S.schueler.find((s) => s.id === "s3")) }));
     pruefe("V15 unterschrieben: Vertragsdatum in der Akte, Reaktivierung 120 € nur für diesen Schüler", nach.s === HEUTE && nach.r === 120 && nach.andere === 240, JSON.stringify(nach));
     if (BILDER) await page.screenshot({ path: join(BILDER, "akte-unterschrieben.png") });
@@ -243,6 +244,31 @@ try {
     await page.click("[data-av-machen]"); await dlg(page).waitFor();
     pruefe("O1 Angaben aus der Anmeldung stehen im Vertrag, Drucken geht sofort", r.vorname === "Erika" && await dlg(page).locator("[name=nachname]").inputValue() === "von Beispiel" && await dlg(page).locator("button[value=ok]").isEnabled() && !/richtig getrennt/.test(await dlg(page).innerText()));
     await ctx.close();
+  }
+  { // ---------- Papier: Überschrift, Häkchen und alle Unterschriften immer auf derselben Seite; Datenschutz-Satz ohne Adresse bricht nicht ab
+    const grund = (n, eltern, o = {}) => A.leseVertrag(Object.assign({ datum: HEUTE, klasse: "B", firma: { name: "Muster", strasse: "S 1", plz: "12345", ort: "O", agb_url: "www.example.org/agb", datenschutz_url: "www.example.org/ds" }, schueler: { vorname: "Kim", nachname: "Jung", geburtsdatum: "2001-01-01", strasse: "W 1", plz: "12345", ort: "O", telefon: "1" }, regeln: { reaktivierung_cent: 24000 }, eltern, minderjaehrig: eltern.length > 0, posten: Array.from({ length: n }, (_, i) => ({ bezeichnung: "Leistung " + i, einheit: "je Stunde", anzahl: 1, preis_cent: 100 })) }, o));
+    const getrennt = [];
+    for (const eltern of [[], ["Petra Jung"], ["Petra Jung", "Paul Jung"]]) for (let n = 1; n <= 40; n++) {
+      const seiten = Buffer.from(baueDokument(A.vertragDok(grund(n, eltern), null, undefined))).toString("latin1").split("endstream").filter((t) => /BT/.test(t));
+      const mit = seiten.filter((t) => /Unterschriften\)/.test(t)), felder = seiten.filter((t) => /Gesetzliche Vertretung|die Fahrschule\)/.test(t));
+      if (mit.length !== 1 || felder.length !== 1 || mit[0] !== felder[0]) getrennt.push(eltern.length + "/" + n);
+    }
+    pruefe("W1 Unterschriften stehen bei 1 bis 40 Preiszeilen nie auf einem losen Blatt", !getrennt.length, getrennt.join(" "));
+    const ds = JSON.stringify(A.vertragDok(grund(1, []), null, undefined)), ohne = JSON.stringify(A.vertragDok(A.leseVertrag({ ...grund(1, []), firma: { name: "Muster" } }), null, undefined));
+    pruefe("W2 ohne Adresse der Datenschutzhinweise endet der Satz sauber", /Mehr dazu: www\.example\.org\/ds/.test(ds) && !/Mehr dazu/.test(ohne));
+    const lang = Buffer.from(baueDokument(A.vertragDok(grund(1, [], { schueler: { vorname: "Maximiliane-Alexandra Konstantina Friederike Elisabeth Anna", nachname: "von und zu Musterhausen-Beispielstadt am See im Tal", geburtsdatum: "2001-01-01", strasse: "W 1", plz: "12345", ort: "O", telefon: "1" } }), null, undefined))).toString("latin1");
+    pruefe("W3 sehr langer Name im Fuß wird gekürzt", /Ausbildungsvertrag [^)]*\.\.\.\)/.test(lang));
+  }
+  { // ---------- Fehlt etwas in den Einstellungen: dorthin springen, Eingaben sind gespeichert. Altvertrag neutral. Gültiger Vertrag bleibt neben dem neuen sichtbar.
+    const { page, ctx, konsole } = await start({ hash: "#akte?id=s2&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]"); await page.evaluate(() => { window.__FAKE.tabellen.fahrschule_briefkopf[0].strasse = ""; });
+    pruefe("W4 Vertrag von früher: neutral statt rot", /Vertrag vom \d\d\.\d\d\.\d{4}, nicht im Kompass gemacht/.test(await page.innerText(".av-seite")) && await page.locator(".av-seite .status-punkt.rot").count() === 0);
+    await page.click("[data-av-machen]"); await dlg(page).locator("[name=geburtsort]").fill("Musterdorf"); await dlg(page).locator("[data-av-feld='thema:vertrag']").first().click();
+    await page.waitForSelector("form[data-av-bk]"); await page.waitForTimeout(900);
+    pruefe("W5 „Es fehlt noch“ führt in die Einstellungen, Eingaben sind gespeichert", /thema=vertrag/.test(page.url()) && await page.locator("form[data-av-bk]").count() === 1 && await db(page, () => window.__FAKE.tabellen.schueler_vertragsdaten.some((d) => d.schueler_id === "s2" && d.geburtsort === "Musterdorf")), page.url());
+    await page.evaluate(() => { const f = { schueler_id: "s2", fahrschule_id: S.fsId, weg: "papier", fassung: "x", bearbeiter: "" }; window.__FAKE.tabellen.ausbildungsvertraege.push({ ...f, id: "g1", status: "unterschrieben", vertrag_am: "2026-07-01", unterschrieben_am: "2026-07-02", erstellt_am: "2026-07-01T08:00:00Z" }, { ...f, id: "g2", status: "gedruckt", vertrag_am: "2026-12-01", unterschrieben_am: null, erstellt_am: "2026-12-01T08:00:00Z" }); location.hash = "#akte?id=s2&reiter=vertrag"; });
+    await page.waitForSelector(".av-seite"); await page.evaluate(() => { delete BVertrag._test.V.liste.s2; zeichne(); }); await page.waitForSelector(".av-gilt");
+    pruefe("W6 neuer gedruckter Vertrag: der gültige steht weiter da, mit Drucken und Führerscheinstelle", /Bis dahin gilt der Vertrag vom 01\.07\.2026/.test(await page.innerText(".av-gilt")) && await page.locator('.av-gilt [data-av-druck="g1"]').count() === 1 && await page.locator('.av-gilt [data-av-amt="g1"]').count() === 1 && await page.locator("[data-av-amt]").count() === 1);
+    pruefe("W7 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
   }
   { // ---------- alte Datenbank: kein Reiter, alles andere wie bisher
     const { page, ctx } = await start({ hash: "#akte?id=s1", vorbereiten: function (F) { F.fehler = { schueler_vertragsdaten: "Could not find the table 'public.schueler_vertragsdaten' in the schema cache" }; } }); await page.waitForSelector(".akte-tabs");

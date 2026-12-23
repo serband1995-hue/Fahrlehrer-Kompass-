@@ -139,14 +139,14 @@
   // Was fehlt noch? [Text, Feldname]. Gleiche Liste prüft der Server noch einmal (fehlt() in ausbildungsvertrag.ts, scripts/vertrag-test.mjs vergleicht beide)
   function fehlt(v) {
     const l = [], s = v.schueler, a = v.firma, n = (w, feld, wenn) => { if (wenn) l.push([w, feld]); };
-    n("Name und Anschrift der Fahrschule (Einstellungen)", "", !a.name || !a.strasse || !a.plz || !a.ort);
+    n("Name und Anschrift der Fahrschule (Einstellungen)", "thema:vertrag", !a.name || !a.strasse || !a.plz || !a.ort);
     n("Vor- und Nachname", s.vorname ? "nachname" : "vorname", !s.vorname || !s.nachname);
     n("Geburtsdatum", "geburtsdatum", !/^\d{4}-\d{2}-\d{2}$/.test(s.geburtsdatum));
     n("Anschrift", !s.strasse ? "strasse" : !s.plz ? "plz" : "ort", !s.strasse || !s.plz || !s.ort);
     n("Telefon oder E-Mail", "telefon", !s.telefon && !s.email);
     n("Führerscheinklasse", "", !v.klasse);
-    n("AGB der Fahrschule (Einstellungen)", "", !v.agb && !a.agb_url);
-    n("Preise für diese Klasse oder ein Paket", "", !v.posten.length || v.posten.some((p) => !(p.preis_cent >= 0) || !(p.anzahl > 0)));
+    n("AGB der Fahrschule (Einstellungen)", "thema:vertrag", !v.agb && !a.agb_url);
+    n("Preise für diese Klasse oder ein Paket", "thema:preise", !v.posten.length || v.posten.some((p) => !(p.preis_cent >= 0) || !(p.anzahl > 0)));
     n("Name eines Elternteils", "eltern1", v.minderjaehrig && !v.eltern.length);
     return l;
   }
@@ -254,6 +254,7 @@
       if (erg.konflikte.length) { toast("Telefon, E-Mail oder Anschrift hat gerade jemand anderes geändert. Bitte das Fenster schließen und neu öffnen.", true); return false; }
       return vdSpeichern(x, { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum || null, geburtsort: f.geburtsort, eltern: f.eltern, bf17: f.bf17 });
     }
+    let standAlt = null;
     function pruefen() {
       const f = werte(), v = inhalt(x, f, b), offen = fehlt(v), jung = v.minderjaehrig, hin = dlg.querySelector("[data-av-hinweis]");
       dlg.querySelector("[data-av-eltern]").hidden = !jung;
@@ -261,15 +262,28 @@
       hin.hidden = !(pr.vorher && f.datum); hin.textContent = pr.vorher ? `Am ${datumDE(f.datum)} gab es noch keine Preisliste. Im Vertrag stehen die ersten eingetragenen Preise.` : "";
       ok.disabled = !!(offen.length || f.fehler);
       stand.classList.toggle("fertig", !ok.disabled);
-      stand.innerHTML = f.fehler && !offen.length ? `<p>${esc(f.fehler)}</p>` : offen.length ? `<p><b>Es fehlt noch:</b></p><ul>${offen.map(([w, n]) => `<li>${n ? `<button type="button" class="av-fehlt" data-av-feld="${n}">${esc(w)}</button>` : esc(w)}</li>`).join("")}</ul>`
+      const neu = f.fehler && !offen.length ? `<p>${esc(f.fehler)}</p>` : offen.length ? `<p><b>Es fehlt noch:</b></p><ul>${offen.map(([w, n]) => `<li>${n ? `<button type="button" class="av-fehlt" data-av-feld="${n}">${esc(w)}</button>` : esc(w)}</li>`).join("")}</ul>`
         : `<p><b>Alles da.</b> <button type="button" class="knopf klein" data-av-ansehen>Vorher ansehen</button></p>`;
+      if (standAlt !== neu) { stand.innerHTML = neu; standAlt = neu; } // nur bei Änderung: sonst verschwindet der Knopf beim Verlassen eines Feldes unter dem Finger und der Tipp geht ins Leere
     }
     form.addEventListener("input", pruefen);
     form.addEventListener("change", (ev) => { if (ev.target.name === "datum") grundListe(); pruefen(); });
     stand.addEventListener("click", (ev) => {
-      const k = ev.target.closest("[data-av-feld]"); if (k) { const i = form[k.dataset.avFeld]; if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } return; }
+      const k = ev.target.closest("[data-av-feld]");
+      if (k && k.dataset.avFeld.startsWith("thema:")) { zuThema(k, k.dataset.avFeld.slice(6)); return; }
+      if (k) { const i = form[k.dataset.avFeld]; if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } return; }
       const a = ev.target.closest("[data-av-ansehen]"); if (a) pdfOeffnen({ inhalt: inhalt(x, werte(), b) }, a);
     });
+    // Fehlt etwas in den Einstellungen: Eingaben zuerst speichern, dann dorthin
+    async function zuThema(k, thema) {
+      const f = werte(); if (f.fehler) { toast(f.fehler, true); return; }
+      k.disabled = true;
+      try { if (!(await datenSpeichern(f))) return; } finally { k.disabled = false; }
+      dlg.dataset.geaendert = "";
+      let weg = false; const hin = () => { if (weg) return; weg = true; W.removeEventListener("popstate", hin); location.hash = `#einstellungen?thema=${thema}`; };
+      W.addEventListener("popstate", hin); setTimeout(hin, 700); // das Schließen geht im Verlauf einen Schritt zurück, erst danach weiter
+      dlg.close();
+    }
     dlg.querySelector("[data-av-speichern]").addEventListener("click", async (ev) => {
       const f = werte(); if (f.fehler) { toast(f.fehler, true); return; }
       ev.target.disabled = true;
@@ -322,6 +336,7 @@
   }
   function unterschriebenDialog(x, v) {
     const heute = KR.todayISO();
+    $("toast").classList.remove("zeigen"); // der Hinweis vom Drucken ist damit erledigt
     oeffneDialog("Vertrag ist unterschrieben", `<div class="formular">
         <label class="voll">Unterschrieben am<input type="date" name="am" required value="${esc(heute)}" max="${esc(heute)}"></label>
         <label class="voll">Foto oder Scan vom Vertrag (freiwillig)<input type="file" name="datei" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,application/pdf,image/*"></label>
@@ -355,6 +370,7 @@
       toast("Absprache gespeichert"); zeichne(); return true;
     });
     if (vd.reakt_cent != null) {
+      dlg.classList.add("av-dialog");
       dlg.querySelector("footer").insertAdjacentHTML("afterbegin", `<button class="knopf" type="button" data-av-reaktweg>Preisliste gilt wieder</button>`);
       dlg.querySelector("[data-av-reaktweg]").addEventListener("click", async () => { if (await vdSpeichern(x, { reakt_cent: null, reakt_am: null, reakt_mit: "" })) { dlg.dataset.geaendert = ""; dlg.close(); toast("Es gilt wieder die Preisliste"); zeichne(); } });
     }
@@ -370,14 +386,14 @@
   const tagVon = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : datumDE(d.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })); };
   function akteVertrag(x) {
     const c = V.liste[x.id], vd = W.vdVon(x.id) || {}, da = c && c.fs === S.fsId;
-    const gedruckt = da && c.liste.find((v) => v.status === "gedruckt"), fertig = da && c.liste.find((v) => v.status === "unterschrieben"), akt = gedruckt || fertig;
+    const gedruckt = da && c.liste.find((v) => v.status === "gedruckt"), fertig = da && c.liste.find((v) => v.status === "unterschrieben");
     const amt = (v) => `<button type="button" class="knopf" data-av-amt="${esc(v.id)}">Für die Führerscheinstelle</button>`;
     const punkt = (f, txt) => `<p class="av-status">${aktePunkt(f, txt)}</p>`;
     const kopf = !da ? `<p class="leer">Wird geladen …</p>` : c.fehler ? `<p class="fl-warnung" role="alert">Gerade nicht abrufbar: ${esc(c.fehler)} <button type="button" class="knopf klein" data-av-neuladen>Erneut laden</button></p>`
-      : gedruckt ? `${punkt("gelb", `Gedruckt am ${tagVon(gedruckt.erstellt_am)}, wartet auf die Unterschrift`)}<div class="knopfreihe"><button type="button" class="knopf haupt" data-av-unterschrieben>Ist unterschrieben</button><button type="button" class="knopf" data-av-druck="${esc(gedruckt.id)}">Noch einmal drucken</button>${amt(gedruckt)}<button type="button" class="knopf" data-av-machen>Neu machen</button></div>`
+      : gedruckt ? `${punkt("gelb", `Gedruckt am ${tagVon(gedruckt.erstellt_am)}, wartet auf die Unterschrift`)}<div class="knopfreihe"><button type="button" class="knopf haupt" data-av-unterschrieben>Ist unterschrieben</button><button type="button" class="knopf" data-av-druck="${esc(gedruckt.id)}">Noch einmal drucken</button><button type="button" class="knopf" data-av-machen>Neu machen</button></div>${fertig ? `<div class="av-gilt">${punkt("gruen", `Bis dahin gilt der Vertrag vom ${datumDE(fertig.vertrag_am)}, unterschrieben am ${datumDE(fertig.unterschrieben_am)}`)}<div class="knopfreihe"><button type="button" class="knopf" data-av-druck="${esc(fertig.id)}">Diesen drucken</button>${amt(fertig)}</div></div>` : ""}`
       : fertig ? `${punkt("gruen", `Unterschrieben am ${datumDE(fertig.unterschrieben_am)}`)}<p class="leise klein">Vertragsdatum ${esc(datumDE(fertig.vertrag_am))}. Preise und Text dieses Vertrags ändern sich nicht mehr.</p><div class="knopfreihe"><button type="button" class="knopf" data-av-druck="${esc(fertig.id)}">Noch einmal drucken</button>${amt(fertig)}<button type="button" class="knopf" data-av-machen>Neuer Vertrag</button></div>`
-      : `${punkt("rot", "Noch kein Vertrag im Kompass")}${x.vertrag_am ? `<p class="leise klein">In der Akte steht als Vertragsdatum der ${esc(datumDE(x.vertrag_am))}.</p>` : ""}<div class="knopfreihe"><button type="button" class="knopf haupt" data-av-machen>Vertrag machen</button><button type="button" class="knopf" data-av-leer>Leeres Formular</button></div>`;
-    const alte = da ? c.liste.filter((v) => v !== akt) : [];
+      : `${x.vertrag_am ? punkt("", `Vertrag vom ${datumDE(x.vertrag_am)}, nicht im Kompass gemacht`) : punkt("rot", "Noch kein Vertrag")}<div class="knopfreihe"><button type="button" class="knopf haupt" data-av-machen>Vertrag machen</button><button type="button" class="knopf" data-av-leer>Leeres Formular</button></div>`;
+    const alte = da ? c.liste.filter((v) => v !== gedruckt && v !== fertig) : [];
     const reakt = vd.reakt_cent != null ? `<p><b>${esc(prEuro(vd.reakt_cent))}</b>, vereinbart am ${esc(datumDE(vd.reakt_am))}${vd.reakt_mit ? (vd.reakt_mit === "Ausbildungsvertrag" ? " im Ausbildungsvertrag" : ", " + esc(vd.reakt_mit)) : ""}</p>` : `<p><b>${reaktHeuteText() === "entfällt" ? "entfällt" : esc(prEuro(Math.round(reaktBetrag(x) * 100)))}</b> nach Preisliste</p>`;
     return `<div class="av-seite"><section class="karte akte-karte"><h3>Ausbildungsvertrag</h3>${kopf}</section>
       <section class="karte akte-karte"><div class="karte-kopf"><h3>Reaktivierung</h3><button type="button" class="knopf klein" data-av-reakt>Absprache eintragen</button></div>${reakt}</section>
