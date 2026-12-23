@@ -40,7 +40,7 @@
   .meldung{border-radius:12px;padding:12px 14px;margin:0 0 14px;font-weight:600;background:var(--rot-soft);color:var(--rot);border:1px solid var(--rot);}
   .meldung ul{margin:4px 0 0;padding-left:20px;}
   .knoepfe{display:flex;flex-direction:column;gap:10px;margin:6px 0 0;}
-  .knopf{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font:inherit;font-weight:700;cursor:pointer;text-decoration:none;}
+  .knopf{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:8px 18px;border-radius:24px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font:inherit;font-weight:700;cursor:pointer;text-decoration:none;}
   .knopf.haupt{background:var(--ink);border-color:var(--ink);color:var(--ink-auf);}
   .knopf:disabled{opacity:.55;cursor:default;}
   #absenden{padding-left:8px;padding-right:8px;}
@@ -118,11 +118,12 @@ function el(tag, attr, ...kinder) {
   return e;
 }
 async function api(body) {
-  let res;
-  try { res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  let res; // hängt das Netz, nicht ewig warten (Unterschreiben und Widerruf brauchen auf dem Server länger)
+  const grenze = AbortSignal.timeout ? AbortSignal.timeout(["av_unterschreiben", "av_widerruf"].includes(body.action) ? 60000 : 30000) : undefined;
+  try { res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: grenze }); }
   catch (e) { const f = new Error("Keine Verbindung. Bitte " + w("prüfe dein Netz und versuche", "prüfen Sie Ihr Netz und versuchen Sie") + " es noch einmal."); f.netz = true; throw f; }
   let data = null; try { data = await res.json(); } catch (e) { /* keine Antwort zum Lesen */ }
-  if (!res.ok || !data) { const f = new Error((data && data.error) || "Da ist etwas schiefgelaufen. Bitte " + w("versuche", "versuchen Sie") + " es noch einmal."); f.status = res.status; f.data = data || {}; f.netz = res.status >= 500; throw f; }
+  if (!res.ok || !data) { const f = new Error((data && data.error) || "Da ist etwas schiefgelaufen. Bitte " + w("versuche", "versuchen Sie") + " es noch einmal."); f.status = res.status; f.data = data || {}; f.netz = res.status >= 500 || res.ok; throw f; }
   return data;
 }
 const zone = { timeZone: "Europe/Berlin" };
@@ -155,7 +156,7 @@ async function pdf(aktion, k, meld, speichern) {
   try {
     const r = await api({ action: aktion, u: TOKEN });
     const url = URL.createObjectURL(blobAus(r));
-    if (fenster && !fenster.closed) { try { fenster.opener = null; } catch (e) { /* egal */ } fenster.location.href = url; }
+    if (fenster && !fenster.closed) { try { fenster.opener = null; fenster.document.body.textContent = "Das PDF ist fertig. Zeigt " + w("dein", "Ihr") + " Gerät es hier nicht an, liegt es bei den Downloads."; } catch (e) { /* egal */ } fenster.location.href = url; }
     else { const l = el("a", { href: url, download: r.dateiname || "Ausbildungsvertrag.pdf" }); document.body.append(l); l.click(); l.remove(); }
     setTimeout(() => URL.revokeObjectURL(url), 600000);
   } catch (e) {
@@ -347,30 +348,32 @@ function bestaetigungKarte() {
 }
 
 /* ---------- Widerruf in zwei Schritten (§ 356a BGB) ---------- */
+let wLaeuft = false, wUnklar = false; // wird gerade gesendet · Netzfehler: vielleicht ist der Widerruf trotzdem angekommen
 function zeigeWiderrufForm(d) {
   const name = el("input", { type: "text", id: "wName", maxlength: 120, autocomplete: "name", value: d.name || "" });
   const mail = el("input", { type: "email", id: "wMail", maxlength: 200, autocomplete: "email", inputmode: "email" });
   const meld = el("p", { class: "meldung", role: "alert", id: "wMeld", hidden: true });
   const ab = el("button", { class: "knopf haupt", type: "submit", id: "widerrufSenden", text: "Widerruf bestätigen" });
+  const zurueck = knopf("Zurück", "", () => history.back());
   const form = el("form", { class: "karte", novalidate: true },
     el("h2", { text: "Vertrag widerrufen" }),
     el("p", { text: "Mit „Widerruf bestätigen“ wird der Ausbildungsvertrag widerrufen. Einen Grund brauchen wir nicht." }),
     el("label", { class: "feld", for: "wName" }, el("span", { text: w("Dein Name", "Ihr Name") }), name),
     el("label", { class: "feld", for: "wMail" }, el("span", { text: "E-Mail für die Bestätigung" }), mail),
-    meld, el("div", { class: "knoepfe" }, ab, knopf("Zurück", "", () => history.back())));
+    meld, el("div", { class: "knoepfe" }, ab, zurueck));
   zeige("Ausbildungsvertrag", form);
   form.addEventListener("input", (e) => { e.target.removeAttribute("aria-invalid"); meld.hidden = true; });
-  let laeuft = false;
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (laeuft) return;
+    if (wLaeuft) return;
     meld.hidden = true; name.removeAttribute("aria-invalid"); mail.removeAttribute("aria-invalid");
     const falsch = name.value.trim().length < 2 ? [name, w("Bitte trage deinen Namen ein.", "Bitte tragen Sie Ihren Namen ein.")]
       : !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(mail.value.trim()) ? [mail, w("Bitte trage eine gültige E-Mail-Adresse ein.", "Bitte tragen Sie eine gültige E-Mail-Adresse ein.")] : null;
     if (falsch) { falsch[0].setAttribute("aria-invalid", "true"); meld.textContent = falsch[1]; meld.hidden = false; falsch[0].focus(); return; }
-    laeuft = true; ab.disabled = true; ab.textContent = "Wird gesendet …";
+    wLaeuft = true; ab.disabled = zurueck.disabled = true; ab.textContent = "Wird gesendet …";
     try {
       const r = await api({ action: "av_widerruf", u: TOKEN, name: name.value.trim(), email: mail.value.trim(), bestaetigt: true });
+      wLaeuft = wUnklar = false;
       D = Object.assign({}, d, { stand: "widerrufen", bestaetigt: r.mail !== "fehler", widerrufen_am: r.am, widerruf_bis: null, kopie: d.stand === "schon" ? false : d.kopie });
       history.replaceState(null, "");
       zeige("Ausbildungsvertrag", el("div", { class: "karte fertig", id: "eingegangen" }, el("div", { class: "haken-gross", "aria-hidden": "true", text: "✓" }),
@@ -380,7 +383,7 @@ function zeigeWiderrufForm(d) {
         r.mail === "fehler" ? null : el("p", { class: "klein", text: w("Kommt keine E-Mail an, merke dir Datum und Uhrzeit und sag der Fahrschule Bescheid.", "Kommt keine E-Mail an, notieren Sie Datum und Uhrzeit und geben Sie der Fahrschule Bescheid.") })),
         r.mail === "fehler" ? bestaetigungKarte() : null);
     } catch (err) {
-      laeuft = false; ab.disabled = false; ab.textContent = "Widerruf bestätigen";
+      wLaeuft = false; wUnklar = wUnklar || !!err.netz; ab.disabled = zurueck.disabled = false; ab.textContent = "Widerruf bestätigen";
       const g = err.data && err.data.grund;
       meld.textContent = err.message + (g === "frist" || g === "zu" ? w(" Schreib deiner Fahrschule, zum Beispiel per E-Mail.", " Schreiben Sie der Fahrschule, zum Beispiel per E-Mail.") : err.netz ? w(" Tippe noch einmal auf den Knopf.", " Tippen Sie noch einmal auf den Knopf.") : "");
       meld.hidden = false;
@@ -388,8 +391,11 @@ function zeigeWiderrufForm(d) {
   });
 }
 window.addEventListener("popstate", (e) => {
+  if (wLaeuft) { history.pushState({ widerruf: 1 }, ""); return; } // erst die Antwort abwarten, sonst hält man den Widerruf für gesendet
   if (!D || !["schon", "fertig", "widerrufen"].includes(D.stand)) return;
-  if (e.state && e.state.widerruf && D.stand !== "widerrufen") zeigeWiderrufForm(D); else zeichne(D);
+  if (e.state && e.state.widerruf && D.stand !== "widerrufen") zeigeWiderrufForm(D);
+  else if (wUnklar) { wUnklar = false; laden(); } // echten Stand holen
+  else zeichne(D);
 });
 
 /* ---------- Laden ---------- */
@@ -414,6 +420,7 @@ async function laden(hinweis) {
     else einfach(e.message, true);
   }
 }
+if (history.state) history.replaceState(null, ""); // neu geladen im Widerruf-Formular: „Zurück“ zählt wieder von hier
 if (TOKEN) laden();
 else einfach("Hier fehlt der Link deiner Fahrschule. Bitte öffne den Link oder scanne den QR-Code noch einmal.");
 </script>

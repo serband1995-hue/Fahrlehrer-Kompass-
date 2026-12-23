@@ -68,7 +68,7 @@ async function kunde(antworten, { breite = 360, hoehe = 740, dunkel = false, tok
     if (!url.includes("/functions/v1/public-anmeldung")) { fremd.push(url); return r.abort(); }
     if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" } });
     const body = JSON.parse(r.request().postData() || "{}"); anfragen.push(body);
-    if (verzoegern && body.action === "av_unterschreiben") await new Promise((x) => setTimeout(x, verzoegern));
+    if (verzoegern && ["av_unterschreiben", "av_widerruf"].includes(body.action)) await new Promise((x) => setTimeout(x, verzoegern));
     const a = antworten(body, anfragen.filter((q) => q.action === body.action).length);
     if (a === "netz") return r.abort("failed");
     return r.fulfill({ status: a.status || 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(a.data) });
@@ -220,6 +220,17 @@ try {
     await page.click("#bestaetigungNochmal"); await page.waitForFunction(() => /Bestätigung ist verschickt/.test(document.querySelector("#bestaetigung").textContent));
     pruefe("W12 geklappt: Knopf weg, Widerruf nur einmal ausgefüllt", await page.locator("#bestaetigungNochmal").count() === 0 && anfragen.filter((q) => q.action === "av_widerruf" && q.name).length === 1 && !fehler.length, fehler.join()); await ctx.close();
   }
+  { // ---------- Widerruf bei schlechtem Netz: Zurück bricht nichts still ab, danach steht der echte Stand da. Neu laden im Formular
+    const am = "2026-12-23T13:05:00Z"; let da = false;
+    const { page, ctx, anfragen, fehler } = await kunde((q) => { if (q.action === "av_laden") return { data: da ? FERTIG({ stand: "widerrufen", widerruf_bis: null, widerrufen_am: am }) : FERTIG() }; da = true; return "netz"; }, { verzoegern: 1200 });
+    await page.click("#widerrufStart"); await page.waitForSelector("#wMail"); await page.reload(); await page.waitForSelector("#widerrufStart"); await page.click("#widerrufStart"); await page.waitForSelector("#wMail"); await page.goBack(); await page.waitForTimeout(200);
+    pruefe("W13 nach Neuladen im Formular führt Zurück gleich beim ersten Mal zurück", await page.locator("#wMail").count() === 0 && await page.locator("#widerrufStart").isVisible());
+    await page.click("#widerrufStart"); await page.fill("#wMail", "kim@example.org"); await page.click("#widerrufSenden"); await page.evaluate(() => history.back()); await page.waitForTimeout(200);
+    const bleibt = await page.locator("#widerrufSenden").innerText(); await page.waitForSelector("#wMeld:not([hidden])");
+    pruefe("W14 Zurück während des Sendens: Formular bleibt, der Fehler ist zu sehen", /Wird gesendet/.test(bleibt) && /Keine Verbindung/.test(await page.locator("#wMeld").innerText()), bleibt);
+    await page.goBack(); await page.waitForSelector("#widerrufen");
+    pruefe("W15 Antwort ging verloren: Zurück holt den echten Stand (widerrufen)", /widerrufen/.test(await inhalt(page)) && anfragen.filter((q) => q.action === "av_laden").length === 3 && !fehler.length, fehler.join()); await ctx.close();
+  }
   { // ---------- Widerruf, solange noch jemand fehlt („schon“ + online)
     const SCHON = { ok: true, stand: "schon", rolle: "schueler", name: "Kim Muster", fahrschule: "Fahrschule Muster GmbH", weg: "online", entwurf: null, andere: [{ name: "Pat Muster", rolle: "eltern", da: false }] };
     const { page, ctx, anfragen, fehler } = await kunde((q) => (q.action === "av_laden" ? { data: SCHON } : { data: { ok: true, am: "2026-12-23T13:05:00Z", schon: false, mail: "gesendet" } }));
@@ -296,7 +307,8 @@ try {
   for (const [name, o] of [["Schalter aus (Leitung)", { nutzer: "ad-1" }], ["Tabelle fehlt (Super-Admin)", { vorbereiten: function (F) { F.fehler = { vertrag_unterschriften: "Could not find the table 'public.vertrag_unterschriften' in the schema cache" }; F.spaltenFehlen = { ausbildungsvertraege: ["dokument_id"] }; } }]]) {
     const { page, ctx, konsole } = await buero(o);
     const d = await machen(page);
-    pruefe(`B0 ${name}: keine Wahl, Knopf „Vertrag drucken“`, await d.locator("[name=av_weg]").count() === 0 && !/Wie wird unterschrieben/.test(await d.innerText()) && await d.locator("button[value=ok]").innerText() === "Vertrag drucken");
+    await d.locator("[name=av_weg][value=papier]").check();
+    pruefe(`B0 ${name}: nur Papier (hier oder zu Hause), Knopf „Vertrag drucken“`, await d.locator("[name=av_weg]").count() === 2 && !/Wie wird unterschrieben/.test(await d.innerText()) && await d.locator("button[value=ok]").innerText() === "Vertrag drucken");
     const [neu] = await Promise.all([ctx.waitForEvent("page"), d.locator("button[value=ok]").click()]); await page.waitForFunction(() => !document.querySelector("dialog.av-dialog")); await neu.close();
     await page.waitForSelector("[data-av-unterschrieben]");
     pruefe(`B0b ${name}: Papier wie bisher, keine Fehler`, await tab(page, () => window.__FAKE.tabellen.ausbildungsvertraege[0].status) === "gedruckt" && !konsole.length, konsole.join(" | ")); await ctx.close();
@@ -304,7 +316,7 @@ try {
   { // ---------- hier in der Fahrschule, minderjährig mit zwei Eltern, anderes Datum, Häkchen, fertig, nachholen, Widerruf
     const { page, ctx, konsole } = await buero({ sid: "s2" });
     const d = await machen(page);
-    pruefe("B1 Wahl da, Vorgabe Papier", await d.locator("[name=av_weg]").count() === 3 && await d.locator("[name=av_weg][value=papier]").isChecked() && await d.locator("button[value=ok]").innerText() === "Vertrag drucken");
+    pruefe("B1 Wahl da (zweimal Papier, zweimal digital), nichts vorgewählt", await d.locator("[name=av_weg]").count() === 4 && await d.locator("[name=av_weg]:checked").count() === 0 && /Wo unterschrieben wird/.test(await d.locator("[data-av-stand]").innerText()) && await d.locator("button[value=ok]").innerText() === "Vertrag drucken");
     await d.locator("[name=eltern1]").fill("Pat Jung"); await d.locator("[name=eltern2]").fill("Chris Jung"); await d.locator("[name=datum]").fill(HEUTE);
     await d.locator("[name=av_weg][value=vor_ort]").check();
     pruefe("B2 Knopf heißt „Weiter zur Unterschrift“", await d.locator("button[value=ok]").innerText() === "Weiter zur Unterschrift"); await bild(page, "buero-wahl");
@@ -363,10 +375,32 @@ try {
     pruefe("B18b früh widerrufen (ersetzt): rote Meldung bleibt oben, kein Geld-Satz", /bevor alle unterschrieben hatten.*14:05 Uhr/s.test(await page.locator(".av-widerruf").innerText()) && !/zurückzahlen/.test(await page.locator(".av-widerruf").innerText()) && /widerrufen am 23\.12\.2026/.test(await page.locator(".av-alte").textContent()) && await page.locator("[data-av-machen]").count() === 1);
     pruefe("B19 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
   }
+  { // ---------- langsames Netz: während geprüft und gespeichert wird, geht nichts zu; Bildschirmsperre behält die Links
+    const { page, ctx, konsole } = await buero({ breite: 360, hoehe: 740 });
+    const d = await machen(page); await d.locator("[name=email]").fill("erika@example.org"); await d.locator("[name=av_weg][value=online]").check();
+    await page.evaluate(() => { const F = window.__FAKE, f = F.functions["public-anmeldung"]; F.functions["public-anmeldung"] = (b) => new Promise((gut) => { window.__weiter = () => { F.functions["public-anmeldung"] = f; gut(f(b)); }; }); });
+    await d.locator("button[value=ok]").click(); await page.waitForFunction(() => window.__weiter);
+    const text = await d.locator("button[value=ok]").innerText(); await page.keyboard.press("Escape"); await page.evaluate(() => history.back()); await page.waitForTimeout(300);
+    pruefe("N1 „Weiter zur Unterschrift“ im langsamen Netz: Knöpfe gesperrt, Fenster bleibt", text === "Wird geprüft …" && await d.isVisible() && await d.locator("header button").isDisabled() && await d.locator("footer button:enabled").count() === 0, text);
+    await page.evaluate(() => window.__weiter()); const z = page.locator("dialog.av-zeichnen"); await z.waitFor(); pruefe("N1b danach ist alles wieder frei", await d.locator("button[value=ok]").innerText() === "Weiter zur Unterschrift" && await d.locator("button[value=ok]").isEnabled());
+    await zeichnen(page);
+    await page.evaluate(() => { const alt = supa.rpc.bind(supa); window.__weiter = null; supa.rpc = (n, p) => (n === "vertrag_digital_starten" ? new Promise((gut) => { window.__weiter = () => { supa.rpc = alt; gut(alt(n, p)); }; }) : alt(n, p)); });
+    await z.locator("button[value=ok]").click(); await page.waitForFunction(() => window.__weiter); await page.evaluate(() => history.back()); await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+    pruefe("N2 „Unterschreiben und weiter“: Zurück bricht nicht halb ab, keine Frage „verwerfen“", await z.isVisible() && await page.locator("dialog[open]").count() === 2 && await z.locator("footer button:enabled").count() === 0);
+    await page.evaluate(() => window.__weiter()); const l = page.locator("dialog.av-links"); await l.waitFor(); await page.waitForTimeout(400);
+    const vorher = await l.locator(".av-linkfeld").first().inputValue(); await page.evaluate(() => parkeFenster()); await page.waitForTimeout(300); const weg = await page.locator("dialog[open]").count() === 0;
+    await page.evaluate(() => stelleFensterWieder()); await page.waitForTimeout(300);
+    pruefe("N3 nach der Bildschirmsperre sind die Links wieder da", weg && await l.isVisible() && await l.locator(".av-linkfeld").first().inputValue() === vorher);
+    await tab(page, () => { window.__FAKE.tabellen.vertrag_unterschriften.find((u) => u.rolle === "schueler").am = new Date().toISOString(); });
+    await l.locator(".av-karte.da").first().waitFor({ timeout: 7000 }); pruefe("N4 und das Häkchen kommt weiter von selbst", true);
+    await l.locator("button[value=ok]").click(); await page.waitForFunction(() => !document.querySelector("dialog.av-links")); pruefe("N5 „Fertig“ räumt das Fenster weg, keine Fehler", !konsole.length, konsole.join(" | ")); await ctx.close();
+  }
   { // ---------- per Link, am Handy, E-Mail Pflicht, neuer Link, abbrechen
     const { page, ctx, konsole } = await buero({ breite: 360, hoehe: 740 });
     const d = await machen(page);
     await d.locator("[name=av_weg][value=online]").check();
+    await d.locator("[name=av_weg][value=zuhause]").check(); const nachHause = await d.locator("[data-av-zuhause]").isVisible() && await d.locator("button[value=ok]").innerText() === "Vertrag drucken"; await d.locator("[name=av_weg][value=online]").check();
+    pruefe("L0 Papier für zu Hause: Hinweis zum Widerruf, wird gedruckt, nicht digital", nachHause && await d.locator("[data-av-zuhause]").isHidden());
     pruefe("L1 per Link ohne E-Mail: steht unter „Es fehlt noch“, Knopf gesperrt", await d.locator("button[value=ok]").isDisabled() && /E-Mail \(für die Unterschrift am Handy\)/.test(await d.locator("[data-av-stand]").innerText()));
     await d.locator("[data-av-feld=email]").click();
     pruefe("L2 Tippen springt ins E-Mail-Feld", await page.evaluate(() => document.activeElement.name) === "email");
