@@ -1,0 +1,463 @@
+/* Kompass Büro – Ausbildungsvertrag (Runde 4, Teil C, 23.12.2026)
+   🗣 Serband: „einen fertigen Ausbildungsvertrag als Vorlage erstellen der sofort ausgedruckt werden kann wenn alle Daten eingetragen wurden
+   mit Logo und allem was rechtlich ist.“
+   - Schüler-Akte › Reiter „Vertrag“: Stand (kein Vertrag, gedruckt, unterschrieben), Vertrag machen, Unterschrift eintragen, Reaktivierung vereinbaren.
+   - Vertrag machen: Angaben prüfen und ergänzen. „Vertrag drucken“ geht erst, wenn nichts mehr fehlt; was fehlt, steht darüber.
+   - Preise kommen aus dem verkauften Paket oder der Preisliste am Vertragstag und werden mit dem Vertrag eingefroren (ausbildungsvertraege.inhalt).
+     Eine spätere Preisrunde ändert keinen Vertrag.
+   - Leeres Formular zum Ausfüllen von Hand (Klasse und Preise wählbar).
+   - Einstellungen › „Vertrag & Briefkopf“: Firmendaten, Logo, AGB. Keine Fahrschule steht fest im Code.
+   Den Text und das PDF baut nur der Server (supabase/functions/public-anmeldung, Aktion av_pdf). Solange er nicht freigegeben ist, steht ENTWURF darauf.
+   Datenbank: supabase/migrations/20261223_r4_c_01_vertrag.sql. Fehlt sie, gibt es den Reiter nicht. */
+(function () {
+  "use strict";
+  const W = window;
+  const V = { bk: null, bkFs: null, liste: {}, entwurf: null, logoNeu: undefined, el: null, ctx: null }; // bk = Briefkopf der Fahrschule bkFs
+  const darf = () => !!(S.profil && ["buero", "fahrschule_admin", "super_admin"].includes(S.profil.rolle));
+  const da = () => darf() && Array.isArray(S.vertragsdaten);
+  const t = (x) => String(x == null ? "" : x).trim();
+  const alter = (geb, am) => /^\d{4}-\d{2}-\d{2}$/.test(geb || "") ? +am.slice(0, 4) - +geb.slice(0, 4) - (am.slice(5) < geb.slice(5) ? 1 : 0) : null;
+  const centAus = (x) => { const r = t(x).replace(/[€\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return /^\d+(\.\d{1,2})?$/.test(r) ? Math.round(Number(r) * 100) : null; };
+  const centFeld = (c) => (c / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+
+  /* ---------- Vertragsdaten je Schüler (S.vertragsdaten, geladen in ladeDaten) ---------- */
+  W.vdHolen = (fs) => alleSeiten(() => supa.from("schueler_vertragsdaten").select("*").eq("fahrschule_id", fs).order("schueler_id")).catch((e) => ({ error: e }));
+  W.vdUebernehmen = (r) => { // null = Tabelle fehlt (alte Datenbank); ein kurzer Ladefehler behält den letzten Stand
+    if (r && !r.error) S.vertragsdaten = r.data || [];
+    else if (!Array.isArray(S.vertragsdaten) || prTabelleFehlt(r && r.error)) S.vertragsdaten = null;
+  };
+  W.vdVon = (sid) => (S.vertragsdaten || []).find((v) => v.schueler_id === sid) || null;
+  function vdMerken(zeile) { const i = S.vertragsdaten.findIndex((v) => v.schueler_id === zeile.schueler_id); if (i >= 0) S.vertragsdaten[i] = zeile; else S.vertragsdaten.push(zeile); }
+  /* Speichert nur geänderte Felder. Hat inzwischen jemand anderes DASSELBE Feld geändert, wird nichts überschrieben. Ergebnis: true oder false (Meldung steht). */
+  async function vdSpeichern(x, werte) {
+    const basis = W.vdVon(x.id) || {}, gleich = (a, b) => JSON.stringify(a == null || a === "" ? null : a) === JSON.stringify(b == null || b === "" ? null : b);
+    const neu = Object.fromEntries(Object.entries(werte).filter(([k, w]) => !gleich(w, Array.isArray(w) && !w.length && !basis[k] ? [] : basis[k])));
+    if (!Object.keys(neu).length) return true;
+    const frisch = await supa.from("schueler_vertragsdaten").select("*").eq("schueler_id", x.id).maybeSingle();
+    if (frisch.error) { toast("Nicht gespeichert: " + dbFehlerText(frisch.error), true); return false; }
+    const f = frisch.data;
+    if (f && Object.keys(neu).some((k) => !gleich(f[k], basis[k]) && !gleich(f[k], neu[k]))) {
+      vdMerken(f); toast("Jemand anderes hat diese Angaben gerade geändert. Bitte das Fenster schließen und neu öffnen.", true); return false;
+    }
+    const r = f ? await supa.from("schueler_vertragsdaten").update(neu).eq("schueler_id", x.id).select("*") : await supa.from("schueler_vertragsdaten").insert(Object.assign({ schueler_id: x.id, fahrschule_id: x.fahrschule_id }, neu)).select("*");
+    if (r.error || !r.data || !r.data.length) { toast("Nicht gespeichert: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return false; }
+    vdMerken(r.data[0]); return true;
+  }
+
+  /* ---------- Briefkopf ---------- */
+  const BK_FELDER = [
+    ["name", "Name der Fahrschule (wie im Handelsregister)", 160, true], ["vertreten", "Vertreten durch", 160, false, "z. B. Geschäftsführung: Vor- und Nachname"],
+    ["strasse", "Straße und Hausnummer", 120, true], ["plz", "PLZ", 5, true], ["ort", "Ort", 80, true], ["telefon", "Telefon", 40], ["email", "E-Mail", 200],
+    ["register", "Handelsregister", 120, false, "z. B. HRB 12345"], ["ustid", "USt-IdNr.", 40], ["aufsicht", "Aufsichtsbehörde", 160],
+    ["agb_url", "Adresse der AGB im Internet", 200, false, "z. B. www.fahrschule.de/agb"], ["datenschutz_url", "Adresse der Datenschutzhinweise", 200], ["preise_hinweis", "Satz unter den Preisen", 200, false, "z. B. Alle Preise inklusive Mehrwertsteuer."],
+  ];
+  async function bkLaden(neu) {
+    if (!neu && V.bk && V.bkFs === S.fsId) return V.bk;
+    const fs = S.fsId, r = await supa.from("fahrschule_briefkopf").select("*").eq("fahrschule_id", fs).maybeSingle();
+    if (r.error) throw new Error(dbFehlerText(r.error));
+    if (fs === S.fsId) { V.bk = r.data || {}; V.bkFs = fs; }
+    return r.data || {};
+  }
+  const bkFertig = (b) => !!(b && t(b.name) && t(b.strasse) && t(b.plz) && t(b.ort) && (t(b.agb_text) || t(b.agb_url)));
+
+  /* ---------- Preise für den Vertrag ---------- */
+  const KL_NAME = { B: "B (Schaltwagen)", B78: "B (nur Automatik, Schlüsselzahl 78)", B197: "B197 (Automatik und Schaltung)", "B+BE": "B und BE" };
+  const klName = (k) => KL_NAME[k] || k || "";
+  const LKW = (k) => /^C/.test(k || ""), PKW_FAMILIE = (k) => (/^(B78|B197|B\+BE)$/.test(k || "") ? "B" : LKW(k) ? "C" : null);
+  const istGrund = (r) => r.art === "grundbetrag" || (r.art === "sonstiges" && /grundbetrag/i.test(r.bezeichnung));
+  // Preis, der am Tag gilt. Gab es an dem Tag noch keinen Eintrag, der erste (die Preisliste beginnt erst später als mancher Vertrag): vorher = true
+  function zeilen(datum) {
+    const aus = [];
+    for (const z of prPositionen().values()) {
+      const gilt = prZeileAm(z, datum), r = gilt || (z[0].gueltig_ab <= KR.todayISO() ? z[0] : null);
+      if (r && r.betrag_cent != null) aus.push(Object.assign({}, r, { vorher: !gilt }));
+    }
+    return aus;
+  }
+  // Auswahl „Grundbetrag“: der normale der Klasse und besondere (Umschreibung, Auffrischung, Wechsel, mit Simulator …)
+  function grundWahl(klasse, datum) {
+    const f = PKW_FAMILIE(klasse);
+    return zeilen(datum).filter((r) => istGrund(r) && (!r.klasse ? r.art === "sonstiges" : r.klasse === klasse || (r.art === "sonstiges" && r.klasse === f && /umschreib|auffrisch|wechsel/i.test(r.bezeichnung))))
+      .sort((a, b) => (a.art !== "grundbetrag") - (b.art !== "grundbetrag") || a.bezeichnung.localeCompare(b.bezeichnung, "de"));
+  }
+  function grundVorschlag(wahl, art) {
+    const s = art === "umschreibung" ? wahl.find((r) => /umschreib/i.test(r.bezeichnung)) : art === "auffrischung" ? wahl.find((r) => /auffrisch/i.test(r.bezeichnung)) : null;
+    return s || wahl[0] || null;
+  }
+  const EINHEIT = (r) => r.einheit === "45min" ? "je 45 Minuten" : r.einheit === "fahrt" ? "je Fahrt" : r.einheit === "paket" ? "je Paket" : /^pruefung/.test(r.art) || /geb[üu]e?hr/i.test(r.bezeichnung) ? "je Prüfung" : "einmalig";
+  /* o = { klasse, datum, paket (verkauft oder Vorlage mit festen Preisen) | null, grund (Preiszeile), umschreiber, weg, briefkopf, reakt (Cent|null) } */
+  function preise(o) {
+    const alle = zeilen(o.datum), je = (art) => alle.filter((r) => r.art === art && r.klasse === o.klasse).concat(alle.filter((r) => r.art === art && !r.klasse)), p = (r, name, anzahl) => ({ bezeichnung: name || r.bezeichnung, einheit: EINHEIT(r), anzahl: anzahl || 1, preis_cent: r.betrag_cent });
+    const fremd = (r) => rdFremd(r), eigene = alle.filter((r) => r.art === "sonstiges" && r.klasse === o.klasse && !istGrund(r) && !fremd(r)); // z. B. Testfahrt B197, Unterweisung am Fahrzeug
+    const zusatz = alle.filter((r) => !r.klasse && !istGrund(r) && !fremd(r) && ["sonstiges", "lernapp", "simulator"].includes(r.art));
+    const theorie = je("pruefung_theorie")[0], praxis = je("pruefung_praxis")[0], fahr = je("fahrstunde"), sonder = je("sonderfahrt");
+    const posten = [], bedarf = []; let grund = null;
+    if (o.paket) {
+      for (const q of o.paket.posten) posten.push({ bezeichnung: q.bezeichnung, einheit: "", anzahl: q.anzahl, preis_cent: q.preis_cent });
+      grund = (o.paket.posten.find((q) => q.art === "grundbetrag") || {}).preis_cent || null;
+      fahr.forEach((r) => bedarf.push(p(r, "Weitere " + r.bezeichnung)));
+      if (theorie) bedarf.push(p(theorie, "Weitere " + theorie.bezeichnung));
+      if (praxis) bedarf.push(p(praxis, "Weitere " + praxis.bezeichnung));
+      eigene.filter((r) => !o.paket.posten.some((q) => q.bezeichnung === r.bezeichnung)).forEach((r) => bedarf.push(p(r)));
+    } else {
+      if (o.grund) { posten.push(p(o.grund)); grund = o.grund.betrag_cent; }
+      fahr.forEach((r) => posten.push(p(r)));
+      const soll = o.umschreiber || o.klasse === "B+BE" ? null : KR.sonderSoll(formAusKlasse(o.klasse || "B"), o.weg);
+      const pflicht = (r) => { if (!soll) return ""; const n = /überland/i.test(r.bezeichnung) ? soll[0] : /autobahn/i.test(r.bezeichnung) ? soll[1] : /dunkel|nacht|dämmer/i.test(r.bezeichnung) ? soll[2] : 0; return n ? ` (${n} vorgeschrieben)` : ""; };
+      const ord = (r) => (/überland/i.test(r.bezeichnung) ? 0 : /autobahn/i.test(r.bezeichnung) ? 1 : 2);
+      sonder.sort((a, b) => ord(a) - ord(b)).forEach((r) => (o.umschreiber ? bedarf : posten).push(p(r, r.bezeichnung + pflicht(r))));
+      eigene.forEach((r) => posten.push(p(r)));
+      if (theorie) posten.push(p(theorie));
+      if (praxis) posten.push(p(praxis));
+    }
+    zusatz.forEach((r) => bedarf.push(p(r)));
+    const proz = Number(o.briefkopf.theorie_wieder_prozent) || 0;
+    if (proz > 0 && grund && theorie) bedarf.push({ bezeichnung: `Weiterer Theorieunterricht nach nicht bestandener Theorieprüfung (${proz} % des Grundbetrags)`, einheit: "einmalig", anzahl: 1, preis_cent: Math.round(grund * proz / 100) });
+    if (o.reakt != null) bedarf.push({ bezeichnung: `Reaktivierung nach ${KR.reaktMonate()} Monaten (siehe Punkt 5)`, einheit: "einmalig", anzahl: 1, preis_cent: o.reakt });
+    const gebuehren = alle.filter((r) => fremd(r) && (!r.klasse || r.klasse === o.klasse) && !(/lkw/i.test(r.bezeichnung) && !LKW(o.klasse)) && !(/pkw/i.test(r.bezeichnung) && LKW(o.klasse)) && !(/theorie/i.test(r.bezeichnung) && !theorie)).map((r) => p(r));
+    return { posten, bei_bedarf: bedarf, gebuehren, vorher: !o.paket && alle.some((r) => r.vorher), grundpreis: !!grund, fahrstunde: fahr.length > 0 };
+  }
+
+  /* ---------- Vertrag zusammensetzen (wird genau so eingefroren) ---------- */
+  function regeln(b, reakt) {
+    const r = W.BUERO_TERMINREGELN ? W.BUERO_TERMINREGELN.lesen() : { absage_std: 24, absage_ab: "termin" };
+    return { absage_std: r.absage_std, absage_ab: r.absage_ab, preise_fest_monate: Number(b.preise_fest_monate) || 6, laufzeit_monate: KR.reaktMonate(), reaktivierung_cent: reakt, abrechnung_tage: b.abrechnung_tage == null ? 3 : Number(b.abrechnung_tage) };
+  }
+  function firma(b) { const f = {}; for (const [k] of BK_FELDER) f[k] = t(b[k]); f.farbe = t(b.farbe); f.logo = b.logo || null; return f; }
+  // f = Werte aus dem Fenster
+  function inhalt(x, f, b) {
+    const jung = alter(f.geburtsdatum, f.datum), paket = f.paket, pr = preise({ klasse: f.klasse, datum: f.datum, paket, grund: f.grund, umschreiber: istUmschreiber(x), weg: lkwWegBuero(x), briefkopf: b, reakt: f.reakt });
+    return {
+      datum: f.datum, weg: "vor_ort", firma: firma(b), klasse: f.klasse, klasse_name: klName(f.klasse), vorbesitz: Array.isArray(x.vorbesitz) ? x.vorbesitz.slice() : [],
+      schueler: { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum, geburtsort: f.geburtsort, strasse: f.strasse, plz: f.plz, ort: f.ort, telefon: f.telefon, email: f.email },
+      minderjaehrig: jung != null && jung < 18, eltern: jung != null && jung < 18 ? f.eltern.filter(Boolean) : [], bf17: !!f.bf17 && jung != null && jung < 18,
+      paket: paket ? { name: paket.name } : null, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, f.reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null,
+    };
+  }
+  // Was fehlt noch? [Text, Feldname]. Gleiche Liste prüft der Server noch einmal (fehlt() in ausbildungsvertrag.ts, scripts/vertrag-test.mjs vergleicht beide)
+  function fehlt(v) {
+    const l = [], s = v.schueler, a = v.firma, n = (w, feld, wenn) => { if (wenn) l.push([w, feld]); };
+    n("Name und Anschrift der Fahrschule (Einstellungen)", "", !a.name || !a.strasse || !a.plz || !a.ort);
+    n("Vor- und Nachname", s.vorname ? "nachname" : "vorname", !s.vorname || !s.nachname);
+    n("Geburtsdatum", "geburtsdatum", !/^\d{4}-\d{2}-\d{2}$/.test(s.geburtsdatum));
+    n("Anschrift", !s.strasse ? "strasse" : !s.plz ? "plz" : "ort", !s.strasse || !s.plz || !s.ort);
+    n("Telefon oder E-Mail", "telefon", !s.telefon && !s.email);
+    n("Führerscheinklasse", "", !v.klasse);
+    n("AGB der Fahrschule (Einstellungen)", "", !v.agb && !a.agb_url);
+    n("Preise für diese Klasse oder ein Paket", "", !v.posten.length || v.posten.some((p) => !(p.preis_cent >= 0) || !(p.anzahl > 0)));
+    n("Name eines Elternteils", "eltern1", v.minderjaehrig && !v.eltern.length);
+    return l;
+  }
+
+  /* ---------- PDF vom Server ---------- */
+  async function pdfHolen(body) {
+    let data = null, error = null;
+    try { ({ data, error } = await supa.functions.invoke("public-anmeldung", { body: Object.assign({ action: "av_pdf" }, body) })); } catch (e) { error = e || new Error("Netz"); }
+    let f = data && data.error;
+    if (!f && error) { try { const b = await error.context.json(); f = b && b.error; } catch (e) { /* keine Erklärung vom Server */ } }
+    if (f || error || !data || !data.pdf_base64) return { ok: false, text: f === "Unbekannte Aktion" ? "Der Vertragsdruck ist auf dem Server noch nicht bereit. Bitte später noch einmal versuchen." : f || "Gerade nicht erreichbar. Bitte noch einmal versuchen." };
+    const bin = atob(data.pdf_base64), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return { ok: true, blob: new Blob([b], { type: "application/pdf" }), name: data.dateiname || "Ausbildungsvertrag.pdf", fassung: data.fassung };
+  }
+  // Das Fenster muss sofort beim Tippen aufgehen (sonst sperrt der Browser es), das PDF folgt
+  function fensterAuf() {
+    const w = W.open("about:blank", "_blank");
+    if (w) { try { w.document.title = "Vertrag"; w.document.body.style.cssText = "font:18px system-ui,sans-serif;padding:24px"; w.document.body.textContent = "Der Vertrag wird erstellt …"; } catch (e) { /* egal */ } }
+    return w;
+  }
+  function pdfZeigen(w, r) {
+    const url = URL.createObjectURL(r.blob);
+    if (w && !w.closed) { try { w.opener = null; } catch (e) { /* egal */ } w.location.href = url; setTimeout(() => URL.revokeObjectURL(url), 600000); return; }
+    const l = document.createElement("a"); l.href = url; l.download = r.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast("Das PDF liegt bei den Downloads.");
+  }
+  async function pdfOeffnen(body, knopf) {
+    const w = fensterAuf(); if (knopf) knopf.disabled = true;
+    try {
+      const r = await pdfHolen(body);
+      if (!r.ok) { if (w) w.close(); toast(r.text, true); return false; }
+      pdfZeigen(w, r); return true;
+    } finally { if (knopf) knopf.disabled = false; }
+  }
+
+  /* ---------- Fenster „Vertrag machen“ ---------- */
+  function nameTeilen(n) { const w = t(n).split(/\s+/); return w.length > 1 ? [w.slice(0, -1).join(" "), w[w.length - 1]] : ["", w[0] || ""]; }
+  async function vertragDialog(sid) {
+    const x = S.schueler.find((y) => y.id === sid); if (!x) return;
+    let b; try { b = await bkLaden(true); } catch (e) { toast("Die Angaben der Fahrschule konnten nicht geladen werden: " + e.message, true); return; }
+    const vd = W.vdVon(sid) || {}, [vn, nn] = nameTeilen(x.name), geteilt = !vd.vorname && !vd.nachname, klasse = klasseVon(x) || "";
+    const paket = bkAktivesPaket(sid), basis = JSON.parse(JSON.stringify(x)), heute = KR.todayISO();
+    const start = { datum: t(x.vertrag_am).slice(0, 10) || heute, geb: t(vd.geburtsdatum || (x.ausbildung || {}).geburtsdatum).slice(0, 10), reakt: vd.reakt_cent != null ? vd.reakt_cent : reaktHeuteText() === "entfällt" ? null : Math.round(reaktBetrag() * 100) };
+    const e = Array.isArray(vd.eltern) ? vd.eltern : [];
+    const feld = (n, l, v, extra, voll) => `<label${voll ? ' class="voll"' : ""}>${l}<input name="${n}" value="${esc(v || "")}" ${extra || 'type="text"'}></label>`;
+    const body = `<div class="formular av-form">
+        ${feld("vorname", "Vorname", vd.vorname || vn, 'type="text" maxlength="60" autocomplete="off"')}${feld("nachname", "Nachname", vd.nachname || nn, 'type="text" maxlength="60" autocomplete="off"')}
+        ${geteilt && t(x.name).split(/\s+/).length > 2 ? `<p class="voll leise klein av-kurz">Bitte prüfen, ob Vor- und Nachname richtig getrennt sind.</p>` : ""}
+        ${feld("geburtsdatum", "Geburtsdatum", start.geb, `type="date" min="1920-01-01" max="${esc(heute)}"`)}${feld("geburtsort", "Geburtsort (freiwillig)", vd.geburtsort, 'type="text" maxlength="80" autocomplete="off"')}
+        ${feld("strasse", "Straße und Hausnummer", x.strasse, 'type="text" maxlength="120" autocomplete="off"', true)}
+        ${feld("plz", "PLZ", x.plz, 'type="text" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" autocomplete="off"')}${feld("ort", "Ort", x.ort, 'type="text" maxlength="80" autocomplete="off"')}
+        ${feld("telefon", "Telefon", x.telefon, 'type="tel" maxlength="40" autocomplete="off"')}${feld("email", "E-Mail", x.email, 'type="email" maxlength="200" autocomplete="off"')}
+        <fieldset class="voll av-eltern" data-av-eltern hidden><legend>Noch nicht 18: Eltern unterschreiben mit</legend>
+          ${feld("eltern1", "Name Elternteil", e[0], 'type="text" maxlength="100" autocomplete="off"')}${feld("eltern2", "Zweiter Elternteil (wenn beide unterschreiben)", e[1], 'type="text" maxlength="100" autocomplete="off"')}
+          <label class="wahl"${/^B/.test(klasse) && klasse !== "BE" ? "" : " hidden"}><input type="checkbox" name="bf17"${vd.bf17 ? " checked" : ""}> Begleitetes Fahren ab 17</label></fieldset>
+        <div class="voll av-preis"><p><b>${klasse ? "Klasse " + esc(klName(klasse)) : "Noch keine Klasse"}</b>, ${paket ? `Paket „${esc(paket.name)}“, ${esc(prEuro(paket.gesamt_cent))}` : "Einzelpreise aus der Preisliste"}</p><p class="leise klein">Klasse oder Paket ändern: Fenster schließen, dann oben „Bearbeiten“.</p></div>
+        ${paket ? "" : `<label class="voll">Grundbetrag<select name="grund"></select></label>`}
+        ${feld("datum", "Vertragsdatum", start.datum, `type="date" required max="${esc(KR.addDaysISO(heute, 31))}"`)}
+        ${start.reakt == null ? "" : feld("reakt", `Reaktivierung nach ${KR.reaktMonate()} Monaten (€)`, centFeld(start.reakt), 'type="text" inputmode="decimal" maxlength="9" autocomplete="off"')}
+        <p class="voll leise klein" data-av-hinweis hidden></p>
+      </div>`;
+    const dlg = oeffneDialog("Ausbildungsvertrag", body, async (form, art) => {
+      const f = werte(), v = inhalt(x, f, b), offen = fehlt(v);
+      if (offen.length || f.fehler) { toast(f.fehler || "Es fehlt noch: " + offen.map((q) => q[0]).join(", "), true); return false; }
+      const w = fensterAuf(); let gut = false;
+      try {
+        if (!(await datenSpeichern(f))) return false;
+        const p = await pdfHolen({ inhalt: v }); // zuerst prüfen und bauen, dann festschreiben: so gibt es nie einen Vertrag, den der Server nicht drucken kann
+        if (!p.ok) { toast(p.text, true); return false; }
+        const r = await supa.rpc("vertrag_anlegen", { p_schueler: sid, p_fassung: p.fassung, p_inhalt: v });
+        if (r.error || !r.data) { toast("Nicht gespeichert: " + (r.error ? dbFehlerText(r.error) : "keine Antwort"), true); return false; }
+        pdfZeigen(w, p); gut = true;
+        delete V.liste[sid]; zeichne();
+        toast("Der Vertrag ist fertig. Nach dem Unterschreiben im Reiter „Vertrag“ auf „Ist unterschrieben“ tippen.");
+        return true;
+      } finally { if (!gut && w) w.close(); }
+    }, "Vertrag drucken", { abbrechenText: "Schließen" });
+    dlg.classList.add("av-dialog");
+    // Was fehlt, steht fest über den Knöpfen: sonst ist „Vertrag drucken“ grau und der Grund liegt außer Sicht
+    dlg.querySelector("footer").insertAdjacentHTML("beforebegin", `<div class="av-stand" data-av-stand role="status"></div>`);
+    const form = dlg.querySelector("form"), ok = dlg.querySelector("footer button[value=ok]"), stand = dlg.querySelector("[data-av-stand]");
+    dlg.querySelector("footer").insertAdjacentHTML("afterbegin", `<button class="knopf" type="button" data-av-speichern>Nur speichern</button>`);
+    let wahl = [];
+    function grundListe() {
+      if (!form.grund) return;
+      const alt = form.grund.value; wahl = grundWahl(klasse, form.datum.value || heute);
+      const v = wahl.find((r) => prSchluessel(r) === alt) || grundVorschlag(wahl, x.ausbildungsart);
+      form.grund.innerHTML = wahl.map((r) => `<option value="${esc(prSchluessel(r))}"${r === v ? " selected" : ""}>${esc(r.bezeichnung)}, ${esc(prEuro(r.betrag_cent))}</option>`).join("") || `<option value="">Kein Grundbetrag in der Preisliste</option>`;
+    }
+    function werte() {
+      const g = (n) => t(form[n] && form[n].value), reakt = form.reakt ? centAus(g("reakt")) : null, datum = g("datum"), geb = g("geburtsdatum");
+      const f = { vorname: g("vorname"), nachname: g("nachname"), geburtsdatum: geb, geburtsort: g("geburtsort"), strasse: g("strasse"), plz: g("plz"), ort: g("ort"), telefon: g("telefon"), email: g("email"), eltern: [g("eltern1"), g("eltern2")].filter(Boolean),
+        bf17: form.bf17.checked, klasse, paket, datum, grund: wahl.find((r) => prSchluessel(r) === g("grund")) || null, reakt, fehler: "" };
+      const a = alter(geb, datum || heute);
+      if (!datum) f.fehler = "Bitte das Vertragsdatum eintragen.";
+      else if (f.plz && !KR.plzOk(f.plz)) f.fehler = "Die PLZ hat 5 Ziffern.";
+      else if (a != null && (a < 14 || a > 100)) f.fehler = "Bitte das Geburtsdatum prüfen.";
+      else if (form.reakt && reakt == null) f.fehler = "Bitte bei „Reaktivierung“ einen Betrag eintragen, zum Beispiel 240,00.";
+      return f;
+    }
+    async function datenSpeichern(f) {
+      const erg = await speichereAkteSicher(sid, basis, Object.assign({ telefon: f.telefon || null, email: f.email || null }, KR.adresseNorm({ strasse: f.strasse, plz: f.plz, ort: f.ort })));
+      if (!erg.ok) return false;
+      if (erg.zeile) { akteNachziehen(sid, basis, erg.zeile); }
+      if (erg.konflikte.length) { toast("Telefon, E-Mail oder Anschrift hat gerade jemand anderes geändert. Bitte das Fenster schließen und neu öffnen.", true); return false; }
+      return vdSpeichern(x, { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum || null, geburtsort: f.geburtsort, eltern: f.eltern, bf17: f.bf17 });
+    }
+    function pruefen() {
+      const f = werte(), v = inhalt(x, f, b), offen = fehlt(v), jung = v.minderjaehrig, hin = dlg.querySelector("[data-av-hinweis]");
+      dlg.querySelector("[data-av-eltern]").hidden = !jung;
+      const pr = preise({ klasse, datum: f.datum || heute, paket, grund: f.grund, briefkopf: b, reakt: f.reakt });
+      hin.hidden = !(pr.vorher && f.datum); hin.textContent = pr.vorher ? `Am ${datumDE(f.datum)} gab es noch keine Preisliste. Im Vertrag stehen die ersten eingetragenen Preise.` : "";
+      ok.disabled = !!(offen.length || f.fehler);
+      stand.classList.toggle("fertig", !ok.disabled);
+      stand.innerHTML = f.fehler && !offen.length ? `<p>${esc(f.fehler)}</p>` : offen.length ? `<p><b>Es fehlt noch:</b></p><ul>${offen.map(([w, n]) => `<li>${n ? `<button type="button" class="av-fehlt" data-av-feld="${n}">${esc(w)}</button>` : esc(w)}</li>`).join("")}</ul>`
+        : `<p><b>Alles da.</b> <button type="button" class="knopf klein" data-av-ansehen>Vorher ansehen</button></p>`;
+    }
+    form.addEventListener("input", pruefen);
+    form.addEventListener("change", (ev) => { if (ev.target.name === "datum") grundListe(); pruefen(); });
+    stand.addEventListener("click", (ev) => {
+      const k = ev.target.closest("[data-av-feld]"); if (k) { const i = form[k.dataset.avFeld]; if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } return; }
+      const a = ev.target.closest("[data-av-ansehen]"); if (a) pdfOeffnen({ inhalt: inhalt(x, werte(), b) }, a);
+    });
+    dlg.querySelector("[data-av-speichern]").addEventListener("click", async (ev) => {
+      const f = werte(); if (f.fehler) { toast(f.fehler, true); return; }
+      ev.target.disabled = true;
+      try { if (await datenSpeichern(f)) { dlg.dataset.geaendert = ""; toast("Gespeichert"); dlg.close(); zeichne(); } } finally { ev.target.disabled = false; }
+    });
+    grundListe(); pruefen();
+    return dlg;
+  }
+
+  /* ---------- Leeres Formular ---------- */
+  async function leerDialog() {
+    let b; try { b = await bkLaden(true); } catch (e) { toast("Die Angaben der Fahrschule konnten nicht geladen werden: " + e.message, true); return; }
+    const dlg = oeffneDialog("Leeres Formular drucken", `<div class="formular">
+        <label class="voll">Klasse<select name="klasse"><option value="">Von Hand eintragen</option>${KLASSEN.filter(([k]) => k !== "BKF").map(([k]) => `<option value="${k}">${esc(klName(k))}</option>`).join("")}</select></label>
+        <label class="voll" data-av-pk hidden>Preise<select name="paket"></select></label>
+      </div><p class="leise klein">Name, Anschrift und Unterschrift trägst du von Hand ein. Danach die Angaben bitte auch hier in der Akte eintragen.</p>`, async (form) => {
+      if (!bkFertig(b)) { toast("Bitte zuerst in den Einstellungen unter „Vertrag & Briefkopf“ die Angaben der Fahrschule eintragen.", true); return false; }
+      const klasse = form.klasse.value, heute = KR.todayISO(), vor = (S.pakete || []).find((p) => p.id === form.paket.value), fest = vor ? bkFest(bkPosten(vor), vor.klasse || klasse) : null;
+      if (fest && fest.fehlt.length) { toast("In diesem Paket fehlen Preise: " + fest.fehlt.join(", "), true); return false; }
+      const reakt = reaktHeuteText() === "entfällt" ? null : Math.round(reaktBetrag() * 100);
+      const pr = klasse ? preise({ klasse, datum: heute, paket: vor ? { name: vor.name, posten: fest.posten } : null, grund: grundWahl(klasse, heute)[0], weg: null, briefkopf: b, reakt }) : { posten: [], bei_bedarf: [], gebuehren: [] };
+      return pdfOeffnen({ inhalt: { leer: true, weg: "vor_ort", firma: firma(b), klasse, klasse_name: klName(klasse), paket: vor ? { name: vor.name } : null, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null } });
+    }, "Drucken");
+    const form = dlg.querySelector("form"), nach = () => {
+      const k = form.klasse.value, l = bkVorlagenZumVerkauf().filter((p) => p.klasse === k && bkPosten(p).length);
+      dlg.querySelector("[data-av-pk]").hidden = !k;
+      form.paket.innerHTML = `<option value="">Einzelpreise</option>` + l.map((p) => `<option value="${esc(p.id)}">Paket „${esc(p.name)}“</option>`).join("");
+    };
+    form.klasse.addEventListener("change", nach); nach();
+  }
+
+  /* ---------- Unterschrift und Absprache ---------- */
+  async function akteNeuHolen(sid) {
+    const [s, v] = await Promise.all([supa.from("schueler").select("*").eq("id", sid).maybeSingle(), supa.from("schueler_vertragsdaten").select("*").eq("schueler_id", sid).maybeSingle()]);
+    const i = S.schueler.findIndex((y) => y.id === sid);
+    if (s.data && i >= 0) S.schueler[i] = s.data;
+    if (v.data) vdMerken(v.data);
+    delete V.liste[sid]; zeichne();
+  }
+  function unterschriebenDialog(x, v) {
+    const heute = KR.todayISO();
+    oeffneDialog("Vertrag ist unterschrieben", `<div class="formular">
+        <label class="voll">Unterschrieben am<input type="date" name="am" required value="${esc(heute)}" max="${esc(heute)}"></label>
+        <label class="voll">Foto oder Scan vom Vertrag (freiwillig)<input type="file" name="datei" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,application/pdf,image/*"></label>
+      </div><p class="leise klein">Die Datei liegt danach bei den Dokumenten. Das Papier bitte trotzdem aufheben.</p>`, async (form) => {
+      const ruf = (akte) => supa.rpc("vertrag_unterschrieben", { p_vertrag: v.id, p_am: form.am.value, p_akte_datum: akte });
+      let r = await ruf("fragen");
+      if (!r.error && r.data && r.data.grund === "anderes_datum") {
+        const ja = await bestaetige("Welches Vertragsdatum gilt?", `In der Akte steht ${datumDE(r.data.akte)}, auf dem Vertrag ${datumDE(r.data.vertrag)}. Nach diesem Datum richten sich Preise und Reaktivierung.`, `${datumDE(r.data.vertrag)} übernehmen`, `${datumDE(r.data.akte)} behalten`);
+        r = await ruf(ja ? "ersetzen" : "behalten");
+      }
+      if (r.error || !r.data || !r.data.ok) { toast("Nicht eingetragen: " + (r.error ? dbFehlerText(r.error) : "keine Antwort"), true); return false; }
+      const dateien = form.datei.files, hoch = dateien.length ? await dokHochladen(x, "vertrag", dateien) : null;
+      await akteNeuHolen(x.id);
+      toastUndo("Vertrag ist als unterschrieben eingetragen", async () => {
+        const z = await supa.rpc("vertrag_unterschrift_zurueck", { p_vertrag: v.id });
+        toast(z.error ? "Nicht zurückgenommen: " + dbFehlerText(z.error) : "Zurückgenommen", !!z.error); await akteNeuHolen(x.id);
+      });
+      if (hoch && hoch.fehler.length) toast(hoch.fehler.join(" "), true);
+      return true;
+    }, "Eintragen");
+  }
+  function reaktDialog(x) {
+    const vd = W.vdVon(x.id) || {}, heute = KR.todayISO();
+    const dlg = oeffneDialog("Reaktivierung vereinbaren", `<div class="formular">
+        <label>Betrag (€)<input type="text" name="betrag" inputmode="decimal" maxlength="9" autocomplete="off" required value="${esc(centFeld(vd.reakt_cent != null ? vd.reakt_cent : Math.round(reaktBetrag(x) * 100)))}"></label>
+        <label>Vereinbart am<input type="date" name="am" required max="${esc(heute)}" value="${esc(heute)}"></label>
+        <label class="voll">Mit wem vereinbart<input type="text" name="mit" maxlength="100" required autocomplete="off" value="" placeholder="z. B. Schüler am Telefon"></label>
+      </div><p class="leise klein">Dieser Betrag gilt nur für ${esc(x.name)} und geht vor der Preisliste.</p>`, async (form) => {
+      const c = centAus(form.betrag.value); if (c == null) { toast("Bitte einen Betrag eintragen, zum Beispiel 120,00.", true); form.betrag.focus(); return false; }
+      if (!(await vdSpeichern(x, { reakt_cent: c, reakt_am: form.am.value, reakt_mit: t(form.mit.value) }))) return false;
+      toast("Absprache gespeichert"); zeichne(); return true;
+    });
+    if (vd.reakt_cent != null) {
+      dlg.querySelector("footer").insertAdjacentHTML("afterbegin", `<button class="knopf" type="button" data-av-reaktweg>Preisliste gilt wieder</button>`);
+      dlg.querySelector("[data-av-reaktweg]").addEventListener("click", async () => { if (await vdSpeichern(x, { reakt_cent: null, reakt_am: null, reakt_mit: "" })) { dlg.dataset.geaendert = ""; dlg.close(); toast("Es gilt wieder die Preisliste"); zeichne(); } });
+    }
+  }
+
+  /* ---------- Reiter „Vertrag“ in der Akte ---------- */
+  const SPALTEN = "id,schueler_id,status,weg,fassung,vertrag_am,unterschrieben_am,bearbeiter,erstellt_am";
+  async function listeLaden(sid) {
+    const fs = S.fsId, r = await supa.from("ausbildungsvertraege").select(SPALTEN).eq("fahrschule_id", fs).eq("schueler_id", sid).order("erstellt_am", { ascending: false });
+    if (fs !== S.fsId) return;
+    V.liste[sid] = { fs, am: Date.now(), fehler: r.error ? dbFehlerText(r.error) : "", liste: r.data || [] };
+  }
+  const tagVon = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : datumDE(d.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })); };
+  function akteVertrag(x) {
+    const c = V.liste[x.id], vd = W.vdVon(x.id) || {}, da = c && c.fs === S.fsId;
+    const gedruckt = da && c.liste.find((v) => v.status === "gedruckt"), fertig = da && c.liste.find((v) => v.status === "unterschrieben"), akt = gedruckt || fertig;
+    const punkt = (f, txt) => `<p class="av-status">${aktePunkt(f, txt)}</p>`;
+    const kopf = !da ? `<p class="leer">Wird geladen …</p>` : c.fehler ? `<p class="fl-warnung" role="alert">Gerade nicht abrufbar: ${esc(c.fehler)} <button type="button" class="knopf klein" data-av-neuladen>Erneut laden</button></p>`
+      : gedruckt ? `${punkt("gelb", `Gedruckt am ${tagVon(gedruckt.erstellt_am)}, wartet auf die Unterschrift`)}<div class="knopfreihe"><button type="button" class="knopf haupt" data-av-unterschrieben>Ist unterschrieben</button><button type="button" class="knopf" data-av-druck="${esc(gedruckt.id)}">Noch einmal drucken</button><button type="button" class="knopf" data-av-machen>Neu machen</button></div>`
+      : fertig ? `${punkt("gruen", `Unterschrieben am ${datumDE(fertig.unterschrieben_am)}`)}<p class="leise klein">Vertragsdatum ${esc(datumDE(fertig.vertrag_am))}. Preise und Text dieses Vertrags ändern sich nicht mehr.</p><div class="knopfreihe"><button type="button" class="knopf" data-av-druck="${esc(fertig.id)}">Noch einmal drucken</button><button type="button" class="knopf" data-av-machen>Neuer Vertrag</button></div>`
+      : `${punkt("rot", "Noch kein Vertrag im Kompass")}${x.vertrag_am ? `<p class="leise klein">In der Akte steht als Vertragsdatum der ${esc(datumDE(x.vertrag_am))}.</p>` : ""}<div class="knopfreihe"><button type="button" class="knopf haupt" data-av-machen>Vertrag machen</button><button type="button" class="knopf" data-av-leer>Leeres Formular</button></div>`;
+    const alte = da ? c.liste.filter((v) => v !== akt) : [];
+    const reakt = vd.reakt_cent != null ? `<p><b>${esc(prEuro(vd.reakt_cent))}</b>, vereinbart am ${esc(datumDE(vd.reakt_am))}${vd.reakt_mit ? (vd.reakt_mit === "Ausbildungsvertrag" ? " im Ausbildungsvertrag" : ", " + esc(vd.reakt_mit)) : ""}</p>` : `<p><b>${reaktHeuteText() === "entfällt" ? "entfällt" : esc(prEuro(Math.round(reaktBetrag(x) * 100)))}</b> nach Preisliste</p>`;
+    return `<div class="av-seite"><section class="karte akte-karte"><h3>Ausbildungsvertrag</h3>${kopf}</section>
+      <section class="karte akte-karte"><div class="karte-kopf"><h3>Reaktivierung</h3><button type="button" class="knopf klein" data-av-reakt>Absprache eintragen</button></div>${reakt}</section>
+      ${alte.length ? `<details class="karte akte-karte av-alte"><summary>Frühere Verträge (${alte.length})</summary><ul>${alte.map((v) => `<li>${v.status === "unterschrieben" ? "Unterschrieben am " + esc(datumDE(v.unterschrieben_am)) : "Gedruckt am " + esc(tagVon(v.erstellt_am)) + ", nicht unterschrieben"}${v.status === "unterschrieben" ? ` <button type="button" class="knopf klein" data-av-druck="${esc(v.id)}">Drucken</button>` : ""}</li>`).join("")}</ul></details>` : ""}</div>`;
+  }
+  function bindeAkteVertrag(ziel, x) {
+    const c = V.liste[x.id];
+    if (!c || c.fs !== S.fsId || (!c.fehler && Date.now() - c.am > 120000)) listeLaden(x.id).then(() => { if (document.body.dataset.bereich === "akte" && akteId() === x.id) zeichne(); });
+    const kasten = ziel.querySelector(".av-seite"); if (!kasten) return;
+    kasten.addEventListener("click", (e) => {
+      const k = e.target.closest("button"); if (!k) return;
+      if ("avMachen" in k.dataset) vertragDialog(x.id);
+      else if ("avLeer" in k.dataset) leerDialog();
+      else if (k.dataset.avDruck) pdfOeffnen({ vertrag_id: k.dataset.avDruck }, k);
+      else if ("avUnterschrieben" in k.dataset) unterschriebenDialog(x, V.liste[x.id].liste.find((v) => v.status === "gedruckt"));
+      else if ("avReakt" in k.dataset) reaktDialog(x);
+      else if ("avNeuladen" in k.dataset) { delete V.liste[x.id]; zeichne(); }
+    });
+  }
+
+  /* ---------- Einstellungen › Vertrag & Briefkopf ---------- */
+  // Logo → kleines JPEG auf weißem Grund (der Server druckt nur JPEG). Seitenverhältnis bleibt.
+  function logoKlein(datei) {
+    return new Promise((gut, schlecht) => {
+      const url = URL.createObjectURL(datei), b = new Image();
+      b.onerror = () => { URL.revokeObjectURL(url); schlecht(new Error("Dieses Bild lässt sich nicht lesen. Bitte PNG oder JPG nehmen.")); };
+      b.onload = () => {
+        const w0 = b.naturalWidth || 600, h0 = b.naturalHeight || 200;
+        for (const [max, q] of [[900, 0.92], [700, 0.88], [500, 0.82], [360, 0.75]]) {
+          const f = Math.min(1, max / Math.max(w0, h0)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w0 * f)); c.height = Math.max(1, Math.round(h0 * f));
+          const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
+          const u = c.toDataURL("image/jpeg", q); if (u.length <= 290000) { URL.revokeObjectURL(url); gut(u); return; }
+        }
+        URL.revokeObjectURL(url); schlecht(new Error("Das Logo ist zu groß. Bitte ein kleineres Bild nehmen."));
+      };
+      b.src = url;
+    });
+  }
+  const bkForm = () => V.el && V.el.isConnected && V.el.querySelector("form[data-av-bk]");
+  function bkWerte(f) {
+    const w = {}; for (const [k] of BK_FELDER) w[k] = t(f[k].value);
+    Object.assign(w, { farbe: f.farbe_an.checked ? f.farbe.value : "", agb_text: f.agb_text.value.replace(/\r\n/g, "\n").trim(), agb_stand: f.agb_stand.value || null, preise_fest_monate: Number(f.preise_fest_monate.value), abrechnung_tage: Number(f.abrechnung_tage.value), theorie_wieder_prozent: Number(f.theorie_wieder_prozent.value) });
+    w.logo = V.logoNeu === undefined ? (V.bk && V.bk.logo) || null : V.logoNeu;
+    return w;
+  }
+  const bkStd = { preise_fest_monate: 6, abrechnung_tage: 3, theorie_wieder_prozent: 0 };
+  const bkGeaendert = () => { const f = bkForm(); if (!f || V.bkFs !== S.fsId) return false; const w = bkWerte(f), b = V.bk || {}; return Object.keys(w).some((k) => String(w[k] == null ? "" : w[k]) !== String(b[k] == null ? (bkStd[k] == null ? "" : bkStd[k]) : b[k])); };
+  async function bkZeichne(neu) {
+    const el = V.el, ctx = V.ctx; if (!el || !ctx) return;
+    if (!V.bk || V.bkFs !== S.fsId || neu) { el.innerHTML = `<h2 class="es-abschnitt">Vertrag & Briefkopf</h2><p class="leer">Wird geladen …</p>`; try { await bkLaden(true); } catch (e) { el.innerHTML = `<h2 class="es-abschnitt">Vertrag & Briefkopf</h2><p class="leer">${S.vertragsdaten === null ? "Das kommt mit dem nächsten Datenbank-Update." : esc(e.message)}</p>`; return; } if (V.el !== el || !el.isConnected) return; }
+    const b = V.bk, logo = V.logoNeu === undefined ? b.logo : V.logoNeu;
+    const zahl = (n, l, min, max, einheit, h) => `<div class="es-zeile"><div class="es-name"><label for="av_${n}">${l}</label><div class="es-hinweis">${h}</div></div><label class="es-wert"><input id="av_${n}" type="number" name="${n}" inputmode="numeric" min="${min}" max="${max}" step="1" required value="${esc(b[n] == null ? bkStd[n] : b[n])}"><span class="es-einheit">${einheit}</span></label></div>`;
+    el.innerHTML = `<h2 class="es-abschnitt">Vertrag & Briefkopf</h2><p class="es-hinweis es-satz">Diese Angaben stehen auf jedem Ausbildungsvertrag. Schon gedruckte Verträge ändern sich nicht.</p>
+      <form data-av-bk autocomplete="off"><h3 class="es-abschnitt">Logo</h3>
+        <div class="av-logo"><span data-av-logobild>${logo ? `<img src="${esc(logo)}" alt="Logo der Fahrschule">` : `<span class="leise">Noch kein Logo. Dann steht nur der Name oben.</span>`}</span>
+          <span class="knopfreihe"><label class="knopf klein" for="avLogo">Logo wählen</label><input type="file" id="avLogo" class="dok-versteckt" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button type="button" class="knopf klein" data-av-logoweg${logo ? "" : " hidden"}>Entfernen</button></span></div>
+        <label class="wahl"><input type="checkbox" name="farbe_an"${b.farbe ? " checked" : ""}> Eigene Farbe für Linien <input type="color" name="farbe" value="${esc(b.farbe || "#2f6b47")}" aria-label="Farbe"></label>
+        <h3 class="es-abschnitt">Fahrschule</h3><div class="formular">${BK_FELDER.map(([k, l, m, pflicht, bsp]) => `<label${["name", "vertreten", "strasse", "agb_url", "datenschutz_url", "preise_hinweis", "aufsicht"].includes(k) ? ' class="voll"' : ""}>${l}<input type="${k === "email" ? "email" : "text"}" name="${k}" maxlength="${m}"${k === "plz" ? ' inputmode="numeric" pattern="[0-9]{5}"' : ""}${pflicht ? " required" : ""} value="${esc(b[k] || "")}"${bsp ? ` placeholder="${esc(bsp)}"` : ""}></label>`).join("")}</div>
+        <h3 class="es-abschnitt">Regeln im Vertrag</h3>
+        ${zahl("preise_fest_monate", "Preise gelten fest", 1, 36, "Monate", "So lange ab Vertragsdatum bleiben die Preise gleich.")}
+        ${zahl("abrechnung_tage", "Alles bezahlt vor der Prüfung", 0, 60, "Tage", "So viele Tage vor der praktischen Prüfung.")}
+        ${zahl("theorie_wieder_prozent", "Weiterer Theorieunterricht", 0, 50, "%", "Anteil vom Grundbetrag, wenn die Theorieprüfung nicht bestanden ist. 0 = steht nicht im Vertrag. Mehr als 50 % sind nicht erlaubt.")}
+        <p class="es-hinweis es-satz">Die Absagefrist kommt aus „Online-Buchung“, die Reaktivierung aus „Preise & Pakete“.</p>
+        <h3 class="es-abschnitt">AGB</h3><div class="formular"><label class="voll">Text der AGB (wird hinten angehängt)<textarea name="agb_text" rows="8" maxlength="60000">${esc(b.agb_text || "")}</textarea></label><label>Stand der AGB<input type="date" name="agb_stand" value="${esc(b.agb_stand || "")}"></label></div>
+        <div class="es-fuss"><button type="button" class="knopf" data-av-leer>Leeres Formular drucken</button><button class="knopf haupt" type="submit">Speichern</button></div></form>`;
+    const f = bkForm();
+    if (V.entwurf && V.entwurf.fs === S.fsId) for (const i of f.querySelectorAll("input[name],textarea[name]")) if (i.name in V.entwurf.w) { if (i.type === "checkbox") i.checked = V.entwurf.w[i.name]; else i.value = V.entwurf.w[i.name]; }
+    const merke = () => { const w = {}; for (const i of f.querySelectorAll("input[name],textarea[name]")) w[i.name] = i.type === "checkbox" ? i.checked : i.value; V.entwurf = bkGeaendert() ? { fs: S.fsId, w } : null; };
+    f.addEventListener("input", merke);
+    f.querySelector("#avLogo").addEventListener("change", async (e) => { const d = e.target.files[0]; if (!d) return; try { V.logoNeu = await logoKlein(d); merke(); bkZeichne(); } catch (x) { ctx.meldung(x.message, "fehler"); } });
+    f.querySelector("[data-av-logoweg]").addEventListener("click", () => { V.logoNeu = null; merke(); bkZeichne(); });
+    f.querySelector("[data-av-leer]").addEventListener("click", () => { if (bkGeaendert()) ctx.meldung("Bitte zuerst speichern.", "fehler"); else leerDialog(); });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const w = bkWerte(f), fs = S.fsId, vorher = V.bk || {}, k = f.querySelector("button[type=submit]");
+      if (w.agb_text && !w.agb_stand) { ctx.meldung("Bitte auch den Stand der AGB eintragen.", "fehler"); f.agb_stand.focus(); return; }
+      k.disabled = true;
+      // Hat inzwischen jemand anderes gespeichert, nichts überschreiben
+      const jetzt = await supa.from("fahrschule_briefkopf").select("fahrschule_id,geaendert_am").eq("fahrschule_id", fs).maybeSingle();
+      if (!jetzt.error && jetzt.data && jetzt.data.geaendert_am !== vorher.geaendert_am) { k.disabled = false; ctx.meldung("Jemand anderes hat diese Angaben gerade geändert. Bitte die Seite neu laden.", "fehler"); return; }
+      const r = jetzt.data ? await supa.from("fahrschule_briefkopf").update(w).eq("fahrschule_id", fs).select("*") : await supa.from("fahrschule_briefkopf").insert(Object.assign({ fahrschule_id: fs }, w)).select("*");
+      k.disabled = false;
+      if (r.error || !r.data || !r.data.length) { ctx.meldung("Nicht gespeichert: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), "fehler"); return; }
+      V.bk = r.data[0]; V.bkFs = fs; V.entwurf = null; V.logoNeu = undefined; ctx.meldung("Gespeichert", "ok"); bkZeichne();
+    });
+  }
+  (W.BUERO_EINSTELLUNGEN_THEMEN = W.BUERO_EINSTELLUNGEN_THEMEN || []).push({
+    id: "vertrag", titel: "Vertrag & Briefkopf", reihenfolge: 25,
+    render(el, ctx) { V.el = el; V.ctx = ctx; bkZeichne(!V.entwurf && V.logoNeu === undefined); },
+    verlassen: () => !bkGeaendert(), verwerfen: () => { V.entwurf = null; V.logoNeu = undefined; if (bkForm()) bkZeichne(); },
+  });
+
+  // Online-Anmeldung übernommen: Namen und Geburtsdatum stehen dort schon getrennt, also gleich mitnehmen
+  async function ausAnmeldung(s, a) { if (da()) await vdSpeichern(s, { vorname: t(a.vorname), nachname: t(a.nachname), geburtsdatum: t(a.geburtsdatum).slice(0, 10) || null }); }
+  function leeren() { S.vertragsdaten = null; V.bk = null; V.bkFs = null; V.liste = {}; V.entwurf = null; V.logoNeu = undefined; } // andere Fahrschule
+  W.BVertrag = { da, akteVertrag, bindeAkteVertrag, vertragDialog, leerDialog, ausAnmeldung, leeren, vdSpeichern, _test: { preise, grundWahl, grundVorschlag, inhalt, fehlt, regeln, centAus, nameTeilen, zeilen, V } };
+})();

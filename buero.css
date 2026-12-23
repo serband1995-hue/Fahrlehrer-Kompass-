@@ -1923,3 +1923,36 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .re-pos .knopf{margin-top:22px;}
 .re-summe{font-weight:700;font-size:18px;}
 @media (max-width:600px){.re-pos{grid-template-columns:1fr 1fr;}.re-pos-text{grid-column:1/-1;}.re-pos .knopf{grid-column:1/-1;margin-top:0;}.re-k{width:100%;justify-content:flex-start;}}
+
+/* ===== Ausbildungsvertrag (R4 C, buero-vertrag.js) ===== */
+.av-seite{display:grid;gap:16px;}
+.av-status{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;margin:0 0 12px;}
+.av-seite .knopfreihe{margin-top:14px;}
+.av-alte summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;}
+.av-alte ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;}
+.av-alte li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.av-form .av-kurz{margin:-6px 0 0;}
+.av-eltern{border:1px solid var(--line);border-radius:var(--r-klein);padding:12px 14px;margin:0;display:grid;gap:12px;min-width:0;}
+.av-eltern[hidden]{display:none;}
+.av-eltern legend{font-weight:600;padding:0 6px;}
+.av-preis{border-top:1px solid var(--line-soft);padding-top:14px;}
+.av-preis p{margin:0;}
+.av-stand{flex:none;padding:6px 24px;border-top:1px solid var(--line-soft);background:var(--gelb-soft);max-height:34vh;overflow:auto;}
+.av-stand.fertig{background:var(--gruen-soft);}
+.av-stand p{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
+.av-stand ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:0 18px;}
+.av-stand li{display:flex;align-items:center;min-height:40px;}
+.av-fehlt{min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left;}
+.av-dialog footer [data-av-speichern]{margin-right:auto;}
+@media (max-width:600px){
+  .av-stand{padding:8px 16px;}
+  .av-dialog footer{flex-wrap:wrap;}
+  .av-dialog footer .knopf{flex:1 1 40%;padding-inline:10px;white-space:nowrap;}
+  .av-dialog footer button[value=ok]{order:-1;flex-basis:100%;}
+}
+@media (min-width:900px){ form[data-av-bk] .formular{grid-template-columns:1fr 1fr;} form[data-av-bk] .formular .voll{grid-column:1/-1;} }
+form[data-av-bk]>.wahl{display:flex;align-items:center;gap:10px;min-height:44px;}
+.av-logo{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:12px;}
+.av-logo img{display:block;max-width:240px;max-height:90px;background:#fff;padding:8px;border:1px solid var(--line);border-radius:var(--r-klein);}
+form[data-av-bk] .wahl input[type=color]{width:52px;height:36px;padding:2px;}
+form[data-av-bk] textarea{width:100%;min-height:160px;font:inherit;}

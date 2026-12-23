@@ -226,6 +226,7 @@
       nachAnlegen: async (s) => {
         const z = await setze(id, { status: "uebernommen", schueler_id: s.id, uebernommen_am: new Date().toISOString() }, { status: "neu" });
         if (!z) return;
+        if (W.BVertrag) await BVertrag.ausAnmeldung(s, a); // R4 C: Vorname, Nachname und Geburtsdatum für den Ausbildungsvertrag
         await laden(true); const vv = vertragVon(a); // frischer Stand (der Vertrag kann inzwischen fertig sein)
         if (vv && vv.status === "unterschrieben" && !vv.dokument_id) { const r = await edge("vertrag_ablegen", id); if (r.ok) toast("Der Vertrag liegt jetzt bei den Dokumenten des Schülers."); else toast("Vertrag noch nicht abgelegt: " + r.text, true); await laden(true); }
         zeichne();

@@ -1,0 +1,235 @@
+// Runde 4, Teil C: Ausbildungsvertrag im Büro (buero-vertrag.js). Echter Browser mit erfundenen Daten; das PDF baut derselbe Code wie auf dem Server
+// (supabase/functions/public-anmeldung: ausbildungsvertrag.ts, pdf.ts). Bilder: VERTRAG_BILDER=ordner
+// Aufruf:  NODE_PATH=$(npm root -g) node scripts/vertrag-test.mjs
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { mkdir, readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import * as mod from "node:module";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { bauDaten } = require("../buero-vorfuehrung.js");
+const { chromium } = require("playwright");
+const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
+const d0 = new Date(); const HEUTE = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
+function tag(n) { const d = new Date(HEUTE + "T12:00:00"); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+
+const server_ = createServer(async (req, res) => {
+  try {
+    const pfad = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
+    const datei = await readFile(join(ROOT, pfad === "/" ? "buero.html" : pfad));
+    res.writeHead(200, { "Content-Type": TYPES[extname(pfad)] || "application/octet-stream" });
+    res.end(datei);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((ok) => server_.listen(0, "127.0.0.1", ok));
+const basis = `http://127.0.0.1:${server_.address().port}/`;
+const fake = await readFile(join(ROOT, "buero-vorfuehrung.js"), "utf8");
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}); // wie die anderen Tests: in GitHub ohne festen Pfad
+let ok = 0, schlecht = 0;
+function pruefe(name, bed, info) { if (bed) { ok++; console.log("ok  " + name); } else { schlecht++; console.log("FEHLER  " + name + (info ? " · " + info : "")); } }
+const PIN = { "Paula Muster": "7352" };
+
+async function oeffne({ nutzer, hash = "#schueler", vorbereiten, breite = 1366 }) {
+  const daten = bauDaten(HEUTE);
+  const session = { user: { id: nutzer, email: nutzer + "@example.org" } };
+  const ctx = await browser.newContext({ viewport: { width: breite, height: 860 }, acceptDownloads: true, hasTouch: breite < 700 });
+  ctx.on("page", (n) => n.on("download", (d) => { n.__dl = d; }));
+  const page = await ctx.newPage();
+  const konsole = [];
+  page.on("console", (m) => { if (m.type() === "error") konsole.push(m.text()); });
+  page.on("pageerror", (e) => konsole.push(String(e)));
+  await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake }));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
+  await page.exposeFunction("__server", (b, l) => server(b, l || []));
+  await page.addInitScript(([d, s, v, morgen, jung]) => {
+    window.__MORGEN = morgen; window.__JUNG = jung;
+    window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: s };
+    if (v) (new Function("F", v))(window.__FAKE);
+  }, [daten, session, vorbereiten ? vorbereiten.toString().replace(/^[^{]*{/, "").replace(/}\s*$/, "") : "", tag(1), (Number(HEUTE.slice(0, 4)) - 17) + "-01-01"]);
+  await page.goto(basis + "buero.html" + hash);
+  await page.waitForTimeout(400);
+  const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1200 }).catch(() => null);
+  if (frage) {
+    await page.click(`#werListe button:has-text("Paula Muster")`);
+    await page.keyboard.type(PIN["Paula Muster"], { delay: 20 });
+    await page.waitForTimeout(400);
+  }
+  await page.waitForFunction(() => { const a = document.getElementById("ansicht"); return a && !/Daten werden geladen/.test(a.textContent); }, null, { timeout: 8000 }).catch(() => {});
+  if (process.env.PR_DEBUG) console.log("KONSOLE", konsole.join(" | "));
+  return { page, ctx, konsole };
+}
+const BILDER = process.env.VERTRAG_BILDER || "";
+if (BILDER) await mkdir(BILDER, { recursive: true });
+
+// Server-Code laden (TypeScript ohne Typen)
+const FN = join(ROOT, "supabase/functions/public-anmeldung"), dir = mkdtempSync(join(tmpdir(), "vertrag-"));
+for (const n of ["pdf", "vertrag", "regeln", "ausbildungsvertrag"]) writeFileSync(join(dir, n + ".mjs"), mod.stripTypeScriptTypes(readFileSync(join(FN, n + ".ts"), "utf8").replace(/from "\.\/(\w+)\.ts"/g, 'from "./$1.mjs"')));
+const { baueDokument } = await import(pathToFileURL(join(dir, "pdf.mjs")).href);
+const A = await import(pathToFileURL(join(dir, "ausbildungsvertrag.mjs")).href);
+// wie die Aktion av_pdf in index.ts
+function server(body, vertraege) {
+  let inhalt = body.inhalt;
+  if (body.vertrag_id) { const v = vertraege.find((x) => x.id === body.vertrag_id); if (!v) return { error: "Vertrag nicht gefunden" }; inhalt = v.inhalt; }
+  const v = A.leseVertrag(inhalt), offen = A.fehlt(v);
+  if (offen.length) return { error: "Es fehlt noch: " + offen.join(", "), fehlt: offen };
+  return { ok: true, fassung: A.VERTRAG_FASSUNG, dateiname: "Ausbildungsvertrag.pdf", pdf_base64: Buffer.from(baueDokument(A.vertragDok(v, null, undefined))).toString("base64") };
+}
+const text = (inhalt) => JSON.stringify(A.vertragDok(A.leseVertrag(inhalt), null, undefined));
+
+// Preisliste, Paket, Briefkopf und zwei Schüler: s1 volljährig ohne Vertrag, s2 minderjährig mit anderem Vertragsdatum
+function daten(F) {
+  const T = F.tabellen, FS = T.fahrschulen[0].id, p = (id, art, klasse, bezeichnung, einheit, betrag_cent) => ({ id, fahrschule_id: FS, art, klasse, bezeichnung, einheit, betrag_cent, gueltig_ab: "2026-06-01", angelegt_von: "ad-1", angelegt_am: "2026-06-01T10:00:00Z", runde_id: null });
+  T.fahrschule_preise = [p("p1", "grundbetrag", "B", "Grundbetrag", "pauschal", 34900), p("p2", "fahrstunde", "B", "Übungsfahrstunde", "45min", 6000), p("p3", "sonderfahrt", "B", "Überlandfahrt", "45min", 7000), p("p4", "sonderfahrt", "B", "Autobahnfahrt", "45min", 7000),
+    p("p5", "sonderfahrt", "B", "Fahrt bei Dämmerung oder Dunkelheit", "45min", 7000), p("p6", "pruefung_theorie", "B", "Vorstellung zur Theorieprüfung", "fahrt", 13900), p("p7", "pruefung_praxis", "B", "Vorstellung zur praktischen Prüfung", "fahrt", 17900),
+    p("p8", "sonstiges", "B", "Umschreibung, Grundbetrag", "pauschal", 19900), p("p9", "sonstiges", null, "TÜV-Gebühr Theorie", "pauschal", 2499), p("p10", "sonstiges", null, "TÜV-Gebühr Praxis Pkw", "pauschal", 12983), p("p11", "sonstiges", null, "TÜV-Gebühr Praxis Lkw", "pauschal", 18000),
+    p("p12", "sonstiges", null, "Lernmaterial online, 6 Monate", "pauschal", 6900), p("p13", "reaktivierung", null, "Reaktivierung", "pauschal", 24000), p("p14", "grundbetrag", "CE", "Grundbetrag", "pauschal", 89900),
+    Object.assign(p("p15", "fahrstunde", "B", "Übungsfahrstunde", "45min", 6500), { gueltig_ab: window.__MORGEN })];
+  T.fahrschule_briefkopf = [{ fahrschule_id: FS, name: "Fahrschule Muster GmbH", vertreten: "Alex Muster", strasse: "Musterstraße 1", plz: "12345", ort: "Musterstadt", telefon: "01234 567", email: "info@example.org", register: "", ustid: "", aufsicht: "", farbe: "", logo: null, agb_url: "www.example.org/agb", datenschutz_url: "", agb_text: "", agb_stand: null, preise_hinweis: "", preise_fest_monate: 6, abrechnung_tage: 3, theorie_wieder_prozent: 50, geaendert_am: "2026-01-01T10:00:00Z" }];
+  T.schueler_vertragsdaten = []; T.ausbildungsvertraege = []; T.schueler_pakete = [];
+  const s = (id, werte) => Object.assign(T.schueler.find((x) => x.id === id), werte);
+  s("s1", { name: "Erika Maria Beispiel", klasse: "B", vorbesitz: [], ausbildungsart: "ersterwerb", vertrag_am: null, strasse: "Beispielweg 3", plz: "12345", ort: "Musterstadt", telefon: "0170 000000", email: "", ausbildung: {} });
+  s("s2", { name: "Kim Jung", klasse: "B", vorbesitz: [], ausbildungsart: "ersterwerb", vertrag_am: "2026-07-01", strasse: "Weg 1", plz: "12345", ort: "Musterstadt", telefon: "0170 000001", email: "", ausbildung: { geburtsdatum: window.__JUNG } });
+  F.functions = Object.assign(F.functions || {}, { "public-anmeldung": (b) => window.__server(b, T.ausbildungsvertraege) });
+}
+const jung = (Number(HEUTE.slice(0, 4)) - 17) + "-01-01";
+async function start(o) {
+  const r = await oeffne(Object.assign({ nutzer: "ad-1", vorbereiten: daten }, o));
+  return r;
+}
+const dlg = (page) => page.locator("dialog.av-dialog");
+const db = (page, f) => page.evaluate(f);
+// Der Test-Browser hat keinen PDF-Betrachter: statt der Anzeige meldet das neue Fenster einen Download mit derselben Datei
+const pdfAus = async (f) => { const d = f.__dl || await f.waitForEvent("download", { timeout: 8000 }).catch(() => null); return d ? readFileSync(await d.path()).toString("latin1") : ""; };
+const warteAufDruck = (page) => page.waitForFunction(() => !document.querySelector("dialog.av-dialog"), null, { timeout: 8000 });
+
+try {
+  { // ---------- Ablauf: Angaben ergänzen, drucken, unterschreiben, zurück
+    const { page, ctx, konsole } = await start({ hash: "#akte?id=s1&reiter=vertrag" });
+    await page.waitForSelector("[data-av-machen]");
+    pruefe("V1 ohne Vertrag: „Noch kein Vertrag“ und beide Knöpfe", /Noch kein Vertrag/.test(await page.locator(".av-seite").innerText()) && await page.locator("[data-av-leer]").count() === 1);
+    pruefe("V1b Reaktivierung zeigt die Preisliste", /240,00.*Preisliste/s.test(await page.locator(".av-seite").innerText()));
+    if (BILDER) await page.screenshot({ path: join(BILDER, "akte-leer.png") });
+    await page.click("[data-av-machen]"); await dlg(page).waitFor();
+    pruefe("V2 Name geteilt, Hinweis zum Prüfen", await dlg(page).locator("[name=vorname]").inputValue() === "Erika Maria" && await dlg(page).locator("[name=nachname]").inputValue() === "Beispiel" && /richtig getrennt/.test(await dlg(page).innerText()));
+    pruefe("V3 „Vertrag drucken“ gesperrt, es fehlt genau das Geburtsdatum", await dlg(page).locator("button[value=ok]").isDisabled() && await dlg(page).locator("[data-av-feld]").allInnerTexts().then((l) => l.join() === "Geburtsdatum"));
+    if (BILDER) await page.screenshot({ path: join(BILDER, "fenster-fehlt.png") });
+    await dlg(page).locator("[data-av-feld]").click();
+    pruefe("V4 Tippen auf das Fehlende springt ins Feld", await page.evaluate(() => document.activeElement.name) === "geburtsdatum");
+    await dlg(page).locator("[name=geburtsdatum]").fill("2001-04-12");
+    pruefe("V5 alles da: Knopf frei", await dlg(page).locator("button[value=ok]").isEnabled() && /Alles da/.test(await dlg(page).locator("[data-av-stand]").innerText()));
+    await dlg(page).locator("[name=reakt]").fill("abc");
+    pruefe("V6 unlesbarer Betrag sperrt wieder", await dlg(page).locator("button[value=ok]").isDisabled() && /Betrag/.test(await dlg(page).locator("[data-av-stand]").innerText()));
+    await dlg(page).locator("[name=reakt]").fill("120");
+    if (BILDER) await page.screenshot({ path: join(BILDER, "fenster-fertig.png") });
+    const [neu] = await Promise.all([ctx.waitForEvent("page"), dlg(page).locator("button[value=ok]").click()]);
+    const pdf = await pdfAus(neu); await warteAufDruck(page);
+    pruefe("V7 PDF kommt im neuen Fenster an", pdf.startsWith("%PDF-") && pdf.length > 5000, pdf.slice(0, 20)); await neu.close();
+    const v = await db(page, () => window.__FAKE.tabellen.ausbildungsvertraege[0]), i = v && v.inhalt;
+    pruefe("V8 feste Kopie: Preise von heute, nicht die von morgen", !!i && i.posten.find((q) => q.bezeichnung === "Übungsfahrstunde").preis_cent === 6000 && i.posten[0].preis_cent === 34900);
+    pruefe("V9 Sonderfahrten mit Pflichtzahl 5/4/3", !!i && ["Überlandfahrt (5 vorgeschrieben)", "Autobahnfahrt (4 vorgeschrieben)", "Fahrt bei Dämmerung oder Dunkelheit (3 vorgeschrieben)"].every((n) => i.posten.some((q) => q.bezeichnung === n)), JSON.stringify(i && i.posten.map((q) => q.bezeichnung)));
+    pruefe("V10 Gebühren getrennt, ohne Lkw", !!i && i.gebuehren.length === 2 && !/Lkw/.test(JSON.stringify(i.gebuehren)) && !/TÜV/.test(JSON.stringify(i.posten.concat(i.bei_bedarf))));
+    pruefe("V11 bei Bedarf: 50 % Theorie, Reaktivierung 120 €, Lernmaterial", !!i && i.bei_bedarf.some((q) => /50 %/.test(q.bezeichnung) && q.preis_cent === 17450) && i.bei_bedarf.some((q) => /^Reaktivierung/.test(q.bezeichnung) && q.preis_cent === 12000) && i.bei_bedarf.some((q) => /Lernmaterial/.test(q.bezeichnung)));
+    pruefe("V12 Text auf dem Papier: 120,00 € oder vereinbarter Betrag", /120,00/.test(text(i)) && /im Einzelfall/.test(text(i)));
+    const vd = await db(page, () => window.__FAKE.tabellen.schueler_vertragsdaten[0]);
+    pruefe("V13 Vertragsdaten gespeichert, Akte (ausbildung) unberührt", vd && vd.vorname === "Erika Maria" && vd.geburtsdatum === "2001-04-12" && await db(page, () => !window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").ausbildung.geburtsdatum));
+    pruefe("V14 erst nach der Unterschrift: Vertragsdatum und Absprache noch leer", !(await db(page, () => window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").vertrag_am)) && vd.reakt_cent == null);
+    await page.waitForSelector("[data-av-unterschrieben]");
+    if (BILDER) await page.screenshot({ path: join(BILDER, "akte-gedruckt.png") });
+    await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click();
+    await page.waitForFunction(() => /Unterschrieben am/.test(document.querySelector(".av-seite").innerText));
+    const nach = await db(page, () => ({ s: window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").vertrag_am, r: reaktBetrag(S.schueler.find((s) => s.id === "s1")), andere: reaktBetrag(S.schueler.find((s) => s.id === "s3")) }));
+    pruefe("V15 unterschrieben: Vertragsdatum in der Akte, Reaktivierung 120 € nur für diesen Schüler", nach.s === HEUTE && nach.r === 120 && nach.andere === 240, JSON.stringify(nach));
+    if (BILDER) await page.screenshot({ path: join(BILDER, "akte-unterschrieben.png") });
+    await page.locator("button", { hasText: "Rückgängig" }).last().click();
+    await page.waitForSelector("[data-av-unterschrieben]");
+    pruefe("V16 Rückgängig: wieder „wartet“, Akte wie vorher", !(await db(page, () => window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").vertrag_am)) && await db(page, () => reaktBetrag(S.schueler.find((s) => s.id === "s1"))) === 240);
+    // Absprache später eintragen
+    await page.click("[data-av-reakt]"); await page.locator("dialog[open] [name=betrag]").fill("99,50"); await page.locator("dialog[open] [name=mit]").fill("Schülerin am Telefon"); await page.locator("dialog[open] button[value=ok]").click();
+    await page.waitForFunction(() => /99,50/.test(document.querySelector(".av-seite").innerText));
+    pruefe("V17 spätere Absprache: Betrag, Datum und Person stehen da und gelten", await db(page, () => reaktBetrag(S.schueler.find((s) => s.id === "s1"))) === 99.5 && /Schülerin am Telefon/.test(await page.locator(".av-seite").innerText()));
+    pruefe("V18 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
+  }
+  { // ---------- minderjährig, Paket, anderes Vertragsdatum, Gesperrtes
+    const { page, ctx } = await start({ hash: "#akte?id=s2&reiter=vertrag", breite: 360 });
+    await page.evaluate(() => { S.verkauft = [{ id: "vp1", fahrschule_id: S.fsId, schueler_id: "s2", name: "Paket B", gesamt_cent: 89900, storniert_am: null, posten: [{ art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent: 29900 }, { art: "fahrstunde", bezeichnung: "Übungsfahrstunde", anzahl: 10, preis_cent: 6000 }] }]; });
+    await page.waitForSelector("[data-av-machen]"); await page.click("[data-av-machen]"); await dlg(page).waitFor();
+    pruefe("M1 unter 18: Elternteil Pflicht, Feld sichtbar", await dlg(page).locator("[name=eltern1]").isVisible() && (await dlg(page).locator("[data-av-feld]").allInnerTexts()).join() === "Name eines Elternteils");
+    pruefe("M2 Paket mit Preis steht da, keine Grundbetrag-Auswahl", /Paket „Paket B“, 899,00/.test(await dlg(page).innerText()) && await dlg(page).locator("[name=grund]").count() === 0);
+    if (BILDER) { await page.waitForTimeout(400); await page.screenshot({ path: join(BILDER, "handy-1.png") }); await dlg(page).locator("[name=datum]").scrollIntoViewIfNeeded(); await page.screenshot({ path: join(BILDER, "handy-2.png") }); }
+    pruefe("M3 am Handy nichts seitlich abgeschnitten", await page.evaluate(() => { const d = document.querySelector("dialog.av-dialog"); return d.scrollWidth <= d.clientWidth + 1 && [...d.querySelectorAll("footer .knopf, .av-stand")].every((k) => { const r = k.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }); }));
+    await dlg(page).locator("[name=eltern1]").fill("Pat Jung"); await dlg(page).locator("[name=bf17]").check(); await dlg(page).locator("[name=datum]").fill(HEUTE);
+    const [neu] = await Promise.all([ctx.waitForEvent("page"), dlg(page).locator("button[value=ok]").click()]); await warteAufDruck(page); await neu.close();
+    const i = await db(page, () => window.__FAKE.tabellen.ausbildungsvertraege[0].inhalt);
+    pruefe("M4 Eltern, BF17 und Paket im Vertrag; „Weitere …“ bei Bedarf", i.minderjaehrig && i.eltern[0] === "Pat Jung" && i.bf17 && i.paket.name === "Paket B" && i.posten.length === 2 && i.bei_bedarf.some((q) => q.bezeichnung === "Weitere Übungsfahrstunde"));
+    await page.waitForSelector("[data-av-unterschrieben]"); await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click();
+    await page.locator("dialog[open]", { hasText: "Welches Vertragsdatum gilt" }).waitFor();
+    pruefe("M5 anderes Datum in der Akte: Rückfrage", true);
+    await page.locator("dialog[open] button", { hasText: "behalten" }).click();
+    await page.waitForFunction(() => /Unterschrieben am/.test(document.querySelector(".av-seite").innerText));
+    pruefe("M6 „behalten“: Datum der Akte bleibt, Vertrag gilt", await db(page, () => window.__FAKE.tabellen.schueler.find((s) => s.id === "s2").vertrag_am) === "2026-07-01");
+    await ctx.close();
+  }
+  { // ---------- Prüfliste im Büro = Prüfliste auf dem Server
+    const { page, ctx } = await start({ hash: "#akte?id=s1&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]");
+    const f = { vorname: "A", nachname: "B", geburtsdatum: "2001-01-01", geburtsort: "", strasse: "W 1", plz: "12345", ort: "O", telefon: "1", email: "", eltern: [], bf17: false, klasse: "B", paket: null, datum: HEUTE, reakt: 24000 };
+    const faelle = [{}, { vorname: "" }, { nachname: "" }, { geburtsdatum: "" }, { plz: "" }, { telefon: "" }, { klasse: "" }, { geburtsdatum: jung }, { geburtsdatum: jung, eltern: ["P"] }, { ort: "", telefon: "", nachname: "" }, { keinBriefkopf: 1 }, { keineAgb: 1 }];
+    const js = await page.evaluate(([f, l]) => l.map((a) => { const t = BVertrag._test, x = S.schueler.find((s) => s.id === "s1"), w = Object.assign({}, f, a); w.grund = t.grundWahl(w.klasse, w.datum)[0] || null;
+      const b = Object.assign({}, window.__FAKE.tabellen.fahrschule_briefkopf[0], a.keinBriefkopf ? { name: "" } : {}, a.keineAgb ? { agb_url: "" } : {}); const v = t.inhalt(x, w, b); return { v, fehlt: t.fehlt(v).map((q) => q[0]) }; }), [f, faelle]);
+    const ungleich = js.map((e, n) => [n, e.fehlt.join("|"), A.fehlt(A.leseVertrag(e.v)).join("|")]).filter((e) => e[1] !== e[2]);
+    pruefe("P1 Büro und Server nennen in 12 Fällen dasselbe", !ungleich.length, JSON.stringify(ungleich)); pruefe("P1b vollständig = nichts fehlt", js[0].fehlt.length === 0 && js[8].fehlt.length === 0);
+    const w = await page.evaluate(() => { const t = BVertrag._test, g = (k, a) => (t.grundVorschlag(t.grundWahl(k, KR.todayISO()), a) || {}).bezeichnung; return [g("B", "ersterwerb"), g("B", "umschreibung"), g("B197", "umschreibung"), g("CE", "ersterwerb")].join("|"); });
+    pruefe("P2 Grundbetrag passt zur Ausbildungsart", w === "Grundbetrag|Umschreibung, Grundbetrag|Umschreibung, Grundbetrag|Grundbetrag", w);
+    const alt = await page.evaluate(() => { const t = BVertrag._test, b = { theorie_wieder_prozent: 0 }; const a = t.preise({ klasse: "B", datum: "2026-02-01", paket: null, grund: null, briefkopf: b, reakt: null }), m = t.preise({ klasse: "B", datum: window.__MORGEN, paket: null, grund: null, briefkopf: b, reakt: null }); return [a.vorher, a.posten[0].preis_cent, m.vorher, m.posten[0].preis_cent]; });
+    pruefe("P3 Vertrag vor der ersten Preisliste: erste Preise mit Hinweis; Vertrag ab morgen: neue Preise", JSON.stringify(alt) === "[true,6000,false,6500]", JSON.stringify(alt));
+    // zweiter PC hat dieselbe Angabe geändert: nichts überschreiben
+    await page.click("[data-av-machen]"); await dlg(page).waitFor();
+    await page.evaluate(() => { window.__FAKE.tabellen.schueler_vertragsdaten.push({ schueler_id: "s1", fahrschule_id: S.fsId, vorname: "Andere", nachname: "", geburtsdatum: null, geburtsort: "", eltern: [], bf17: false, reakt_cent: null, reakt_am: null, reakt_mit: "" }); });
+    await dlg(page).locator("[data-av-speichern]").click();
+    await page.waitForFunction(() => /Jemand anderes hat/.test(document.body.innerText));
+    pruefe("P4 zweiter PC: nichts wird überschrieben", await db(page, () => window.__FAKE.tabellen.schueler_vertragsdaten[0].vorname) === "Andere");
+    await ctx.close();
+  }
+  { // ---------- Server lehnt ab / nicht erreichbar: kein Vertrag gespeichert, Fenster bleibt offen
+    const { page, ctx } = await start({ hash: "#akte?id=s1&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]");
+    await page.evaluate(() => { window.__FAKE.functions["public-anmeldung"] = () => ({ error: "Unbekannte Aktion" }); });
+    await page.click("[data-av-machen]"); await dlg(page).locator("[name=geburtsdatum]").fill("2001-04-12"); await dlg(page).locator("button[value=ok]").click();
+    await page.waitForFunction(() => /noch nicht bereit/.test(document.body.innerText));
+    pruefe("F1 alter Server: verständliche Meldung, kein Vertrag, Fenster offen", await dlg(page).isVisible() && await db(page, () => window.__FAKE.tabellen.ausbildungsvertraege.length) === 0); await ctx.close();
+  }
+  { // ---------- leeres Formular und Einstellungen
+    const { page, ctx, konsole } = await start({ hash: "#akte?id=s1&reiter=vertrag" }); await page.waitForSelector("[data-av-leer]");
+    let anfrage = null; await page.exposeFunction("__merke", (b) => { anfrage = b; });
+    await page.evaluate(() => { const f = window.__FAKE.functions["public-anmeldung"]; window.__FAKE.functions["public-anmeldung"] = (b) => { window.__merke(b); return f(b); }; });
+    await page.click("[data-av-leer]"); const l = page.locator("dialog[open]"); await l.locator("[name=klasse]").selectOption("B");
+    const [neu] = await Promise.all([ctx.waitForEvent("page"), l.locator("button[value=ok]").click()]); const leerPdf = await pdfAus(neu);
+    pruefe("L1 leeres Formular Klasse B mit Preisen öffnet, nichts gespeichert", leerPdf.startsWith("%PDF-") && anfrage && anfrage.inhalt.leer && anfrage.inhalt.posten.length > 4 && !anfrage.inhalt.schueler && await db(page, () => window.__FAKE.tabellen.ausbildungsvertraege.length) === 0); await neu.close();
+    await page.waitForFunction(() => !document.querySelector("dialog[open]")); await page.waitForTimeout(300); // Fenster schließt über „Zurück“, erst danach weiter
+    await page.evaluate(() => { location.hash = "#einstellungen?thema=vertrag"; }); await page.waitForSelector("form[data-av-bk]");
+    if (BILDER) await page.screenshot({ path: join(BILDER, "einstellungen.png"), fullPage: true });
+    const png = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 1600; c.height = 500; const g = c.getContext("2d"); g.fillStyle = "#c33"; g.fillRect(100, 100, 900, 200); return c.toDataURL("image/png").split(",")[1]; });
+    await page.setInputFiles("#avLogo", { name: "logo.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") }); await page.waitForSelector(".av-logo img");
+    await page.fill("form[data-av-bk] [name=name]", "Fahrschule Neu GmbH"); await page.click("form[data-av-bk] button[type=submit]");
+    await page.waitForFunction(() => window.__FAKE.tabellen.fahrschule_briefkopf[0].name === "Fahrschule Neu GmbH");
+    const logo = await db(page, () => window.__FAKE.tabellen.fahrschule_briefkopf[0].logo);
+    pruefe("E1 Logo als kleines JPEG gespeichert", /^data:image\/jpeg;base64,/.test(logo || "") && logo.length < 300000);
+    const v = A.leseVertrag({ leer: true, firma: { name: "X", strasse: "S", plz: "12345", ort: "O", logo }, posten: [] });
+    pruefe("E2 der Server kann dieses Logo drucken", v.firma.logo && v.firma.logo.length > 500 && baueDokument(A.vertragDok(v, null, undefined)).length > 2000);
+    await page.fill("form[data-av-bk] [name=ort]", "Anderswo");
+    pruefe("E3 ungespeicherte Änderung wird bemerkt", await page.evaluate(() => window.BUERO_EINSTELLUNGEN_THEMEN.find((t) => t.id === "vertrag").verlassen()) === false);
+    pruefe("E4 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
+  }
+  { // ---------- alte Datenbank: kein Reiter, alles andere wie bisher
+    const { page, ctx } = await start({ hash: "#akte?id=s1", vorbereiten: function (F) { F.fehler = { schueler_vertragsdaten: "Could not find the table 'public.schueler_vertragsdaten' in the schema cache" }; } }); await page.waitForSelector(".akte-tabs");
+    pruefe("D1 Tabelle fehlt: kein Reiter „Vertrag“", await page.locator('[data-akte-reiter="vertrag"]').count() === 0 && await page.locator('[data-akte-reiter="dokumente"]').count() === 1); await ctx.close();
+  }
+} catch (e) { schlecht++; console.log("FEHLER  Abbruch: " + (e && e.stack || e)); }
+await browser.close(); server_.close();
+console.log(`\n${ok} ok, ${schlecht} Fehler`);
+process.exit(schlecht ? 1 : 0);

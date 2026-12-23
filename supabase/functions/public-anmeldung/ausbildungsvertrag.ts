@@ -91,7 +91,7 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
     { art: "titel", text: "Ausbildungsvertrag" },
     { art: "untertitel", text: `Führerschein Klasse ${v.klasse_name || "____________"}`, rechts: `Vertragsdatum: ${v.leer ? "______________" : datumDE(v.datum)}` },
     { art: "abstand", hoehe: 4 },
-    { art: "parteien", spalten: [
+    { art: "parteien", weit: v.leer, spalten: [
       { titel: "Fahrschule (wir)", zeilen: [["", a.name], ["", a.strasse], ["", `${a.plz} ${a.ort}`], ["", a.vertreten], ["", a.aufsicht ? `Aufsicht: ${a.aufsicht}` : ""]].filter((z) => z[1]) as [string, string][] },
       { titel: "Fahrschülerin / Fahrschüler (Sie)", zeilen: [...(v.leer ? ["Name", "Geboren", "Ort", "Straße", "PLZ, Ort", "Telefon", "E-Mail", "Eltern"].map((l) => [l, STRICH]) : [["Name", person(s)], ["Geboren", datumDE(s.geburtsdatum) + (s.geburtsort ? ` in ${s.geburtsort}` : "")], ["Anschrift", `${s.strasse}, ${s.plz} ${s.ort}`], ["Telefon", s.telefon], ["E-Mail", s.email],
         ...(v.minderjaehrig ? [["Eltern", eltern.join(", ")]] : [])])].filter((z) => z[1]) as [string, string][] },
@@ -118,7 +118,7 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
     { art: "ueberschrift", text: "7. Datenschutz" },
     { art: "absatz", text: `Wir nutzen Ihre Daten, um Sie auszubilden, abzurechnen und gesetzliche Pflichten zu erfüllen (Art. 6 Abs. 1 Buchst. b und c DSGVO). Soweit es dafür nötig ist, geben wir sie an die Führerscheinstelle, die Prüfstelle und unsere Dienstleister weiter. Sie haben das Recht auf Auskunft, Berichtigung und Löschung und können sich bei der Datenschutzaufsicht beschweren. Mehr dazu: ${a.datenschutz_url}` },
     { art: "ueberschrift", text: v.weg === "online" ? "8. AGB und Widerruf" : "8. AGB" },
-    { art: "absatz", text: `Es gelten unsere Allgemeinen Geschäftsbedingungen (AGB)${agbText(v) ? ` in der beigefügten Fassung${v.agb!.stand ? ` vom ${datumDE(v.agb!.stand)}` : ""}${a.agb_url ? `, auch zu finden unter ${a.agb_url}` : ""}` : `. Sie stehen unter ${a.agb_url} und liegen in der Fahrschule aus`}. Steht in diesem Vertrag etwas anderes, gilt der Vertrag.` },
+    { art: "absatz", text: `Es gelten unsere Allgemeinen Geschäftsbedingungen (AGB)${agbText(v) ? ` in der beigefügten Fassung${v.agb!.stand ? ` vom ${datumDE(v.agb!.stand)}` : ""}${a.agb_url ? `, auch zu finden unter ${a.agb_url}` : ""}` : `. Sie stehen unter ${a.agb_url}`}. Steht in diesem Vertrag etwas anderes, gilt der Vertrag.` },
     v.weg === "online"
       ? { art: "absatz", text: "Weil Sie diesen Vertrag online schließen, können Sie ihn 14 Tage lang ohne Angabe von Gründen widerrufen. Die Widerrufsbelehrung mit Formular ist als Anlage beigefügt." }
       : { art: "absatz", text: "Dieser Vertrag wird in den Räumen der Fahrschule geschlossen. Ein gesetzliches Widerrufsrecht besteht dafür nicht." },

@@ -40,6 +40,12 @@ drop policy if exists "Briefkopf Buero Leitung" on public.fahrschule_briefkopf;
 create policy "Briefkopf Buero Leitung" on public.fahrschule_briefkopf for all to authenticated
   using (public.zm_darf(fahrschule_id)) with check (public.zm_darf(fahrschule_id));
 
+create or replace function public.briefkopf_stempel() returns trigger
+ language plpgsql set search_path to 'public'
+as $function$ begin new.geaendert_am := now(); new.geaendert_von := auth.uid(); return new; end $function$;
+drop trigger if exists trg_briefkopf_stempel on public.fahrschule_briefkopf;
+create trigger trg_briefkopf_stempel before insert or update on public.fahrschule_briefkopf for each row execute function public.briefkopf_stempel();
+
 -- ===== 2. Vertragsdaten je Schüler =====
 create table if not exists public.schueler_vertragsdaten (
   schueler_id text primary key references public.schueler(id) on delete cascade,
@@ -147,26 +153,27 @@ begin
 end $function$;
 
 /* Papier ist unterschrieben zurück: Vertrag gilt. Die Akte bekommt Vertragsdatum und vereinbarte Reaktivierung aus genau diesem Vertrag.
-   Steht in der Akte schon ein ANDERES Vertragsdatum, bleibt es, außer p_datum_ersetzen = true (davon hängen Preise und Fristen ab). */
-create or replace function public.vertrag_unterschrieben(p_vertrag uuid, p_am date, p_datum_ersetzen boolean default false)
+   Steht in der Akte schon ein ANDERES Vertragsdatum (davon hängen Preise und Fristen ab), entscheidet p_akte_datum:
+   'fragen' = nichts eintragen und zurückmelden, 'ersetzen' = Datum aus dem Vertrag, 'behalten' = Datum der Akte bleibt. */
+create or replace function public.vertrag_unterschrieben(p_vertrag uuid, p_am date, p_akte_datum text default 'fragen')
  returns jsonb language plpgsql security definer set search_path to 'public'
 as $function$
-declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; hat boolean; cent integer;
+declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer;
 begin
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
   if not found or not coalesce(public.zm_darf(v.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
-  if v.status <> 'gedruckt' then raise exception 'Dieser Vertrag ist schon % .', case v.status when 'ersetzt' then 'durch einen neuen ersetzt' else 'als unterschrieben eingetragen' end using errcode = '22023'; end if;
+  if v.status <> 'gedruckt' then raise exception 'Dieser Vertrag ist schon %.', case v.status when 'ersetzt' then 'durch einen neuen ersetzt' else 'als unterschrieben eingetragen' end using errcode = '22023'; end if;
   if p_am is null or p_am > (now() at time zone 'Europe/Berlin')::date or p_am < v.vertrag_am - 31 then raise exception 'Bitte das Datum der Unterschrift prüfen.' using errcode = '22023'; end if;
   select * into s from public.schueler where id = v.schueler_id for update;
   if not found or s.fahrschule_id <> v.fahrschule_id then raise exception 'Den Schüler gibt es nicht mehr.' using errcode = '22023'; end if;
-  select * into d from public.schueler_vertragsdaten where schueler_id = v.schueler_id; hat := found;
-  if s.vertrag_am is not null and s.vertrag_am <> v.vertrag_am and not coalesce(p_datum_ersetzen, false) then
+  select * into d from public.schueler_vertragsdaten where schueler_id = v.schueler_id;
+  if s.vertrag_am is not null and s.vertrag_am <> v.vertrag_am and coalesce(p_akte_datum, '') not in ('ersetzen', 'behalten') then
     return jsonb_build_object('ok', false, 'grund', 'anderes_datum', 'akte', s.vertrag_am, 'vertrag', v.vertrag_am);
   end if;
   cent := case when jsonb_typeof(v.inhalt->'regeln'->'reaktivierung_cent') = 'number' then (v.inhalt->'regeln'->>'reaktivierung_cent')::numeric::integer end;
   update public.ausbildungsvertraege set status = 'unterschrieben', unterschrieben_am = p_am,
          vorher = jsonb_build_object('vertrag_am', s.vertrag_am, 'reakt_cent', d.reakt_cent, 'reakt_am', d.reakt_am, 'reakt_mit', d.reakt_mit) where id = v.id;
-  update public.schueler set vertrag_am = v.vertrag_am where id = s.id and vertrag_am is distinct from v.vertrag_am;
+  if s.vertrag_am is null or p_akte_datum = 'ersetzen' then update public.schueler set vertrag_am = v.vertrag_am where id = s.id and vertrag_am is distinct from v.vertrag_am; end if;
   if cent is not null then
     insert into public.schueler_vertragsdaten (schueler_id, fahrschule_id, reakt_cent, reakt_am, reakt_mit) values (s.id, s.fahrschule_id, cent, v.vertrag_am, 'Ausbildungsvertrag')
     on conflict (schueler_id) do update set reakt_cent = excluded.reakt_cent, reakt_am = excluded.reakt_am, reakt_mit = excluded.reakt_mit;
@@ -185,7 +192,7 @@ begin
   if v.status <> 'unterschrieben' or v.weg <> 'papier' then raise exception 'Das geht nur bei einem Papiervertrag, der als unterschrieben eingetragen ist.' using errcode = '22023'; end if;
   if exists (select 1 from public.ausbildungsvertraege where schueler_id = v.schueler_id and status = 'gedruckt') then raise exception 'Es gibt schon einen neueren Vertrag.' using errcode = '22023'; end if;
   update public.ausbildungsvertraege set status = 'gedruckt', unterschrieben_am = null, vorher = null where id = v.id;
-  update public.schueler set vertrag_am = (v.vorher->>'vertrag_am')::date where id = v.schueler_id and vertrag_am = v.vertrag_am;
+  update public.schueler set vertrag_am = (v.vorher->>'vertrag_am')::date where id = v.schueler_id and vertrag_am = v.vertrag_am; -- „behalten“: das Datum der Akte ist ein anderes, dann passiert hier nichts
   update public.schueler_vertragsdaten set reakt_cent = (v.vorher->>'reakt_cent')::integer, reakt_am = (v.vorher->>'reakt_am')::date, reakt_mit = coalesce(v.vorher->>'reakt_mit', '')
    where schueler_id = v.schueler_id and reakt_mit = 'Ausbildungsvertrag' and reakt_am = v.vertrag_am;
   return true;
@@ -202,9 +209,9 @@ end $function$;
 drop trigger if exists trg_vertrag_entwuerfe_weg on public.schueler;
 create trigger trg_vertrag_entwuerfe_weg after delete on public.schueler for each row execute function public.vertrag_entwuerfe_weg();
 
-revoke all on function public.vertrag_anlegen(text, text, jsonb), public.vertrag_unterschrieben(uuid, date, boolean), public.vertrag_unterschrift_zurueck(uuid),
-  public.vertragsdaten_schutz(), public.ausbildungsvertrag_fest(), public.vertrag_entwuerfe_weg() from public, anon;
-grant execute on function public.vertrag_anlegen(text, text, jsonb), public.vertrag_unterschrieben(uuid, date, boolean), public.vertrag_unterschrift_zurueck(uuid) to authenticated;
+revoke all on function public.vertrag_anlegen(text, text, jsonb), public.vertrag_unterschrieben(uuid, date, text), public.vertrag_unterschrift_zurueck(uuid),
+  public.briefkopf_stempel(), public.vertragsdaten_schutz(), public.ausbildungsvertrag_fest(), public.vertrag_entwuerfe_weg() from public, anon;
+grant execute on function public.vertrag_anlegen(text, text, jsonb), public.vertrag_unterschrieben(uuid, date, text), public.vertrag_unterschrift_zurueck(uuid) to authenticated;
 commit;
 notify pgrst, 'reload schema';
 

@@ -698,6 +698,8 @@ function schuelerPreisTag(s) {
   return e && !isNaN(e) ? e.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }) : "";
 }
 function reaktBetrag(s) {
+  const vd = s && typeof vdVon === "function" ? vdVon(s.id) : null; // R4 C: im Vertrag oder danach vereinbart geht vor der Preisliste
+  if (vd && vd.reakt_cent != null) return vd.reakt_cent / 100;
   const tag = schuelerPreisTag(s) || KR.todayISO();
   let p = typeof preisAm === "function" ? preisAm("reaktivierung", null, null, tag) : undefined;
   if (p == null && s && !s.vertrag_am && S.preise) { // ohne Vertragsdatum: angelegt vor dem ersten Eintrag → der früheste Preis; damals „entfällt“ → der von heute (wie die Sperre)
@@ -2271,7 +2273,7 @@ function bindeSchueler(ziel) {
    Adresse: #akte?id=<Schüler>&reiter=uebersicht|nachweis|pruefungen|zahlungen|notizen. Oben Kopf mit Name und Eckdaten, darunter die Reiter.
    Ein Reiterwechsel ersetzt nur die Adresse (kein neuer Verlaufseintrag): Zurück führt zur Liste, nicht durch jeden Reiter.
    Bearbeiten öffnet weiter das Fenster (schuelerDialog); die Seite zeigt danach den neuen Stand. */
-const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["konto", "Konto"], ["dokumente", "Dokumente"], ["notizen", "Notizen"]];
+const AKTE_REITER = [["uebersicht", "Übersicht"], ["nachweis", "Ausbildungsnachweis"], ["pruefungen", "Prüfungen"], ["zahlungen", "Zahlungen"], ["konto", "Konto"], ["vertrag", "Vertrag"], ["dokumente", "Dokumente"], ["notizen", "Notizen"]];
 let akteNachholen = false, akteBelegLaedt = false;
 function akteId() { return fristenParam("id"); }
 function akteReiter() { const r = fristenParam("reiter"); return AKTE_REITER.some((t) => t[0] === r) ? r : "uebersicht"; }
@@ -2298,7 +2300,7 @@ function akteKopf(x, reiter) {
   const kn = kundennummerAnzeige(x);
   const eck = [kn && "Kundennummer " + kn, klasseVon(x) && "Klasse " + klasseVon(x), x.ausbildungsart && artName(x.ausbildungsart), x.fahrlehrer_id && "Fahrlehrer " + lehrerName(x.fahrlehrer_id), x.vertrag_am && "Vertrag seit " + datumDE(x.vertrag_am)].filter(Boolean);
   const offeneN = offeneNotizen(x.id).length + S.aufgaben.filter((a) => a.schueler_id === x.id && !a.erledigt_am).length;
-  const tabs = AKTE_REITER.filter(([k]) => k !== "konto" || (typeof kontoDa === "function" && kontoDa())).map(([k, t]) => `<a class="tab" href="${akteLink(x.id, k)}" data-akte-reiter="${k}"${k === reiter ? ' aria-current="page"' : ""}>${esc(t)}${k === "notizen" && offeneN ? ` <span class="zahl">${offeneN}</span>` : ""}</a>`).join("");
+  const tabs = AKTE_REITER.filter(([k]) => (k !== "konto" || (typeof kontoDa === "function" && kontoDa())) && (k !== "vertrag" || (window.BVertrag && BVertrag.da()))).map(([k, t]) => `<a class="tab" href="${akteLink(x.id, k)}" data-akte-reiter="${k}"${k === reiter ? ' aria-current="page"' : ""}>${esc(t)}${k === "notizen" && offeneN ? ` <span class="zahl">${offeneN}</span>` : ""}</a>`).join("");
   const ausg = ausgeblendetAm(x);
   return `<header class="akte-kopf">
       <div class="akte-wer">
@@ -2473,7 +2475,7 @@ function renderAkte() {
   if (!x) return `<div class="karte"><p class="leer">Schüler nicht gefunden. Er gehört vielleicht zu einer anderen Fahrschule oder wurde entfernt.</p><p><a class="knopf haupt" href="#schueler">Zur Schülerliste</a></p></div>`;
   const r = akteReiter();
   const inhalt = r === "nachweis" ? `<section class="karte akte-karte akte-nachweis"><div class="karte-kopf"><h3>Ausbildungsnachweis</h3><div class="akte-nw-aktion"><span id="akteTeil"></span><button type="button" class="knopf haupt" id="akteNwDruck">Nachweis erstellen</button></div></div><div id="akteNachweis" data-entwurf></div></section>`
-    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "konto" && typeof kontoAkte === "function" ? kontoAkte(x) : r === "dokumente" && typeof akteDokumente === "function" ? akteDokumente(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
+    : r === "pruefungen" ? aktePruefungen(x) : r === "zahlungen" ? akteZahlungen(x) : r === "konto" && typeof kontoAkte === "function" ? kontoAkte(x) : r === "vertrag" && window.BVertrag && BVertrag.da() ? BVertrag.akteVertrag(x) : r === "dokumente" && typeof akteDokumente === "function" ? akteDokumente(x) : r === "notizen" ? akteNotizen(x) : akteUebersicht(x);
   return akteKopf(x, r) + `<div class="akte-reiter" id="akteReiter" role="region" aria-label="${esc(AKTE_REITER.find((t) => t[0] === r)[1])}">${inhalt}</div>`;
 }
 function bindeAkte(ziel) {
@@ -2507,6 +2509,7 @@ function bindeAkte(ziel) {
   if (r === "zahlungen") { if (typeof zmBindeBlock === "function") zmBindeBlock(ziel, id); if (typeof emBindeBlock === "function") emBindeBlock(ziel, id); }
   if (r === "konto" && typeof kontoBinde === "function") kontoBinde(ziel, x); // R2 T5
   if (r === "dokumente" && typeof bindeAkteDokumente === "function") bindeAkteDokumente(ziel, x); // R2 T4
+  if (r === "vertrag" && window.BVertrag && BVertrag.da()) BVertrag.bindeAkteVertrag(ziel, x); // R4 C
   if (r === "notizen") {
     bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
     const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
@@ -6053,7 +6056,7 @@ async function ladeDaten() {
   setStatus("", "lade …");
   if (window.KE) { KE.lade(supa, fsId); if (KR.setzeSonderMinuten) KR.setzeSonderMinuten(KE.zahl("fahrstunden.sonderfahrt", "minuten", 45, 30, 90)); } // W11: Einstellungen der Fahrschule (wirft nie); W13: Einheit sofort aus dem Gemerkten
   try {
-    const [fs, lehrer, schueler, termine, pruefungen, fahrzeuge, pakete, pTermine, fcAbg, verk, prov, team, notizen, gelesen, aufgaben, personen, theorie, fahrzeugeWeg, preise, zahlungsdaten, zahlungsMails, konfGes, verkauft, eltern, erinnerungsMails, reaktRegel, ptTage, aufgabenSpalten] = await Promise.all([
+    const [fs, lehrer, schueler, termine, pruefungen, fahrzeuge, pakete, pTermine, fcAbg, verk, prov, team, notizen, gelesen, aufgaben, personen, theorie, fahrzeugeWeg, preise, zahlungsdaten, zahlungsMails, konfGes, verkauft, eltern, erinnerungsMails, reaktRegel, ptTage, aufgabenSpalten, vertragsdaten] = await Promise.all([
       supa.from("fahrschulen").select("*").eq("id", fsId).single(),
       // Fahrlehrer: auch die Leitung, die selbst fährt (faehrt_selbst), nicht die reine Leitung
       supa.from("profiles").select("*").eq("fahrschule_id", fsId).in("rolle", ["fahrlehrer", "super_admin", "fahrschule_admin"]).order("name"),
@@ -6086,6 +6089,7 @@ async function ladeDaten() {
       holeReaktRegel(fsId),   // W15: Regel der Reaktivierung (entfällt, Monate); fehlt die Funktion → alte Regel
       typeof ptLaden === "function" ? ptLaden(fsId) : null,   // W21: Prüfungstage (Fenster); null = Migration fehlt → alte Tafel
       supa.from("schueler_aufgaben").select("geloescht_am,fuer_profil_id").limit(1),   // R3 T2: gibt es die neuen Spalten schon?
+      typeof vdHolen === "function" ? vdHolen(fsId) : null,   // R4 C: Angaben für den Ausbildungsvertrag; fehlt die Tabelle → kein Reiter „Vertrag“
     ]);
     if (nr !== S.ladeNr) return; // inzwischen wurde neu geladen oder die Fahrschule gewechselt
     S.fs = pruefe(fs, "Fahrschule");
@@ -6123,6 +6127,7 @@ async function ladeDaten() {
     if (typeof emLaden === "function") emLaden(erinnerungsMails); // W15 S5: Spur der Erinnerungen; fehlt die Tabelle → keine Knöpfe
     uebernimmReaktRegel(reaktRegel); // W15: vor dem Zeichnen, damit Sperre und Fristen der Regel des Servers folgen
     // Werkstatt 13: null = Tabelle fehlt (alte Datenbank) → alte Paket-Auswahl im Schüler-Fenster. Anderer Ladefehler: letzten Stand behalten
+    if (typeof vdUebernehmen === "function") vdUebernehmen(vertragsdaten); // R4 C: vor dem Zeichnen, reaktBetrag braucht die Absprachen
     S.verkauft = verkauft && !verkauft.error ? (verkauft.data || []) : (verkauft && verkauft.error && !prTabelleFehlt(verkauft.error) ? S.verkauft : null);
     // W14: Eltern-Adressen je Schüler. null = Tabelle fehlt (alte Datenbank): Feld nicht zeigen. Anderer Ladefehler: letzten Stand behalten
     if (eltern && !eltern.error) { S.eltern = {}; S.elternFehler = false; (eltern.data || []).forEach((e) => { S.eltern[e.schueler_id] = e; }); }
@@ -6620,6 +6625,7 @@ $("schulWahl").addEventListener("change", (e) => {
   try { localStorage.setItem("buero-fahrschule", S.fsId); } catch (err) { /* egal */ }
   S.geladenAm = null;
   S.bkFehlt = false; S.verkauft = null; // Werkstatt 13: neue Fahrschule, Paket-Spalten und verkaufte Pakete neu prüfen
+  if (window.BVertrag) BVertrag.leeren(); // R4 C: Vertragsdaten und Briefkopf gehören zur Fahrschule
   S.preise = null; // K9 (Fable B1): Preise der vorigen Fahrschule nie in der neuen zeigen oder behalten
   KR.setzeReaktRegel(null); S.reaktRegelGeladen = false; // W15: Regel der vorigen Fahrschule nicht mitnehmen
   KR.setzeSonderMinuten(null); // W13 PR 2: Sonderfahrt-Einheit der vorigen Fahrschule nicht mitnehmen

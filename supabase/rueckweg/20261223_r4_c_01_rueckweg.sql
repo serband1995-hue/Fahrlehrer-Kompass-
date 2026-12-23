@@ -7,7 +7,7 @@ end $$;
 drop trigger if exists trg_vertrag_entwuerfe_weg on public.schueler;
 drop function if exists public.vertrag_entwuerfe_weg();
 drop function if exists public.vertrag_unterschrift_zurueck(uuid);
-drop function if exists public.vertrag_unterschrieben(uuid, date, boolean);
+drop function if exists public.vertrag_unterschrieben(uuid, date, text);
 drop function if exists public.vertrag_anlegen(text, text, jsonb);
 drop table if exists public.ausbildungsvertraege;
 drop function if exists public.ausbildungsvertrag_fest();

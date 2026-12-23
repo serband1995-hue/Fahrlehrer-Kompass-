@@ -11,7 +11,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { elternLinkAbgelaufen, elternNameOk, honigtopfGefuellt, jpegAusDataUrl, linkSchluesselOk, pruefeAnmeldung, RATEN, ratenGrund, vertragFertig, zeitMarke, zeitPruefen, ZEIT_TEXT, VERTRAG_FUER_ALLE } from "./regeln.ts";
 import { baueDokument } from "./pdf.ts";
-import { fehlt, leseVertrag, vertragDok } from "./ausbildungsvertrag.ts";
+import { fehlt, leseVertrag, vertragDok, VERTRAG_FASSUNG } from "./ausbildungsvertrag.ts";
 import { ENTWURF_HINWEIS, schuelerName, TEXT_VERSION, unterschriftBloecke, vertragBloecke, type VertragInhalt } from "./vertrag.ts";
 
 const SUPA_URL = Deno.env.get("SUPABASE_URL")!;
@@ -299,14 +299,15 @@ Deno.serve(async (req: Request) => {
       let inhalt: unknown = body.inhalt;
       if (body.vertrag_id !== undefined) {
         if (typeof body.vertrag_id !== "string" || !/^[0-9a-f-]{36}$/.test(body.vertrag_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
-        const { data: a } = await svc().from("ausbildungsvertraege").select("fahrschule_id, inhalt").eq("id", body.vertrag_id).maybeSingle();
+        const { data: a } = await svc().from("ausbildungsvertraege").select("fahrschule_id, inhalt, fassung").eq("id", body.vertrag_id).maybeSingle();
         if (!a || (p.rolle !== "super_admin" && a.fahrschule_id !== p.fahrschule_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
+        if (a.fassung !== VERTRAG_FASSUNG) return json({ error: "Der Vertragstext wurde inzwischen geändert. Ist der Vertrag schon unterschrieben, gilt das unterschriebene Papier. Sonst bitte einen neuen Vertrag machen.", grund: "fassung" }, 409);
         inhalt = a.inhalt;
       }
       const v = leseVertrag(inhalt), offen = fehlt(v);
       if (offen.length) return json({ error: "Es fehlt noch: " + offen.join(", "), fehlt: offen }, 422);
       const name = v.leer ? "Formular" : `${v.schueler.nachname} ${v.schueler.vorname}`;
-      return json({ ok: true, dateiname: `Ausbildungsvertrag ${name.replace(/[^\p{L}\p{N} .-]+/gu, "").trim()}.pdf`, pdf_base64: base64(baueDokument(vertragDok(v, null, ENTWURF_AV))) });
+      return json({ ok: true, fassung: VERTRAG_FASSUNG, freigegeben: VERTRAG_FREIGEGEBEN, dateiname: `Ausbildungsvertrag ${name.replace(/[^\p{L}\p{N} .-]+/gu, "").trim()}.pdf`, pdf_base64: base64(baueDokument(vertragDok(v, null, ENTWURF_AV))) });
     }
 
     return json({ error: "Unbekannte Aktion" }, 400);

@@ -108,7 +108,7 @@ export type Block =
   // Ausbildungsvertrag (Runde 4, C): Briefkopf, Kasten je Partei, Preistabelle, Ankreuzzeilen, Unterschriftsfelder zum Ausdrucken
   | { art: "kopf"; logo: Uint8Array | null; name: string; zeilen: string[] }
   | { art: "untertitel"; text: string; rechts?: string }
-  | { art: "parteien"; spalten: { titel: string; zeilen: [string, string][] }[] }
+  | { art: "parteien"; weit?: boolean; spalten: { titel: string; zeilen: [string, string][] }[] }
   | { art: "tabelle"; kopf: string[]; breiten: number[]; rechts: boolean[]; zeilen: TabZeile[] }
   | { art: "haken"; text: string; an: boolean; klein?: string }
   | { art: "felder"; felder: Feld[] }          // je zwei nebeneinander
@@ -195,13 +195,13 @@ export function baueDokument(d: Dok): Uint8Array {
     } else if (b.art === "parteien") {
       const luecke = 12, n = b.spalten.length, bw = (INNEN - luecke * (n - 1)) / n;
       const inhalt = b.spalten.map((sp) => sp.zeilen.flatMap(([l, w]) => { const lw = l ? 62 : 0; return umbrechen(w, 9.5, bw - 20 - lw).map((t, i) => ({ l: i ? "" : l, t, lw })); }));
-      const h = Math.max(...inhalt.map((z) => z.length)) * 13 + 28;
+      const zh = b.weit ? 19 : 13, h = Math.max(...inhalt.map((z) => z.length)) * zh + 28; // weit = Platz für Handschrift
       platz(h + 8);
       b.spalten.forEach((sp, i) => {
         const x = RAND + i * (bw + luecke);
         s.ops.push(`0.80 G 0.7 w ${x.toFixed(2)} ${(y - h).toFixed(2)} ${bw.toFixed(2)} ${h.toFixed(2)} re S 0 G`);
         text(x + 10, y - 15, sp.titel, 9, true, 0.35);
-        let yy = y - 30; for (const z of inhalt[i]) { if (z.l) text(x + 10, yy, z.l, 8.5, false, 0.4); text(x + 10 + z.lw, yy, z.t, 9.5); yy -= 13; }
+        let yy = y - (b.weit ? 34 : 30); for (const z of inhalt[i]) { if (z.l) text(x + 10, yy, z.l, 8.5, false, 0.4); text(x + 10 + z.lw, yy, z.t, 9.5); yy -= zh; }
       });
       y -= h + 8;
     } else if (b.art === "tabelle") {
