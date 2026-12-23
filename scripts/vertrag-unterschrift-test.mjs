@@ -109,9 +109,10 @@ function rpc(name, p) {
   }
   if (name === "vertrag_widerrufen") {
     if (v.widerrufen_am) return { ok: true, schon: true, am: v.widerrufen_am, vertrag: v.id };
-    if (v.status !== "unterschrieben" || v.weg !== "online") return { ok: false, grund: "zu" };
-    if (berlinTag(Date.now()) > new RealDate(Date.parse(v.unterschrieben_am) + 21 * TAG).toISOString().slice(0, 10)) return { ok: false, grund: "frist" };
-    Object.assign(v, { widerrufen_am: jetzt(), widerruf_name: p.p_name.trim().slice(0, 120), widerruf_email: p.p_email.trim() });
+    const frueh = v.status === "offen" && !!u.bild; // selbst unterschrieben, die Eltern noch nicht
+    if (v.weg !== "online" || !(v.status === "unterschrieben" || frueh)) return { ok: false, grund: "zu" };
+    if (!frueh && berlinTag(Date.now()) > new RealDate(Date.parse(v.unterschrieben_am) + 21 * TAG).toISOString().slice(0, 10)) return { ok: false, grund: "frist" };
+    Object.assign(v, { status: frueh ? "ersetzt" : v.status, widerrufen_am: jetzt(), widerruf_name: p.p_name.trim().slice(0, 120), widerruf_email: p.p_email.trim() });
     T.aufgaben.push(v.schueler_id);
     return { ok: true, schon: false, am: v.widerrufen_am, vertrag: v.id };
   }
@@ -276,6 +277,8 @@ ok("Widerruf: Angaben fehlen → 400", [400, 400, 400, 400], [(await wider({ bes
   ok("Noch einmal schicken: an die beim Widerruf eingetragene Adresse, mit der ersten Uhrzeit, Fahrschule nicht noch einmal", [true, "gesendet", r.data.am, 1, ["mia@example.org"], true], [n.data.schon, n.data.mail, n.data.am, MAILS.length, MAILS[0].to, (await laden()).bestaetigt]);
   await wider(); await ablegen(); ok("Danach keine weitere Mail", 1, MAILS.length); }
 { neu(); await sign(); resendOk = false; await wider(); await wider(); resendOk = true; MAILS = []; const b = await ablegen(); ok("Büro holt die Bestätigung nach", ["gesendet", 1, ["mia@example.org"]], [b.data.mail, MAILS.length, MAILS[0].to]); }
+{ neu(MINDER()); await sign(TS); const r = await wider(); const k = await laden(), e = await laden(TE);
+  ok("Früher Widerruf (Eltern fehlen noch): gilt, neu geladen gibt es keine Kopie, der Eltern-Link unterschreibt nichts mehr", [200, "widerrufen", false, 409, "widerrufen", false, 409], [r.status, k.stand, k.kopie, (await av("kopie", TS)).status, e.stand, e.kopie, (await sign(TE)).status]); }
 ok("Widerruf nach 21 Tagen → 409 frist", [409, "frist"], await (async () => { neu(); await sign(); versatz = 23 * TAG; const r = await wider(); versatz = 0; return [r.status, r.data.grund]; })());
 ok("vor Ort unterschrieben: kein Widerruf über die Seite", [409, "zu", null], await (async () => { neu(INHALT({ weg: "vor_ort" })); await sign(); const r = await wider(); return [r.status, r.data.grund, (await laden()).widerruf_bis]; })());
 

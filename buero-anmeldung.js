@@ -55,7 +55,7 @@
         AN.vertraege = v.error ? [] : (v.data || []);
         // Bei wem liegt das PDF? Nach „Zurück auf neu“ und erneutem Übernehmen gehört die alte dokument_id noch zum früheren Schüler
         const ids = AN.vertraege.map((x) => x.dokument_id).filter(Boolean);
-        const d = ids.length ? await supa.from("schueler_dokumente").select("id,schueler_id").eq("fahrschule_id", fs).eq("art", "vertrag").is("geloescht_am", null) : { data: [] };
+        const d = ids.length ? await alleSeiten(() => supa.from("schueler_dokumente").select("id,schueler_id").eq("fahrschule_id", fs).eq("art", "vertrag").is("geloescht_am", null).order("id")) : { data: [] };
         AN.vertraege.forEach((x) => { x.liegtBei = x.dokument_id ? ((d.data || []).find((y) => y.id === x.dokument_id) || {}).schueler_id || null : null; });
       } else AN.vertraege = [];
       const l = await supa.from("anmelde_links").select("*").eq("fahrschule_id", fs).maybeSingle();

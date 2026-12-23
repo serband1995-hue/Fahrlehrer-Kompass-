@@ -1240,7 +1240,7 @@ for (const breite of [1301, 1366, 1420]) {
   await pruefeLayout(page, "Zahlen Praxis");
   // Name anklicken öffnet die Akte
   const n = await page.$("[data-zschueler]");
-  if (n) { await n.click(); await page.waitForTimeout(200); if (!(await page.isVisible("dialog[open]"))) fehler("Zahlen: Name öffnet die Akte nicht"); await page.keyboard.press("Escape"); }
+  if (n) { await n.click(); await page.waitForTimeout(200); if (!(await page.isVisible("dialog[open]"))) fehler("Zahlen: Name öffnet die Akte nicht"); await page.keyboard.press("Escape"); await fensterZu(page); }
   // Zurück und Filter
   await page.click("text=Zurück zur Statistik"); await page.waitForTimeout(250);
   if (/liste=/.test(page.url())) fehler("Zahlen: Zurück geht nicht");

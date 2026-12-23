@@ -5,6 +5,7 @@ do $$ begin
     raise exception 'Es gibt digital unterschriebene oder widerrufene Verträge: erst sichern.';
   end if;
 end $$;
+begin; -- alles oder nichts
 delete from public.ausbildungsvertraege where weg <> 'papier'; -- offene und ersetzte Links (ihre Dateien kommen dabei auf die Lösch-Liste)
 drop trigger if exists vertrag_datei_merken on public.ausbildungsvertraege;
 drop function if exists public.vertrag_datei_merken();
@@ -48,4 +49,5 @@ begin
   execute format('create or replace function public.w24_privat_tabellen() returns text[] language sql immutable set search_path to ''public'' as %L',
     format('select %L::text[]', array(select x from unnest(public.w24_privat_tabellen()) x where x <> 'vertrag_unterschriften')));
 end $w24$;
+commit;
 notify pgrst, 'reload schema';

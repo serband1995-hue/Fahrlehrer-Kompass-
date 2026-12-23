@@ -264,7 +264,7 @@ export async function avAktion(u: Umgebung, action: string, body: any, req: Requ
     if (stand === "fertig" || stand === "widerrufen") {
       const am = letzteUnterschrift(await unterschriften(u, row.id));
       const bis = row.weg === "online" && stand === "fertig" && row.unterschrieben_am ? plusTage(row.unterschrieben_am, WIDERRUF_TAGE) : null;
-      return json({ ...grund, unterschrieben_am: row.unterschrieben_am, kopie: Date.now() <= am + KOPIE_TAGE * 86400000, widerruf_bis: bis && berlinTag(Date.now()) <= bis ? bis : null, widerrufen_am: row.widerrufen_am || null, bestaetigt: !row.widerrufen_am || !!row.widerruf_bestaetigt_am });
+      return json({ ...grund, unterschrieben_am: row.unterschrieben_am, kopie: row.status === "unterschrieben" && Date.now() <= am + KOPIE_TAGE * 86400000, widerruf_bis: bis && berlinTag(Date.now()) <= bis ? bis : null, widerrufen_am: row.widerrufen_am || null, bestaetigt: !row.widerrufen_am || !!row.widerruf_bestaetigt_am });
     }
     if (!k) return json({ ...grund, telefon: v.firma.telefon || null }); // zum Nachfragen antippbar
     const logo = k.v.firma.logo ? row.inhalt.firma.logo : null;
