@@ -41,7 +41,7 @@ function kontoPreisFn(x) {
 }
 function kontoEingabe(x, termine, pruefDaten, belege, paket, termineAb) {
   const d = new Date();
-  return { heute: KR.todayISO(), jetztMin: d.getHours() * 60 + d.getMinutes(), vertragAm: x.vertrag_am || "", paket: paket || null, grundbetragPflicht: (S.preise || []).some((r) => r.art === "grundbetrag"),
+  return { heute: KR.todayISO(), jetztMin: d.getHours() * 60 + d.getMinutes(), vertragAm: x.vertrag_am || "", preisTag: schuelerPreisTag(x), paket: paket || null, grundbetragPflicht: (S.preise || []).some((r) => r.art === "grundbetrag"),
     termine: termine || [], pruefDaten: pruefDaten || [], belege: belege || [], preis: kontoPreisFn(x), termineAb: termineAb || null };
 }
 // Alle bekannten Belege (schlanke Abfrage + S.belege), nach id vereinigt, nur dieser Fahrschule
@@ -137,11 +137,12 @@ function kontoZahlungenHTML(k) {
 /* Vertrag älter als 6 Monate und die Preisliste ist seitdem anders: nur ein Hinweis. Gerechnet wird weiter mit den Preisen vom Vertrag,
    erhöht wird nie von selbst (Entscheidung der Hauptsitzung 23.12.2026). */
 function kontoPreisHinweis(x) {
-  const v = String(x.vertrag_am || "").slice(0, 10), heute = KR.todayISO();
-  if (!v || !S.preise || !istAktiv(x) || KR.addMonthsISO(v, 6) > heute) return "";
+  const ohne = !x.vertrag_am, v = schuelerPreisTag(x), heute = KR.todayISO();
+  if (!v || !S.preise || !istAktiv(x) || (!ohne && KR.addMonthsISO(v, 6) > heute)) return "";
   const preis = kontoPreisFn(x), cent = (art, bez, tag) => { const p = preis(art, bez, tag); return p ? p.cent : undefined; };
   const anders = [["fahrstunde", "Übungsfahrstunde"], ...PR_SONDER.map((b) => ["sonderfahrt", b]), ["pruefung_praxis", "Vorstellung zur praktischen Prüfung"]]
     .some(([art, bez]) => { const a = cent(art, bez, v), n = cent(art, bez, heute); return a != null && n != null && a !== n; });
+  if (anders && ohne) return `Das Vertragsdatum fehlt. Gerechnet wird mit den Preisen vom ${datumDE(v)}, dem Tag, an dem der Schüler angelegt wurde. Seitdem hat sich die Preisliste geändert.`;
   return anders ? "Der Vertrag ist älter als 6 Monate, und die Preisliste hat sich seitdem geändert. Gerechnet wird weiter mit den Preisen vom Vertrag." : "";
 }
 function kontoHinweise(k) {

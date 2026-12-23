@@ -737,13 +737,15 @@
     const voll = einheitenGeld(typeof t.dauer === "number" && t.dauer >= 0 ? t.dauer : terminMinuten(t.von, t.bis)), n = ns === "2" ? voll : Math.min(1, voll), anteil = voll ? n / voll : 0;
     return n > 0 ? { k: art === "fahrstunde" ? "fahrstunde" : paketSonderArt(t) || "fahrstunde", n, anteil, ohneArt: art !== "fahrstunde" && !paketSonderArt(t) } : null;
   }
-  /* o: { heute, jetztMin, vertragAm, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
+  /* o: { heute, jetztMin, vertragAm, preisTag, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
      preis(art, bez, datum) → Cent | null („entfällt“) | undefined (fehlt) | { cent, einheit, angenommenAb } (Einheit „fahrt“/„pauschal“: je Termin
      statt je 45 Minuten; angenommenAb: Tag vor dem ersten Preis, es gilt der früheste).
+     preisTag: fehlt das Vertragsdatum, gelten die Preise dieses Tages (Schüler angelegt am), damit eine Preiserhöhung nie laufende Schüler trifft.
      termineAb: ab diesem Tag sind Termine geladen (ältere fehlen). Liegt der Vertrag davor, ist das Konto „teilweise“ gerechnet und nie Guthaben. */
   function kontoRechnen(o) {
     o = o || {};
     const heute = o.heute || todayISO(), jetzt = Number(o.jetztMin) || 0, vertrag = o.vertragAm ? String(o.vertragAm).slice(0, 10) : "";
+    const preisTag = vertrag || (o.preisTag ? String(o.preisTag).slice(0, 10) : "");
     const preis = typeof o.preis === "function" ? o.preis : function () { return undefined; };
     const paket = o.paket && !o.paket.storniert_am ? o.paket : null;
     const leistungen = [], fehlt = [], angenommen = [];
@@ -806,14 +808,14 @@
       const m = KONTO_POSTEN[e.k];
       let n = ueRund(e.n);
       if (e.k === "simulator" && !e.ausfall) {
-        const p = preis(m.art, m.bez, vertrag || e.datum), flat = p !== null && typeof p === "object" && p.einheit === "flat";
+        const p = preis(m.art, m.bez, preisTag || e.datum), flat = p !== null && typeof p === "object" && p.einheit === "flat";
         if (flatImPaket || (flat && paketArten.simulator)) continue;
         if (flat) { if (!flatDa) zeile(e.datum, e.k, "Simulator-Flat", 1, p, { flat: true }); flatDa = true; continue; }
       }
-      if (e.ausfall) { zeile(e.datum, e.k, "Nicht erschienen, berechnet: " + m.text, n, preis(m.art, m.bez, vertrag || e.datum), { ausfall: true, anteil: e.anteil }); continue; }
+      if (e.ausfall) { zeile(e.datum, e.k, "Nicht erschienen, berechnet: " + m.text, n, preis(m.art, m.bez, preisTag || e.datum), { ausfall: true, anteil: e.anteil }); continue; }
       if (paket && frei[e.k] > 0) { const im = Math.min(n, frei[e.k]); frei[e.k] = ueRund(frei[e.k] - im); n = ueRund(n - im); }
       if (n <= 0) continue;
-      zeile(e.datum, e.k, m.text + (paket ? ", über das Paket hinaus" : ""), n, preis(m.art, m.bez, vertrag || e.datum), { ueberPaket: !!paket });
+      zeile(e.datum, e.k, m.text + (paket ? ", über das Paket hinaus" : ""), n, preis(m.art, m.bez, preisTag || e.datum), { ueberPaket: !!paket });
     }
     // 3. Zahlungen. Ein Gegenbeleg (Storno) hat als Zweck den freien Grund: die Art kommt vom Original (storno_von).
     const zahlungen = [], nach = new Map((o.belege || []).filter(Boolean).map((b) => [b.id, b]));

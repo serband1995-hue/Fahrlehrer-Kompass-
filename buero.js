@@ -689,8 +689,16 @@ function reaktBetragAlt() {
   const k = (S.fs && S.fs.konfiguration) || {};
   return Number(k.reaktivierungBetrag) > 0 ? Number(k.reaktivierungBetrag) : REAKT_STANDARD;
 }
+// Tag, dessen Preise für diesen Schüler gelten: Vertragsdatum; fehlt es, der Tag, an dem er angelegt wurde. Ohne diesen Rückfall träfe eine
+// Preiserhöhung alle Schüler ohne Vertragsdatum sofort, obwohl bestehende Verträge ihren Preis behalten.
+function schuelerPreisTag(s) {
+  const v = String((s && s.vertrag_am) || "").slice(0, 10);
+  if (v) return v;
+  const e = s && s.erstellt_am ? new Date(s.erstellt_am) : null;
+  return e && !isNaN(e) ? e.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }) : "";
+}
 function reaktBetrag(s) {
-  const tag = (s && s.vertrag_am) || KR.todayISO();
+  const tag = schuelerPreisTag(s) || KR.todayISO();
   const p = typeof preisAm === "function" ? preisAm("reaktivierung", null, null, tag) : undefined;
   // Prüf-Team K9: 0 € (Aktion) und „entfällt“ gelten wie eingetragen; nur ohne Eintrag (undefined) der alte Betrag
   return p === undefined ? reaktBetragAlt() : (p || 0);
