@@ -4,6 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.23.2", datum: "2026-12-23", kurz: "Büro: Alle Preise auf einmal ändern mit der Preisrunde.",
+    punkte: ["Büro › Zahlungen › Preise: Mit „Preisrunde“ änderst du die ganze Preisliste und die Paketpreise auf einmal, zum Beispiel 5 % mehr ab 1. Januar. Du siehst vorher jeden alten und neuen Preis und kannst einzelne ändern.",
+             "Geplante Preise stehen oben auf der Seite. Bis zu ihrem Tag kannst du sie zurücknehmen.",
+             "Verträge und schon verkaufte Pakete behalten ihren Preis. Ist ein Vertrag älter als 6 Monate und sind die Preise anders, steht im Schülerkonto ein Hinweis. Von selbst wird nichts teurer.",
+             "Eigene Preise in Paketen merken sich jetzt, was früher galt und was ab wann gilt.",
+             "Simulator-Flat: Wird sie als „Flat“ in die Preisliste eingetragen, zählt sie im Schülerkonto nur einmal, egal wie viele Sitzungen es sind.",
+             "App: Beim Paket eines Schülers steht jetzt, was drin ist, statt eines alten Textes mit festen Preisen."] },
   { version: "2026.12.23.1", datum: "2026-12-23", kurz: "Absagefrist: Wer schon gebucht hat, behält seine Frist.",
     punkte: ["Online-Buchung: Ändert die Fahrschule die Absagefrist, gilt für schon gebuchte Termine weiter die Frist aus der Bestätigungs-Mail. Ist die neue Frist günstiger für den Schüler, gilt sie.",
              "Büro: Unter Einstellungen › Online-Buchung kannst du wählen, ab wann die Frist zählt: ab Terminbeginn oder ab dem Termintag um 0 Uhr. Schüler sehen dann den genauen letzten Zeitpunkt zum Absagen.",

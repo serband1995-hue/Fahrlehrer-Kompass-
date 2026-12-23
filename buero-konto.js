@@ -134,6 +134,16 @@ function kontoZahlungenHTML(k) {
   const zeilen = k.zahlungen.map((z) => `<li class="kto-z"><span class="kto-t"><small class="kto-d">${esc(datumDE(z.datum))}${z.nummer != null ? ", Beleg " + esc(String(z.nummer)) : ""}</small><span class="kto-w">${esc(z.text)}${z.storno ? ` <span class="marke-pill rot">Storno</span>` : ""}${z.fremd ? ` <span class="marke-pill">zählt hier nicht (${esc(z.fremd)})</span>` : ""}</span></span><b class="kto-b${z.cent < 0 ? " minus" : ""}">${esc(kontoEuro(z.cent))}</b></li>`).join("");
   return `<ul class="kto-liste">${zeilen}<li class="kto-z kto-summe"><span class="kto-t"><span class="kto-w">Bezahlt zusammen</span></span><b class="kto-b">${esc(kontoEuro(k.bezahltCent))}</b></li></ul>`;
 }
+/* Vertrag älter als 6 Monate und die Preisliste ist seitdem anders: nur ein Hinweis. Gerechnet wird weiter mit den Preisen vom Vertrag,
+   erhöht wird nie von selbst (Entscheidung der Hauptsitzung 23.12.2026). */
+function kontoPreisHinweis(x) {
+  const v = String(x.vertrag_am || "").slice(0, 10), heute = KR.todayISO();
+  if (!v || !S.preise || !istAktiv(x) || KR.addMonthsISO(v, 6) > heute) return "";
+  const preis = kontoPreisFn(x), cent = (art, bez, tag) => { const p = preis(art, bez, tag); return p ? p.cent : undefined; };
+  const anders = [["fahrstunde", "Übungsfahrstunde"], ...PR_SONDER.map((b) => ["sonderfahrt", b]), ["pruefung_praxis", "Vorstellung zur praktischen Prüfung"]]
+    .some(([art, bez]) => { const a = cent(art, bez, v), n = cent(art, bez, heute); return a != null && n != null && a !== n; });
+  return anders ? "Der Vertrag ist älter als 6 Monate, und die Preisliste hat sich seitdem geändert. Gerechnet wird weiter mit den Preisen vom Vertrag." : "";
+}
 function kontoHinweise(k) {
   const h = [];
   for (const f of Object.keys(k.fremd || {})) h.push(`${f}: ${kontoEuro(k.fremd[f])} bezahlt. Das ist eine eigene Leistung und steht nicht in dieser Rechnung.`);
@@ -158,6 +168,7 @@ function kontoAkte(x) {
   if (k.unvollstaendig && !preisNull) hinweise.push("Nicht gerechnet, weil etwas fehlt: " + [...new Set(k.fehlt)].join(", ") + ". „Offen“ kann zu niedrig sein.");
   for (const h of k.hinweise) hinweise.push(h);
   for (const h of kontoHinweise(k)) hinweise.push(h);
+  const alt = kontoPreisHinweis(x); if (alt) hinweise.push(alt);
   const ersterB = kontoErsterBeleg(), vorBeleg = !!k.startTag && (!ersterB || k.startTag < ersterB), aus = kontoAussage();
   if (stand === "da" && vorBeleg) hinweise.push(ersterB ? "Vertrag vor dem ersten Beleg im Kompass: frühere Zahlungen können fehlen." : "Es gibt noch keinen Beleg im Kompass: frühere Zahlungen können fehlen.");
   if (stand === "da" && !aus.ok) hinweise.push(kontoAussageText(aus) + ": „Offen“ ist darum nur ein Anhaltspunkt.");

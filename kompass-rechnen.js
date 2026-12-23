@@ -799,9 +799,17 @@
       ohneVertrag = true; fehlt.push("Grundbetrag (Vertragsdatum fehlt)");
       hinweise.push("Das Vertragsdatum fehlt: der Grundbetrag ist nicht gerechnet. Bitte in der Akte unter „Bearbeiten“ eintragen.");
     }
+    // Simulator-Flat: einmal bezahlt, beliebig oft. Steckt sie schon im Paket (eigener Posten oder „… inkl. Simulator-Flat“), kostet keine Sitzung extra.
+    const flatImPaket = !!paket && (Array.isArray(paket.posten) ? paket.posten : []).some((p) => p && /simulator[\s-]*flat/i.test(String(p.bezeichnung || "")));
+    let flatDa = false;
     for (const e of einzel) {
       const m = KONTO_POSTEN[e.k];
       let n = ueRund(e.n);
+      if (e.k === "simulator" && !e.ausfall) {
+        const p = preis(m.art, m.bez, vertrag || e.datum), flat = p !== null && typeof p === "object" && p.einheit === "flat";
+        if (flatImPaket || (flat && paketArten.simulator)) continue;
+        if (flat) { if (!flatDa) zeile(e.datum, e.k, "Simulator-Flat", 1, p, { flat: true }); flatDa = true; continue; }
+      }
       if (e.ausfall) { zeile(e.datum, e.k, "Nicht erschienen, berechnet: " + m.text, n, preis(m.art, m.bez, vertrag || e.datum), { ausfall: true, anteil: e.anteil }); continue; }
       if (paket && frei[e.k] > 0) { const im = Math.min(n, frei[e.k]); frei[e.k] = ueRund(frei[e.k] - im); n = ueRund(n - im); }
       if (n <= 0) continue;

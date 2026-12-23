@@ -21,7 +21,7 @@ const PR_ARTEN = [
   ["paket", "Pakete", "paket", true, ""],
   ["sonstiges", "Sonstiges", "pauschal", false, ""],
 ];
-const PR_EINHEITEN = [["pauschal", "pauschal"], ["45min", "je 45 Minuten"], ["fahrt", "je Fahrt"], ["paket", "je Paket"]];
+const PR_EINHEITEN = [["pauschal", "pauschal"], ["45min", "je 45 Minuten"], ["fahrt", "je Fahrt"], ["paket", "je Paket"], ["flat", "Flat (einmal zahlen, beliebig oft)"]]; // „flat“ kennt die Datenbank ab r4_b_01 (prRundeDa)
 const PR_SONDER = ["Überlandfahrt", "Autobahnfahrt", "Fahrt bei Dämmerung oder Dunkelheit"];
 const PR_FORMAT_VERSION = 1;
 const BK_NEUE_ARTEN_PR = ["lernapp", "simulator"]; // die Datenbank kennt sie erst ab Migration 20261124_paket_01
@@ -101,14 +101,15 @@ function renderPreise() {
     return `<tr class="pr-gruppe"><th colspan="4" scope="colgroup">${esc(artName)}${hinweis}</th></tr>${zeilen}`;
   }).join("");
   return `<div class="karte">
-    <div class="pr-kopf">${darf ? `<button class="knopf haupt" type="button" id="prNeu">Neuer Preis</button>` : `<span class="leise klein">Preise ändern Büro und Leitung.</span>`}
+    <div class="pr-kopf">${darf ? `<span class="pr-knoepfe"><button class="knopf haupt" type="button" id="prNeu">Neuer Preis</button>${pos.size && prRundeDa() ? `<button class="knopf" type="button" id="prRunde">Preisrunde</button>` : ""}</span>` : `<span class="leise klein">Preise ändern Büro und Leitung.</span>`}
       <span class="pr-speichern"><span class="leise klein">Speichern:</span>
         <button class="knopf klein" type="button" id="prCsv" title="Öffnet sich in Excel oder einer anderen Tabelle">Als Excel-Tabelle</button>
         <button class="knopf klein" type="button" id="prJson" title="Maschinenlesbare Datei, Vorbereitung für das Preisregister ab Juli 2027">Für das Preisregister</button></span></div>
+    ${rdGeplantHTML(darf)}
     ${gruppen ? `<table class="tabelle pr-tabelle"><colgroup><col><col class="pr-c-preis"><col class="pr-c-plan"><col class="pr-c-tun"></colgroup>
       <thead><tr><th>Preis</th><th>Heute</th><th>Geplant</th><th><span class="nur-leser">Ändern</span></th></tr></thead><tbody>${gruppen}</tbody></table>`
       : `<p class="leer">Noch keine Preise eingetragen.${darf ? " Mit „Neuer Preis“ anfangen: Grundbetrag, Übungsfahrstunde und Sonderfahrten je Klasse, Prüfungsvorstellung, Reaktivierung, Pakete." : ""}</p>`}
-    <p class="leise klein">Ein geänderter Preis gilt ab dem gewählten Tag. Alte Verträge behalten den Preis von ihrem Vertragsdatum. Nichts wird überschrieben: der Verlauf zeigt jeden Stand.</p>
+    <p class="leise klein">Ein geänderter Preis gilt ab dem gewählten Tag. Alte Verträge behalten den Preis von ihrem Vertragsdatum. Nichts wird überschrieben: der Verlauf zeigt jeden Stand.${darf && pos.size && prRundeDa() ? " Mit „Preisrunde“ änderst du alle Preise und Pakete auf einmal, zum Beispiel zum neuen Jahr." : ""}</p>
   </div>`;
 }
 // Verfasser ohne PIN-Person: Name aus dem Team, sonst die Rolle (nicht immer „Leitung“ – Prüf-Team)
@@ -136,7 +137,7 @@ function prFormular(vorlage, nurBetrag) {
       <label>Klasse<select name="klasse">${klassenOptionen(v.klasse || "")}</select></label>
       <label class="voll">Bezeichnung<input type="text" name="bezeichnung" maxlength="120" required list="prVorschlaege" value="${esc(v.bezeichnung || "Grundbetrag")}"></label>
       <datalist id="prVorschlaege">${PR_SONDER.concat(PR_ARTEN.map((a) => a[4]).filter(Boolean), (S.pakete || []).filter((p) => p.aktiv !== false).map((p) => p.name)).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
-      <label>Einheit<select name="einheit">${PR_EINHEITEN.map(([e, n]) => `<option value="${e}">${esc(n)}</option>`).join("")}</select></label>
+      <label>Einheit<select name="einheit">${PR_EINHEITEN.filter(([e]) => e !== "flat" || prRundeDa()).map(([e, n]) => `<option value="${e}">${esc(n)}</option>`).join("")}</select></label>
       <label>Preis in €<input type="number" name="betrag" min="0" max="100000" step="0.01" inputmode="decimal" required></label>
       <label>Gültig ab<input type="date" name="ab" required value="${esc(heute)}"${min}></label>
       <label class="voll">Inhalt (nur bei Paketen, z. B. „10 Fahrstunden + Prüfung“)<input type="text" name="inhalt" maxlength="500"></label>
@@ -155,7 +156,9 @@ function prAbPruefen(ab) {
   return "";
 }
 async function prSpeichern(zeile) {
-  const res = await supa.from("fahrschule_preise").insert(Object.assign({ fahrschule_id: S.fsId }, zeile)).select();
+  const extra = { fahrschule_id: S.fsId };
+  if (zeile.gueltig_ab > KR.todayISO() && prRundeDa()) extra.runde_id = crypto.randomUUID(); // geplanter Einzelpreis: lässt sich bis zum Tag zurücknehmen
+  const res = await supa.from("fahrschule_preise").insert(Object.assign(extra, zeile)).select();
   if (res.error || !res.data || !res.data.length) {
     toast("Nicht gespeichert: " + (res.error ? res.error.message : "keine Berechtigung"), true);
     return false;
@@ -189,7 +192,7 @@ function prNeu() {
   form.bezeichnung.addEventListener("input", () => { eigen = true; });
   const passe = () => {
     const a = prArt(form.art.value);
-    form.einheit.value = a[2];
+    form.einheit.value = a[0] === "simulator" && prRundeDa() ? "flat" : a[2]; // Simulator gibt es als Flat: sonst würde jede Sitzung einzeln berechnet
     form.klasse.disabled = !a[3];
     if (!eigen || form.art.value === "reaktivierung" || warReakt) { form.bezeichnung.value = a[4]; if (warReakt) eigen = false; }
     warReakt = form.art.value === "reaktivierung";
@@ -261,6 +264,7 @@ function prHerunterladen(text, name, typ) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 function bindePreise(ziel) {
+  rdBinde(ziel);
   const neu = ziel.querySelector("#prNeu"); if (neu) neu.addEventListener("click", prNeu);
   ziel.querySelectorAll("[data-pr-aendern]").forEach((b) => b.addEventListener("click", () => prAendern(b.dataset.prAendern)));
   const name = "preisliste-" + KR.todayISO();

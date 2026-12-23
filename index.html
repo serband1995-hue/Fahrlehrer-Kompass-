@@ -8639,6 +8639,12 @@ async function fsUrlaubLoeschen(id){
 }
 
 // Paket mit Serientermine und ⚡ (Merkmal am Paket statt fester Name). Alte kompass-rechnen.js im Speicher: wie früher am Namen.
+// Was im Paket steckt, aus den Posten. Der alte Text „beschreibung“ nennt feste Preise, die nach einer Preisrunde falsch wären: Preise stehen nur in der Preisliste.
+function _paketInhalt(pk){
+  const p=Array.isArray(pk.posten)?pk.posten:[];
+  if(p.length)return p.map(x=>`${Number(x.anzahl)||1} × ${x.bezeichnung||""}`).join(", ");
+  return /€|\beuro\b/i.test(pk.beschreibung||"")?"Abrechnung nach Preisliste":(pk.beschreibung||"");
+}
 function _paketSerien(pk){return window.KR&&KR.paketSerien?KR.paketSerien(pk):!!pk&&pk.name==="Turboboost";}
 /* ===== Zusatzblock in der Schülerakte: Fahrlehrer verschieben + Büro-Notiz/To-do ===== */
 async function _fsInjectDetailExtras(sid){
@@ -8651,7 +8657,7 @@ async function _fsInjectDetailExtras(sid){
   const zugewiesenesPaket=s._paketId?(_fsAgg.pakete||[]).find(pk=>pk.id===s._paketId):null;
   const paketBlock=zugewiesenesPaket?`<div class="field" style="margin-top:8px;"><label style="font-size:11px;">Paket</label>
     <p style="margin:2px 0 0;font-size:13.5px;font-weight:700;">${esc(zugewiesenesPaket.name)}</p>
-    ${zugewiesenesPaket.beschreibung?`<p style="margin:3px 0 0;font-size:12px;color:var(--muted);">${esc(zugewiesenesPaket.beschreibung)}</p>`:''}
+    ${_paketInhalt(zugewiesenesPaket)?`<p style="margin:3px 0 0;font-size:12px;color:var(--muted);">${esc(_paketInhalt(zugewiesenesPaket))}</p>`:''}
   </div>`:'';
   let anmeldeBlock="";
   if(s._erstelltAm){
@@ -9086,7 +9092,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.23.1";
+const APP_VERSION="2026.12.23.2";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.

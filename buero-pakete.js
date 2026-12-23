@@ -5,6 +5,7 @@
    - Büro › Zahlungen: Reiter: „Preise“ und „Pakete“ (#preise und #preise?reiter=pakete).
    - Eine Vorlage (fahrschule_pakete) hat Name, Klasse (frei) und Posten: {art, bezeichnung, anzahl, preis_cent_fest}.
      preis_cent_fest null = der Preis kommt aus der Preisliste und folgt ihr (Entscheidung der Hauptsitzung 24.11.2026).
+     Ein eigener Preis kann spätere Stände haben: preis_ab = [{ab, cent, runde}] (Preisrunde, bkFestCent).
      Ein eingetippter Preis bleibt fest („eigener Preis“, mit „zurück zur Preisliste“).
    - Alles in ganzen Cent. Kein Rabatt in Schritt 1. Nie löschen: Archivieren (aktiv = false) mit Rückgängig.
    - Fehlen die neuen Spalten (alte Datenbank, Migration 20261124_paket_01 noch nicht live), bleibt alles wie vorher:
@@ -79,16 +80,34 @@ function bkListe(posten, klasse, datum) {
   }
   return undefined;
 }
-// Einzelpreis, mit dem gerechnet wird: eigener Preis, sonst Preisliste (null/undefined = fehlt)
-function bkEinzelCent(posten, klasse) {
-  if (posten.preis_cent_fest != null) return posten.preis_cent_fest;
-  const c = bkListenCent(posten, klasse);
+/* Eigener Preis eines Postens am Tag „datum“ (Standard heute): preis_cent_fest gilt von Anfang an, posten.preis_ab = [{ab, cent, runde}]
+   sind spätere Preise (Preisrunde oder Änderung im Baukasten; gleicher Tag: der zuletzt eingetragene). null = kein eigener Preis. */
+function bkFestCent(posten, datum) {
+  if (posten.preis_cent_fest == null) return null;
+  const tag = datum || KR.todayISO();
+  let cent = Number(posten.preis_cent_fest), ab = "";
+  for (const x of Array.isArray(posten.preis_ab) ? posten.preis_ab : []) if (x && x.ab <= tag && x.ab >= ab) { cent = Number(x.cent); ab = x.ab; }
+  return cent;
+}
+// Neuer eigener Preis ab heute: der bisherige bleibt im Verlauf, geplante spätere Preise bleiben stehen
+function bkFestSetzen(alt, cent) {
+  const heute = KR.todayISO();
+  if (bkFestCent(alt, heute) === cent) return { preis_cent_fest: alt.preis_cent_fest, preis_ab: alt.preis_ab };
+  let liste = (Array.isArray(alt.preis_ab) ? alt.preis_ab : []).filter((x) => x.ab !== heute).concat({ ab: heute, cent, runde: null }).sort((a, b) => a.ab < b.ab ? -1 : a.ab > b.ab ? 1 : 0);
+  let basis = alt.preis_cent_fest;
+  while (liste.length > 40) basis = liste.shift().cent; // die Datenbank merkt sich höchstens 40 Stände je Posten
+  return { preis_cent_fest: basis, preis_ab: liste };
+}
+// Einzelpreis, mit dem gerechnet wird: eigener Preis, sonst Preisliste (null/undefined = fehlt). datum: Standard heute
+function bkEinzelCent(posten, klasse, datum) {
+  if (posten.preis_cent_fest != null) return bkFestCent(posten, datum);
+  const c = bkListenCent(posten, klasse, datum);
   return c == null ? null : c;
 }
-function bkSumme(posten, klasse) {
+function bkSumme(posten, klasse, datum) {
   let cent = 0, fehlt = 0;
   for (const p of posten) {
-    const e = bkEinzelCent(p, klasse);
+    const e = bkEinzelCent(p, klasse, datum);
     if (e == null) { fehlt++; continue; }
     cent += e * (Number(p.anzahl) || 0);
   }
@@ -114,14 +133,25 @@ function bkVorlageHTML(v, darf) {
   const s = bkSumme(posten, v.klasse);
   const preis = !posten.length ? `<span class="leise">noch leer</span>`
     : `${s.fehlt < posten.length ? `<span class="bk-v-preis">${s.fehlt ? "ab " : ""}${esc(prEuro(s.cent))}</span>` : ""}${s.fehlt ? `<span class="marke-pill gelb">Preis fehlt bei ${s.fehlt} Posten</span>` : ""}`;
+  const spaeter = v.aktiv === false ? null : bkPreisSpaeter(posten, v.klasse);
   const knoepfe = !darf ? "" : v.aktiv === false
     ? `<button class="knopf klein" type="button" data-bk-zurueck="${esc(v.id)}">Zurückholen</button>`
     : `<button class="knopf klein" type="button" data-bk-bearbeiten="${esc(v.id)}">Bearbeiten</button><button class="knopf klein" type="button" data-bk-kopie="${esc(v.id)}">Kopieren</button><button class="knopf klein" type="button" data-bk-archiv="${esc(v.id)}">Archivieren</button>`;
   return `<li class="bk-vorlage">
     <div class="bk-v-kopf"><b class="bk-v-name">${esc(v.name)}</b>${v.klasse ? `<span class="pr-klasse">Klasse ${esc(v.klasse)}</span>` : ""}<span class="bk-v-summe">${preis}</span></div>
     ${posten.length ? `<div class="leise klein">${esc(bkKurz(posten))}</div>` : `<div class="leise klein">Noch keine Posten.${darf && v.aktiv !== false ? " Mit „Bearbeiten“ Posten hinzufügen." : ""}</div>`}
+    ${spaeter ? `<div class="klein bk-v-bald"><span class="pr-bald">ab ${esc(datumDE(spaeter.ab))}: <b>${esc(prEuro(spaeter.cent))}</b></span></div>` : ""}
     ${knoepfe ? `<div class="knopfreihe bk-v-knoepfe">${knoepfe}</div>` : ""}
   </li>`;
+}
+// Nächster Tag, an dem sich der Gesamtpreis der Vorlage ändert (eigene Preise und Preisliste), sonst null
+function bkPreisSpaeter(posten, klasse) {
+  const heute = KR.todayISO(), tage = new Set();
+  for (const p of posten) for (const x of p.preis_ab || []) if (x.ab > heute) tage.add(x.ab);
+  if (posten.some((p) => p.preis_cent_fest == null)) for (const r of S.preise || []) if (r.gueltig_ab > heute) tage.add(r.gueltig_ab);
+  const jetzt = bkSumme(posten, klasse, heute);
+  for (const ab of [...tage].sort()) { const s = bkSumme(posten, klasse, ab); if (!s.fehlt && s.cent !== jetzt.cent) return { ab, cent: s.cent }; }
+  return null;
 }
 function renderPakete() {
   const darf = prDarf();
@@ -131,7 +161,7 @@ function renderPakete() {
     <div class="pr-kopf">${darf ? `<button class="knopf haupt" type="button" id="bkNeu">Neues Paket</button>` : `<span class="leise klein">Pakete ändern Büro und Leitung.</span>`}</div>
     ${aktiv.length ? `<ul class="bk-liste">${aktiv.map((v) => bkVorlageHTML(v, darf)).join("")}</ul>` : `<p class="leer">Noch keine Pakete.${darf ? " Mit „Neues Paket“ anfangen." : ""}</p>`}
     ${archiv.length ? `<details class="bk-archiv"><summary>Archiv (${archiv.length})</summary><ul class="bk-liste">${archiv.map((v) => bkVorlageHTML(v, darf)).join("")}</ul></details>` : ""}
-    <p class="leise klein">Die Preise kommen aus dem Reiter „Preise“ und passen sich an, wenn sie sich dort ändern. Ein eigener Preis im Paket bleibt fest. Alle Preise sind Endpreise mit MwSt. Ob Pakete in den Preisaushang gehören, bitte prüfen lassen.</p>
+    <p class="leise klein">Die Preise kommen aus dem Reiter „Preise“ und passen sich an, wenn sie sich dort ändern. Ein eigener Preis im Paket bleibt, bis du ihn änderst; mit der Preisrunde (Reiter „Preise“) geht das für alle auf einmal. Schon verkaufte Pakete behalten ihren Preis. Alle Preise sind Endpreise mit MwSt. Ob Pakete in den Preisaushang gehören, bitte prüfen lassen.</p>
   </div>`;
 }
 // Doppel-Tipp auf „Speichern“: der zweite Tipp landet nach dem Schließen auf dem Knopf darunter (z. B. „Archivieren“).
@@ -249,7 +279,8 @@ function bkHinweisHTML(p, i, klasse) {
   if (p._ungueltig) return `<span class="marke-pill rot">Preis nicht lesbar</span> <span class="leise">So eintragen: 65,00</span>`;
   const q = bkListe(p, klasse), liste = q === undefined ? undefined : q.cent;
   if (p.preis_cent_fest != null) {
-    return `<span class="marke-pill blau">Eigener Preis, bleibt fest</span>${liste != null ? ` <span class="leise">Preisliste: ${esc(prEuro(liste))}</span>` : ""} <button class="textknopf" type="button" data-bk-liste="${i}">Preis aus der Liste nehmen</button>`;
+    const bald = ((p._alt && p._alt.preis_ab) || []).filter((x) => x.ab > KR.todayISO()).sort((a, b) => a.ab < b.ab ? -1 : 1)[0];
+    return `<span class="marke-pill blau">Eigener Preis</span>${bald ? ` <span class="pr-bald">ab ${esc(datumDE(bald.ab))}: ${esc(prEuro(bald.cent))}</span>` : ""}${liste != null ? ` <span class="leise">Preisliste: ${esc(prEuro(liste))}</span>` : ""} <button class="textknopf" type="button" data-bk-liste="${i}">Preis aus der Liste nehmen</button>`;
   }
   if (liste === undefined) {
     const spaeter = bkListe(p, klasse, "9999-12-31");
@@ -259,6 +290,8 @@ function bkHinweisHTML(p, i, klasse) {
   const anders = q.bez && q.bez.toLowerCase() !== String(p.bezeichnung || "").trim().toLowerCase();
   return `<span class="leise">aus der Preisliste${anders || (klasse && !q.klasse) ? ` (${esc(q.bez)}${klasse && !q.klasse ? ", ohne Klasse" : ""})` : ""}, passt sich an</span>`;
 }
+function bkVerlaufDa() { return prRundeDa(); } // Datenbank kennt preis_ab (Migration r4_b_01)
+function bkOhneLeer(o) { const a = Object.assign({}, o); if (!a.preis_ab || !a.preis_ab.length) delete a.preis_ab; return a; }
 /* Der Baukasten. opt: true = Kopie; { verkauf: { titel, knopf, fertig(werte) } } = Paket für einen Schüler zusammenstellen
    (schreibt nichts in die Vorlagen, gibt Name, Klasse und Posten an fertig() zurück; jeder Posten braucht dann einen Preis). */
 function bkEditor(vorlage, opt) {
@@ -268,7 +301,8 @@ function bkEditor(vorlage, opt) {
   const st = {
     name: vorlage ? (kopie ? bkFreierName(vorlage.name) : vorlage.name) : "",
     klasse: vorlage ? vorlage.klasse || "" : "B",
-    posten: bkPosten(vorlage).map((p) => ({ art: p.art, bezeichnung: p.bezeichnung, anzahl: Number(p.anzahl) || 1, preis_cent_fest: p.preis_cent_fest == null ? null : Number(p.preis_cent_fest) })),
+    posten: bkPosten(vorlage).map((p) => ({ art: p.art, bezeichnung: p.bezeichnung, anzahl: Number(p.anzahl) || 1, preis_cent_fest: p.preis_cent_fest == null ? null : bkFestCent(p),
+      _alt: !verkauf && p.preis_cent_fest != null && bkVerlaufDa() ? p : null })), // _alt: Preis mit Verlauf und geplanten Preisen (nicht beim Verkauf: dort zählt nur heute)
   };
   const turbo = !neu && !verkauf && bkTurbo(vorlage);
   const serien = !verkauf && bkSerienDa();
@@ -296,7 +330,8 @@ function bkEditor(vorlage, opt) {
     }
     const werte = {
       name, klasse: form.klasse.value || null,
-      posten: st.posten.map((p) => ({ art: p.art, bezeichnung: String(p.bezeichnung).trim(), anzahl: p.anzahl, preis_cent_fest: p.preis_cent_fest })),
+      posten: st.posten.map((p) => Object.assign({ art: p.art, bezeichnung: String(p.bezeichnung).trim(), anzahl: p.anzahl, preis_cent_fest: p.preis_cent_fest },
+        p._alt && p.preis_cent_fest != null ? bkOhneLeer(bkFestSetzen(p._alt, p.preis_cent_fest)) : {})),
     };
     if (serien) werte.serientermine = form.serientermine.checked;
     if (verkauf) {
