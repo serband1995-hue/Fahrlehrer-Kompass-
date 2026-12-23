@@ -463,7 +463,7 @@ function bkFest(posten, klasse) {
 // Kalender-Zeile → Form, die KR.paketQuelleAusTerminen liest (auch vom Schülerkonto genutzt)
 function bkTerminFuerZaehler(t) {
   const pl = t.payload || {};
-  return { art: t.art, datum: t.datum, von: t.von, bis: t.bis, status: pl.status || t.status, sonderArt: pl.sonderArt, srcSonder: pl.srcSonder, fc: pl.fc || null, bueroFc: t.buero_fc_status || "offen", bueroFcAnzahl: t.buero_fc_anzahl == null ? null : t.buero_fc_anzahl, noshow: pl.noshow || null, dauer: typeof pl.tatsaechlicheDauer === "number" ? pl.tatsaechlicheDauer : null };
+  return { id: t.id, art: t.art, datum: t.datum, von: t.von, bis: t.bis, status: pl.status || t.status, sonderArt: pl.sonderArt, srcSonder: pl.srcSonder, srcSonderIdx: pl.srcSonderIdx, fc: pl.fc || null, bueroFc: t.buero_fc_status || "offen", bueroFcAnzahl: t.buero_fc_anzahl == null ? null : t.buero_fc_anzahl, noshow: pl.noshow || null, dauer: typeof pl.tatsaechlicheDauer === "number" ? pl.tatsaechlicheDauer : null };
 }
 function bkVerbrauchTermine(x, voll) {
   const heute = KR.todayISO();
@@ -601,7 +601,7 @@ function bkAnmeldungBinden(dlg, x, id) {
         ${vollStand === "laden" ? `<p class="leise klein" data-bk-voll-laedt>„Noch offen“ wird gezählt …</p>` : ""}
         ${vollStand === "fehler" ? `<p class="bk-anm-warn" data-bk-voll-fehlt>Ältere Termine fehlen: „noch offen“ kann zu hoch sein. Bitte die Akte später noch einmal öffnen.</p>` : ""}
         <p class="bk-anm-summe"><span>Gesamt</span><b>${esc(prEuro(anfang.gesamt_cent))}</b></p>
-        <p class="leise klein">Die Preise bleiben so, auch wenn sich die Preisliste ändert. Gezählt wird je Fahrcheck (45 Min.), sobald das Büro ihn abgehakt hat.</p>
+        <p class="leise klein">Die Preise bleiben so, auch wenn sich die Preisliste ändert. Gezählt wird je Fahrcheck (45 Min.), sobald das Büro ihn abgehakt hat. Nicht erschienen oder zu spät abgesagt und berechnet zählt sofort.</p>
         <div class="knopfreihe"><button class="knopf klein" type="button" data-bk-anpassen>Paket ändern</button></div>`;
     } else if (wahl === "bleibt") {
       h = `<p class="leise klein">Das Paket ist nur zugeordnet (ohne Preise). Zum Verkaufen oben ein Paket wählen.</p>`;
