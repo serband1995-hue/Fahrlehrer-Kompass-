@@ -129,6 +129,7 @@ function prFormular(vorlage, nurBetrag) {
       <div class="formular">
         <label>Neuer Preis in €<input type="number" name="betrag" min="0" max="100000" step="0.01" inputmode="decimal" value="${esc(betrag)}"></label>
         <label>Gültig ab<input type="date" name="ab" required value="${esc(heute)}"${min}></label>
+        ${v.art === "simulator" && prRundeDa() ? `<label>Einheit<select name="einheit">${PR_EINHEITEN.map(([e, n]) => `<option value="${e}"${e === v.einheit ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><p class="leise klein">„Flat“ heißt: einmal bezahlt, beliebig viele Sitzungen.</p>` : ""}
         <label class="wahl voll pr-wahl"><input type="checkbox" name="entfaellt"> Diesen Preis gibt es ab dem Tag nicht mehr<span class="leise klein">Er steht dann mit „entfällt“ in der Liste; der Verlauf bleibt.</span></label>
       </div>`;
   }
@@ -211,7 +212,7 @@ function prAendern(k) {
   oeffneDialog("Preis ändern", prFormular(v, true), async (form) => {
     const b = prBetragLesen(form); if (b.fehler) { toast(b.fehler, true); return false; }
     const f = prAbPruefen(form.ab.value); if (f) { toast(f, true); return false; }
-    const zeile = { art: letzte.art, klasse: letzte.klasse || null, bezeichnung: letzte.bezeichnung, einheit: letzte.einheit, inhalt: letzte.inhalt || null, paket_id: letzte.paket_id || null, gueltig_ab: form.ab.value, betrag_cent: b.cent };
+    const zeile = { art: letzte.art, klasse: letzte.klasse || null, bezeichnung: letzte.bezeichnung, einheit: form.einheit ? form.einheit.value : letzte.einheit, inhalt: letzte.inhalt || null, paket_id: letzte.paket_id || null, gueltig_ab: form.ab.value, betrag_cent: b.cent };
     if (await prSpeichern(zeile)) { toast(`Gespeichert: gilt ab ${datumDE(zeile.gueltig_ab)}`); return true; }
     return false;
   }, "Speichern");

@@ -60,8 +60,9 @@ end $function$;
 
 /* p_preise: [{art, klasse, bezeichnung, einheit, inhalt, paket_id, betrag_cent}]
    p_pakete: [{id, stand, posten: [{i, cent}]}] – i = Stelle des Postens (ab 0), stand = aktualisiert_am, das der Bildschirm kannte
-   p_stand:  angelegt_am der neuesten Preiszeile, die der Bildschirm kannte (null = Liste war leer) */
-create or replace function public.preisrunde_speichern(p_fahrschule uuid, p_ab date, p_stand timestamptz, p_preise jsonb, p_pakete jsonb)
+   p_stand:  angelegt_am der neuesten Preiszeile, die der Bildschirm kannte (null = Liste war leer)
+   p_anzahl: Zahl der Preiszeilen, die der Bildschirm kannte (fällt auf, wenn inzwischen eine geplante Runde zurückgenommen wurde) */
+create or replace function public.preisrunde_speichern(p_fahrschule uuid, p_ab date, p_stand timestamptz, p_anzahl integer, p_preise jsonb, p_pakete jsonb)
  returns uuid language plpgsql security invoker set search_path to 'public'
 as $function$
 declare
@@ -79,7 +80,8 @@ begin
     raise exception 'Die Preisrunde ist nicht lesbar.' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('preisrunde|' || p_fahrschule::text, 0)); -- zwei Büros gleichzeitig: nacheinander
-  if exists (select 1 from public.fahrschule_preise p where p.fahrschule_id = p_fahrschule and (p_stand is null or p.angelegt_am > p_stand)) then
+  if exists (select 1 from public.fahrschule_preise p where p.fahrschule_id = p_fahrschule and (p_stand is null or p.angelegt_am > p_stand))
+     or (select count(*) from public.fahrschule_preise p where p.fahrschule_id = p_fahrschule) is distinct from coalesce(p_anzahl, 0)::bigint then
     raise exception 'Die Preisliste wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal rechnen.' using errcode = '40001';
   end if;
 
@@ -115,6 +117,31 @@ begin
   return runde;
 end $function$;
 
+/* Schutz vor alten, noch offenen Büro-Seiten: Sie kennen preis_ab nicht und schicken einen Posten ohne diesen Schlüssel zurück. Dann gilt:
+   gleicher Grundpreis → der ganze Verlauf bleibt; geänderter Preis → nur die geplanten späteren Preise bleiben. Neue Seiten schicken
+   preis_ab immer mit ([] = ausdrücklich kein Verlauf). */
+create or replace function public.paket_verlauf_behalten() returns trigger
+ language plpgsql set search_path to 'public'
+as $function$
+declare neu jsonb; heute text := to_char(now() at time zone 'Europe/Berlin', 'YYYY-MM-DD');
+begin
+  if new.posten is not distinct from old.posten or old.posten::text not like '%"preis_ab"%' or jsonb_typeof(new.posten) is distinct from 'array' then return new; end if;
+  with n as (select t.e, t.nr, row_number() over (partition by t.e->>'art', lower(btrim(t.e->>'bezeichnung')) order by t.nr) k from jsonb_array_elements(new.posten) with ordinality t(e, nr)),
+       o as (select t.e, row_number() over (partition by t.e->>'art', lower(btrim(t.e->>'bezeichnung')) order by t.nr) k from jsonb_array_elements(old.posten) with ordinality t(e, nr))
+  select jsonb_agg(case when jsonb_typeof(n.e) = 'object' and not (n.e ? 'preis_ab') and jsonb_typeof(n.e->'preis_cent_fest') = 'number' and r.rest is not null
+                        then n.e || jsonb_build_object('preis_ab', r.rest) else n.e end order by n.nr)
+    into neu
+    from n
+    left join o on o.e->>'art' = n.e->>'art' and lower(btrim(o.e->>'bezeichnung')) = lower(btrim(n.e->>'bezeichnung')) and o.k = n.k
+    left join lateral (select jsonb_agg(x.w order by x.pos) as rest
+                         from jsonb_array_elements(case when jsonb_typeof(o.e->'preis_ab') = 'array' then o.e->'preis_ab' else '[]'::jsonb end) with ordinality x(w, pos)
+                        where o.e->'preis_cent_fest' = n.e->'preis_cent_fest' or x.w->>'ab' > heute) r on true;
+  new.posten := coalesce(neu, new.posten);
+  return new;
+end $function$;
+drop trigger if exists paket_verlauf_behalten on public.fahrschule_pakete;
+create trigger paket_verlauf_behalten before update of posten on public.fahrschule_pakete for each row execute function public.paket_verlauf_behalten();
+
 -- Zurücknehmen, solange der Tag noch nicht da ist. Rückgabe: Zahl der zurückgenommenen Preise (Preisliste + Paket-Posten).
 create or replace function public.preisrunde_zurueck(p_fahrschule uuid, p_runde uuid)
  returns integer language plpgsql security definer set search_path to 'public'
@@ -139,7 +166,7 @@ begin
   for v in select f.id, f.posten from public.fahrschule_pakete f where f.fahrschule_id = p_fahrschule and f.posten::text like '%' || p_runde::text || '%' for update loop
     select k + count(*) into k from jsonb_array_elements(v.posten) e, jsonb_array_elements(coalesce(e->'preis_ab', '[]'::jsonb)) x where x->>'runde' = p_runde::text;
     select jsonb_agg(case when not (t.e ? 'preis_ab') then t.e
-             when r.rest is null then t.e - 'preis_ab'
+             when r.rest is null then jsonb_set(t.e, '{preis_ab}', '[]'::jsonb) -- leer statt weg: sonst setzt paket_verlauf_behalten den alten Verlauf wieder ein
              else jsonb_set(t.e, '{preis_ab}', r.rest) end order by t.nr)
       into neu
       from jsonb_array_elements(v.posten) with ordinality t(e, nr)
@@ -152,14 +179,14 @@ begin
   return n + k;
 end $function$;
 
-revoke all on function public.preisrunde_speichern(uuid, date, timestamptz, jsonb, jsonb) from public, anon;
+revoke all on function public.preisrunde_speichern(uuid, date, timestamptz, integer, jsonb, jsonb) from public, anon;
 revoke all on function public.preisrunde_zurueck(uuid, uuid) from public, anon;
-grant execute on function public.preisrunde_speichern(uuid, date, timestamptz, jsonb, jsonb) to authenticated;
+grant execute on function public.preisrunde_speichern(uuid, date, timestamptz, integer, jsonb, jsonb) to authenticated;
 grant execute on function public.preisrunde_zurueck(uuid, uuid) to authenticated;
 notify pgrst, 'reload schema';
 
 select (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'fahrschule_preise' and column_name = 'runde_id') = 1 as spalte_da,
        public.paket_posten_ok('[{"art":"fahrstunde","bezeichnung":"x","anzahl":1,"preis_cent_fest":100,"preis_ab":[{"ab":"2027-01-01","cent":120,"runde":null}]}]'::jsonb, false) as verlauf_erlaubt,
        not public.paket_posten_ok('[{"art":"fahrstunde","bezeichnung":"x","anzahl":1,"preis_cent":100,"preis_ab":[]}]'::jsonb, true) as verkauf_ohne_verlauf,
-       to_regprocedure('public.preisrunde_speichern(uuid,date,timestamptz,jsonb,jsonb)') is not null as speichern_da,
+       to_regprocedure('public.preisrunde_speichern(uuid,date,timestamptz,integer,jsonb,jsonb)') is not null as speichern_da,
        to_regprocedure('public.preisrunde_zurueck(uuid,uuid)') is not null as zurueck_da;

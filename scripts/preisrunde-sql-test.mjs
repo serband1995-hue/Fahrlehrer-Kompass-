@@ -57,7 +57,8 @@ const stand = async (fs = FS) => (await db.query(`select max(angelegt_am)::text 
 const pstand = async (id = P1) => (await db.query(`select aktualisiert_am::text m, posten from public.fahrschule_pakete where id = $1`, [id])).rows[0];
 const zahl = async () => (await db.query("select count(*)::int n from public.fahrschule_preise")).rows[0].n;
 const PREISE = [{ art: "fahrstunde", klasse: "B", bezeichnung: "Übungsfahrstunde", einheit: "45min", inhalt: null, paket_id: null, betrag_cent: 6300 }, { art: "grundbetrag", klasse: "B", bezeichnung: "Grundbetrag", einheit: "pauschal", inhalt: null, paket_id: null, betrag_cent: 36600 }];
-const speichern = (uid, o) => als(uid, async () => (await db.query("select public.preisrunde_speichern($1,$2,$3,$4,$5) r", [o.fs || FS, o.ab || IN10, o.stand, JSON.stringify(o.preise || []), JSON.stringify(o.pakete || [])])).rows[0].r);
+const fszahl = async (fs) => { await db.exec("reset role"); const n = (await db.query("select count(*)::int n from public.fahrschule_preise where fahrschule_id = $1", [fs])).rows[0].n; await db.exec("set role authenticated"); return n; };
+const speichern = (uid, o) => als(uid, async () => (await db.query("select public.preisrunde_speichern($1,$2,$3,$4,$5,$6) r", [o.fs || FS, o.ab || IN10, o.stand, o.anzahl ?? (await fszahl(o.fs || FS)), JSON.stringify(o.preise || []), JSON.stringify(o.pakete || [])])).rows[0].r);
 const zurueck = (uid, r, fs = FS) => als(uid, async () => (await db.query("select public.preisrunde_zurueck($1,$2) n", [fs, r])).rows[0].n);
 
 const s0 = await stand(), p0 = await pstand();
@@ -77,6 +78,7 @@ const p1 = await pstand();
 ok("Büro trägt eine Runde ein: 2 Preise und der Paketpreis, gemeinsame Runde", !r1.fehler && await zahl() === 4 && JSON.stringify(p1.posten[0].preis_ab) === JSON.stringify([{ ab: IN10, cent: 31400, runde: r1.wert }]) && p1.posten[0].preis_cent_fest === 29900 && !p1.posten[1].preis_ab, [r1, p1]);
 ok("Verfasser vom Server", (await db.query(`select count(*)::int n from public.fahrschule_preise where runde_id = $1 and angelegt_von = '${BUERO}'`, [r1.wert])).rows[0].n === 2);
 ok("Veralteter Bildschirm: abgelehnt", /inzwischen geändert/.test((await speichern(LEITUNG, { stand: s0, preise: PREISE })).fehler || ""));
+ok("Veralteter Bildschirm: andere Zahl von Preisen (Runde inzwischen zurückgenommen) abgelehnt", /inzwischen geändert/.test((await speichern(LEITUNG, { stand: await stand(), anzahl: 5, ab: IN20, preise: [PREISE[0]] })).fehler || ""));
 const r2 = await speichern(LEITUNG, { stand: await stand(), ab: IN20, preise: [PREISE[0]], pakete: await pakete(33000) });
 ok("Zweite Runde später: beide stehen im Verlauf", !r2.fehler && (await pstand()).posten[0].preis_ab.length === 2, r2);
 ok("Zurücknehmen: Fahrlehrer und fremde Fahrschule dürfen nicht", /nur Büro/.test((await zurueck(LEHRER, r1.wert)).fehler || "") && /nur Büro/.test((await zurueck(FREMD, r1.wert)).fehler || "") && /gibt es nicht mehr/.test((await zurueck(FREMD, r1.wert, FS2)).fehler || ""));
@@ -87,8 +89,21 @@ ok("Zweimal zurücknehmen: klare Meldung", /gibt es nicht mehr/.test((await zuru
 await db.query(`alter table public.fahrschule_preise disable trigger user`); await db.query(`update public.fahrschule_preise set gueltig_ab = '${HEUTE}' where runde_id = $1`, [r2.wert]); await db.query(`alter table public.fahrschule_preise enable trigger user`);
 ok("Ab dem Tag geht Zurücknehmen nicht mehr", /gelten schon/.test((await zurueck(BUERO, r2.wert)).fehler || "") && await zahl() === 3);
 await db.query(`alter table public.fahrschule_preise disable trigger user`); await db.query(`update public.fahrschule_preise set gueltig_ab = '${IN20}' where runde_id = $1`, [r2.wert]); await db.query(`alter table public.fahrschule_preise enable trigger user`);
+// Alte offene Büro-Seite kennt preis_ab nicht und schickt den Posten ohne diesen Schlüssel zurück
+const altSpeichern = async (posten) => { const r = await als(LEITUNG, async () => (await db.query("update public.fahrschule_pakete set posten = $1::jsonb where id = $2 returning posten", [JSON.stringify(posten), P1])).rows[0].posten); return r.wert || r; };
+const ohneVerlauf = (l) => l.map((p) => { const q = { ...p }; delete q.preis_ab; return q; });
+const vorAlt = (await pstand()).posten, geplant = JSON.stringify(vorAlt[0].preis_ab);
+const a1 = await altSpeichern(ohneVerlauf(vorAlt).map((p, i) => i === 1 ? { ...p, anzahl: 12 } : p));
+ok("Alte Seite speichert das Paket: geplanter Preis bleibt, ihre Änderung auch", JSON.stringify(a1[0].preis_ab) === geplant && a1[1].anzahl === 12 && !("preis_ab" in a1[1]), a1);
+const mitHeute = await altSpeichern(vorAlt.map((p, i) => i === 0 ? { ...p, preis_ab: [{ ab: HEUTE, cent: 30000, runde: null }, ...p.preis_ab] } : p));
+const a2 = await altSpeichern(ohneVerlauf(mitHeute).map((p, i) => i === 0 ? { ...p, preis_cent_fest: 30500 } : p));
+ok("Alte Seite ändert den Preis: der neue gilt, nur der geplante spätere bleibt", a2[0].preis_cent_fest === 30500 && JSON.stringify(a2[0].preis_ab) === geplant, a2);
+const a3 = await altSpeichern([{ ...vorAlt[0], preis_ab: [] }, vorAlt[1]]);
+ok("Neue Seite sagt mit [] ausdrücklich „kein Verlauf“: bleibt leer", Array.isArray(a3[0].preis_ab) && a3[0].preis_ab.length === 0, a3);
+ok("Posten entfernt oder Liste leer: kein Fehler", (await altSpeichern([ohneVerlauf(vorAlt)[1]])).length === 1 && (await altSpeichern([])).length === 0);
+await altSpeichern(vorAlt);
 const r2z = await zurueck(BUERO, r2.wert); const p3 = await pstand();
-ok("Letzte Runde zurück: Paket genau wie am Anfang", r2z.wert === 2 && JSON.stringify(p3.posten) === JSON.stringify(p0.posten), p3.posten);
+ok("Letzte Runde zurück: Paket genau wie am Anfang", r2z.wert === 2 && JSON.stringify(ohneVerlauf(p3.posten)) === JSON.stringify(p0.posten) && p3.posten[0].preis_ab.length === 0, p3.posten);
 const post = async (j, fest) => (await db.query("select public.paket_posten_ok($1::jsonb, $2) o", [JSON.stringify([j]), fest])).rows[0].o;
 const B = { art: "fahrstunde", bezeichnung: "x", anzahl: 1, preis_cent_fest: 100 };
 ok("Prüfregel Verlauf: gut erlaubt, falsches Datum/Zahl/Feld und Verlauf ohne eigenen Preis abgewiesen", await post({ ...B, preis_ab: [{ ab: "2027-01-01", cent: 5, runde: null }] }, false) && !(await post({ ...B, preis_ab: [{ ab: "01.01.2027", cent: 5 }] }, false))

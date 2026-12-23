@@ -551,11 +551,11 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     return null;
   };
   // Preisrunde (R4_b): wie der Server, alles oder nichts
-  R.preisrunde_speichern = ({ p_fahrschule, p_ab, p_stand, p_preise, p_pakete }) => {
+  R.preisrunde_speichern = ({ p_fahrschule, p_ab, p_stand, p_anzahl, p_preise, p_pakete }) => {
     const T = F.tabellen, runde = "runde-" + (++F.zaehler || (F.zaehler = 1)) + "-" + Date.now(), am = new Date().toISOString(), uid = (F.session && F.session.user && F.session.user.id) || null;
     const morgen = new Date(Date.now() + 86400000).toLocaleDateString("sv-SE");
     if (!p_ab || p_ab < morgen) throw new Error("Eine Preisrunde gilt frühestens ab morgen.");
-    if ((T.fahrschule_preise || []).some((r) => r.fahrschule_id === p_fahrschule && (!p_stand || String(r.angelegt_am) > p_stand))) throw new Error("Die Preisliste wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal rechnen.");
+    if ((T.fahrschule_preise || []).some((r) => r.fahrschule_id === p_fahrschule && (!p_stand || String(r.angelegt_am) > p_stand)) || (T.fahrschule_preise || []).filter((r) => r.fahrschule_id === p_fahrschule).length !== p_anzahl) throw new Error("Die Preisliste wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal rechnen.");
     const pakete = (p_pakete || []).map((pk) => { const v = (T.fahrschule_pakete || []).find((x) => x.id === pk.id); if (!v || (v.aktualisiert_am || null) !== (pk.stand || null)) throw new Error("Das Paket wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal rechnen."); return [v, pk]; });
     T.fahrschule_preise = (T.fahrschule_preise || []).concat((p_preise || []).map((r, i) => Object.assign({}, r, { id: runde + "-" + i, fahrschule_id: p_fahrschule, gueltig_ab: p_ab, runde_id: runde, angelegt_von: uid, angelegt_am: am, bearbeiter: null })));
     for (const [v, pk] of pakete) { for (const p of pk.posten) v.posten[p.i].preis_ab = (v.posten[p.i].preis_ab || []).concat({ ab: p_ab, cent: p.cent, runde }); v.aktualisiert_am = am; }
@@ -566,7 +566,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     if (weg.some((r) => r.gueltig_ab <= heute)) throw new Error("Diese Preise gelten schon.");
     let n = weg.length;
     T.fahrschule_preise = (T.fahrschule_preise || []).filter((r) => r.runde_id !== p_runde);
-    for (const v of T.fahrschule_pakete || []) for (const p of v.posten || []) if (p.preis_ab) { const rest = p.preis_ab.filter((x) => x.runde !== p_runde); n += p.preis_ab.length - rest.length; if (rest.length) p.preis_ab = rest; else delete p.preis_ab; }
+    for (const v of T.fahrschule_pakete || []) for (const p of v.posten || []) if (p.preis_ab) { const rest = p.preis_ab.filter((x) => x.runde !== p_runde); n += p.preis_ab.length - rest.length; p.preis_ab = rest; }
     return n;
   };
   for (const [k, f] of Object.entries(R)) if (!F.rpcs[k]) F.rpcs[k] = f;

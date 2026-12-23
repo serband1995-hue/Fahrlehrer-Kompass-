@@ -699,7 +699,11 @@ function schuelerPreisTag(s) {
 }
 function reaktBetrag(s) {
   const tag = schuelerPreisTag(s) || KR.todayISO();
-  const p = typeof preisAm === "function" ? preisAm("reaktivierung", null, null, tag) : undefined;
+  let p = typeof preisAm === "function" ? preisAm("reaktivierung", null, null, tag) : undefined;
+  if (p == null && s && !s.vertrag_am && S.preise) { // ohne Vertragsdatum: angelegt vor dem ersten Eintrag → der früheste Preis; damals „entfällt“ → der von heute (wie die Sperre)
+    const erster = S.preise.filter((r) => r.art === "reaktivierung" && !r.klasse).sort(prOrdnen)[0];
+    p = preisAm("reaktivierung", null, null, p === undefined && erster && erster.gueltig_ab <= KR.todayISO() ? erster.gueltig_ab : KR.todayISO());
+  }
   // Prüf-Team K9: 0 € (Aktion) und „entfällt“ gelten wie eingetragen; nur ohne Eintrag (undefined) der alte Betrag
   return p === undefined ? reaktBetragAlt() : (p || 0);
 }
@@ -4644,7 +4648,8 @@ function vkVorschlag(typ) {
   if (S.preise && typeof prPositionen === "function") {
     const pos = [...prPositionen().values()].filter((z) => z[0].art === (typ === "simulator" ? "simulator" : "lernapp"));
     const z = pos.length === 1 ? prZeileAm(pos[0], KR.todayISO()) : null;
-    if (z && z.betrag_cent != null) return z.betrag_cent / 100;
+    if (z && z.betrag_cent != null && (typ !== "simulator" || z.einheit === "flat")) // verkauft wird die Flat, nie der Preis einer Sitzung
+      return z.betrag_cent / 100;
   }
   const c = vkKonfig();
   const b = typ === "simulator" ? c.betragSimulator : c.betragAkademie;

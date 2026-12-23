@@ -185,7 +185,7 @@ function kontoAkte(x) {
   </div>`;
   return `<div class="akte-spalte kto-akte" data-konto-sid="${esc(x.id)}">
     ${kacheln}
-    ${hinweise.length ? `<div class="karte kto-hinweise" data-konto-hinweise>${hinweise.map((h) => `<p class="leise klein">${esc(h)}</p>`).join("")}</div>` : ""}
+    ${hinweise.length ? `<div class="karte kto-hinweise" data-konto-hinweise>${hinweise.map((h) => /Preisliste (hat sich seitdem )?geändert/.test(h) ? `<p data-konto-altpreis><b>Der alte Preis gilt weiter.</b> ${esc(h)}</p>` : `<p class="leise klein">${esc(h)}</p>`).join("")}</div>` : ""}
     <section class="karte akte-karte"><div class="karte-kopf"><h3>Leistungen</h3></div>${kontoLeistungenHTML(k)}</section>
     <section class="karte akte-karte"><div class="karte-kopf"><h3>Zahlungen</h3>${typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}</div>${zahlenDa ? kontoZahlungenHTML(k) : `<p class="leise">${stand === "laedt" ? "Wird geladen …" : "Gerade nicht verfügbar."}</p>`}</section>
     ${typeof reAkteKarte === "function" ? reAkteKarte(x) : ""}

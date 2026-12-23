@@ -182,8 +182,16 @@ function bindePakete(ziel) {
 /* ---------- Speichern ---------- */
 /* stand (nur beim Ändern): aktualisiert_am beim Öffnen. Hat inzwischen jemand anderes gespeichert, schreibt die Datenbank nichts
    (0 Zeilen) und das Büro lädt neu, statt die fremde Änderung still zu überschreiben (Fehlersucher Daten 24.11.). */
+/* Preise mit Verlauf: Fehlt preis_ab ganz, übernimmt die Datenbank den alten Verlauf (Schutz vor alten offenen Seiten, die ihn nicht kennen).
+   Diese Seite kennt ihn und sagt darum mit [] ausdrücklich „kein Verlauf“, sonst kämen bei Rückgängig alte Stände zurück. */
+function bkMitVerlauf(id, werte) {
+  const da = (S.pakete || []).find((p) => p.id === id);
+  if (!werte.posten || !da || !bkPosten(da).some((p) => p.preis_ab && p.preis_ab.length)) return werte;
+  return Object.assign({}, werte, { posten: werte.posten.map((p) => p.preis_cent_fest != null && !p.preis_ab ? Object.assign({}, p, { preis_ab: [] }) : p) });
+}
 async function bkSchreiben(id, werte, stand) {
   let q;
+  if (id) werte = bkMitVerlauf(id, werte);
   if (id) {
     q = supa.from("fahrschule_pakete").update(werte).eq("id", id);
     if (stand !== undefined) q = stand ? q.eq("aktualisiert_am", stand) : q.is("aktualisiert_am", null);

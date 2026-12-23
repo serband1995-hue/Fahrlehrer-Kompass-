@@ -824,7 +824,7 @@
     /* Theorieprüfung im Paket: Eine Zahlung dafür zählt nur zum Paket, solange dort noch etwas offen ist, und höchstens bis zum Preis des Postens.
        Wer durchfällt und die Wiederholung bezahlt, hat sonst scheinbar ein Guthaben (Fehlersucher Daten 23.12.). Stornierte Zahlungen heben sich auf. */
     const extraTheorie = new Set();
-    if (theorieImPaket > 0) {
+    if (paketArten.pruefung_theorie) {
       const alle = (o.belege || []).filter(Boolean), weg = new Set(alle.filter((b) => b.storno_von && nach.has(b.storno_von)).flatMap((b) => [b.id, b.storno_von]));
       const theorie = (b) => /^vorstellung zur theoretischen prüfung$/i.test(String(artVon(b).zweck || "").trim()), cent = (b) => Math.round((Number(b.betrag) || 0) * 100);
       let rest = Math.min(theorieImPaket, leistungen.reduce((s, z) => s + (z.cent || 0), 0) - alle.filter((b) => !theorie(b) && !kontoFremdZweck(artVon(b).zweck, paketArten, hatSim)).reduce((s, b) => s + cent(b), 0));

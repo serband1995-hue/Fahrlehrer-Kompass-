@@ -74,18 +74,18 @@ const feld = (page, name) => dialog(page).locator(".rd-zeile", { hasText: name }
 try {
   { // ---------- Rechnen: Runden, nie 0 €, Kommafehler
     const { page, ctx } = await oeffne({ nutzer: "bu-1", vorbereiten: daten });
-    const r = await page.evaluate(() => [rdRechne(6000, "+%", 5, 100), rdRechne(34900, "+%", 5, 100), rdRechne(6700, "+%", 5, 50), rdRechne(100, "-%", 90, 1000), rdRechne(6000, "+€", 2.5, 1), rdRechne(0, "+%", 5, 100), rdRechne(6000, "+%", NaN, 100), rdRechne(7035, "+%", 10, 1), rdRechne(6000, "-€", 100, 100)]);
-    pruefe("R1 rechnen: 60→63, 349→366, 67→70,50, senken nie auf 0, +2,50 €, 0 bleibt 0, ohne Zahl bleibt alt", JSON.stringify(r) === "[6300,36600,7050,1000,6250,0,6000,7739,100]", JSON.stringify(r));
+    const r = await page.evaluate(() => [rdRechne(6000, "+%", 5, 100), rdRechne(34900, "+%", 5, 100), rdRechne(6700, "+%", 5, 50), rdRechne(100, "-%", 90, 1000), rdRechne(6000, "+€", 2.5, 1), rdRechne(0, "+%", 5, 100), rdRechne(6000, "+%", NaN, 100), rdRechne(7035, "+%", 10, 1), rdRechne(6000, "-€", 100, 100), rdRechne(6100, "+%", 1, 500), rdRechne(6100, "-%", 1, 1000), rdRechne(80, "-%", 5, 100)]);
+    pruefe("R1 rechnen: 60→63, 349→366, 67→70,50, senken nie auf 0, +2,50 €, 0 bleibt 0, ohne Zahl bleibt alt, erhöhen senkt nie und umgekehrt", JSON.stringify(r) === "[6300,36600,7050,100,6250,0,6000,7739,100,6100,6000,80]", JSON.stringify(r));
 
     // ---------- Fenster
     pruefe("R2 Büro hat den Knopf „Preisrunde“", await page.locator("#prRunde").count() === 1);
     await page.click("#prRunde");
     pruefe("R3 Vorgabe: ab 1. Januar nächstes Jahr, noch ändert sich nichts", await dialog(page).locator('[name="ab"]').inputValue() === naechstes && /Noch ändert sich nichts/.test(await dialog(page).locator("[data-rd-summe]").innerText()));
     await dialog(page).locator('[name="wert"]').fill("5");
-    pruefe("R4 5 %: Summe zeigt 3 Preise und 1 Paket", /3 Preise in der Liste und 1 Paket ändern sich/.test(await dialog(page).locator("[data-rd-summe]").innerText()), await dialog(page).locator("[data-rd-summe]").innerText());
+    pruefe("R4 5 %: Summe zeigt 3 Preise und 1 Paket", /3 Preise und 1 Paket ändern sich/.test(await dialog(page).locator("[data-rd-summe]").innerText()), await dialog(page).locator("[data-rd-summe]").innerText());
     pruefe("R5 TÜV-Gebühr ist nicht angehakt, „entfällt“ steht nicht da", await dialog(page).locator('[data-rd-g="fremd"] input[type=checkbox]').isChecked() === false && await feld(page, "Lernmaterial").count() === 0);
     const paketKopf = (await dialog(page).locator('[data-rd-g="pk-pk-1"] summary').innerText()).replace(/\s+/g, " ");
-    pruefe("R6 Paket zeigt Gesamtpreis alt und neu", /899,00 € → 914,00 €/.test(paketKopf), paketKopf);
+    pruefe("R6 Paket zeigt Gesamtpreis alt und neu, auch mit den Posten nach Preisliste (wie später die Paketkarte)", /899,00 € → 944,00 €/.test(paketKopf), paketKopf);
     await dialog(page).locator('[data-rd-g="fahrstunde"] summary .rd-g-name').click();
     const fe = feld(page, "Klasse CE").locator("[data-rd-neu]");
     pruefe("R7 Vorschlag 126,00 bei Klasse CE", await fe.inputValue() === "126,00", await fe.inputValue());
@@ -94,13 +94,45 @@ try {
     await fe.fill("129"); await dialog(page).locator('[name="wert"]').fill("6");
     pruefe("R9 von Hand geändert bleibt, der Rest rechnet neu", await fe.inputValue() === "129" || await fe.inputValue() === "129,00");
     await dialog(page).locator('[name="wert"]').fill("5");
+    pruefe("R9a „von Hand geändert“ mit Knopf zurück zum Vorschlag", await feld(page, "Klasse CE").locator("[data-rd-hand]").isVisible() && !(await feld(page, "Klasse B").locator("[data-rd-hand]").last().isVisible()));
+    await feld(page, "Klasse CE").locator("[data-rd-vorschlag]").click();
+    pruefe("R9b „Vorschlag nehmen“", await fe.inputValue() === "126,00" && !(await feld(page, "Klasse CE").locator("[data-rd-hand]").isVisible()));
+    pruefe("R9c Gruppe sagt, wie viel teurer", /2 Preise teurer: \+3 bis \+6 €/.test(await dialog(page).locator('[data-rd-g="fahrstunde"] summary').innerText()), await dialog(page).locator('[data-rd-g="fahrstunde"] summary').innerText());
+    await fe.fill("129");
+    { // Haken: ganze Fläche schaltet, klappt nicht auf; abgewählt zählt nicht, auch nicht im Paketpreis
+      const gr = dialog(page).locator('[data-rd-g="grundbetrag"]'); const k = await gr.locator(".rd-haken").boundingBox();
+      await page.mouse.click(k.x + 3, k.y + 3);
+      pruefe("R9d Haken-Fläche mindestens 44 px, schaltet ohne aufzuklappen", k.width >= 44 && k.height >= 44 && !(await gr.locator("input[type=checkbox]").isChecked()) && !(await gr.evaluate((d) => d.open)) && /bleibt, nicht angehakt/.test(await gr.locator("summary").innerText()));
+      await page.mouse.click(k.x + 3, k.y + 3);
+      const fg = dialog(page).locator('[data-rd-g="fahrstunde"] input[type=checkbox]'); await fg.click();
+      pruefe("R9e ohne Fahrstunden steigt das Paket nur um den eigenen Preis", /899,00 € → 914,00 €/.test((await dialog(page).locator('[data-rd-g="pk-pk-1"] summary').innerText()).replace(/\s+/g, " ")));
+      await fg.click();
+      pruefe("R9f Handpreis überlebt Haken aus und an", await fe.inputValue() === "129,00" || await fe.inputValue() === "129");
+      await dialog(page).locator('[name="wert"]').fill("-5");
+      pruefe("R9g „-5“: rot und klarer Satz", await dialog(page).locator('[name="wert"]').getAttribute("aria-invalid") === "true");
+      await dialog(page).locator("button[value=ok]").click(); await page.waitForTimeout(150);
+      pruefe("R9h … und nichts wird gespeichert", await dialog(page).count() === 1 && await page.evaluate(() => __FAKE.tabellen.fahrschule_preise.length) === 5);
+      await dialog(page).locator('[name="wert"]').fill("5");
+      await fe.fill("abc"); await dialog(page).locator('[name="ab"]').fill(tag(30)); await dialog(page).locator('[name="ab"]').dispatchEvent("change"); await dialog(page).locator('[name="ab"]').fill(naechstes); await dialog(page).locator('[name="ab"]').dispatchEvent("change");
+      pruefe("R9i unlesbarer Preis bleibt beim Datumswechsel sichtbar und rot", await fe.inputValue() === "abc" && await fe.getAttribute("aria-invalid") === "true", await fe.inputValue());
+      await dialog(page).locator('[data-rd-g="fahrstunde"]').evaluate((d) => { d.open = false; }); await dialog(page).locator("button[value=ok]").click(); await page.waitForTimeout(150);
+      pruefe("R9j Meldung nennt die Klasse, Gruppe geht auf, Feld hat den Zeiger", /Übungsfahrstunde, Klasse CE/.test(await page.locator("body").innerText()) && await fe.evaluate((e) => document.activeElement === e));
+      await fe.fill("0"); pruefe("R9k 0 € geht hier nicht", await fe.getAttribute("aria-invalid") === "true");
+      await fe.fill("129");
+      await dialog(page).locator('[name="art"]').selectOption("+€"); pruefe("R9l bei € wird nicht gerundet", await dialog(page).locator('[name="step"]').inputValue() === "1");
+      await dialog(page).locator('[name="art"]').selectOption("+%"); pruefe("R9m bei % wieder auf ganze Euro", await dialog(page).locator('[name="step"]').inputValue() === "100");
+    }
     if (BILDER) await page.screenshot({ path: join(BILDER, "runde-pc.png") });
     await dialog(page).locator("button[value=ok]").click(); await page.waitForSelector(".toast-undo");
     const s = await page.evaluate(() => ({ neu: __FAKE.tabellen.fahrschule_preise.filter((r) => r.runde_id), pk: __FAKE.tabellen.fahrschule_pakete[0].posten }));
     pruefe("R10 gespeichert: 3 Preise ab 1.1., Handpreis 129 €, Paketpreis mit gültig ab, TÜV unverändert", s.neu.length === 3 && s.neu.every((r) => r.gueltig_ab === naechstes) && s.neu.find((r) => r.klasse === "CE").betrag_cent === 12900 && s.pk[0].preis_ab[0].cent === 31400 && s.pk[0].preis_cent_fest === 29900 && !s.pk[1].preis_ab, JSON.stringify(s));
     pruefe("R11 oben steht „Geplant“ mit Zahl und Knopf, heute gelten die alten Preise", /Geplant[\s\S]*3 Preise und 1 Paket/.test(await page.locator("#ansicht").innerText()) && await page.evaluate(() => preisAm("fahrstunde", "B", "Übungsfahrstunde")) === 60 && await page.evaluate((t) => preisAm("fahrstunde", "B", "Übungsfahrstunde", t), naechstes) === 63);
     pruefe("R12 Paketpreis nach Tag: heute 299 €, ab 1.1. 314 €", JSON.stringify(await page.evaluate((t) => { const p = S.pakete[0].posten[0]; return [bkFestCent(p), bkFestCent(p, t), bkSumme(S.pakete[0].posten, "B", t).cent]; }, naechstes)) === "[29900,31400,94400]");
-    if (BILDER) await page.screenshot({ path: join(BILDER, "geplant-pc.png") });
+    pruefe("R11a Meldung nennt dieselben Zahlen", /eingetragen: 3 Preise und 1 Paket/.test(await page.locator(".toast-undo").innerText()), await page.locator(".toast-undo").innerText());
+    if (BILDER) { await page.waitForTimeout(400); await page.screenshot({ path: join(BILDER, "geplant-pc.png") }); }
+    await page.click("#prRunde");
+    pruefe("R11b zweite Runde am selben Tag: Hinweis", await dialog(page).locator("[data-rd-schon]").isVisible() && /schon etwas geplant/.test(await dialog(page).locator("[data-rd-schon]").innerText()));
+    await dialog(page).locator("button", { hasText: "Abbrechen" }).click();
 
     // ---------- Pakete-Reiter und Baukasten
     await page.evaluate(() => { location.hash = "#preise?reiter=pakete"; }); await page.waitForSelector(".bk-vorlage");
@@ -119,6 +151,7 @@ try {
     await page.evaluate(() => { location.hash = "#preise"; }); await page.waitForSelector("[data-rd-zurueck]");
     await page.click("[data-rd-zurueck]"); await page.locator("dialog[open] button", { hasText: "Zurücknehmen" }).last().click(); await page.waitForFunction(() => !document.querySelector("[data-rd-zurueck]"));
     pruefe("R18 Zurückgenommen: Liste wie vorher, Handänderung am Paket bleibt", await page.evaluate(() => __FAKE.tabellen.fahrschule_preise.length === 5 && __FAKE.tabellen.fahrschule_pakete[0].posten[0].preis_ab.length === 1));
+    pruefe("R18a Speichern ohne Verlauf sagt der Datenbank ausdrücklich []", JSON.stringify(await page.evaluate(() => bkMitVerlauf("pk-1", { posten: [{ art: "grundbetrag", bezeichnung: "Grundbetrag", anzahl: 1, preis_cent_fest: 1 }, { art: "fahrstunde", bezeichnung: "x", anzahl: 1, preis_cent_fest: null }] }).posten.map((p) => p.preis_ab))) === "[[],null]");
 
     // ---------- Einzelner geplanter Preis
     await page.locator("[data-pr-aendern]").first().click(); await page.locator('dialog[open] [name="betrag"]').fill("360"); await page.locator('dialog[open] [name="ab"]').fill(tag(20)); await page.locator("dialog[open] button[value=ok]").click();
@@ -129,6 +162,9 @@ try {
     await page.evaluate(() => { __FAKE.tabellen.fahrschule_preise.push(Object.assign({}, __FAKE.tabellen.fahrschule_preise[0], { id: "neu", angelegt_am: "2099-01-01T00:00:00Z" })); });
     await dialog(page).locator("button[value=ok]").click(); await page.waitForTimeout(300);
     pruefe("R20 inzwischen hat jemand anderes Preise geändert: klare Meldung, nichts gespeichert", await dialog(page).count() === 1 && /inzwischen geändert/.test(await page.locator("body").innerText()));
+    const vorher = await page.evaluate(() => __FAKE.tabellen.fahrschule_preise.length);
+    await page.waitForTimeout(300); await dialog(page).locator("button[value=ok]").click(); await page.waitForFunction((n) => __FAKE.tabellen.fahrschule_preise.length > n, vorher, { timeout: 5000 }).catch(() => {});
+    pruefe("R20a danach ist neu gerechnet, und Eintragen klappt", await page.evaluate((n) => __FAKE.tabellen.fahrschule_preise.length > n, vorher));
     await ctx.close();
   }
   { // Rechte und alte Datenbank
@@ -165,6 +201,12 @@ try {
       S.preise.push({ id: "pp", fahrschule_id: S.preise[0].fahrschule_id, art: "pruefung_praxis", klasse: null, bezeichnung: "Vorstellung zur praktischen Prüfung", einheit: "pauschal", betrag_cent: 10000, gueltig_ab: "2026-09-01" }, { id: "pq", fahrschule_id: S.preise[0].fahrschule_id, art: "pruefung_praxis", klasse: null, bezeichnung: "Vorstellung zur praktischen Prüfung", einheit: "pauschal", betrag_cent: 12000, gueltig_ab: "2026-12-01" });
       return [schuelerPreisTag(x), k(x), k(Object.assign({}, x, { erstellt_am: "2026-12-02T08:00:00Z" })), k(Object.assign({}, x, { vertrag_am: "2026-12-02" })), zmPruefPreis(x, "praxis", null), zmPruefPreis(Object.assign({}, x, { vertrag_am: "2026-12-02" }), "praxis", null)]; });
     pruefe("H3 Preiserhöhung am 1.12.: Schüler ohne Vertragsdatum behält 60 €, später angelegt 63 €, Zahlungsmail nimmt den Vertragspreis", JSON.stringify(p) === '["2026-08-15",[6000],[6300],[6300],100,120]', JSON.stringify(p));
+    const q = await page.evaluate(() => { const fs = S.preise[0].fahrschule_id, z = (art, einheit, cent, ab) => ({ id: art + ab, fahrschule_id: fs, art, klasse: null, bezeichnung: art === "simulator" ? "Simulator" : "Reaktivierung", einheit, betrag_cent: cent, gueltig_ab: ab });
+      const ohne = { vertrag_am: null, erstellt_am: "2026-08-14T10:00:00Z" }, aus = [];
+      S.preise.push(z("simulator", "45min", 2000, "2026-01-01")); aus.push(vkVorschlag("simulator")); S.preise[S.preise.length - 1].einheit = "flat"; S.preise[S.preise.length - 1].betrag_cent = 15900; aus.push(vkVorschlag("simulator"));
+      S.preise.push(z("reaktivierung", "pauschal", 25000, "2026-10-01")); aus.push(reaktBetrag(ohne));
+      S.preise.push(z("reaktivierung", "pauschal", null, "2026-01-01")); aus.push(reaktBetrag(ohne)); aus.push(reaktBetrag({ vertrag_am: "2026-08-14" })); return aus; });
+    pruefe("H4 Verkauf Simulator-Flat nimmt nie den Preis je Sitzung; Reaktivierung ohne Vertragsdatum nimmt den frühesten Preis", JSON.stringify(q) === "[149,159,250,250,0]", JSON.stringify(q));
     await ctx.close();
   }
 } finally { await browser.close(); server.close(); }

@@ -360,7 +360,8 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   gleich("Konto Simulator-Termin + Simulator-Beleg: kein doppeltes Offen", 0, k.offenCent);
   k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 390, "Grundbetrag"), beleg(2, "2026-02-01", 49, "Simulator")] }); gleich("Konto Simulator-Beleg ohne Simulator-Leistung: eigene Leistung", 4900, k.fremd.Simulator);
   k = rechne({ paket: Object.assign({}, paket, { posten: paket.posten.concat([{ art: "pruefung_theorie", bezeichnung: "Theorie", anzahl: 1, preis_cent: 0 }]) }), belege: [beleg(1, "2026-01-10", 1000, "Paket"), beleg(2, "2026-01-11", 180, "Vorstellung zur theoretischen Prüfung")] });
-  gleich("Konto Theorieprüfung im Paket: Beleg zählt", 118000, k.bezahltCent);
+  // Richter 23.12. (R4 A): Posten mit 0 € und Paket schon ganz bezahlt → die Zahlung ist eine eigene Leistung, kein Guthaben (vorher 118000)
+  gleich("Konto Theorieprüfung mit 0 € im bezahlten Paket: eigene Leistung, kein Guthaben", "100000|18000|ausgeglichen", [k.bezahltCent, k.fremdCent, k.status].join("|"));
   // 23. Richter: Freitext zählt nur bei genauem Treffer als eigene Leistung
   k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 439, "Grundbetrag und Lernapp"), beleg(2, "2026-01-06", 10, "Lernapp ")] });
   gleich("Konto „Grundbetrag und Lernapp“ zählt mit, „Lernapp“ genau nicht", "43900|1000", k.bezahltCent + "|" + (k.fremd.Lernapp || 0));

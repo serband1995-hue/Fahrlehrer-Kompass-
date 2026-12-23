@@ -1,10 +1,14 @@
 -- Rückweg zu 20261223_r4_b_01_preisrunde.sql
 -- Vorher prüfen: Gibt es Preise mit Einheit 'flat' oder Pakete mit preis_ab, bricht der Rückweg ab, statt Preise still zu verlieren.
+drop trigger if exists paket_verlauf_behalten on public.fahrschule_pakete;
+drop function if exists public.paket_verlauf_behalten();
+update public.fahrschule_pakete f set posten = (select jsonb_agg(case when t.e->'preis_ab' = '[]'::jsonb then t.e - 'preis_ab' else t.e end order by t.nr) from jsonb_array_elements(f.posten) with ordinality t(e, nr))
+ where f.posten::text like '%"preis_ab": []%'; -- leere Verläufe sind kein Preis
 do $$ begin
   if exists (select 1 from public.fahrschule_preise where einheit = 'flat') then raise exception 'Es gibt Preise mit Einheit „flat“: erst ändern.'; end if;
   if exists (select 1 from public.fahrschule_pakete where posten::text like '%"preis_ab"%') then raise exception 'Es gibt Paketpreise mit „gültig ab“: erst zurücknehmen oder übernehmen.'; end if;
 end $$;
-drop function if exists public.preisrunde_speichern(uuid, date, timestamptz, jsonb, jsonb);
+drop function if exists public.preisrunde_speichern(uuid, date, timestamptz, integer, jsonb, jsonb);
 drop function if exists public.preisrunde_zurueck(uuid, uuid);
 create or replace function public.paket_posten_ok(p jsonb, fest boolean)
  returns boolean language plpgsql immutable set search_path to 'public'

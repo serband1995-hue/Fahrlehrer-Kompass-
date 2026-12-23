@@ -23,7 +23,8 @@ function rdRechne(cent, art, wert, step) {
   else return cent;
   n = Math.round(Math.round(n * 1000) / 1000); // Kommafehler (z. B. 70,35 × 100) vor dem Runden wegnehmen
   if (step > 1) n = Math.round(n / step) * step;
-  return Math.max(step > 1 ? step : 1, Math.min(n, 10000000));
+  n = art[0] === "+" ? Math.max(n, cent) : Math.min(n, cent); // „erhöhen“ senkt durch Runden nie und umgekehrt
+  return Math.max(Math.min(step > 1 ? step : 1, cent), Math.min(n, 10000000));
 }
 /* Alle Preise, die eine Runde ab „ab“ ändern kann, in Gruppen. alt = Preis, der an diesem Tag ohne die Runde gelten würde. */
 function rdGruppen(ab) {
@@ -36,47 +37,88 @@ function rdGruppen(ab) {
       const gilt = prZeileAm(z, ab), r = gilt || z[z.length - 1];
       if (!gilt || gilt.betrag_cent == null) continue; // gilt dann noch nicht oder entfällt
       const danach = z.find((x) => x.gueltig_ab > ab);
-      const g = rdFremd(r) ? gruppe("fremd", "Fremde Gebühren (TÜV)", false, "Legt nicht die Fahrschule fest. Nur ändern, wenn der TÜV seine Preise ändert.") : gruppe(art, artName, true);
+      const g = rdFremd(r) ? gruppe("fremd", "Fremde Gebühren (TÜV)", false, "Nur ändern, wenn der TÜV seine Preise ändert.") : gruppe(art, artName, true);
       g.zeilen.push({ typ: "preis", zeile: r, name: r.bezeichnung, klasse: r.klasse || "", einheit: r.einheit, alt: gilt.betrag_cent, neu: gilt.betrag_cent, danach: danach || null });
     }
   }
   gruppen.sort((a, b) => (a.id === "fremd") - (b.id === "fremd"));
-  for (const v of bkSortiert((S.pakete || []).filter((p) => p.aktiv !== false))) {
+  for (const v of bkSortiert((S.pakete || []).filter((p) => p.aktiv !== false && !bkIstEinzel(p) && bkPosten(p).length))) {
+    gruppe("pk-" + v.id, v.name, true).paket = v; // auch ohne eigenen Preis: dann nur zur Ansicht, weil es der Preisliste folgt
     bkPosten(v).forEach((p, i) => {
       if (p.preis_cent_fest == null) return; // folgt der Preisliste von selbst
       const alt = bkFestCent(p, ab), danach = (p.preis_ab || []).filter((x) => x.ab > ab).sort((a, b) => a.ab < b.ab ? -1 : 1)[0];
-      gruppe("pk-" + v.id, `Paket „${v.name}“`, true).zeilen.push({ typ: "paket", paket: v, i, anzahl: Number(p.anzahl) || 0, name: p.bezeichnung, klasse: "", einheit: "", alt, neu: alt, danach: danach ? { gueltig_ab: danach.ab, betrag_cent: danach.cent } : null });
+      gruppe("pk-" + v.id, v.name, true).zeilen.push({ typ: "paket", paket: v, i, anzahl: Number(p.anzahl) || 0, name: p.bezeichnung, klasse: "", einheit: "", alt, neu: alt, danach: danach ? { gueltig_ab: danach.ab, betrag_cent: danach.cent } : null });
     });
   }
   return gruppen;
+}
+// Zeile der Runde, aus der ein Posten ohne eigenen Preis am Tag „ab“ seinen Preis bekommt (gleiche Suche wie beim Verkauf)
+function rdListenZeile(gruppen, posten, klasse, ab) {
+  const q = bkListe(posten, klasse, ab); if (!q) return null;
+  const k = prSchluessel({ art: posten.art, klasse: q.klasse, bezeichnung: q.bez });
+  for (const g of gruppen) if (!g.paket) for (const z of g.zeilen) if (prSchluessel(z.zeile) === k) return { g, z };
+  return null;
+}
+// Gesamtpreis eines Pakets am Tag „ab“, ohne die Runde (alt) und mit ihr (neu): eigene Preise UND Posten, die der Preisliste folgen
+function rdPaketSumme(gruppen, g, ab) {
+  let alt = 0, neu = 0;
+  bkPosten(g.paket).forEach((p, i) => {
+    const n = Number(p.anzahl) || 0, z = g.zeilen.find((y) => y.i === i), l = z ? null : rdListenZeile(gruppen, p, g.paket.klasse || null, ab), vorher = bkEinzelCent(p, g.paket.klasse || null, ab) || 0;
+    alt += n * vorher;
+    neu += n * (z ? (g.an && !z.ungueltig ? z.neu : z.alt) : l && l.g.an && !l.z.ungueltig ? l.z.neu : vorher);
+  });
+  return { alt, neu };
+}
+function rdWieViele(preise, pakete) {
+  return [preise ? `${preise} ${preise === 1 ? "Preis" : "Preise"}` : "", pakete ? `${pakete} ${pakete === 1 ? "Paket" : "Pakete"}` : ""].filter(Boolean).join(" und ");
+}
+// So viele Pakete kosten ab diesem Tag etwas anderes als am Tag davor (für „Geplant“)
+function rdPaketeAb(ab) {
+  return (S.pakete || []).filter((v) => v.aktiv !== false && !bkIstEinzel(v) && bkPosten(v).length && bkSumme(bkPosten(v), v.klasse || null, ab).cent !== bkSumme(bkPosten(v), v.klasse || null, KR.addDaysISO(ab, -1)).cent).length;
 }
 function rdNaechstesJahr() { return (Number(KR.todayISO().slice(0, 4)) + 1) + "-01-01"; }
 
 function rdEditor() {
   const morgen = KR.addDaysISO(KR.todayISO(), 1);
-  const st = { gruppen: rdGruppen(rdNaechstesJahr()), art: "+%", wert: NaN, step: 100, stand: rdStand() };
+  const st = { gruppen: rdGruppen(rdNaechstesJahr()), art: "+%", wert: NaN, step: 100, stand: rdStand(), anzahl: S.preise.length, stepSelbst: false };
   const inhalt = `<div class="formular rd-kopf">
       <label>Gültig ab<input type="date" name="ab" required min="${esc(morgen)}" value="${esc(rdNaechstesJahr())}"></label>
-      <label>Was tun<select name="art"><option value="+%">um % erhöhen</option><option value="+€">um € erhöhen</option><option value="-%">um % senken</option><option value="-€">um € senken</option><option value="einzeln">nur einzeln eintippen</option></select></label>
+      <label>Was tun<select name="art"><option value="+%">% erhöhen</option><option value="+€">€ erhöhen</option><option value="-%">% senken</option><option value="-€">€ senken</option><option value="einzeln">nur einzeln</option></select></label>
       <label data-rd-wertfeld>Um wie viel<input type="text" name="wert" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="z. B. 5"></label>
       <label data-rd-rundefeld>Runden auf<select name="step"><option value="100">ganze Euro</option><option value="50">50 Cent</option><option value="500">5 Euro</option><option value="1000">10 Euro</option><option value="1">nicht runden</option></select></label>
     </div>
-    <p class="leise klein">Verträge und schon verkaufte Pakete behalten ihren Preis. Jeden neuen Preis kannst du unten noch selbst ändern.</p>
+    <p class="leise klein">Alte Verträge behalten ihren Preis.</p>
+    <p class="klein rd-schon" data-rd-schon hidden></p>
     <div class="rd-liste" data-rd-liste></div>
     <div class="bk-gesamt rd-summe" aria-live="polite"><span data-rd-summe></span></div>`;
   const dlg = oeffneDialog("Preisrunde", inhalt, async (form) => {
     const ab = form.ab.value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ab) || ab < morgen) { toast("Bitte einen Tag ab morgen wählen.", true); return false; }
-    const f = st.gruppen.flatMap((g) => g.an ? g.zeilen : []).find((z) => z.ungueltig);
-    if (f) { toast(`Bitte bei „${f.name}“ einen gültigen Preis eintragen, z. B. 65,00.`, true); return false; }
+    if (st.wertFalsch) { toast(`Bitte bei „Um wie viel“ eine Zahl eintragen${st.art === "+%" ? " (höchstens 100 %)" : st.art === "-%" ? " (höchstens 90 %)" : ""}.`, true); form.wert.focus(); return false; }
+    for (const [gi, g] of st.gruppen.entries()) {
+      const zi = g.an ? g.zeilen.findIndex((z) => z.ungueltig) : -1; if (zi < 0) continue;
+      const z = g.zeilen[zi], feld = liste.querySelector(`[data-rd-neu="${gi}-${zi}"]`);
+      toast(`Bitte bei „${z.name}${z.klasse ? ", Klasse " + z.klasse : ""}“ einen gültigen Preis eintragen, z. B. 65,00.`, true);
+      if (feld) { feld.closest("details").open = true; feld.focus(); }
+      return false;
+    }
     const w = rdAenderungen(st.gruppen);
     if (!w.anzahl) { toast("Es ändert sich noch kein Preis.", true); return false; }
-    const fs = S.fsId;
-    const r = await supa.rpc("preisrunde_speichern", { p_fahrschule: fs, p_ab: ab, p_stand: st.stand, p_preise: w.preise, p_pakete: w.pakete });
+    const fs = S.fsId, was = rdWieViele(w.preise.length, paketeAnders());
+    dlg.dataset.geaendert = ""; // „Abbrechen“ während des Speicherns fragt nicht mehr „verwerfen?“
+    const r = await supa.rpc("preisrunde_speichern", { p_fahrschule: fs, p_ab: ab, p_stand: st.stand, p_anzahl: st.anzahl, p_preise: w.preise, p_pakete: w.pakete });
+    if (r.error || !r.data) dlg.dataset.geaendert = "1";
+    if (r.error && dlg.isConnected && S.fsId === fs && (r.error.code === "40001" || /inzwischen geändert/.test(r.error.message || ""))) { // jemand anderes hat Preise geändert: neu holen, Handarbeit behalten
+      await ladeDaten();
+      st.stand = rdStand(); st.anzahl = S.preise.length; neueGruppen(ab);
+      toast("Die Preise wurden inzwischen geändert. Wir haben neu gerechnet. Bitte prüfen und noch einmal eintragen.", true);
+      return false;
+    }
     if (r.error || !r.data) { toast("Nicht gespeichert: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return false; }
     await ladeDaten();
     if (S.fsId !== fs) return true;
-    toastUndo(`Preisrunde ab ${datumDE(ab)} eingetragen (${w.anzahl} ${w.anzahl === 1 ? "Preis" : "Preise"})`, () => rdZurueck(r.data, true));
+    const oben = document.querySelector(".rd-geplant"); if (oben) oben.scrollIntoView({ block: "center" });
+    toastUndo(`Ab ${datumDE(ab)} eingetragen: ${was}`, () => rdZurueck(r.data, true));
     return true;
   }, "Eintragen");
   dlg.classList.add("bk-dialog", "rd-dialog");
@@ -86,13 +128,27 @@ function rdEditor() {
   function rechne() { // Vorschlag für alle Zeilen, die nicht von Hand geändert sind
     for (const z of zeilenVon()) if (!z.eigen) { z.neu = rdRechne(z.alt, st.art, st.wert, st.step); z.ungueltig = false; }
   }
+  const paketeAnders = () => st.gruppen.filter((g) => { if (!g.paket) return false; const s = rdPaketSumme(st.gruppen, g, form.ab.value); return s.alt !== s.neu; }).length;
+  const euroKurz = (c) => (c / 100).toLocaleString("de-DE", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
   function kopfText(g) {
-    const n = g.an ? g.zeilen.filter((z) => z.neu !== z.alt).length : 0;
-    if (g.id.startsWith("pk-")) {
-      const s = (k) => g.zeilen[0].paket.posten.reduce((a, p, i) => { const z = g.zeilen.find((y) => y.i === i); const c = z ? (g.an ? z[k] : z.alt) : bkEinzelCent(p, g.zeilen[0].paket.klasse, form.ab.value); return a + (Number(p.anzahl) || 0) * (c || 0); }, 0);
-      return n ? `${prEuro(s("alt"))} → <b>${esc(prEuro(s("neu")))}</b>` : `${esc(prEuro(s("alt")))}, bleibt`;
+    if (g.paket) {
+      const s = rdPaketSumme(st.gruppen, g, form.ab.value);
+      return (s.neu !== s.alt ? `${esc(prEuro(s.alt))} → <b>${esc(prEuro(s.neu))}</b>` : `${esc(prEuro(s.alt))}, bleibt`) + (g.zeilen.length ? "" : ", folgt der Preisliste");
+    }
+    if (!g.an) return g.id === "fremd" ? "bleibt, das legt der TÜV fest" : "bleibt, nicht angehakt";
+    const um = g.zeilen.filter((z) => !z.ungueltig && z.neu !== z.alt).map((z) => z.neu - z.alt), n = um.length;
+    if (n && (um.every((x) => x > 0) || um.every((x) => x < 0))) {
+      const b = um.map(Math.abs).sort((x, y) => x - y), v = um[0] > 0 ? "+" : "−", von = euroKurz(b[0]), bis = euroKurz(b[n - 1]);
+      return `<b>${n} ${n === 1 ? "Preis" : "Preise"} ${um[0] > 0 ? "teurer" : "billiger"}</b>: ${von === bis ? `${v}${von} €` : `${v}${von} bis ${v}${bis} €`}`;
     }
     return n ? `<b>${n} von ${g.zeilen.length}</b> ändern sich` : `${g.zeilen.length} ${g.zeilen.length === 1 ? "Preis bleibt" : "Preise bleiben"}`;
+  }
+  function neueGruppen(ab) { // andere Preise als Grundlage (neuer Tag oder neu geladen): Handarbeit, auch unlesbare, und Haken bleiben
+    const k = (g, z) => [g.id, z.name, z.klasse, z.i == null ? "" : z.i].join("|");
+    const alt = new Map(st.gruppen.flatMap((g) => g.zeilen.map((z) => [k(g, z), z]))), an = new Map(st.gruppen.map((g) => [g.id, g.an]));
+    st.gruppen = rdGruppen(ab);
+    for (const g of st.gruppen) { if (an.has(g.id)) g.an = an.get(g.id); for (const z of g.zeilen) { const v = alt.get(k(g, z)); if (v && v.eigen) { z.eigen = true; z.ungueltig = v.ungueltig; z.roh = v.roh; if (!v.ungueltig) z.neu = v.neu; } } }
+    rechne(); zeichne2();
   }
   function zahlen() { // nur Texte und nicht angefasste Felder erneuern (der Zeiger bleibt im Feld)
     st.gruppen.forEach((g, gi) => {
@@ -100,41 +156,51 @@ function rdEditor() {
       g.zeilen.forEach((z, zi) => {
         const f = liste.querySelector(`[data-rd-neu="${gi}-${zi}"]`); if (!f) return;
         f.disabled = !g.an;
-        if (document.activeElement !== f && !z.ungueltig) f.value = bkEuroFeld(g.an ? z.neu : z.alt);
+        if (document.activeElement !== f) f.value = z.ungueltig && g.an ? z.roh || "" : bkEuroFeld(g.an ? z.neu : z.alt);
         f.classList.toggle("eigen", !!z.eigen && g.an);
-        f.setAttribute("aria-invalid", z.ungueltig ? "true" : "false");
-        f.closest(".rd-zeile").classList.toggle("anders", g.an && z.neu !== z.alt);
+        f.setAttribute("aria-invalid", z.ungueltig && g.an ? "true" : "false");
+        const li = f.closest(".rd-zeile"), hand = li.querySelector("[data-rd-hand]");
+        li.classList.toggle("anders", g.an && z.neu !== z.alt);
+        hand.hidden = !(z.eigen && g.an); hand.querySelector("button").textContent = st.art === "einzeln" || !(st.wert > 0) ? "Alten Preis lassen" : "Vorschlag nehmen";
       });
     });
-    const w = rdAenderungen(st.gruppen), ab = form.ab.value;
+    const w = rdAenderungen(st.gruppen), ab = form.ab.value, pk = paketeAnders();
+    const schon = rdGeplant().filter((e) => e.ab === ab), sEl = dlg.querySelector("[data-rd-schon]");
+    sEl.hidden = !schon.length; sEl.textContent = schon.length ? `Ab ${datumDE(ab)} ist schon etwas geplant. Die alten Preise hier sind diese geplanten Preise, die neue Runde kommt oben drauf.` : "";
     dlg.querySelector("[data-rd-summe]").innerHTML = w.anzahl
-      ? `<b>${w.preise.length} ${w.preise.length === 1 ? "Preis" : "Preise"} in der Liste</b>${w.pakete.length ? ` und <b>${w.pakete.length} ${w.pakete.length === 1 ? "Paket" : "Pakete"}</b>` : ""} ändern sich${ab ? " ab " + esc(datumDE(ab)) : ""}.`
-      : `<span class="leise">Noch ändert sich nichts. Oben eintragen, um wie viel.</span>`;
+      ? `<b>${rdWieViele(w.preise.length, pk)}</b> ${w.preise.length + pk === 1 ? "ändert" : "ändern"} sich${ab ? " ab " + esc(datumDE(ab)) : ""}.`
+      : `<span class="leise">${st.wertFalsch ? "Bitte oben bei „Um wie viel“ eine gültige Zahl eintragen." : "Noch ändert sich nichts. Oben eintragen, um wie viel."}</span>`;
   }
   function zeichne2() {
     const offen = new Set([...liste.querySelectorAll("details[open]")].map((d) => d.dataset.rdG));
-    liste.innerHTML = st.gruppen.map((g, gi) => `<details class="rd-gruppe" data-rd-g="${esc(g.id)}"${offen.has(g.id) ? " open" : ""}>
-      <summary><input type="checkbox" data-rd-an="${gi}"${g.an ? " checked" : ""} aria-label="${esc(g.name)} mitändern"><span class="rd-g-name"><b>${esc(g.name)}</b><span class="leise klein" data-rd-info="${gi}"></span></span></summary>
+    const ersterPk = st.gruppen.findIndex((g) => g.paket);
+    liste.innerHTML = st.gruppen.map((g, gi) => `${gi === ersterPk ? `<h3 class="bk-zwischen">Pakete</h3>` : ""}<details class="rd-gruppe" data-rd-g="${esc(g.id)}"${offen.has(g.id) ? " open" : ""}>
+      <summary>${g.zeilen.length ? `<label class="rd-haken"><input type="checkbox" data-rd-an="${gi}"${g.an ? " checked" : ""} aria-label="${esc(g.name)} mitändern"></label>` : `<span class="rd-haken" aria-hidden="true"></span>`}<span class="rd-g-name"><b>${esc(g.name)}</b><span class="klein" data-rd-info="${gi}"></span></span></summary>
       ${g.hinweis ? `<p class="leise klein">${esc(g.hinweis)}</p>` : ""}
-      <ul>${g.zeilen.map((z, zi) => `<li class="rd-zeile"><span class="rd-name">${z.anzahl > 1 ? z.anzahl + " × " : ""}${esc(z.name)}${z.klasse ? ` <span class="pr-klasse">Klasse ${esc(z.klasse)}</span>` : ""}${z.danach ? `<span class="leise klein rd-danach">Danach schon geplant: ab ${esc(datumDE(z.danach.gueltig_ab))} ${esc(prEuro(z.danach.betrag_cent))}</span>` : ""}</span>
+      <ul>${g.zeilen.map((z, zi) => { const kurz = !g.paket && !!z.klasse && z.name === g.name; return `<li class="rd-zeile${kurz ? " kurz" : ""}"><span class="rd-name">${z.anzahl > 1 ? z.anzahl + " × " : ""}${kurz ? "" : esc(z.name) + " "}${z.klasse ? `<span class="${kurz ? "" : "pr-klasse"}">Klasse ${esc(z.klasse)}</span>` : ""}${z.danach ? `<span class="leise klein rd-danach">Danach schon geplant: ab ${esc(datumDE(z.danach.gueltig_ab))} ${esc(prEuro(z.danach.betrag_cent))}</span>` : ""}</span>
         <span class="rd-alt">${esc(prEuro(z.alt))}</span><span class="rd-pfeil" aria-hidden="true">→</span>
-        <label class="bk-preisfeld"><span class="nur-leser">Neuer Preis für ${esc(z.name)}${z.klasse ? " Klasse " + esc(z.klasse) : ""} in €</span><input type="text" inputmode="decimal" autocomplete="off" maxlength="12" data-rd-neu="${gi}-${zi}"><span aria-hidden="true">€</span></label></li>`).join("")}</ul>
+        <label class="bk-preisfeld"><span class="nur-leser">Neuer Preis für ${esc(z.name)}${z.klasse ? " Klasse " + esc(z.klasse) : ""} in €</span><input type="text" inputmode="decimal" autocomplete="off" maxlength="12" data-rd-neu="${gi}-${zi}"><span aria-hidden="true">€</span></label>
+        <span class="rd-hand klein" data-rd-hand hidden>von Hand geändert <button class="knopf klein" type="button" data-rd-vorschlag="${gi}-${zi}">Vorschlag nehmen</button></span></li>`; }).join("")}</ul>
+      ${g.paket && bkPosten(g.paket).some((p) => p.preis_cent_fest == null) ? `<p class="leise klein">${g.zeilen.length ? "Die übrigen Posten folgen" : "Alle Posten folgen"} der Preisliste.</p>` : ""}
     </details>`).join("") || `<p class="leer">An diesem Tag gilt noch kein Preis.</p>`;
     zahlen();
   }
   function wertLesen() {
-    const roh = String(form.wert.value || "").replace(/[%€\s]/g, "").replace(",", ".");
+    let roh = String(form.wert.value || "").replace(/[%€\s]/g, "");
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(roh)) roh = roh.replace(/\./g, ""); // 1.000 = tausend
+    roh = roh.replace(",", ".");
     const n = /^\d+(\.\d+)?$/.test(roh) ? Number(roh) : NaN;
     const grenze = st.art === "+%" ? 100 : st.art === "-%" ? 90 : 100000;
     st.wert = n <= grenze ? n : NaN;
-    form.wert.setAttribute("aria-invalid", roh !== "" && !(n <= grenze) ? "true" : "false");
+    st.wertFalsch = st.art !== "einzeln" && roh !== "" && !(n <= grenze);
+    form.wert.setAttribute("aria-invalid", st.wertFalsch ? "true" : "false");
   }
   form.addEventListener("input", (e) => {
     const d = e.target.dataset || {};
     if (d.rdNeu) {
       const [gi, zi] = d.rdNeu.split("-").map(Number), z = st.gruppen[gi].zeilen[zi];
       const leer = String(e.target.value).trim() === "", c = leer ? null : bkCentAusText(e.target.value);
-      z.eigen = !leer; z.ungueltig = !leer && !Number.isInteger(c);
+      z.eigen = !leer; z.roh = e.target.value; z.ungueltig = !leer && !(Number.isInteger(c) && c > 0); // 0 € nie hier: „entfällt“ geht einzeln über „Ändern“
       if (leer) z.neu = rdRechne(z.alt, st.art, st.wert, st.step); else if (!z.ungueltig) z.neu = c;
       dlg.dataset.geaendert = "1"; zahlen();
     } else if (e.target.name === "wert") { wertLesen(); rechne(); zahlen(); }
@@ -144,19 +210,23 @@ function rdEditor() {
     if (d.rdAn != null) { st.gruppen[+d.rdAn].an = t.checked; dlg.dataset.geaendert = "1"; zahlen(); }
     else if (d.rdNeu) zahlen();
     else if (t.name === "art" || t.name === "step") {
+      if (t.name === "step") st.stepSelbst = true;
+      else if (!st.stepSelbst) form.step.value = /€/.test(form.art.value) ? "1" : "100"; // „um 0,50 €“ soll genau 0,50 € sein
       st.art = form.art.value; st.step = Number(form.step.value);
       const einzeln = st.art === "einzeln";
       dlg.querySelector("[data-rd-wertfeld]").hidden = einzeln; dlg.querySelector("[data-rd-rundefeld]").hidden = einzeln;
       if (einzeln) for (const g of liste.querySelectorAll("details")) g.open = g.dataset.rdG !== "fremd";
       wertLesen(); rechne(); zahlen();
-    } else if (t.name === "ab" && t.value >= morgen) { // anderer Tag: die Preise davor können andere sein; Handarbeit und Haken bleiben
-      const alt = new Map(st.gruppen.flatMap((g) => g.zeilen.map((z) => [g.id + "|" + z.name + "|" + z.klasse + "|" + (z.i == null ? "" : z.i), z]))), an = new Map(st.gruppen.map((g) => [g.id, g.an]));
-      st.gruppen = rdGruppen(t.value);
-      for (const g of st.gruppen) { if (an.has(g.id)) g.an = an.get(g.id); for (const z of g.zeilen) { const v = alt.get(g.id + "|" + z.name + "|" + z.klasse + "|" + (z.i == null ? "" : z.i)); if (v && v.eigen && !v.ungueltig) { z.eigen = true; z.neu = v.neu; } } }
-      rechne(); zeichne2();
+    } else if (t.name === "ab" && t.value >= morgen) neueGruppen(t.value); // anderer Tag: die Preise davor können andere sein
+  });
+  liste.addEventListener("click", (e) => {
+    const h = e.target.closest(".rd-haken"), v = e.target.closest("[data-rd-vorschlag]");
+    if (h && !e.target.matches("input")) { e.preventDefault(); const c = h.querySelector("input"); if (c) c.click(); } // die ganze Fläche um den Haken schaltet, sie klappt nichts auf
+    if (v) {
+      const [gi, zi] = v.dataset.rdVorschlag.split("-").map(Number), z = st.gruppen[gi].zeilen[zi];
+      z.eigen = false; z.ungueltig = false; z.roh = ""; rechne(); zahlen(); liste.querySelector(`[data-rd-neu="${gi}-${zi}"]`).focus();
     }
   });
-  liste.addEventListener("click", (e) => { if (e.target.matches("[data-rd-an]")) e.stopPropagation(); }); // Haken klappt die Gruppe nicht auf
   liste.addEventListener("focusout", (e) => { if (e.target.dataset && e.target.dataset.rdNeu) setTimeout(zahlen, 0); });
   form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input[type=text]")) { e.preventDefault(); e.target.blur(); } }); // „Los“ auf dem Handy speichert nicht aus Versehen
   zeichne2();
@@ -188,8 +258,8 @@ function rdGeplant() {
 }
 function rdKartenHTML(darf) {
   return rdGeplant().map((e) => {
-    const was = [e.preise ? `${e.preise} ${e.preise === 1 ? "Preis" : "Preise"}` : "", e.pakete.size ? `${e.pakete.size} ${e.pakete.size === 1 ? "Paket" : "Pakete"}` : ""].filter(Boolean).join(" und ");
-    const name = e.preise === 1 && !e.pakete.size && e.zeile ? `${e.zeile.bezeichnung}${e.zeile.klasse ? ", Klasse " + e.zeile.klasse : ""}: ${prEuro(e.zeile.betrag_cent)}` : was;
+    const pk = Math.max(e.pakete.size, rdPaketeAb(e.ab)), was = rdWieViele(e.preise, pk);
+    const name = e.preise === 1 && !pk && e.zeile ? `${e.zeile.bezeichnung}${e.zeile.klasse ? ", Klasse " + e.zeile.klasse : ""}: ${prEuro(e.zeile.betrag_cent)}` : was;
     return `<li class="rd-plan"><span><b>Ab ${esc(datumDE(e.ab))}</b> <span>${esc(name)}</span>${e.am ? `<span class="leise klein">eingetragen ${esc(datumDE(e.am))}${e.wer ? " von " + esc(e.wer) : ""}</span>` : ""}</span>${darf ? `<button class="knopf klein" type="button" data-rd-zurueck="${esc(e.runde)}">Zurücknehmen</button>` : ""}</li>`;
   }).join("");
 }
