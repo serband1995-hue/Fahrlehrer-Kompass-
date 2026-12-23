@@ -39,6 +39,18 @@ begin
   return new;
 end $function$;
 
+-- Das PDF ohne Unterschriften (Beweis, liegt ab der ersten Unterschrift im Speicher) hat keine eigene Dokument-Zeile: Wird der Vertrag gelöscht (mit dem Schüler),
+-- kommt die Datei auf dieselbe Merkliste wie gelöschte Dokumente (Edge-Funktion dokumente-aufraeumen).
+create or replace function public.vertrag_datei_merken() returns trigger
+ language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  insert into public.sd_datei_muell (pfad) values (old.fahrschule_id || '/' || old.schueler_id || '/' || old.id || '-ohne-unterschrift.pdf') on conflict (pfad) do nothing;
+  return null;
+end $function$;
+drop trigger if exists vertrag_datei_merken on public.ausbildungsvertraege;
+create trigger vertrag_datei_merken after delete on public.ausbildungsvertraege for each row when (old.weg <> 'papier') execute function public.vertrag_datei_merken();
+
 -- ===== 2. Unterschriften =====
 create table if not exists public.vertrag_unterschriften (
   id uuid primary key default gen_random_uuid(),
@@ -225,27 +237,30 @@ begin
 end $function$;
 
 -- Widerruf über denselben Link (§ 356a BGB). Nur bei „online“, bis 21 Tage nach der letzten Unterschrift: lieber etwas länger annehmen, ob er rechtzeitig war, prüft die Fahrschule.
+-- Auch schon vorher möglich, wenn man selbst unterschrieben hat und noch jemand fehlt (z. B. ein Elternteil): dann kann niemand mehr unterschreiben, der Vertrag kommt nicht zustande.
 -- Der Vertrag bleibt gespeichert, die Akte wird nicht von selbst geändert (vielleicht gab es schon Stunden). Das Büro bekommt eine Aufgabe.
 create or replace function public.vertrag_widerrufen(p_hash text, p_name text, p_email text)
  returns jsonb language plpgsql security definer set search_path to 'public'
 as $function$
-declare u public.vertrag_unterschriften; v public.ausbildungsvertraege; jetzt timestamptz := now();
+declare u public.vertrag_unterschriften; v public.ausbildungsvertraege; jetzt timestamptz := now(); zu_frueh boolean;
 begin
   select * into u from public.vertrag_unterschriften where link_hash = p_hash;
   if not found then return jsonb_build_object('ok', false, 'grund', 'fehlt'); end if;
+  perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = u.vertrag_id) for update; -- gleiche Reihenfolge wie beim Unterschreiben
   select * into v from public.ausbildungsvertraege where id = u.vertrag_id for update;
   if v.widerrufen_am is not null then return jsonb_build_object('ok', true, 'schon', true, 'am', v.widerrufen_am, 'vertrag', v.id); end if;
-  if v.status <> 'unterschrieben' or v.weg <> 'online' then return jsonb_build_object('ok', false, 'grund', 'zu'); end if;
-  if (jetzt at time zone 'Europe/Berlin')::date > v.unterschrieben_am + 21 then return jsonb_build_object('ok', false, 'grund', 'frist'); end if;
-  update public.ausbildungsvertraege set widerrufen_am = jetzt, widerruf_name = left(btrim(p_name), 120), widerruf_email = left(btrim(p_email), 200) where id = v.id;
+  zu_frueh := v.status = 'offen' and u.bild is not null;
+  if v.weg <> 'online' or not (v.status = 'unterschrieben' or zu_frueh) then return jsonb_build_object('ok', false, 'grund', 'zu'); end if;
+  if not zu_frueh and (jetzt at time zone 'Europe/Berlin')::date > v.unterschrieben_am + 21 then return jsonb_build_object('ok', false, 'grund', 'frist'); end if;
+  update public.ausbildungsvertraege set status = case when zu_frueh then 'ersetzt' else status end, widerrufen_am = jetzt, widerruf_name = left(btrim(p_name), 120), widerruf_email = left(btrim(p_email), 200) where id = v.id;
   begin
     insert into public.schueler_aufgaben (fahrschule_id, schueler_id, text, heute, faellig_am)
-    values (v.fahrschule_id, v.schueler_id, 'Vertrag widerrufen am ' || to_char(jetzt at time zone 'Europe/Berlin', 'DD.MM.YYYY HH24:MI') || ' Uhr. Bitte prüfen und Geld zurückzahlen.', true, (jetzt at time zone 'Europe/Berlin')::date);
+    values (v.fahrschule_id, v.schueler_id, 'Vertrag widerrufen am ' || to_char(jetzt at time zone 'Europe/Berlin', 'DD.MM.YYYY HH24:MI') || ' Uhr' || case when zu_frueh then ', bevor alle unterschrieben hatten. Der Vertrag gilt nicht.' else '. Bitte prüfen und Geld zurückzahlen.' end, true, (jetzt at time zone 'Europe/Berlin')::date);
   exception when others then raise warning 'Aufgabe zum Widerruf: %', sqlerrm; end; -- der Widerruf gilt auch, wenn die Aufgabe nicht angelegt werden kann
   return jsonb_build_object('ok', true, 'schon', false, 'am', jetzt, 'vertrag', v.id);
 end $function$;
 
-revoke all on function public.vertrag_neu(text, text, jsonb, text, text), public.vertrag_in_akte(uuid, date, text), public.vertrag_unterschrift_fest(),
+revoke all on function public.vertrag_neu(text, text, jsonb, text, text), public.vertrag_in_akte(uuid, date, text), public.vertrag_unterschrift_fest(), public.vertrag_datei_merken(),
   public.vertrag_digital_starten(text, text, jsonb, text, text, text, text), public.vertrag_link_neu(uuid), public.vertrag_abbrechen(uuid),
   public.vertrag_unterschrift_speichern(text, text, boolean, text), public.vertrag_widerrufen(text, text, text) from public, anon, authenticated;
 grant execute on function public.vertrag_digital_starten(text, text, jsonb, text, text, text, text), public.vertrag_link_neu(uuid), public.vertrag_abbrechen(uuid) to authenticated;

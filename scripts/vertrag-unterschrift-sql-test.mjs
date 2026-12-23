@@ -40,6 +40,7 @@ await db.exec(`
 `);
 const zm = lies("supabase/migrations/20261124_zm_01_zahlungsmail.sql"); const zi = zm.indexOf("create or replace function public.zm_darf(fs uuid)");
 await db.exec(zm.slice(zi, zm.indexOf("$function$;", zi) + 11)); await db.exec("grant execute on function public.zm_darf(uuid) to authenticated");
+const p7 = lies("supabase/migrations/20261222_p7_01_papierkorb_7_tage.sql"), pi = p7.indexOf("create table if not exists public.sd_datei_muell"); await db.exec(p7.slice(pi, p7.indexOf(");", pi) + 2));
 await db.exec(MIG); await db.exec(MIG2);
 await db.exec("grant all on all tables in schema public to service_role"); // wie bei Supabase voreingestellt
 const als = async (uid, f) => { await db.exec(`set test.uid = '${uid}'; set role authenticated`); try { return { wert: await f() }; } catch (e) { return { fehler: String(e.message) }; } finally { await db.exec("reset role; reset test.uid"); } };
@@ -85,7 +86,7 @@ const k = await start(BUERO, "s2", KIND(), { akte: "behalten" }), kid = k.wert?.
 ok("Unter 18, online: Links für Schüler und beide Eltern mit Namen aus dem Vertrag", lk.map((x) => x.rolle + x.nr + x.name).join() === "schueler1Kim Jung,eltern1Petra Jung,eltern2Paul Jung" && new Set(lk.map((x) => x.token)).size === 3, k);
 const k1 = await unter(lk[1].token), k2 = await unter(lk[0].token, ANDERE), k3 = await unter(lk[0].token, SUMME, true);
 ok("Reihenfolge ist egal; anderer Text als bei der ersten Unterschrift wird nicht unterschrieben", k1.wert?.ok && k1.wert.fertig === false && k2.wert?.grund === "geaendert" && k3.wert?.fertig === false && (await v(kid)).status === "offen", [k1, k2, k3]);
-ok("Widerruf vor dem Vertragsschluss gibt es nicht", (await widerruf(lk[0].token)).wert?.grund === "zu");
+ok("Wer selbst noch nicht unterschrieben hat, kann nichts widerrufen", (await widerruf(lk[2].token)).wert?.grund === "zu" && (await v(kid)).status === "offen");
 await db.query("update public.vertrag_unterschriften set gueltig_bis = now() - interval '1 minute' where vertrag_id = $1 and nr = 2", [kid]);
 ok("Abgelaufener Link nimmt keine Unterschrift an", (await unter(lk[2].token)).wert?.grund === "abgelaufen");
 await db.query("update public.vertrag_unterschriften set gueltig_bis = now() + interval '1 day' where vertrag_id = $1 and nr = 2", [kid]);
@@ -103,7 +104,12 @@ ok("Neuer Vertrag: der alte Link ist tot", (await unter(d.wert.links[0].token)).
 await unter(d2.wert.links[0].token);
 await db.exec("alter table public.ausbildungsvertraege disable trigger trg_ausbildungsvertrag_fest"); await db.query("update public.ausbildungsvertraege set unterschrieben_am = unterschrieben_am - 22 where id = $1", [d2.wert.vertrag]); await db.exec("alter table public.ausbildungsvertraege enable trigger trg_ausbildungsvertrag_fest");
 ok("Widerruf nach mehr als 21 Tagen: nicht mehr über den Link", (await widerruf(d2.wert.links[0].token)).wert?.grund === "frist");
+const f = await start(BUERO, "s3", KIND({ schueler: { vorname: "Test", nachname: "Drei", geburtsdatum: JUNG } }), { akte: "behalten" }), fl = f.wert?.links || []; await unter(fl[0].token); await db.query("delete from public.schueler_aufgaben");
+const fw = await widerruf(fl[0].token), fa = await eins("select text from public.schueler_aufgaben");
+ok("Widerruf, bevor die Eltern unterschrieben haben: Vertrag kommt nicht zustande, Büro erfährt es, niemand kann mehr unterschreiben", fw.wert?.ok && (await v(f.wert.vertrag)).status === "ersetzt" && !!(await v(f.wert.vertrag)).widerrufen_am && /bevor alle unterschrieben hatten/.test(fa?.text || "") && (await unter(fl[1].token)).wert?.grund === "zu", [f, fw, fa]);
 const e = await start(BUERO, "s1", INHALT(), { akte: "ersetzen" }); await db.query("delete from public.schueler where id = 's1'");
+const muell = (await db.query("select pfad from public.sd_datei_muell")).rows.map((x) => x.pfad);
+ok("Schüler gelöscht: auch die Datei ohne Unterschriften kommt auf die Lösch-Liste, die des unterschriebenen Vertrags nicht", muell.some((x) => x.endsWith(`/s1/${e.wert.vertrag}-ohne-unterschrift.pdf`)) && !muell.some((x) => x.includes(aid)), muell);
 ok("Schüler gelöscht: offener Vertrag samt Links weg, unterschriebener bleibt", e.wert?.ok && !(await v(e.wert.vertrag)) && !(await sig(e.wert.vertrag)).length && (await v(aid)).status === "unterschrieben", e);
 let nochmal = ""; try { await db.exec(MIG2); } catch (x) { nochmal = x.message; }
 ok("Wiederholen ohne Fehler, Daten bleiben", !nochmal && (await sig(kid)).length === 4, nochmal);

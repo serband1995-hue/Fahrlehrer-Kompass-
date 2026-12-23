@@ -5,7 +5,9 @@ do $$ begin
     raise exception 'Es gibt digital unterschriebene Verträge: erst sichern.';
   end if;
 end $$;
-delete from public.ausbildungsvertraege where weg <> 'papier'; -- offene und ersetzte Links
+delete from public.ausbildungsvertraege where weg <> 'papier'; -- offene und ersetzte Links (ihre Dateien kommen dabei auf die Lösch-Liste)
+drop trigger if exists vertrag_datei_merken on public.ausbildungsvertraege;
+drop function if exists public.vertrag_datei_merken();
 drop function if exists public.vertrag_digital_starten(text, text, jsonb, text, text, text, text);
 drop function if exists public.vertrag_link_neu(uuid);
 drop function if exists public.vertrag_abbrechen(uuid);
