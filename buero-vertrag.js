@@ -84,7 +84,7 @@
     const s = art === "umschreibung" ? wahl.find((r) => /umschreib/i.test(r.bezeichnung)) : art === "auffrischung" ? wahl.find((r) => /auffrisch/i.test(r.bezeichnung)) : null;
     return s || wahl[0] || null;
   }
-  const EINHEIT = (r) => r.einheit === "45min" ? "je 45 Minuten" : r.einheit === "fahrt" ? "je Fahrt" : r.einheit === "paket" ? "je Paket" : /^pruefung/.test(r.art) || /geb[üu]e?hr/i.test(r.bezeichnung) ? "je Prüfung" : "einmalig";
+  const EINHEIT = (r) => /^pruefung/.test(r.art) ? "je Prüfung" : r.einheit === "45min" ? "je 45 Minuten" : r.einheit === "fahrt" ? "je Fahrt" : r.einheit === "paket" ? "je Paket" : /geb[üu]e?hr/i.test(r.bezeichnung) ? "je Prüfung" : "einmalig";
   /* o = { klasse, datum, paket (verkauft oder Vorlage mit festen Preisen) | null, grund (Preiszeile), umschreiber, weg, briefkopf, reakt (Cent|null) } */
   function preise(o) {
     const alle = zeilen(o.datum), je = (art) => alle.filter((r) => r.art === art && r.klasse === o.klasse).concat(alle.filter((r) => r.art === art && !r.klasse)), p = (r, name, anzahl) => ({ bezeichnung: name || r.bezeichnung, einheit: EINHEIT(r), anzahl: anzahl || 1, preis_cent: r.betrag_cent });
@@ -114,7 +114,8 @@
     const proz = Number(o.briefkopf.theorie_wieder_prozent) || 0;
     if (proz > 0 && grund && theorie) bedarf.push({ bezeichnung: `Weiterer Theorieunterricht nach nicht bestandener Theorieprüfung (${proz} % des Grundbetrags)`, einheit: "einmalig", anzahl: 1, preis_cent: Math.round(grund * proz / 100) });
     if (o.reakt != null) bedarf.push({ bezeichnung: `Reaktivierung nach ${KR.reaktMonate()} Monaten (siehe Punkt 5)`, einheit: "einmalig", anzahl: 1, preis_cent: o.reakt });
-    const gebuehren = alle.filter((r) => fremd(r) && (!r.klasse || r.klasse === o.klasse) && !(/lkw/i.test(r.bezeichnung) && !LKW(o.klasse)) && !(/pkw/i.test(r.bezeichnung) && LKW(o.klasse)) && !(/theorie/i.test(r.bezeichnung) && !theorie)).map((r) => p(r));
+    const gebuehren = alle.filter((r) => fremd(r) && (!r.klasse || r.klasse === o.klasse) && !(/lkw/i.test(r.bezeichnung) && !LKW(o.klasse)) && !(/pkw/i.test(r.bezeichnung) && LKW(o.klasse)) && !(/theorie/i.test(r.bezeichnung) && !theorie))
+      .sort((a, b) => /theorie/i.test(b.bezeichnung) - /theorie/i.test(a.bezeichnung)).map((r) => p(r));
     return { posten, bei_bedarf: bedarf, gebuehren, vorher: !o.paket && alle.some((r) => r.vorher), grundpreis: !!grund, fahrstunde: fahr.length > 0 };
   }
 

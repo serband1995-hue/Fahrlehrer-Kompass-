@@ -4,6 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.23.3", datum: "2026-12-23", kurz: "Büro: Ausbildungsvertrag mit einem Knopf drucken.",
+    punkte: ["Büro › Schüler-Akte: Im neuen Reiter „Vertrag“ machst du den Ausbildungsvertrag. Name, Anschrift, Klasse und Preise sind schon eingetragen. „Vertrag drucken“ geht, sobald nichts mehr fehlt. Was fehlt, steht darüber.",
+             "Die Preise stehen fest im Vertrag. Eine spätere Preisänderung ändert ihn nicht.",
+             "Nach dem Unterschreiben tippst du auf „Ist unterschrieben“. Dann steht das Vertragsdatum in der Akte. Ein Foto oder Scan kann gleich mit dazu.",
+             "Reaktivierung: Ihr könnt für einen Schüler einen eigenen Betrag vereinbaren, im Vertrag oder später. Datum und Person stehen dabei.",
+             "Es gibt auch ein leeres Formular zum Ausfüllen von Hand.",
+             "Logo, Anschrift und AGB der Fahrschule stehen unter Einstellungen › Vertrag & Briefkopf."] },
   { version: "2026.12.23.2", datum: "2026-12-23", kurz: "Büro: Alle Preise auf einmal ändern mit der Preisrunde.",
     punkte: ["Büro › Zahlungen › Preise: Mit „Preisrunde“ änderst du die ganze Preisliste und die Paketpreise auf einmal, zum Beispiel 5 % mehr ab 1. Januar. Du siehst vorher jeden alten und neuen Preis und kannst einzelne ändern.",
              "Geplante Preise stehen oben auf der Seite. Bis zu ihrem Tag kannst du sie zurücknehmen.",

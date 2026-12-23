@@ -17,7 +17,7 @@
     fahrschule_pakete: "Pakete (Vorlagen)", fahrschule_preise: "Preisliste", fahrschule_pruefer: "Prüfer",
     fahrschule_pruefer_notizen: "Prüfer-Notizen", fahrschule_tafelbilder: "Tafelbilder", fahrschule_empfehlungen: "Empfehlungen",
     fahrschule_urlaub: "Urlaub", fahrschule_schichten: "Schichtplan", buero_personen: "Büro-Personen", theorie_freigabe: "Theorie-Freigabe",
-    schueler: "Schüler (auch gelöschte)", schueler_privat: "Private Angaben", schueler_eltern: "Eltern-Kontakte", schueler_notizen: "Notizen",
+    schueler: "Schüler (auch gelöschte)", schueler_privat: "Private Angaben", schueler_eltern: "Eltern-Kontakte", schueler_vertragsdaten: "Angaben für den Vertrag", ausbildungsvertraege: "Ausbildungsverträge", fahrschule_briefkopf: "Briefkopf", schueler_notizen: "Notizen",
     schueler_notiz_gelesen: "Notizen gelesen", schueler_aufgaben: "Aufgaben", schueler_pakete: "Pakete der Schüler",
     schueler_verschiebungen: "Verschiebungen", schueler_punkte: "Punkte", provisionen: "Provisionen", pruefungstage: "Prüfungstage",
     kalender_termine: "Termine (mit Papierkorb)", pruefungstermine: "Prüfungen", kalender_pruefungen: "Prüfungsergebnisse",

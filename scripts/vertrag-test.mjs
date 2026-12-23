@@ -130,7 +130,7 @@ try {
     if (BILDER) await page.screenshot({ path: join(BILDER, "fenster-fertig.png") });
     const [neu] = await Promise.all([ctx.waitForEvent("page"), dlg(page).locator("button[value=ok]").click()]);
     const pdf = await pdfAus(neu); await warteAufDruck(page);
-    pruefe("V7 PDF kommt im neuen Fenster an", pdf.startsWith("%PDF-") && pdf.length > 5000, pdf.slice(0, 20)); await neu.close();
+    pruefe("V7 PDF kommt im neuen Fenster an", pdf.startsWith("%PDF-") && pdf.length > 5000, pdf.slice(0, 20)); if (BILDER) writeFileSync(join(BILDER, "vertrag.pdf"), pdf, "latin1"); await neu.close();
     const v = await db(page, () => window.__FAKE.tabellen.ausbildungsvertraege[0]), i = v && v.inhalt;
     pruefe("V8 feste Kopie: Preise von heute, nicht die von morgen", !!i && i.posten.find((q) => q.bezeichnung === "Übungsfahrstunde").preis_cent === 6000 && i.posten[0].preis_cent === 34900);
     pruefe("V9 Sonderfahrten mit Pflichtzahl 5/4/3", !!i && ["Überlandfahrt (5 vorgeschrieben)", "Autobahnfahrt (4 vorgeschrieben)", "Fahrt bei Dämmerung oder Dunkelheit (3 vorgeschrieben)"].every((n) => i.posten.some((q) => q.bezeichnung === n)), JSON.stringify(i && i.posten.map((q) => q.bezeichnung)));
@@ -208,7 +208,7 @@ try {
     let anfrage = null; await page.exposeFunction("__merke", (b) => { anfrage = b; });
     await page.evaluate(() => { const f = window.__FAKE.functions["public-anmeldung"]; window.__FAKE.functions["public-anmeldung"] = (b) => { window.__merke(b); return f(b); }; });
     await page.click("[data-av-leer]"); const l = page.locator("dialog[open]"); await l.locator("[name=klasse]").selectOption("B");
-    const [neu] = await Promise.all([ctx.waitForEvent("page"), l.locator("button[value=ok]").click()]); const leerPdf = await pdfAus(neu);
+    const [neu] = await Promise.all([ctx.waitForEvent("page"), l.locator("button[value=ok]").click()]); const leerPdf = await pdfAus(neu); if (BILDER) writeFileSync(join(BILDER, "leer.pdf"), leerPdf, "latin1");
     pruefe("L1 leeres Formular Klasse B mit Preisen öffnet, nichts gespeichert", leerPdf.startsWith("%PDF-") && anfrage && anfrage.inhalt.leer && anfrage.inhalt.posten.length > 4 && !anfrage.inhalt.schueler && await db(page, () => window.__FAKE.tabellen.ausbildungsvertraege.length) === 0); await neu.close();
     await page.waitForFunction(() => !document.querySelector("dialog[open]")); await page.waitForTimeout(300); // Fenster schließt über „Zurück“, erst danach weiter
     await page.evaluate(() => { location.hash = "#einstellungen?thema=vertrag"; }); await page.waitForSelector("form[data-av-bk]");
@@ -224,6 +224,13 @@ try {
     await page.fill("form[data-av-bk] [name=ort]", "Anderswo");
     pruefe("E3 ungespeicherte Änderung wird bemerkt", await page.evaluate(() => window.BUERO_EINSTELLUNGEN_THEMEN.find((t) => t.id === "vertrag").verlassen()) === false);
     pruefe("E4 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
+  }
+  { // ---------- aus der Online-Anmeldung: Namen und Geburtsdatum kommen mit, danach fehlt nichts mehr
+    const { page, ctx } = await start({ hash: "#akte?id=s1&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]");
+    const r = await page.evaluate(async () => { const x = S.schueler.find((s) => s.id === "s1"); await BVertrag.ausAnmeldung(x, { vorname: " Erika ", nachname: "von Beispiel", geburtsdatum: "2001-04-12" }); return vdVon("s1"); });
+    await page.click("[data-av-machen]"); await dlg(page).waitFor();
+    pruefe("O1 Angaben aus der Anmeldung stehen im Vertrag, Drucken geht sofort", r.vorname === "Erika" && await dlg(page).locator("[name=nachname]").inputValue() === "von Beispiel" && await dlg(page).locator("button[value=ok]").isEnabled() && !/richtig getrennt/.test(await dlg(page).innerText()));
+    await ctx.close();
   }
   { // ---------- alte Datenbank: kein Reiter, alles andere wie bisher
     const { page, ctx } = await start({ hash: "#akte?id=s1", vorbereiten: function (F) { F.fehler = { schueler_vertragsdaten: "Could not find the table 'public.schueler_vertragsdaten' in the schema cache" }; } }); await page.waitForSelector(".akte-tabs");

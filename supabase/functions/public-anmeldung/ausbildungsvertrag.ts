@@ -93,7 +93,7 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
     { art: "abstand", hoehe: 4 },
     { art: "parteien", weit: v.leer, spalten: [
       { titel: "Fahrschule (wir)", zeilen: [["", a.name], ["", a.strasse], ["", `${a.plz} ${a.ort}`], ["", a.vertreten], ["", a.aufsicht ? `Aufsicht: ${a.aufsicht}` : ""]].filter((z) => z[1]) as [string, string][] },
-      { titel: "Fahrschülerin / Fahrschüler (Sie)", zeilen: [...(v.leer ? ["Name", "Geboren", "Ort", "Straße", "PLZ, Ort", "Telefon", "E-Mail", "Eltern"].map((l) => [l, STRICH]) : [["Name", person(s)], ["Geboren", datumDE(s.geburtsdatum) + (s.geburtsort ? ` in ${s.geburtsort}` : "")], ["Anschrift", `${s.strasse}, ${s.plz} ${s.ort}`], ["Telefon", s.telefon], ["E-Mail", s.email],
+      { titel: "Fahrschülerin / Fahrschüler (Sie)", zeilen: [...(v.leer ? ["Name", "Geboren am", "Geburtsort", "Straße", "PLZ, Ort", "Telefon", "E-Mail", "Eltern"].map((l) => [l, STRICH]) : [["Name", person(s)], ["Geboren", datumDE(s.geburtsdatum) + (s.geburtsort ? ` in ${s.geburtsort}` : "")], ["Anschrift", `${s.strasse}, ${s.plz} ${s.ort}`], ["Telefon", s.telefon], ["E-Mail", s.email],
         ...(v.minderjaehrig ? [["Eltern", eltern.join(", ")]] : [])])].filter((z) => z[1]) as [string, string][] },
     ] },
     { art: "ueberschrift", text: "1. Ausbildung" },
