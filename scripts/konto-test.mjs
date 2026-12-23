@@ -110,6 +110,22 @@ async function seitlich(page, name) {
   await ctx.close();
 }
 
+// 2b) Nicht erschienen, vom Fahrlehrer berechnet (Serband 22.12.2026): vom Kalender-Eintrag bis zur Zeile im Konto
+{
+  const { page, ctx, konsole } = await oeffne({ hash: "#akte?id=s3&reiter=konto", vorbereiten: function () {
+    const d = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10), T = F.tabellen, fl = T.schueler.find((x) => x.id === "s3").fahrlehrer_id;
+    for (const [id, noshow, von, bis] of [["ns-1", "1", "05:00", "06:30"], ["ns-2", "2", "03:00", "04:30"], ["ns-0", undefined, "01:00", "02:30"]])
+      T.kalender_termine.push({ id, fahrschule_id: "fs-test-1", fahrlehrer_id: fl, schueler_id: "s3", datum: d, von, bis, art: "fahrstunde", status: "nicht erschienen", geloescht: false, payload: noshow ? { noshow } : {}, buero_fc_status: "offen" });
+  } });
+  await page.waitForSelector("[data-konto-kacheln]", { timeout: 5000 }).catch(() => {}); await warte(page, 700);
+  const zeilen = (await page.$$eval(".kto-akte .kto-z:not(.kto-summe)", (l) => l.map((r) => r.textContent.replace(/\s+/g, " ").trim()))).filter((t) => /Nicht erschienen, berechnet/.test(t));
+  const z = await page.evaluate(() => kontoFuer(S.schueler.find((y) => y.id === "s3"), null).leistungen.filter((l) => l.ausfall).map((l) => [l.menge, l.einzelCent, l.cent]));
+  pruefe("Ausfall: zwei Zeilen (1 Einheit, beide), kulant keine", zeilen.length === 2 && z.length === 2, zeilen.join(" | "));
+  pruefe("Ausfall: Preis je Einheit aus der Preisliste", z.map((x) => x[0]).sort().join() === "1,2" && z.every((x) => x[1] > 0 && x[2] === x[0] * x[1]), JSON.stringify(z));
+  pruefe("Ausfall: keine Konsolenfehler", konsole.length === 0, konsole.join(" / "));
+  await ctx.close();
+}
+
 // 3) Heute: Kachel „Offene Beträge“, Klick, Seite Konten, Zurück-Taste
 {
   const { page, ctx, konsole } = await oeffne({ hash: "#heute" });

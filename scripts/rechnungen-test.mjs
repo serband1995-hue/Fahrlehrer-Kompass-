@@ -75,6 +75,18 @@ const gleich = (name, ist, soll) => pruefe(name, JSON.stringify(ist) === JSON.st
     gleich("Kern: Paket berechnet, dann storniert → Einzelleistungen warnen", RK.ueberschneidung(neu([{ quelle: "grundbetrag", menge: 1 }, { quelle: "fahrstunde|2026-02-01", menge: 1, text: "Fahrstunde" }]), konto, [paketAlt]).length, 2);
     gleich("Kern: Paket neu verkauft → Warnung", RK.ueberschneidung(neu([{ quelle: "paket|2026-05-01|Paket „Y“", menge: 1, text: "Y" }]), { leistungen: [] }, [paketAlt]).length, 1);
     gleich("Kern: über das Paket hinaus ist erlaubt", RK.ueberschneidung(neu([{ quelle: "fahrstunde|2026-05-01", menge: 1, text: "Fahrstunde, über das Paket hinaus" }]), kp, [paketAlt]).length, 0);
+    // Nicht erschienen, berechnet (22.12.2026): neben dem Paket erlaubt, eigene Quelle, trotzdem nie zweimal
+    { const aus = { datum: "2026-05-01", art: "fahrstunde", text: "Nicht erschienen, berechnet: Fahrstunde (45 Min.)", menge: 2, einzelCent: 5500, cent: 11000, ausfall: true }, fahrt = { ...aus, text: "Fahrstunde (45 Min.)", ausfall: undefined }, qa = RK.quelle(aus);
+      gleich("Kern: Ausfall hat eine eigene Quelle", [qa, RK.quelle(fahrt)], ["ausfall|fahrstunde|2026-05-01", "fahrstunde|2026-05-01"]);
+      const k = { leistungen: [paket, aus] }, altA = { ...einzelAlt, posten: [{ quelle: qa, menge: 2 }] };
+      gleich("Kern: Ausfall neben berechnetem Paket warnt nicht", RK.ueberschneidung(neu([{ quelle: qa, menge: 2, text: aus.text }]), k, [paketAlt]).length, 0);
+      gleich("Kern: berechneter Ausfall, dann Paket warnt nicht", RK.ueberschneidung(neu([{ quelle: qp, menge: 1, text: "Paket" }]), k, [altA]).length, 0);
+      gleich("Kern: derselbe Ausfall ein zweites Mal → Warnung", RK.doppelt(neu([{ quelle: qa, menge: 2, text: aus.text }]), k, [altA]).length, 1);
+      const altF = { ...einzelAlt, posten: [{ quelle: RK.quelle(fahrt), menge: 2 }] };
+      gleich("Kern: Fahrt berechnet, dann „nicht erschienen“ → Warnung", RK.doppelt(neu([{ quelle: qa, menge: 2, text: aus.text }]), { leistungen: [aus] }, [altF]).length, 1);
+      gleich("Kern: Ausfall berechnet, dann doch gefahren → Warnung", RK.doppelt(neu([{ quelle: RK.quelle(fahrt), menge: 2, text: "F" }]), { leistungen: [fahrt] }, [altA]).length, 1);
+      gleich("Kern: Fahrt und echter Ausfall am selben Tag → keine Warnung", RK.doppelt(neu([{ quelle: qa, menge: 2, text: aus.text }]), { leistungen: [aus, fahrt] }, [altF]).length, 0);
+      const o = RK.offenePosten({ leistungen: [aus, fahrt] }, [], neu([]).schueler_id, {}); gleich("Kern: Ausfall und Fahrt am selben Tag stehen beide im Entwurf", o.posten.map((p) => p.cent), [11000, 11000]); }
     gleich("Kern: stornierte Rechnung warnt nicht", RK.ueberschneidung(neu([{ quelle: qp, menge: 1 }]), kp, [einzelAlt, r("S9", { art: "storno", storno_von: "R9" })]).length, 0);
   }
   gleich("DATEV: ANSI-Zeichen", [...RK.cp1252("Ä€–Ł☺")], [0xc4, 0x80, 0x96, 0x4c, 0x3f]);

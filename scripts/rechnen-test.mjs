@@ -372,6 +372,23 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   { const bez = (zweck) => rechne({ belege: [{ id: 1, betrag: 150, zweck, datum: "2026-01-11" }] }).bezahltCent;
     gleich("Konto K3: nur Reaktivierung, auch mit Jahr oder Datum", "0,0,0,0,0,0,0,0,0,0,0,0", ["Reaktivierung der Ausbildung", "Reaktivierung Rate 1", "Reaktivierungsgebühr", "Reaktivierung bezahlt", "Reaktivierung Januar 2026", "Reaktivierung bis 11.01.2026", "Reaktivierung", " reaktivierung 2026", "Reaktivierung 11.01.2026", "Reaktivierung (2026)", "Reaktivierung 2026-01-11", "Reaktivierung, 01/2026"].map(bez).join(","));
     gleich("Konto K3: „Reaktivierung und Fahrstunden“ u. Ä. zählen mit", "15000,15000,15000", ["Reaktivierung und Fahrstunden", "Reaktivierung + Grundbetrag", "Reaktivierung 2026 und 2 Fahrstunden"].map(bez).join(",")); }
+  // 12b. Nicht erschienen, vom Fahrlehrer berechnet (Serband 22.12.2026: „Ja, Schüler zahlt“)
+  { const ns = (noshow, x) => fs("2026-02-02", "10:00", "11:30", Object.assign({ status: "nicht erschienen", noshow, bueroFc: "offen" }, x || {}));
+    const uhr = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+    const fahrt = (d) => fs(d, "10:00", "11:30"), je = rechne({ termine: [fahrt("2026-02-01")] }).leistungCent / 2;
+    const summe = (...t) => rechne({ termine: t }).leistungCent;
+    gleich("Ausfall: 1 Einheit, beide, kulant, ohne Vermerk", [je, 2 * je, 0, 0].join(","), [summe(ns("1")), summe(ns("2")), summe(ns(null)), summe(ns(undefined))].join(","));
+    gleich("Ausfall: 1 Einheit ist immer genau eine, beide = so viel wie gefahren (45, 60, 80, 90, 135, 180 Min.)", [45, 60, 80, 90, 135, 180].map((m) => je + "/" + je * Math.floor(m / 45)).join(","),
+      [45, 60, 80, 90, 135, 180].map((m) => { const bis = uhr(600 + m); return summe(ns("1", { bis })) + "/" + summe(ns("2", { bis })); }).join(","));
+    gleich("Ausfall kostet nie mehr als die gefahrene Stunde", "", [45, 60, 80, 90, 100, 135, 180].filter((m) => { const bis = uhr(600 + m); return summe(ns("2", { bis })) !== summe(fs("2026-02-02", "10:00", bis)); }).join(","));
+    gleich("Ausfall: Sonderfahrt ohne Art → Preis der Fahrstunde mit Hinweis", 1, rechne({ termine: [ns("1", { art: "sonder" })] }).hinweise.filter((h) => /ohne Art/.test(h)).length);
+    gleich("Ausfall: Zukunft und heute vor dem Ende zählen nicht; Vermerk ohne „nicht erschienen“ zählt nicht doppelt", [0, 0, 2 * je].join(","), [summe(ns("2", { datum: "2099-01-01" })), summe(ns("2", { datum: HEUTE, von: "09:30", bis: "11:00" })), summe(ns("2", { status: "geplant", bueroFc: "abgegeben" }))].join(","));
+    const k1 = rechne({ termine: [ns("2")] }); gleich("Ausfall: eigene Zeile, kein Hinweis auf fehlenden Haken", "1|true|Nicht erschienen, berechnet: Fahrstunde (45 Min.)|0", [k1.leistungen.length, k1.leistungen[0].ausfall, k1.leistungen[0].text, k1.hinweise.length].join("|"));
+    const paket = { name: "P", verkauft_am: "2026-01-01", gesamt_cent: 100000, posten: [{ art: "fahrstunde", bezeichnung: "Übungsfahrstunde", anzahl: 2, preis_cent: 1 }] };
+    const kp = rechne({ paket, termine: [ns("2"), fahrt("2026-02-03")] }); gleich("Ausfall: zählt nicht ins Paket, steht extra; die Fahrt danach ist noch im Paket", (100000 + 2 * je) + "|2", kp.leistungCent + "|" + kp.leistungen.length);
+    gleich("Ausfall: Paket-Zähler unverändert", 0, KR.paketQuelleAusTerminen([ns("2")], HEUTE, 600, null).fahrstunden);
+    const proFahrt = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1"), ns("2", { datum: "2026-02-04" })], preis: () => ({ cent: 10000, einheit: "fahrt" }) }); gleich("Ausfall: Preis je Fahrt → halb und ganz", "5000,10000", proFahrt.leistungen.map((z) => z.cent).join(","));
+    const ohne = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1")], preis: () => undefined }); gleich("Ausfall: ohne Preis nie still 0 €", true, ohne.unvollstaendig); }
   // 13. Reihenfolge der Leistungen nach Datum, Eingabe wird nicht verändert
   const eingabe = [fs("2026-03-01", "10:00", "10:45"), fs("2026-02-01", "10:00", "10:45")];
   k = rechne({ termine: eingabe });

@@ -120,12 +120,12 @@ function kontoKachelHTML(o) {
   return bdKachel({ id: o.id, href: o.href, name: o.name, wert: o.wert, wandel: zeilen, hinweis: o.hinweis })
     .replace('class="kz-kachel"', `class="kz-kachel kto-kachel${o.status ? " kto-" + o.status : ""}"`);
 }
-function kontoMenge(z) { return z.menge > 1 ? String(z.menge).replace(".", ",") + " × " : ""; }
+function kontoMenge(z) { return z.menge > 1 || (z.menge > 0 && z.menge < 1) ? String(Math.round(z.menge * 100) / 100).replace(".", ",") + " × " : ""; }
 
 /* ---------- Schüler-Akte › Konto ---------- */
 // Listen statt Tabellen: Datum klein über der Beschreibung, Betrag rechts fest (am Handy nichts abgeschnitten)
 function kontoLeistungenHTML(k) {
-  if (!k.leistungen.length) return `<p class="leise">Noch keine Leistung. Ohne Paket zählen Grundbetrag, abgehakte Fahrstunden, Sonderfahrten und Prüfungen nach der Preisliste.</p>`;
+  if (!k.leistungen.length) return `<p class="leise">Noch keine Leistung. Ohne Paket zählen Grundbetrag, abgehakte Fahrstunden, berechnete Ausfälle, Sonderfahrten und Prüfungen nach der Preisliste.</p>`;
   const zeilen = k.leistungen.map((z) => `<li class="kto-z"><span class="kto-t"><small class="kto-d">${esc(datumDE(z.datum))}</small><span class="kto-w">${esc(kontoMenge(z) + z.text)}</span>${z.detail ? `<span class="leise klein">${esc(z.detail)}</span>` : ""}${z.angenommen ? `<span class="marke-pill gelb">Preis vom ${esc(datumDE(z.angenommen))} angenommen</span>` : ""}</span><b class="kto-b">${z.fehlt ? `<span class="marke-pill gelb">Preis fehlt</span>` : z.entfaellt ? `<span class="leise">entfällt</span>` : esc(kontoEuro(z.cent))}</b></li>`).join("");
   return `<ul class="kto-liste">${zeilen}<li class="kto-z kto-summe"><span class="kto-t"><span class="kto-w">Leistungen zusammen</span></span><b class="kto-b">${esc(kontoEuro(k.leistungCent))}</b></li></ul>`;
 }
@@ -177,7 +177,7 @@ function kontoAkte(x) {
     <section class="karte akte-karte"><div class="karte-kopf"><h3>Leistungen</h3></div>${kontoLeistungenHTML(k)}</section>
     <section class="karte akte-karte"><div class="karte-kopf"><h3>Zahlungen</h3>${typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}</div>${zahlenDa ? kontoZahlungenHTML(k) : `<p class="leise">${stand === "laedt" ? "Wird geladen …" : "Gerade nicht verfügbar."}</p>`}</section>
     ${typeof reAkteKarte === "function" ? reAkteKarte(x) : ""}
-    <p class="leise klein">Gerechnet wird nur aus dem, was schon im Kompass steht: verkauftes Paket oder Preisliste, abgehakte Fahrstunden und die Belege. Hier wird nichts geändert.</p>
+    <p class="leise klein">Gerechnet wird nur aus dem, was schon im Kompass steht: verkauftes Paket oder Preisliste, abgehakte Fahrstunden, berechnete Ausfälle und die Belege. Hier wird nichts geändert.</p>
   </div>`;
 }
 function kontoBinde(ziel, x) { if (typeof reAkteBinde === "function") reAkteBinde(ziel, x); /* „Beleg erstellen“ bindet bindeAkte über data-akte-beleg */ }

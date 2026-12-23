@@ -24,10 +24,11 @@
   }
 
   /* Schlüssel einer Leistung aus dem Konto, damit sie nicht zweimal auf eine Rechnung kommt.
-     Grundbetrag: einmal je Schüler (auch wenn sich das Vertragsdatum ändert). Paket: je Verkauf. Sonst: Art + Tag. */
+     Grundbetrag: einmal je Schüler (auch wenn sich das Vertragsdatum ändert). Paket: je Verkauf. Ausfall: eigener Schlüssel. Sonst: Art + Tag. */
   function quelle(z) {
     if (z.art === "grundbetrag") return "grundbetrag";
     if (z.art === "paket") return "paket|" + z.datum + "|" + z.text;
+    if (z.ausfall) return "ausfall|" + z.art + "|" + z.datum; // nicht erschienen, berechnet: nie im Paket enthalten
     return z.art + "|" + z.datum;
   }
 
@@ -80,16 +81,17 @@
 
   /* Liegt für eine Leistung dieses Entwurfs schon eine ausgestellte Rechnung vor (mehr berechnet als im Konto)? → Liste { text, nummern } */
   function doppelt(entwurf, konto, rechnungen) {
-    const hat = new Map();
-    for (const z of (konto && konto.leistungen) || []) hat.set(quelle(z), Math.round(((hat.get(quelle(z)) || 0) + (Number(z.menge) || 0)) * 100) / 100);
-    const schon = berechnet(rechnungen, entwurf.schueler_id, { ohneId: entwurf.id });
-    const jetzt = new Map();
-    for (const p of entwurf.posten || []) if (p.quelle) jetzt.set(p.quelle, Math.round(((jetzt.get(p.quelle) || 0) + (Number(p.menge) || 0)) * 100) / 100);
+    // Fahrt und Ausfall desselben Tages gemeinsam zählen: Wird eine berechnete Fahrt später zu „nicht erschienen“ (oder umgekehrt),
+    // steht im Konto nur eine der beiden, auf den Rechnungen stünden sonst beide.
+    const g = (k) => k.replace(/^ausfall\|/, ""), hat = new Map(), schon = new Map(), jetzt = new Map(), nummern = new Map();
+    const plus = (m, k, n) => m.set(k, Math.round(((m.get(k) || 0) + (Number(n) || 0)) * 100) / 100);
+    for (const z of (konto && konto.leistungen) || []) plus(hat, g(quelle(z)), z.menge);
+    for (const [k, v] of berechnet(rechnungen, entwurf.schueler_id, { ohneId: entwurf.id })) { plus(schon, g(k), v.menge); nummern.set(g(k), (nummern.get(g(k)) || []).concat(v.nummern)); }
+    for (const p of entwurf.posten || []) if (p.quelle) plus(jetzt, g(p.quelle), p.menge);
     const aus = [];
     for (const [k, menge] of jetzt) {
-      const s = schon.get(k);
-      if (!s || s.menge + menge <= (hat.get(k) || 0) + 1e-9) continue;
-      aus.push({ text: (entwurf.posten.find((p) => p.quelle === k) || {}).text || k, nummern: [...new Set(s.nummern)] });
+      if (!schon.has(k) || schon.get(k) + menge <= (hat.get(k) || 0) + 1e-9) continue;
+      aus.push({ text: (entwurf.posten.find((p) => p.quelle && g(p.quelle) === k) || {}).text || k, nummern: [...new Set(nummern.get(k))] });
     }
     return aus;
   }
@@ -98,15 +100,15 @@
      Erlaubt ist nur „über das Paket hinaus“ zu einem berechneten Paket, das im Konto noch gilt. Hier wird nichts verrechnet, nur gemeldet.
      → Liste { text, nummern } */
   function ueberschneidung(entwurf, konto, rechnungen) {
-    const istPaket = (q) => q.startsWith("paket|");
+    const istPaket = (q) => q.startsWith("paket|"), istAusfall = (q) => q.startsWith("ausfall|");
     const aktiv = new Set(((konto && konto.leistungen) || []).filter((z) => z.art === "paket").map(quelle));
     const schon = berechnet(rechnungen, entwurf.schueler_id, { ohneId: entwurf.id });
     const aus = [];
     for (const p of entwurf.posten || []) {
-      if (!p || !p.quelle) continue;
+      if (!p || !p.quelle || istAusfall(p.quelle)) continue; // ein Ausfall steht nie im Paket: doppelt() prüft ihn
       const nummern = [];
       for (const [k, v] of schon) {
-        if (k === p.quelle) continue; // gleiche Quelle prüft doppelt()
+        if (k === p.quelle || istAusfall(k)) continue; // gleiche Quelle prüft doppelt()
         const hinaus = aktiv.has(k) && p.quelle !== "grundbetrag" && /über das Paket hinaus/.test(p.text || "");
         if (istPaket(p.quelle) || (istPaket(k) && !hinaus)) nummern.push(...v.nummern);
       }

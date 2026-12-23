@@ -726,6 +726,17 @@
     if (z === "vorstellung zur theoretischen prüfung") return paketArten.pruefung_theorie ? "" : "Theorieprüfung";
     return "";
   }
+  /* Nicht erschienen, vom Fahrlehrer berechnet (🗣 Serband 22.12.2026: „Ja, Schüler zahlt“): payload.noshow „1“ = immer 1 Einheit (45 Min.),
+     „2“ = der ganze Termin, ohne Vermerk = kulant, 0. Volle 45 Minuten wie bei gefahrenen Stunden (einheitenGeld), nie anteilig wie der Lohn:
+     ein Ausfall kostet nie mehr als die Fahrt. Braucht keinen Fahrcheck-Haken (es gab keine
+     Fahrt) und zählt NICHT ins Paket (Serband 24.11.2026): steht im Konto immer als eigene Zeile. → null oder { k, n, anteil } */
+  function kontoAusfall(t, heute, jetztMin) {
+    const art = (t && t.art) || "fahrstunde", ns = String((t && t.noshow) || "");
+    if (!t || t.status !== "nicht erschienen" || (ns !== "1" && ns !== "2") || !FC_ARTEN.includes(art)) return null;
+    if (!t.datum || t.datum > heute || (t.datum === heute && t.von && t.bis && terminEndeMin(t.von, t.bis) > jetztMin)) return null;
+    const voll = einheitenGeld(typeof t.dauer === "number" && t.dauer >= 0 ? t.dauer : terminMinuten(t.von, t.bis)), n = ns === "2" ? voll : Math.min(1, voll), anteil = voll ? n / voll : 0;
+    return n > 0 ? { k: art === "fahrstunde" ? "fahrstunde" : paketSonderArt(t) || "fahrstunde", n, anteil, ohneArt: art !== "fahrstunde" && !paketSonderArt(t) } : null;
+  }
   /* o: { heute, jetztMin, vertragAm, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
      preis(art, bez, datum) → Cent | null („entfällt“) | undefined (fehlt) | { cent, einheit, angenommenAb } (Einheit „fahrt“/„pauschal“: je Termin
      statt je 45 Minuten; angenommenAb: Tag vor dem ersten Preis, es gilt der früheste).
@@ -741,7 +752,7 @@
       const p = roh !== null && typeof roh === "object" ? roh : { cent: roh };
       const z = Object.assign({ datum, art, text, menge, einzelCent: null, cent: null, fehlt: false, entfaellt: false }, extra || {});
       const einheit = p.einheit === "fahrt" || p.einheit === "pauschal" ? "fahrt" : "";
-      if (einheit && FAHRT[art]) { z.menge = menge > 0 ? 1 : 0; z.text = text.replace(/\(45 Min\.\)/, "(je Fahrt)"); }
+      if (einheit && FAHRT[art]) { z.menge = menge > 0 ? (z.anteil || 1) : 0; z.text = text.replace(/\(45 Min\.\)/, "(je Fahrt)"); }
       if (p.angenommenAb) { z.angenommen = p.angenommenAb; if (!angenommen.includes(p.angenommenAb)) angenommen.push(p.angenommenAb); }
       if (p.cent === undefined) { z.fehlt = true; fehlt.push(text); }
       else if (p.cent === null) { z.entfaellt = true; z.einzelCent = 0; z.cent = 0; }
@@ -750,18 +761,21 @@
     };
     // 1. Was wurde gefahren: je Termin gezählt (gleiche Regeln wie im Paket), in Datumsreihenfolge
     const termine = (o.termine || []).filter((t) => t && t.datum).slice().sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")));
-    const einzel = [], pTage = [];
+    const einzel = [], pTage = []; let ausfallOhneArt = 0;
     for (const t of termine) {
       const q = paketQuelleAusTerminen([t], heute, jetzt, null);
       if (q.fahrstunden) einzel.push({ datum: t.datum, k: "fahrstunde", n: q.fahrstunden });
       for (const a of ["ueberland", "autobahn", "nacht"]) if (q.sonder[a]) einzel.push({ datum: t.datum, k: a, n: q.sonder[a] });
       if (q.simulator) einzel.push({ datum: t.datum, k: "simulator", n: q.simulator });
       if (q.pruefungen) pTage.push(t.datum);
+      const aus = kontoAusfall(t, heute, jetzt); if (aus) einzel.push({ datum: t.datum, k: aus.k, n: aus.n, ausfall: true, anteil: aus.anteil });
+      if (aus && aus.ohneArt) ausfallOhneArt++;
     }
     for (const d of o.pruefDaten || []) { const dd = d ? String(d).slice(0, 10) : ""; if (dd && dd <= heute) pTage.push(dd); }
     for (const d of kontoPruefTage(pTage)) einzel.push({ datum: d, k: "pruefung_praxis", n: 1 });
     einzel.sort((a, b) => a.datum.localeCompare(b.datum));
     const hinweise = paketHinweise(paketQuelleAusTerminen(termine, heute, jetzt, { pruefDaten: o.pruefDaten })).map((h) => (paket ? h : h.replace(/im Paket/g, "im Konto")));
+    if (ausfallOhneArt) hinweise.push((ausfallOhneArt === 1 ? "1 Sonderfahrt" : ausfallOhneArt + " Sonderfahrten") + " ohne Art (Überland, Autobahn oder Nacht) nicht erschienen: berechnet zum Preis der Fahrstunde.");
     // 2. Leistungen
     const frei = {}, paketArten = {};
     let startTag = vertrag;
@@ -786,6 +800,7 @@
     for (const e of einzel) {
       const m = KONTO_POSTEN[e.k];
       let n = ueRund(e.n);
+      if (e.ausfall) { zeile(e.datum, e.k, "Nicht erschienen, berechnet: " + m.text, n, preis(m.art, m.bez, vertrag || e.datum), { ausfall: true, anteil: e.anteil }); continue; }
       if (paket && frei[e.k] > 0) { const im = Math.min(n, frei[e.k]); frei[e.k] = ueRund(frei[e.k] - im); n = ueRund(n - im); }
       if (n <= 0) continue;
       zeile(e.datum, e.k, m.text + (paket ? ", über das Paket hinaus" : ""), n, preis(m.art, m.bez, vertrag || e.datum), { ueberPaket: !!paket });
@@ -978,7 +993,7 @@
     abschliessen();
     return res;
   }
-  const api = { kontoRechnen, kontoIstReaktivierung, kontoSumme, kontoPruefTage, fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
+  const api = { kontoRechnen, kontoAusfall, kontoIstReaktivierung, kontoSumme, kontoPruefTage, fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
     kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, archivPflicht, archivStand, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };
