@@ -575,7 +575,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
   const avDaten = (s) => { const t = tabelle("schueler_vertragsdaten"); let d = t.find((x) => x.schueler_id === s.id); if (!d) t.push(d = { schueler_id: s.id, fahrschule_id: s.fahrschule_id, vorname: "", nachname: "", geburtsdatum: null, geburtsort: "", eltern: [], bf17: false, reakt_cent: null, reakt_am: null, reakt_mit: "" }); return d; };
   R.vertrag_anlegen = ({ p_schueler, p_fassung, p_inhalt }) => {
     paketRolle(); const s = tabelle("schueler").find((x) => x.id === p_schueler); if (!s) throw new Error("Verträge macht nur das Büro oder die Leitung.");
-    const t = tabelle("ausbildungsvertraege"); t.forEach((v) => { if (v.schueler_id === p_schueler && v.status === "gedruckt") v.status = "ersetzt"; });
+    const t = tabelle("ausbildungsvertraege"); t.forEach((v) => { if (v.schueler_id === p_schueler && ["gedruckt", "offen"].includes(v.status)) v.status = "ersetzt"; });
     const id = "00000000-0000-4000-8000-" + String(t.length + 1).padStart(12, "0");
     t.push({ id, fahrschule_id: s.fahrschule_id, schueler_id: p_schueler, status: "gedruckt", weg: "papier", fassung: p_fassung, vertrag_am: p_inhalt.datum, inhalt: kopie(p_inhalt), unterschrieben_am: null, vorher: (({ reakt_cent, reakt_am, reakt_mit }) => ({ reakt_cent, reakt_am, reakt_mit }))(avDaten(s)), bearbeiter: paketBearbeiter(), erstellt_am: new Date().toISOString() });
     return id;
@@ -597,7 +597,35 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     if (d.reakt_mit === "Ausbildungsvertrag" && d.reakt_am === v.vertrag_am) Object.assign(d, { reakt_cent: a.reakt_cent == null ? null : a.reakt_cent, reakt_am: a.reakt_am || null, reakt_mit: a.reakt_mit || "" });
     Object.assign(v, { status: "gedruckt", unterschrieben_am: null, vorher: a.druck || null }); return true;
   };
+  // Unterschrift am Handy (R4_c_02): wie die Datenbank-Funktionen (Büro). Unterschreiben selbst macht der Server über vertrag.html.
+  const avToken = () => Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  const avBis = () => new Date(Date.now() + 14 * 864e5).toISOString();
+  R.vertrag_digital_starten = ({ p_schueler, p_fassung, p_inhalt, p_weg, p_name, p_unterschrift, p_akte_datum }) => {
+    paketRolle(); const s = tabelle("schueler").find((x) => x.id === p_schueler); if (!s) throw new Error("Verträge macht nur das Büro oder die Leitung.");
+    if (!["vor_ort", "online"].includes(p_weg) || p_inhalt.weg !== p_weg) throw new Error("Bitte wählen, wo unterschrieben wird.");
+    if (String(p_name || "").trim().length < 2) throw new Error("Bitte den Namen für die Fahrschule eintragen.");
+    if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(p_unterschrift || "")) throw new Error("Bitte für die Fahrschule unterschreiben.");
+    if (s.vertrag_am && s.vertrag_am !== p_inhalt.datum && !["ersetzen", "behalten"].includes(p_akte_datum)) return { ok: false, grund: "anderes_datum", akte: s.vertrag_am, vertrag: p_inhalt.datum };
+    const t = tabelle("ausbildungsvertraege"); t.forEach((v) => { if (v.schueler_id === p_schueler && ["gedruckt", "offen"].includes(v.status)) v.status = "ersetzt"; });
+    const id = "00000000-0000-4000-8000-" + String(t.length + 1).padStart(12, "0"), u = tabelle("vertrag_unterschriften"), links = [];
+    t.push({ id, fahrschule_id: s.fahrschule_id, schueler_id: p_schueler, status: "offen", weg: p_weg, fassung: p_fassung, vertrag_am: p_inhalt.datum, inhalt: kopie(p_inhalt), akte_datum: p_akte_datum === "fragen" ? null : p_akte_datum, unterschrieben_am: null, vorher: null, dokument_id: null, kopie_am: null, widerrufen_am: null, widerruf_name: null, bearbeiter: paketBearbeiter(), erstellt_am: new Date().toISOString() });
+    const zeile = (rolle, nr, name, link) => { const z = { id: id.slice(0, 24) + String(u.length + 1).padStart(12, "9"), vertrag_id: id, fahrschule_id: s.fahrschule_id, rolle, nr, name, gueltig_bis: link ? avBis() : null, am: link ? null : new Date().toISOString() }; u.push(z); if (link) links.push({ rolle, nr, name, token: avToken(), bis: z.gueltig_bis }); };
+    zeile("fahrschule", 1, String(p_name).trim(), false);
+    zeile("schueler", 1, `${p_inhalt.schueler.vorname} ${p_inhalt.schueler.nachname}`.trim(), true);
+    if (p_inhalt.minderjaehrig) p_inhalt.eltern.forEach((n, i) => zeile("eltern", i + 1, n, true));
+    return { ok: true, vertrag: id, links };
+  };
+  R.vertrag_link_neu = ({ p_unterschrift }) => {
+    paketRolle(); const u = tabelle("vertrag_unterschriften").find((x) => x.id === p_unterschrift);
+    if (!u || u.am || u.rolle === "fahrschule" || avVertrag(u.vertrag_id).status !== "offen") throw new Error("Hier wartet keine Unterschrift mehr.");
+    u.gueltig_bis = avBis(); return { rolle: u.rolle, nr: u.nr, name: u.name, token: avToken(), bis: u.gueltig_bis };
+  };
+  R.vertrag_abbrechen = ({ p_vertrag }) => {
+    paketRolle(); const v = avVertrag(p_vertrag); if (v.status !== "offen") throw new Error("Dieser Vertrag wartet nicht mehr auf Unterschriften.");
+    v.status = "ersetzt"; return true;
+  };
   if (!F.functions["public-anmeldung"] && F.vorfuehrung) F.functions["public-anmeldung"] = (b) => {
+    if (b.action === "av_ablegen") { const v = avVertrag(b.vertrag_id); Object.assign(v, { dokument_id: v.dokument_id || "vorfuehrung", kopie_am: v.kopie_am || new Date().toISOString() }); return { ok: true, dokument_id: v.dokument_id, mail: "gesendet" }; }
     if (b.action !== "av_pdf") return { error: "Unbekannte Aktion" };
     const text = "BT /F1 20 Tf 60 760 Td (Vorf\\374hrung) Tj /F1 12 Tf 0 -30 Td (Hier steht sp\\344ter der fertige Ausbildungsvertrag.) Tj ET", teile = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
       "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>", `<</Length ${text.length}>>stream\n${text}\nendstream`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"];

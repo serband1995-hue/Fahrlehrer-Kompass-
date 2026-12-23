@@ -25,6 +25,11 @@
     fahrzeug_fristen: "Autos: Fristen", fahrzeug_eintraege: "Autos: Verlauf und Mängel", fahrzeug_eintrag_verursacher: "Autos: Verursacher",
     zahlungsbelege: "Belege", zahlungs_mails: "Zahlungs-Mails", erinnerungs_mails: "Erinnerungs-Mails",
     aenderungsprotokoll: "Änderungsprotokoll", snapshots: "Handy-Stände der Fahrlehrer",
+    rechnungen: "Rechnungen", rechnung_einstellungen: "Rechnungen: Einstellungen", rechnung_zaehler: "Rechnungs-Nummern", kunden_zaehler: "Kunden-Nummern",
+    anmeldungen: "Online-Anmeldungen", anmelde_vertraege: "Online-Anmeldungen: Verträge", anmelde_links: "Online-Anmeldung: Link",
+    fahrschule_briefkopf: "Vertrag: Briefkopf", schueler_vertragsdaten: "Vertragsdaten der Schüler", ausbildungsvertraege: "Ausbildungsverträge", vertrag_unterschriften: "Verträge: Unterschriften",
+    schueler_dokumente: "Dokumente der Schüler (nur die Liste)", fs_strecken: "Strecken", nachbesetzung_angebote: "Frei gewordene Stunden: Angebote", nachbesetzung_empfaenger: "Frei gewordene Stunden: Empfänger",
+    arbeitszeiten: "Arbeitszeiten", arbeitszeit_protokoll: "Arbeitszeiten: Änderungen", arbeitszeit_einstellungen: "Arbeitszeiten: Einstellungen",
     theorie_teilnahme: "Theorie-Teilnahme", lc_zuordnung: "LeadConnector-Zuordnung"
   };
   const KS = {

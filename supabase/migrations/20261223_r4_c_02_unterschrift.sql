@@ -119,6 +119,7 @@ create or replace function public.vertrag_in_akte(p_vertrag uuid, p_am date, p_a
 as $function$
 declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer; spaeter boolean;
 begin
+  perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = p_vertrag) for update; -- immer erst der Schüler, dann der Vertrag
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
   select * into s from public.schueler where id = v.schueler_id for update;
   if not found or s.fahrschule_id <> v.fahrschule_id then raise exception 'Den Schüler gibt es nicht mehr.' using errcode = '22023'; end if;
@@ -141,6 +142,7 @@ create or replace function public.vertrag_unterschrieben(p_vertrag uuid, p_am da
 as $function$
 declare v public.ausbildungsvertraege; akte date;
 begin
+  perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = p_vertrag) for update; -- immer erst der Schüler, dann der Vertrag
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
   if not found or not coalesce(public.zm_darf(v.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
   if v.status <> 'gedruckt' then raise exception 'Dieser Vertrag ist schon %.', case v.status when 'ersetzt' then 'durch einen neuen ersetzt' when 'offen' then 'als Link unterwegs' else 'als unterschrieben eingetragen' end using errcode = '22023'; end if;
@@ -166,7 +168,8 @@ begin
   if coalesce(p_unterschrift, '') !~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$' or length(p_unterschrift) > 400000 then raise exception 'Bitte für die Fahrschule unterschreiben.' using errcode = '22023'; end if;
   if coalesce(p_inhalt->>'datum', '') !~ '^\d{4}-\d{2}-\d{2}$' or coalesce(p_inhalt->'schueler'->>'geburtsdatum', '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'Der Vertrag ist nicht vollständig.' using errcode = '22023'; end if;
   tag := (p_inhalt->>'datum')::date; geb := (p_inhalt->'schueler'->>'geburtsdatum')::date;
-  minder := geb > ((now() at time zone 'Europe/Berlin')::date - interval '18 years')::date;
+  -- heute oder am Vertragstag noch nicht 18 (so rechnet auch das Büro): dann unterschreiben die Eltern mit
+  minder := geb > ((now() at time zone 'Europe/Berlin')::date - interval '18 years')::date or (p_inhalt->>'minderjaehrig') is not distinct from 'true';
   if minder and (jsonb_typeof(p_inhalt->'eltern') is distinct from 'array' or jsonb_array_length(p_inhalt->'eltern') not between 1 and 2 or (p_inhalt->>'minderjaehrig') is distinct from 'true') then
     raise exception 'Der Schüler ist noch nicht 18. Bitte die Eltern eintragen.' using errcode = '22023';
   end if;
@@ -197,6 +200,7 @@ declare u public.vertrag_unterschriften; v public.ausbildungsvertraege; t text :
 begin
   select * into u from public.vertrag_unterschriften where id = p_unterschrift;
   if not found or not coalesce(public.zm_darf(u.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
+  perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = u.vertrag_id) for update; -- immer erst der Schüler, dann der Vertrag
   select * into v from public.ausbildungsvertraege where id = u.vertrag_id for update;
   select * into u from public.vertrag_unterschriften where id = p_unterschrift for update;
   if v.status <> 'offen' or u.bild is not null or u.rolle = 'fahrschule' then raise exception 'Hier wartet keine Unterschrift mehr.' using errcode = '22023'; end if;
@@ -209,6 +213,7 @@ create or replace function public.vertrag_abbrechen(p_vertrag uuid)
 as $function$
 declare v public.ausbildungsvertraege;
 begin
+  perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = p_vertrag) for update; -- immer erst der Schüler, dann der Vertrag
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
   if not found or not coalesce(public.zm_darf(v.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
   if v.status <> 'offen' then raise exception 'Dieser Vertrag wartet nicht mehr auf Unterschriften.' using errcode = '22023'; end if;
@@ -273,10 +278,13 @@ grant execute on function public.vertrag_unterschrift_speichern(text, text, bool
 
 -- ===== Sicherung (W24): Unterschriften nur anhängen, nach den Verträgen =====
 do $w24$
-declare d text;
+declare d text; privat text[];
 begin
-  if to_regprocedure('public.w24_tabellen_liste()') is null then raise notice 'R4_C2: w24_tabellen_liste fehlt'; return; end if;
+  if to_regprocedure('public.w24_tabellen_liste()') is null or to_regprocedure('public.w24_privat_tabellen()') is null then raise notice 'R4_C2: Sicherung (W24) fehlt'; return; end if;
   d := pg_get_functiondef('public.w24_tabellen_liste()'::regprocedure);
+  -- Unterschriftsbilder und Schlüssel der Links gehören in den geschützten Teil der Sicherung (nicht ins „Herunterladen“ des Büros)
+  select array_agg(distinct x order by x) into privat from unnest(public.w24_privat_tabellen() || array['vertrag_unterschriften']) x;
+  execute format('create or replace function public.w24_privat_tabellen() returns text[] language sql immutable set search_path to ''public'' as %L', format('select %L::text[]', privat));
   if strpos(d, '''vertrag_unterschriften''') > 0 then return; end if;
   if d !~* '\mvalues\s*\(' then raise exception 'R4_C2: w24_tabellen_liste hat eine unerwartete Form'; end if;
   execute regexp_replace(d, '\mvalues\s*\(', E'values\n    (93, ''vertrag_unterschriften'', ''fs'', ''fahrschule_id'', ''anhaengen''),\n    (', 'i');

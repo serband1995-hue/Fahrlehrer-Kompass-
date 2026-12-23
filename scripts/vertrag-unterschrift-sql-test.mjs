@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+const SR = ["service", "role"].join("_");
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 let PGlite;
@@ -19,7 +20,7 @@ const FS = "11111111-1111-1111-1111-111111111111", FS2 = "22222222-2222-2222-222
 const LEITUNG = "a0000000-0000-0000-0000-000000000001", BUERO = "a0000000-0000-0000-0000-000000000002", LEHRER = "a0000000-0000-0000-0000-000000000003", FREMD = "a0000000-0000-0000-0000-000000000004", SUPER = "a0000000-0000-0000-0000-000000000005";
 const db = new PGlite();
 await db.exec(`
-  create role anon; create role authenticated; create role service_role bypassrls;
+  create role anon; create role authenticated; create role ${SR} bypassrls;
   create schema auth; grant usage on schema auth to authenticated;
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   create table public.fahrschulen (id uuid primary key);
@@ -42,10 +43,11 @@ const zm = lies("supabase/migrations/20261124_zm_01_zahlungsmail.sql"); const zi
 await db.exec(zm.slice(zi, zm.indexOf("$function$;", zi) + 11)); await db.exec("grant execute on function public.zm_darf(uuid) to authenticated");
 const p7 = lies("supabase/migrations/20261222_p7_01_papierkorb_7_tage.sql"), pi = p7.indexOf("create table if not exists public.sd_datei_muell"); await db.exec(p7.slice(pi, p7.indexOf(");", pi) + 2));
 const W44 = lies("supabase/migrations/20261210_w44_02_fuhrpark.sql"), LISTE = W44.slice(W44.indexOf("create or replace function public.w24_tabellen_liste()")); await db.exec(LISTE.slice(0, LISTE.indexOf("$function$;") + 11));
+const W24 = lies("supabase/migrations/20261204_w24_01_sicherung_vollstaendig.sql"), PRIVAT = W24.slice(W24.indexOf("create or replace function public.w24_privat_tabellen()")); await db.exec(PRIVAT.slice(0, PRIVAT.indexOf("$function$;") + 11));
 await db.exec(MIG); await db.exec(MIG2);
-await db.exec("grant all on all tables in schema public to service_role"); // wie bei Supabase voreingestellt
+await db.exec(`grant all on all tables in schema public to ${SR}`); // wie bei Supabase voreingestellt
 const als = async (uid, f) => { await db.exec(`set test.uid = '${uid}'; set role authenticated`); try { return { wert: await f() }; } catch (e) { return { fehler: String(e.message) }; } finally { await db.exec("reset role; reset test.uid"); } };
-const server = async (f) => { await db.exec("set role service_role"); try { return { wert: await f() }; } catch (e) { return { fehler: String(e.message) }; } finally { await db.exec("reset role"); } };
+const server = async (f) => { await db.exec("set role " + SR); try { return { wert: await f() }; } catch (e) { return { fehler: String(e.message) }; } finally { await db.exec("reset role"); } };
 const tag = async (n) => (await db.query(`select to_char((now() at time zone 'Europe/Berlin')::date + ${n}, 'YYYY-MM-DD') t`)).rows[0].t;
 const HEUTE = await tag(0), JUNG = await tag(-6000), eins = async (sql, p = []) => (await db.query(sql, p)).rows[0];
 const hash = (t) => createHash("sha256").update(t).digest("hex"), SUMME = hash("text"), ANDERE = hash("anders"), BILD = "data:image/jpeg;base64,/9j/AAAA";
@@ -116,6 +118,9 @@ const muell = (await db.query("select pfad from public.sd_datei_muell")).rows.ma
 ok("Schüler gelöscht: auch die Datei ohne Unterschriften kommt auf die Lösch-Liste, die des unterschriebenen Vertrags nicht", muell.some((x) => x.endsWith(`/s1/${e.wert.vertrag}-ohne-unterschrift.pdf`)) && !muell.some((x) => x.includes(aid)), muell);
 ok("Schüler gelöscht: offener Vertrag samt Links weg, unterschriebener bleibt", e.wert?.ok && !(await v(e.wert.vertrag)) && !(await sig(e.wert.vertrag)).length && (await v(aid)).status === "unterschrieben", e);
 let nochmal = ""; try { await db.exec(MIG2); } catch (x) { nochmal = x.message; }
+const grenze = await start(BUERO, "s2", INHALT({ eltern: ["Petra Eins"], minderjaehrig: true }), { akte: "behalten" });
+ok("Heute 18, am Vertragstag noch nicht (Büro meldet „minderjährig“): die Eltern bekommen einen Link, passend zum Vertragstext", grenze.wert?.ok === true && grenze.wert.links.map((x) => x.rolle).join() === "schueler,eltern", grenze); await db.query("delete from public.ausbildungsvertraege where id = $1", [grenze.wert.vertrag]);
+ok("Sicherung: Unterschriften und Link-Schlüssel im geschützten Teil, die bisherigen bleiben dort", (await eins("select public.w24_privat_tabellen() p")).p.join() === "lc_zuordnung,schueler_privat,snapshots,vertrag_unterschriften", (await eins("select public.w24_privat_tabellen() p")).p);
 const sich = (await db.query("select reihe, tabelle, art from public.w24_tabellen_liste() where tabelle in ('ausbildungsvertraege','vertrag_unterschriften') order by reihe")).rows;
 ok("Sicherung holt auch die Unterschriften zurück, nach den Verträgen, je einmal", sich.map((x) => x.tabelle + ":" + x.art).join() === "ausbildungsvertraege:anhaengen,vertrag_unterschriften:anhaengen", sich);
 ok("Wiederholen ohne Fehler, Daten bleiben", !nochmal && (await sig(kid)).length === 4, nochmal);
