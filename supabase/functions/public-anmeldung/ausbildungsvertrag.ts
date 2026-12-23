@@ -161,7 +161,7 @@ function agbBloecke(v: Vertrag): Block[] {
    Der Stand ist eingefroren (ausbildungsvertraege.inhalt): derselbe Stand ergibt immer denselben Vertrag. */
 export function leseVertrag(j: unknown): Vertrag {
   const o = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? x as Record<string, unknown> : {});
-  const t = (x: unknown, n = 160) => (typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n) : "");
+  const t = (x: unknown, n = 160) => (typeof x === "string" ? x.replace(/\p{Cc}+/gu, " ").trim().slice(0, n) : "");
   const z = (x: unknown, min: number, max: number, std: number) => (typeof x === "number" && Number.isFinite(x) && x >= min && x <= max ? x : std);
   const tag = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(t(x)) ? t(x) : "");
   const l = (x: unknown, n: number) => (Array.isArray(x) ? x.slice(0, n) : []);
@@ -176,7 +176,7 @@ export function leseVertrag(j: unknown): Vertrag {
     paket: t(pk.name) ? { name: t(pk.name) } : null, posten: posten(v.posten), bei_bedarf: posten(v.bei_bedarf), gebuehren: posten(v.gebuehren),
     regeln: { absage_std: z(r.absage_std, 0, 720, 24), absage_ab: r.absage_ab === "tag" ? "tag" : "termin", preise_fest_monate: z(r.preise_fest_monate, 1, 36, 6), laufzeit_monate: z(r.laufzeit_monate, 1, 60, 12),
       reaktivierung_cent: r.reaktivierung_cent == null ? null : Math.round(z(r.reaktivierung_cent, 0, 10000000, 0)), abrechnung_tage: z(r.abrechnung_tage, 0, 60, 3) },
-    agb: typeof agb.text === "string" && agb.text.trim() ? { text: agb.text.replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]+/g, " ").slice(0, 60000), stand: tag(agb.stand) } : null,
+    agb: typeof agb.text === "string" && agb.text.trim() ? { text: agb.text.replace(/[^\P{Cc}\n\r]+/gu, " ").slice(0, 60000), stand: tag(agb.stand) } : null,
   };
 }
 
