@@ -8655,9 +8655,10 @@ async function _fsInjectDetailExtras(sid){
   const lehrerOptions=`<option value="">— nicht zugeordnet —</option>`+lehrer.map(l=>`<option value="${l.id}" ${l.id===s._fahrlehrerId?"selected":""}>${esc(l.name||l.email)}</option>`).join("");
   const istTurbo=s._paketId&&(_fsAgg.pakete||[]).some(pk=>pk.id===s._paketId&&_paketSerien(pk));
   const zugewiesenesPaket=s._paketId?(_fsAgg.pakete||[]).find(pk=>pk.id===s._paketId):null;
+  const inhalt=zugewiesenesPaket?_paketInhalt((_paketVerkauft&&_paketVerkauft[s.id])||zugewiesenesPaket):""; // verkauft ist eine feste Kopie: sie gilt, nicht die Vorlage
   const paketBlock=zugewiesenesPaket?`<div class="field" style="margin-top:8px;"><label style="font-size:11px;">Paket</label>
     <p style="margin:2px 0 0;font-size:13.5px;font-weight:700;">${esc(zugewiesenesPaket.name)}</p>
-    ${_paketInhalt(zugewiesenesPaket)?`<p style="margin:3px 0 0;font-size:12px;color:var(--muted);">${esc(_paketInhalt(zugewiesenesPaket))}</p>`:''}
+    ${inhalt?`<p style="margin:3px 0 0;font-size:12px;color:var(--muted);">${esc(inhalt)}</p>`:''}
   </div>`:'';
   let anmeldeBlock="";
   if(s._erstelltAm){

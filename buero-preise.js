@@ -22,6 +22,8 @@ const PR_ARTEN = [
   ["sonstiges", "Sonstiges", "pauschal", false, ""],
 ];
 const PR_EINHEITEN = [["pauschal", "pauschal"], ["45min", "je 45 Minuten"], ["fahrt", "je Fahrt"], ["paket", "je Paket"], ["flat", "Flat (einmal zahlen, beliebig oft)"]]; // „flat“ kennt die Datenbank ab r4_b_01 (prRundeDa)
+// Kurz nach einem Update kann im Browser noch das alte buero.html ohne buero-preisrunde.js liegen: dann ohne Preisrunde, statt eine kaputte Seite. Die echte Funktion ersetzt diese, sobald ihre Datei geladen ist.
+if (typeof window.prRundeDa !== "function") window.prRundeDa = () => false;
 const PR_SONDER = ["Überlandfahrt", "Autobahnfahrt", "Fahrt bei Dämmerung oder Dunkelheit"];
 const PR_FORMAT_VERSION = 1;
 const BK_NEUE_ARTEN_PR = ["lernapp", "simulator"]; // die Datenbank kennt sie erst ab Migration 20261124_paket_01
@@ -100,16 +102,17 @@ function renderPreise() {
     }).join("");
     return `<tr class="pr-gruppe"><th colspan="4" scope="colgroup">${esc(artName)}${hinweis}</th></tr>${zeilen}`;
   }).join("");
+  const mitRunde = darf && prRundeDa() && (pos.size > 0 || (S.pakete || []).some((v) => bkPosten(v).some((p) => p.preis_cent_fest != null))); // auch nur mit eigenen Paketpreisen
   return `<div class="karte">
-    <div class="pr-kopf">${darf ? `<span class="pr-knoepfe"><button class="knopf haupt" type="button" id="prNeu">Neuer Preis</button>${pos.size && prRundeDa() ? `<button class="knopf" type="button" id="prRunde">Preisrunde</button>` : ""}</span>` : `<span class="leise klein">Preise ändern Büro und Leitung.</span>`}
+    <div class="pr-kopf">${darf ? `<span class="pr-knoepfe"><button class="knopf haupt" type="button" id="prNeu">Neuer Preis</button>${mitRunde ? `<button class="knopf" type="button" id="prRunde">Preisrunde</button>` : ""}</span>` : `<span class="leise klein">Preise ändern Büro und Leitung.</span>`}
       <span class="pr-speichern"><span class="leise klein">Speichern:</span>
         <button class="knopf klein" type="button" id="prCsv" title="Öffnet sich in Excel oder einer anderen Tabelle">Als Excel-Tabelle</button>
         <button class="knopf klein" type="button" id="prJson" title="Maschinenlesbare Datei, Vorbereitung für das Preisregister ab Juli 2027">Für das Preisregister</button></span></div>
-    ${rdGeplantHTML(darf)}
+    ${typeof rdGeplantHTML === "function" ? rdGeplantHTML(darf) : ""}
     ${gruppen ? `<table class="tabelle pr-tabelle"><colgroup><col><col class="pr-c-preis"><col class="pr-c-plan"><col class="pr-c-tun"></colgroup>
       <thead><tr><th>Preis</th><th>Heute</th><th>Geplant</th><th><span class="nur-leser">Ändern</span></th></tr></thead><tbody>${gruppen}</tbody></table>`
       : `<p class="leer">Noch keine Preise eingetragen.${darf ? " Mit „Neuer Preis“ anfangen: Grundbetrag, Übungsfahrstunde und Sonderfahrten je Klasse, Prüfungsvorstellung, Reaktivierung, Pakete." : ""}</p>`}
-    <p class="leise klein">Ein geänderter Preis gilt ab dem gewählten Tag. Alte Verträge behalten den Preis von ihrem Vertragsdatum. Nichts wird überschrieben: der Verlauf zeigt jeden Stand.${darf && pos.size && prRundeDa() ? " Mit „Preisrunde“ änderst du alle Preise und Pakete auf einmal, zum Beispiel zum neuen Jahr." : ""}</p>
+    <p class="leise klein">Ein geänderter Preis gilt ab dem gewählten Tag. Alte Verträge behalten den Preis von ihrem Vertragsdatum. Nichts wird überschrieben: der Verlauf zeigt jeden Stand.${mitRunde ? " Mit „Preisrunde“ änderst du alle Preise und Pakete auf einmal, zum Beispiel zum neuen Jahr." : ""}</p>
   </div>`;
 }
 // Verfasser ohne PIN-Person: Name aus dem Team, sonst die Rolle (nicht immer „Leitung“ – Prüf-Team)
@@ -265,7 +268,8 @@ function prHerunterladen(text, name, typ) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 function bindePreise(ziel) {
-  rdBinde(ziel);
+  if (typeof rdBinde === "function") rdBinde(ziel);
+  if (typeof rdSpaltenProbe === "function") rdSpaltenProbe();
   const neu = ziel.querySelector("#prNeu"); if (neu) neu.addEventListener("click", prNeu);
   ziel.querySelectorAll("[data-pr-aendern]").forEach((b) => b.addEventListener("click", () => prAendern(b.dataset.prAendern)));
   const name = "preisliste-" + KR.todayISO();
