@@ -257,7 +257,7 @@ jobs:
     # Eigener Job, weil er allein knapp 3 Minuten braucht und der Rollen-Job schon an seiner Grenze ist.
     name: Zehn Fahrlehrer (Browser + Datenbank-Probe)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25 # braucht 12 bis 13 Minuten; auf langsamen Rechnern brach er am 23.12.2026 zweimal bei 15 ab
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
