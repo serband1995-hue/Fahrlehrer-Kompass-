@@ -1946,7 +1946,17 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .av-stand ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:0 18px;}
 .av-stand li{display:flex;align-items:center;min-height:40px;}
 .av-fehlt{min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left;}
-.av-dialog footer [data-av-speichern]{margin-right:auto;}
+.av-dialog footer [data-av-speichern],.av-dialog footer [data-av-reaktweg]{margin-right:auto;}
+.av-seite .knopf.klein,.av-stand .knopf.klein,form[data-av-bk] .knopf.klein{min-height:44px;}
+.av-logo:has(#avLogo:focus-visible) label[for=avLogo]{outline:3px solid var(--akzent-line);outline-offset:2px;}
+/* Tastatur offen oder Handy quer: alles rollt zusammen, sonst bleibt für die Felder fast kein Platz */
+@media (max-height:560px){ .av-dialog .dialog-form{display:block;overflow-y:auto;} .av-dialog .dialog-inhalt{overflow:visible;} .av-dialog .av-stand{max-height:none;} }
+.av-form .av-hinweis{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0;padding:10px 14px;border-radius:var(--r-klein);background:var(--gelb-soft);}
+.av-form .av-hinweis[hidden]{display:none;}
+.av-form .av-hinweis .knopf{min-height:44px;}
+.av-gilt{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);}
+.av-eltern label{display:grid;gap:6px;}
+.av-eltern input[type=text]{width:100%;min-width:0;}
 @media (max-width:600px){
   .av-stand{padding:8px 16px;}
   .av-dialog footer{flex-wrap:wrap;}

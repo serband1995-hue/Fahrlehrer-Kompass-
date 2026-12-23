@@ -37,6 +37,10 @@ await db.exec(`
 `);
 const zm = lies("supabase/migrations/20261124_zm_01_zahlungsmail.sql"); const zi = zm.indexOf("create or replace function public.zm_darf(fs uuid)");
 await db.exec(zm.slice(zi, zm.indexOf("$function$;", zi) + 11)); await db.exec("grant execute on function public.zm_darf(uuid) to authenticated");
+// Sicherungsliste wie zuletzt eingespielt (W44 und Zeiterfassung), damit die Ergänzung am echten Text geprüft wird
+const W44 = lies("supabase/migrations/20261210_w44_02_fuhrpark.sql"), LISTE = W44.slice(W44.indexOf("create or replace function public.w24_tabellen_liste()")), R3 = lies("supabase/migrations/20261222_r3_t3_01_zeiterfassung.sql");
+await db.exec(LISTE.slice(0, LISTE.indexOf("$function$;") + 11)); await db.exec(R3.slice(R3.indexOf("do $w24$"), R3.indexOf("end $w24$;") + 10));
+const liste = async () => (await db.query("select reihe, tabelle, art from public.w24_tabellen_liste() order by reihe, tabelle")).rows, listeVor = await liste();
 await db.exec(MIG);
 const als = async (uid, f) => { await db.exec(`set test.uid = '${uid}'; set role authenticated`); try { return { wert: await f() }; } catch (e) { return { fehler: String(e.message) }; } finally { await db.exec("reset role; reset test.uid"); } };
 const tag = async (n) => (await db.query(`select to_char((now() at time zone 'Europe/Berlin')::date + ${n}, 'YYYY-MM-DD') t`)).rows[0].t;
@@ -67,6 +71,12 @@ ok("Rückgängig: Vertrag wieder gedruckt, Akte wie vorher", z1.wert === true &&
 await unter(BUERO, a2.wert); await als(BUERO, () => db.query("update public.schueler_vertragsdaten set reakt_cent = 12000, reakt_am = $1, reakt_mit = 'Frau Muster' where schueler_id = 's1'", [HEUTE]));
 await zurueck(BUERO, a2.wert);
 ok("Rückgängig lässt eine spätere mündliche Absprache stehen", (await akte("s1")).r.c === 12000);
+const u9 = await unter(BUERO, a2.wert), k9 = await akte("s1");
+ok("Nach dem Drucken etwas anderes vereinbart: beim Unterschreiben gilt die spätere Absprache weiter, das Büro erfährt es", u9.wert?.ok === true && u9.wert.absprache_bleibt === 12000 && k9.r.c === 12000 && k9.r.m === "Frau Muster" && k9.am === HEUTE, [u9, k9]);
+await zurueck(BUERO, a2.wert); const u10 = await unter(BUERO, a2.wert);
+ok("… auch nach Rückgängig und noch einmal Eintragen", u10.wert?.absprache_bleibt === 12000 && (await akte("s1")).r.c === 12000, u10);
+const a3 = await anlegen(BUERO, "s1"), u11 = await unter(BUERO, a3.wert);
+ok("Absprache von vor dem Drucken: der Betrag im Vertrag gilt", u11.wert?.ok === true && u11.wert.absprache_bleibt === null && (await akte("s1")).r.c === 24000 && (await akte("s1")).r.m === "Ausbildungsvertrag", u11);
 const b1 = await anlegen(BUERO, "s2"), b2 = await unter(BUERO, b1.wert);
 ok("Anderes Vertragsdatum in der Akte: nachfragen, nichts ändern", b2.wert?.ok === false && b2.wert.akte === "2026-08-14" && (await v(b1.wert)).status === "gedruckt" && (await akte("s2")).am === "2026-08-14", b2);
 ok("… nach dem Ja wird ersetzt, Rückgängig holt das alte Datum zurück", (await unter(BUERO, b1.wert, HEUTE, "ersetzen")).wert?.ok === true && (await akte("s2")).am === HEUTE && (await zurueck(BUERO, b1.wert)).wert === true && (await akte("s2")).am === "2026-08-14");
@@ -79,6 +89,8 @@ ok("Briefkopf: Büro schreibt, Fahrlehrer nicht, Logo nur als kleines JPEG", !(a
 await db.query("delete from public.schueler where id in ('s2','s3')");
 ok("Schüler gelöscht: Entwurf weg, unterschriebener Vertrag bleibt", !(await v(b1.wert)) && (await v(c1.wert)).status === "unterschrieben");
 let nochmal = true; try { await db.exec(MIG); } catch (e) { nochmal = false; console.log(e.message); }
+const NEU = ["fahrschule_briefkopf", "schueler_vertragsdaten", "ausbildungsvertraege"], listeNach = await liste();
+ok("Sicherung: drei Tabellen je einmal ergänzt (nach den Schülern), der Rest unverändert", listeNach.filter((x) => NEU.includes(x.tabelle)).map((x) => x.tabelle + ":" + x.art).join() === "fahrschule_briefkopf:voll,schueler_vertragsdaten:voll,ausbildungsvertraege:anhaengen" && JSON.stringify(listeNach.filter((x) => !NEU.includes(x.tabelle))) === JSON.stringify(listeVor) && listeNach.find((x) => x.tabelle === "schueler").reihe < listeNach.find((x) => x.tabelle === "schueler_vertragsdaten").reihe, listeNach);
 ok("Wiederholen ohne Fehler, Daten bleiben", nochmal && (await v(c1.wert)).status === "unterschrieben");
 let sperre = ""; try { await db.exec(RUECK); } catch (e) { sperre = e.message; }
 ok("Rückweg bricht ab, solange es unterschriebene Verträge gibt", /erst sichern/.test(sperre), sperre);

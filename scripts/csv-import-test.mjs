@@ -600,6 +600,16 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     for (const re of [/1 Schüler angelegt, 5 Schüler ergänzt, 0 ohne fehlende Angaben, 5 bitte selbst prüfen, 3 abweichende Angaben nicht überschrieben, 1 inzwischen geändert\./, /Gleichzeitig Muster: inzwischen geändert \(Vertrag am\)/, /solange dieses Fenster offen ist/]) if (!re.test(e)) f.push("Ergebnis fehlt " + re + " in " + e);
     return f;
   });
+  await pruefe("F4b", "Ergebnisseite: Esc und Zurück-Taste fragen erst, weil „Ergänzungen rückgängig“ sonst weg wäre", async () => {
+    const f = [];
+    for (const [was, tun] of [["Esc", () => page.keyboard.press("Escape")], ["Zurück", () => page.evaluate(() => history.back())]]) {
+      await tun();
+      try { await page.waitForSelector("dialog[open]:has-text('nicht mehr auf einmal zurücknehmen')", { timeout: 4000 }); } catch (e) { f.push(was + ": keine Rückfrage"); continue; }
+      await page.locator("dialog[open]").last().locator("button", { hasText: "Offen lassen" }).click(); await warte(page, 500);
+      if (!(await page.$("dialog[open] [data-imp-ergzurueck]"))) f.push(was + ": Ergebnisseite ist weg");
+    }
+    return f;
+  });
   await pruefe("F5", "„Ergänzungen rückgängig“ leert nur eigene Werte, archiviert niemanden, Büro-Notiz bleibt", async () => {
     const f = [];
     await page.evaluate(() => { window.__FAKE.tabellen.schueler.find((y) => y.id === "e-leer").telefon = "0160 7777777"; }); // inzwischen geändert

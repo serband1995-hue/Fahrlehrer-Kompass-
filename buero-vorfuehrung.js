@@ -577,23 +577,24 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     paketRolle(); const s = tabelle("schueler").find((x) => x.id === p_schueler); if (!s) throw new Error("Verträge macht nur das Büro oder die Leitung.");
     const t = tabelle("ausbildungsvertraege"); t.forEach((v) => { if (v.schueler_id === p_schueler && v.status === "gedruckt") v.status = "ersetzt"; });
     const id = "00000000-0000-4000-8000-" + String(t.length + 1).padStart(12, "0");
-    t.push({ id, fahrschule_id: s.fahrschule_id, schueler_id: p_schueler, status: "gedruckt", weg: "papier", fassung: p_fassung, vertrag_am: p_inhalt.datum, inhalt: kopie(p_inhalt), unterschrieben_am: null, vorher: null, bearbeiter: paketBearbeiter(), erstellt_am: new Date().toISOString() });
+    t.push({ id, fahrschule_id: s.fahrschule_id, schueler_id: p_schueler, status: "gedruckt", weg: "papier", fassung: p_fassung, vertrag_am: p_inhalt.datum, inhalt: kopie(p_inhalt), unterschrieben_am: null, vorher: (({ reakt_cent, reakt_am, reakt_mit }) => ({ reakt_cent, reakt_am, reakt_mit }))(avDaten(s)), bearbeiter: paketBearbeiter(), erstellt_am: new Date().toISOString() });
     return id;
   };
   R.vertrag_unterschrieben = ({ p_vertrag, p_am, p_akte_datum }) => {
     const v = avVertrag(p_vertrag), s = tabelle("schueler").find((x) => x.id === v.schueler_id), c = v.inhalt.regeln.reaktivierung_cent;
     if (v.status !== "gedruckt") throw new Error("Dieser Vertrag ist schon als unterschrieben eingetragen.");
     if (s.vertrag_am && s.vertrag_am !== v.vertrag_am && !["ersetzen", "behalten"].includes(p_akte_datum)) return { ok: false, grund: "anderes_datum", akte: s.vertrag_am, vertrag: v.vertrag_am };
-    const d = avDaten(s); Object.assign(v, { status: "unterschrieben", unterschrieben_am: p_am, vorher: { vertrag_am: s.vertrag_am || null, reakt_cent: d.reakt_cent, reakt_am: d.reakt_am, reakt_mit: d.reakt_mit } });
+    const d = avDaten(s), a0 = v.vorher, spaeter = d.reakt_cent != null && d.reakt_mit !== "Ausbildungsvertrag" && !!a0 && (a0.reakt_cent !== d.reakt_cent || a0.reakt_am !== d.reakt_am || a0.reakt_mit !== d.reakt_mit);
+    Object.assign(v, { status: "unterschrieben", unterschrieben_am: p_am, vorher: { vertrag_am: s.vertrag_am || null, reakt_cent: d.reakt_cent, reakt_am: d.reakt_am, reakt_mit: d.reakt_mit, druck: a0 } });
     if (!s.vertrag_am || p_akte_datum === "ersetzen") s.vertrag_am = v.vertrag_am;
-    if (Number.isInteger(c)) Object.assign(d, { reakt_cent: c, reakt_am: v.vertrag_am, reakt_mit: "Ausbildungsvertrag" });
-    return { ok: true };
+    if (Number.isInteger(c) && !spaeter) Object.assign(d, { reakt_cent: c, reakt_am: v.vertrag_am, reakt_mit: "Ausbildungsvertrag" });
+    return { ok: true, absprache_bleibt: spaeter && d.reakt_cent !== c ? d.reakt_cent : null };
   };
   R.vertrag_unterschrift_zurueck = ({ p_vertrag }) => {
     const v = avVertrag(p_vertrag), s = tabelle("schueler").find((x) => x.id === v.schueler_id), a = v.vorher || {}, d = avDaten(s);
     if (s.vertrag_am === v.vertrag_am) s.vertrag_am = a.vertrag_am || null;
     if (d.reakt_mit === "Ausbildungsvertrag" && d.reakt_am === v.vertrag_am) Object.assign(d, { reakt_cent: a.reakt_cent == null ? null : a.reakt_cent, reakt_am: a.reakt_am || null, reakt_mit: a.reakt_mit || "" });
-    Object.assign(v, { status: "gedruckt", unterschrieben_am: null, vorher: null }); return true;
+    Object.assign(v, { status: "gedruckt", unterschrieben_am: null, vorher: a.druck || null }); return true;
   };
   if (!F.functions["public-anmeldung"] && F.vorfuehrung) F.functions["public-anmeldung"] = (b) => {
     if (b.action !== "av_pdf") return { error: "Unbekannte Aktion" };

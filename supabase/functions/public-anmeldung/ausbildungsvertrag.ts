@@ -97,7 +97,8 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
         ...(v.minderjaehrig ? [["Eltern", eltern.join(", ")]] : [])])].filter((z) => z[1]) as [string, string][] },
     ] },
     { art: "ueberschrift", text: "1. Ausbildung" },
-    { art: "absatz", text: `Wir bilden Sie für den Führerschein der Klasse ${v.klasse_name || "____________"} aus.${v.leer ? " Begleitetes Fahren ab 17: [  ] ja  [  ] nein. Diese Klassen haben Sie schon: ____________________." : ""}${v.bf17 ? " Sie nehmen am Begleiteten Fahren ab 17 teil." : ""}${v.vorbesitz.length ? ` Diese Klassen haben Sie schon: ${v.vorbesitz.join(", ")}.` : ""} Die Ausbildung besteht aus Theorieunterricht und Fahrstunden nach dem Fahrlehrergesetz und der Fahrschüler-Ausbildungsordnung.` },
+    { art: "absatz", text: `Wir bilden Sie für den Führerschein der Klasse ${v.klasse_name || "____________"} aus.${v.bf17 ? " Sie nehmen am Begleiteten Fahren ab 17 teil." : ""}${v.vorbesitz.length ? ` Diese Klassen haben Sie schon: ${v.vorbesitz.join(", ")}.` : ""} Die Ausbildung besteht aus Theorieunterricht und Fahrstunden nach dem Fahrlehrergesetz und der Fahrschüler-Ausbildungsordnung.` },
+    ...(v.leer ? [{ art: "haken", text: "Begleitetes Fahren ab 17" }, { art: "absatz", text: `Diese Klassen haben Sie schon: ${"_".repeat(44)}` }] as Block[] : []),
     { art: "absatz", text: "Wie viele Übungsfahrstunden Sie brauchen, hängt von Ihrem Fortschritt ab. Dass Sie die Prüfungen bestehen, können wir nicht zusagen." },
     { art: "ueberschrift", text: v.paket ? `2. Paket und Preise` : "2. Preise" },
     preisTabelle(v),
@@ -116,7 +117,7 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
     { art: "absatz", text: "Wir melden Sie zur Prüfung an, wenn die vorgeschriebene Ausbildung abgeschlossen ist und wir überzeugt sind, dass Sie so weit sind." },
     { art: "absatz", text: "Den Antrag auf den Führerschein stellen Sie selbst bei der Führerscheinstelle Ihres Wohnorts. Dieser Vertrag ersetzt den Antrag nicht. Auf die Fristen der Behörde achten Sie selbst." },
     { art: "ueberschrift", text: "7. Datenschutz" },
-    { art: "absatz", text: `Wir nutzen Ihre Daten, um Sie auszubilden, abzurechnen und gesetzliche Pflichten zu erfüllen (Art. 6 Abs. 1 Buchst. b und c DSGVO). Soweit es dafür nötig ist, geben wir sie an die Führerscheinstelle, die Prüfstelle und unsere Dienstleister weiter. Sie haben das Recht auf Auskunft, Berichtigung und Löschung und können sich bei der Datenschutzaufsicht beschweren. Mehr dazu: ${a.datenschutz_url}` },
+    { art: "absatz", text: `Wir nutzen Ihre Daten, um Sie auszubilden, abzurechnen und gesetzliche Pflichten zu erfüllen (Art. 6 Abs. 1 Buchst. b und c DSGVO). Soweit es dafür nötig ist, geben wir sie an die Führerscheinstelle, die Prüfstelle und unsere Dienstleister weiter. Sie haben das Recht auf Auskunft, Berichtigung und Löschung und können sich bei der Datenschutzaufsicht beschweren.${leer(a.datenschutz_url) ? "" : ` Mehr dazu: ${a.datenschutz_url}`}` },
     { art: "ueberschrift", text: v.weg === "online" ? "8. AGB und Widerruf" : "8. AGB" },
     { art: "absatz", text: `Es gelten unsere Allgemeinen Geschäftsbedingungen (AGB)${agbText(v) ? ` in der beigefügten Fassung${v.agb!.stand ? ` vom ${datumDE(v.agb!.stand)}` : ""}${a.agb_url ? `, auch zu finden unter ${a.agb_url}` : ""}` : `. Sie stehen unter ${a.agb_url}`}. Steht in diesem Vertrag etwas anderes, gilt der Vertrag.` },
     v.weg === "online"
@@ -139,8 +140,9 @@ export function unterschriftFelder(v: Vertrag, sig: Signatur[]): Block[] {
     const e = v.eltern.filter((x) => !leer(x));
     e.forEach((n, i) => felder.splice(e.length === 1 ? 1 : felder.length, 0, feld(`Gesetzliche Vertretung${e.length > 1 ? ` ${i + 1}` : ""}`, n, von("eltern", i))));
   }
-  const digital = sig.length > 0;
+  const digital = sig.length > 0, reihen = Math.ceil(felder.length / (felder.length === 3 ? 3 : 2));
   return [
+    { art: "platz", hoehe: 70 + (v.weg === "online" ? 30 : 0) + reihen * 102 }, // Überschrift, Häkchen und alle Unterschriften auf einer Seite: nie ein loses Unterschriften-Blatt
     { art: "ueberschrift", text: "Bestätigung und Unterschriften" },
     { art: "haken", an: digital, text: "Ich habe die AGB und die Datenschutzhinweise vor der Unterschrift bekommen." },
     ...(v.weg === "online" ? [{ art: "haken", an: digital, text: "Ich möchte, dass die Ausbildung schon vor Ende der 14 Tage beginnt.", klein: "Widerrufe ich danach, bezahle ich die Leistungen, die ich bis dahin bekommen habe." } as Block] : []),
