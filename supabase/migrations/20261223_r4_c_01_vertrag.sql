@@ -30,6 +30,10 @@ create table if not exists public.fahrschule_briefkopf (
   abrechnung_tage integer not null default 3 check (abrechnung_tage between 0 and 60),
   theorie_wieder_prozent integer not null default 0 check (theorie_wieder_prozent between 0 and 50), -- weiterer Theorieunterricht nach nicht bestandener Prüfung, in % des Grundbetrags; 0 = steht nicht im Vertrag
   preise_hinweis text not null default '' check (length(preise_hinweis) <= 200),
+  -- Führerscheinstellen für die Bestätigung mit Checkliste: [{name, plz, termin, antrag, stempelfeld}]
+  behoerden jsonb not null default '[]'::jsonb check (jsonb_typeof(behoerden) = 'array' and jsonb_array_length(behoerden) <= 20 and length(behoerden::text) <= 20000),
+  pruefort text not null default '' check (length(pruefort) <= 80),
+  pruefstelle text not null default '' check (length(pruefstelle) <= 80),
   geaendert_am timestamptz not null default now(),
   geaendert_von uuid default auth.uid()
 );

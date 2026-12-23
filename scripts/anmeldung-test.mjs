@@ -318,6 +318,7 @@ neu();
   ok("av_pdf: ältere Textfassung wird nicht mit neuem Text nachgedruckt", [409, "fassung"], await (async () => { const r = await av("jwt-bu", { vertrag_id: V3 }); return [r[0], r.d.grund]; })());
   ok("av_pdf: Angaben fehlen → 422 mit Liste", [422, ["Geburtsdatum", "Anschrift"]], await (async () => { const r = await av("jwt-bu", { inhalt: { ...inhalt, schueler: { ...inhalt.schueler, geburtsdatum: "", ort: "" } } }); return [r[0], r.d.fehlt]; })());
   ok("av_pdf: leeres Formular braucht nur die Fahrschule", [200, "Ausbildungsvertrag Formular.pdf"], await (async () => { const r = await av("jwt-bu", { inhalt: { leer: true, firma: inhalt.firma } }); return [r[0], r.d.dateiname]; })());
+  ok("av_pdf: Bestätigung für die Führerscheinstelle, auch bei älterer Textfassung; ohne Behörde neutral", [200, "Führerscheinstelle Muster Mia.pdf", 200, 422], await (async () => { const r = await av("jwt-bu", { vertrag_id: V3, behoerde: { name: "Amt", stempelfeld: "x" }, pruefort: 5 }), q = await av("jwt-bu", { vertrag_id: V1, behoerde: {} }), l = await av("jwt-bu", { inhalt: { leer: true, firma: inhalt.firma }, behoerde: {} }); return [r[0], r.d.dateiname, q[0], l[0]]; })());
   ok("av_pdf: Unsinn stürzt nicht ab", [422, 422, 404], [(await av("jwt-bu", { inhalt: null }))[0], (await av("jwt-bu", { inhalt: { firma: 5, posten: "x", regeln: [] } }))[0], (await av("jwt-bu", { vertrag_id: 5 }))[0]]);
   ok("av_pdf: hat nichts gespeichert", [3, 0, 0], [T.ausbildungsvertraege.length, T.schueler_dokumente.length, Object.keys(storage.dateien).length]);
 }

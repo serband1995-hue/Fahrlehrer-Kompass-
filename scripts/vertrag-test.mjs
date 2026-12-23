@@ -74,11 +74,13 @@ for (const n of ["pdf", "vertrag", "regeln", "ausbildungsvertrag"]) writeFileSyn
 const { baueDokument } = await import(pathToFileURL(join(dir, "pdf.mjs")).href);
 const A = await import(pathToFileURL(join(dir, "ausbildungsvertrag.mjs")).href);
 // wie die Aktion av_pdf in index.ts
+let amt = "";
 function server(body, vertraege) {
   let inhalt = body.inhalt;
   if (body.vertrag_id) { const v = vertraege.find((x) => x.id === body.vertrag_id); if (!v) return { error: "Vertrag nicht gefunden" }; inhalt = v.inhalt; }
   const v = A.leseVertrag(inhalt), offen = A.fehlt(v);
   if (offen.length) return { error: "Es fehlt noch: " + offen.join(", "), fehlt: offen };
+  if (body.behoerde) { amt = JSON.stringify(A.behoerdeDok(v, A.leseBehoerde(body.behoerde), body.pruefort, body.pruefstelle)); return { ok: true, fassung: A.VERTRAG_FASSUNG, dateiname: "Fuehrerscheinstelle.pdf", pdf_base64: Buffer.from(baueDokument(A.behoerdeDok(v, A.leseBehoerde(body.behoerde), body.pruefort, body.pruefstelle))).toString("base64") }; }
   return { ok: true, fassung: A.VERTRAG_FASSUNG, dateiname: "Ausbildungsvertrag.pdf", pdf_base64: Buffer.from(baueDokument(A.vertragDok(v, null, undefined))).toString("base64") };
 }
 const text = (inhalt) => JSON.stringify(A.vertragDok(A.leseVertrag(inhalt), null, undefined));
@@ -91,7 +93,7 @@ function daten(F) {
     p("p8", "sonstiges", "B", "Umschreibung, Grundbetrag", "pauschal", 19900), p("p9", "sonstiges", null, "TÜV-Gebühr Theorie", "pauschal", 2499), p("p10", "sonstiges", null, "TÜV-Gebühr Praxis Pkw", "pauschal", 12983), p("p11", "sonstiges", null, "TÜV-Gebühr Praxis Lkw", "pauschal", 18000),
     p("p12", "sonstiges", null, "Lernmaterial online, 6 Monate", "pauschal", 6900), p("p13", "reaktivierung", null, "Reaktivierung", "pauschal", 24000), p("p14", "grundbetrag", "CE", "Grundbetrag", "pauschal", 89900),
     Object.assign(p("p15", "fahrstunde", "B", "Übungsfahrstunde", "45min", 6500), { gueltig_ab: window.__MORGEN })];
-  T.fahrschule_briefkopf = [{ fahrschule_id: FS, name: "Fahrschule Muster GmbH", vertreten: "Alex Muster", strasse: "Musterstraße 1", plz: "12345", ort: "Musterstadt", telefon: "01234 567", email: "info@example.org", register: "", ustid: "", aufsicht: "", farbe: "", logo: null, agb_url: "www.example.org/agb", datenschutz_url: "", agb_text: "", agb_stand: null, preise_hinweis: "", preise_fest_monate: 6, abrechnung_tage: 3, theorie_wieder_prozent: 50, geaendert_am: "2026-01-01T10:00:00Z" }];
+  T.fahrschule_briefkopf = [{ fahrschule_id: FS, name: "Fahrschule Muster GmbH", vertreten: "Alex Muster", strasse: "Musterstraße 1", plz: "12345", ort: "Musterstadt", telefon: "01234 567", email: "info@example.org", register: "", ustid: "", aufsicht: "", farbe: "", logo: null, agb_url: "www.example.org/agb", datenschutz_url: "", agb_text: "", agb_stand: null, preise_hinweis: "", preise_fest_monate: 6, abrechnung_tage: 3, theorie_wieder_prozent: 50, behoerden: [{ name: "Führerscheinstelle Anderswo", plz: "99", termin: "", antrag: "", stempelfeld: false }, { name: "Führerscheinstelle Musterstadt", plz: "54321, 123", termin: "www.example.org/termin", antrag: "Am Schalter", stempelfeld: true }], pruefort: "Musterstadt", pruefstelle: "TÜV", geaendert_am: "2026-01-01T10:00:00Z" }];
   T.schueler_vertragsdaten = []; T.ausbildungsvertraege = []; T.schueler_pakete = [];
   const s = (id, werte) => Object.assign(T.schueler.find((x) => x.id === id), werte);
   s("s1", { name: "Erika Maria Beispiel", klasse: "B", vorbesitz: [], ausbildungsart: "ersterwerb", vertrag_am: null, strasse: "Beispielweg 3", plz: "12345", ort: "Musterstadt", telefon: "0170 000000", email: "", ausbildung: {} });
@@ -142,6 +144,11 @@ try {
     pruefe("V14 erst nach der Unterschrift: Vertragsdatum und Absprache noch leer", !(await db(page, () => window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").vertrag_am)) && vd.reakt_cent == null);
     await page.waitForSelector("[data-av-unterschrieben]");
     if (BILDER) await page.screenshot({ path: join(BILDER, "akte-gedruckt.png") });
+    await page.click("[data-av-amt]"); const a = page.locator("dialog[open]"); await a.waitFor();
+    pruefe("B1 Führerscheinstelle passt zur PLZ des Schülers", await a.locator("[name=amt] option:checked").innerText() === "Führerscheinstelle Musterstadt");
+    const [amtF] = await Promise.all([ctx.waitForEvent("page"), a.locator("button[value=ok]").click()]); const amtPdf = await pdfAus(amtF); await amtF.close();
+    pruefe("B2 Bestätigung und Checkliste mit Behörde, Termin und Stempel-Hinweis", amtPdf.startsWith("%PDF-") && /Führerscheinstelle Musterstadt/.test(amt) && /example.org\/termin/.test(amt) && /Feld für den Stempel/.test(amt) && /Erste-Hilfe/.test(amt) && /TÜV/.test(amt));
+    await page.waitForFunction(() => !document.querySelector("dialog[open]")); await page.waitForTimeout(300);
     await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click();
     await page.waitForFunction(() => /Unterschrieben am/.test(document.querySelector(".av-seite").innerText));
     const nach = await db(page, () => ({ s: window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").vertrag_am, r: reaktBetrag(S.schueler.find((s) => s.id === "s1")), andere: reaktBetrag(S.schueler.find((s) => s.id === "s3")) }));
@@ -215,10 +222,13 @@ try {
     if (BILDER) await page.screenshot({ path: join(BILDER, "einstellungen.png"), fullPage: true });
     const png = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 1600; c.height = 500; const g = c.getContext("2d"); g.fillStyle = "#c33"; g.fillRect(100, 100, 900, 200); return c.toDataURL("image/png").split(",")[1]; });
     await page.setInputFiles("#avLogo", { name: "logo.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") }); await page.waitForSelector(".av-logo img");
+    await page.click("[data-av-bhweg='0']"); await page.click("[data-av-bhneu]"); await page.keyboard.type("Dritte Stelle"); await page.locator("[data-av-bh]").last().locator("[data-bh=stempelfeld]").check();
     await page.fill("form[data-av-bk] [name=name]", "Fahrschule Neu GmbH"); await page.click("form[data-av-bk] button[type=submit]");
     await page.waitForFunction(() => window.__FAKE.tabellen.fahrschule_briefkopf[0].name === "Fahrschule Neu GmbH");
     const logo = await db(page, () => window.__FAKE.tabellen.fahrschule_briefkopf[0].logo);
     pruefe("E1 Logo als kleines JPEG gespeichert", /^data:image\/jpeg;base64,/.test(logo || "") && logo.length < 300000);
+    const bh = await db(page, () => window.__FAKE.tabellen.fahrschule_briefkopf[0].behoerden);
+    pruefe("E1b Führerscheinstellen: eine entfernt, eine neu, Rest unverändert", bh.length === 2 && bh[0].name === "Führerscheinstelle Musterstadt" && bh[0].stempelfeld === true && bh[1].name === "Dritte Stelle" && bh[1].stempelfeld === true, JSON.stringify(bh));
     const v = A.leseVertrag({ leer: true, firma: { name: "X", strasse: "S", plz: "12345", ort: "O", logo }, posten: [] });
     pruefe("E2 der Server kann dieses Logo drucken", v.firma.logo && v.firma.logo.length > 500 && baueDokument(A.vertragDok(v, null, undefined)).length > 2000);
     await page.fill("form[data-av-bk] [name=ort]", "Anderswo");

@@ -8,6 +8,7 @@ window.KOMPASS_NEU = [
     punkte: ["Büro › Schüler-Akte: Im neuen Reiter „Vertrag“ machst du den Ausbildungsvertrag. Name, Anschrift, Klasse und Preise sind schon eingetragen. „Vertrag drucken“ geht, sobald nichts mehr fehlt. Was fehlt, steht darüber.",
              "Die Preise stehen fest im Vertrag. Eine spätere Preisänderung ändert ihn nicht.",
              "Nach dem Unterschreiben tippst du auf „Ist unterschrieben“. Dann steht das Vertragsdatum in der Akte. Ein Foto oder Scan kann gleich mit dazu.",
+             "„Für die Führerscheinstelle“ druckt die Bestätigung der Fahrschule und eine Checkliste, was der Schüler dort braucht.",
              "Reaktivierung: Ihr könnt für einen Schüler einen eigenen Betrag vereinbaren, im Vertrag oder später. Datum und Person stehen dabei.",
              "Es gibt auch ein leeres Formular zum Ausfüllen von Hand.",
              "Logo, Anschrift und AGB der Fahrschule stehen unter Einstellungen › Vertrag & Briefkopf."] },

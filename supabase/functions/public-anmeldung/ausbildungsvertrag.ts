@@ -229,6 +229,10 @@ export function vertragDok(v: Vertrag, protokoll: Protokoll | null, muster?: { q
 
 // ===== Führerscheinstelle: Bestätigung der Fahrschule und Checkliste =====
 export type Behoerde = { name: string; antrag: string; termin: string; stempelfeld: boolean };
+export function leseBehoerde(j: unknown): Behoerde {
+  const o = (j && typeof j === "object" ? j : {}) as Record<string, unknown>, t = (x: unknown) => typeof x === "string" ? x.trim().slice(0, 200) : "";
+  return { name: t(o.name) || "Führerscheinstelle an Ihrem Wohnsitz", antrag: t(o.antrag), termin: t(o.termin), stempelfeld: o.stempelfeld === true };
+}
 export function behoerdeDok(v: Vertrag, bh: Behoerde, pruefort: string, pruefstelle: string, muster?: { quer: string; hinweis: string }): Dok {
   const s = v.schueler, a = v.firma;
   const unterlagen: [string, string?][] = [
@@ -250,14 +254,14 @@ export function behoerdeDok(v: Vertrag, bh: Behoerde, pruefort: string, pruefste
     { art: "abstand", hoehe: 4 },
     { art: "parteien", spalten: [
       { titel: "Person", zeilen: [["Name", person(s)], ["Geboren", datumDE(s.geburtsdatum) + (s.geburtsort ? ` in ${s.geburtsort}` : "")], ["Anschrift", `${s.strasse}, ${s.plz} ${s.ort}`]] },
-      { titel: "Ausbildung", zeilen: ([["Klasse", v.klasse_name], ["BF17", v.bf17 ? "Ja, Begleitetes Fahren ab 17" : ""], ["Prüfort", pruefort], ["Prüfstelle", pruefstelle]] as [string, string][]).filter((z) => z[1]) },
+      { titel: "Ausbildung", zeilen: ([["Klasse", v.klasse_name || v.klasse], ["BF17", v.bf17 ? "Ja, Begleitetes Fahren ab 17" : ""], ["Prüfort", pruefort], ["Prüfstelle", pruefstelle]] as [string, string][]).filter((z) => z[1]) },
     ] },
     { art: "abstand", hoehe: 10 },
     { art: "felder", felder: [{ rolle: "Fahrschule", name: a.name, ortDatum: "Ort, Datum:", jpeg: null, stempel: true }] },
     { art: "klein", text: "Diese Bestätigung ersetzt nicht den amtlichen Antrag." },
     { art: "seite" },
     { art: "titel", text: "Checkliste für die Führerscheinstelle" },
-    { art: "untertitel", text: `${person(s)} · Klasse ${v.klasse_name}` },
+    { art: "untertitel", text: `${person(s)} · Klasse ${v.klasse_name || v.klasse}` },
     { art: "ueberschrift", text: "Das nehmen Sie mit" },
     ...unterlagen.map(([text, klein]) => ({ art: "haken", an: false, text, klein } as Block)),
     { art: "ueberschrift", text: "Hierhin gehen Sie" },
