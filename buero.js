@@ -2236,14 +2236,18 @@ function setzeFilter(bereich, werte, neuerEintrag) {
   if (bereich === "kalender") buKalenderZuletzt = q; // beim Wiederkommen über das Menü denselben Tag/Monat zeigen
   zeichne();
 }
+// Geburtsdatum an einer Stelle: erst die Vertragsdaten (Büro, R4 C), dann ausbildung (App)
+function schuelerGeb(x) {
+  const vd = typeof vdVon === "function" ? vdVon(x.id) : null;
+  return String((vd || {}).geburtsdatum || (x.ausbildung || {}).geburtsdatum || x.geburtsdatum || "").slice(0, 10);
+}
 // R1 T4: Schülerliste als CSV (Excel-tauglich), genau die gezeigte Auswahl mit allen Filtern, nur Felder, die das Büro ohnehin sieht
 function schuelerCsv() {
   const { liste, sicht } = slCsvListe;
   const mitKn = kundennummerSpalteDa(), mitAdr = schuelerSpalteDa("strasse");
   const kopf = [mitKn && "Kundennummer", "Name", "Telefon", "E-Mail", "Geburtsdatum", mitAdr && "Straße", mitAdr && "PLZ", mitAdr && "Ort", "Klasse", "Fahrlehrer", "Ausbildungsart", "Bewerbernummer", "Vertrag am", "Stand"].filter(Boolean);
-  const geb = (x) => String((x.ausbildung || {}).geburtsdatum || x.geburtsdatum || "").slice(0, 10);
   const stand = (x) => (!istAktiv(x) ? "Archiv" : wartetArt(x) ? "Warteliste" : "Aktiv");
-  const zeilen = liste.map((x) => [mitKn && kundennummerAnzeige(x), x.name, x.telefon, x.email, BExport.datumDE(geb(x)), mitAdr && x.strasse, mitAdr && x.plz, mitAdr && x.ort, klasseVon(x), x.fahrlehrer_id ? lehrerName(x.fahrlehrer_id) : "", artName(x.ausbildungsart), x.bewerbernummer, BExport.datumDE(x.vertrag_am), stand(x)]
+  const zeilen = liste.map((x) => [mitKn && kundennummerAnzeige(x), x.name, x.telefon, x.email, BExport.datumDE(schuelerGeb(x)), mitAdr && x.strasse, mitAdr && x.plz, mitAdr && x.ort, klasseVon(x), x.fahrlehrer_id ? lehrerName(x.fahrlehrer_id) : "", artName(x.ausbildungsart), x.bewerbernummer, BExport.datumDE(x.vertrag_am), stand(x)]
     .filter((_, i) => [mitKn, true, true, true, true, mitAdr, mitAdr, mitAdr, true, true, true, true, true, true][i]));
   BExport.herunterladen("schueler-" + (sicht === "alle" ? "alle" : sicht), BExport.csvText(kopf, zeilen));
 }

@@ -147,8 +147,7 @@
 
   // Geburtsdatum: erst die Vertragsdaten (Büro), dann ausbildung (App)
   const vertragsdaten = () => (Array.isArray(S.vertragsdaten) ? S.vertragsdaten : null);
-  const vdZeile = (id) => (vertragsdaten() || []).find((d) => d.schueler_id === id);
-  function gebVon(x) { return String((vdZeile(x.id) || {}).geburtsdatum || (x.ausbildung || {}).geburtsdatum || x.geburtsdatum || ""); }
+  const gebVon = (x) => schuelerGeb(x);
   // Vorhandene Schüler für den Abgleich (ohne rückgängig gemachte Importe)
   const bestand = () => S.schueler.filter((x) => !String(x.buero_notiz || "").startsWith(MARKE_WEG))
     .map((x) => ({ x, wer: x.name, nk: namensSchluessel(x.name), geb: (datumLesen(gebVon(x).slice(0, 10)).iso || ""), tel: ziffern(x.telefon).slice(-9), mail: String(x.email || "").trim().toLowerCase(), bn: String(x.bewerbernummer || "").trim().toLowerCase(), kn: x.kundennummer ? String(x.kundennummer) : "" }));
@@ -389,13 +388,16 @@
   // Nur Tabellen mit Spalte schueler_id (live geprüft); der Import selbst legt in keiner davon etwas an
   const DRAN_TABELLEN = ["kalender_termine", "kalender_pruefungen", "pruefungstermine", "provisionen", "schueler_punkte", "schueler_verschiebungen", "zahlungsbelege", "zahlungs_mails", "erinnerungs_mails",
     "schueler_pakete", "schueler_notizen", "schueler_aufgaben", "schueler_eltern", "schueler_privat", "fahrschule_empfehlungen", "theorie_teilnahme"];
+  // R4 C: Verträge und Vertragsdaten zählen auch, sobald es die Tabellen gibt (S.vertragsdaten ist dann eine Liste)
+  const dranTabellen = () => DRAN_TABELLEN.concat(vertragsdaten() ? ["ausbildungsvertraege", "schueler_vertragsdaten"] : []);
   async function haengtDran(ids, fort) {
     const dran = new Set();
     const lokal = ["termine", "pruefungen", "pruefungstermine", "verkaeufe", "aufgaben", "notizen", "theorie", "provisionen"];
     for (const liste of lokal) (S[liste] || []).forEach((e) => { if (e && ids.includes(e.schueler_id)) dran.add(e.schueler_id); });
     let nr = 0;
-    for (const tab of DRAN_TABELLEN) {
-      if (fort) fort(`Prüfe, ob etwas daran hängt … ${++nr} von ${DRAN_TABELLEN.length}`);
+    const tabellen = dranTabellen();
+    for (const tab of tabellen) {
+      if (fort) fort(`Prüfe, ob etwas daran hängt … ${++nr} von ${tabellen.length}`);
       for (const teil of bloecke(ids)) {
         const res = await supa.from(tab).select("schueler_id").in("schueler_id", teil);
         if (res.error) { if (FELD_FEHLT.test(res.error.message || "")) break; throw new Error(`Prüfung (${tab}): ${dbFehlerText(res.error)}`); }

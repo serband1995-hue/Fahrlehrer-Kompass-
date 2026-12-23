@@ -141,6 +141,8 @@ try {
     pruefe("V12 Text auf dem Papier: 120,00 € oder vereinbarter Betrag", /120,00/.test(text(i)) && /im Einzelfall/.test(text(i)));
     const vd = await db(page, () => window.__FAKE.tabellen.schueler_vertragsdaten[0]);
     pruefe("V13 Vertragsdaten gespeichert, Akte (ausbildung) unberührt", vd && vd.vorname === "Erika Maria" && vd.geburtsdatum === "2001-04-12" && await db(page, () => !window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").ausbildung.geburtsdatum));
+    const [csvZeile, gTag] = await db(page, () => { const alt = BExport.herunterladen; let d = ""; BExport.herunterladen = (n, i) => { d = String(i); }; const v = slCsvListe; slCsvListe = { liste: S.schueler.filter((s) => s.id === "s1"), sicht: "alle" }; try { schuelerCsv(); } finally { BExport.herunterladen = alt; slCsvListe = v; } return [d, schuelerGeb(S.schueler.find((s) => s.id === "s1"))]; });
+    pruefe("V13b Geburtsdatum aus dem Vertrag steht auch in der Schülerliste (CSV) und zählt für Geburtstage", /12\.04\.2001/.test(csvZeile) && gTag === "2001-04-12", csvZeile.slice(0, 300));
     pruefe("V14 erst nach der Unterschrift: Vertragsdatum und Absprache noch leer", !(await db(page, () => window.__FAKE.tabellen.schueler.find((s) => s.id === "s1").vertrag_am)) && vd.reakt_cent == null);
     await page.waitForSelector("[data-av-unterschrieben]");
     if (BILDER) await page.screenshot({ path: join(BILDER, "akte-gedruckt.png") });

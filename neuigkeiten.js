@@ -9,6 +9,7 @@ window.KOMPASS_NEU = [
              "Die Preise stehen fest im Vertrag. Eine spätere Preisänderung ändert ihn nicht.",
              "Nach dem Unterschreiben tippst du auf „Ist unterschrieben“. Dann steht das Vertragsdatum in der Akte. Ein Foto oder Scan kann gleich mit dazu.",
              "„Für die Führerscheinstelle“ druckt die Bestätigung der Fahrschule und eine Checkliste, was der Schüler dort braucht.",
+             "Schüler-Import: Mit „Fehlendes ergänzen“ füllt eine Liste bei vorhandenen Schülern nur leere Felder, zum Beispiel Anschrift oder Geburtsdatum. Eingetragenes bleibt.",
              "Reaktivierung: Ihr könnt für einen Schüler einen eigenen Betrag vereinbaren, im Vertrag oder später. Datum und Person stehen dabei.",
              "Es gibt auch ein leeres Formular zum Ausfüllen von Hand.",
              "Logo, Anschrift und AGB der Fahrschule stehen unter Einstellungen › Vertrag & Briefkopf."] },

@@ -283,9 +283,7 @@ function luGlockeEintraege() {
   }
   morgenListe.sort((a, b) => (a.von || "99").localeCompare(b.von || "99") || a.x.name.localeCompare(b.x.name, "de"));
   const md = heute.slice(5);
-  // Geburtsdatum steht wie alle Ausbildungsangaben der App in schueler.ausbildung (jsonb)
-  const geb = (x) => String((x.ausbildung || {}).geburtsdatum || x.geburtsdatum || "");
-  const geburtstage = aktiveSchueler().filter((x) => geb(x).slice(5, 10) === md);
+  const geburtstage = aktiveSchueler().filter((x) => schuelerGeb(x).slice(5) === md);
   return { morgen: morgenListe, geburtstage, tag: morgen };
 }
 function luGlockeText(e) {

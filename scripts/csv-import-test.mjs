@@ -297,6 +297,20 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
     return f;
   });
+  await pruefe("I5i", "Hat ein importierter Schüler schon einen Ausbildungsvertrag, bleibt er beim Zurücknehmen aktiv", async () => {
+    await page.evaluate(() => { S.vertragsdaten = S.vertragsdaten || []; });
+    await dateiWaehlen(page, datei("mitvertrag.csv", csv([["Name", "Telefon"], ["Papier Eins Muster", "0156 6000001"], ["Papier Zwei Muster", "0156 6000002"]])));
+    await page.click("dialog[open] footer button[value=ok]");
+    await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
+    await page.evaluate(() => { const T = window.__FAKE.tabellen, z = T.schueler.find((y) => y.name === "Papier Eins Muster"); (T.ausbildungsvertraege = T.ausbildungsvertraege || []).push({ id: "av-imp", schueler_id: z.id, fahrschule_id: z.fahrschule_id }); });
+    await page.click("dialog[open] [data-imp-rueckgaengig]");
+    await page.waitForSelector("dialog[open]:has-text('Import rückgängig machen?') button[value=ok]");
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click();
+    await page.waitForSelector("[data-imp-rueckmeldung]", { timeout: 6000 });
+    const a = await page.evaluate(() => window.__FAKE.tabellen.schueler.filter((x) => /^Papier (Eins|Zwei) Muster$/.test(x.name)).map((x) => x.name + ":" + (x.inaktiv_seit ? "Archiv" : "aktiv")).sort().join());
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
+    return a === "Papier Eins Muster:aktiv,Papier Zwei Muster:Archiv" ? null : "Stand: " + a;
+  });
   await pruefe("V1", "Spalten „Vertrag am“ und „Ausbildungsart“: Vorschau zeigt sie, gespeichert wird genau das (leer = leer, nicht heute); ungültiges Datum und Art sind Fehler", async () => {
     const f = [];
     await dateiWaehlen(page, datei("vertrag.csv", csv([["Name", "Vertrag am", "Ausbildungsart"], ["Vertrag Eins Muster", "05.04.2020", "Umschreibung"], ["Vertrag Zwei Muster", "", ""], ["Vertrag Drei Muster", "32.01.2020", ""], ["Vertrag Vier Muster", "", "Quatsch"]]), "utf8"));
