@@ -5,7 +5,7 @@ import type { Block, Dok, Feld, TabZeile } from "./pdf.ts";
 import { datumDE, zeitDE } from "./vertrag.ts";
 import { jpegAusDataUrl } from "./regeln.ts";
 
-export const VERTRAG_FASSUNG = "2026-12-23-2";
+export const VERTRAG_FASSUNG = "2026-12-23-3";
 
 export type Firma = {
   name: string; vertreten: string; strasse: string; plz: string; ort: string; register: string; telefon: string; email: string; ustid: string; aufsicht: string;
@@ -116,7 +116,7 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
     { art: "absatz", text: `Unsere Preise sind nach Vertragsschluss und vor der jeweiligen Leistung zu bezahlen. Vor der praktischen Prüfung bekommen Sie eine Abrechnung. Offene Beträge müssen ${r.abrechnung_tage === 0 ? "vor der Prüfung" : r.abrechnung_tage === 1 ? "spätestens am Tag vor der Prüfung" : `spätestens ${r.abrechnung_tage} Tage vor dem Prüfungstag`} bezahlt sein, sonst dürfen wir die Vorstellung zur Prüfung verschieben.` },
     { art: "absatz", text: `Die Preise aus diesem Vertrag gelten ${r.preise_fest_monate === 1 ? "einen Monat" : r.preise_fest_monate + " Monate"} ab Vertragsschluss. Danach dürfen wir für Leistungen, die noch nicht bezahlt sind, die dann gültige Preisliste anwenden. Das teilen wir Ihnen vorher in Textform mit.` },
     { art: "ueberschrift", text: "4. Termine und Absage" },
-    { art: "absatz", text: `${absageSatz(r)} Bei späterer Absage oder wenn Sie nicht erscheinen, dürfen wir den vollen Preis des Termins berechnen. Sie können nachweisen, dass uns kein oder ein geringerer Schaden entstanden ist.` },
+    { art: "absatz", text: `${absageSatz(r)} Bei späterer Absage oder wenn Sie nicht erscheinen, dürfen wir den vollen Preis des Termins berechnen. Haben Sie ein Paket, ziehen wir den Termin zuerst davon ab. Sie können nachweisen, dass uns kein oder ein geringerer Schaden entstanden ist.` },
     { art: "absatz", text: "Beginnt eine Fahrstunde wegen unseres Fahrlehrers zu spät oder unterbricht er sie, holen wir die Zeit nach oder schreiben sie Ihnen gut." },
     { art: "ueberschrift", text: "5. Dauer, Reaktivierung und Kündigung" },
     { art: "absatz", text: "Der Vertrag endet, wenn Sie die praktische Prüfung bestanden haben." },

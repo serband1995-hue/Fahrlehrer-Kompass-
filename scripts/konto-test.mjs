@@ -118,10 +118,18 @@ async function seitlich(page, name) {
       T.kalender_termine.push({ id, fahrschule_id: "fs-test-1", fahrlehrer_id: fl, schueler_id: "s3", datum: d, von, bis, art: "fahrstunde", status: "nicht erschienen", geloescht: false, payload: noshow ? { noshow } : {}, buero_fc_status: "offen" });
   } });
   await page.waitForSelector("[data-konto-kacheln]", { timeout: 5000 }).catch(() => {}); await warte(page, 700);
-  const zeilen = (await page.$$eval(".kto-akte .kto-z:not(.kto-summe)", (l) => l.map((r) => r.textContent.replace(/\s+/g, " ").trim()))).filter((t) => /Nicht erschienen, berechnet/.test(t));
+  const zeilen = (await page.$$eval(".kto-akte .kto-z:not(.kto-summe)", (l) => l.map((r) => r.textContent.replace(/\s+/g, " ").trim()))).filter((t) => /Nicht erschienen oder zu spät abgesagt/.test(t));
   const z = await page.evaluate(() => kontoFuer(S.schueler.find((y) => y.id === "s3"), null).leistungen.filter((l) => l.ausfall).map((l) => [l.menge, l.einzelCent, l.cent]));
   pruefe("Ausfall: zwei Zeilen (1 Einheit, beide), kulant keine", zeilen.length === 2 && z.length === 2, zeilen.join(" | "));
   pruefe("Ausfall: Preis je Einheit aus der Preisliste", z.map((x) => x[0]).sort().join() === "1,2" && z.every((x) => x[1] > 0 && x[2] === x[0] * x[1]), JSON.stringify(z));
+  // Mit Paket: 3 Fahrchecks (1 + 2) gehen vom Paket weg, nichts extra zu zahlen; Akte zeigt dieselbe Zahl
+  const mp = await page.evaluate(() => {
+    S.verkauft = (S.verkauft || []).concat([{ id: "vk-ns", schueler_id: "s3", name: "Testpaket", verkauft_am: KR.addDaysISO(KR.todayISO(), -30), gesamt_cent: 50000, posten: [{ art: "fahrstunde", bezeichnung: "Übungsfahrstunde", anzahl: 10, preis_cent: 5000 }] }]);
+    const x = S.schueler.find((y) => y.id === "s3"), k = kontoFuer(x, null), d = document.createElement("div"); d.innerHTML = fcBueroHTML(x);
+    return { zeilen: k.leistungen.filter((l) => l.ausfall).length, hinweis: k.hinweise.join(" "), akte: d.textContent.replace(/\s+/g, " "), offen: KR.paketVerbrauch(S.verkauft[S.verkauft.length - 1].posten, bkVerbrauchQuelle(x, null))[0].offen };
+  });
+  pruefe("Ausfall mit Paket: keine Extra-Zeile, Hinweis nennt 3 Fahrchecks", mp.zeilen === 0 && /3 Fahrchecks, zuerst aus dem Paket/.test(mp.hinweis), JSON.stringify(mp));
+  pruefe("Ausfall mit Paket: „noch offen“ 7, Übrige Fahrchecks 7", mp.offen === 7 && /Übrige Fahrchecks: 7/.test(mp.akte) && /zu spät abgesagt 3/.test(mp.akte), JSON.stringify(mp));
   pruefe("Ausfall: keine Konsolenfehler", konsole.length === 0, konsole.join(" / "));
   await ctx.close();
 }
