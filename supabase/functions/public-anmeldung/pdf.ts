@@ -43,6 +43,18 @@ export function breite(t: string, gr: number, fett = false): number {
   }
   return (s * gr / 1000) * (fett ? 1.06 : 1);
 }
+// Genaue Breite für rechtsbündige Beträge und den Briefkopf (Helvetica-Bold hat eigene Breiten; breite() oben schätzt Fettschrift nur)
+const WF = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,
+  722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,
+  556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+export function breiteGenau(t: string, gr: number, fett = false): number {
+  let s = 0;
+  for (const ch of t) {
+    const g = GRUND[ch] && ch !== "ß" ? GRUND[ch] : ch, c = g.codePointAt(0)!;
+    s += ch === "ß" ? 611 : ch === "·" ? 278 : c >= 32 && c <= 126 ? (fett ? WF : W)[c - 32] : 556;
+  }
+  return s * gr / 1000;
+}
 const esc = (b: string) => b.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 
 // Zeilenumbruch nach Wörtern; ein überlanges Wort wird hart getrennt
@@ -92,8 +104,22 @@ export type Block =
   | { art: "absatz"; text: string }
   | { art: "zeile"; label: string; wert: string } // „Name: Mia Muster“
   | { art: "abstand"; hoehe: number }
-  | { art: "unterschrift"; rolle: string; name: string; zeit: string; jpeg: Uint8Array | null };
-export type Dok = { fuss: string; titel: string; blocks: Block[] };
+  | { art: "unterschrift"; rolle: string; name: string; zeit: string; jpeg: Uint8Array | null }
+  // Ausbildungsvertrag (Runde 4, C): Briefkopf, Kasten je Partei, Preistabelle, Ankreuzzeilen, Unterschriftsfelder zum Ausdrucken
+  | { art: "kopf"; logo: Uint8Array | null; name: string; zeilen: string[] }
+  | { art: "untertitel"; text: string; rechts?: string }
+  | { art: "parteien"; spalten: { titel: string; zeilen: [string, string][] }[] }
+  | { art: "tabelle"; kopf: string[]; breiten: number[]; rechts: boolean[]; zeilen: TabZeile[] }
+  | { art: "haken"; text: string; an: boolean; klein?: string }
+  | { art: "felder"; felder: Feld[] }          // je zwei nebeneinander
+  | { art: "klein"; text: string }
+  | { art: "seite" };                           // neue Seite beginnen
+export type TabZeile = { z: string[]; fett?: boolean; gruppe?: boolean };
+export type Feld = { rolle: string; name: string; ortDatum: string; jpeg: Uint8Array | null; stempel?: boolean };
+// dicht = enger gesetzt (der Vertrag passt damit auf ein Blatt, Vorder- und Rückseite)
+// farbe = Akzentfarbe der Fahrschule (#RRGGBB), quer = blasser Schriftzug über jede Seite (z. B. „MUSTER“)
+export type Dok = { fuss: string; titel: string; blocks: Block[]; farbe?: string; quer?: string; dicht?: boolean };
+const rgb = (h: string | undefined) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || ""); return (m ? [m[1], m[2], m[3]].map((x) => (parseInt(x, 16) / 255).toFixed(3)) : ["0.150", "0.150", "0.150"]).join(" "); };
 
 const SEITE_B = 595, SEITE_H = 842, RAND = 56, INNEN = SEITE_B - 2 * RAND;
 
@@ -102,11 +128,28 @@ export function baueDokument(d: Dok): Uint8Array {
   const seiten: Seite[] = [];
   const bilder: { jpeg: Uint8Array; info: { w: number; h: number; komp: number } }[] = [];
   let s!: Seite; let y = 0;
-  const neueSeite = () => { s = { ops: [], bilder: [] }; seiten.push(s); y = SEITE_H - RAND; };
+  const akzent = rgb(d.farbe), dicht = !!d.dicht, unten = dicht ? 46 : RAND + 24; // unten = tiefste Stelle über dem Fußtext
+  const TG = dicht ? 9.3 : 10, ZH = dicht ? 11.8 : 13.5;                        // Schriftgröße und Zeilenhöhe im Fließtext
+  const neueSeite = () => {
+    s = { ops: [], bilder: [] }; seiten.push(s); y = SEITE_H - (dicht ? 42 : RAND);
+    if (d.quer) { // zuerst zeichnen, damit der Text darüber liegt
+      const g = 96, b = breite(d.quer, g, true) * 0.7071;
+      s.ops.push(`BT /F2 ${g} Tf 0.93 g 0.7071 0.7071 -0.7071 0.7071 ${((SEITE_B - b) / 2 + 24).toFixed(2)} ${((SEITE_H - b) / 2 - 24).toFixed(2)} Tm (${esc(winAnsi(d.quer))}) Tj ET 0 g`);
+    }
+  };
+  const linie = (x1: number, yy: number, x2: number, grau = 0.75, dicke = 0.6) => s.ops.push(`${grau} G ${dicke} w ${x1.toFixed(2)} ${yy.toFixed(2)} m ${x2.toFixed(2)} ${yy.toFixed(2)} l S 0 G`);
+  const bild = (jpeg: Uint8Array, x: number, oben: number, maxB: number, maxH: number): number => {
+    const info = jpegInfo(jpeg); if (!info) return 0;
+    let bw = maxB, bh = bw * info.h / info.w; if (bh > maxH) { bh = maxH; bw = bh * info.w / info.h; }
+    let nr = bilder.findIndex((q) => q.jpeg === jpeg); if (nr < 0) { bilder.push({ jpeg, info }); nr = bilder.length - 1; }
+    if (!s.bilder.includes(nr)) s.bilder.push(nr);
+    s.ops.push(`q ${bw.toFixed(2)} 0 0 ${bh.toFixed(2)} ${x.toFixed(2)} ${(oben - bh).toFixed(2)} cm /Im${nr} Do Q`);
+    return bh;
+  };
   const text = (x: number, yy: number, t: string, gr: number, fett = false, grau = 0) => {
     s.ops.push(`BT /${fett ? "F2" : "F1"} ${gr} Tf ${grau} g ${x.toFixed(2)} ${yy.toFixed(2)} Td (${esc(winAnsi(t))}) Tj ET`);
   };
-  const platz = (h: number) => { if (y - h < RAND + 24) neueSeite(); };
+  const platz = (h: number) => { if (y - h < unten) neueSeite(); };
   neueSeite();
   for (const b of d.blocks) {
     if (b.art === "titel") {
@@ -119,11 +162,13 @@ export function baueDokument(d: Dok): Uint8Array {
       let yy = y - 16; for (const l of z) { text(RAND + 10, yy, l, 10.5, true); yy -= 14; }
       y -= h + 10;
     } else if (b.art === "ueberschrift") {
-      platz(34); y -= 12; text(RAND, y - 11, b.text, 11.5, true); y -= 18;
+      platz(d.farbe ? 58 : 34); y -= dicht ? 5 : 12; // mit Akzentfarbe (neuer Vertrag) bleibt die Überschrift bei ihrem Absatz
+      if (d.farbe) { s.ops.push(`${akzent} rg ${RAND} ${(y - 12).toFixed(2)} 3 11 re f 0 g`); text(RAND + 9, y - 11, b.text, 11, true); } else text(RAND, y - 11, b.text, 11.5, true);
+      y -= dicht ? 14.5 : 18;
     } else if (b.art === "absatz") {
-      const z = umbrechen(b.text, 10, INNEN);
-      for (const l of z) { platz(14); y -= 13.5; text(RAND, y, l, 10); }
-      y -= 4;
+      const z = umbrechen(b.text, TG, INNEN);
+      for (const l of z) { platz(ZH + 0.5); y -= ZH; text(RAND, y, l, TG); }
+      y -= dicht ? 2.5 : 4;
     } else if (b.art === "zeile") {
       const lw = 120, z = umbrechen(b.wert, 10, INNEN - lw);
       platz(14 * z.length);
@@ -131,6 +176,76 @@ export function baueDokument(d: Dok): Uint8Array {
       z.forEach((l, i) => { if (i) { platz(14); y -= 13.5; } text(RAND + lw, y, l, 10); });
     } else if (b.art === "abstand") {
       y -= b.hoehe;
+    } else if (b.art === "seite") {
+      neueSeite();
+    } else if (b.art === "kopf") {
+      const oben = y + (dicht ? 10 : 14);
+      if (b.logo) bild(b.logo, RAND, oben, 150, 54); else text(RAND, oben - 18, b.name, 14, true);
+      let yy = oben - 9;
+      [b.name, ...b.zeilen].forEach((l, i) => { const t = l, g = i ? 8 : 8.5; text(SEITE_B - RAND - breiteGenau(t, g, !i), yy, t, g, !i, i ? 0.3 : 0); yy -= 10.5; });
+      y = Math.min(oben - 60, yy - 2);
+      s.ops.push(`${akzent} RG 1.4 w ${RAND} ${y.toFixed(2)} m ${SEITE_B - RAND} ${y.toFixed(2)} l S 0 G`); y -= 8;
+    } else if (b.art === "untertitel") {
+      platz(18); y -= 6; text(RAND, y, b.text, 11, false, 0.25);
+      if (b.rechts) text(SEITE_B - RAND - breiteGenau(b.rechts, 10), y, b.rechts, 10, false, 0.25);
+      y -= 10;
+    } else if (b.art === "klein") {
+      for (const l of umbrechen(b.text, 8.5, INNEN)) { platz(12); y -= 11; text(RAND, y, l, 8.5, false, 0.3); }
+      y -= 4;
+    } else if (b.art === "parteien") {
+      const luecke = 12, n = b.spalten.length, bw = (INNEN - luecke * (n - 1)) / n;
+      const inhalt = b.spalten.map((sp) => sp.zeilen.flatMap(([l, w]) => { const lw = l ? 62 : 0; return umbrechen(w, 9.5, bw - 20 - lw).map((t, i) => ({ l: i ? "" : l, t, lw })); }));
+      const h = Math.max(...inhalt.map((z) => z.length)) * 13 + 28;
+      platz(h + 8);
+      b.spalten.forEach((sp, i) => {
+        const x = RAND + i * (bw + luecke);
+        s.ops.push(`0.80 G 0.7 w ${x.toFixed(2)} ${(y - h).toFixed(2)} ${bw.toFixed(2)} ${h.toFixed(2)} re S 0 G`);
+        text(x + 10, y - 15, sp.titel, 9, true, 0.35);
+        let yy = y - 30; for (const z of inhalt[i]) { if (z.l) text(x + 10, yy, z.l, 8.5, false, 0.4); text(x + 10 + z.lw, yy, z.t, 9.5); yy -= 13; }
+      });
+      y -= h + 8;
+    } else if (b.art === "tabelle") {
+      const summe = b.breiten.reduce((a, x) => a + x, 0), bx = b.breiten.map((x) => x / summe * INNEN);
+      const zeile = (z: string[], fett: boolean, gruppe: boolean, grau = 0) => {
+        const gr = gruppe ? 9 : 9.5, teile = gruppe ? [umbrechen(z[0], gr, INNEN - 12, true)] : z.map((t, i) => umbrechen(t, gr, bx[i] - 12, fett));
+        const zh = dicht ? 11 : 12, h = Math.max(...teile.map((t) => t.length)) * zh + (dicht ? 3.6 : 5);
+        if (y - h < unten) { neueSeite(); if (!gruppe) kopf(); }
+        if (gruppe) s.ops.push(`0.95 g ${RAND} ${(y - h).toFixed(2)} ${INNEN} ${h.toFixed(2)} re f 0 g`);
+        let x = RAND;
+        teile.forEach((t, i) => { t.forEach((l, k) => text(!gruppe && b.rechts[i] ? x + bx[i] - 6 - breiteGenau(l, gr, fett) : x + 6, y - (dicht ? 10.3 : 11.5) - k * zh, l, gr, fett || gruppe, gruppe ? 0.25 : grau)); x += bx[i]; });
+        y -= h; linie(RAND, y, SEITE_B - RAND, fett ? 0.4 : 0.85, fett ? 0.9 : 0.5);
+      };
+      const kopf = () => zeile(b.kopf, true, false, 0);
+      platz(60); y -= 2; kopf();
+      b.zeilen.forEach((z, i) => {
+        if (z.gruppe && y - 48 < unten) { neueSeite(); } // Gruppen-Überschrift nie allein unten auf der Seite
+        if (z.fett && i && y - 20 < unten) { neueSeite(); }
+        zeile(z.z, !!z.fett, !!z.gruppe);
+      });
+      y -= 8;
+    } else if (b.art === "haken") {
+      const z = umbrechen(b.text, 10, INNEN - 20), k = b.klein ? umbrechen(b.klein, 8.5, INNEN - 20) : [];
+      platz(z.length * 13.5 + k.length * 11 + 4);
+      y -= 13.5; s.ops.push(`0.3 G 0.9 w ${RAND + 0.5} ${(y - 1.2).toFixed(2)} 9.5 9.5 re S 0 G`);
+      if (b.an) s.ops.push(`1.4 w ${RAND + 2.4} ${(y + 3.4).toFixed(2)} m ${RAND + 4.6} ${(y + 0.9).toFixed(2)} l ${RAND + 8.4} ${(y + 6.4).toFixed(2)} l S`);
+      z.forEach((l, i) => { if (i) y -= 13.5; text(RAND + 20, y, l, 10); });
+      k.forEach((l) => { y -= 11; text(RAND + 20, y, l, 8.5, false, 0.35); });
+      y -= 4;
+    } else if (b.art === "felder") {
+      const je = b.felder.length === 3 ? 3 : 2, luecke = je === 3 ? 16 : 28, bw = (INNEN - luecke * (je - 1)) / je, h = 102; // drei Felder passen nebeneinander, sonst je zwei
+      for (let i = 0; i < b.felder.length; i += je) {
+        platz(h);
+        b.felder.slice(i, i + je).forEach((f, k) => {
+          const x = RAND + k * (bw + luecke), strich = y - 66;
+          text(x, y - 10, f.rolle, 9.5, true);
+          if (f.stempel) { s.ops.push(`0.78 G 0.7 w [3 3] 0 d ${x.toFixed(2)} ${strich.toFixed(2)} ${bw.toFixed(2)} 50 re S [] 0 d 0 G`); text(x + 6, strich + 40, "Stempel und Unterschrift", 7.5, false, 0.55); }
+          if (f.jpeg) bild(f.jpeg, x + 4, y - 20, bw - 8, 42);
+          linie(x, strich, x + bw, 0.35, 0.7);
+          const nz = umbrechen(f.name, 8.5, bw).slice(0, 2);
+          nz.forEach((l, n) => text(x, strich - 11 - n * 10, l, 8.5)); text(x, strich - 11 - nz.length * 10, f.ortDatum, 8.5, false, 0.35);
+        });
+        y -= h;
+      }
     } else if (b.art === "unterschrift") {
       const bildH = 52, h = bildH + 58;
       platz(h + 6);
