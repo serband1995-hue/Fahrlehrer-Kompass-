@@ -5857,7 +5857,8 @@ async function versucheSchliessen(dlg) {
     if (dlg._fragt) return false;
     dlg._fragt = true;
     let ok = false;
-    try { ok = await bestaetige("Eingaben verwerfen?", "Was du eingegeben hast, ist noch nicht gespeichert und geht verloren.", "Ja, verwerfen", "Weiter bearbeiten", true); } finally { dlg._fragt = false; }
+    const f = dlg._frage || ["Eingaben verwerfen?", "Was du eingegeben hast, ist noch nicht gespeichert und geht verloren.", "Ja, verwerfen", "Weiter bearbeiten"]; // _frage: eigener Text, z. B. nach dem Import
+    try { ok = await bestaetige(f[0], f[1], f[2], f[3], true); } finally { dlg._fragt = false; }
     if (!ok) return false;
   }
   if (dlg.open) dlg.close();
@@ -5988,7 +5989,7 @@ function oeffneDialog(titel, inhalt, speichern, knopfText, optionen) {
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); if (!o.festhalten) versucheSchliessen(dlg); }); // Zugangsdaten: nicht versehentlich wegklicken
   dlg.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); if (!o.festhalten) versucheSchliessen(dlg); } });
   // Doppelklick auf den Öffnen-Knopf: der zweite Klick landet neben dem Fenster und darf es nicht gleich wieder schließen
-  if (!o.festhalten) dlg.addEventListener("mousedown", (e) => { if (e.target === dlg && !hatEingabe(dlg) && e.detail < 2) dlg.close(); });
+  if (!o.festhalten) dlg.addEventListener("mousedown", (e) => { if (e.target === dlg && !hatEingabe(dlg) && !dlg.dataset.festhalten && e.detail < 2) dlg.close(); });
   FENSTER.push(dlg);
   verlaufPush(dlg);
   dlg.showModal();
@@ -6624,8 +6625,10 @@ async function starte(user) {
   kLinkEinloesen(); // W28: Link zu einem Termin (#termin=…) erst nach Anmeldung und Laden öffnen
 }
 
-$("schulWahl").addEventListener("change", (e) => {
-  S.fsId = e.target.value;
+$("schulWahl").addEventListener("change", async (e) => {
+  const neueFs = e.target.value;
+  if (window.BVertrag && BVertrag.ungespeichert() && !(await bestaetige("Änderungen verwerfen?", "Unter „Vertrag & Briefkopf“ ist noch etwas nicht gespeichert.", "Ja, verwerfen", "Weiter bearbeiten", true))) { e.target.value = S.fsId; return; }
+  S.fsId = neueFs;
   if (typeof fpFilterLeeren === "function") fpFilterLeeren(); // W44: Suche und Filter der Seite „Autos“ gehören zur alten Fahrschule
   try { localStorage.setItem("buero-fahrschule", S.fsId); } catch (err) { /* egal */ }
   S.geladenAm = null;

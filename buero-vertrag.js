@@ -29,9 +29,11 @@
   };
   W.vdVon = (sid) => (S.vertragsdaten || []).find((v) => v.schueler_id === sid) || null;
   function vdMerken(zeile) { const i = S.vertragsdaten.findIndex((v) => v.schueler_id === zeile.schueler_id); if (i >= 0) S.vertragsdaten[i] = zeile; else S.vertragsdaten.push(zeile); }
-  /* Speichert nur geänderte Felder. Hat inzwischen jemand anderes DASSELBE Feld geändert, wird nichts überschrieben. Ergebnis: true oder false (Meldung steht). */
-  async function vdSpeichern(x, werte) {
-    const basis = W.vdVon(x.id) || {}, gleich = (a, b) => JSON.stringify(a == null || a === "" ? null : a) === JSON.stringify(b == null || b === "" ? null : b);
+  /* Speichert nur geänderte Felder. Hat inzwischen jemand anderes DASSELBE Feld geändert, wird nichts überschrieben. Ergebnis: true oder false (Meldung steht).
+     stand = Kopie vom Öffnen des Fensters (vdStand): sonst holt das Laden im Hintergrund die fremde Änderung und sie würde still überschrieben. */
+  const vdStand = (sid) => JSON.parse(JSON.stringify(W.vdVon(sid) || {}));
+  async function vdSpeichern(x, werte, stand) {
+    const basis = stand || W.vdVon(x.id) || {}, gleich = (a, b) => JSON.stringify(a == null || a === "" ? null : a) === JSON.stringify(b == null || b === "" ? null : b);
     const neu = Object.fromEntries(Object.entries(werte).filter(([k, w]) => !gleich(w, Array.isArray(w) && !w.length && !basis[k] ? [] : basis[k])));
     if (!Object.keys(neu).length) return true;
     const frisch = await supa.from("schueler_vertragsdaten").select("*").eq("schueler_id", x.id).maybeSingle();
@@ -59,6 +61,14 @@
     if (fs === S.fsId) { V.bk = r.data || {}; V.bkFs = fs; }
     return r.data || {};
   }
+  // Vor dem Öffnen eines Fensters: ein zweiter Tipp öffnet kein zweites, und wer inzwischen woanders ist, bekommt keins mehr
+  async function bkFuerFenster() {
+    if (V.oeffnet) return null;
+    V.oeffnet = true; const ort = location.hash;
+    try { const b = await bkLaden(true); return location.hash === ort ? b : null; }
+    catch (e) { toast("Die Angaben der Fahrschule konnten nicht geladen werden: " + e.message, true); return null; }
+    finally { V.oeffnet = false; }
+  }
   const bkFertig = (b) => !!(b && t(b.name) && t(b.strasse) && t(b.plz) && t(b.ort) && (t(b.agb_text) || t(b.agb_url)));
 
   /* ---------- Preise für den Vertrag ---------- */
@@ -83,7 +93,7 @@
   }
   function grundVorschlag(wahl, art) {
     const s = art === "umschreibung" ? wahl.find((r) => /umschreib/i.test(r.bezeichnung)) : art === "auffrischung" ? wahl.find((r) => /auffrisch/i.test(r.bezeichnung)) : null;
-    return s || wahl[0] || null;
+    return s || wahl.find((r) => !/umschreib|auffrisch|wechsel/i.test(r.bezeichnung)) || null; // Ersterwerb: nie von selbst „Umschreibung“, dann muss das Büro wählen
   }
   const EINHEIT = (r) => /^pruefung/.test(r.art) ? "je Prüfung" : r.einheit === "45min" ? "je 45 Minuten" : r.einheit === "fahrt" ? "je Fahrt" : r.einheit === "paket" ? "je Paket" : /geb[üu]e?hr/i.test(r.bezeichnung) ? "je Prüfung" : "einmalig";
   /* o = { klasse, datum, paket (verkauft oder Vorlage mit festen Preisen) | null, grund (Preiszeile), umschreiber, weg, briefkopf, reakt (Cent|null) } */
@@ -129,6 +139,7 @@
   // f = Werte aus dem Fenster
   function inhalt(x, f, b) {
     const jung = alter(f.geburtsdatum, f.datum), paket = f.paket, pr = preise({ klasse: f.klasse, datum: f.datum, paket, grund: f.grund, umschreiber: istUmschreiber(x), weg: lkwWegBuero(x), briefkopf: b, reakt: f.reakt });
+    if (!paket && !pr.fahrstunde) pr.posten = []; // ohne Preis für die Fahrstunde ist die Preisliste dieser Klasse nicht vollständig: „Preise … fehlen“ (Büro und Server)
     return {
       datum: f.datum, weg: "vor_ort", firma: firma(b), klasse: f.klasse, klasse_name: klName(f.klasse), vorbesitz: Array.isArray(x.vorbesitz) ? x.vorbesitz.slice() : [],
       schueler: { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum, geburtsort: f.geburtsort, strasse: f.strasse, plz: f.plz, ort: f.ort, telefon: f.telefon, email: f.email },
@@ -157,6 +168,7 @@
     try { ({ data, error } = await supa.functions.invoke("public-anmeldung", { body: Object.assign({ action: "av_pdf" }, body) })); } catch (e) { error = e || new Error("Netz"); }
     let f = data && data.error;
     if (!f && error) { try { const b = await error.context.json(); f = b && b.error; } catch (e) { /* keine Erklärung vom Server */ } }
+    if ((error && error.context && error.context.status === 401) || f === "Nicht berechtigt") return { ok: false, text: "Die Anmeldung ist abgelaufen. Bitte abmelden, neu anmelden und dann noch einmal versuchen." };
     if (f || error || !data || !data.pdf_base64) return { ok: false, text: f === "Unbekannte Aktion" ? "Der Vertragsdruck ist auf dem Server noch nicht bereit. Bitte später noch einmal versuchen." : f || "Gerade nicht erreichbar. Bitte noch einmal versuchen." };
     const bin = atob(data.pdf_base64), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
     return { ok: true, blob: new Blob([b], { type: "application/pdf" }), name: data.dateiname || "Ausbildungsvertrag.pdf", fassung: data.fassung };
@@ -169,7 +181,7 @@
   }
   function pdfZeigen(w, r) {
     const url = URL.createObjectURL(r.blob);
-    if (w && !w.closed) { try { w.opener = null; } catch (e) { /* egal */ } w.location.href = url; setTimeout(() => URL.revokeObjectURL(url), 600000); return; }
+    if (w && !w.closed) { try { w.opener = null; w.document.body.textContent = "Das PDF ist fertig. Zeigt dein Gerät es hier nicht an, liegt es bei den Downloads."; } catch (e) { /* egal */ } w.location.href = url; setTimeout(() => URL.revokeObjectURL(url), 600000); return; }
     const l = document.createElement("a"); l.href = url; l.download = r.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     toast("Das PDF liegt bei den Downloads.");
   }
@@ -186,7 +198,8 @@
   function nameTeilen(n) { const w = t(n).split(/\s+/); return w.length > 1 ? [w.slice(0, -1).join(" "), w[w.length - 1]] : ["", w[0] || ""]; }
   async function vertragDialog(sid) {
     const x = S.schueler.find((y) => y.id === sid); if (!x) return;
-    let b; try { b = await bkLaden(true); } catch (e) { toast("Die Angaben der Fahrschule konnten nicht geladen werden: " + e.message, true); return; }
+    const b = await bkFuerFenster(); if (!b) return;
+    let stand0 = vdStand(sid);
     const vd = W.vdVon(sid) || {}, [vn, nn] = nameTeilen(x.name), geteilt = !vd.vorname && !vd.nachname, klasse = klasseVon(x) || "";
     const paket = bkAktivesPaket(sid), basis = JSON.parse(JSON.stringify(x)), heute = KR.todayISO();
     const start = { datum: t(x.vertrag_am).slice(0, 10) || heute, geb: t(vd.geburtsdatum || (x.ausbildung || {}).geburtsdatum).slice(0, 10), reakt: vd.reakt_cent != null ? vd.reakt_cent : reaktHeuteText() === "entfällt" ? null : Math.round(reaktBetrag() * 100) };
@@ -209,9 +222,10 @@
         <p class="voll leise klein" data-av-hinweis hidden></p>
       </div>`;
     const dlg = oeffneDialog("Ausbildungsvertrag", body, async (form, art) => {
-      const f = werte(), v = inhalt(x, f, b), offen = fehlt(v);
+      const f = werte(), v = inhalt(x, f, b), offen = offenVon(v);
       if (offen.length || f.fehler) { toast(f.fehler || "Es fehlt noch: " + offen.map((q) => q[0]).join(", "), true); return false; }
       const w = fensterAuf(); let gut = false;
+      sperre(true, "Wird erstellt …");
       try {
         if (!(await datenSpeichern(f))) return false;
         const p = await pdfHolen({ inhalt: v }); // zuerst prüfen und bauen, dann festschreiben: so gibt es nie einen Vertrag, den der Server nicht drucken kann
@@ -222,19 +236,27 @@
         delete V.liste[sid]; zeichne();
         toast("Der Vertrag ist fertig. Nach dem Unterschreiben im Reiter „Vertrag“ auf „Ist unterschrieben“ tippen.");
         return true;
-      } finally { if (!gut && w) w.close(); }
+      } finally { sperre(false); if (!gut && w) w.close(); }
     }, "Vertrag drucken", { abbrechenText: "Schließen" });
     dlg.classList.add("av-dialog");
     // Was fehlt, steht fest über den Knöpfen: sonst ist „Vertrag drucken“ grau und der Grund liegt außer Sicht
     dlg.querySelector("footer").insertAdjacentHTML("beforebegin", `<div class="av-stand" data-av-stand role="status"></div>`);
     const form = dlg.querySelector("form"), ok = dlg.querySelector("footer button[value=ok]"), stand = dlg.querySelector("[data-av-stand]");
     dlg.querySelector("footer").insertAdjacentHTML("afterbegin", `<button class="knopf" type="button" data-av-speichern>Nur speichern</button>`);
+    // Solange gespeichert und gedruckt wird: nichts tippen, nicht schließen (✕, Esc, Zurück-Taste). Sonst entsteht der Vertrag, obwohl man „verwerfen“ gesagt hat.
+    function sperre(an, was) {
+      if (an) dlg.dataset.festhalten = "1"; else delete dlg.dataset.festhalten;
+      dlg.querySelector(".dialog-inhalt").inert = an; stand.inert = an;
+      dlg.querySelectorAll("header button, footer button").forEach((k) => { k.disabled = an; });
+      ok.textContent = an && was ? was : "Vertrag drucken";
+      if (!an) pruefen();
+    }
     let wahl = [];
     function grundListe() {
       if (!form.grund) return;
       const alt = form.grund.value; wahl = grundWahl(klasse, form.datum.value || heute);
-      const v = wahl.find((r) => prSchluessel(r) === alt) || grundVorschlag(wahl, x.ausbildungsart);
-      form.grund.innerHTML = wahl.map((r) => `<option value="${esc(prSchluessel(r))}"${r === v ? " selected" : ""}>${esc(r.bezeichnung)}, ${esc(prEuro(r.betrag_cent))}</option>`).join("") || `<option value="">Kein Grundbetrag in der Preisliste</option>`;
+      const v = wahl.find((r) => prSchluessel(r) === alt) || (alt === "ohne" ? null : grundVorschlag(wahl, x.ausbildungsart));
+      form.grund.innerHTML = (v || alt === "ohne" ? "" : `<option value="">Bitte wählen</option>`) + wahl.map((r) => `<option value="${esc(prSchluessel(r))}"${r === v ? " selected" : ""}>${esc(r.bezeichnung)}, ${esc(prEuro(r.betrag_cent))}</option>`).join("") + `<option value="ohne"${!v && alt === "ohne" ? " selected" : ""}>Ohne Grundbetrag</option>`;
     }
     function werte() {
       const g = (n) => t(form[n] && form[n].value), reakt = form.reakt ? centAus(g("reakt")) : null, datum = g("datum"), geb = g("geburtsdatum");
@@ -247,16 +269,18 @@
       else if (form.reakt && reakt == null) f.fehler = "Bitte bei „Reaktivierung“ einen Betrag eintragen, zum Beispiel 240,00.";
       return f;
     }
+    const offenVon = (v) => fehlt(v).concat(form.grund && !form.grund.value ? [["Grundbetrag", "grund"]] : []);
     async function datenSpeichern(f) {
       const erg = await speichereAkteSicher(sid, basis, Object.assign({ telefon: f.telefon || null, email: f.email || null }, KR.adresseNorm({ strasse: f.strasse, plz: f.plz, ort: f.ort })));
       if (!erg.ok) return false;
       if (erg.zeile) { akteNachziehen(sid, basis, erg.zeile); }
       if (erg.konflikte.length) { toast("Telefon, E-Mail oder Anschrift hat gerade jemand anderes geändert. Bitte das Fenster schließen und neu öffnen.", true); return false; }
-      return vdSpeichern(x, { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum || null, geburtsort: f.geburtsort, eltern: f.eltern, bf17: f.bf17 });
+      if (!(await vdSpeichern(x, { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum || null, geburtsort: f.geburtsort, eltern: f.eltern, bf17: f.bf17 }, stand0))) return false;
+      stand0 = vdStand(sid); dlg.dataset.geaendert = ""; return true; // ab hier ist nichts Eingetipptes mehr ungespeichert
     }
     let standAlt = null;
     function pruefen() {
-      const f = werte(), v = inhalt(x, f, b), offen = fehlt(v), jung = v.minderjaehrig, hin = dlg.querySelector("[data-av-hinweis]");
+      const f = werte(), v = inhalt(x, f, b), offen = offenVon(v), jung = v.minderjaehrig, hin = dlg.querySelector("[data-av-hinweis]");
       dlg.querySelector("[data-av-eltern]").hidden = !jung;
       const pr = preise({ klasse, datum: f.datum || heute, paket, grund: f.grund, briefkopf: b, reakt: f.reakt });
       hin.hidden = !(pr.vorher && f.datum); hin.textContent = pr.vorher ? `Am ${datumDE(f.datum)} gab es noch keine Preisliste. Im Vertrag stehen die ersten eingetragenen Preise.` : "";
@@ -270,24 +294,25 @@
     form.addEventListener("change", (ev) => { if (ev.target.name === "datum") grundListe(); pruefen(); });
     stand.addEventListener("click", (ev) => {
       const k = ev.target.closest("[data-av-feld]");
-      if (k && k.dataset.avFeld.startsWith("thema:")) { zuThema(k, k.dataset.avFeld.slice(6)); return; }
+      if (k && k.dataset.avFeld.startsWith("thema:")) { zuThema(k.dataset.avFeld.slice(6)); return; }
       if (k) { const i = form[k.dataset.avFeld]; if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } return; }
       const a = ev.target.closest("[data-av-ansehen]"); if (a) pdfOeffnen({ inhalt: inhalt(x, werte(), b) }, a);
     });
     // Fehlt etwas in den Einstellungen: Eingaben zuerst speichern, dann dorthin
-    async function zuThema(k, thema) {
+    async function zuThema(thema) {
       const f = werte(); if (f.fehler) { toast(f.fehler, true); return; }
-      k.disabled = true;
-      try { if (!(await datenSpeichern(f))) return; } finally { k.disabled = false; }
-      dlg.dataset.geaendert = "";
+      let gut = false; sperre(true);
+      try { gut = await datenSpeichern(f); } finally { sperre(false); }
+      if (!gut) return;
       let weg = false; const hin = () => { if (weg) return; weg = true; W.removeEventListener("popstate", hin); location.hash = `#einstellungen?thema=${thema}`; };
       W.addEventListener("popstate", hin); setTimeout(hin, 700); // das Schließen geht im Verlauf einen Schritt zurück, erst danach weiter
       dlg.close();
     }
     dlg.querySelector("[data-av-speichern]").addEventListener("click", async (ev) => {
       const f = werte(); if (f.fehler) { toast(f.fehler, true); return; }
-      ev.target.disabled = true;
-      try { if (await datenSpeichern(f)) { dlg.dataset.geaendert = ""; toast("Gespeichert"); dlg.close(); zeichne(); } } finally { ev.target.disabled = false; }
+      let gut = false; sperre(true);
+      try { gut = await datenSpeichern(f); } finally { sperre(false); }
+      if (gut) { toast("Gespeichert"); dlg.close(); zeichne(); }
     });
     grundListe(); pruefen();
     return dlg;
@@ -295,7 +320,7 @@
 
   /* ---------- Leeres Formular ---------- */
   async function leerDialog() {
-    let b; try { b = await bkLaden(true); } catch (e) { toast("Die Angaben der Fahrschule konnten nicht geladen werden: " + e.message, true); return; }
+    const b = await bkFuerFenster(); if (!b) return;
     const dlg = oeffneDialog("Leeres Formular drucken", `<div class="formular">
         <label class="voll">Klasse<select name="klasse"><option value="">Von Hand eintragen</option>${KLASSEN.filter(([k]) => k !== "BKF").map(([k]) => `<option value="${k}">${esc(klName(k))}</option>`).join("")}</select></label>
         <label class="voll" data-av-pk hidden>Preise<select name="paket"></select></label>
@@ -304,7 +329,8 @@
       const klasse = form.klasse.value, heute = KR.todayISO(), vor = (S.pakete || []).find((p) => p.id === form.paket.value), fest = vor ? bkFest(bkPosten(vor), vor.klasse || klasse) : null;
       if (fest && fest.fehlt.length) { toast("In diesem Paket fehlen Preise: " + fest.fehlt.join(", "), true); return false; }
       const reakt = reaktHeuteText() === "entfällt" ? null : Math.round(reaktBetrag() * 100);
-      const pr = klasse ? preise({ klasse, datum: heute, paket: vor ? { name: vor.name, posten: fest.posten } : null, grund: grundWahl(klasse, heute)[0], weg: null, briefkopf: b, reakt }) : { posten: [], bei_bedarf: [], gebuehren: [] };
+      const pr = klasse ? preise({ klasse, datum: heute, paket: vor ? { name: vor.name, posten: fest.posten } : null, grund: grundVorschlag(grundWahl(klasse, heute)), weg: null, briefkopf: b, reakt }) : { posten: [], bei_bedarf: [], gebuehren: [] };
+      if (klasse && !vor && !(pr.fahrstunde && pr.grundpreis)) { toast("Für diese Klasse fehlen Preise in der Preisliste. Bitte dort ergänzen oder „Von Hand eintragen“ wählen.", true); return false; }
       return pdfOeffnen({ inhalt: { leer: true, weg: "vor_ort", firma: firma(b), klasse, klasse_name: klName(klasse), paket: vor ? { name: vor.name } : null, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null } });
     }, "Drucken");
     const form = dlg.querySelector("form"), nach = () => {
@@ -317,7 +343,7 @@
 
   /* ---------- Führerscheinstelle: Bestätigung und Checkliste ---------- */
   async function behoerdeDialog(x, vertragId) {
-    let b; try { b = await bkLaden(true); } catch (e) { toast("Die Angaben der Fahrschule konnten nicht geladen werden: " + e.message, true); return; }
+    const b = await bkFuerFenster(); if (!b) return;
     const l = Array.isArray(b.behoerden) ? b.behoerden : [], passt = l.findIndex((h) => t(h.plz).split(/[\s,;]+/).some((p) => p && t(x.plz).startsWith(p)));
     oeffneDialog("Für die Führerscheinstelle", `<div class="formular">
         <label class="voll">Zuständige Behörde (nach dem Wohnort)<select name="amt">${l.map((h, i) => `<option value="${i}"${i === passt ? " selected" : ""}>${esc(h.name)}</option>`).join("")}<option value=""${passt < 0 ? " selected" : ""}>Andere, ohne Namen drucken</option></select></label>
@@ -344,8 +370,9 @@
       const ruf = (akte) => supa.rpc("vertrag_unterschrieben", { p_vertrag: v.id, p_am: form.am.value, p_akte_datum: akte });
       let r = await ruf("fragen");
       if (!r.error && r.data && r.data.grund === "anderes_datum") {
-        const ja = await bestaetige("Welches Vertragsdatum gilt?", `In der Akte steht ${datumDE(r.data.akte)}, auf dem Vertrag ${datumDE(r.data.vertrag)}. Nach diesem Datum richten sich Preise und Reaktivierung.`, `${datumDE(r.data.vertrag)} übernehmen`, `${datumDE(r.data.akte)} behalten`);
-        r = await ruf(ja ? "ersetzen" : "behalten");
+        const wahl = await frageDrei("Welches Vertragsdatum gilt?", `In der Akte steht ${datumDE(r.data.akte)}, auf dem Vertrag ${datumDE(r.data.vertrag)}. Nach diesem Datum richten sich Preise und Reaktivierung.`, `${datumDE(r.data.vertrag)} übernehmen`, `${datumDE(r.data.akte)} behalten`);
+        if (!wahl) return false; // abgebrochen: nichts eintragen
+        r = await ruf(wahl === "ja" ? "ersetzen" : "behalten");
       }
       if (r.error || !r.data || !r.data.ok) { toast("Nicht eingetragen: " + (r.error ? dbFehlerText(r.error) : "keine Antwort"), true); return false; }
       const dateien = form.datei.files, hoch = dateien.length ? await dokHochladen(x, "vertrag", dateien) : null;
@@ -359,20 +386,20 @@
     }, "Eintragen");
   }
   function reaktDialog(x) {
-    const vd = W.vdVon(x.id) || {}, heute = KR.todayISO();
+    const vd = vdStand(x.id), heute = KR.todayISO();
     const dlg = oeffneDialog("Reaktivierung vereinbaren", `<div class="formular">
         <label>Betrag (€)<input type="text" name="betrag" inputmode="decimal" maxlength="9" autocomplete="off" required value="${esc(centFeld(vd.reakt_cent != null ? vd.reakt_cent : Math.round(reaktBetrag(x) * 100)))}"></label>
         <label>Vereinbart am<input type="date" name="am" required max="${esc(heute)}" value="${esc(heute)}"></label>
         <label class="voll">Mit wem vereinbart<input type="text" name="mit" maxlength="100" required autocomplete="off" value="" placeholder="z. B. Schüler am Telefon"></label>
       </div><p class="leise klein">Dieser Betrag gilt nur für ${esc(x.name)} und geht vor der Preisliste.</p>`, async (form) => {
       const c = centAus(form.betrag.value); if (c == null) { toast("Bitte einen Betrag eintragen, zum Beispiel 120,00.", true); form.betrag.focus(); return false; }
-      if (!(await vdSpeichern(x, { reakt_cent: c, reakt_am: form.am.value, reakt_mit: t(form.mit.value) }))) return false;
+      if (!(await vdSpeichern(x, { reakt_cent: c, reakt_am: form.am.value, reakt_mit: t(form.mit.value) }, vd))) return false;
       toast("Absprache gespeichert"); zeichne(); return true;
     });
     if (vd.reakt_cent != null) {
       dlg.classList.add("av-dialog");
       dlg.querySelector("footer").insertAdjacentHTML("afterbegin", `<button class="knopf" type="button" data-av-reaktweg>Preisliste gilt wieder</button>`);
-      dlg.querySelector("[data-av-reaktweg]").addEventListener("click", async () => { if (await vdSpeichern(x, { reakt_cent: null, reakt_am: null, reakt_mit: "" })) { dlg.dataset.geaendert = ""; dlg.close(); toast("Es gilt wieder die Preisliste"); zeichne(); } });
+      dlg.querySelector("[data-av-reaktweg]").addEventListener("click", async () => { if (await vdSpeichern(x, { reakt_cent: null, reakt_am: null, reakt_mit: "" }, vd)) { dlg.dataset.geaendert = ""; dlg.close(); toast("Es gilt wieder die Preisliste"); zeichne(); } });
     }
   }
 
@@ -441,7 +468,7 @@
   function bkWerte(f) {
     const w = {}; for (const [k] of BK_FELDER) w[k] = t(f[k].value);
     Object.assign(w, { farbe: f.farbe_an.checked ? f.farbe.value : "", agb_text: f.agb_text.value.replace(/\r\n/g, "\n").trim(), agb_stand: f.agb_stand.value || null, preise_fest_monate: Number(f.preise_fest_monate.value), abrechnung_tage: Number(f.abrechnung_tage.value), theorie_wieder_prozent: Number(f.theorie_wieder_prozent.value) });
-    w.pruefort = t(f.pruefort.value); w.pruefstelle = t(f.pruefstelle.value); w.behoerden = behLesen(f).filter((h) => h.name);
+    w.pruefort = t(f.pruefort.value); w.pruefstelle = t(f.pruefstelle.value); w.behoerden = behLesen(f).filter((h) => h.name || h.plz || h.termin || h.antrag);
     w.logo = V.logoNeu === undefined ? (V.bk && V.bk.logo) || null : V.logoNeu;
     return w;
   }
@@ -483,10 +510,20 @@
       e.preventDefault();
       const w = bkWerte(f), fs = S.fsId, vorher = V.bk || {}, k = f.querySelector("button[type=submit]");
       if (w.agb_text && !w.agb_stand) { ctx.meldung("Bitte auch den Stand der AGB eintragen.", "fehler"); f.agb_stand.focus(); return; }
+      const ohne = w.behoerden.length ? behLesen(f).findIndex((h) => !h.name && (h.plz || h.termin || h.antrag)) : -1;
+      if (ohne >= 0) { ctx.meldung("Bitte auch den Namen der Führerscheinstelle eintragen.", "fehler"); f.querySelectorAll("[data-av-bh]")[ohne].querySelector("[data-bh=name]").focus(); return; }
       k.disabled = true;
       // Hat inzwischen jemand anderes gespeichert, nichts überschreiben
       const jetzt = await supa.from("fahrschule_briefkopf").select("fahrschule_id,geaendert_am").eq("fahrschule_id", fs).maybeSingle();
-      if (!jetzt.error && jetzt.data && jetzt.data.geaendert_am !== vorher.geaendert_am) { k.disabled = false; ctx.meldung("Jemand anderes hat diese Angaben gerade geändert. Bitte die Seite neu laden.", "fehler"); return; }
+      if (!jetzt.error && jetzt.data && jetzt.data.geaendert_am !== vorher.geaendert_am) {
+        // neuen Stand holen, nur die eigenen Änderungen darüberlegen
+        const eigene = {}, neu = Object.keys(w).filter((n) => n !== "behoerden" && n !== "logo" && String(w[n] == null ? "" : w[n]) !== String(vorher[n] == null ? (bkStd[n] == null ? "" : bkStd[n]) : vorher[n]));
+        for (const n of neu) { if (f[n]) eigene[n] = f[n].value; if (n === "farbe") eigene.farbe_an = f.farbe_an.checked; }
+        try { await bkLaden(true); } catch (x) { k.disabled = false; ctx.meldung("Jemand anderes hat diese Angaben gerade geändert. Bitte gleich noch einmal versuchen.", "fehler"); return; }
+        if (S.fsId !== fs) return;
+        V.entwurf = { fs, w: eigene }; bkZeichne();
+        ctx.meldung("Jemand anderes hat gerade etwas geändert. Der neue Stand ist geladen, deine Eingaben stehen noch da. Bitte prüfen und noch einmal speichern.", "fehler"); return;
+      }
       const r = jetzt.data ? await supa.from("fahrschule_briefkopf").update(w).eq("fahrschule_id", fs).select("*") : await supa.from("fahrschule_briefkopf").insert(Object.assign({ fahrschule_id: fs }, w)).select("*");
       k.disabled = false;
       if (r.error || !r.data || !r.data.length) { ctx.meldung("Nicht gespeichert: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), "fehler"); return; }
@@ -502,5 +539,5 @@
   // Online-Anmeldung übernommen: Namen und Geburtsdatum stehen dort schon getrennt, also gleich mitnehmen
   async function ausAnmeldung(s, a) { if (da()) await vdSpeichern(s, { vorname: t(a.vorname), nachname: t(a.nachname), geburtsdatum: t(a.geburtsdatum).slice(0, 10) || null }); }
   function leeren() { S.vertragsdaten = null; V.bk = null; V.bkFs = null; V.liste = {}; V.entwurf = null; V.logoNeu = undefined; V.behNeu = undefined; } // andere Fahrschule
-  W.BVertrag = { da, akteVertrag, bindeAkteVertrag, vertragDialog, leerDialog, ausAnmeldung, leeren, vdSpeichern, _test: { preise, grundWahl, grundVorschlag, inhalt, fehlt, regeln, centAus, nameTeilen, zeilen, V } };
+  W.BVertrag = { da, akteVertrag, bindeAkteVertrag, vertragDialog, leerDialog, ausAnmeldung, leeren, vdSpeichern, ungespeichert: () => !!V.entwurf || V.logoNeu !== undefined || V.behNeu !== undefined || bkGeaendert(), _test: { preise, grundWahl, grundVorschlag, inhalt, fehlt, regeln, centAus, nameTeilen, zeilen, V } };
 })();

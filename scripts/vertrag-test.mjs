@@ -181,6 +181,9 @@ try {
     await page.waitForSelector("[data-av-unterschrieben]"); await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click();
     await page.locator("dialog[open]", { hasText: "Welches Vertragsdatum gilt" }).waitFor();
     pruefe("M5 anderes Datum in der Akte: Rückfrage", true);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+    pruefe("M5b Rückfrage geschlossen: nichts eingetragen, das Fenster davor ist noch da", await db(page, () => window.__FAKE.tabellen.ausbildungsvertraege[0].status) === "gedruckt" && await page.locator("dialog[open]").count() === 1);
+    await page.locator("dialog[open] button[value=ok]").click(); await page.locator("dialog[open]", { hasText: "Welches Vertragsdatum gilt" }).waitFor();
     await page.locator("dialog[open] button", { hasText: "behalten" }).click();
     await page.waitForFunction(() => /Unterschrieben am/.test(document.querySelector(".av-seite").innerText));
     pruefe("M6 „behalten“: Datum der Akte bleibt, Vertrag gilt", await db(page, () => window.__FAKE.tabellen.schueler.find((s) => s.id === "s2").vertrag_am) === "2026-07-01");
@@ -269,6 +272,50 @@ try {
     await page.waitForSelector(".av-seite"); await page.evaluate(() => { delete BVertrag._test.V.liste.s2; zeichne(); }); await page.waitForSelector(".av-gilt");
     pruefe("W6 neuer gedruckter Vertrag: der gültige steht weiter da, mit Drucken und Führerscheinstelle", /Bis dahin gilt der Vertrag vom 01\.07\.2026/.test(await page.innerText(".av-gilt")) && await page.locator('.av-gilt [data-av-druck="g1"]').count() === 1 && await page.locator('.av-gilt [data-av-amt="g1"]').count() === 1 && await page.locator("[data-av-amt]").count() === 1);
     pruefe("W7 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
+  }
+  { // ---------- Preisliste unvollständig, langsames Netz, Doppeltipp, zwei Personen
+    const { page, ctx, konsole } = await start({ hash: "#akte?id=s1&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]");
+    await page.evaluate(() => { const k = document.querySelector("[data-av-machen]"); k.click(); k.click(); }); await dlg(page).first().waitFor(); await page.waitForTimeout(300);
+    pruefe("X1 Doppeltipp öffnet nur ein Fenster", await dlg(page).count() === 1);
+    await dlg(page).locator("[name=geburtsdatum]").fill("2001-04-12");
+    await page.evaluate(() => { const f = window.__FAKE.functions["public-anmeldung"]; window.__FAKE.functions["public-anmeldung"] = (b) => new Promise((gut) => { window.__weiter = () => gut(f(b)); }); });
+    const [neu] = await Promise.all([ctx.waitForEvent("page"), dlg(page).locator("button[value=ok]").click()]); await page.bringToFront(); await page.waitForFunction(() => window.__weiter);
+    await page.keyboard.press("Escape"); await page.evaluate(() => history.back()); await page.waitForTimeout(500);
+    pruefe("X2 während des Druckens: Knöpfe gesperrt, Esc und Zurück schließen nicht", await dlg(page).count() === 1 && /Wird erstellt/.test(await dlg(page).locator("button[value=ok]").innerText()) && await dlg(page).locator("header button, footer button").evaluateAll((l) => l.every((k) => k.disabled)));
+    await page.evaluate(() => window.__weiter()); await warteAufDruck(page); await neu.close();
+    pruefe("X3 danach genau ein Vertrag, Fenster zu", await db(page, () => window.__FAKE.tabellen.ausbildungsvertraege.length) === 1);
+    // eine Absprache, die inzwischen jemand anderes gespeichert hat (und die schon im Hintergrund geladen wurde), wird nicht überschrieben
+    await page.waitForSelector("[data-av-reakt]"); await page.waitForTimeout(300); await page.click("[data-av-reakt]"); const rk = page.locator("dialog[open]"); await rk.waitFor();
+    await page.evaluate(() => { const z = window.__FAKE.tabellen.schueler_vertragsdaten.find((v) => v.schueler_id === "s1"); Object.assign(z, { reakt_cent: 5000, reakt_am: "2026-01-02", reakt_mit: "Chef" }); S.vertragsdaten = JSON.parse(JSON.stringify(window.__FAKE.tabellen.schueler_vertragsdaten)); });
+    await rk.locator("[name=betrag]").fill("100,00"); await rk.locator("[name=mit]").fill("Schüler"); await rk.locator("button[value=ok]").click();
+    await page.waitForFunction(() => /Jemand anderes hat/.test(document.body.innerText));
+    pruefe("X4 Absprache einer zweiten Person wird nicht überschrieben", await db(page, () => window.__FAKE.tabellen.schueler_vertragsdaten[0].reakt_cent) === 5000);
+    pruefe("X5 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
+  }
+  { // ---------- Klasse ohne eigene Preise: nie ein Vertrag mit falschem Grundbetrag oder ohne Fahrstunde. Quer und mit offener Tastatur ist Platz.
+    const { page, ctx } = await start({ hash: "#akte?id=s1&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]");
+    await page.evaluate(() => { const x = S.schueler.find((q) => q.id === "s1"); x.klasse = "B197"; if (x.ausbildung) x.ausbildung.form = "B197"; });
+    await page.click("[data-av-machen]"); await dlg(page).locator("[name=geburtsdatum]").fill("2001-04-12");
+    const klasse = await dlg(page).locator(".av-preis b").innerText(), f1 = await dlg(page).locator("[data-av-feld]").allInnerTexts();
+    pruefe("Y1 B197 ohne eigene Preise: Preise und Grundbetrag fehlen, „Umschreibung“ ist nicht vorgewählt", /B197/.test(klasse) && f1.join("|") === "Preise für diese Klasse oder ein Paket|Grundbetrag" && await dlg(page).locator("[name=grund]").inputValue() === "" && await dlg(page).locator("button[value=ok]").isDisabled(), klasse + " " + f1.join("|"));
+    await dlg(page).locator("[name=grund]").selectOption("ohne");
+    pruefe("Y2 „Ohne Grundbetrag“ ist eine bewusste Wahl", (await dlg(page).locator("[data-av-feld]").allInnerTexts()).join() === "Preise für diese Klasse oder ein Paket");
+    const platz = []; for (const [b, h] of [[360, 360], [740, 360]]) { await page.setViewportSize({ width: b, height: h }); await page.waitForTimeout(200); platz.push(await page.evaluate(() => { const f = document.querySelector("dialog.av-dialog .dialog-form"); f.scrollTop = 0; const k = document.querySelector("dialog.av-dialog button[value=ok]"); const hoehe = f.clientHeight; k.scrollIntoView(); const r = k.getBoundingClientRect(); return hoehe >= innerHeight * 0.85 && r.bottom <= innerHeight && f.scrollHeight > f.clientHeight; })); if (BILDER) await page.screenshot({ path: join(BILDER, `flach-${b}.png`) }); }
+    pruefe("Y3 flacher Bildschirm: das ganze Fenster rollt, „Vertrag drucken“ ist erreichbar", platz.every(Boolean), platz.join());
+    await ctx.close();
+  }
+  { // ---------- Einstellungen: zweiter PC, Führerscheinstelle ohne Namen
+    const { page, ctx, konsole } = await start({ hash: "#einstellungen?thema=vertrag" }); await page.waitForSelector("form[data-av-bk]"); const B0 = () => window.__FAKE.tabellen.fahrschule_briefkopf[0];
+    const anzahl = (await db(page, B0)).behoerden.length;
+    await page.click("[data-av-bhneu]"); await page.locator("[data-av-bh]").last().locator("[data-bh=plz]").fill("99999"); await page.click("form[data-av-bk] button[type=submit]");
+    await page.waitForFunction(() => /Namen der Führerscheinstelle/.test(document.body.innerText));
+    pruefe("Z1 Führerscheinstelle ohne Namen wird nicht still verworfen", (await db(page, B0)).behoerden.length === anzahl && await page.locator("[data-av-bh]").count() === anzahl + 1);
+    await page.locator("[data-av-bhweg]").last().click();
+    await page.fill("form[data-av-bk] [name=telefon]", "0999 1"); await page.evaluate(() => { Object.assign(window.__FAKE.tabellen.fahrschule_briefkopf[0], { email: "neu@example.org", geaendert_am: "2099-01-01T00:00:00Z" }); });
+    await page.click("form[data-av-bk] button[type=submit]"); await page.waitForFunction(() => /Der neue Stand ist geladen/.test(document.body.innerText));
+    pruefe("Z2 zweiter PC: fremde Änderung ist geladen, die eigene steht noch da, gespeichert ist noch nichts", await page.inputValue("form[data-av-bk] [name=email]") === "neu@example.org" && await page.inputValue("form[data-av-bk] [name=telefon]") === "0999 1" && (await db(page, B0)).telefon === "01234 567");
+    await page.click("form[data-av-bk] button[type=submit]"); await page.waitForFunction(() => window.__FAKE.tabellen.fahrschule_briefkopf[0].telefon === "0999 1");
+    pruefe("Z3 beim zweiten Speichern ist beides da", (await db(page, B0)).email === "neu@example.org"); pruefe("Z4 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
   }
   { // ---------- alte Datenbank: kein Reiter, alles andere wie bisher
     const { page, ctx } = await start({ hash: "#akte?id=s1", vorbereiten: function (F) { F.fehler = { schueler_vertragsdaten: "Could not find the table 'public.schueler_vertragsdaten' in the schema cache" }; } }); await page.waitForSelector(".akte-tabs");

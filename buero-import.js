@@ -726,6 +726,9 @@
       zeigeSchritt(3); knopf.textContent = "Fertig"; knopf.disabled = false;
       toast(modusErg ? `${eg.ok.length} ergänzt, ${erg.ok.length} angelegt` : `${erg.ok.length} Schüler importiert`);
       let offen = eg.ok;
+      // „Ergänzungen rückgängig“ gibt es nur hier: ✕, Esc und die Zurück-Taste fragen vorher, „Fertig“ schließt direkt
+      const halten = () => { if (offen.length) { dlg.dataset.geaendert = "1"; dlg._frage = ["Fenster schließen?", "Danach kannst du die ergänzten Angaben nicht mehr auf einmal zurücknehmen.", "Ja, schließen", "Offen lassen"]; } else { delete dlg.dataset.geaendert; dlg._frage = null; } };
+      halten();
       const ez = s3.querySelector("[data-imp-ergzurueck]");
       if (ez) ez.addEventListener("click", async () => {
         ez.disabled = true;
@@ -734,7 +737,7 @@
         sperre(true);
         try {
           const r = await ergaenzungZurueck(offen, (x) => { fz.textContent = x; });
-          offen = r.rest; fz.textContent = r.text; fz.dataset.impErgmeldung = "1"; toast(r.text, !!r.rest.length);
+          offen = r.rest; halten(); fz.textContent = r.text; fz.dataset.impErgmeldung = "1"; toast(r.text, !!r.rest.length);
           if (r.rest.length) { box.querySelectorAll("p").forEach((p) => { if (p !== fz) p.remove(); }); ez.disabled = false; } else ez.remove();
         } finally { sperre(false); }
       });
