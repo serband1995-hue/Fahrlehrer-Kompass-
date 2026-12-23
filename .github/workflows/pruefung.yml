@@ -62,6 +62,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq poppler-utils
           node scripts/anmeldung-test.mjs
+          node scripts/vertrag-unterschrift-test.mjs
       - name: "Datenbank in echtem Postgres (PGlite): W15 Reaktivierungs-Sperre, W11 Papierkorb-Frist je Fahrschule"
         run: |
           npm i --silent --no-save --prefix /tmp/w15-pg @electric-sql/pglite@0.2.17
@@ -94,6 +95,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/absage-zusage-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/preisrunde-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/vertrag-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/vertrag-unterschrift-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/kalender-abo-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/theorie-qr-sql-test.mjs
@@ -198,6 +200,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/zahlung-test.mjs
       - name: "Ausbildungsvertrag im Büro (R4 C): Angaben, Preise, Druck, Unterschrift, leeres Formular, Briefkopf"
         run: NODE_PATH=$(npm root -g) node scripts/vertrag-test.mjs
+      - name: "Ausbildungsvertrag am Handy oder Tablet unterschreiben (R4 C2): Link, Unterschrift, Widerruf, Büro"
+        run: NODE_PATH=$(npm root -g) node scripts/vertrag-unterschrift-ui-test.mjs
       - name: "Sync-Punkt: grün/gelb/rot, Nicht angekommen, Gerätespeicher (W23)"
         run: NODE_PATH=$(npm root -g) node scripts/sync-status-test.mjs
       - name: "Büro: Seitenleiste (8 Punkte) und Doppelbelegung gesehen (K18)"
