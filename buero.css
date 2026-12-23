@@ -1951,6 +1951,9 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .av-logo:has(#avLogo:focus-visible) label[for=avLogo]{outline:3px solid var(--akzent-line);outline-offset:2px;}
 /* Tastatur offen oder Handy quer: alles rollt zusammen, sonst bleibt für die Felder fast kein Platz */
 @media (max-height:560px){ .av-dialog .dialog-form{display:block;overflow-y:auto;} .av-dialog .dialog-inhalt{overflow:visible;} .av-dialog .av-stand{max-height:none;} }
+.av-form .av-hinweis{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0;padding:10px 14px;border-radius:var(--r-klein);background:var(--gelb-soft);}
+.av-form .av-hinweis[hidden]{display:none;}
+.av-form .av-hinweis .knopf{min-height:44px;}
 .av-gilt{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);}
 .av-eltern label{display:grid;gap:6px;}
 .av-eltern input[type=text]{width:100%;min-width:0;}

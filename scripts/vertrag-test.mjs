@@ -317,6 +317,33 @@ try {
     await page.click("form[data-av-bk] button[type=submit]"); await page.waitForFunction(() => window.__FAKE.tabellen.fahrschule_briefkopf[0].telefon === "0999 1");
     pruefe("Z3 beim zweiten Speichern ist beides da", (await db(page, B0)).email === "neu@example.org"); pruefe("Z4 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
   }
+  { // ---------- Zusammenspiel mit der Akte: Betrag zum Vertragsdatum, spätere Absprache, geänderter Name, Vertrag bei den Dokumenten, Ladefehler
+    const { page, ctx, konsole } = await start({ hash: "#akte?id=s2&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]"); const V2 = () => window.__FAKE.tabellen.schueler_vertragsdaten.find((v) => v.schueler_id === "s2");
+    const akte = await page.evaluate(() => { const alt = S.preise.find((r) => r.art === "reaktivierung"); alt.betrag_cent = 20000; S.preise.push(Object.assign({}, alt, { id: "p13b", betrag_cent: 24000, gueltig_ab: "2026-10-01" })); zeichne(); return document.querySelector(".av-seite").innerText; });
+    await page.click("[data-av-machen]"); await dlg(page).waitFor(); const b1 = await dlg(page).locator("[name=reakt]").inputValue();
+    await dlg(page).locator("[name=datum]").fill(HEUTE); await dlg(page).locator("[name=datum]").dispatchEvent("change"); const b2 = await dlg(page).locator("[name=reakt]").inputValue();
+    await dlg(page).locator("[name=reakt]").fill("99,00"); await dlg(page).locator("[name=datum]").fill("2026-07-01"); await dlg(page).locator("[name=datum]").dispatchEvent("change");
+    pruefe("U1 Reaktivierung im Fenster wie in der Akte: Preis vom Vertragsdatum, folgt dem Datum, Eingetipptes bleibt", /200,00.*Preisliste/s.test(akte) && b1 === "200,00" && b2 === "240,00" && await dlg(page).locator("[name=reakt]").inputValue() === "99,00", [b1, b2].join());
+    await dlg(page).locator("[name=reakt]").fill("240,00"); await dlg(page).locator("[name=eltern1]").fill("Pat Jung");
+    const [neu] = await Promise.all([ctx.waitForEvent("page"), dlg(page).locator("button[value=ok]").click()]); await warteAufDruck(page); await neu.close(); await page.waitForSelector("[data-av-unterschrieben]"); await page.waitForTimeout(300);
+    await page.click("[data-av-reakt]"); const rk = page.locator("dialog[open]"); await rk.waitFor(); await rk.locator("[name=betrag]").fill("99,00"); await rk.locator("[name=mit]").fill("Mutter"); await rk.locator("button[value=ok]").click(); await page.waitForFunction(() => !document.querySelector("dialog[open]")); await page.waitForTimeout(300);
+    await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click(); await page.waitForFunction(() => /spätere Absprache/.test(document.body.innerText));
+    pruefe("U2 Absprache nach dem Drucken bleibt beim Unterschreiben stehen", (await db(page, V2)).reakt_cent === 9900 && (await db(page, V2)).reakt_mit === "Mutter");
+    await page.evaluate(() => { const x = S.schueler.find((q) => q.id === "s2"); x.name = "Kim Neu"; x.ausbildung = Object.assign({}, x.ausbildung, { geburtsdatum: "2008-03-03" }); zeichne(); });
+    await page.click("[data-av-machen]"); await dlg(page).waitFor(); const hin = await dlg(page).locator("[data-av-anders]").innerText(), vorName = await dlg(page).locator("[name=nachname]").inputValue();
+    if (BILDER) await page.screenshot({ path: join(BILDER, "akte-anders.png") });
+    await dlg(page).locator("[data-av-ausakte]").click();
+    pruefe("U3 Name oder Geburtsdatum in der Akte geändert: Hinweis und Übernehmen", /Kim Neu, geboren am 03.03.2008/.test(hin) && vorName === "Jung" && await dlg(page).locator("[name=nachname]").inputValue() === "Neu" && await dlg(page).locator("[name=geburtsdatum]").inputValue() === "2008-03-03" && await dlg(page).locator("[data-av-anders]").isHidden(), hin);
+    pruefe("U4 keine Fehler in der Konsole", !konsole.length, konsole.join(" | ")); await ctx.close();
+  }
+  { // ---------- Vertrag liegt schon bei den Dokumenten (Online-Anmeldung, Scan)
+    const { page, ctx } = await start({ hash: "#schueler" }); await page.waitForTimeout(300);
+    await page.evaluate(() => { const T = window.__FAKE.tabellen; T.schueler_dokumente = (T.schueler_dokumente || []).concat({ id: "d9", fahrschule_id: S.fsId, schueler_id: "s1", art: "vertrag", dateiname: "x.pdf", mime: "application/pdf", groesse: 1, pfad: "x", erstellt_am: "2026-11-02T10:00:00Z", geloescht_am: null }); location.hash = "#akte?id=s1&reiter=vertrag"; });
+    await page.waitForFunction(() => /liegt schon bei den Dokumenten/.test((document.querySelector(".av-seite") || {}).innerText || ""), null, { timeout: 8000 });
+    pruefe("U5 Vertrag bei den Dokumenten: kein „Noch kein Vertrag“, kein hervorgehobener Knopf", !/Noch kein Vertrag/.test(await page.innerText(".av-seite")) && await page.locator(".av-seite .knopf.haupt").count() === 0 && await page.locator('.av-seite a[href*="dokumente"]').count() === 1);
+    const lade = await page.evaluate(async () => { S.vertragsdaten = null; window.__FAKE.fehler = { schueler_vertragsdaten: "Failed to fetch" }; await ladeDaten(); const t = document.getElementById("toast").textContent, f = S.vertragsdaten; window.__FAKE.fehler = {}; await ladeDaten(); return [t, f, Array.isArray(S.vertragsdaten)]; });
+    pruefe("U6 Laden der Absprachen scheitert: Meldung statt stiller Preisliste, danach wieder da", /Vertragsdaten konnten nicht geladen werden/.test(lade[0]) && lade[1] === null && lade[2], JSON.stringify(lade)); await ctx.close();
+  }
   { // ---------- alte Datenbank: kein Reiter, alles andere wie bisher
     const { page, ctx } = await start({ hash: "#akte?id=s1", vorbereiten: function (F) { F.fehler = { schueler_vertragsdaten: "Could not find the table 'public.schueler_vertragsdaten' in the schema cache" }; } }); await page.waitForSelector(".akte-tabs");
     pruefe("D1 Tabelle fehlt: kein Reiter „Vertrag“", await page.locator('[data-akte-reiter="vertrag"]').count() === 0 && await page.locator('[data-akte-reiter="dokumente"]').count() === 1); await ctx.close();
