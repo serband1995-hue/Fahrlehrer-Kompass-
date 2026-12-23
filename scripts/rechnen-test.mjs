@@ -360,7 +360,8 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   gleich("Konto Simulator-Termin + Simulator-Beleg: kein doppeltes Offen", 0, k.offenCent);
   k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 390, "Grundbetrag"), beleg(2, "2026-02-01", 49, "Simulator")] }); gleich("Konto Simulator-Beleg ohne Simulator-Leistung: eigene Leistung", 4900, k.fremd.Simulator);
   k = rechne({ paket: Object.assign({}, paket, { posten: paket.posten.concat([{ art: "pruefung_theorie", bezeichnung: "Theorie", anzahl: 1, preis_cent: 0 }]) }), belege: [beleg(1, "2026-01-10", 1000, "Paket"), beleg(2, "2026-01-11", 180, "Vorstellung zur theoretischen Prüfung")] });
-  gleich("Konto Theorieprüfung im Paket: Beleg zählt", 118000, k.bezahltCent);
+  // Richter 23.12. (R4 A): Posten mit 0 € und Paket schon ganz bezahlt → die Zahlung ist eine eigene Leistung, kein Guthaben (vorher 118000)
+  gleich("Konto Theorieprüfung mit 0 € im bezahlten Paket: eigene Leistung, kein Guthaben", "100000|18000|ausgeglichen", [k.bezahltCent, k.fremdCent, k.status].join("|"));
   // 23. Richter: Freitext zählt nur bei genauem Treffer als eigene Leistung
   k = rechne({ vertragAm: "2026-01-05", belege: [beleg(1, "2026-01-05", 439, "Grundbetrag und Lernapp"), beleg(2, "2026-01-06", 10, "Lernapp ")] });
   gleich("Konto „Grundbetrag und Lernapp“ zählt mit, „Lernapp“ genau nicht", "43900|1000", k.bezahltCent + "|" + (k.fremd.Lernapp || 0));
@@ -410,6 +411,9 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
       gleich("Ausfall: „mehr als im Paket“ = einzeln berechnet (300 Zufallsfälle)", 0, falsch); }
     const drittel = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1", { bis: "12:15" })], preis: () => ({ cent: 10000, einheit: "fahrt" }) }).leistungen[0]; gleich("Ausfall: Preis je Fahrt, 1 von 3 → Menge mit 2 Stellen (passt in die Rechnung)", "0.33|3300", drittel.menge + "|" + drittel.cent);
     const proFahrt = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1"), ns("2", { datum: "2026-02-04" })], preis: () => ({ cent: 10000, einheit: "fahrt" }) }); gleich("Ausfall: Preis je Fahrt → halb und ganz", "5000,10000", proFahrt.leistungen.map((z) => z.cent).join(","));
+    // Preisrunde und Ausfall zusammen: Der Preis des Ausfalls richtet sich wie jede Fahrt nach dem Vertragsdatum, ohne Vertrag nach dem Tag der Anlage (preisTag)
+    { const nachTag = (x) => KR.kontoRechnen(Object.assign({ heute: HEUTE, jetztMin: 600, termine: [ns("1"), fahrt("2026-02-03")], preis: (art, bez, tag) => (art === "grundbetrag" ? undefined : tag < "2026-02-01" ? 6000 : 7000) }, x || {})).leistungen.filter((z) => z.art !== "grundbetrag").map((z) => z.cent).join(",");
+      gleich("Ausfall nach einer Preiserhöhung: alter Vertrag alter Preis, ohne Vertrag Preis vom Tag der Anlage, sonst Tag des Termins", "6000,12000|6000,12000|7000,14000", [nachTag({ vertragAm: "2026-01-10" }), nachTag({ preisTag: "2026-01-12" }), nachTag()].join("|")); }
     const ohne = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1")], preis: () => undefined }); gleich("Ausfall: ohne Preis nie still 0 €", true, ohne.unvollstaendig); }
   // 12b. Theorieprüfung steckt im Paket als „Sonstiges“: die Zahlung dafür zählt zum Paket; ohne sie im Paket bleibt sie eine eigene Leistung
   { const mitTheorie = (bez) => KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, paket: { name: "P", verkauft_am: "2026-01-02", gesamt_cent: 100000, posten: [{ art: "sonstiges", bezeichnung: bez, anzahl: 1, preis_cent: 12900 }] }, belege: [{ id: "t1", nummer: 1, datum: "2026-01-03", betrag: 129, zweck: "Vorstellung zur theoretischen Prüfung" }] });

@@ -213,6 +213,14 @@ function zmEmpfaengerText(liste) {
   if (liste.length === 1 && liste[0][0] === "Schüler") return liste[0][1]; // wie bisher: nur die Adresse
   return liste.map(([w, a]) => `${w} (${a})`).join(" und ");
 }
+// Preis der Prüfungsvorstellung für diesen Schüler: der Preis vom Vertrag, wie im Schülerkonto (liegt der Vertrag vor dem ersten Preis, gilt der früheste)
+function zmPruefPreis(x, art, klasse) {
+  if (typeof preisAm !== "function") return undefined;
+  const a = art === "theorie" ? "pruefung_theorie" : "pruefung_praxis", p = preisAm(a, klasse || null, null, schuelerPreisTag(x) || KR.todayISO());
+  if (p !== undefined) return p;
+  const erster = (S.preise || []).filter((r) => r.art === a && (r.klasse || null) === (klasse || null)).sort(prOrdnen)[0];
+  return erster ? preisAm(a, klasse || null, null, erster.gueltig_ab) : undefined;
+}
 // Welche Knöpfe gibt es für diesen Schüler, mit vorbelegtem Betrag und „wofür“?
 function zmAngebote(x) {
   const heute = KR.todayISO(), liste = [];
@@ -224,7 +232,7 @@ function zmAngebote(x) {
   geplant.sort((a, b) => a.datum.localeCompare(b.datum));
   if (geplant.length && istAktiv(x)) {
     const p = geplant[0], klasse = p.klasse || klasseVon(x);
-    const preis = typeof preisAm === "function" ? preisAm(p.art === "theorie" ? "pruefung_theorie" : "pruefung_praxis", klasse || null, null, heute) : undefined;
+    const preis = zmPruefPreis(x, p.art, klasse);
     const wofuer = (p.art === "theorie" ? "Theorieprüfung" : "Praktische Prüfung") + (klasse ? " Klasse " + klasse : "");
     liste.push({ art: "pruefung", betrag: zmBetragFeld(preis), wofuer: wofuer.slice(0, 80) });
   }
@@ -391,7 +399,7 @@ function zmKarteDaten(p) {
   if (!x || (typeof istAktiv === "function" && !istAktiv(x))) return null;
   const klasse = p.klasse || klasseVon(x);
   const wofuer = ((p.art === "theorie" ? "Theorieprüfung" : "Praktische Prüfung") + (klasse ? " Klasse " + klasse : "")).slice(0, 80);
-  const preis = typeof preisAm === "function" ? preisAm(p.art === "theorie" ? "pruefung_theorie" : "pruefung_praxis", klasse || null, null, KR.todayISO()) : undefined;
+  const preis = zmPruefPreis(x, p.art, klasse);
   const cent = zmBetragCent(zmBetragFeld(preis));
   const gesendet = zmFuerPruefungGesendet(p);
   const echt = zmEcht();

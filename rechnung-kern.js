@@ -28,6 +28,7 @@
   function quelle(z) {
     if (z.art === "grundbetrag") return "grundbetrag";
     if (z.art === "paket") return "paket|" + z.datum + "|" + z.text;
+    if (z.flat) return z.art + "|flat"; // Simulator-Flat: einmal je Schüler, egal an welchem Tag die erste Sitzung war
     if (z.ausfall) return "ausfall|" + z.art + "|" + z.datum; // nicht erschienen oder zu spät abgesagt, berechnet
     return z.art + "|" + z.datum;
   }

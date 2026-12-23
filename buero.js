@@ -689,9 +689,21 @@ function reaktBetragAlt() {
   const k = (S.fs && S.fs.konfiguration) || {};
   return Number(k.reaktivierungBetrag) > 0 ? Number(k.reaktivierungBetrag) : REAKT_STANDARD;
 }
+// Tag, dessen Preise für diesen Schüler gelten: Vertragsdatum; fehlt es, der Tag, an dem er angelegt wurde. Ohne diesen Rückfall träfe eine
+// Preiserhöhung alle Schüler ohne Vertragsdatum sofort, obwohl bestehende Verträge ihren Preis behalten.
+function schuelerPreisTag(s) {
+  const v = String((s && s.vertrag_am) || "").slice(0, 10);
+  if (v) return v;
+  const e = s && s.erstellt_am ? new Date(s.erstellt_am) : null;
+  return e && !isNaN(e) ? e.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }) : "";
+}
 function reaktBetrag(s) {
-  const tag = (s && s.vertrag_am) || KR.todayISO();
-  const p = typeof preisAm === "function" ? preisAm("reaktivierung", null, null, tag) : undefined;
+  const tag = schuelerPreisTag(s) || KR.todayISO();
+  let p = typeof preisAm === "function" ? preisAm("reaktivierung", null, null, tag) : undefined;
+  if (p == null && s && !s.vertrag_am && S.preise) { // ohne Vertragsdatum: angelegt vor dem ersten Eintrag → der früheste Preis; damals „entfällt“ → der von heute (wie die Sperre)
+    const erster = S.preise.filter((r) => r.art === "reaktivierung" && !r.klasse).sort(prOrdnen)[0];
+    p = preisAm("reaktivierung", null, null, p === undefined && erster && erster.gueltig_ab <= KR.todayISO() ? erster.gueltig_ab : KR.todayISO());
+  }
   // Prüf-Team K9: 0 € (Aktion) und „entfällt“ gelten wie eingetragen; nur ohne Eintrag (undefined) der alte Betrag
   return p === undefined ? reaktBetragAlt() : (p || 0);
 }
@@ -4634,6 +4646,13 @@ const V_TYP = { akademie: "Fahr-Akademie", simulator: "Simulator-Flat" };
 const V_STATUS = { empfohlen: ["gelb", "empfohlen"], zugangsdaten_ausgegeben: ["blau", "Zugang ausgegeben"], bezahlt: ["gruen", "bezahlt"], storniert: ["", "storniert"] };
 function vkKonfig() { return ((S.fs && S.fs.konfiguration) || {}).akademieVermittlung || {}; }
 function vkVorschlag(typ) {
+  // Eine Stelle für Preise: Steht Simulator oder Lernapp genau einmal in der Preisliste, gilt dieser Preis (auch nach einer Preisrunde)
+  if (S.preise && typeof prPositionen === "function") {
+    const pos = [...prPositionen().values()].filter((z) => z[0].art === (typ === "simulator" ? "simulator" : "lernapp"));
+    const z = pos.length === 1 ? prZeileAm(pos[0], KR.todayISO()) : null;
+    if (z && z.betrag_cent != null && (typ !== "simulator" || z.einheit === "flat")) // verkauft wird die Flat, nie der Preis einer Sitzung
+      return z.betrag_cent / 100;
+  }
   const c = vkKonfig();
   const b = typ === "simulator" ? c.betragSimulator : c.betragAkademie;
   return b != null && b !== "" ? Number(b) : (typ === "akademie" ? 100 : 149); // Akademie 100 € (Serband 08.10.2026), Simulator-Flat 149 € (Webseite)
@@ -6059,7 +6078,7 @@ async function ladeDaten() {
       supa.from("buero_personen").select("id,name,telefon,hat_pin,pin_neu_noetig,pin_frei_bis,darf_verwalten,aktiv,gesperrt_bis").eq("fahrschule_id", fsId).order("name"),
       alleSeiten(() => supa.from("theorie_teilnahme").select("id,schueler_id,lektion,datum,bearbeiter").eq("fahrschule_id", fsId).is("entfernt_am", null).order("datum").order("id")).catch(() => null),
       supa.from("fahrschule_fahrzeuge").select("*").eq("fahrschule_id", fsId).eq("aktiv", false).order("erstellt_am"),
-      supa.from("fahrschule_preise").select("*").eq("fahrschule_id", fsId).order("gueltig_ab").order("angelegt_am"),   // K9; fehlt die Tabelle → null
+      alleSeiten(() => supa.from("fahrschule_preise").select("*").eq("fahrschule_id", fsId).order("gueltig_ab").order("angelegt_am").order("id")),   // K9; fehlt die Tabelle → null. Seitenweise: nach etwa 12 Preisrunden wären es über 1000 Zeilen, und die neuesten Preise fehlten still
       supa.from("fahrschule_zahlungsdaten").select("*").eq("fahrschule_id", fsId).maybeSingle(),   // Werkstatt 11 (Zahlungsmail); fehlt die Tabelle → Abschnitt „noch nicht eingerichtet“
       alleSeiten(() => supa.from("zahlungs_mails").select("*").eq("fahrschule_id", fsId).order("angelegt_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX),
       alleSeiten(() => supa.from("fahrzeug_konflikt_gesehen").select("*").eq("fahrschule_id", fsId).order("gesehen_am", { ascending: false }).order("id"), 1000, GEKAPPT_MAX),   // K18; fehlt die Tabelle → null, kein „Gesehen“-Knopf

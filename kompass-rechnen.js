@@ -754,13 +754,15 @@
     }
     return aus;
   }
-  /* o: { heute, jetztMin, vertragAm, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
+  /* o: { heute, jetztMin, vertragAm, preisTag, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
      preis(art, bez, datum) → Cent | null („entfällt“) | undefined (fehlt) | { cent, einheit, angenommenAb } (Einheit „fahrt“/„pauschal“: je Termin
      statt je 45 Minuten; angenommenAb: Tag vor dem ersten Preis, es gilt der früheste).
+     preisTag: fehlt das Vertragsdatum, gelten die Preise dieses Tages (Schüler angelegt am), damit eine Preiserhöhung nie laufende Schüler trifft.
      termineAb: ab diesem Tag sind Termine geladen (ältere fehlen). Liegt der Vertrag davor, ist das Konto „teilweise“ gerechnet und nie Guthaben. */
   function kontoRechnen(o) {
     o = o || {};
     const heute = o.heute || todayISO(), jetzt = Number(o.jetztMin) || 0, vertrag = o.vertragAm ? String(o.vertragAm).slice(0, 10) : "";
+    const preisTag = vertrag || (o.preisTag ? String(o.preisTag).slice(0, 10) : "");
     const preis = typeof o.preis === "function" ? o.preis : function () { return undefined; };
     const paket = o.paket && !o.paket.storniert_am ? o.paket : null;
     const leistungen = [], fehlt = [], angenommen = [];
@@ -819,14 +821,22 @@
       ohneVertrag = true; fehlt.push("Grundbetrag (Vertragsdatum fehlt)");
       hinweise.push("Das Vertragsdatum fehlt: der Grundbetrag ist nicht gerechnet. Bitte in der Akte unter „Bearbeiten“ eintragen.");
     }
+    // Simulator-Flat: einmal bezahlt, beliebig oft. Steckt sie schon im Paket (eigener Posten oder „… inkl. Simulator-Flat“), kostet keine Sitzung extra.
+    const flatImPaket = !!paket && (Array.isArray(paket.posten) ? paket.posten : []).some((p) => p && /simulator[\s-]*flat/i.test(String(p.bezeichnung || "")));
+    let flatDa = false;
     for (const e of einzel) {
       const m = KONTO_POSTEN[e.k];
       let n = ueRund(e.n);
+      if (e.k === "simulator" && !e.ausfall) {
+        const p = preis(m.art, m.bez, preisTag || e.datum), flat = p !== null && typeof p === "object" && p.einheit === "flat";
+        if (flatImPaket || (flat && paketArten.simulator)) continue;
+        if (flat) { if (!flatDa) zeile(e.datum, e.k, "Simulator-Flat", 1, p, { flat: true }); flatDa = true; continue; }
+      }
       if (paket && frei[e.k] > 0) { const im = Math.min(n, frei[e.k]); frei[e.k] = ueRund(frei[e.k] - im); n = ueRund(n - im); }
       if (n <= 0) continue;
       const extra = { ueberPaket: !!paket };
       if (e.ausfall) { extra.ausfall = true; extra.anteil = ueRund(e.anteil * n / e.n); } // Preis „je Fahrt“: Anteil auf 2 Stellen, sonst passt die Menge in keine Rechnung
-      zeile(e.datum, e.k, (e.ausfall ? "Nicht erschienen oder zu spät abgesagt: " : "") + m.text + (paket ? ", über das Paket hinaus" : ""), n, preis(m.art, m.bez, vertrag || e.datum), extra);
+      zeile(e.datum, e.k, (e.ausfall ? "Nicht erschienen oder zu spät abgesagt: " : "") + m.text + (paket ? ", über das Paket hinaus" : ""), n, preis(m.art, m.bez, preisTag || e.datum), extra);
     }
     // 3. Zahlungen. Ein Gegenbeleg (Storno) hat als Zweck den freien Grund: die Art kommt vom Original (storno_von).
     const zahlungen = [], nach = new Map((o.belege || []).filter(Boolean).map((b) => [b.id, b]));
@@ -835,7 +845,7 @@
     /* Theorieprüfung im Paket: Eine Zahlung dafür zählt nur zum Paket, solange dort noch etwas offen ist, und höchstens bis zum Preis des Postens.
        Wer durchfällt und die Wiederholung bezahlt, hat sonst scheinbar ein Guthaben (Fehlersucher Daten 23.12.). Stornierte Zahlungen heben sich auf. */
     const extraTheorie = new Set();
-    if (theorieImPaket > 0) {
+    if (paketArten.pruefung_theorie) {
       const alle = (o.belege || []).filter(Boolean), weg = new Set(alle.filter((b) => b.storno_von && nach.has(b.storno_von)).flatMap((b) => [b.id, b.storno_von]));
       const theorie = (b) => /^vorstellung zur theoretischen prüfung$/i.test(String(artVon(b).zweck || "").trim()), cent = (b) => Math.round((Number(b.betrag) || 0) * 100);
       let rest = Math.min(theorieImPaket, leistungen.reduce((s, z) => s + (z.cent || 0), 0) - alle.filter((b) => !theorie(b) && !kontoFremdZweck(artVon(b).zweck, paketArten, hatSim)).reduce((s, b) => s + cent(b), 0));

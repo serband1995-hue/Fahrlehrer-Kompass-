@@ -865,6 +865,32 @@ body.kiosk .rollen-streifen{display:none;}
 .pr-kopf { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; justify-content:space-between; margin-bottom:10px; }
 .pr-speichern { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .pr-tabelle { table-layout:fixed; }
+.pr-knoepfe { display:flex; flex-wrap:wrap; gap:8px; }
+/* Preisrunde */
+.rd-geplant ul, .rd-gruppe ul { list-style:none; margin:0; padding:0; }
+.rd-plan { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line-soft); }
+.rd-plan .klein { display:block; } .rd-plan .knopf { min-height:44px; }
+.rd-gruppe { border-bottom:1px solid var(--line-soft); }
+.rd-gruppe summary { display:flex; align-items:center; gap:4px; min-height:56px; cursor:pointer; list-style:none; }
+.rd-gruppe summary::-webkit-details-marker { display:none; }
+.rd-gruppe summary::after { content:"›"; margin-left:auto; padding:0 10px; font-size:30px; line-height:1; color:var(--txt); transition:transform .15s; }
+.rd-gruppe[open] summary::after { transform:rotate(90deg); }
+.rd-haken { flex:none; display:grid; place-items:center; width:44px; min-height:44px; margin-left:-10px; cursor:pointer; } .rd-haken input { width:22px; height:22px; margin:0; }
+.rd-g-name [data-rd-info] { color:var(--muted); } .rd-g-name [data-rd-info] b { color:var(--txt); }
+.rd-dialog .dialog-inhalt { scroll-padding-bottom:90px; } .rd-dialog [name=wert][aria-invalid="true"] { border:2px solid var(--rot); }
+.rd-dialog .bk-preisfeld input:disabled { background:transparent; border-style:dashed; color:var(--muted); }
+.rd-schon { padding:10px 12px; border-radius:var(--r-klein); background:var(--gelb-soft); }
+.rd-hand { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; color:var(--blau); } .rd-hand[hidden] { display:none; } .rd-hand .knopf { min-height:44px; }
+.rd-g-name { min-width:0; } .rd-g-name .klein { display:block; }
+.rd-gruppe ul { padding:0 0 10px; }
+.rd-zeile { display:grid; grid-template-columns:minmax(0,1fr) auto 16px 138px; gap:4px 10px; align-items:center; padding:6px 0; }
+.rd-alt { color:var(--muted); text-align:right; white-space:nowrap; } .rd-pfeil { color:var(--muted); text-align:center; }
+.rd-zeile.anders .rd-name { font-weight:600; }
+.rd-danach { display:block; font-weight:normal; }
+.rd-zeile .bk-preisfeld { justify-self:end; }
+@media (max-width:560px) { .rd-zeile { grid-template-columns:minmax(0,1fr) 16px 138px; padding:10px 0; } .rd-zeile .rd-name { grid-column:1 / -1; } .rd-alt { text-align:left; }
+  .rd-zeile.kurz { grid-template-columns:minmax(0,1fr) auto 126px; gap:4px 8px; padding:5px 0; } .rd-zeile.kurz .rd-name { grid-column:auto; } .rd-zeile.kurz .rd-pfeil { display:none; } .rd-zeile.kurz .rd-alt { text-align:right; }
+  .formular.rd-kopf { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px 10px; } }
 .pr-tabelle .pr-c-preis { width:190px; } .pr-tabelle .pr-c-plan { width:200px; } .pr-tabelle .pr-c-tun { width:100px; }
 .pr-tabelle tbody tr.pr-zeile:hover { background:transparent; }
 .pr-tabelle tr.pr-gruppe th { font-size:15px; text-transform:none; letter-spacing:0; color:var(--txt, inherit); padding:20px 12px 6px; border-bottom:2px solid var(--line-soft); white-space:normal; }
@@ -1036,6 +1062,7 @@ body.kiosk .rollen-streifen{display:none;}
 .bk-gesamt{position:sticky;bottom:-20px;z-index:1;background:var(--surface);border-top:2px solid var(--line);margin:16px -24px -20px;padding:12px 24px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;}
 .bk-gesamt > span:first-child{font-weight:700;}
 .bk-gesamt b{font-size:24px;margin-left:auto;white-space:nowrap;}
+.bk-gesamt.rd-summe b{font-size:16px;margin-left:0;}
 .bk-gesamt .klein{flex-basis:100%;text-align:right;color:var(--muted);}
 .bk-gesamt .klein:empty{display:none;}
 .bk-gesamt .klein .marke-pill{white-space:normal;}
