@@ -22,7 +22,7 @@ export type Vertrag = {
   paket: { name: string } | null; posten: Posten[]; bei_bedarf: Posten[]; gebuehren: Posten[]; regeln: Regeln;
   agb?: { text: string; stand: string } | null; // AGB-Text als Anlage; ohne Text nur der Verweis auf die Adresse
   leer?: boolean;                      // leeres Formular zum Ausfüllen von Hand
-  weg: "vor_ort" | "online";           // online = Unterschrift per Link außerhalb der Fahrschule: dann mit Widerrufsbelehrung
+  weg: "vor_ort" | "zuhause" | "online"; // zuhause = Papier mitgenommen, online = Unterschrift per Link: beides außerhalb der Fahrschule, dann mit Widerrufsbelehrung
 };
 export type Signatur = { rolle: "fahrschule" | "schueler" | "eltern"; name: string; zeitIso: string; jpeg: Uint8Array; weg: string };
 
@@ -36,10 +36,13 @@ const person = (p: Person) => `${p.vorname} ${p.nachname}`.trim();
 const leer = (t: unknown) => !String(t ?? "").trim();
 const agbText = (v: Vertrag) => (v.agb && !leer(v.agb.text) ? v.agb.text : "");
 
+const mitWiderruf = (v: Vertrag) => v.weg !== "vor_ort";
+
 // Was fehlt noch, bevor gedruckt werden darf? Leere Liste = der Knopf „Vertrag drucken“ geht an.
 export function fehlt(v: Vertrag): string[] {
   const f: string[] = [], s = v.schueler, a = v.firma;
   if (leer(a.name) || leer(a.strasse) || leer(a.plz) || leer(a.ort)) f.push("Name und Anschrift der Fahrschule (Einstellungen)");
+  if (mitWiderruf(v) && leer(a.email)) f.push("E-Mail der Fahrschule für den Widerruf (Einstellungen)");
   if (v.leer) return f; // leeres Formular: den Rest trägt man von Hand ein
   if (leer(s.vorname) || leer(s.nachname)) f.push("Vor- und Nachname");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.geburtsdatum || "")) f.push("Geburtsdatum");
@@ -118,10 +121,10 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
     { art: "absatz", text: "Den Antrag auf den Führerschein stellen Sie selbst bei der Führerscheinstelle Ihres Wohnorts. Dieser Vertrag ersetzt den Antrag nicht. Auf die Fristen der Behörde achten Sie selbst." },
     { art: "ueberschrift", text: "7. Datenschutz" },
     { art: "absatz", text: `Wir nutzen Ihre Daten, um Sie auszubilden, abzurechnen und gesetzliche Pflichten zu erfüllen (Art. 6 Abs. 1 Buchst. b und c DSGVO). Soweit es dafür nötig ist, geben wir sie an die Führerscheinstelle, die Prüfstelle und unsere Dienstleister weiter. Sie haben das Recht auf Auskunft, Berichtigung und Löschung und können sich bei der Datenschutzaufsicht beschweren.${leer(a.datenschutz_url) ? "" : ` Mehr dazu: ${a.datenschutz_url}`}` },
-    { art: "ueberschrift", text: v.weg === "online" ? "8. AGB und Widerruf" : "8. AGB" },
+    { art: "ueberschrift", text: mitWiderruf(v) ? "8. AGB und Widerruf" : "8. AGB" },
     { art: "absatz", text: `Es gelten unsere Allgemeinen Geschäftsbedingungen (AGB)${agbText(v) ? ` in der beigefügten Fassung${v.agb!.stand ? ` vom ${datumDE(v.agb!.stand)}` : ""}${a.agb_url ? `, auch zu finden unter ${a.agb_url}` : ""}` : `. Sie stehen unter ${a.agb_url}`}. Steht in diesem Vertrag etwas anderes, gilt der Vertrag.` },
-    v.weg === "online"
-      ? { art: "absatz", text: "Weil Sie diesen Vertrag online schließen, können Sie ihn 14 Tage lang ohne Angabe von Gründen widerrufen. Die Widerrufsbelehrung mit Formular ist als Anlage beigefügt." }
+    mitWiderruf(v)
+      ? { art: "absatz", text: `${v.weg === "online" ? "Weil Sie diesen Vertrag online schließen" : "Weil Sie diesen Vertrag nicht in den Räumen der Fahrschule unterschreiben"}, können Sie ihn 14 Tage lang ohne Angabe von Gründen widerrufen. Die Widerrufsbelehrung mit Formular ist als Anlage beigefügt.` }
       : { art: "absatz", text: "Dieser Vertrag wird in den Räumen der Fahrschule geschlossen. Ein gesetzliches Widerrufsrecht besteht dafür nicht." },
     { art: "ueberschrift", text: "9. Sonstiges" },
     { art: "absatz", text: "Absprachen, die von diesem Vertrag abweichen, halten wir in Textform fest. Ist eine Regelung unwirksam, bleibt der übrige Vertrag gültig. An Verfahren vor einer Verbraucherschlichtungsstelle nehmen wir nicht teil." },
@@ -142,10 +145,10 @@ export function unterschriftFelder(v: Vertrag, sig: Signatur[]): Block[] {
   }
   const digital = sig.length > 0, reihen = Math.ceil(felder.length / (felder.length === 3 ? 3 : 2));
   return [
-    { art: "platz", hoehe: 70 + (v.weg === "online" ? 30 : 0) + reihen * 102 }, // Überschrift, Häkchen und alle Unterschriften auf einer Seite: nie ein loses Unterschriften-Blatt
+    { art: "platz", hoehe: 70 + (mitWiderruf(v) ? 30 : 0) + reihen * 102 }, // Überschrift, Häkchen und alle Unterschriften auf einer Seite: nie ein loses Unterschriften-Blatt
     { art: "ueberschrift", text: "Bestätigung und Unterschriften" },
     { art: "haken", an: digital, text: "Ich habe die AGB und die Datenschutzhinweise vor der Unterschrift bekommen." },
-    ...(v.weg === "online" ? [{ art: "haken", an: digital, text: "Ich möchte, dass die Ausbildung schon vor Ende der 14 Tage beginnt.", klein: "Widerrufe ich danach, bezahle ich die Leistungen, die ich bis dahin bekommen habe." } as Block] : []),
+    ...(mitWiderruf(v) ? [{ art: "haken", an: digital, text: "Ich möchte, dass die Ausbildung schon vor Ende der 14 Tage beginnt.", klein: "Widerrufe ich danach, bezahle ich die Leistungen, die ich bis dahin bekommen habe." } as Block] : []),
     { art: "abstand", hoehe: 6 },
     { art: "felder", felder },
   ];
@@ -170,7 +173,7 @@ export function leseVertrag(j: unknown): Vertrag {
   const posten = (x: unknown): Posten[] => l(x, 40).map(o).map((p) => ({ bezeichnung: t(p.bezeichnung), einheit: t(p.einheit, 40), anzahl: z(p.anzahl, 0, 999, 0), preis_cent: Math.round(z(p.preis_cent, 0, 10000000, -1)) })).filter((p) => p.bezeichnung);
   const v = o(j), a = o(v.firma), s = o(v.schueler), r = o(v.regeln), pk = o(v.paket), agb = o(v.agb), wort = (k: Record<string, unknown>, f: string, n = 160) => t(k[f], n);
   return {
-    datum: tag(v.datum), klasse: t(v.klasse, 20), klasse_name: t(v.klasse_name, 80) || t(v.klasse, 20), minderjaehrig: v.minderjaehrig === true, bf17: v.bf17 === true, leer: v.leer === true, weg: v.weg === "online" ? "online" : "vor_ort",
+    datum: tag(v.datum), klasse: t(v.klasse, 20), klasse_name: t(v.klasse_name, 80) || t(v.klasse, 20), minderjaehrig: v.minderjaehrig === true, bf17: v.bf17 === true, leer: v.leer === true, weg: v.weg === "online" || v.weg === "zuhause" ? v.weg : "vor_ort",
     eltern: l(v.eltern, 2).map((e) => t(e, 100)).filter(Boolean), vorbesitz: l(v.vorbesitz, 16).map((e) => t(e, 5)).filter(Boolean),
     firma: { name: wort(a, "name"), vertreten: wort(a, "vertreten"), strasse: wort(a, "strasse"), plz: wort(a, "plz", 10), ort: wort(a, "ort", 80), register: wort(a, "register"), telefon: wort(a, "telefon", 40), email: wort(a, "email", 200), ustid: wort(a, "ustid", 40), aufsicht: wort(a, "aufsicht"),
       farbe: /^#[0-9a-f]{6}$/i.test(t(a.farbe)) ? t(a.farbe) : undefined, logo: jpegAusDataUrl(a.logo), agb_url: wort(a, "agb_url", 200), datenschutz_url: wort(a, "datenschutz_url", 200), preise_hinweis: wort(a, "preise_hinweis", 200) },
@@ -184,7 +187,7 @@ export function leseVertrag(j: unknown): Vertrag {
 
 // Gesetzliches Muster (Anlagen 1 und 2 zu Art. 246a EGBGB), mit den Daten der Fahrschule ausgefüllt
 function widerrufBloecke(v: Vertrag): Block[] {
-  const a = v.firma, an = `${a.name}, ${a.strasse}, ${a.plz} ${a.ort}, Telefon ${a.telefon}, E-Mail ${a.email}`;
+  const a = v.firma, an = `${a.name}, ${a.strasse}, ${a.plz} ${a.ort}${leer(a.telefon) ? "" : `, Telefon ${a.telefon}`}, E-Mail ${a.email}`;
   return [
     { art: "seite" }, { art: "titel", text: "Anlage: Widerrufsbelehrung" },
     { art: "ueberschrift", text: "Widerrufsrecht" },
@@ -219,13 +222,13 @@ function protokollBloecke(v: Vertrag, p: Protokoll): Block[] {
 
 const FUSS = (v: Vertrag, was: string, quer?: string) => `${was}${v.leer ? "" : " · " + person(v.schueler)} · Fassung ${VERTRAG_FASSUNG}${quer ? " · " + quer : ""}`;
 // Was vor der Unterschrift angezeigt wird (davon die Prüfsumme)
-export const vertragOhneUnterschrift = (v: Vertrag): Dok => ({ titel: `Ausbildungsvertrag ${person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag"), farbe: v.firma.farbe, dicht: true, blocks: [...vertragBloeckeNeu(v), ...agbBloecke(v), ...(v.weg === "online" ? widerrufBloecke(v) : [])] });
+export const vertragOhneUnterschrift = (v: Vertrag): Dok => ({ titel: `Ausbildungsvertrag ${person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag"), farbe: v.firma.farbe, dicht: true, blocks: [...vertragBloeckeNeu(v), ...agbBloecke(v), ...(mitWiderruf(v) ? widerrufBloecke(v) : [])] });
 export function vertragDok(v: Vertrag, protokoll: Protokoll | null, muster?: { quer: string; hinweis: string }): Dok {
   const b = vertragBloeckeNeu(v);
   if (muster) b.splice(1, 0, { art: "hinweis", text: muster.hinweis });
   return {
     titel: `Ausbildungsvertrag ${v.leer ? "Formular" : person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag", muster?.quer), farbe: v.firma.farbe, dicht: true, quer: muster?.quer,
-    blocks: [...b, ...unterschriftFelder(v, protokoll ? protokoll.sig : []), ...agbBloecke(v), ...(v.weg === "online" ? widerrufBloecke(v) : []), ...(protokoll ? protokollBloecke(v, protokoll) : [])],
+    blocks: [...b, ...unterschriftFelder(v, protokoll ? protokoll.sig : []), ...agbBloecke(v), ...(mitWiderruf(v) ? widerrufBloecke(v) : []), ...(protokoll ? protokollBloecke(v, protokoll) : [])],
   };
 }
 

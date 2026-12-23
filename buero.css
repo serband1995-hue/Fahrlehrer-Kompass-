@@ -1935,6 +1935,11 @@ a.kto-zeile:focus-visible{outline:3px solid var(--akzent-line);outline-offset:-3
 .av-alte ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;}
 .av-alte li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .av-form .av-kurz{margin:-6px 0 0;}
+.formular fieldset.av-weg{border:1px solid var(--line);border-radius:var(--r-klein);padding:6px 14px 10px;margin:0;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:0;}
+.av-weg legend{font-weight:600;padding:0 6px;}
+.formular .av-weg label.wahl{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400;}
+.av-weg input{width:22px;height:22px;flex:0 0 auto;margin:0;accent-color:var(--akzent);}
+.av-weg p{margin:4px 0 6px;}
 .av-eltern{border:1px solid var(--line);border-radius:var(--r-klein);padding:12px 14px;margin:0;display:grid;gap:12px;min-width:0;}
 .av-eltern[hidden]{display:none;}
 .av-eltern legend{font-weight:600;padding:0 6px;}

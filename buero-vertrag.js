@@ -150,7 +150,7 @@
     const jung = alterVertrag(f.geburtsdatum, f.datum), paket = f.paket, pr = preise({ klasse: f.klasse, datum: f.datum, paket, grund: f.grund, umschreiber: istUmschreiber(x), weg: lkwWegBuero(x), briefkopf: b, reakt: f.reakt });
     if (!paket && !pr.fahrstunde) pr.posten = []; // ohne Preis für die Fahrstunde ist die Preisliste dieser Klasse nicht vollständig: „Preise … fehlen“ (Büro und Server)
     return {
-      datum: f.datum, weg: "vor_ort", firma: firma(b), klasse: f.klasse, klasse_name: klName(f.klasse), vorbesitz: Array.isArray(x.vorbesitz) ? x.vorbesitz.slice() : [],
+      datum: f.datum, weg: f.art === "zuhause" ? "zuhause" : "vor_ort", firma: firma(b), klasse: f.klasse, klasse_name: klName(f.klasse), vorbesitz: Array.isArray(x.vorbesitz) ? x.vorbesitz.slice() : [],
       schueler: { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum, geburtsort: f.geburtsort, strasse: f.strasse, plz: f.plz, ort: f.ort, telefon: f.telefon, email: f.email },
       minderjaehrig: jung != null && jung < 18, eltern: jung != null && jung < 18 ? f.eltern.filter(Boolean) : [], bf17: !!f.bf17 && jung != null && jung < 18,
       paket: paket ? { name: paket.name } : null, grund_cent: paket ? null : f.grund ? f.grund.betrag_cent : 0, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, f.reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null,
@@ -160,6 +160,7 @@
   function fehlt(v) {
     const l = [], s = v.schueler, a = v.firma, n = (w, feld, wenn) => { if (wenn) l.push([w, feld]); };
     n("Name und Anschrift der Fahrschule (Einstellungen)", "thema:vertrag", !a.name || !a.strasse || !a.plz || !a.ort);
+    n("E-Mail der Fahrschule für den Widerruf (Einstellungen)", "thema:vertrag", v.weg !== "vor_ort" && !a.email);
     n("Vor- und Nachname", s.vorname ? "nachname" : "vorname", !s.vorname || !s.nachname);
     n("Geburtsdatum", "geburtsdatum", !/^\d{4}-\d{2}-\d{2}$/.test(s.geburtsdatum));
     n("Anschrift", !s.strasse ? "strasse" : !s.plz ? "plz" : "ort", !s.strasse || !s.plz || !s.ort);
@@ -203,6 +204,11 @@
     } finally { if (knopf) knopf.disabled = false; }
   }
 
+  /* ---------- Wo wird unterschrieben? Zu Hause unterschrieben heißt: Vertrag mit Widerrufsrecht und Belehrung. Nichts ist vorgewählt, sonst druckt man schnell den falschen Satz. ---------- */
+  const wegWahl = (l) => `<fieldset class="voll av-weg"><legend>Wo wird unterschrieben?</legend>${l.map(([w, n]) => `<label class="wahl"><input type="radio" name="av_weg" value="${w}"> ${n}</label>`).join("")}
+          <p class="leise klein" data-av-zuhause hidden>Dann steht ein Widerrufsrecht von 14 Tagen im Vertrag. Die Belehrung mit Formular wird mitgedruckt.</p></fieldset>`;
+  const WEGE = [["papier", "Hier in der Fahrschule"], ["zuhause", "Zu Hause, der Vertrag wird mitgenommen"]];
+
   /* ---------- Fenster „Vertrag machen“ ---------- */
   function nameTeilen(n) { const w = t(n).split(/\s+/); return w.length > 1 ? [w.slice(0, -1).join(" "), w[w.length - 1]] : ["", w[0] || ""]; }
   async function vertragDialog(sid) {
@@ -236,6 +242,7 @@
         ${feld("datum", "Vertragsdatum", start.datum, `type="date" required max="${esc(KR.addDaysISO(heute, 31))}"`)}
         ${feld("reakt", `Reaktivierung nach ${KR.reaktMonate()} Monaten (€)`, "", 'type="text" inputmode="decimal" maxlength="9" autocomplete="off"')}
         <p class="voll leise klein" data-av-hinweis hidden></p>
+        ${wegWahl(WEGE)}
       </div>`;
     const dlg = oeffneDialog("Ausbildungsvertrag", body, async (form, art) => {
       const f = werte(), v = inhalt(x, f, b), offen = offenVon(v);
@@ -283,7 +290,7 @@
     function werte() {
       const g = (n) => t(form[n] && form[n].value), reakt = mitReakt() ? centAus(g("reakt")) : null, datum = g("datum"), geb = g("geburtsdatum");
       const f = { vorname: g("vorname"), nachname: g("nachname"), geburtsdatum: geb, geburtsort: g("geburtsort"), strasse: g("strasse"), plz: g("plz"), ort: g("ort"), telefon: g("telefon"), email: g("email"), eltern: [g("eltern1"), g("eltern2")].filter(Boolean),
-        bf17: form.bf17.checked, klasse, paket, datum, grund: wahl.find((r) => prSchluessel(r) === g("grund")) || null, reakt, fehler: "" };
+        bf17: form.bf17.checked, art: form.av_weg.value, klasse, paket, datum, grund: wahl.find((r) => prSchluessel(r) === g("grund")) || null, reakt, fehler: "" };
       const a = alterVertrag(geb, datum);
       if (!datum) f.fehler = "Bitte das Vertragsdatum eintragen.";
       else if (f.plz && !KR.plzOk(f.plz)) f.fehler = "Die PLZ hat 5 Ziffern.";
@@ -291,7 +298,7 @@
       else if (mitReakt() && reakt == null) f.fehler = "Bitte bei „Reaktivierung“ einen Betrag eintragen, zum Beispiel 240,00.";
       return f;
     }
-    const offenVon = (v) => fehlt(v).concat(form.grund && !form.grund.value ? [["Grundbetrag", "grund"]] : []);
+    const offenVon = (v) => fehlt(v).concat(form.grund && !form.grund.value ? [["Grundbetrag", "grund"]] : [], form.av_weg.value ? [] : [["Wo unterschrieben wird", "av_weg"]]);
     async function datenSpeichern(f) {
       const erg = await speichereAkteSicher(sid, basis, Object.assign({ telefon: f.telefon || null, email: f.email || null }, KR.adresseNorm({ strasse: f.strasse, plz: f.plz, ort: f.ort })));
       if (!erg.ok) return false;
@@ -307,13 +314,14 @@
       const pr = preise({ klasse, datum: f.datum || heute, paket, grund: f.grund, briefkopf: b, reakt: f.reakt });
       hin.hidden = !(pr.vorher && f.datum); hin.textContent = pr.vorher ? `Am ${datumDE(f.datum)} gab es noch keine Preisliste. Im Vertrag stehen die ersten eingetragenen Preise.` : "";
       ok.disabled = !!(offen.length || f.fehler);
+      dlg.querySelector("[data-av-zuhause]").hidden = f.art !== "zuhause";
       stand.classList.toggle("fertig", !ok.disabled);
       const neu = f.fehler && !offen.length ? `<p>${esc(f.fehler)}</p>` : offen.length ? `<p><b>Es fehlt noch:</b></p><ul>${offen.map(([w, n]) => `<li>${n ? `<button type="button" class="av-fehlt" data-av-feld="${n}">${esc(w)}</button>` : esc(w)}</li>`).join("")}</ul>`
         : `<p><b>Alles da.</b> <button type="button" class="knopf klein" data-av-ansehen>Vorher ansehen</button></p>`;
       if (standAlt !== neu) { stand.innerHTML = neu; standAlt = neu; } // nur bei Änderung: sonst verschwindet der Knopf beim Verlassen eines Feldes unter dem Finger und der Tipp geht ins Leere
     }
     form.addEventListener("input", (ev) => { if (ev.target.name === "reakt") reaktGetippt = true; pruefen(); });
-    form.addEventListener("change", (ev) => { if (ev.target.name === "datum") { grundListe(); reaktSetzen(); } pruefen(); });
+    form.addEventListener("change", (ev) => { if (ev.target.name === "datum") { grundListe(); reaktSetzen(); } pruefen(); if (ev.target.value === "zuhause") dlg.querySelector("[data-av-zuhause]").scrollIntoView({ block: "nearest" }); });
     const ausAkte = dlg.querySelector("[data-av-ausakte]");
     if (ausAkte) ausAkte.addEventListener("click", () => {
       if (andererName) { form.vorname.value = vn; form.nachname.value = nn; }
@@ -323,7 +331,7 @@
     stand.addEventListener("click", (ev) => {
       const k = ev.target.closest("[data-av-feld]");
       if (k && k.dataset.avFeld.startsWith("thema:")) { zuThema(k.dataset.avFeld.slice(6)); return; }
-      if (k) { const i = form[k.dataset.avFeld]; if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } return; }
+      if (k) { const n = form[k.dataset.avFeld], i = n instanceof RadioNodeList ? n[0] : n; if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } return; }
       const a = ev.target.closest("[data-av-ansehen]"); if (a) pdfOeffnen({ inhalt: inhalt(x, werte(), b) }, a);
     });
     // Fehlt etwas in den Einstellungen: Eingaben zuerst speichern, dann dorthin
@@ -352,14 +360,18 @@
     const dlg = oeffneDialog("Leeres Formular drucken", `<div class="formular">
         <label class="voll">Klasse<select name="klasse"><option value="">Von Hand eintragen</option>${KLASSEN.filter(([k]) => k !== "BKF").map(([k]) => `<option value="${k}">${esc(klName(k))}</option>`).join("")}</select></label>
         <label class="voll" data-av-pk hidden>Preise<select name="paket"></select></label>
+        ${wegWahl(WEGE)}
       </div><p class="leise klein">Name, Anschrift und Unterschrift trägst du von Hand ein. Danach die Angaben bitte auch hier in der Akte eintragen.</p>`, async (form) => {
       if (!bkFertig(b)) { toast("Bitte zuerst in den Einstellungen unter „Vertrag & Briefkopf“ die Angaben der Fahrschule eintragen.", true); return false; }
+      const zuhause = form.av_weg.value === "zuhause";
+      if (!form.av_weg.value) { toast("Bitte wählen, wo unterschrieben wird.", true); form.av_weg[0].focus(); return false; }
+      if (zuhause && !t(b.email)) { toast("Bitte zuerst in den Einstellungen unter „Vertrag & Briefkopf“ die E-Mail der Fahrschule eintragen. Sie steht in der Widerrufsbelehrung.", true); return false; }
       const klasse = form.klasse.value, heute = KR.todayISO(), vor = (S.pakete || []).find((p) => p.id === form.paket.value), fest = vor ? bkFest(bkPosten(vor), vor.klasse || klasse) : null;
       if (fest && fest.fehlt.length) { toast("In diesem Paket fehlen Preise: " + fest.fehlt.join(", "), true); return false; }
       const reakt = reaktHeuteText() === "entfällt" ? null : Math.round(reaktBetrag() * 100);
       const pr = klasse ? preise({ klasse, datum: heute, paket: vor ? { name: vor.name, posten: fest.posten } : null, grund: grundVorschlag(grundWahl(klasse, heute)), weg: null, leer: true, briefkopf: b, reakt }) : { posten: [], bei_bedarf: [], gebuehren: [] };
       if (klasse && !vor && !(pr.fahrstunde && pr.grundpreis)) { toast("Für diese Klasse fehlen Preise in der Preisliste. Bitte dort ergänzen oder „Von Hand eintragen“ wählen.", true); return false; }
-      return pdfOeffnen({ inhalt: { leer: true, weg: "vor_ort", firma: firma(b), klasse, klasse_name: klName(klasse), paket: vor ? { name: vor.name } : null, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null } });
+      return pdfOeffnen({ inhalt: { leer: true, weg: zuhause ? "zuhause" : "vor_ort", firma: firma(b), klasse, klasse_name: klName(klasse), paket: vor ? { name: vor.name } : null, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null } });
     }, "Drucken");
     const form = dlg.querySelector("form"), nach = () => {
       const k = form.klasse.value, l = bkVorlagenZumVerkauf().filter((p) => p.klasse === k && bkPosten(p).length);
@@ -367,6 +379,7 @@
       form.paket.innerHTML = `<option value="">Einzelpreise</option>` + l.map((p) => `<option value="${esc(p.id)}">Paket „${esc(p.name)}“</option>`).join("");
     };
     form.klasse.addEventListener("change", nach); nach();
+    form.addEventListener("change", () => { dlg.querySelector("[data-av-zuhause]").hidden = form.av_weg.value !== "zuhause"; });
   }
 
   /* ---------- Führerscheinstelle: Bestätigung und Checkliste ---------- */
