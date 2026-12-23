@@ -572,7 +572,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
   };
   // Ausbildungsvertrag (R4_c): wie der Server. Das PDF baut nur der Server; in der Vorführung kommt eine Probeseite
   const avVertrag = (id) => { const v = tabelle("ausbildungsvertraege").find((x) => x.id === id); if (!v) throw new Error("Verträge macht nur das Büro oder die Leitung."); return v; };
-  const avDaten = (s) => { const t = tabelle("schueler_vertragsdaten"); let d = t.find((x) => x.schueler_id === s.id); if (!d) t.push(d = { schueler_id: s.id, fahrschule_id: s.fahrschule_id, vorname: "", nachname: "", geburtsdatum: null, geburtsort: "", eltern: [], bf17: false, reakt_cent: null, reakt_am: null, reakt_mit: "" }); return d; };
+  const avDaten = (s) => { const t = tabelle("schueler_vertragsdaten"); let d = t.find((x) => x.schueler_id === s.id); if (!d) t.push(d = { schueler_id: s.id, fahrschule_id: s.fahrschule_id, vorname: "", nachname: "", geburtsdatum: null, geburtsort: "", eltern: [], bf17: false, reakt_cent: null, reakt_am: null, reakt_mit: "", grund_cent: null }); return d; };
   R.vertrag_anlegen = ({ p_schueler, p_fassung, p_inhalt }) => {
     paketRolle(); const s = tabelle("schueler").find((x) => x.id === p_schueler); if (!s) throw new Error("Verträge macht nur das Büro oder die Leitung.");
     const t = tabelle("ausbildungsvertraege"); t.forEach((v) => { if (v.schueler_id === p_schueler && ["gedruckt", "offen"].includes(v.status)) v.status = "ersetzt"; });
@@ -585,9 +585,10 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     if (v.status !== "gedruckt") throw new Error("Dieser Vertrag ist schon als unterschrieben eingetragen.");
     if (s.vertrag_am && s.vertrag_am !== v.vertrag_am && !["ersetzen", "behalten"].includes(p_akte_datum)) return { ok: false, grund: "anderes_datum", akte: s.vertrag_am, vertrag: v.vertrag_am };
     const d = avDaten(s), a0 = v.vorher, spaeter = d.reakt_cent != null && d.reakt_mit !== "Ausbildungsvertrag" && !!a0 && (a0.reakt_cent !== d.reakt_cent || a0.reakt_am !== d.reakt_am || a0.reakt_mit !== d.reakt_mit);
-    Object.assign(v, { status: "unterschrieben", unterschrieben_am: p_am, vorher: { vertrag_am: s.vertrag_am || null, reakt_cent: d.reakt_cent, reakt_am: d.reakt_am, reakt_mit: d.reakt_mit, druck: a0 } });
+    Object.assign(v, { status: "unterschrieben", unterschrieben_am: p_am, vorher: { vertrag_am: s.vertrag_am || null, reakt_cent: d.reakt_cent, reakt_am: d.reakt_am, reakt_mit: d.reakt_mit, grund_cent: d.grund_cent, druck: a0 } });
     if (!s.vertrag_am || p_akte_datum === "ersetzen") s.vertrag_am = v.vertrag_am;
     if (Number.isInteger(c) && !spaeter) Object.assign(d, { reakt_cent: c, reakt_am: v.vertrag_am, reakt_mit: "Ausbildungsvertrag" });
+    d.grund_cent = Number.isInteger(v.inhalt.grund_cent) ? v.inhalt.grund_cent : null;
     return { ok: true, absprache_bleibt: spaeter && d.reakt_cent !== c ? d.reakt_cent : null };
   };
   R.vertrag_unterschrift_zurueck = ({ p_vertrag }) => {
@@ -595,6 +596,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     if (tabelle("ausbildungsvertraege").some((y) => y.schueler_id === v.schueler_id && y.id !== v.id && (y.status === "gedruckt" || (y.status === "unterschrieben" && y.erstellt_am > v.erstellt_am)))) throw new Error("Es gibt schon einen neueren Vertrag.");
     if (s.vertrag_am === v.vertrag_am) s.vertrag_am = a.vertrag_am || null;
     if (d.reakt_mit === "Ausbildungsvertrag" && d.reakt_am === v.vertrag_am) Object.assign(d, { reakt_cent: a.reakt_cent == null ? null : a.reakt_cent, reakt_am: a.reakt_am || null, reakt_mit: a.reakt_mit || "" });
+    d.grund_cent = a.grund_cent == null ? null : a.grund_cent;
     Object.assign(v, { status: "gedruckt", unterschrieben_am: null, vorher: a.druck || null }); return true;
   };
   // Unterschrift am Handy (R4_c_02): wie die Datenbank-Funktionen (Büro). Unterschreiben selbst macht der Server über vertrag.html.
@@ -625,7 +627,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     v.status = "ersetzt"; return true;
   };
   if (!F.functions["public-anmeldung"] && F.vorfuehrung) F.functions["public-anmeldung"] = (b) => {
-    if (b.action === "av_ablegen") { const v = avVertrag(b.vertrag_id); Object.assign(v, { dokument_id: v.dokument_id || "vorfuehrung", kopie_am: v.kopie_am || new Date().toISOString() }); return { ok: true, dokument_id: v.dokument_id, mail: "gesendet" }; }
+    if (b.action === "av_ablegen") { const v = avVertrag(b.vertrag_id); Object.assign(v, { dokument_id: v.dokument_id || "vorfuehrung", kopie_an: v.kopie_an == null ? (v.inhalt.schueler.email || "") : v.kopie_an, kopie_am: v.kopie_am || new Date().toISOString(), widerruf_bestaetigt_am: v.widerrufen_am ? new Date().toISOString() : null }); return { ok: true, dokument_id: v.dokument_id, mail: "gesendet" }; }
     if (b.action !== "av_pdf") return { error: "Unbekannte Aktion" };
     const text = "BT /F1 20 Tf 60 760 Td (Vorf\\374hrung) Tj /F1 12 Tf 0 -30 Td (Hier steht sp\\344ter der fertige Ausbildungsvertrag.) Tj ET", teile = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
       "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>", `<</Length ${text.length}>>stream\n${text}\nendstream`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"];

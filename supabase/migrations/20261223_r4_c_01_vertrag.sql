@@ -6,6 +6,13 @@
 -- 3. ausbildungsvertraege:     jeder gedruckte/unterschriebene Vertrag als feste Kopie (inhalt). Preise und Text ändern sich danach nie.
 -- Wiederholbar. Rückweg: supabase/rueckweg/20261223_r4_c_01_rueckweg.sql
 begin;
+-- Ist die Handy-Unterschrift (r4_c_02) schon eingespielt, würde dieses Skript ihre Schutzregeln durch die älteren ersetzen: dann abbrechen
+do $schutz$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'ausbildungsvertraege' and column_name = 'pruefsumme') then
+    raise exception 'r4_c_02 ist schon eingespielt. Erst dessen Rückweg ausführen, dann dieses Skript und danach r4_c_02.';
+  end if;
+end $schutz$;
 
 -- ===== 1. Briefkopf =====
 create table if not exists public.fahrschule_briefkopf (
@@ -64,9 +71,11 @@ create table if not exists public.schueler_vertragsdaten (
   reakt_am date,
   reakt_mit text not null default '' check (length(reakt_mit) <= 100),                 -- mit wem vereinbart
   geaendert_am timestamptz not null default now(),
+  grund_cent integer check (grund_cent is null or grund_cent between 0 and 10000000), -- Grundbetrag laut unterschriebenem Vertrag (Umschreibung, Auffrischung …); 0 = ohne; null = Preisliste oder Paket
   geaendert_von uuid default auth.uid(),
   constraint sv_reakt check (reakt_cent is null or reakt_am is not null)
 );
+alter table public.schueler_vertragsdaten add column if not exists grund_cent integer check (grund_cent is null or grund_cent between 0 and 10000000);
 create index if not exists sv_fs on public.schueler_vertragsdaten (fahrschule_id);
 alter table public.schueler_vertragsdaten enable row level security;
 revoke all on public.schueler_vertragsdaten from anon, authenticated;
@@ -91,6 +100,11 @@ begin
   if a is distinct from n then
     insert into public.aenderungsprotokoll (fahrschule_id, tabelle, datensatz_id, feld, alt, neu, geaendert_von, bearbeiter)
     values (new.fahrschule_id, 'schueler_vertragsdaten', new.schueler_id, 'reaktivierung_vereinbart', a, n, auth.uid(), nullif(coalesce(public.buero_bearbeiter(), ''), ''));
+  end if;
+  if (case when tg_op = 'UPDATE' then old.grund_cent end) is distinct from new.grund_cent then
+    insert into public.aenderungsprotokoll (fahrschule_id, tabelle, datensatz_id, feld, alt, neu, geaendert_von, bearbeiter)
+    values (new.fahrschule_id, 'schueler_vertragsdaten', new.schueler_id, 'grundbetrag_vertrag', case when tg_op = 'UPDATE' then (old.grund_cent / 100.0)::numeric(12,2)::text || ' €' end,
+            (new.grund_cent / 100.0)::numeric(12,2)::text || ' €', auth.uid(), nullif(coalesce(public.buero_bearbeiter(), ''), ''));
   end if;
   return new;
 end $function$;
@@ -148,6 +162,7 @@ begin
      or jsonb_typeof(p_inhalt->'regeln') is distinct from 'object' or jsonb_typeof(p_inhalt->'posten') is distinct from 'array' or coalesce(p_inhalt->>'datum', '') !~ '^\d{4}-\d{2}-\d{2}$' then
     raise exception 'Der Vertrag ist nicht vollständig.' using errcode = '22023';
   end if;
+  if jsonb_typeof(p_inhalt->'grund_cent') = 'number' and (p_inhalt->>'grund_cent')::numeric not between 0 and 10000000 then raise exception 'Bitte den Grundbetrag prüfen.' using errcode = '22023'; end if;
   tag := (p_inhalt->>'datum')::date;
   if tag > (now() at time zone 'Europe/Berlin')::date + 31 then raise exception 'Das Vertragsdatum liegt zu weit in der Zukunft.' using errcode = '22023'; end if;
   update public.ausbildungsvertraege set status = 'ersetzt' where schueler_id = p_schueler and status = 'gedruckt';
@@ -159,13 +174,13 @@ begin
   return neu;
 end $function$;
 
-/* Papier ist unterschrieben zurück: Vertrag gilt. Die Akte bekommt Vertragsdatum und vereinbarte Reaktivierung aus genau diesem Vertrag.
+/* Papier ist unterschrieben zurück: Vertrag gilt. Die Akte bekommt Vertragsdatum, Grundbetrag und vereinbarte Reaktivierung aus genau diesem Vertrag.
    Steht in der Akte schon ein ANDERES Vertragsdatum (davon hängen Preise und Fristen ab), entscheidet p_akte_datum:
    'fragen' = nichts eintragen und zurückmelden, 'ersetzen' = Datum aus dem Vertrag, 'behalten' = Datum der Akte bleibt. */
 create or replace function public.vertrag_unterschrieben(p_vertrag uuid, p_am date, p_akte_datum text default 'fragen')
  returns jsonb language plpgsql security definer set search_path to 'public'
 as $function$
-declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer; spaeter boolean;
+declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer; grund integer; spaeter boolean;
 begin
   perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = p_vertrag) for update; -- immer erst der Schüler, dann der Vertrag (wie vertrag_anlegen): kein gegenseitiges Warten
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
@@ -179,15 +194,21 @@ begin
     return jsonb_build_object('ok', false, 'grund', 'anderes_datum', 'akte', s.vertrag_am, 'vertrag', v.vertrag_am);
   end if;
   cent := case when jsonb_typeof(v.inhalt->'regeln'->'reaktivierung_cent') = 'number' then (v.inhalt->'regeln'->>'reaktivierung_cent')::numeric::integer end;
+  grund := case when jsonb_typeof(v.inhalt->'grund_cent') = 'number' then (v.inhalt->>'grund_cent')::numeric::integer end;
   -- nach dem Drucken noch etwas anderes vereinbart: die spätere Absprache gilt weiter (Vertrag: „… oder den Betrag, den Sie im Einzelfall mit uns vereinbaren“)
   spaeter := d.reakt_cent is not null and d.reakt_mit <> 'Ausbildungsvertrag' and v.vorher is not null
              and (d.reakt_cent, d.reakt_am, d.reakt_mit) is distinct from ((v.vorher->>'reakt_cent')::integer, (v.vorher->>'reakt_am')::date, coalesce(v.vorher->>'reakt_mit', ''));
   update public.ausbildungsvertraege set status = 'unterschrieben', unterschrieben_am = p_am,
-         vorher = jsonb_build_object('vertrag_am', s.vertrag_am, 'reakt_cent', d.reakt_cent, 'reakt_am', d.reakt_am, 'reakt_mit', d.reakt_mit, 'druck', v.vorher) where id = v.id;
+         vorher = jsonb_build_object('vertrag_am', s.vertrag_am, 'reakt_cent', d.reakt_cent, 'reakt_am', d.reakt_am, 'reakt_mit', d.reakt_mit, 'grund_cent', d.grund_cent, 'druck', v.vorher) where id = v.id;
   if s.vertrag_am is null or p_akte_datum = 'ersetzen' then update public.schueler set vertrag_am = v.vertrag_am where id = s.id and vertrag_am is distinct from v.vertrag_am; end if;
   if cent is not null and not spaeter then
     insert into public.schueler_vertragsdaten (schueler_id, fahrschule_id, reakt_cent, reakt_am, reakt_mit) values (s.id, s.fahrschule_id, cent, v.vertrag_am, 'Ausbildungsvertrag')
     on conflict (schueler_id) do update set reakt_cent = excluded.reakt_cent, reakt_am = excluded.reakt_am, reakt_mit = excluded.reakt_mit;
+  end if;
+  -- Das Schülerkonto rechnet mit dem Grundbetrag des Vertrags, nicht mit dem normalen der Klasse (Umschreibung!). Vertrag mit Paket: null, der Grundbetrag steckt im Paket.
+  if grund is distinct from d.grund_cent then
+    insert into public.schueler_vertragsdaten (schueler_id, fahrschule_id, grund_cent) values (s.id, s.fahrschule_id, grund)
+    on conflict (schueler_id) do update set grund_cent = excluded.grund_cent;
   end if;
   return jsonb_build_object('ok', true, 'absprache_bleibt', case when spaeter and d.reakt_cent is distinct from cent then d.reakt_cent end);
 end $function$;
@@ -202,12 +223,13 @@ begin
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
   if not found or not coalesce(public.zm_darf(v.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
   if v.status <> 'unterschrieben' or v.weg <> 'papier' then raise exception 'Das geht nur bei einem Papiervertrag, der als unterschrieben eingetragen ist.' using errcode = '22023'; end if;
-  if exists (select 1 from public.ausbildungsvertraege where schueler_id = v.schueler_id and status = 'gedruckt') then raise exception 'Es gibt schon einen neueren Vertrag.' using errcode = '22023'; end if;
+  if exists (select 1 from public.ausbildungsvertraege where schueler_id = v.schueler_id and status in ('gedruckt', 'offen')) then raise exception 'Es gibt schon einen neueren Vertrag.' using errcode = '22023'; end if;
   if exists (select 1 from public.ausbildungsvertraege where schueler_id = v.schueler_id and status = 'unterschrieben' and erstellt_am > v.erstellt_am) then raise exception 'Es gibt schon einen neueren unterschriebenen Vertrag. Bitte zuerst den neueren zurücknehmen.' using errcode = '22023'; end if;
   update public.ausbildungsvertraege set status = 'gedruckt', unterschrieben_am = null, vorher = v.vorher->'druck' where id = v.id;
   update public.schueler set vertrag_am = (v.vorher->>'vertrag_am')::date where id = v.schueler_id and vertrag_am = v.vertrag_am; -- „behalten“: das Datum der Akte ist ein anderes, dann passiert hier nichts
   update public.schueler_vertragsdaten set reakt_cent = (v.vorher->>'reakt_cent')::integer, reakt_am = (v.vorher->>'reakt_am')::date, reakt_mit = coalesce(v.vorher->>'reakt_mit', '')
    where schueler_id = v.schueler_id and reakt_mit = 'Ausbildungsvertrag' and reakt_am = v.vertrag_am;
+  update public.schueler_vertragsdaten set grund_cent = (v.vorher->>'grund_cent')::integer where schueler_id = v.schueler_id and grund_cent is distinct from (v.vorher->>'grund_cent')::integer;
   return true;
 end $function$;
 

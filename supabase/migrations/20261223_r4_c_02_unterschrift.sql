@@ -110,6 +110,7 @@ begin
      or jsonb_typeof(p_inhalt->'regeln') is distinct from 'object' or jsonb_typeof(p_inhalt->'posten') is distinct from 'array' or coalesce(p_inhalt->>'datum', '') !~ '^\d{4}-\d{2}-\d{2}$' then
     raise exception 'Der Vertrag ist nicht vollständig.' using errcode = '22023';
   end if;
+  if jsonb_typeof(p_inhalt->'grund_cent') = 'number' and (p_inhalt->>'grund_cent')::numeric not between 0 and 10000000 then raise exception 'Bitte den Grundbetrag prüfen.' using errcode = '22023'; end if;
   tag := (p_inhalt->>'datum')::date;
   if tag > (now() at time zone 'Europe/Berlin')::date + 31 then raise exception 'Das Vertragsdatum liegt zu weit in der Zukunft.' using errcode = '22023'; end if;
   update public.ausbildungsvertraege set status = 'ersetzt' where schueler_id = p_schueler and status in ('gedruckt', 'offen');
@@ -125,11 +126,11 @@ create or replace function public.vertrag_anlegen(p_schueler text, p_fassung tex
 as $function$ select public.vertrag_neu(p_schueler, p_fassung, p_inhalt, 'papier', null) $function$;
 
 -- Ergebnis: Betrag einer Absprache, die nach dem Erstellen vereinbart wurde und deshalb weiter gilt (sonst null).
--- Unterschriebener Vertrag → Akte: Vertragsdatum und vereinbarte Reaktivierung. Ein anderes Datum in der Akte wird nur mit „ersetzen“ überschrieben.
+-- Unterschriebener Vertrag → Akte: Vertragsdatum, Grundbetrag (für das Schülerkonto) und vereinbarte Reaktivierung. Ein anderes Datum in der Akte wird nur mit „ersetzen“ überschrieben.
 create or replace function public.vertrag_in_akte(p_vertrag uuid, p_am date, p_akte_datum text)
  returns integer language plpgsql security definer set search_path to 'public'
 as $function$
-declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer; spaeter boolean;
+declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer; grund integer; spaeter boolean;
 begin
   perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = p_vertrag) for update; -- immer erst der Schüler, dann der Vertrag
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
@@ -137,14 +138,19 @@ begin
   if not found or s.fahrschule_id <> v.fahrschule_id then raise exception 'Den Schüler gibt es nicht mehr.' using errcode = '22023'; end if;
   select * into d from public.schueler_vertragsdaten where schueler_id = v.schueler_id;
   cent := case when jsonb_typeof(v.inhalt->'regeln'->'reaktivierung_cent') = 'number' then (v.inhalt->'regeln'->>'reaktivierung_cent')::numeric::integer end;
+  grund := case when jsonb_typeof(v.inhalt->'grund_cent') = 'number' then (v.inhalt->>'grund_cent')::numeric::integer end;
   spaeter := d.reakt_cent is not null and d.reakt_mit <> 'Ausbildungsvertrag' and v.vorher is not null
              and (d.reakt_cent, d.reakt_am, d.reakt_mit) is distinct from ((v.vorher->>'reakt_cent')::integer, (v.vorher->>'reakt_am')::date, coalesce(v.vorher->>'reakt_mit', ''));
   update public.ausbildungsvertraege set status = 'unterschrieben', unterschrieben_am = p_am,
-         vorher = jsonb_build_object('vertrag_am', s.vertrag_am, 'reakt_cent', d.reakt_cent, 'reakt_am', d.reakt_am, 'reakt_mit', d.reakt_mit, 'druck', v.vorher) where id = v.id;
+         vorher = jsonb_build_object('vertrag_am', s.vertrag_am, 'reakt_cent', d.reakt_cent, 'reakt_am', d.reakt_am, 'reakt_mit', d.reakt_mit, 'grund_cent', d.grund_cent, 'druck', v.vorher) where id = v.id;
   if s.vertrag_am is null or p_akte_datum = 'ersetzen' then update public.schueler set vertrag_am = v.vertrag_am where id = s.id and vertrag_am is distinct from v.vertrag_am; end if;
   if cent is not null and not spaeter then
     insert into public.schueler_vertragsdaten (schueler_id, fahrschule_id, reakt_cent, reakt_am, reakt_mit) values (s.id, s.fahrschule_id, cent, v.vertrag_am, 'Ausbildungsvertrag')
     on conflict (schueler_id) do update set reakt_cent = excluded.reakt_cent, reakt_am = excluded.reakt_am, reakt_mit = excluded.reakt_mit;
+  end if;
+  if grund is distinct from d.grund_cent then
+    insert into public.schueler_vertragsdaten (schueler_id, fahrschule_id, grund_cent) values (s.id, s.fahrschule_id, grund)
+    on conflict (schueler_id) do update set grund_cent = excluded.grund_cent;
   end if;
   return case when spaeter and d.reakt_cent is distinct from cent then d.reakt_cent end;
 end $function$;
