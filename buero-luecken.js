@@ -343,7 +343,7 @@ document.addEventListener("click", (e) => {
 // Wie fsSerientermineSheet in der App: nur für Schüler, deren Paket Serientermine erlaubt (KR.paketSerien, z. B. Turboboost), Fahrlehrer des Schülers, 90 Minuten,
 // Fahrstunde oder Sonderfahrt, täglich / jeden 2. Tag / wöchentlich, 1–20 Termine, gleiche Zeilen in kalender_termine.
 // Dazu wie im Termin-Fenster: Zahlung ausstehend sperrt, Urlaub und belegte Zeiten warnen („Abbrechen“ ist Hauptknopf).
-function luIstTurbo(x) { return !!x && !!x.paket_id && (S.pakete || []).some((pk) => pk.id === x.paket_id && KR.paketSerien(pk)); }
+function luIstTurbo(x) { return !!x && !!x.paket_id && (S.pakete || []).some((pk) => pk.id === x.paket_id && (KR.paketSerien ? KR.paketSerien(pk) : pk.name === "Turboboost")); }
 function luSerienTage(start, intervall, anzahl) {
   const out = []; let d = start;
   for (let i = 0; i < anzahl; i++) { out.push(d); d = KR.addDaysISO(d, intervall); }

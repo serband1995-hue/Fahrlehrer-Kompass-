@@ -35,7 +35,7 @@ function ergebnis(data){
   if(data.status === "cancelled"){ zeige("Storniert ✓", "ok", ["Dein Termin am "+fmt(data.datum,data.von)+" wurde storniert.", "Der Platz ist jetzt wieder frei für andere."]); return; }
   if(data.status === "cancellable"){
     // Erst auf Knopfdruck stornieren: Link-Vorschauen und E-Mail-Scanner öffnen Links sonst unbemerkt.
-    zeige("Termin stornieren?", "", ["Dein Termin: "+fmt(data.datum,data.von)+".", "Möchtest du diesen Termin wirklich absagen?"], { text: "Ja, Termin stornieren", klick: stornieren });
+    zeige("Termin stornieren?", "", ["Dein Termin: "+fmt(data.datum,data.von)+".", ...(data.absage_bis && data.absage_bis.datum ? ["Kostenlos absagen geht bis "+fmt(data.absage_bis.datum,data.absage_bis.uhr)+"."] : []), "Möchtest du diesen Termin wirklich absagen?"], { text: "Ja, Termin stornieren", klick: stornieren });
     return;
   }
   fehler();

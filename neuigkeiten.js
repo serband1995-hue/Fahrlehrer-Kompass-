@@ -6,7 +6,7 @@
 window.KOMPASS_NEU = [
   { version: "2026.12.23.1", datum: "2026-12-23", kurz: "Absagefrist: Wer schon gebucht hat, behält seine Frist.",
     punkte: ["Online-Buchung: Ändert die Fahrschule die Absagefrist, gilt für schon gebuchte Termine weiter die Frist aus der Bestätigungs-Mail. Ist die neue Frist günstiger für den Schüler, gilt sie.",
-             "Büro: Unter Einstellungen › Online-Buchung kannst du wählen, ab wann die Frist zählt: ab Beginn des Termins oder ab Beginn des Termintags (0 Uhr). Schüler sehen dann den genauen letzten Tag zum Absagen.",
+             "Büro: Unter Einstellungen › Online-Buchung kannst du wählen, ab wann die Frist zählt: ab Terminbeginn oder ab dem Termintag um 0 Uhr. Schüler sehen dann den genauen letzten Zeitpunkt zum Absagen.",
              "Büro: Bei jedem Paket gibt es den Haken „Serientermine erlauben“. Damit gehen Serientermine auch bei „Turboboost Automatik“, und der Paketname ist frei wählbar.",
              "Schülerkonto: Ist die Theorieprüfung im Paket enthalten, zählt eine Zahlung dafür jetzt zum Paket."] },
   { version: "2026.12.22.4", datum: "2026-12-22", kurz: "Konto: Nicht erschienen und berechnet zählt jetzt mit.",

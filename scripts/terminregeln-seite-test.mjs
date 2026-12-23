@@ -62,7 +62,9 @@ const BILDER = process.env.TERMIN_BILDER || "";
 if (BILDER) await mkdir(BILDER, { recursive: true });
 let ok = 0, schlecht = 0;
 function pruefe(name, bed, info) { if (bed) { ok++; console.log("ok  " + name); } else { schlecht++; console.log("FEHLER  " + name + (info ? " · " + info : "")); } }
-const morgen = new Date(Date.now() + 2 * 86400000), iso = `${morgen.getFullYear()}-${String(morgen.getMonth() + 1).padStart(2, "0")}-${String(morgen.getDate()).padStart(2, "0")}`;
+const isoIn = (tage) => { const m = new Date(Date.now() + tage * 86400000); return `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(m.getDate()).padStart(2, "0")}`; };
+let iso = isoIn(9); // weit genug weg, damit keine Absagefrist schon vorbei ist (kurzfristige Termine: A18)
+const langerTag = (i, minus) => { const d = new Date(i + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - minus); return d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }); };
 
 // ---------- A) buchen.html ----------
 async function buchen({ regeln, bookAntwort, breite = 412, schema = "light", rechtstexte = false } = {}) {
@@ -78,7 +80,7 @@ async function buchen({ regeln, bookAntwort, breite = 412, schema = "light", rec
   });
   if (rechtstexte) await page.route(basis + "buchen.html*", async (r) => { const t = (await readFile(join(ROOT, "buchen.html"), "utf8")).replace("const RECHTSTEXTE_FUER_ALLE = false;", "const RECHTSTEXTE_FUER_ALLE = true;"); r.fulfill({ contentType: "text/html", body: t }); });
   await page.goto(basis + "buchen.html?typ=schalt&lehrer=muster");
-  await page.waitForSelector(`.cal-day.frei[data-iso="${iso}"]`).catch(async () => { await page.click("#mNext"); await page.waitForSelector(`.cal-day.frei[data-iso="${iso}"]`); });
+  await page.waitForSelector(`.cal-day.frei[data-iso="${iso}"]`, { timeout: 2500 }).catch(async () => { await page.click("#mNext"); await page.waitForSelector(`.cal-day.frei[data-iso="${iso}"]`); });
   return { page, ctx, js };
 }
 const bisSlot = async (page) => { await page.click(`.cal-day.frei[data-iso="${iso}"]`); await page.click(".slot-btn"); await page.fill("#fName", "Test Muster"); };
@@ -128,13 +130,24 @@ const bisSlot = async (page) => { await page.click(`.cal-day.frei[data-iso="${is
   pruefe("A15 Absage 0: „bis zum Beginn des Termins“", /bis zum Beginn/.test(await page.locator("#regelAbsage").innerText()));
   await ctx.close();
 }
-for (const [std, vor, danach] of [[48, "Absage bis 48 Stunden vor Beginn des Termintags (0 Uhr) kostenlos möglich.", /bis 48 Stunden vor Beginn des Termintags zu stornieren/], [0, "Absage ist bis zum Tag vor dem Termin, 24 Uhr, kostenlos möglich.", /bis zum Tag vor dem Termin zu stornieren/]]) {
+for (const [std, vor, danach] of [[48, `Kostenlos absagen bis ${langerTag(iso, 3)}, 23:59 Uhr.`, /^Kostenlos absagen bis .*, 23:59 Uhr\. Dafür diesen Link aufheben:$/], [36, `Kostenlos absagen bis ${langerTag(iso, 2)}, 12:00 Uhr.`, /, 12:00 Uhr\. Dafür/], [0, `Kostenlos absagen bis ${langerTag(iso, 1)}, 23:59 Uhr.`, /, 23:59 Uhr\. Dafür/]]) {
   const { page, ctx, js } = await buchen({ regeln: { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: std, absage_ab: "tag", fenster: null } });
   await bisSlot(page);
   pruefe(`A16 gezählt ab Termintag, ${std} Std.: Satz vor dem Absenden`, (await page.locator("#regelAbsage").innerText()) === vor, await page.locator("#regelAbsage").innerText());
   await page.click("#bookBtn"); await page.waitForSelector("#step4", { state: "visible" });
   pruefe(`A17 gezählt ab Termintag, ${std} Std.: Satz nach dem Buchen, keine JS-Fehler`, danach.test(await page.locator("#stornoHinweis").innerText()) && !js.length, js.join(" | "));
   await ctx.close();
+}
+// Kurzfristiger Termin: Die Frist ist beim Buchen schon vorbei. Vorher und nachher sagt die Seite das, ein Absage-Link erscheint nicht.
+for (const [name, regeln, antwort] of [["ab Termintag", { absage_std: 48, absage_ab: "tag" }, {}], ["ab Terminbeginn", { absage_std: 48 }, {}], ["Server entscheidet", { absage_std: 0 }, { absage_vorbei: true }]]) {
+  iso = isoIn(1);
+  const { page, ctx, js } = await buchen({ regeln: { vorlauf_min_std: 0, vorlauf_max_tage: 0, fenster: null, ...regeln }, bookAntwort: { contentType: "application/json", body: JSON.stringify({ ok: true, storno_token: "00000000-0000-4000-8000-000000000000", ...antwort }) } });
+  await bisSlot(page);
+  const vor = await page.locator("#regelAbsage").innerText();
+  await page.click("#bookBtn"); await page.waitForSelector("#step4", { state: "visible" });
+  const nach = await page.locator("#stornoHinweis").innerText();
+  pruefe(`A18 kurzfristig (${name}): keine kostenlose Absage versprochen, kein Link`, (antwort.absage_vorbei || /nicht mehr kostenlos absagen/.test(vor)) && /nicht mehr online absagen/.test(nach) && await page.locator("#stornoLink").isHidden() && !js.length, vor + " | " + nach);
+  await ctx.close(); iso = isoIn(9);
 }
 if (BILDER) {
   const { page, ctx } = await buchen({ regeln: { vorlauf_min_std: 2, vorlauf_max_tage: 56, absage_std: 24, fenster: { mo: { von: "07:00", bis: "20:00" }, di: null, mi: null, do: null, fr: null, sa: { von: "08:00", bis: "14:00" }, so: null } }, schema: "dark" });
@@ -154,8 +167,10 @@ async function storno(antwort) {
   pruefe("B1 Storno zu spät nennt 48 Stunden", /weniger als 48 Stunden entfernt/.test(a), a);
   const b = await storno({ status: "too_late", datum: iso, von: "10:00" });
   pruefe("B2 ohne Angabe vom Server: wie bisher 24 Stunden", /weniger als 24 Stunden entfernt/.test(b), b);
-  const c = await storno({ status: "too_late", datum: "2027-01-12", von: "14:00", absage_std: 48, absage_ab: "tag", absage_bis: { datum: "2027-01-09", uhr: "24:00" } });
-  pruefe("B3 gezählt ab Termintag: nennt den letzten Zeitpunkt", /Online absagen ging bis Samstag, 9\. Januar · 24:00 Uhr/.test(c) && !/weniger als/.test(c), c);
+  const k = await storno({ status: "cancellable", datum: "2027-01-12", von: "14:00", bis: "15:30", absage_std: 48, absage_ab: "tag", absage_bis: { datum: "2027-01-09", uhr: "23:59" } });
+  pruefe("B2b vor dem Absagen steht der letzte Zeitpunkt", /Kostenlos absagen geht bis Samstag, 9\. Januar · 23:59 Uhr/.test(k) && /Ja, Termin stornieren/.test(k), k);
+  const c = await storno({ status: "too_late", datum: "2027-01-12", von: "14:00", absage_std: 48, absage_ab: "tag", absage_bis: { datum: "2027-01-09", uhr: "23:59" } });
+  pruefe("B3 gezählt ab Termintag: nennt den letzten Zeitpunkt", /Online absagen ging bis Samstag, 9\. Januar · 23:59 Uhr/.test(c) && !/weniger als/.test(c), c);
 }
 
 // ---------- C) Büro-Thema ----------
@@ -193,6 +208,7 @@ async function oeffne({ breite = 1366, darf = true, schema = "light" } = {}) {
   pruefe("C9 Rückgängig: Eintrag gelöscht = wieder Standard, Felder 0/0/24", s.a[1][0] === "zuruecksetzen" && s.w.absage_std === 24 && (await w("absage_std").inputValue()) === "24" && (await w("vorlauf_min_std").inputValue()) === "0");
   // Gezählt ab Beginn des Termintags
   await w("absage_ab").selectOption("tag");
+  pruefe("C9a Auswahl ist ganz zu lesen (Text schmaler als das Feld, auch mit Pfeil)", await w("absage_ab").evaluate((s) => { const c = document.createElement("canvas").getContext("2d"), cs = getComputedStyle(s); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return [...s.options].every((o) => c.measureText(o.textContent).width + 24 <= s.getBoundingClientRect().width); }));
   pruefe("C9b nur „gezählt ab“ geändert: Speichern an, verlassen() meldet Änderung", await page.locator("[data-ob-speichern]").isEnabled() && (await page.evaluate(() => thema().verlassen())) === false);
   await page.evaluate(() => window.dispatchEvent(new Event("ke:geladen")));
   pruefe("C9c Neuzeichnen im Hintergrund: Auswahl bleibt", (await w("absage_ab").inputValue()) === "tag");
@@ -200,7 +216,7 @@ async function oeffne({ breite = 1366, darf = true, schema = "light" } = {}) {
   s = await hole(page);
   pruefe("C9d gespeichert mit absage_ab = tag, Feld zeigt es", JSON.stringify(s.a[2]) === JSON.stringify(["setze", "fahrstunden.buchung", { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24, absage_ab: "tag" }]) && (await w("absage_ab").inputValue()) === "tag", JSON.stringify(s.a[2]));
   await page.locator(".toast-undo [data-undo]").click(); await page.waitForFunction(() => AUFRUFE.length === 4);
-  pruefe("C9e Rückgängig: wieder „Beginn des Termins“", (await w("absage_ab").inputValue()) === "termin");
+  pruefe("C9e Rückgängig: wieder „Terminbeginn“", (await w("absage_ab").inputValue()) === "termin");
   await page.evaluate(() => { AUFRUFE.splice(2, 2); }); // die folgenden Prüfungen zählen die Aufrufe weiter wie bisher
   // Zeitfenster
   await page.locator('[name="fenster_an"]').check();

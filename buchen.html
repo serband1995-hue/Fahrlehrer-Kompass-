@@ -142,17 +142,32 @@ function fensterText(f){
   }
   return teile.join(", ");
 }
+// Letzter Zeitpunkt zum Absagen für den gewählten Termin, gerechnet mit der Uhrzeit in Deutschland. Entscheiden tut der Server (absage_vorbei aus der Buchung geht vor).
+let ABSAGE_VORBEI = null;
+function absageStand(std, tag){
+  if(!selDate || !selSlot) return { vorbei: false, bis: "" };
+  const jetzt = Date.parse(new Date().toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).replace(" ", "T") + "Z");
+  const frist = Date.parse(selDate + "T" + (tag ? "00:00" : selSlot.von) + ":00Z") - std * 3600000;
+  const d = new Date(frist % 86400000 === 0 ? frist - 60000 : frist); // 0 Uhr als 23:59 Uhr des Vortags zeigen
+  return { vorbei: ABSAGE_VORBEI === null ? jetzt > frist : ABSAGE_VORBEI,
+    bis: d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) + ", " + d.toISOString().slice(11, 16) + " Uhr" };
+}
 function zeigeRegeln(){
   const r = REGELN; if(!r) return;
-  const a = (typeof r.absage_std === "number") ? r.absage_std : 24;
-  const abs = document.getElementById("regelAbsage"), sh = document.getElementById("stornoHinweis"), z = document.getElementById("regelZeiten");
-  const tag = r.absage_ab === "tag"; // gezählt ab Beginn des Termintags (0 Uhr) statt ab Beginn des Termins
-  if(tag){
-    if(abs) abs.textContent = a > 0 ? "Absage bis " + stundenText(a) + " vor Beginn des Termintags (0 Uhr) kostenlos möglich." : "Absage ist bis zum Tag vor dem Termin, 24 Uhr, kostenlos möglich.";
-    if(sh) sh.textContent = a > 0 ? "Diesen Link aufheben, um bis " + stundenText(a) + " vor Beginn des Termintags zu stornieren:" : "Diesen Link aufheben, um bis zum Tag vor dem Termin zu stornieren:";
+  const abs = document.getElementById("regelAbsage"), sh = document.getElementById("stornoHinweis"), sl = document.getElementById("stornoLink"), z = document.getElementById("regelZeiten");
+  const a = (typeof r.absage_std === "number") ? r.absage_std : 24, tag = r.absage_ab === "tag"; // tag = gezählt ab Beginn des Termintags (0 Uhr) statt ab Beginn des Termins
+  const st = absageStand(a, tag);
+  if(st.vorbei){ // nichts versprechen, was der Link danach ablehnt
+    if(abs) abs.textContent = "Achtung: Weil der Termin so bald ist, kannst du ihn nach dem Buchen nicht mehr kostenlos absagen.";
+    if(sh) sh.textContent = "Weil der Termin so bald ist, kannst du ihn nicht mehr online absagen. Ruf bei einer Absage deinen Fahrlehrer an. Die Fahrstunde wird dann trotzdem berechnet.";
+  }else if(tag){
+    if(abs) abs.textContent = st.bis ? "Kostenlos absagen bis " + st.bis + "." : a > 0 ? "Absage bis " + stundenText(a) + " vor Beginn des Termintags kostenlos möglich." : "Absage ist bis zum Tag vor dem Termin kostenlos möglich.";
+    if(sh) sh.textContent = st.bis ? "Kostenlos absagen bis " + st.bis + ". Dafür diesen Link aufheben:" : "Diesen Link aufheben, um den Termin zu stornieren:";
+  }else{
+    if(abs) abs.textContent = a > 0 ? "Absage bis " + stundenText(a) + " vorher kostenlos möglich." : "Absage ist bis zum Beginn des Termins möglich.";
+    if(sh) sh.textContent = a > 0 ? "Diesen Link aufheben, um bis " + stundenText(a) + " vorher zu stornieren:" : "Diesen Link aufheben, um den Termin bis zum Beginn zu stornieren:";
   }
-  else if(abs) abs.textContent = a > 0 ? "Absage bis " + stundenText(a) + " vorher kostenlos möglich." : "Absage ist bis zum Beginn des Termins möglich.";
-  if(sh && !tag) sh.textContent = a > 0 ? "Diesen Link aufheben, um bis " + stundenText(a) + " vorher zu stornieren:" : "Diesen Link aufheben, um den Termin bis zum Beginn zu stornieren:";
+  if(sl) sl.style.display = st.vorbei ? "none" : "";
   const teile = [];
   const ft = fensterText(r.fenster); if(ft) teile.push("Online buchbar: " + ft + ".");
   if(r.vorlauf_min_std > 0) teile.push("Mindestens " + stundenText(r.vorlauf_min_std) + " vor dem Termin buchen.");
@@ -324,6 +339,7 @@ function chooseSlot(von,bis){
   document.getElementById("step3").style.display="block";
   const d = new Date(selDate+"T00:00:00");
   document.getElementById("chosenLabel").textContent = d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"long"})+" · "+von+" – "+bis+" Uhr";
+  zeigeRegeln(); // die Absagefrist hängt vom gewählten Termin ab
 }
 
 function startKalender(){ loadMonth(); }
@@ -361,6 +377,8 @@ if(AUTO || TYP === "schalt" || TYP === "automatik"){
         btn.disabled=false; btn.textContent="Termin buchen"; return; }
       document.getElementById("step3").style.display="none";
       document.getElementById("step4").style.display="block"; document.getElementById("andererLehrer").style.display="none";
+      if(typeof data.absage_vorbei === "boolean") ABSAGE_VORBEI = data.absage_vorbei;
+      zeigeRegeln();
       const d = new Date(selDate+"T00:00:00");
       document.getElementById("doneText").textContent = d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})+" · "+selSlot.von+" – "+selSlot.bis+" Uhr";
       const stornoUrl = window.location.origin + window.location.pathname.replace(/buchen\.html$/, "storno.html") + "?token=" + data.storno_token;

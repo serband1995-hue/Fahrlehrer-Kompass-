@@ -57,7 +57,8 @@
 .ob-zu{color:var(--muted);font-size:14px;}
 .ob-schalter{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;margin:6px 0;}
 .ob-schalter input{width:22px;height:22px;flex:0 0 auto;}
-@media (max-width:600px){.ob-tag .ob-name{flex:1 1 100%;}.ob-tag .es-wert{flex:1 1 40%;min-width:0;}.ob-tag .es-wert input{width:100%;min-width:0;}}`;
+@media (max-width:600px){.ob-tag .ob-name{flex:1 1 100%;}.ob-tag .es-wert{flex:1 1 40%;min-width:0;}.ob-tag .es-wert input{width:100%;min-width:0;}}
+.es-wert.ob-breit{flex-basis:max(190px,min(240px,42%));}`;
     document.head.appendChild(s);
   }
 
@@ -68,8 +69,8 @@
   }
   // Ab wann die Absagefrist gezählt wird (Boost-AGB: 48 Stunden vor Beginn des Termintags)
   function abHTML(ab, darf) {
-    return `<div class="es-zeile"><div class="es-name"><label for="ob_absage_ab">Gezählt ab</label><div class="es-hinweis">Beispiel mit 48 Stunden, Termin Dienstag 14 Uhr: ab Beginn des Termins geht die Absage bis Sonntag 14 Uhr, ab Beginn des Termintags bis Samstag 24 Uhr.</div></div>
-      <label class="es-wert"><select id="ob_absage_ab" name="absage_ab"${darf ? "" : " disabled"}><option value="termin"${ab === "tag" ? "" : " selected"}>Beginn des Termins</option><option value="tag"${ab === "tag" ? " selected" : ""}>Beginn des Termintags (0 Uhr)</option></select></label></div>`;
+    return `<div class="es-zeile"><div class="es-name"><label for="ob_absage_ab">Gezählt ab</label><div class="es-hinweis">Beispiel mit 48 Stunden, Termin am Dienstag um 14 Uhr:<br>Terminbeginn: bis Sonntag, 14 Uhr<br>Termintag: bis Samstag, 23:59 Uhr</div></div>
+      <label class="es-wert ob-breit"><select id="ob_absage_ab" name="absage_ab"${darf ? "" : " disabled"}><option value="termin"${ab === "tag" ? "" : " selected"}>Terminbeginn</option><option value="tag"${ab === "tag" ? " selected" : ""}>Termintag, 0 Uhr</option></select></label></div>`;
   }
   function tagHTML(t, name, f, darf) {
     const an = !!f, v = f || STD_FENSTER;
@@ -171,7 +172,7 @@
         ${zeileHTML("vorlauf_min_std", wert("vorlauf_min_std"), darf, "Stunden", "So viele Stunden vor dem Termin ist die letzte Buchung möglich. 0 = bis zum Beginn des Termins.")}
         ${zeileHTML("vorlauf_max_tage", wert("vorlauf_max_tage"), darf, "Tage", "So weit im Voraus kann man höchstens buchen. 0 = so weit wie bisher (bis zu 24 Monate).")}
         <h3 class="es-abschnitt">Absagen durch Schüler</h3>
-        ${zeileHTML("absage_std", wert("absage_std"), darf, "Stunden", "Bis dahin kann der Schüler mit seinem Link selbst absagen. Danach nur noch telefonisch, die Stunde wird berechnet. Bisher fest 24. 0 = bis zum Beginn. Wer schon gebucht hat, behält die Frist aus seiner Mail.")}
+        ${zeileHTML("absage_std", wert("absage_std"), darf, "Stunden", "Bis dahin kann der Schüler mit seinem Link selbst absagen. Danach nur noch telefonisch, die Stunde wird berechnet. Bisher fest 24. 0 = bis zum Beginn des Termins oder Termintags. Wer schon gebucht hat, behält die Frist aus seiner Mail.")}
         ${abHTML(r.absage_ab, darf)}
         <h3 class="es-abschnitt">Erlaubte Buchungszeiten</h3>
         <label class="ob-schalter"><input type="checkbox" name="fenster_an"${r.fenster ? " checked" : ""}${darf ? "" : " disabled"}><span>Buchungszeiten einschränken</span></label>

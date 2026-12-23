@@ -61,11 +61,11 @@ ok("Absage: 0 → noch 0,1 Std. vorher ja, schon vorbei nein", [true, false], [e
 // Gezählt ab Beginn des Termintags (Boost-AGB): 48 Std., Termin Dienstag 12.01. 14 Uhr → Samstag 09.01., 24 Uhr
 const TAGREGEL = { absage_std: 48, absage_ab: "tag" };
 const frist = (regel, datum, von) => { const f = R.absageFrist(R.leseRegeln(regel), datum, von, ortMs); return [f.tag, f.uhr, new Date(f.ms).toISOString()]; };
-ok("Ab Termintag, 48 Std.: Dienstag 14 Uhr → Samstag 24 Uhr", ["2027-01-09", "24:00", "2027-01-09T23:00:00.000Z"], frist(TAGREGEL, "2027-01-12", "14:00"));
+ok("Ab Termintag, 48 Std.: Dienstag 14 Uhr → Samstag 24 Uhr", ["2027-01-09", "23:59", "2027-01-09T23:00:00.000Z"], frist(TAGREGEL, "2027-01-12", "14:00"));
 ok("Ab Termintag: Uhrzeit des Termins spielt keine Rolle", frist(TAGREGEL, "2027-01-12", "07:00"), frist(TAGREGEL, "2027-01-12", "20:00"));
 ok("Ab Termintag, 12 Std.: Vortag 12 Uhr", ["2027-01-11", "12:00", "2027-01-11T11:00:00.000Z"], frist({ absage_std: 12, absage_ab: "tag" }, "2027-01-12", "14:00"));
-ok("Ab Termintag, 0 Std.: Vortag 24 Uhr", ["2027-01-11", "24:00"], frist({ absage_std: 0, absage_ab: "tag" }, "2027-01-12", "14:00").slice(0, 2));
-ok("Ab Termintag über die Zeitumstellung (28.03.): Kalendertag und Uhrzeit bleiben gleich", ["2027-03-26", "24:00", "2027-03-26T23:00:00.000Z"], frist(TAGREGEL, "2027-03-29", "09:00"));
+ok("Ab Termintag, 0 Std.: Vortag 24 Uhr", ["2027-01-11", "23:59"], frist({ absage_std: 0, absage_ab: "tag" }, "2027-01-12", "14:00").slice(0, 2));
+ok("Ab Termintag über die Zeitumstellung (28.03.): Kalendertag und Uhrzeit bleiben gleich", ["2027-03-26", "23:59", "2027-03-26T23:00:00.000Z"], frist(TAGREGEL, "2027-03-29", "09:00"));
 ok("Ab Termintag: 1 Sekunde vor Ablauf ja, 1 Sekunde danach nein", [true, false], [-1000, 1000].map((d) => R.absageErlaubt(R.absageFrist(R.leseRegeln(TAGREGEL), "2027-01-12", "14:00", ortMs), Date.parse("2027-01-09T23:00:00Z") + d)));
 ok("Unbekannter Wert bei „gezählt ab“ → ab Termin", ["termin", "termin", "tag"], [{ absage_ab: "woche" }, { absage_ab: 1 }, { absage_ab: "tag" }].map((r) => R.leseRegeln(r).absage_ab));
 // Zusage in der Buchung: es gilt die für den Schüler günstigere Frist
@@ -173,7 +173,7 @@ for (const [std, soll] of [[48, /bis <b>48 Stunden vorher<\/b>/], [0, /zum Begin
 neuStart([REGEL(FS, { absage_std: 48, absage_ab: "tag" })]); mailText = "";
 await rufe("action=book&lehrer=patrick", { typ: "schalt", subtyp: "uebung", date: TAG, von: "08:00", bis: "09:30", name: "Max Test", email: "max@example.com" });
 { const z = T.public_bookings[0] || {}; ok("Buchen: zugesagte Frist steht in der Buchung", [48, "tag"], [z.absage_std, z.absage_ab]);
-  ok("Mail ab Termintag nennt Tag und Uhrzeit (Montag → Freitag 24 Uhr), kein „vorher“", [true, false], [/bis <b>Freitag, [^<]*, 24:00 Uhr<\/b> hier möglich/.test(mailText), /48 Stunden vorher/.test(mailText)]); }
+  ok("Mail ab Termintag nennt Tag und Uhrzeit (Montag → Freitag 24 Uhr), kein „vorher“", [true, false], [/bis <b>Freitag, [^<]*, 23:59 Uhr<\/b> hier möglich/.test(mailText), /48 Stunden vorher/.test(mailText)]); }
 neuStart([REGEL(FS, { absage_std: 720 })]); mailText = "";
 await rufe("action=book&lehrer=patrick", { typ: "schalt", subtyp: "uebung", date: TAG, von: "08:00", bis: "09:30", name: "Max Test", email: "max@example.com" });
 ok("Mail bei schon abgelaufener Frist: kein Absage-Link, Hinweis auf Anruf", [false, true], [/storno\.html/.test(mailText), /Weil der Termin so bald ist, ist eine Online-Stornierung nicht mehr möglich/.test(mailText)]);
@@ -213,7 +213,7 @@ mitBuchung([REGEL(FS, { absage_std: 48, absage_ab: "tag" })], 30); zusage(24, "t
 mitBuchung([REGEL(FS, { absage_std: 48, absage_ab: "tag" })], 20); zusage(24, "termin");
 { const r = await absage(); ok("24 Std. zugesagt: Termin in 20 Std. → zu spät, nennt 24", ["too_late", 24, "termin", null], [r.data.status, r.data.absage_std, r.data.absage_ab, r.data.absage_bis]); }
 mitBuchung([REGEL(FS, { absage_std: 48, absage_ab: "tag" })], 47); zusage(48, "tag"); T.public_bookings[0].von = "23:59";
-{ const r = await absage(); ok("48 ab Termintag zugesagt: am zweiten Tag vorher → zu spät, mit letztem Zeitpunkt", ["too_late", "24:00", true], [r.data.status, r.data.absage_bis && r.data.absage_bis.uhr, !!r.data.absage_bis && r.data.absage_bis.datum < T.public_bookings[0].datum]); }
+{ const r = await absage(); ok("48 ab Termintag zugesagt: am zweiten Tag vorher → zu spät, mit letztem Zeitpunkt", ["too_late", "23:59", true], [r.data.status, r.data.absage_bis && r.data.absage_bis.uhr, !!r.data.absage_bis && r.data.absage_bis.datum < T.public_bookings[0].datum]); }
 mitBuchung([REGEL(FS, { absage_std: 48, absage_ab: "tag" })], 80); zusage(48, "tag");
 { const r = await absage(); ok("48 ab Termintag zugesagt: Termin in 80 Std. → möglich", ["cancellable", "tag"], [r.data.status, r.data.absage_ab]); }
 fehlerTab = "fahrschule_einstellungen"; mitBuchung([], 20); fehlerTab = "fahrschule_einstellungen";

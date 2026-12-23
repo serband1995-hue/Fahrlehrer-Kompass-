@@ -286,6 +286,13 @@ try {
     pruefe("B12c „1.299,00“ → 129900 Cent", !!neu && neu.posten[0].preis_cent_fest === 129900, neu && JSON.stringify(neu.posten[0]));
     await ctx.close();
   }
+  // B13b Erstes Paket einer Fahrschule: Der Haken „Serientermine erlauben“ ist schon beim Anlegen da
+  {
+    const { page, ctx } = await oeffne({ nutzer: "ad-1", vorbereiten: function () { F.tabellen.fahrschule_pakete = []; } });
+    await page.evaluate(() => bkPruefeSpalten());
+    pruefe("B13b ohne Vorlagen: Spalte „serientermine“ wird erkannt", await page.evaluate(() => bkSerienDa() === true));
+    await ctx.close();
+  }
   // B14 Alte Datenbank und gar keine Vorlagen: Nachfrage erkennt die fehlende Spalte, kein Reiter
   {
     const { page, ctx } = await oeffne({ nutzer: "ad-1", vorbereiten: function () { F.tabellen.fahrschule_pakete = []; } });

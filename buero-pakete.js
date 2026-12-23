@@ -43,7 +43,7 @@ function bkSortiert(liste) {
 }
 function bkPosten(v) { return Array.isArray(v && v.posten) ? v.posten : []; }
 // Serientermine und ⚡ hängen am Merkmal „serientermine“ des Pakets. Nur ohne diese Spalte (alte Datenbank) noch am Namen „Turboboost“: dann nicht umbenennen.
-function bkSerienDa() { return (S.pakete || []).some((p) => typeof p.serientermine === "boolean"); }
+function bkSerienDa() { return S.bkSerienFs === S.fsId || (S.pakete || []).some((p) => typeof p.serientermine === "boolean"); }
 function bkTurbo(v) { return !!v && !bkSerienDa() && v.name === "Turboboost"; }
 function bkNameKey(n) { return String(n || "").trim().toLowerCase(); }
 function bkNameBelegt(name, ausserId) { return (S.pakete || []).some((p) => p.id !== ausserId && bkNameKey(p.name) === bkNameKey(name)); }
@@ -187,7 +187,10 @@ async function bkSchreiben(id, werte, stand) {
 async function bkPruefeSpalten() {
   if ((S.pakete || []).length || S.bkFehlt || !S.fsId) return;
   const fs = S.fsId;
-  const r = await supa.from("fahrschule_pakete").select("id,posten").eq("fahrschule_id", fs).limit(1);
+  // Erstes Paket einer Fahrschule: Es gibt noch keine Zeile, an der man die Spalte „serientermine“ erkennt, also einmal nachfragen
+  let r = await supa.from("fahrschule_pakete").select("id,posten,serientermine").eq("fahrschule_id", fs).limit(1);
+  if (r && !r.error) { if (fs === S.fsId) S.bkSerienFs = fs; return; }
+  r = await supa.from("fahrschule_pakete").select("id,posten").eq("fahrschule_id", fs).limit(1);
   if (fs === S.fsId && r && r.error && bkSpalteFehlt(r.error)) { S.bkFehlt = true; zeichne(); }
 }
 // Archivieren und Zurückholen: ohne Rückfrage, 6 Sekunden Rückgängig

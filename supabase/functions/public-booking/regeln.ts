@@ -92,7 +92,7 @@ function tagePlus(iso: string, n: number): string { return new Date(Date.parse(i
 export function absageFrist(r: Regeln, datum: string, von: string, beginnMs: (datum: string, zeit: string) => number): Frist {
   if (r.absage_ab !== "tag") return { ms: beginnMs(datum, von) - r.absage_std * 3600000, tag: null, uhr: null };
   const tag = tagePlus(datum, -Math.floor(r.absage_std / 24) - 1), rest = r.absage_std % 24;
-  if (rest === 0) return { ms: beginnMs(tagePlus(tag, 1), "00:00"), tag, uhr: "24:00" };
+  if (rest === 0) return { ms: beginnMs(tagePlus(tag, 1), "00:00"), tag, uhr: "23:59" }; // gezeigt wird 23:59 Uhr, weil „24:00 Uhr“ leicht falsch gelesen wird
   const uhr = String(24 - rest).padStart(2, "0") + ":00";
   return { ms: beginnMs(tag, uhr), tag, uhr };
 }

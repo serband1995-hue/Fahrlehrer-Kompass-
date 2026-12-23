@@ -468,13 +468,15 @@ function spalteFehlt(e: any): boolean { return !!e && (e.code === "PGRST204" || 
 const ANGEBOT_BASIS = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/angebot.html";
 function angebotsLink(token: string): string { return `${ANGEBOT_BASIS}?token=${encodeURIComponent(token)}`; }
 
+// Ist die Absagefrist beim Buchen schon vorbei (kurzfristiger Termin)? Dann sagen Mail und Seite das, statt einen Link zu versprechen.
+function absageVorbei(regeln: Regeln, datum: string, von: string): boolean { return !absageErlaubt(absageFrist(regeln, datum, von, berlinZeitpunkt), Date.now()); }
 // Bestätigungs-Mail der Buchung (dieselbe wie beim normalen Buchen; Link zum Stornieren, Absagefrist aus den Terminregeln)
 async function sendeBuchungsMail(email: string, name: string, date: string, von: string, bis: string, stornoToken: string, regeln: Regeln): Promise<boolean> {
   const link = esc(stornoLinkFor(stornoToken));
   const frist = absageFrist(regeln, date, von, berlinZeitpunkt);
   const fristTag = frist.tag ? `${esc(fmtDatum(frist.tag))}, ${esc(frist.uhr)} Uhr` : "";
   // Kurzfristig gebucht: die Absagefrist ist schon vorbei. Dann nichts versprechen, was der Link ablehnt.
-  const vorbei = !absageErlaubt(frist, Date.now());
+  const vorbei = absageVorbei(regeln, date, von);
   const bisWann = fristTag ? `bis <b>${fristTag}</b>` : regeln.absage_std > 0 ? `bis <b>${esc(stundenText(regeln.absage_std))} vorher</b>` : "bis <b>zum Beginn des Termins</b>";
   const abWann = fristTag ? `Nach <b>${fristTag}</b>` : regeln.absage_std > 0 ? `Bei einer Absage <b>weniger als ${esc(stundenText(regeln.absage_std))}</b> vor dem Termin` : "Nach dem Beginn des Termins";
   return await sendEmail(email, "Termin bestätigt: " + fmtDatum(date), emailShell("Termin bestätigt ✓", `
@@ -711,7 +713,7 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
     const { data: fertig } = await supa.rpc("nachbesetzung_abschliessen", { p_angebot: r.angebot_id, p_empfaenger: r.empfaenger_id, p_buchung: ins.id });
     if (r.email) await sendeBuchungsMail(r.email, r.name, datum, von, bis, ins.storno_token, regeln);
     await sendPushToFahrlehrer(lehrer.id, "🔔 Neue Online-Buchung", `${String(r.name).trim()} · ${fmtDatum(datum)} ${von} Uhr (freier Termin angenommen)`);
-    return json({ status: "gebucht", datum, von, bis, storno_token: ins.storno_token, abgeschlossen: fertig === true, titel: "Termin gebucht ✓" });
+    return json({ status: "gebucht", datum, von, bis, storno_token: ins.storno_token, absage_vorbei: absageVorbei(regeln, datum, von), abgeschlossen: fertig === true, titel: "Termin gebucht ✓" });
   } catch (e) {
     console.warn("Angebot annehmen:", String(e));
     await freigeben("offen", null);
@@ -869,7 +871,7 @@ Deno.serve(async (req: Request) => {
       // Die Mail nennt die Frist vom Buchungstag. Genau diese steht in der Buchung und gilt weiter, auch wenn die Fahrschule sie später verkürzt.
       if (email) await sendeBuchungsMail(email, String(name), date, von, bis, inserted.storno_token, regeln);
       await sendPushToFahrlehrer(fahrlehrerId, "🔔 Neue Online-Buchung", `${String(name).trim()} · ${fmtDatum(date)} ${von} Uhr`);
-      return json({ ok: true, storno_token: inserted.storno_token, gebucht_am: inserted.created_at });
+      return json({ ok: true, storno_token: inserted.storno_token, absage_vorbei: absageVorbei(regeln, date, von), gebucht_am: inserted.created_at });
     }
 
     if (action === "cancel") {
