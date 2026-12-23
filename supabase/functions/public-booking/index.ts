@@ -703,7 +703,7 @@ async function angebotAnnehmen(token: string | null): Promise<Response> {
     const schutz = { kontakt_email: normEmail(r.email), kontakt_telefon: normTelefon(r.telefon), ip_hash: null };
     // M3: schueler_id mitspeichern, damit die App den richtigen Schüler nimmt (auch den eines Kollegen)
     const zusage = { absage_std: regeln.absage_std, absage_ab: regeln.absage_ab }; // zugesagte Absagefrist, wie in der Mail
-    const { data: ins, error: iErr } = await buchungEintragen(supa, [{ ...zeile, ...schutz, schueler_id: schuelerId, ...zusage }, { ...zeile, ...schutz, schueler_id: schuelerId }, { ...zeile, ...schutz }, zeile]);
+    const { data: ins, error: iErr } = await buchungEintragen(supa, [{ ...zeile, ...schutz, schueler_id: schuelerId, ...zusage }, { ...zeile, ...schutz, schueler_id: schuelerId }, { ...zeile, ...schutz, ...zusage }, { ...zeile, ...schutz }, zeile]);
     if (iErr) {
       if ((iErr as any).code === "23505" || (iErr as any).code === "KB001") { await freigeben("zurueckgezogen", "belegt"); return json({ status: "vergeben", ...ergebnisText("vergeben") }); }
       if ((iErr as any).code === "P0001") { await freigeben("offen", null); return json({ status: "gesperrt", titel: "Gerade nicht möglich", text: "Online buchen geht gerade nicht. Bitte melde dich bei deiner Fahrschule." }); } // Zahlungssperre (Datenbank-Auslöser)
