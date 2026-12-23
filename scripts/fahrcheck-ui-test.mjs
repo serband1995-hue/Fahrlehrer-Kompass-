@@ -152,10 +152,55 @@ for (const [w, h] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
     await page.evaluate(() => { try { closeSheet(); } catch (e) {} }); await page.waitForTimeout(200);
     return h >= 44 ? true : "Höhe " + h;
   });
-  await pruefe(P + " C3", "Mit Bestätigung: −2 und Hinweis „mehr gefahren als gekauft“", async () => {
+  await pruefe(P + " C3", "Mit Bestätigung: −2 und Hinweis „mehr verbraucht als gekauft“", async () => {
     ja.wert = true; await page.waitForTimeout(800); await page.click("#stdPlus"); await page.waitForTimeout(150); ja.wert = false;
     const t = await page.evaluate(() => document.querySelector(".fc-zeile").textContent);
-    return /−2/.test(t) && /mehr gefahren als gekauft/.test(t) ? true : t.replace(/\s+/g, " ");
+    return /−2/.test(t) && /mehr verbraucht als gekauft/.test(t) ? true : t.replace(/\s+/g, " ");
+  });
+  // Nicht erschienen oder zu spät abgesagt (🗣 Serband 23.12.2026): der Schüler gibt Fahrchecks ab, sie gehen vom Paket weg
+  const termin = (l) => page.evaluate((l) => { DB.lessons = DB.lessons.filter((x) => x.id !== "ns"); DB.lessons.push(Object.assign({ id: "ns", sid: "t1", art: "fahrstunde", date: "2026-12-09", von: "10:00", bis: "11:30", status: "geplant" }, l)); openNoshowChoice("ns", () => routeDetail("t1")); }, l || {}).then(() => page.waitForTimeout(250));
+  const knoepfe = () => page.evaluate(() => ["ns1", "ns2", "ns0"].map((i) => (document.getElementById(i)?.textContent || "–").replace(/, .*/, "").trim()).join("|"));
+  const waehle = async (id) => { await page.click("#" + id); await page.waitForTimeout(300); };
+  await schueler(page, { p: { art: "paket", anzahl: 10, name: "Boost-Paket B", am: "2026-12-08T09:00:00Z" } });
+  await pruefe(P + " N1", "90 Min.: 1 Fahrcheck, 2 Fahrchecks oder kulant; 2 gewählt → 10 wird 8", async () => {
+    await termin(); const k = await knoepfe(), breit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); await waehle("ns2");
+    return gleich([k, breit, await zahl(page), await page.evaluate(() => DB.lessons.find((l) => l.id === "ns").noshow)].join(" "), "1 Fahrcheck|2 Fahrchecks|Nichts berechnen (kulant) true 8 2");
+  });
+  await pruefe(P + " N2", "umentschieden: 1 Fahrcheck → 9, kulant → 10 (gerechnet, nie doppelt)", async () => {
+    await termin({ status: "nicht erschienen", noshow: "2" }); await waehle("ns1"); const a = await zahl(page);
+    await termin({ status: "nicht erschienen", noshow: "1" }); await waehle("ns0"); return gleich(a + "|" + (await zahl(page)), "9|10");
+  });
+  await pruefe(P + " N3", "45 Min.: nur ein Knopf „1 Fahrcheck“; Blatt nennt die Zeile", async () => {
+    await termin({ bis: "10:45" }); const k = await knoepfe(); await waehle("ns2"); const n = await zahl(page);
+    const blatt = await page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = _fcStandHTML(DB.students[0]); return d.textContent.replace(/\s+/g, " "); });
+    return gleich([k, n, /Nicht erschienen oder zu spät abgesagt ?1/.test(blatt)].join(" "), "–|1 Fahrcheck|Nichts berechnen (kulant) 9 true");
+  });
+  await pruefe(P + " N4", "Sonderfahrt mit 2 Kästchen, dann nicht erschienen: Kästchen frei, trotzdem nur 2 Fahrchecks weg", async () => {
+    await schueler(page, { p: { art: "paket", anzahl: 10, name: "Boost-Paket B", am: "2026-12-08T09:00:00Z" } });
+    await page.evaluate(() => { openSonderKalenderSheet("t1", "autobahn", 0); }); await page.waitForTimeout(250);
+    await page.evaluate(() => { document.getElementById("sfkDate").value = "2026-12-09"; document.getElementById("sfkTime").value = "10:00"; document.getElementById("sfkSave").click(); }); await page.waitForTimeout(300);
+    const vor = await page.evaluate(() => _fcTopfFuer(DB.students[0]).uebrig);
+    await page.evaluate(() => { openNoshowChoice(DB.lessons.find((l) => l.art === "sonder").id, () => routeDetail("t1")); }); await page.waitForTimeout(250); await waehle("ns2");
+    const nach = await page.evaluate(() => ({ u: _fcTopfFuer(DB.students[0]).uebrig, k: DB.students[0].plan.sonder.autobahn.filter((o) => o && o.iso).length }));
+    return gleich([vor, nach.u, nach.k].join("|"), "8|8|0");
+  });
+  await pruefe(P + " N5", "Gesamtansicht (Leitung): Kästchen bleiben dort belegt, trotzdem nur 2 Fahrchecks weg", async () => {
+    await schueler(page, { p: { art: "paket", anzahl: 10, name: "Boost-Paket B", am: "2026-12-08T09:00:00Z" } });
+    await page.evaluate(() => { openSonderKalenderSheet("t1", "autobahn", 0); }); await page.waitForTimeout(250);
+    await page.evaluate(() => { document.getElementById("sfkDate").value = "2026-12-09"; document.getElementById("sfkTime").value = "10:00"; document.getElementById("sfkSave").click(); }); await page.waitForTimeout(300);
+    const r = await page.evaluate(() => { const alt = _fsAgg, l = DB.lessons.find((x) => x.art === "sonder"); _fsAgg = { fahrschuleId: "fs-test" }; // ohne save(): dort gleicht die Gesamtansicht bewusst nicht ab
+      l.status = "nicht erschienen"; l.noshow = "2"; const t = _fcTopfFuer(DB.students[0]), k = DB.students[0].plan.sonder.autobahn.filter((o) => o && o.iso).length; _fsAgg = alt; return [k, t.uebrig, t.sonder, t.ausfall].join("|"); });
+    return gleich(r, "2|8|0|2");
+  });
+  await pruefe(P + " N6", "vor dem Terminende und für morgen (zu spät abgesagt): sofort abgezogen", async () => {
+    await schueler(page, { p: { art: "paket", anzahl: 10, name: "Boost-Paket B", am: "2026-12-08T09:00:00Z" } });
+    await termin({ date: "2026-12-10" }); await waehle("ns2"); const a = await zahl(page); await termin({ date: "2026-12-11" }); await waehle("ns1"); return gleich(a + "|" + (await zahl(page)), "8|9");
+  });
+  await pruefe(P + " N7", "Zeit verschenkt (45 von 90): Knopf nennt 1 Fahrcheck; Hinweis, wenn der Tag schon im Plan steht", async () => {
+    await page.evaluate(() => { DB.students[0].plan.stunden[1] = { d: "09.12.26", iso: "2026-12-09" }; });
+    await termin({ tatsaechlicheDauer: 45 }); const k = await knoepfe(), h = await page.evaluate(() => /schon eine Fahrstunde/.test(document.querySelector(".es-actions").parentElement.textContent)); await waehle("ns0");
+    await termin({ date: "2026-12-08" }); const h2 = await page.evaluate(() => /schon eine Fahrstunde/.test(document.querySelector(".es-actions").parentElement.textContent)); await waehle("ns0");
+    return gleich([k, h, h2].join(" "), "–|1 Fahrcheck|Nichts berechnen (kulant) true false");
   });
   // Blatt: Korrektur und weiteres Paket
   await schueler(page, { p: { art: "paket", anzahl: 40, name: "Boost-Paket B", am: "2026-12-10T09:00:00Z" } });

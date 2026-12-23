@@ -9093,7 +9093,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.23.3";
+const APP_VERSION="2026.12.23.4";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -11597,12 +11597,12 @@ async function _paketTermineLaden(sid){
   try{
     const supa=getSupa(); if(!supa) throw new Error("offline");
     // W13: mit der vom Büro gewählten Zahl (buero_fc_anzahl); alte Datenbank ohne die Spalte: einmal ohne abfragen
-    const abfrage=mitZahl=>_alleSeiten(()=>supa.from("kalender_termine").select("id,art,datum,von,bis,status,buero_fc_status"+(mitZahl?",buero_fc_anzahl":"")+",pst:payload->>status,sonderArt:payload->>sonderArt,srcSonder:payload->>srcSonder,fc:payload->>fc").eq("schueler_id",sid).eq("geloescht",false));
+    const abfrage=mitZahl=>_alleSeiten(()=>supa.from("kalender_termine").select("id,art,datum,von,bis,status,buero_fc_status"+(mitZahl?",buero_fc_anzahl":"")+",pst:payload->>status,sonderArt:payload->>sonderArt,srcSonder:payload->>srcSonder,fc:payload->>fc,noshow:payload->>noshow,dauer:payload->tatsaechlicheDauer").eq("schueler_id",sid).eq("geloescht",false));
     let rows;
     const mitZahl=!_fcAnzahlFehlt||Date.now()-_fcAnzahlFehlt>600000;
     try{ rows=await abfrage(mitZahl); }
     catch(e){ if(!mitZahl||!/buero_fc_anzahl/.test(String(e&&e.message||"")))throw e; _fcAnzahlFehlt=Date.now(); rows=await abfrage(false); }
-    _paketTermine[sid]={zeit:Date.now(),rows:rows.map(r=>({art:r.art,datum:r.datum,von:r.von,bis:r.bis,status:r.pst||r.status,sonderArt:r.sonderArt||null,srcSonder:r.srcSonder||null,fc:r.fc||null,bueroFc:r.buero_fc_status||"offen",bueroFcAnzahl:r.buero_fc_anzahl==null?null:r.buero_fc_anzahl}))};
+    _paketTermine[sid]={zeit:Date.now(),rows:rows.map(r=>({art:r.art,datum:r.datum,von:r.von,bis:r.bis,status:r.pst||r.status,sonderArt:r.sonderArt||null,srcSonder:r.srcSonder||null,fc:r.fc||null,noshow:r.noshow||null,dauer:typeof r.dauer==="number"?r.dauer:null,bueroFc:r.buero_fc_status||"offen",bueroFcAnzahl:r.buero_fc_anzahl==null?null:r.buero_fc_anzahl}))};
   }catch(e){ _paketTermine[sid]=Object.assign({},_paketTermine[sid],{fehler:Date.now()}); } // alten Stand behalten
   finally{ delete _paketTermineLaeuft[sid]; }
   const el=document.querySelector(`.paket-karte[data-sid="${CSS.escape(String(sid))}"]`), st=(DB.students||[]).find(x=>x.id===sid);
@@ -11632,7 +11632,7 @@ function _paketQuelle(s){
   if(!window.KR||!KR.paketQuelleAusTerminen||!KR.fcFuersBuero||!KR.fcVomBuero||!KR.paketHinweise)return {fehler:true}; // alte kompass-rechnen.js: lieber keine Zahl als eine falsche
   let termine;
   if(_fsAgg){
-    termine=(DB.lessons||[]).filter(l=>l.sid===s.id).map(l=>({art:l.art,datum:l.date,von:l.von,bis:l.bis,status:l.status,sonderArt:l.sonderArt||null,srcSonder:l.srcSonder||null,fc:l.fc||null,bueroFc:l.buero_fc_status||"offen",bueroFcAnzahl:l.buero_fc_anzahl==null?null:l.buero_fc_anzahl}));
+    termine=(DB.lessons||[]).filter(l=>l.sid===s.id).map(l=>({art:l.art,datum:l.date,von:l.von,bis:l.bis,status:l.status,sonderArt:l.sonderArt||null,srcSonder:l.srcSonder||null,fc:l.fc||null,noshow:l.noshow||null,dauer:typeof l.tatsaechlicheDauer==="number"?l.tatsaechlicheDauer:null,bueroFc:l.buero_fc_status||"offen",bueroFcAnzahl:l.buero_fc_anzahl==null?null:l.buero_fc_anzahl}));
   }else{
     const x=_paketTermine[s.id]||{};
     if(!_paketTermineLaeuft[s.id]&&(!x.zeit||Date.now()-x.zeit>_PAKET_TERMINE_MS)&&!(x.fehler&&Date.now()-x.fehler<_PAKET_TERMINE_MS)) setTimeout(()=>_paketTermineLaden(s.id),0);
@@ -11662,20 +11662,29 @@ function paketCard(s){
     <h4>${_li("bogen")} Paket: ${esc(p.name)}</h4>
     ${p.posten.map((x,i)=>`<div class="mini-dash-row"><span>${esc(x.bezeichnung)}</span><b>${rechts(x,i)}</b></div>`).join("")}
     ${q?KR.paketHinweise(q).map(h=>klein(esc(h))).join(""):klein(qq.laden?"Stand wird gezählt …":"Stand gerade nicht abrufbar (offline?). Die Zahlen kommen, sobald wieder Verbindung da ist.")}
-    ${klein("Vom Büro verkauft. Gezählt wird je Fahrcheck (45 Min.), sobald das Büro ihn abgehakt hat."+(nurEigene?" Du siehst nur deine eigenen Fahrten, den ganzen Stand hat das Büro.":"")+" Ändern nur im Büro.")}
+    ${klein("Vom Büro verkauft. Gezählt wird je Fahrcheck (45 Min.), sobald das Büro ihn abgehakt hat. Nicht erschienen oder zu spät abgesagt und berechnet zählt sofort."+(nurEigene?" Du siehst nur deine eigenen Fahrten, den ganzen Stand hat das Büro.":"")+" Ändern nur im Büro.")}
   </div>`;
 }
 /* ===== Übrige Fahrchecks (Werkstatt 10.12.2026, 🗣 Serband) =====
    „Ich sehe sofort, wie viele Fahrchecks ein Schüler noch hat und wann er nachkaufen muss.“ Gerechnet mit KR.fcTopf aus den Kästchen im
    Ausbildungsplan (Fahrstunde 2, mit „45“ 1, Sonderfahrt 1) und dem Feld fcKonto der Akte (Paket, weiteres Paket, Korrektur mit Grund).
    Nichts wird je Fahrt gebucht: Ändern und Löschen eines Kästchens gleichen von selbst aus, doppelt abziehen geht nicht.
+   Dazu kommen berechnete Ausfälle aus dem Kalender (nicht erschienen/zu spät abgesagt, KR.fcAusfall): ihre Kästchen im Plan zählen dann nicht.
    fcKonto liegt in der Akte (ausbildung) und wird wie der Plan zur Fahrschule gespiegelt; das Büro sieht dieselbe Zahl.
    Ein im Büro verkauftes Paket (schueler_pakete) gilt, solange in der Akte kein Paket gewählt ist. Ohne Paket: keine Zeile. */
+function _fcAusfallFuer(s){
+  if(!KR.fcAusfall)return []; // alte kompass-rechnen.js
+  return KR.fcAusfall((DB.lessons||[]).filter(l=>l.sid===s.id&&l.noshow).map(_nsTermin));
+}
+// Termin der App → Form für KR.kontoAusfall / KR.fcAusfall
+function _nsTermin(l){
+  return {id:l.id,srcSonderIdx:l.srcSonderIdx||null,art:l.art||"fahrstunde",datum:l.date,von:l.von,bis:l.bis,status:l.status,noshow:l.noshow,sonderArt:l.sonderArt||null,srcSonder:l.srcSonder||null,dauer:typeof l.tatsaechlicheDauer==="number"?l.tatsaechlicheDauer:null};
+}
 function _fcTopfFuer(s){
   if(!s||!window.KR||!KR.fcTopf)return null; // kein ensure(s): es legt die Sonderfahrt-Listen neu an, ein offenes Kästchen-Klicken schriebe ins Leere
   const vk=_paketVerkauft&&_paketVerkauft[s.id];
   const eigen=KR.fcKontoListe(s.fcKonto).some(x=>x.art==="paket"||x.art==="ohne");
-  const t=KR.fcTopf(s.fcKonto,s.plan,vk&&!eigen?KR.fcPaketGroesse(vk.posten):null);
+  const t=KR.fcTopf(s.fcKonto,s.plan,vk&&!eigen?KR.fcPaketGroesse(vk.posten):null,_fcAusfallFuer(s));
   if(vk&&!eigen)t.name=vk.name;
   return t;
 }
@@ -11683,7 +11692,7 @@ function _fcTopfZahl(n){ return (n<0?"−":"")+Math.abs(n).toLocaleString("de-DE
 function fcZeileHTML(s){
   const t=_fcTopfFuer(s); if(!t||!t.hatPaket)return "";
   const st=t.uebrig<0?"drueber":t.leer?"leer":t.wenig?"wenig":"";
-  const sub=t.uebrig<0?`${_fcTopfZahl(-t.uebrig)} mehr gefahren als gekauft`:t.leer?"Alle verbraucht, nachkaufen":t.wenig?"Bald nachkaufen":"";
+  const sub=t.uebrig<0?`${_fcTopfZahl(-t.uebrig)} mehr verbraucht als gekauft`:t.leer?"Alle verbraucht, nachkaufen":t.wenig?"Bald nachkaufen":"";
   return `<button type="button" class="fc-zeile${st?" "+st:""}" data-sid="${esc(String(s.id))}" onclick="_fcBlatt(this.dataset.sid)" aria-label="Fahrchecks: ${esc(t.name||"Paket")}, ${t.uebrig} übrig">
     <span class="fcz-p">${esc(t.name||"Paket")}</span><span class="fcz-z">Übrige Fahrchecks: <b>${_fcTopfZahl(t.uebrig)}</b></span>${sub?`<span class="fcz-s">${sub}</span>`:""}</button>`;
 }
@@ -11700,7 +11709,7 @@ function _fcZeilenNeu(s){
 // Vor dem Eintragen: würde der Bestand unter 0 fallen, bewusst bestätigen lassen (🗣 „kein negativer Bestand ohne bewussten Sondervorgang“)
 function _fcGenugOk(s,mehr){
   const t=_fcTopfFuer(s); if(!t||!t.hatPaket||t.uebrig-mehr>=0)return true;
-  return confirm(`${s.name}: ${t.uebrig>0?`nur noch ${t.uebrig} Fahrcheck${t.uebrig===1?"":"s"} übrig`:"keine Fahrchecks mehr übrig"}.\n\nTrotzdem eintragen? In der Akte steht dann „mehr gefahren als gekauft“.`);
+  return confirm(`${s.name}: ${t.uebrig>0?`nur noch ${t.uebrig} Fahrcheck${t.uebrig===1?"":"s"} übrig`:"keine Fahrchecks mehr übrig"}.\n\nTrotzdem eintragen? In der Akte steht dann „mehr verbraucht als gekauft“.`);
 }
 // Paket-Vorlagen der Fahrschule (Baukasten im Büro). Fahrlehrer dürfen sie lesen. Fahrchecks = Übungsstunden + Sonderfahrten.
 let _fcVorlagenListe=null, _fcVorlagenZeit=0;
@@ -11776,6 +11785,7 @@ function _fcStandHTML(s){
   return `<div class="mini-dash-row"><span>Im Paket${t.dazu?" (mit Nachkauf/Korrektur)":""}</span><b>${_fcTopfZahl(t.gesamt)}</b></div>
     <div class="mini-dash-row"><span>Fahrstunden</span><b>${_fcTopfZahl(t.fahrstunden)}</b></div>
     <div class="mini-dash-row"><span>Sonderfahrten</span><b>${_fcTopfZahl(t.sonder)}</b></div>
+    ${t.ausfall?`<div class="mini-dash-row"><span>Nicht erschienen oder zu spät abgesagt</span><b>${_fcTopfZahl(t.ausfall)}</b></div>`:""}
     <div class="mini-dash-row"><span>Übrig</span><b class="fcb-uebrig${t.uebrig<0||t.leer?" leer":t.wenig?" wenig":""}">${_fcTopfZahl(t.uebrig)}</b></div>`;
 }
 function _fcVerlaufHTML(s){
@@ -11833,7 +11843,7 @@ function _fcBlatt(sid){
     if(!g){ toast("Bitte einen Grund eintragen"); $("#fcbKorrG").focus(); return; }
     const t=_fcTopfFuer(s), d=n-(t?t.uebrig:0);
     if(!d){ fertig(); return; }
-    if(n<0&&!confirm(`Wirklich ${_fcTopfZahl(n)} eintragen (mehr gefahren als gekauft)?`))return;
+    if(n<0&&!confirm(`Wirklich ${_fcTopfZahl(n)} eintragen (mehr verbraucht als gekauft)?`))return;
     busy.k=true; _fcBuchen(s,{art:"korrektur",anzahl:d,grund:g.slice(0,80)},true); fertig(); toast("Korrigiert ✓"); setTimeout(()=>{busy.k=false;},600); });
   $("#fcbZumForm").addEventListener("click",()=>{ closeSheet(); routeSchuelerForm(s.id); });
 }
@@ -14194,7 +14204,7 @@ function openEventSheet(kind,id,sid){
       ${fcRelevant&&st?`<button class="es-act" id="esSig">Unterschrift, <b>${l.signed?'✓ vorhanden':l.signaturUngueltig&&!l.signaturUngueltig.erledigt?'neu nötig':'noch offen'}</b></button>`:''}
       ${_ptIstSpiegel(l)?`<button class="es-act primary" id="esPtErg">Ergebnis eintragen</button><button class="es-act" id="esToPruef">Unter „Prüfungen“ ändern</button>`:l.art==="block"?'':`<button class="es-act" id="esEdit">Bearbeiten / verschieben</button>
       <button class="es-act" id="esOther">Mit anderem Schüler gefahren</button>
-      <button class="es-act" id="esNoshow">Nicht erschienen</button>
+      <button class="es-act" id="esNoshow">Nicht erschienen / zu spät abgesagt</button>
       <button class="es-act" id="esCancel">Abgebrochen</button>`}
       ${fcRelevant?`<button class="es-act" id="esGift">Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?`, <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
       ${l.status&&l.status!=="geplant"?`<button class="es-act" id="esReset">Status zurücksetzen</button>`:''}
@@ -14339,11 +14349,17 @@ function openNoshowChoice(id,retFn){
   const st=DB.students.find(s=>s.id===l.sid);
   const ueFull=ueOf(l.art,l.von,l.bis,l.tatsaechlicheDauer);
   const eur1=Math.round(ueFull/2*DB.verdienst.proUE), eur2=Math.round(ueFull*DB.verdienst.proUE);
-  openSheet(`<div class="sheet-h">Nicht erschienen</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${st?esc(st.name)+', ':''}${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}<br>Die Zeit war blockiert – wie viel berechnest du?</p>
+  // 🗣 Serband 23.12.2026: Der Schüler gibt dafür Fahrchecks ab (aus dem Paket, sonst muss er sie kaufen). fcV = volle 45 Minuten des Termins (nach „Zeit verschenkt“ die berechneten);
+  // 0 (kein Fahrcheck-Termin oder unter 45 Minuten): alte Beschriftung. Bei nur 1 Fahrcheck gibt es nur einen Knopf.
+  const _ns=window.KR&&KR.kontoAusfall?KR.kontoAusfall(Object.assign(_nsTermin(l),{status:"nicht erschienen",noshow:"2"})):null, fcV=_ns?_ns.n:0;
+  const fcW=n=>n+(n===1?" Fahrcheck":" Fahrchecks");
+  // Fahrstunden-Kästchen trägt der Fahrlehrer von Hand ein (ohne Verbindung zum Termin): Steht an dem Tag schon eins, zählte es doppelt
+  const doppelt=fcV&&(l.art||"fahrstunde")==="fahrstunde"&&st&&st.plan&&Object.values(st.plan.stunden||{}).some(o=>o&&o.iso===l.date);
+  openSheet(`<div class="sheet-h">Nicht erschienen oder zu spät abgesagt</div>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${st?esc(st.name)+', ':''}${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}<br>${fcV?"Wie viele Fahrchecks gibt der Schüler ab? Mit Paket werden sie dort abgezogen, ohne Paket muss er sie kaufen. Der Euro-Betrag ist dein Verdienst.":"Die Zeit war blockiert – wie viel berechnest du?"}${doppelt?"<br><b>Im Ausbildungsplan steht an diesem Tag schon eine Fahrstunde. Ist es dieser Termin, lösche sie dort, sonst zählt er doppelt.</b>":""}</p>
     <div class="es-actions">
-      <button class="es-act" id="ns1">1 Einheit berechnen, <b>${eur1} €</b></button>
-      <button class="es-act" id="ns2">Beide Einheiten berechnen, <b>${eur2} €</b></button>
+      ${fcV===1?"":`<button class="es-act" id="ns1">${fcV?fcW(1):"1 Einheit berechnen"}, <b>${eur1} €</b></button>`}
+      <button class="es-act" id="ns2">${fcV?fcW(fcV):"Beide Einheiten berechnen"}, <b>${eur2} €</b></button>
       <button class="es-act" id="ns0" style="color:var(--muted);">Nichts berechnen (kulant)</button>
     </div>`);
   const commit=(units,eurVal,label)=>{
@@ -14352,8 +14368,8 @@ function openNoshowChoice(id,retFn){
     if(st)logHist(st,"noshow",`Nicht erschienen – ${label}`,{eur:eurVal});
     closeSheet(); toast("Vermerkt ✓"); retFn();
   };
-  $("#ns1").addEventListener("click",()=>commit("1",eur1,"1 Einheit berechnet"));
-  $("#ns2").addEventListener("click",()=>commit("2",eur2,"beide Einheiten berechnet"));
+  if($("#ns1"))$("#ns1").addEventListener("click",()=>commit("1",eur1,fcV?fcW(1):"1 Einheit berechnet"));
+  $("#ns2").addEventListener("click",()=>commit("2",eur2,fcV?fcW(fcV):"beide Einheiten berechnet"));
   $("#ns0").addEventListener("click",()=>commit(null,0,"nichts berechnet"));
 }
 /* Zeit verschenkt (Umbau nach Serbands Ablauf-Beschreibung, 27.08.):
