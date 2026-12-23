@@ -212,6 +212,7 @@
     const reaktAm = (tag) => vd.reakt_cent != null ? vd.reakt_cent : preisAm("reaktivierung", null, null, tag) === null ? null : Math.round(reaktBetrag({ vertrag_am: tag }) * 100);
     // Name oder Geburtsdatum später in der Akte oder App geändert: sagen, denn im Vertrag steht der Stand vom letzten Speichern hier
     const glatt = (n) => t(n).replace(/\s+/g, " ").toLowerCase(), appGeb = t((x.ausbildung || {}).geburtsdatum).slice(0, 10);
+    const gebAusApp = (g) => !!g && g === appGeb; // steht schon so in der Akte: nicht kopieren, sonst bleibt hier der alte Stand, wenn der Fahrlehrer es berichtigt
     const andererName = !geteilt && glatt(vd.vorname + " " + vd.nachname) !== glatt(x.name), andereGeb = !!(vd.geburtsdatum && /^\d{4}-\d{2}-\d{2}$/.test(appGeb) && appGeb !== t(vd.geburtsdatum).slice(0, 10));
     const e = Array.isArray(vd.eltern) ? vd.eltern : [];
     const feld = (n, l, v, extra, voll) => `<label${voll ? ' class="voll"' : ""}>${l}<input name="${n}" value="${esc(v || "")}" ${extra || 'type="text"'}></label>`;
@@ -292,7 +293,7 @@
       if (!erg.ok) return false;
       if (erg.zeile) { akteNachziehen(sid, basis, erg.zeile); }
       if (erg.konflikte.length) { toast("Telefon, E-Mail oder Anschrift hat gerade jemand anderes geändert. Bitte das Fenster schließen und neu öffnen.", true); return false; }
-      if (!(await vdSpeichern(x, { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum || null, geburtsort: f.geburtsort, eltern: f.eltern, bf17: f.bf17 }, stand0))) return false;
+      if (!(await vdSpeichern(x, { vorname: f.vorname, nachname: f.nachname, geburtsdatum: gebAusApp(f.geburtsdatum) ? null : f.geburtsdatum || null, geburtsort: f.geburtsort, eltern: f.eltern, bf17: f.bf17 }, stand0))) return false;
       stand0 = vdStand(sid); dlg.dataset.geaendert = ""; return true; // ab hier ist nichts Eingetipptes mehr ungespeichert
     }
     let standAlt = null;

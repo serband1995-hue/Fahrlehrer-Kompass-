@@ -592,6 +592,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
   };
   R.vertrag_unterschrift_zurueck = ({ p_vertrag }) => {
     const v = avVertrag(p_vertrag), s = tabelle("schueler").find((x) => x.id === v.schueler_id), a = v.vorher || {}, d = avDaten(s);
+    if (tabelle("ausbildungsvertraege").some((y) => y.schueler_id === v.schueler_id && y.id !== v.id && (y.status === "gedruckt" || (y.status === "unterschrieben" && y.erstellt_am > v.erstellt_am)))) throw new Error("Es gibt schon einen neueren Vertrag.");
     if (s.vertrag_am === v.vertrag_am) s.vertrag_am = a.vertrag_am || null;
     if (d.reakt_mit === "Ausbildungsvertrag" && d.reakt_am === v.vertrag_am) Object.assign(d, { reakt_cent: a.reakt_cent == null ? null : a.reakt_cent, reakt_am: a.reakt_am || null, reakt_mit: a.reakt_mit || "" });
     Object.assign(v, { status: "gedruckt", unterschrieben_am: null, vorher: a.druck || null }); return true;

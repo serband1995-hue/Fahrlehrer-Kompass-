@@ -197,8 +197,13 @@
     if (!ziel) return { pruefen: `Mehrere Schüler heißen ${passend[0].wer}.` };
     const fremd = alle.find((v) => v !== ziel && nummer(v));
     if (fremd) return { pruefen: `${nummer(fremd)} gehört auch zu ${fremd.wer}.` };
-    // Nur der Name passt: dann muss er im Büro und in der Datei genau einmal vorkommen
-    if (!(geb(ziel) || nummer(ziel) || kontakt(ziel)) && (gleich.length > 1 || nameInDatei > 1)) return { pruefen: `Der Name ${ziel.wer} kommt mehrfach vor.` };
+    // Nur der Name passt: dann muss er im Büro und in der Datei genau einmal vorkommen, der Schüler darf nicht im Archiv sein und nichts darf dagegen sprechen
+    if (!(geb(ziel) || nummer(ziel) || kontakt(ziel))) {
+      if (gleich.length > 1 || nameInDatei > 1) return { pruefen: `Der Name ${ziel.wer} kommt mehrfach vor.` };
+      if (ziel.x.inaktiv_seit) return { pruefen: `${ziel.wer} steht im Archiv, und nur der Name passt.` };
+      const anders = [tel.length >= 7 && ziel.tel.length >= 7 ? "Telefonnummer" : "", mail && ziel.mail ? "E-Mail" : "", bn && ziel.bn ? "Bewerbernummer" : "", kn && ziel.kn ? "Kundennummer" : ""].filter(Boolean);
+      if (anders.length) return { pruefen: `Nur der Name passt zu ${ziel.wer}. Anders: ${anders.join(", ")}.` };
+    }
     return { x: ziel.x };
   }
   // Was kommt dazu (nur leere Felder), was weicht ab und bleibt?

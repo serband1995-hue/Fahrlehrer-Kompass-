@@ -77,6 +77,8 @@ await zurueck(BUERO, a2.wert); const u10 = await unter(BUERO, a2.wert);
 ok("… auch nach Rückgängig und noch einmal Eintragen", u10.wert?.absprache_bleibt === 12000 && (await akte("s1")).r.c === 12000, u10);
 const a3 = await anlegen(BUERO, "s1"), u11 = await unter(BUERO, a3.wert);
 ok("Absprache von vor dem Drucken: der Betrag im Vertrag gilt", u11.wert?.ok === true && u11.wert.absprache_bleibt === null && (await akte("s1")).r.c === 24000 && (await akte("s1")).r.m === "Ausbildungsvertrag", u11);
+const alt11 = await zurueck(BUERO, a2.wert);
+ok("Älteren Vertrag zurücknehmen geht nicht, solange ein neuerer unterschrieben ist", /neueren unterschriebenen Vertrag/.test(alt11.fehler || "") && (await v(a2.wert)).status === "unterschrieben" && (await akte("s1")).r.c === 24000, alt11);
 const b1 = await anlegen(BUERO, "s2"), b2 = await unter(BUERO, b1.wert);
 ok("Anderes Vertragsdatum in der Akte: nachfragen, nichts ändern", b2.wert?.ok === false && b2.wert.akte === "2026-08-14" && (await v(b1.wert)).status === "gedruckt" && (await akte("s2")).am === "2026-08-14", b2);
 ok("… nach dem Ja wird ersetzt, Rückgängig holt das alte Datum zurück", (await unter(BUERO, b1.wert, HEUTE, "ersetzen")).wert?.ok === true && (await akte("s2")).am === HEUTE && (await zurueck(BUERO, b1.wert)).wert === true && (await akte("s2")).am === "2026-08-14");
