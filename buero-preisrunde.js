@@ -9,7 +9,14 @@
 "use strict";
 // Datenbank kennt Preisrunden? Zu erkennen an der Spalte runde_id (oder an einem Paketpreis mit Verlauf)
 function prRundeDa() {
-  return (S.preise || []).some((r) => r && "runde_id" in r) || (S.pakete || []).some((v) => bkPosten(v).some((p) => p.preis_ab));
+  return S.prRundeFs === S.fsId || (S.preise || []).some((r) => r && "runde_id" in r) || (S.pakete || []).some((v) => bkPosten(v).some((p) => p.preis_ab));
+}
+// Noch kein Preis eingetragen: keine Zeile, an der man die Spalte erkennt. Dann einmal nachfragen (sonst gäbe es beim ersten Preis kein „Flat“).
+let rdProbeFs = null;
+async function rdSpaltenProbe() {
+  if (!S.preise || S.preise.length || prRundeDa() || !S.fsId || rdProbeFs === S.fsId) return;
+  const fs = rdProbeFs = S.fsId, r = await supa.from("fahrschule_preise").select("id,runde_id").eq("fahrschule_id", fs).limit(1);
+  if (r && !r.error && fs === S.fsId) { S.prRundeFs = fs; zeichne(); }
 }
 function rdFremd(r) { return r.art === "sonstiges" && /t[üu]e?v|dekra|\bgeb[üu]e?hr/i.test(String(r.bezeichnung || "")); }
 /* Runden auf step Cent (0 = auf den Cent genau). Ein Preis über 0 € wird durch Runden nie 0 €. */
