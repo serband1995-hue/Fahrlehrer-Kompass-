@@ -11660,13 +11660,16 @@ function paketCard(s){
    „Ich sehe sofort, wie viele Fahrchecks ein Schüler noch hat und wann er nachkaufen muss.“ Gerechnet mit KR.fcTopf aus den Kästchen im
    Ausbildungsplan (Fahrstunde 2, mit „45“ 1, Sonderfahrt 1) und dem Feld fcKonto der Akte (Paket, weiteres Paket, Korrektur mit Grund).
    Nichts wird je Fahrt gebucht: Ändern und Löschen eines Kästchens gleichen von selbst aus, doppelt abziehen geht nicht.
-   Dazu kommen berechnete Ausfälle aus dem Kalender (nicht erschienen/zu spät abgesagt, KR.fcAusfall): ihr Kästchen im Plan ist frei.
+   Dazu kommen berechnete Ausfälle aus dem Kalender (nicht erschienen/zu spät abgesagt, KR.fcAusfall): ihre Kästchen im Plan zählen dann nicht.
    fcKonto liegt in der Akte (ausbildung) und wird wie der Plan zur Fahrschule gespiegelt; das Büro sieht dieselbe Zahl.
    Ein im Büro verkauftes Paket (schueler_pakete) gilt, solange in der Akte kein Paket gewählt ist. Ohne Paket: keine Zeile. */
 function _fcAusfallFuer(s){
-  if(!KR.fcAusfall)return 0; // alte kompass-rechnen.js
-  const d=new Date();
-  return KR.fcAusfall((DB.lessons||[]).filter(l=>l.sid===s.id&&l.noshow).map(l=>({art:l.art||"fahrstunde",datum:l.date,von:l.von,bis:l.bis,status:l.status,noshow:l.noshow,sonderArt:l.sonderArt||null,srcSonder:l.srcSonder||null,dauer:typeof l.tatsaechlicheDauer==="number"?l.tatsaechlicheDauer:null})),todayISO(),d.getHours()*60+d.getMinutes());
+  if(!KR.fcAusfall)return []; // alte kompass-rechnen.js
+  return KR.fcAusfall((DB.lessons||[]).filter(l=>l.sid===s.id&&l.noshow).map(_nsTermin));
+}
+// Termin der App → Form für KR.kontoAusfall / KR.fcAusfall
+function _nsTermin(l){
+  return {id:l.id,srcSonderIdx:l.srcSonderIdx||null,art:l.art||"fahrstunde",datum:l.date,von:l.von,bis:l.bis,status:l.status,noshow:l.noshow,sonderArt:l.sonderArt||null,srcSonder:l.srcSonder||null,dauer:typeof l.tatsaechlicheDauer==="number"?l.tatsaechlicheDauer:null};
 }
 function _fcTopfFuer(s){
   if(!s||!window.KR||!KR.fcTopf)return null; // kein ensure(s): es legt die Sonderfahrt-Listen neu an, ein offenes Kästchen-Klicken schriebe ins Leere
@@ -11680,7 +11683,7 @@ function _fcTopfZahl(n){ return (n<0?"−":"")+Math.abs(n).toLocaleString("de-DE
 function fcZeileHTML(s){
   const t=_fcTopfFuer(s); if(!t||!t.hatPaket)return "";
   const st=t.uebrig<0?"drueber":t.leer?"leer":t.wenig?"wenig":"";
-  const sub=t.uebrig<0?`${_fcTopfZahl(-t.uebrig)} mehr gefahren als gekauft`:t.leer?"Alle verbraucht, nachkaufen":t.wenig?"Bald nachkaufen":"";
+  const sub=t.uebrig<0?`${_fcTopfZahl(-t.uebrig)} mehr verbraucht als gekauft`:t.leer?"Alle verbraucht, nachkaufen":t.wenig?"Bald nachkaufen":"";
   return `<button type="button" class="fc-zeile${st?" "+st:""}" data-sid="${esc(String(s.id))}" onclick="_fcBlatt(this.dataset.sid)" aria-label="Fahrchecks: ${esc(t.name||"Paket")}, ${t.uebrig} übrig">
     <span class="fcz-p">${esc(t.name||"Paket")}</span><span class="fcz-z">Übrige Fahrchecks: <b>${_fcTopfZahl(t.uebrig)}</b></span>${sub?`<span class="fcz-s">${sub}</span>`:""}</button>`;
 }
@@ -11697,7 +11700,7 @@ function _fcZeilenNeu(s){
 // Vor dem Eintragen: würde der Bestand unter 0 fallen, bewusst bestätigen lassen (🗣 „kein negativer Bestand ohne bewussten Sondervorgang“)
 function _fcGenugOk(s,mehr){
   const t=_fcTopfFuer(s); if(!t||!t.hatPaket||t.uebrig-mehr>=0)return true;
-  return confirm(`${s.name}: ${t.uebrig>0?`nur noch ${t.uebrig} Fahrcheck${t.uebrig===1?"":"s"} übrig`:"keine Fahrchecks mehr übrig"}.\n\nTrotzdem eintragen? In der Akte steht dann „mehr gefahren als gekauft“.`);
+  return confirm(`${s.name}: ${t.uebrig>0?`nur noch ${t.uebrig} Fahrcheck${t.uebrig===1?"":"s"} übrig`:"keine Fahrchecks mehr übrig"}.\n\nTrotzdem eintragen? In der Akte steht dann „mehr verbraucht als gekauft“.`);
 }
 // Paket-Vorlagen der Fahrschule (Baukasten im Büro). Fahrlehrer dürfen sie lesen. Fahrchecks = Übungsstunden + Sonderfahrten.
 let _fcVorlagenListe=null, _fcVorlagenZeit=0;
@@ -11831,7 +11834,7 @@ function _fcBlatt(sid){
     if(!g){ toast("Bitte einen Grund eintragen"); $("#fcbKorrG").focus(); return; }
     const t=_fcTopfFuer(s), d=n-(t?t.uebrig:0);
     if(!d){ fertig(); return; }
-    if(n<0&&!confirm(`Wirklich ${_fcTopfZahl(n)} eintragen (mehr gefahren als gekauft)?`))return;
+    if(n<0&&!confirm(`Wirklich ${_fcTopfZahl(n)} eintragen (mehr verbraucht als gekauft)?`))return;
     busy.k=true; _fcBuchen(s,{art:"korrektur",anzahl:d,grund:g.slice(0,80)},true); fertig(); toast("Korrigiert ✓"); setTimeout(()=>{busy.k=false;},600); });
   $("#fcbZumForm").addEventListener("click",()=>{ closeSheet(); routeSchuelerForm(s.id); });
 }
@@ -14192,7 +14195,7 @@ function openEventSheet(kind,id,sid){
       ${fcRelevant&&st?`<button class="es-act" id="esSig">Unterschrift, <b>${l.signed?'✓ vorhanden':l.signaturUngueltig&&!l.signaturUngueltig.erledigt?'neu nötig':'noch offen'}</b></button>`:''}
       ${_ptIstSpiegel(l)?`<button class="es-act primary" id="esPtErg">Ergebnis eintragen</button><button class="es-act" id="esToPruef">Unter „Prüfungen“ ändern</button>`:l.art==="block"?'':`<button class="es-act" id="esEdit">Bearbeiten / verschieben</button>
       <button class="es-act" id="esOther">Mit anderem Schüler gefahren</button>
-      <button class="es-act" id="esNoshow">Nicht erschienen</button>
+      <button class="es-act" id="esNoshow">Nicht erschienen / zu spät abgesagt</button>
       <button class="es-act" id="esCancel">Abgebrochen</button>`}
       ${fcRelevant?`<button class="es-act" id="esGift">Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?`, <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
       ${l.status&&l.status!=="geplant"?`<button class="es-act" id="esReset">Status zurücksetzen</button>`:''}
@@ -14337,12 +14340,14 @@ function openNoshowChoice(id,retFn){
   const st=DB.students.find(s=>s.id===l.sid);
   const ueFull=ueOf(l.art,l.von,l.bis,l.tatsaechlicheDauer);
   const eur1=Math.round(ueFull/2*DB.verdienst.proUE), eur2=Math.round(ueFull*DB.verdienst.proUE);
-  // 🗣 Serband 23.12.2026: Der Schüler gibt dafür Fahrchecks ab (aus dem Paket, sonst muss er sie kaufen). fcV = volle 45 Minuten des Termins;
+  // 🗣 Serband 23.12.2026: Der Schüler gibt dafür Fahrchecks ab (aus dem Paket, sonst muss er sie kaufen). fcV = volle 45 Minuten des Termins (nach „Zeit verschenkt“ die berechneten);
   // 0 (kein Fahrcheck-Termin oder unter 45 Minuten): alte Beschriftung. Bei nur 1 Fahrcheck gibt es nur einen Knopf.
-  const fcV=window.KR&&KR.fcGebucht?KR.fcGebucht({art:l.art||"fahrstunde",von:l.von,bis:l.bis}):0;
+  const _ns=window.KR&&KR.kontoAusfall?KR.kontoAusfall(Object.assign(_nsTermin(l),{status:"nicht erschienen",noshow:"2"})):null, fcV=_ns?_ns.n:0;
   const fcW=n=>n+(n===1?" Fahrcheck":" Fahrchecks");
+  // Fahrstunden-Kästchen trägt der Fahrlehrer von Hand ein (ohne Verbindung zum Termin): Steht an dem Tag schon eins, zählte es doppelt
+  const doppelt=fcV&&(l.art||"fahrstunde")==="fahrstunde"&&st&&st.plan&&Object.values(st.plan.stunden||{}).some(o=>o&&o.iso===l.date);
   openSheet(`<div class="sheet-h">Nicht erschienen oder zu spät abgesagt</div>
-    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${st?esc(st.name)+', ':''}${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}<br>${fcV?"Wie viele Fahrchecks gibt der Schüler ab? Mit Paket werden sie dort abgezogen, ohne Paket muss er sie kaufen. Der Euro-Betrag ist dein Verdienst.":"Die Zeit war blockiert – wie viel berechnest du?"}</p>
+    <p class="muted-p" style="font-size:13px;margin:-4px 0 14px;">${st?esc(st.name)+', ':''}${isoDE(l.date)}, ${esc(l.von)}–${esc(l.bis)}<br>${fcV?"Wie viele Fahrchecks gibt der Schüler ab? Mit Paket werden sie dort abgezogen, ohne Paket muss er sie kaufen. Der Euro-Betrag ist dein Verdienst.":"Die Zeit war blockiert – wie viel berechnest du?"}${doppelt?"<br><b>Im Ausbildungsplan steht an diesem Tag schon eine Fahrstunde. Ist es dieser Termin, lösche sie dort, sonst zählt er doppelt.</b>":""}</p>
     <div class="es-actions">
       ${fcV===1?"":`<button class="es-act" id="ns1">${fcV?fcW(1):"1 Einheit berechnen"}, <b>${eur1} €</b></button>`}
       <button class="es-act" id="ns2">${fcV?fcW(fcV):"Beide Einheiten berechnen"}, <b>${eur2} €</b></button>

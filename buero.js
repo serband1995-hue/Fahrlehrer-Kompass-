@@ -3081,13 +3081,13 @@ function fcBueroHTML(x) {
   const a = x.ausbildung || {}, liste = KR.fcKontoListe(a.fcKonto);
   const vk = typeof bkAktivesPaket === "function" ? bkAktivesPaket(x.id) : null;
   const eigen = liste.some((e) => e.art === "paket" || e.art === "ohne");
-  const d = new Date(), voll = typeof KONTO_VOLL !== "undefined" && KONTO_VOLL[x.id] && KONTO_VOLL[x.id].stand === "ok" ? KONTO_VOLL[x.id].voll : null;
-  const aus = KR.fcAusfall && typeof bkVerbrauchTermine === "function" ? KR.fcAusfall(bkVerbrauchTermine(x, voll).termine, KR.todayISO(), d.getHours() * 60 + d.getMinutes()) : 0;
+  const voll = typeof KONTO_VOLL !== "undefined" && KONTO_VOLL[x.id] && KONTO_VOLL[x.id].stand === "ok" ? KONTO_VOLL[x.id].voll : null;
+  const aus = KR.fcAusfall && typeof bkVerbrauchTermine === "function" ? KR.fcAusfall(bkVerbrauchTermine(x, voll).termine) : [];
   const t = KR.fcTopf(a.fcKonto, a.plan, vk && !eigen ? KR.fcPaketGroesse(vk.posten) : null, aus);
   if (!t.hatPaket) return "";
   const name = t.name || (vk && !eigen ? vk.name : "") || "Paket";
   const z = (n) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("de-DE");
-  const st = t.uebrig < 0 ? `${z(-t.uebrig)} mehr gefahren als gekauft` : t.leer ? "Alle verbraucht, nachkaufen" : t.wenig ? "Bald nachkaufen" : "";
+  const st = t.uebrig < 0 ? `${z(-t.uebrig)} mehr verbraucht als gekauft` : t.leer ? "Alle verbraucht, nachkaufen" : t.wenig ? "Bald nachkaufen" : "";
   const farbe = t.leer ? " fc-leer" : t.wenig ? " fc-wenig" : "";
   return `<p class="fc-buero${farbe}" data-fc-buero><span>${esc(name)}</span>, Übrige Fahrchecks: <b>${z(t.uebrig)}</b>${st ? `, ${esc(st)}` : ""}
     <span class="leise klein" style="display:block;">${z(t.verbraucht)} von ${z(t.gesamt)} verbraucht (Fahrstunden ${z(t.fahrstunden)}, Sonderfahrten ${z(t.sonder)}${t.ausfall ? `, nicht erschienen oder zu spät abgesagt ${z(t.ausfall)}` : ""}). Eingetragen in der App.</span></p>`;

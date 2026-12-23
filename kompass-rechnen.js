@@ -651,10 +651,10 @@
     const q = { fahrstunden: 0, sonder: { ueberland: 0, autobahn: 0, nacht: 0 }, pruefungen: 0, simulator: 0, ohneHaken: 0, ohneArt: 0, ausfall: 0 };
     const ex = extra || {}, pTage = [];
     for (const t of termine || []) {
+      const aus = kontoAusfall(t);
+      if (aus) { q.ausfall += aus.n; if (aus.k === "fahrstunde") q.fahrstunden += aus.n; else q.sonder[aus.k] += aus.n; continue; }
       if (!t || !t.datum || !t.von || !t.bis || t.datum > heute) continue;
       if (t.datum === heute && terminEndeMin(t.von, t.bis) > jetztMin) continue; // über Mitternacht: erst morgen vorbei
-      const aus = kontoAusfall(t, heute, jetztMin);
-      if (aus) { q.ausfall += aus.n; if (aus.k === "fahrstunde") q.fahrstunden += aus.n; else q.sonder[aus.k] += aus.n; continue; }
       if (PAKET_NICHT.includes(t.status)) continue;
       if (FC_ARTEN.includes(t.art)) {
         // Gezählt wird, was an Fahrchecks beim Büro ist (fcFuersBuero): „1 vergessen“ = einer weniger, nachgereicht = voll,
@@ -735,17 +735,24 @@
      „2“ = der ganze Termin, ohne Vermerk = kulant, 0. Volle 45 Minuten wie bei gefahrenen Stunden (einheitenGeld), nie anteilig wie der Lohn:
      ein Ausfall kostet nie mehr als die Fahrt. Braucht keinen Fahrcheck-Haken (es gab keine
      Fahrt). 🗣 Serband 23.12.2026: Der Schüler gibt dafür Fahrchecks ab, zuerst aus dem Paket (gleicher Posten wie die Fahrt); was dort nicht
-     mehr drin ist oder ohne Paket, muss er kaufen und steht als eigene Zeile im Konto. → null oder { k, n, anteil } */
-  function kontoAusfall(t, heute, jetztMin) {
+     mehr drin ist oder ohne Paket, muss er kaufen und steht als eigene Zeile im Konto. Zählt sofort, auch vor dem Terminende (zu spät abgesagt
+     für morgen): der Vermerk ist die Entscheidung, wie beim Lohn. → null oder { k, n, anteil } */
+  function kontoAusfall(t) {
     const art = (t && t.art) || "fahrstunde", ns = String((t && t.noshow) || "");
     if (!t || t.status !== "nicht erschienen" || (ns !== "1" && ns !== "2") || !FC_ARTEN.includes(art)) return null;
-    if (!t.datum || t.datum > heute || (t.datum === heute && t.von && t.bis && terminEndeMin(t.von, t.bis) > jetztMin)) return null;
+    if (!t.datum) return null;
     const voll = einheitenGeld(typeof t.dauer === "number" && t.dauer >= 0 ? t.dauer : terminMinuten(t.von, t.bis)), n = ns === "2" ? voll : Math.min(1, voll), anteil = voll ? n / voll : 0;
     return n > 0 ? { k: art === "fahrstunde" ? "fahrstunde" : paketSonderArt(t) || "fahrstunde", n, anteil, ohneArt: art !== "fahrstunde" && !paketSonderArt(t) } : null;
   }
-  // Fahrchecks für berechnete Ausfälle (für „Übrige Fahrchecks“, fcTopf): Summe über die Termine eines Schülers
-  function fcAusfall(termine, heute, jetztMin) {
-    return (termine || []).reduce((s, t) => { const a = kontoAusfall(t, heute, jetztMin); return s + (a ? a.n : 0); }, 0);
+  // Berechnete Ausfälle eines Schülers für „Übrige Fahrchecks“ (fcTopf): [{ n, id, datum, grp, idx }]; grp/idx = Kästchen des Termins im Plan
+  function fcAusfall(termine) {
+    const aus = [];
+    for (const t of termine || []) {
+      const a = kontoAusfall(t); if (!a) continue;
+      const p = String(t.srcSonder || "").split(":"), i0 = p.length === 3 ? Number(p[2]) : NaN, l = Array.isArray(t.srcSonderIdx) ? t.srcSonderIdx.map(Number) : [];
+      aus.push({ n: a.n, id: t.id || "", datum: t.datum, grp: p[1] || "", idx: l.length && l[0] === i0 ? l : [i0] });
+    }
+    return aus;
   }
   /* o: { heute, jetztMin, vertragAm, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
      preis(art, bez, datum) → Cent | null („entfällt“) | undefined (fehlt) | { cent, einheit, angenommenAb } (Einheit „fahrt“/„pauschal“: je Termin
@@ -773,7 +780,7 @@
     const termine = (o.termine || []).filter((t) => t && t.datum).slice().sort((a, b) => (a.datum + (a.von || "")).localeCompare(b.datum + (b.von || "")));
     const einzel = [], pTage = []; let ausfallOhneArt = 0;
     for (const t of termine) {
-      const aus = kontoAusfall(t, heute, jetzt);
+      const aus = kontoAusfall(t);
       if (aus) { einzel.push({ datum: t.datum, k: aus.k, n: aus.n, ausfall: true, anteil: aus.anteil }); if (aus.ohneArt) ausfallOhneArt++; continue; }
       const q = paketQuelleAusTerminen([t], heute, jetzt, null);
       if (q.fahrstunden) einzel.push({ datum: t.datum, k: "fahrstunde", n: q.fahrstunden });
@@ -868,10 +875,13 @@
      wenig = höchstens 20 % übrig (🗣 Serband macht ab 80–90 % verbraucht Pause und kauft nach).
      basisOhnePaket: Fahrchecks eines im Büro verkauften Pakets, falls in der Akte keins gewählt ist. */
   function fcStundeZahl(o) { return o && o.iso ? (Number(o.min) === 45 ? 1 : 2) : 0; }
-  function fcVerbrauchAusPlan(plan) {
+  // ausfall (fcAusfall): Kästchen dieser Termine zählen nicht, sie stehen schon beim Ausfall. Meist sind sie schon frei; noch belegt sind sie in der
+  // Gesamtansicht (bis die App des Fahrlehrers abgleicht) und bei ganz alten Verknüpfungen ohne tid.
+  function fcVerbrauchAusPlan(plan, ausfall) {
+    const beiAusfall = (o, grp, i) => (ausfall || []).some((a) => (o.tid ? o.tid === a.id : a.grp === grp && a.idx.includes(i) && String(o.iso).slice(0, 10) === a.datum));
     const p = plan || {}, r = { fahrstunden: 0, sonder: 0, verbraucht: 0 };
     for (const o of Object.values(p.stunden || {})) r.fahrstunden += fcStundeZahl(o);
-    for (const arr of Object.values(p.sonder || {})) for (const o of (Array.isArray(arr) ? arr : [])) if (o && o.iso) r.sonder += 1;
+    for (const [grp, arr] of Object.entries(p.sonder || {})) (Array.isArray(arr) ? arr : []).forEach((o, i) => { if (o && o.iso && !beiAusfall(o, grp, i)) r.sonder += 1; });
     r.verbraucht = r.fahrstunden + r.sonder;
     return r;
   }
@@ -889,7 +899,7 @@
       .sort((a, b) => String(a[1].am || "").localeCompare(String(b[1].am || "")) || a[0].localeCompare(b[0])).map(([, x]) => x);
   }
   function fcGanz(n) { const z = Math.round(Number(n)); return isFinite(z) ? z : 0; }
-  // ausfall: Fahrchecks für „nicht erschienen/zu spät abgesagt“ (fcAusfall); ihr Kästchen im Plan ist frei, darum zählen sie hier dazu
+  // ausfall: Liste aus fcAusfall („nicht erschienen/zu spät abgesagt“, berechnet)
   function fcTopf(konto, plan, basisOhnePaket, ausfall) {
     const k = fcKontoListe(konto);
     let basis = null, name = "", dazu = 0;
@@ -901,7 +911,7 @@
     // Büro-Paket ohne Übungsstunden/Sonderfahrten (z. B. nur Theorie) ist kein Fahrcheck-Paket: keine rote „0“ (Prüfer Büro 10.12.)
     const hatPaket = basis != null || (basisOhnePaket != null && isFinite(basisOhnePaket) && basisOhnePaket > 0);
     if (basis == null) basis = hatPaket ? Math.max(0, fcGanz(basisOhnePaket)) : 0;
-    const v = fcVerbrauchAusPlan(plan), aus = Math.max(0, fcGanz(ausfall || 0)), verbraucht = v.verbraucht + aus, gesamt = basis + dazu, uebrig = gesamt - verbraucht;
+    const liste = Array.isArray(ausfall) ? ausfall : [], v = fcVerbrauchAusPlan(plan, liste), aus = liste.reduce((s, a) => s + a.n, 0), verbraucht = v.verbraucht + aus, gesamt = basis + dazu, uebrig = gesamt - verbraucht;
     return { hatPaket, name, basis, dazu, gesamt, verbraucht, ausfall: aus, fahrstunden: v.fahrstunden, sonder: v.sonder,
       uebrig, wenig: uebrig > 0 && gesamt > 0 && uebrig <= Math.ceil(gesamt * 0.2), leer: uebrig <= 0 };
   }
