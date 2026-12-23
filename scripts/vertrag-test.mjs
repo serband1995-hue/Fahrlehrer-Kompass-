@@ -330,6 +330,10 @@ try {
     await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click(); await page.waitForFunction(() => /spätere Absprache/.test(document.body.innerText));
     pruefe("U2 Absprache nach dem Drucken bleibt beim Unterschreiben stehen", (await db(page, V2)).reakt_cent === 9900 && (await db(page, V2)).reakt_mit === "Mutter");
     await page.evaluate(() => { const x = S.schueler.find((q) => q.id === "s2"); x.name = "Kim Neu"; x.ausbildung = Object.assign({}, x.ausbildung, { geburtsdatum: "2008-03-03" }); zeichne(); });
+    await page.click("[data-av-machen]"); await dlg(page).waitFor(); const vonSelbst = await dlg(page).locator("[name=geburtsdatum]").inputValue();
+    pruefe("U3a Unverändertes Geburtsdatum aus der App wird nicht kopiert: eine Berichtigung kommt von selbst im Vertrag an", !(await db(page, V2)).geburtsdatum && vonSelbst === "2008-03-03", vonSelbst);
+    await dlg(page).locator("button[value=abbruch], button[value=cancel], .dlg-zu, footer button:not([value=ok])").first().click(); await page.waitForFunction(() => !document.querySelector("dialog[open]"));
+    await page.evaluate(() => { for (const t of [S.vertragsdaten, window.__FAKE.tabellen.schueler_vertragsdaten]) t.find((d) => d.schueler_id === "s2").geburtsdatum = "2008-01-01"; }); // im Büro einmal anders eingetippt
     await page.click("[data-av-machen]"); await dlg(page).waitFor(); const hin = await dlg(page).locator("[data-av-anders]").innerText(), vorName = await dlg(page).locator("[name=nachname]").inputValue();
     if (BILDER) await page.screenshot({ path: join(BILDER, "akte-anders.png") });
     await dlg(page).locator("[data-av-ausakte]").click();

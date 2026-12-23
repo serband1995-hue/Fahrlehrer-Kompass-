@@ -167,6 +167,7 @@ create or replace function public.vertrag_unterschrieben(p_vertrag uuid, p_am da
 as $function$
 declare v public.ausbildungsvertraege; s public.schueler; d public.schueler_vertragsdaten; cent integer; spaeter boolean;
 begin
+  perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = p_vertrag) for update; -- immer erst der Schüler, dann der Vertrag (wie vertrag_anlegen): kein gegenseitiges Warten
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
   if not found or not coalesce(public.zm_darf(v.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
   if v.status <> 'gedruckt' then raise exception 'Dieser Vertrag ist schon %.', case v.status when 'ersetzt' then 'durch einen neuen ersetzt' else 'als unterschrieben eingetragen' end using errcode = '22023'; end if;
@@ -197,10 +198,12 @@ create or replace function public.vertrag_unterschrift_zurueck(p_vertrag uuid)
 as $function$
 declare v public.ausbildungsvertraege;
 begin
+  perform 1 from public.schueler where id = (select schueler_id from public.ausbildungsvertraege where id = p_vertrag) for update; -- immer erst der Schüler, dann der Vertrag (wie vertrag_anlegen): kein gegenseitiges Warten
   select * into v from public.ausbildungsvertraege where id = p_vertrag for update;
   if not found or not coalesce(public.zm_darf(v.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
   if v.status <> 'unterschrieben' or v.weg <> 'papier' then raise exception 'Das geht nur bei einem Papiervertrag, der als unterschrieben eingetragen ist.' using errcode = '22023'; end if;
   if exists (select 1 from public.ausbildungsvertraege where schueler_id = v.schueler_id and status = 'gedruckt') then raise exception 'Es gibt schon einen neueren Vertrag.' using errcode = '22023'; end if;
+  if exists (select 1 from public.ausbildungsvertraege where schueler_id = v.schueler_id and status = 'unterschrieben' and erstellt_am > v.erstellt_am) then raise exception 'Es gibt schon einen neueren unterschriebenen Vertrag. Bitte zuerst den neueren zurücknehmen.' using errcode = '22023'; end if;
   update public.ausbildungsvertraege set status = 'gedruckt', unterschrieben_am = null, vorher = v.vorher->'druck' where id = v.id;
   update public.schueler set vertrag_am = (v.vorher->>'vertrag_am')::date where id = v.schueler_id and vertrag_am = v.vertrag_am; -- „behalten“: das Datum der Akte ist ein anderes, dann passiert hier nichts
   update public.schueler_vertragsdaten set reakt_cent = (v.vorher->>'reakt_cent')::integer, reakt_am = (v.vorher->>'reakt_am')::date, reakt_mit = coalesce(v.vorher->>'reakt_mit', '')

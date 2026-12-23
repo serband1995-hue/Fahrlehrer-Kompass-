@@ -523,10 +523,11 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
       window.__FAKE.tabellen.schueler.push(JSON.parse(JSON.stringify(z))); S.schueler.push(z);
     };
     neu("e-leer", "Leer Muster", { email: "" });
-    neu("e-halb", "Halb Muster", { telefon: "0160 2000001", vertrag_am: "2026-08-14", ort: "Altstadt" });
+    neu("e-halb", "Halb Muster", { telefon: "0160 2000001", vertrag_am: "2026-08-14", ort: "Altstadt", ausbildung: { form: "Schaltung", geburtsdatum: "2003-03-03" } });
     neu("e-zwei1", "Doppel Muster"); neu("e-zwei2", "Doppel Muster");
     neu("e-eltern", "Kind Muster", { telefon: "0160 2000009" });
-    neu("e-archiv", "Archiv Muster", { inaktiv_seit: "2025-01-01" });
+    neu("e-archiv", "Archiv Muster", { inaktiv_seit: "2025-01-01", telefon: "0160 2000011" });
+    neu("e-fremd", "Fremd Muster", { telefon: "0160 2000012", email: "fremd.muster@example.org", bewerbernummer: "BW-77" }); neu("e-altname", "Altname Muster", { inaktiv_seit: "2024-01-01" });
     neu("e-geb", "Gebda Muster", { ausbildung: { form: "Schaltung", geburtsdatum: "2000-01-01" } });
     neu("e-vd", "Zeile Muster"); neu("e-gleich", "Gleichzeitig Muster"); neu("e-viel", "Zweimal Muster", { telefon: "0160 2000010" });
     S.vertragsdaten = [{ schueler_id: "e-vd", fahrschule_id: S.fsId, geburtsdatum: null, geburtsort: "Musterstadt" }];
@@ -535,10 +536,11 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
   });
   const F_DATEI = datei("ergaenzen.csv", csv([F_KOPF,
     z("Leer Muster", { tel: "0160 3000001", mail: "leer.muster@example.org", geb: "02.03.2004", str: "Musterweg 1", plz: "12345", ort: "Musterstadt", v: "01.02.2024", kl: "BE", bn: "BW-1" }),
-    z("Halb Muster", { tel: "0160 9999999", str: "Neuweg 2", plz: "12345", ort: "Neustadt", v: "01.07.2026", mail: "halb.muster@example.org" }),
+    z("Halb Muster", { tel: "0160 9999999", geb: "03.03.2003", str: "Neuweg 2", plz: "12345", ort: "Neustadt", v: "01.07.2026", mail: "halb.muster@example.org" }),
     z("Doppel Muster", { v: "01.07.2026" }),
     z("Mutter Muster", { tel: "0160 2000009", v: "01.07.2026" }),
-    z("Archiv Muster", { v: "01.07.2026" }),
+    z("Archiv Muster", { tel: "0160 2000011", v: "01.07.2026" }),
+    z("Fremd Muster", { tel: "0160 5000001", mail: "andere.person@example.org", bn: "BW-78", v: "01.07.2026" }), z("Altname Muster", { tel: "0160 5000002", v: "01.07.2026" }),
     z("Gebda Muster", { geb: "05.05.2005", v: "01.07.2026" }),
     z("Zeile Muster", { geb: "06.06.2004" }),
     z("Gleichzeitig Muster", { v: "01.07.2026", mail: "gleich.muster@example.org" }),
@@ -559,10 +561,11 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
   await page.check("dialog[open] [name=impDub][value=erg]"); await warte(page, 200);
   await pruefe("F2", "Vorschau: was dazukommt, was bleibt, wer selbst zu prüfen ist, Satz zum Vertragsdatum; passt auf 360 px", async () => {
     const f = [], s = await summe(page);
-    if (!/11 Zeilen: 5 werden ergänzt, 1 neu angelegt, 0 ohne fehlende Angaben, 5 bitte selbst prüfen, 0 mit Fehler/.test(s)) f.push("Summe: " + s);
+    if (!/13 Zeilen: 5 werden ergänzt, 1 neu angelegt, 0 ohne fehlende Angaben, 7 bitte selbst prüfen, 0 mit Fehler/.test(s)) f.push("Summe: " + s);
     const t = await page.$eval("dialog[open] [data-imp-ergliste]", (e) => e.textContent.replace(/\s+/g, " "));
     for (const re of [/Vertrag am: in der Akte 14\.08\.2026, in der Datei 01\.07\.2026, bleibt/, /Telefon: in der Akte 0160 2000001, in der Datei 0160 9999999, bleibt/, /Anschrift: in der Akte Altstadt, in der Datei Neuweg 2, 12345 Neustadt, bleibt/,
-      /Gleicher Name wie Gebda Muster, aber anderes Geburtsdatum/, /Archiv Muster \(im Archiv\)/, /Mehrere Schüler heißen Doppel Muster/, /Telefonnummer passt zu Kind Muster, aber der Name nicht/, /Mehrere Zeilen der Datei passen zu Zweimal Muster/]) if (!re.test(t)) f.push("fehlt: " + re);
+      /Gleicher Name wie Gebda Muster, aber anderes Geburtsdatum/, /Archiv Muster \(im Archiv\)/, /Mehrere Schüler heißen Doppel Muster/, /Telefonnummer passt zu Kind Muster, aber der Name nicht/, /Mehrere Zeilen der Datei passen zu Zweimal Muster/,
+      /Nur der Name passt zu Fremd Muster\. Anders: Telefonnummer, E-Mail, Bewerbernummer\./, /Altname Muster steht im Archiv, und nur der Name passt\./]) if (!re.test(t)) f.push("fehlt: " + re);
     const rk = await page.$eval("dialog[open] [data-imp-reakt]", (e) => e.textContent);
     if (!/Bei 3 Schülern kommt ein Vertragsdatum dazu\. .*12 Monate/.test(rk) || !/Bei 1 davon ist die Reaktivierung dann sofort fällig/.test(rk)) f.push("Reaktivierung: " + rk);
     const w = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, k: document.querySelector("dialog[open] .imp-erg").scrollWidth - document.querySelector("dialog[open] .imp-erg").clientWidth }));
@@ -591,13 +594,13 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
   await pruefe("F4", "Abweichendes bleibt; mehrdeutig, fremder Name mit gleicher Nummer und doppelte Zeilen ändern nichts; Gleichzeitiges wird gemeldet", async () => {
     const f = [], h = nach.s["e-halb"];
     if (h.telefon !== "0160 2000001" || h.vertrag_am !== "2026-08-14" || h.ort !== "Altstadt" || h.strasse !== null || h.plz !== null || h.email !== "halb.muster@example.org") f.push("Halb: " + JSON.stringify(h));
-    for (const id of ["e-zwei1", "e-zwei2", "e-eltern", "e-geb", "e-viel"]) if (JSON.stringify(nach.s[id]) !== JSON.stringify(vorher.s[id])) f.push(id + " geändert");
+    for (const id of ["e-zwei1", "e-zwei2", "e-eltern", "e-geb", "e-viel", "e-fremd", "e-altname"]) if (JSON.stringify(nach.s[id]) !== JSON.stringify(vorher.s[id])) f.push(id + " geändert");
     const g = nach.s["e-gleich"];
     if (g.vertrag_am !== "2025-05-05" || g.email !== "gleich.muster@example.org") f.push("Gleichzeitig: " + JSON.stringify(g));
     if (nach.s["e-archiv"].vertrag_am !== "2026-07-01" || nach.s["e-archiv"].inaktiv_seit !== "2025-01-01") f.push("Archiv: " + JSON.stringify(nach.s["e-archiv"]));
     if (nach.n !== vorher.n + 1) f.push("neu angelegt: " + (nach.n - vorher.n));
     const e = await page.$eval("dialog[open] [data-imp-schritt3]", (x) => x.textContent.replace(/\s+/g, " "));
-    for (const re of [/1 Schüler angelegt, 5 Schüler ergänzt, 0 ohne fehlende Angaben, 5 bitte selbst prüfen, 3 abweichende Angaben nicht überschrieben, 1 inzwischen geändert\./, /Gleichzeitig Muster: inzwischen geändert \(Vertrag am\)/, /solange dieses Fenster offen ist/]) if (!re.test(e)) f.push("Ergebnis fehlt " + re + " in " + e);
+    for (const re of [/1 Schüler angelegt, 5 Schüler ergänzt, 0 ohne fehlende Angaben, 7 bitte selbst prüfen, 3 abweichende Angaben nicht überschrieben, 1 inzwischen geändert\./, /Gleichzeitig Muster: inzwischen geändert \(Vertrag am\)/, /solange dieses Fenster offen ist/]) if (!re.test(e)) f.push("Ergebnis fehlt " + re + " in " + e);
     return f;
   });
   await pruefe("F4b", "Ergebnisseite: Esc und Zurück-Taste fragen erst, weil „Ergänzungen rückgängig“ sonst weg wäre", async () => {
