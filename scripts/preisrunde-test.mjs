@@ -69,6 +69,8 @@ function daten(F) {
 }
 const naechstes = (Number(HEUTE.slice(0, 4)) + 1) + "-01-01";
 const dialog = (page) => page.locator("dialog.rd-dialog");
+// Ein Fenster nimmt beim Schließen seinen Eintrag im Verlauf zurück (buero.js, verlaufZurueck), einen Augenblick später. Wer vorher die Seite wechselt, landet durch diesen Schritt wieder auf der alten.
+const fensterZu = (page) => page.waitForFunction(() => !document.querySelector("dialog[open]") && !(history.state && history.state.fenster != null));
 const feld = (page, name) => dialog(page).locator(".rd-zeile", { hasText: name });
 
 try {
@@ -132,7 +134,7 @@ try {
     if (BILDER) { await page.waitForTimeout(400); await page.screenshot({ path: join(BILDER, "geplant-pc.png") }); }
     await page.click("#prRunde");
     pruefe("R11b zweite Runde am selben Tag: Hinweis", await dialog(page).locator("[data-rd-schon]").isVisible() && /schon etwas geplant/.test(await dialog(page).locator("[data-rd-schon]").innerText()));
-    await dialog(page).locator("button", { hasText: "Abbrechen" }).click();
+    await dialog(page).locator("button", { hasText: "Abbrechen" }).click(); await fensterZu(page);
 
     // ---------- Pakete-Reiter und Baukasten
     await page.evaluate(() => { location.hash = "#preise?reiter=pakete"; }); await page.waitForSelector(".bk-vorlage");
