@@ -28,7 +28,7 @@
   function quelle(z) {
     if (z.art === "grundbetrag") return "grundbetrag";
     if (z.art === "paket") return "paket|" + z.datum + "|" + z.text;
-    if (z.ausfall) return "ausfall|" + z.art + "|" + z.datum; // nicht erschienen, berechnet: nie im Paket enthalten
+    if (z.ausfall) return "ausfall|" + z.art + "|" + z.datum; // nicht erschienen oder zu spät abgesagt, berechnet
     return z.art + "|" + z.datum;
   }
 
@@ -100,15 +100,15 @@
      Erlaubt ist nur „über das Paket hinaus“ zu einem berechneten Paket, das im Konto noch gilt. Hier wird nichts verrechnet, nur gemeldet.
      → Liste { text, nummern } */
   function ueberschneidung(entwurf, konto, rechnungen) {
-    const istPaket = (q) => q.startsWith("paket|"), istAusfall = (q) => q.startsWith("ausfall|");
+    const istPaket = (q) => q.startsWith("paket|"); // ein Ausfall zählt wie eine Fahrt: er wird zuerst aus dem Paket genommen
     const aktiv = new Set(((konto && konto.leistungen) || []).filter((z) => z.art === "paket").map(quelle));
     const schon = berechnet(rechnungen, entwurf.schueler_id, { ohneId: entwurf.id });
     const aus = [];
     for (const p of entwurf.posten || []) {
-      if (!p || !p.quelle || istAusfall(p.quelle)) continue; // ein Ausfall steht nie im Paket: doppelt() prüft ihn
+      if (!p || !p.quelle) continue;
       const nummern = [];
       for (const [k, v] of schon) {
-        if (k === p.quelle || istAusfall(k)) continue; // gleiche Quelle prüft doppelt()
+        if (k === p.quelle) continue; // gleiche Quelle prüft doppelt()
         const hinaus = aktiv.has(k) && p.quelle !== "grundbetrag" && /über das Paket hinaus/.test(p.text || "");
         if (istPaket(p.quelle) || (istPaket(k) && !hinaus)) nummern.push(...v.nummern);
       }

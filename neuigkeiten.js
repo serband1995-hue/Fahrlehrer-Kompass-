@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.23.1", datum: "2026-12-23", kurz: "Nicht erschienen: Der Schüler gibt jetzt Fahrchecks ab.",
+    punkte: ["Kommt ein Schüler nicht oder sagt zu spät ab, wählst du beim Termin „Nicht erschienen / zu spät abgesagt“ und dann, wie viele Fahrchecks er abgibt.",
+             "Hat er ein Paket, werden die Fahrchecks dort abgezogen, auch bei „Übrige Fahrchecks“. Damit ist es ausgeglichen.",
+             "Hat er kein Paket oder ist es leer, muss er sie kaufen. Dann stehen sie als eigene Zeile im Schülerkonto. Dort zählen nur Pakete, die das Büro verkauft hat.",
+             "„Nichts berechnen (kulant)“ kostet weiter nichts."] },
   { version: "2026.12.22.4", datum: "2026-12-22", kurz: "Konto: Nicht erschienen und berechnet zählt jetzt mit.",
     punkte: ["Kommt ein Schüler nicht und der Fahrlehrer wählt „1 Einheit“ oder „beide Einheiten berechnen“, steht das jetzt im Schülerkonto als eigene Zeile „Nicht erschienen, berechnet“ mit dem Preis aus der Preisliste. Das gilt für Fahrstunden, Sonder- und Nachtfahrten, auch für frühere Termine.",
              "„Nichts berechnen (kulant)“ kostet weiter nichts. Paket-Stunden und Lohn ändern sich nicht."] },
