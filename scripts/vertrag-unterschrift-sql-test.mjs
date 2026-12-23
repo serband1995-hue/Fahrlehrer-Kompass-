@@ -34,8 +34,8 @@ await db.exec(`
   create function public.is_buero(u uuid) returns boolean language sql stable security definer as $$ select exists (select 1 from public.profiles where id = u and rolle = 'buero') $$;
   create function public.my_fahrschule_id() returns uuid language sql stable security definer as $$ select fahrschule_id from public.profiles where id = auth.uid() $$;
   create function public.k5_meine_fahrschule() returns uuid language sql stable security definer as $$ select fahrschule_id from public.profiles where id = auth.uid() and coalesce(aktiv, true) $$;
-  create function public.buero_bearbeiter() returns text language sql stable as $$ select 'Muster'::text $$;
-  create table public.schueler (id text primary key, fahrschule_id uuid, name text, vertrag_am date);
+  create function public.buero_bearbeiter() returns text language sql stable as $$ select case when auth.uid() is not null then 'Muster' end $$; -- wie live: ohne Anmeldung (Server) niemand
+  create table public.schueler (id text primary key, fahrschule_id uuid, name text, vertrag_am date, inaktiv_seit date);
   create table public.aenderungsprotokoll (id bigserial primary key, fahrschule_id uuid, tabelle text, datensatz_id text, feld text, alt text, neu text, geaendert_von uuid, geaendert_am timestamptz default now(), bearbeiter text, grund text);
   insert into public.schueler values ('s1','${FS}','Test Eins',null), ('s2','${FS}','Test Zwei','2026-08-14'), ('s3','${FS}','Test Drei',null);
 `);
@@ -82,6 +82,8 @@ const n = await als(BUERO, async () => (await eins("select public.vertrag_link_n
 ok("Neuer Link: der alte ist sofort tot", n.wert?.token && n.wert.token !== la[0].token && (await unter(la[0].token)).wert?.grund === "fehlt", n);
 const ua = await unter(n.wert.token);
 ok("Letzte Unterschrift: Vertrag gilt, Datum, Grundbetrag und Reaktivierung stehen in der Akte", ua.wert?.fertig === true && (await v(aid)).status === "unterschrieben" && (await v(aid)).u === HEUTE && (await v(aid)).pruefsumme === SUMME && (await akte("s1")).am === HEUTE && (await akte("s1")).r === 24000 && (await akte("s1")).g === 19900, [ua, await v(aid)]);
+const spur = (await db.query("select feld, bearbeiter, geaendert_von from public.aenderungsprotokoll where datensatz_id = 's1' and geaendert_von is null")).rows;
+ok("Im Verlauf steht „Unterschrift am Handy“, nicht „Büro“", spur.length > 0 && spur.every((x) => x.bearbeiter === "Unterschrift am Handy" && !x.geaendert_von), spur);
 ok("Zweimal unterschreiben, neuer Link und Abbrechen danach: nein", (await unter(n.wert.token)).wert?.grund === "schon" && nein(await als(BUERO, async () => db.query("select public.vertrag_link_neu($1)", [(await sig(aid))[1].id])), /wartet keine/) && nein(await als(BUERO, () => db.query("select public.vertrag_abbrechen($1)", [aid])), /wartet nicht mehr/));
 await db.query("update public.ausbildungsvertraege set pdf_summe = $2 where id = $1", [aid, SUMME]); const fest = []; for (const q of ["update public.ausbildungsvertraege set status = 'ersetzt' where id = $1", "update public.ausbildungsvertraege set pruefsumme = '" + ANDERE + "' where id = $1", "update public.ausbildungsvertraege set inhalt = '{}'::jsonb where id = $1", "update public.ausbildungsvertraege set pdf_summe = '" + ANDERE + "' where id = $1", "update public.vertrag_unterschriften set name = 'Wer Anders' where vertrag_id = $1", "update public.vertrag_unterschriften set bild = null, am = null where vertrag_id = $1"]) { try { await db.query(q, [aid]); fest.push(q); } catch (e) { if (!/nicht mehr geändert/.test(e.message)) fest.push(e.message); } }
 ok("Unterschriebenes bleibt fest, auch für den Server (samt Prüfsumme des fertigen PDF)", !fest.length, fest);
@@ -108,8 +110,15 @@ ok("Ein Widerruf kann nicht gelöscht werden", /nicht mehr geändert/.test(wf));
 
 const c = await start(BUERO, "s3", INHALT({ weg: "online" })), cid = c.wert?.vertrag;
 ok("Abbrechen: Link tot", (await als(BUERO, async () => (await eins("select public.vertrag_abbrechen($1) r", [cid])).r)).wert === true && (await unter(c.wert.links[0].token)).wert?.grund === "zu" && nein(await als(FREMD, () => db.query("select public.vertrag_abbrechen($1)", [cid])), /nur das Büro/));
-const d = await start(BUERO, "s3", INHALT({ weg: "online" })), d2 = await start(BUERO, "s3", INHALT({ weg: "online" }));
-ok("Neuer Vertrag: der alte Link ist tot", (await unter(d.wert.links[0].token)).wert?.grund === "zu" && (await v(d2.wert.vertrag)).status === "offen");
+// Archiv: der Link wäre für den Kunden tot (unterschrift.ts), also gar nicht erst anfangen
+await db.exec("update public.schueler set inaktiv_seit = current_date where id = 's3'"); const arch = await start(BUERO, "s3", INHALT({ weg: "online" })); await db.exec("update public.schueler set inaktiv_seit = null where id = 's3'");
+const d = await start(BUERO, "s3", INHALT({ weg: "online" })), neuerLink = (id) => als(BUERO, async () => (await eins("select public.vertrag_link_neu($1) r", [id])).r), dUnt = (await sig(d.wert.vertrag)).find((x) => x.rolle === "schueler").id;
+await db.exec("update public.schueler set inaktiv_seit = current_date where id = 's3'"); const archLink = await neuerLink(dUnt); await db.exec("update public.schueler set inaktiv_seit = null where id = 's3'");
+ok("Schüler im Archiv: kein Vertrag am Handy und kein neuer Link, der alte Vertrag bleibt", nein(arch, /im Archiv/) && nein(archLink, /im Archiv/) && (await v(d.wert.vertrag)).status === "offen", [arch, archLink]);
+const still = [await start(BUERO, "s3", INHALT({ weg: "online" })), await als(BUERO, () => db.query("select public.vertrag_anlegen('s3','2026-12',$1::jsonb)", [JSON.stringify(INHALT({ weg: "papier" }))]))];
+ok("Läuft schon eine Unterschrift, wird sie nicht still ersetzt (weder Link noch Papier)", still.every((x) => nein(x, /läuft schon eine Unterschrift/)) && (await v(d.wert.vertrag)).status === "offen", still);
+await als(BUERO, () => db.query("select public.vertrag_abbrechen($1)", [d.wert.vertrag])); const d2 = await start(BUERO, "s3", INHALT({ weg: "online" }));
+ok("Abgebrochen und neu gemacht: der alte Link ist tot", (await unter(d.wert.links[0].token)).wert?.grund === "zu" && (await v(d2.wert.vertrag)).status === "offen");
 await unter(d2.wert.links[0].token);
 await db.exec("alter table public.ausbildungsvertraege disable trigger trg_ausbildungsvertrag_fest"); await db.query("update public.ausbildungsvertraege set unterschrieben_am = unterschrieben_am - 22 where id = $1", [d2.wert.vertrag]); await db.exec("alter table public.ausbildungsvertraege enable trigger trg_ausbildungsvertrag_fest");
 ok("Widerruf nach mehr als 21 Tagen: nicht mehr über den Link", (await widerruf(d2.wert.links[0].token)).wert?.grund === "frist");
@@ -123,6 +132,8 @@ const e = await start(BUERO, "s1", INHALT(), { akte: "ersetzen" }); await db.que
 const muell = (await db.query("select pfad from public.sd_datei_muell")).rows.map((x) => x.pfad);
 ok("Schüler gelöscht: auch die Datei ohne Unterschriften kommt auf die Lösch-Liste, die des unterschriebenen Vertrags nicht", muell.some((x) => x.endsWith(`/s1/${e.wert.vertrag}-ohne-unterschrift.pdf`)) && !muell.some((x) => x.includes(aid)), muell);
 ok("Schüler gelöscht: offener Vertrag samt Links weg, unterschriebener bleibt", e.wert?.ok && !(await v(e.wert.vertrag)) && !(await sig(e.wert.vertrag)).length && (await v(aid)).status === "unterschrieben", e);
+await db.query("delete from public.schueler where id = 's3'");
+ok("Schüler gelöscht: auch ein Widerruf vor der letzten Unterschrift bleibt als Nachweis", (await v(f.wert.vertrag))?.status === "ersetzt" && !!(await v(f.wert.vertrag)).widerrufen_am && !(await v(d.wert.vertrag)), f);
 let nochmal = ""; try { await db.exec(MIG2); } catch (x) { nochmal = x.message; }
 ok("Heute 18, aber der Vertragstext sagt „noch nicht 18“: abgelehnt, das Fenster muss neu auf", nein(await start(BUERO, "s2", INHALT({ eltern: ["Petra Eins"], minderjaehrig: true }), { akte: "behalten" }), /inzwischen 18/));
 ok("Sicherung: Unterschriften und Link-Schlüssel im geschützten Teil, die bisherigen bleiben dort", (await eins("select public.w24_privat_tabellen() p")).p.join() === "lc_zuordnung,schueler_privat,snapshots,vertrag_unterschriften", (await eins("select public.w24_privat_tabellen() p")).p);

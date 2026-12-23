@@ -318,7 +318,7 @@
       else if (mitReakt() && reakt == null) f.fehler = "Bitte bei „Reaktivierung“ einen Betrag eintragen, zum Beispiel 240,00.";
       return f;
     }
-    const offenVon = (v) => fehlt(v).concat(form.grund && !form.grund.value ? [["Grundbetrag", "grund"]] : [], form.av_weg.value ? [] : [["Wo unterschrieben wird", "av_weg"]]);
+    const offenVon = (v) => fehlt(v).concat(form.grund && !form.grund.value ? [["Grundbetrag", "grund"]] : [], form.av_weg.value ? [] : [["Wo unterschrieben wird", "av_weg"]], amGeraet({ art: form.av_weg.value }) && x.inaktiv_seit ? [["Der Schüler ist im Archiv. Für die Unterschrift am Handy bitte zuerst in der Akte wieder auf „Aktiv“ stellen"]] : []);
     async function datenSpeichern(f) {
       const erg = await speichereAkteSicher(sid, basis, Object.assign({ telefon: f.telefon || null, email: f.email || null }, KR.adresseNorm({ strasse: f.strasse, plz: f.plz, ort: f.ort })));
       if (!erg.ok) return false;
@@ -641,10 +641,10 @@
     const fertigNeu = vorher && V.liste[sid].liste.some((v) => v.status === "unterschrieben" && vorher.liste.some((a) => a.id === v.id && a.status === "offen"));
     if (fertigNeu) await akteNeuHolen(sid);
   }
-  function wartetHTML(v) {
+  function wartetHTML(v, x) {
     const zeile = (u) => u.am ? `unterschrieben am ${tagVon(u.am)}` : u.rolle === "fahrschule" ? "offen" : new Date(u.gueltig_bis) < new Date() ? `Link abgelaufen am ${tagVon(u.gueltig_bis)}` : `offen, Link gilt bis ${tagVon(u.gueltig_bis)}`;
     const alle = (v.personen || []).filter((u) => u.rolle === "fahrschule").concat(personen(v.personen));
-    return `<p class="av-status">${aktePunkt("gelb", "Wartet auf Unterschrift")}</p><p class="leise klein">${v.weg === "online" ? "Per Link von zu Hause" : "Am Handy oder Tablet in der Fahrschule"}. Vertragsdatum ${esc(datumDE(v.vertrag_am))}.</p>
+    return `<p class="av-status">${aktePunkt("gelb", "Wartet auf Unterschrift")}</p><p class="leise klein">${v.weg === "online" ? "Per Link von zu Hause" : "Am Handy oder Tablet in der Fahrschule"}. Vertragsdatum ${esc(datumDE(v.vertrag_am))}.</p>${x.inaktiv_seit ? `<p class="fl-warnung">Der Schüler ist im Archiv. Unterschreiben geht erst wieder, wenn er in der Akte auf „Aktiv“ steht.</p>` : ""}
       <ul class="av-wer">${alle.map((u) => `<li><span><b>${esc(u.name)}</b> <span class="leise">${u.rolle === "fahrschule" ? "Fahrschule" : rolleText(u.rolle)}</span><br>${esc(zeile(u))}</span>${u.rolle !== "fahrschule" && !u.am ? `<button type="button" class="knopf klein" data-av-link="${esc(u.id)}">Neuer Link</button>` : ""}</li>`).join("")}</ul>
       <div class="knopfreihe"><button type="button" class="knopf" data-av-neuladen>Stand neu laden</button><button type="button" class="knopf" data-av-druck="${esc(v.id)}">Vertrag ansehen</button></div>
       <div class="knopfreihe av-abbruch"><button type="button" class="knopf" data-av-abbrechen="${esc(v.id)}">Unterschrift abbrechen</button></div>`;
@@ -668,7 +668,7 @@
     const punkt = (f, txt) => `<p class="av-status">${aktePunkt(f, txt)}</p>`;
     const gilt = fertig && !fertig.widerrufen_am ? `<div class="av-gilt">${punkt("gruen", `Bis dahin gilt der Vertrag vom ${datumDE(fertig.vertrag_am)}, unterschrieben am ${datumDE(fertig.unterschrieben_am)}`)}<div class="knopfreihe"><button type="button" class="knopf" data-av-druck="${esc(fertig.id)}">Diesen drucken</button>${amt(fertig)}</div></div>` : ""; // neben einem neuen, noch nicht unterschriebenen Vertrag
     const kopf = !da ? `<p class="leer">Wird geladen …</p>` : c.fehler ? `<p class="fl-warnung" role="alert">Gerade nicht abrufbar: ${esc(c.fehler)} <button type="button" class="knopf klein" data-av-neuladen>Erneut laden</button></p>`
-      : offen ? wartetHTML(offen) + gilt
+      : offen ? wartetHTML(offen, x) + gilt
       : gedruckt ? `${punkt("gelb", `Gedruckt am ${tagVon(gedruckt.erstellt_am)}, wartet auf die Unterschrift`)}<div class="knopfreihe"><button type="button" class="knopf haupt" data-av-unterschrieben>Ist unterschrieben</button><button type="button" class="knopf" data-av-druck="${esc(gedruckt.id)}">Noch einmal drucken</button><button type="button" class="knopf" data-av-machen>Neu machen</button></div>${gilt}`
       : fertig && fertig.weg && fertig.weg !== "papier" ? digitalHTML(fertig, amt)
       : fertig ? `${punkt("gruen", `Unterschrieben am ${datumDE(fertig.unterschrieben_am)}`)}<p class="leise klein">Vertragsdatum ${esc(datumDE(fertig.vertrag_am))}. Preise und Text dieses Vertrags ändern sich nicht mehr.</p><div class="knopfreihe"><button type="button" class="knopf" data-av-druck="${esc(fertig.id)}">Noch einmal drucken</button>${amt(fertig)}<button type="button" class="knopf" data-av-machen>Neuer Vertrag</button></div>`

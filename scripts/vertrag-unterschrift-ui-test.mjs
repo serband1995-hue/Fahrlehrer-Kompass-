@@ -399,6 +399,10 @@ try {
     const { page, ctx, konsole } = await buero({ breite: 360, hoehe: 740 });
     const d = await machen(page);
     await d.locator("[name=av_weg][value=online]").check();
+    // Im Archiv wäre der Link für den Kunden tot: am Handy gesperrt, auf Papier nicht
+    const stand = async (weg) => { await d.locator(`[name=av_weg][value=${weg}]`).check(); return /im Archiv/.test(await d.locator("[data-av-stand]").innerText()); }, archiv = (an) => page.evaluate((an) => { S.schueler.find((x) => x.id === akteId()).inaktiv_seit = an ? KR.todayISO() : null; }, an);
+    await archiv(true); const arch = [await stand("vor_ort"), await stand("online"), await stand("papier")]; await archiv(false); arch.push(await stand("online"));
+    pruefe("L00 Schüler im Archiv: Unterschrift am Handy gesperrt mit Erklärung, Papier geht", arch.join() === "true,true,false,false", arch.join());
     await d.locator("[name=av_weg][value=zuhause]").check(); const nachHause = await d.locator("[data-av-zuhause]").isVisible() && await d.locator("button[value=ok]").innerText() === "Vertrag drucken"; await d.locator("[name=av_weg][value=online]").check();
     pruefe("L0 Papier für zu Hause: Hinweis zum Widerruf, wird gedruckt, nicht digital", nachHause && await d.locator("[data-av-zuhause]").isHidden());
     pruefe("L1 per Link ohne E-Mail: steht unter „Es fehlt noch“, Knopf gesperrt", await d.locator("button[value=ok]").isDisabled() && /E-Mail \(für die Unterschrift am Handy\)/.test(await d.locator("[data-av-stand]").innerText()));
@@ -432,6 +436,11 @@ try {
     pruefe("L6d WhatsApp und E-Mail tragen den Link", wa.startsWith("https://wa.me/") && decodeURIComponent(wa).includes(erster) && mail.startsWith("mailto:erika@example.org?") && decodeURIComponent(mail).includes(erster), wa);
     await l.locator("button[value=ok]").click(); await page.waitForSelector("[data-av-link]");
     pruefe("L7 Reiter: „Wartet auf Unterschrift“, je Person Stand und Frist", /Wartet auf Unterschrift/.test(await akte(page)) && /unterschrieben am/.test(await akte(page)) && /offen, Link gilt bis/.test(await akte(page)) && await page.locator("[data-av-link]").count() === 1); await bild(page, "buero-handy-wartet", true);
+    // Zweiter PC mit altem Stand: eine laufende Unterschrift wird nicht still ersetzt
+    const still = await page.evaluate(async () => { const v = window.__FAKE.tabellen.ausbildungsvertraege[0], r = []; for (const [n, w] of [["vertrag_anlegen", "papier"], ["vertrag_digital_starten", "online"]]) { const e = await supa.rpc(n, { p_schueler: v.schueler_id, p_fassung: v.fassung, p_inhalt: { ...v.inhalt, weg: w }, p_weg: w, p_name: "Berta Büro", p_unterschrift: "data:image/jpeg;base64,AAAA", p_akte_datum: "behalten" }); r.push(e.error && e.error.message); } return [r, v.status]; });
+    pruefe("L7b läuft schon eine Unterschrift: weder Papier noch neuer Link ersetzt sie", still[0].every((x) => /läuft schon eine Unterschrift/.test(x || "")) && still[1] === "offen", JSON.stringify(still));
+    const im = async (an) => { await page.evaluate((an) => { S.schueler.find((x) => x.id === akteId()).inaktiv_seit = an ? KR.todayISO() : null; zeichne(); }, an); await page.waitForTimeout(300); return /Der Schüler ist im Archiv/.test(await akte(page)); };
+    pruefe("L7c inzwischen im Archiv: der Reiter sagt, dass Unterschreiben erst wieder mit „Aktiv“ geht", await im(true) && !(await im(false)));
     await page.click("[data-av-link]");
     const frage = page.locator("dialog[open]", { hasText: "Neuen Link machen" }); await frage.waitFor();
     pruefe("L8 neuer Link: Hinweis, dass der alte nicht mehr geht", /alte Link.*nicht mehr/s.test(await frage.innerText()));

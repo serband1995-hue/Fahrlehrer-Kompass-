@@ -71,6 +71,8 @@ async function verwerfenJa(page) {
 }
 // Sauberes Layout: nichts ragt aus seinem Kästchen, kein Text überlappt anderen Text,
 // kein Text wird ungewollt abgeschnitten (gewolltes „…“ nur in Kalender-Kacheln und Kalenderköpfen).
+// Ein Fenster nimmt beim Schließen seinen Eintrag im Verlauf zurück (buero.js, verlaufZurueck), einen Augenblick später. Wer vorher die Seite wechselt, landet durch diesen Schritt wieder auf der alten.
+const fensterZu = (page) => page.waitForFunction(() => !document.querySelector("dialog[open]") && !(history.state && history.state.fenster != null));
 async function pruefeLayout(page, name) {
   const r = await page.evaluate(() => {
     // Die Seite (nicht den Dialog-Inhalt) nach oben holen: Playwright scrollt beim Klicken, dann läge der klebende
@@ -767,7 +769,7 @@ for (const breite of [1220, 1536, 1680, 1800]) {
   await page.click("dialog button[value=ok]"); await page.waitForTimeout(200);
   if (!(await page.isVisible("dialog[open]"))) fehler("Fenster schließt trotz ungespeicherter Aufgabe");
   await page.fill("#agText", "");
-  await page.click("dialog [data-schliessen] >> nth=0");
+  await page.click("dialog [data-schliessen] >> nth=0"); await fensterZu(page);
   await page.goto(page.url().split("#")[0] + "#heute"); await page.waitForTimeout(350);
   const heuteText = await page.textContent("#ansicht");
   if (!/Unterlagen nachfordern/.test(heuteText)) fehler("„Heute“ zeigt die Aufgabe nicht");

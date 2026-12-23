@@ -81,7 +81,7 @@ async function oeffne(B, { viewport = { width: 1366, height: 860 }, dunkel = fal
     F.functions = F.functions || {};
     F.functions["public-anmeldung"] = (b) => {
       if (b.action === "vertrag_pdf") return { ok: true, dateiname: "Ausbildungsvertrag-Test.pdf", pdf_base64: btoa("%PDF-1.4\n%%EOF\n") };
-      if (b.action === "vertrag_ablegen") { const v = T("anmelde_vertraege").find((y) => y.anmeldung_id === b.anmeldung_id); if (!v) return { ok: false, error: "Vertrag nicht gefunden" }; v.dokument_id = "doc-1"; v.pdf_am = new Date().toISOString(); T("schueler_dokumente").push({ id: "doc-1", art: "vertrag", anmeldung: b.anmeldung_id }); return { ok: true, dokument_id: "doc-1" }; }
+      if (b.action === "vertrag_ablegen") { const v = T("anmelde_vertraege").find((y) => y.anmeldung_id === b.anmeldung_id); if (!v) return { ok: false, error: "Vertrag nicht gefunden" }; v.dokument_id = "doc-1"; v.pdf_am = new Date().toISOString(); const an = T("anmeldungen").find((y) => y.id === b.anmeldung_id); T("schueler_dokumente").push({ id: "doc-1", art: "vertrag", fahrschule_id: an.fahrschule_id, schueler_id: an.schueler_id, geloescht_am: null }); return { ok: true, dokument_id: "doc-1" }; }
       return { ok: false, error: "?" };
     };
   }, { d: daten, ses: { user: { id: B.id, email: B.id + "@example.org" } }, fsId: fs, vh: vorhanden, a2geb: vor(16.5), vor18: vor(18), ohne: ohneTabellen });
@@ -271,6 +271,14 @@ for (const B of ROLLEN) {
       await page.click("dialog[open] footer button[value=ok]"); await warte(page, 1800);
       const v = (await tab(page, "anmelde_vertraege")).find((x) => x.anmeldung_id === "a1"), s = (await tab(page, "schueler")).filter((x) => x.name === "Mia Anmeldung").pop();
       if (!v || v.dokument_id !== "doc-1") f.push("nicht abgelegt: " + JSON.stringify(v && v.dokument_id)); if (!s || s.vertrag_am !== new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date())) f.push("vertrag_am " + (s && s.vertrag_am)); return f;
+    });
+    await pruefe("V2b", `${P} „Bei den Dokumenten abgelegt“ stimmt auch nach dem Neuladen: nur wenn das PDF bei diesem Schüler liegt`, async () => {
+      const zeig = async () => { await page.evaluate(() => BAnmeldung.laden(true)); await page.evaluate(() => { location.hash = "#anmeldungen?reiter=uebernommen"; zeichne(); }); await warte(page, 400);
+        await page.click('[data-an-ansehen="a1"]'); await page.waitForSelector("dialog[open] #anVertrag"); const t = await page.textContent("dialog[open] #anVertrag"); await page.keyboard.press("Escape"); await warte(page, 200); if (await dlgOffen(page)) await page.click("dialog[open] [data-schliessen]"); return t; };
+      const f = [], gut = await zeig(); if (!/Bei den Dokumenten des Schülers abgelegt/.test(gut)) f.push("abgelegt, aber keine Marke: " + gut.slice(-160));
+      await page.evaluate(() => { const d = window.__FAKE.tabellen.schueler_dokumente.find((x) => x.id === "doc-1"); d._sid = d.schueler_id; d.schueler_id = "frueher"; }); const alt = await zeig();
+      if (/abgelegt/.test(alt) || !/In der Schüler-Akte ablegen/.test(alt)) f.push("Dokument beim früheren Schüler, trotzdem Marke: " + alt.slice(-160));
+      await page.evaluate(() => { const d = window.__FAKE.tabellen.schueler_dokumente.find((x) => x.id === "doc-1"); d.schueler_id = d._sid; }); await page.evaluate(() => BAnmeldung.laden(true)); await page.evaluate(() => { location.hash = "#anmeldungen"; zeichne(); }); await warte(page, 400); return f;
     });
   }
   if (B.sa) await pruefe("V3", `${P} Neue Links nach Schüler-Unterschrift: die Rückfrage nennt, dass auch diese Unterschrift verfällt`, async () => {

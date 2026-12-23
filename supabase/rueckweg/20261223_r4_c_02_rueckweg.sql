@@ -25,6 +25,13 @@ drop index if exists public.av_ein_offener;
 create unique index av_ein_offener on public.ausbildungsvertraege (schueler_id) where status = 'gedruckt';
 alter table public.ausbildungsvertraege drop constraint if exists ausbildungsvertraege_status_check, drop constraint if exists ausbildungsvertraege_weg_check;
 alter table public.ausbildungsvertraege add constraint ausbildungsvertraege_status_check check (status in ('gedruckt', 'unterschrieben', 'ersetzt')), add constraint ausbildungsvertraege_weg_check check (weg in ('papier'));
+create or replace function public.vertrag_entwuerfe_weg() returns trigger -- wie in C1: sonst ließe sich ohne die Spalte widerrufen_am kein Schüler mehr löschen
+ language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  delete from public.ausbildungsvertraege where schueler_id = old.id and status <> 'unterschrieben';
+  return old;
+end $function$;
 alter table public.ausbildungsvertraege drop column if exists akte_datum, drop column if exists pruefsumme, drop column if exists dokument_id, drop column if exists kopie_an, drop column if exists kopie_am,
   drop column if exists widerruf_bestaetigt_am, drop column if exists pdf_summe, drop column if exists widerrufen_am, drop column if exists widerruf_name, drop column if exists widerruf_email;
 create or replace function public.sd_datei_loeschbar(p text) returns boolean

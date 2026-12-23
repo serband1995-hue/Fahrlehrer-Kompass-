@@ -98,7 +98,7 @@ drop trigger if exists trg_vertrag_unterschrift_fest on public.vertrag_unterschr
 create trigger trg_vertrag_unterschrift_fest before update on public.vertrag_unterschriften for each row execute function public.vertrag_unterschrift_fest();
 
 -- ===== 3. Gemeinsame Bausteine (nur intern) =====
--- Vertrag als feste Kopie anlegen. Ein noch nicht unterschriebener Vertrag desselben Schülers (Papier oder Link) wird dabei ersetzt.
+-- Vertrag als feste Kopie anlegen. Ein gedruckter, noch nicht unterschriebener Vertrag desselben Schülers wird dabei ersetzt.
 create or replace function public.vertrag_neu(p_schueler text, p_fassung text, p_inhalt jsonb, p_weg text, p_akte_datum text)
  returns uuid language plpgsql security definer set search_path to 'public'
 as $function$
@@ -113,7 +113,11 @@ begin
   if jsonb_typeof(p_inhalt->'grund_cent') = 'number' and (p_inhalt->>'grund_cent')::numeric not between 0 and 10000000 then raise exception 'Bitte den Grundbetrag prüfen.' using errcode = '22023'; end if;
   tag := (p_inhalt->>'datum')::date;
   if tag > (now() at time zone 'Europe/Berlin')::date + 31 then raise exception 'Das Vertragsdatum liegt zu weit in der Zukunft.' using errcode = '22023'; end if;
-  update public.ausbildungsvertraege set status = 'ersetzt' where schueler_id = p_schueler and status in ('gedruckt', 'offen');
+  -- Links sind draußen, vielleicht hat schon jemand unterschrieben: nie still ersetzen (altes offenes Büro, zweiter PC)
+  if exists (select 1 from public.ausbildungsvertraege where schueler_id = p_schueler and status = 'offen') then
+    raise exception 'Für diesen Schüler läuft schon eine Unterschrift am Handy. Bitte im Reiter „Vertrag“ nachsehen und sie dort zuerst abbrechen.' using errcode = '22023';
+  end if;
+  update public.ausbildungsvertraege set status = 'ersetzt' where schueler_id = p_schueler and status = 'gedruckt';
   select * into d from public.schueler_vertragsdaten where schueler_id = p_schueler;
   insert into public.ausbildungsvertraege (fahrschule_id, schueler_id, fassung, vertrag_am, inhalt, bearbeiter, weg, status, akte_datum, vorher)
   values (s.fahrschule_id, p_schueler, p_fassung, tag, p_inhalt, nullif(coalesce(public.buero_bearbeiter(), ''), ''), p_weg, case when p_weg = 'papier' then 'gedruckt' else 'offen' end, p_akte_datum,
@@ -186,6 +190,7 @@ begin
   select * into s from public.schueler where id = p_schueler for update;
   if not found or not coalesce(public.zm_darf(s.fahrschule_id), false) then raise exception 'Verträge macht nur das Büro oder die Leitung.' using errcode = '42501'; end if;
   if not (public.vertrag_fuer_alle() or public.is_super_admin(auth.uid())) then raise exception 'Die Unterschrift am Handy ist noch nicht freigegeben.' using errcode = '42501'; end if;
+  if s.inaktiv_seit is not null then raise exception 'Der Schüler ist im Archiv. Bitte zuerst in der Akte wieder auf „Aktiv“ stellen.' using errcode = '22023'; end if; -- der Link wäre für den Kunden tot (unterschrift.ts, standVon)
   if coalesce(p_weg, '') not in ('vor_ort', 'online') or coalesce(p_inhalt->>'weg', '') <> p_weg then raise exception 'Bitte wählen, wo unterschrieben wird.' using errcode = '22023'; end if;
   if length(btrim(coalesce(p_name, ''))) not between 2 and 120 then raise exception 'Bitte den Namen für die Fahrschule eintragen.' using errcode = '22023'; end if;
   if coalesce(p_unterschrift, '') !~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$' or length(p_unterschrift) > 400000 then raise exception 'Bitte für die Fahrschule unterschreiben.' using errcode = '22023'; end if;
@@ -229,6 +234,7 @@ begin
   select * into v from public.ausbildungsvertraege where id = u.vertrag_id for update;
   select * into u from public.vertrag_unterschriften where id = p_unterschrift for update;
   if v.status <> 'offen' or u.bild is not null or u.rolle = 'fahrschule' then raise exception 'Hier wartet keine Unterschrift mehr.' using errcode = '22023'; end if;
+  if exists (select 1 from public.schueler where id = v.schueler_id and inaktiv_seit is not null) then raise exception 'Der Schüler ist im Archiv. Bitte zuerst in der Akte wieder auf „Aktiv“ stellen.' using errcode = '22023'; end if;
   bis := public.vertrag_link_bis(v.weg);
   update public.vertrag_unterschriften set link_hash = encode(sha256(convert_to(t, 'utf8')), 'hex'), gueltig_bis = bis where id = u.id;
   return jsonb_build_object('rolle', u.rolle, 'nr', u.nr, 'name', u.name, 'token', t, 'bis', bis);
@@ -268,7 +274,11 @@ begin
   if v.pruefsumme is null then update public.ausbildungsvertraege set pruefsumme = p_pruefsumme where id = v.id; end if;
   update public.vertrag_unterschriften set bild = p_bild, am = now(), sofort_beginn = case when v.weg = 'online' and u.rolle = case when v.inhalt->>'minderjaehrig' = 'true' then 'eltern' else 'schueler' end then coalesce(p_sofort, false) end where id = u.id;
   fertig := not exists (select 1 from public.vertrag_unterschriften where vertrag_id = v.id and bild is null);
-  if fertig then perform public.vertrag_in_akte(v.id, (now() at time zone 'Europe/Berlin')::date, v.akte_datum); end if;
+  if fertig then
+    perform public.vertrag_in_akte(v.id, (now() at time zone 'Europe/Berlin')::date, v.akte_datum);
+    -- Im Verlauf stünde sonst „Büro“: hier hat niemand vom Büro etwas eingetragen
+    update public.aenderungsprotokoll set bearbeiter = 'Unterschrift am Handy' where datensatz_id = v.schueler_id and tabelle in ('schueler', 'schueler_vertragsdaten') and geaendert_am = now() and geaendert_von is null and bearbeiter is null;
+  end if;
   return jsonb_build_object('ok', true, 'fertig', fertig, 'vertrag', v.id);
 end $function$;
 
@@ -294,6 +304,15 @@ begin
     values (v.fahrschule_id, v.schueler_id, 'Vertrag widerrufen am ' || to_char(jetzt at time zone 'Europe/Berlin', 'DD.MM.YYYY HH24:MI') || ' Uhr' || case when zu_frueh then ', bevor alle unterschrieben hatten. Der Vertrag gilt nicht.' else '. Bitte prüfen und Geld zurückzahlen.' end, true, (jetzt at time zone 'Europe/Berlin')::date);
   exception when others then raise warning 'Aufgabe zum Widerruf: %', sqlerrm; end; -- der Widerruf gilt auch, wenn die Aufgabe nicht angelegt werden kann
   return jsonb_build_object('ok', true, 'schon', false, 'am', jetzt, 'vertrag', v.id);
+end $function$;
+
+-- Schüler gelöscht: Entwürfe gehen mit, ein Widerruf bleibt als Nachweis (auch wenn er vor der letzten Unterschrift kam und der Vertrag als „ersetzt“ dasteht)
+create or replace function public.vertrag_entwuerfe_weg() returns trigger
+ language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  delete from public.ausbildungsvertraege where schueler_id = old.id and status <> 'unterschrieben' and widerrufen_am is null;
+  return old;
 end $function$;
 
 revoke all on function public.vertrag_link_bis(text), public.vertrag_neu(text, text, jsonb, text, text), public.vertrag_in_akte(uuid, date, text), public.vertrag_unterschrift_fest(), public.vertrag_datei_merken(),
