@@ -258,6 +258,10 @@ for (const [n, w, h, person] of [["PC, Büro ohne Verwalten-Recht", 1366, 860, [
   await page.selectOption("dialog[open] select[name=art]", "block");
   await page.click("dialog[open] footer button[value=ok]"); await warte(page, 700);
   await pruefe("V10", "Tag ohne Urlaub: keine Warnung, gespeichert", async () => (/Urlaub/.test(await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.textContent).join(" "))) ? "Warnung ohne Urlaub" : (await page.evaluate((t) => window.__FAKE.tabellen.kalender_termine.some((x) => x.datum === t && x.art === "block"), plus(HEUTE, 9))) ? null : "nicht gespeichert"));
+  await pruefe("V12", "Sicherung: „nur gesichert“ steht nur an Bereichen, die nicht zurückkommen, auch bei älteren Sicherungen", async () => {
+    const n = await page.evaluate(() => { const g = (tabelle, art) => KS.nurGesichert({ tabelle, name: KS.name(tabelle), art }); return [g("rechnungen", "entdeckt"), g("rechnungen", "anhaengen"), g("arbeitszeiten", "nur_sichern"), g("profiles", "nur_sichern"), g("neue_tabelle", "entdeckt")].join(); });
+    return n === "false,false,true,false,true" ? [] : [n];
+  });
   await pruefe("V10", "keine JS-Fehler", () => konsole);
   await ctx.close();
 }
