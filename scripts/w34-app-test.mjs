@@ -108,8 +108,9 @@ const seitlich = (page) => page.evaluate(() => document.documentElement.scrollWi
 for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
   const ctx = await browser.newContext({ viewport: { width: g.w, height: g.h }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage();
-  // Nur zum Nachweis: W34_UHR="2026-11-30T19:30" stellt die Uhr der Seite fest (Abend/Vormittag), sonst echte Uhrzeit.
-  if (process.env.W34_UHR) await page.clock.setFixedTime(new Date(process.env.W34_UHR));
+  // Die Uhr der Seite steht während des Tests: „frei“ zählt heute nur, was noch nicht begonnen hat. Lief sie über eine Slot-Zeit (16:00 → 16:01), sank der Zähler mitten im Test (F4).
+  // Nur zum Nachweis: W34_UHR="2026-11-30T19:30" nimmt eine andere Uhrzeit (Abend/Vormittag).
+  await page.clock.setFixedTime(process.env.W34_UHR ? new Date(process.env.W34_UHR) : new Date());
   const jsFehler = [];
   page.on("pageerror", (e) => jsFehler.push(e.message));
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
