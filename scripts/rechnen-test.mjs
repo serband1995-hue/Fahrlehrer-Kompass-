@@ -411,6 +411,16 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
     const drittel = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1", { bis: "12:15" })], preis: () => ({ cent: 10000, einheit: "fahrt" }) }).leistungen[0]; gleich("Ausfall: Preis je Fahrt, 1 von 3 → Menge mit 2 Stellen (passt in die Rechnung)", "0.33|3300", drittel.menge + "|" + drittel.cent);
     const proFahrt = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1"), ns("2", { datum: "2026-02-04" })], preis: () => ({ cent: 10000, einheit: "fahrt" }) }); gleich("Ausfall: Preis je Fahrt → halb und ganz", "5000,10000", proFahrt.leistungen.map((z) => z.cent).join(","));
     const ohne = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, termine: [ns("1")], preis: () => undefined }); gleich("Ausfall: ohne Preis nie still 0 €", true, ohne.unvollstaendig); }
+  // 12b. Theorieprüfung steckt im Paket als „Sonstiges“: die Zahlung dafür zählt zum Paket; ohne sie im Paket bleibt sie eine eigene Leistung
+  { const mitTheorie = (bez) => KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, paket: { name: "P", verkauft_am: "2026-01-02", gesamt_cent: 100000, posten: [{ art: "sonstiges", bezeichnung: bez, anzahl: 1, preis_cent: 12900 }] }, belege: [{ id: "t1", nummer: 1, datum: "2026-01-03", betrag: 129, zweck: "Vorstellung zur theoretischen Prüfung" }] });
+    const a = mitTheorie(" Vorstellung zur theoretischen Prüfung"), b = mitTheorie("Testfahrt");
+    gleich("Theorieprüfung im Paket: Zahlung zählt", "12900,0,87100", [a.bezahltCent, a.fremdCent, a.offenCent].join()); gleich("Theorieprüfung nicht im Paket: eigene Leistung", "0,12900,100000", [b.bezahltCent, b.fremdCent, b.offenCent].join()); }
+  // 12c. Wiederholte Theorieprüfung: nur bis zum Preis im Paket und nur solange etwas offen ist, sonst eigene Leistung (nie falsches Guthaben)
+  { const T = "Vorstellung zur theoretischen Prüfung", rechneT = (belege) => { const r = KR.kontoRechnen({ heute: HEUTE, jetztMin: 600, paket: { name: "P", verkauft_am: "2026-01-02", gesamt_cent: 100000, posten: [{ art: "sonstiges", bezeichnung: T, anzahl: 1, preis_cent: 12900 }] }, belege: belege.map(([betrag, zweck, storno_von], i) => ({ id: "t" + i, nummer: i + 1, datum: "2026-01-0" + (i + 3), betrag, zweck, storno_von })) }); return [r.bezahltCent, r.fremdCent, r.offenCent, r.status].join(); };
+    gleich("Theorie: Paket ganz bezahlt, Wiederholung 25 €: kein Guthaben", "100000,2500,0,ausgeglichen", rechneT([[1000, "Paket"], [25, T]]));
+    gleich("Theorie: Erstprüfung zählt, Wiederholung nicht", "100000,12900,0,ausgeglichen", rechneT([[871, "Paket"], [129, T], [129, T]]));
+    gleich("Theorie: noch viel offen, trotzdem höchstens der Preis im Paket", "12900,12900,87100,offen", rechneT([[129, T], [129, T]]));
+    gleich("Theorie: stornierte Zahlung hebt sich auf, die neue zählt", "12900,0,87100,offen", rechneT([[129, T], [-129, "Tippfehler", "t0"], [129, T]])); }
   // 13. Reihenfolge der Leistungen nach Datum, Eingabe wird nicht verändert
   const eingabe = [fs("2026-03-01", "10:00", "10:45"), fs("2026-02-01", "10:00", "10:45")];
   k = rechne({ termine: eingabe });

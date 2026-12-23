@@ -91,6 +91,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/archiv-auto-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/dokumente-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/absage-zusage-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/kalender-abo-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/theorie-qr-sql-test.mjs
@@ -246,7 +247,7 @@ jobs:
     # Eigener Job, weil er allein knapp 3 Minuten braucht und der Rollen-Job schon an seiner Grenze ist.
     name: Zehn Fahrlehrer (Browser + Datenbank-Probe)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25 # braucht 12 bis 13 Minuten; auf langsamen Rechnern brach er am 23.12.2026 zweimal bei 15 ab
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -34,6 +34,8 @@ async function pruefe(id, text, fn) {
   if (r === undefined || r === null || r === true || (Array.isArray(r) && !r.length)) { okZahl++; console.log(`ok  ${id} ${text}`); return; }
   fehlerZahl++; console.log(`FEHLER  ${id} ${text}: ${Array.isArray(r) ? r.join(" · ") : r}`);
 }
+// Ein Fenster nimmt beim Schließen seinen Eintrag im Verlauf zurück (buero.js, verlaufZurueck), einen Augenblick später: erst danach weiter.
+const fensterZu = (page) => page.waitForFunction(() => !document.querySelector("dialog[open]") && !(history.state && history.state.fenster != null));
 const warte = (page, ms = 250) => page.waitForTimeout(ms);
 const { bauDaten } = require(join(ROOT, "buero-vorfuehrung.js"));
 const fake = await readFile(join(ROOT, "buero-vorfuehrung.js"), "utf8");
@@ -92,7 +94,7 @@ for (const breite of [1024, 360]) {
     await page.selectOption("dialog[open] select[name=art]", "vortest");
     await page.click("dialog[open] footer button[value=ok]"); await warte(page, 400);
     const r = await page.evaluate(() => ({ art: window.__FAKE.tabellen.kalender_termine.find((t) => t.id === "w28p").art, offen: !!document.querySelector("dialog[open]") }));
-    await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => { d.querySelectorAll("input,select").forEach((e) => { e.defaultValue = e.value; }); d.close(); }));
+    await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => { d.querySelectorAll("input,select").forEach((e) => { e.defaultValue = e.value; }); d.close(); })); await fensterZu(page);
     return r.art === "fahrstunde" && r.offen ? null : JSON.stringify(r);
   });
   await pruefe("W2a " + B, "ohne Auswahl alle Arten sichtbar", async () => {

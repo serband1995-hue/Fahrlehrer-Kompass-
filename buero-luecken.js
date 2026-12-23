@@ -340,10 +340,10 @@ document.addEventListener("click", (e) => {
 });
 
 /* ---------- Serientermine (Turboboost) in der Schüler-Akte ---------- */
-// Wie fsSerientermineSheet in der App: nur für Schüler mit Paket „Turboboost“, Fahrlehrer des Schülers, 90 Minuten,
+// Wie fsSerientermineSheet in der App: nur für Schüler, deren Paket Serientermine erlaubt (KR.paketSerien, z. B. Turboboost), Fahrlehrer des Schülers, 90 Minuten,
 // Fahrstunde oder Sonderfahrt, täglich / jeden 2. Tag / wöchentlich, 1–20 Termine, gleiche Zeilen in kalender_termine.
 // Dazu wie im Termin-Fenster: Zahlung ausstehend sperrt, Urlaub und belegte Zeiten warnen („Abbrechen“ ist Hauptknopf).
-function luIstTurbo(x) { return !!x && !!x.paket_id && (S.pakete || []).some((pk) => pk.id === x.paket_id && pk.name === "Turboboost"); }
+function luIstTurbo(x) { return !!x && !!x.paket_id && (S.pakete || []).some((pk) => pk.id === x.paket_id && (KR.paketSerien ? KR.paketSerien(pk) : pk.name === "Turboboost")); }
 function luSerienTage(start, intervall, anzahl) {
   const out = []; let d = start;
   for (let i = 0; i < anzahl; i++) { out.push(d); d = KR.addDaysISO(d, intervall); }
@@ -365,7 +365,7 @@ function luSerienDialog(sid) {
       <label>Anzahl Termine<input type="number" name="anzahl" min="1" max="20" value="5" required></label>
       <p class="voll leise klein" id="luSerieVorschau" aria-live="polite"></p>
     </div>`;
-  const dlg = oeffneDialog("Serientermine (Turboboost)", body, async (form) => {
+  const dlg = oeffneDialog("Serientermine", body, async (form) => {
     const d = Object.fromEntries(new FormData(form).entries());
     const anzahl = Math.round(Number(d.anzahl));
     if (!d.start || !d.von) { toast("Bitte ersten Tag und Uhrzeit eintragen.", true); return false; }

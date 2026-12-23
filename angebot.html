@@ -40,7 +40,7 @@ function ergebnis(d){
     zeige("Ein Termin ist frei", "", [(d.name ? "Hey " + d.name + ", e" : "E") + "in Fahrstunden-Termin" + (d.lehrer ? " bei " + d.lehrer : "") + " ist frei geworden:", fmt(d.datum, d.von) + " (bis " + d.bis + " Uhr)", "Wer zuerst bestätigt, bekommt den Termin."], { text: "Ja, diesen Termin nehmen", klick: nehmen }, 1);
     return;
   }
-  if(s === "gebucht"){ zeige("Termin gebucht ✓", "ok", ["Dein Termin: " + fmt(d.datum, d.von) + ".", "Du bekommst eine Bestätigung per E-Mail, falls wir eine Adresse von dir haben. Falls du doch absagen musst, steht der Link dazu in dieser E-Mail."], null); return; }
+  if(s === "gebucht"){ zeige("Termin gebucht ✓", "ok", ["Dein Termin: " + fmt(d.datum, d.von) + ".", "Du bekommst eine Bestätigung per E-Mail, falls wir eine Adresse von dir haben. " + (d.absage_vorbei === true ? "Weil der Termin so bald ist, kannst du ihn nicht mehr online absagen. Ruf bei einer Absage deinen Fahrlehrer an." : "Falls du doch absagen musst, steht der Link dazu in dieser E-Mail.")], null); return; }
   if(s === "deins"){ zeige("Der Termin ist deiner ✓", "ok", ["Du hast diesen Termin schon bestätigt" + (d.datum ? ": " + fmt(d.datum, d.von) + "." : ".")]); return; }
   if(s === "abgesagt"){ zeige(d.titel || "Termin wurde abgesagt", "warn", [d.text || "Dieser Termin wurde abgesagt."]); return; }
   if(s === "vergeben"){ zeige("Schon vergeben", "warn", [d.text || "Dieser Termin hat leider schon jemand anderes bestätigt."]); return; }

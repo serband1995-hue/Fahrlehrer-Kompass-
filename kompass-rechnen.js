@@ -797,11 +797,13 @@
     if (ausfallOhneArt) hinweise.push((ausfallOhneArt === 1 ? "1 Sonderfahrt" : ausfallOhneArt + " Sonderfahrten") + " ohne Art (Überland, Autobahn oder Nacht) nicht erschienen: zählt wie eine Fahrstunde.");
     if (paket && ausfallAlle) hinweise.push("Nicht erschienen oder zu spät abgesagt: " + ausfallAlle + (ausfallAlle === 1 ? " Fahrcheck" : " Fahrchecks") + ", zuerst aus dem Paket abgezogen.");
     // 2. Leistungen
-    const frei = {}, paketArten = {};
+    const frei = {}, paketArten = {}; let theorieImPaket = 0;
     let startTag = vertrag;
     if (paket) {
       const posten = Array.isArray(paket.posten) ? paket.posten : [];
-      for (const p of posten) { const k = paketSchluessel(p); if (k) frei[k] = (frei[k] || 0) + (Number(p.anzahl) || 0); if (p && p.art) paketArten[p.art] = true; }
+      for (const p of posten) { const k = paketSchluessel(p); if (k) frei[k] = (frei[k] || 0) + (Number(p.anzahl) || 0); if (p && p.art) paketArten[p.art] = true;
+        // Theorieprüfung im Paket ist ein Posten „Sonstiges“ (eine eigene Art gibt es im Baukasten nicht): eine Zahlung dafür zählt dann zum Paket
+        if (p && String(p.bezeichnung || "").trim().toLowerCase() === "vorstellung zur theoretischen prüfung") { paketArten.pruefung_theorie = true; theorieImPaket += (Number(p.anzahl) || 0) * (Number(p.preis_cent) || 0); } }
       const tag = paket.verkauft_am ? String(paket.verkauft_am).slice(0, 10) : (vertrag || heute);
       startTag = vertrag && vertrag < tag ? vertrag : tag; // Fahrten vor dem Verkauf zählen auch ins Paket: sonst fehlt die 400-Tage-Marke
       const kurz = posten.map((p) => (Number(p.anzahl) || 0) + " × " + (p.bezeichnung || p.art)).join(", ");
@@ -829,11 +831,22 @@
     // 3. Zahlungen. Ein Gegenbeleg (Storno) hat als Zweck den freien Grund: die Art kommt vom Original (storno_von).
     const zahlungen = [], nach = new Map((o.belege || []).filter(Boolean).map((b) => [b.id, b]));
     const artVon = (b) => { let q = b, i = 0; while (q && q.storno_von && nach.has(q.storno_von) && i++ < 3) q = nach.get(q.storno_von); return q; };
-    let reaktCent = 0, fremdCent = 0; const fremd = {};
+    let reaktCent = 0, fremdCent = 0; const fremd = {}, hatSim = einzel.some((e) => e.k === "simulator");
+    /* Theorieprüfung im Paket: Eine Zahlung dafür zählt nur zum Paket, solange dort noch etwas offen ist, und höchstens bis zum Preis des Postens.
+       Wer durchfällt und die Wiederholung bezahlt, hat sonst scheinbar ein Guthaben (Fehlersucher Daten 23.12.). Stornierte Zahlungen heben sich auf. */
+    const extraTheorie = new Set();
+    if (theorieImPaket > 0) {
+      const alle = (o.belege || []).filter(Boolean), weg = new Set(alle.filter((b) => b.storno_von && nach.has(b.storno_von)).flatMap((b) => [b.id, b.storno_von]));
+      const theorie = (b) => /^vorstellung zur theoretischen prüfung$/i.test(String(artVon(b).zweck || "").trim()), cent = (b) => Math.round((Number(b.betrag) || 0) * 100);
+      let rest = Math.min(theorieImPaket, leistungen.reduce((s, z) => s + (z.cent || 0), 0) - alle.filter((b) => !theorie(b) && !kontoFremdZweck(artVon(b).zweck, paketArten, hatSim)).reduce((s, b) => s + cent(b), 0));
+      for (const b of alle.filter((x) => theorie(x) && !weg.has(x.id)).sort((a, z) => String(a.datum || "").localeCompare(String(z.datum || "")) || (Number(a.nummer) || 0) - (Number(z.nummer) || 0))) {
+        if (cent(b) <= rest) rest -= cent(b); else extraTheorie.add(b.id);
+      }
+    }
     for (const b of o.belege || []) {
       if (!b) continue;
       const c = Math.round((Number(b.betrag) || 0) * 100);
-      const f = kontoFremdZweck(artVon(b).zweck, paketArten, einzel.some((e) => e.k === "simulator"));
+      const f = extraTheorie.has(b.id) ? "Theorieprüfung" : kontoFremdZweck(artVon(b).zweck, paketArten, hatSim);
       if (f === "Reaktivierung") reaktCent += c;
       if (f) { fremdCent += c; fremd[f] = (fremd[f] || 0) + c; }
       zahlungen.push({ id: b.id, nummer: b.nummer, datum: b.datum ? String(b.datum).slice(0, 10) : "", text: String(b.zweck || "Zahlung"), cent: c, storno: !!b.storno_von, reakt: f === "Reaktivierung", fremd: f });
@@ -1018,7 +1031,10 @@
     abschliessen();
     return res;
   }
-  const api = { kontoRechnen, kontoAusfall, fcAusfall, kontoIstReaktivierung, kontoSumme, kontoPruefTage, fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
+  // Serientermine und ⚡ gehören zu Paketen mit dem Merkmal „serientermine“ (Migration 20261223_r4_a_01). Datenbank ohne diese Spalte: wie früher
+  // nur das Paket, das genau „Turboboost“ heißt.
+  function paketSerien(p) { return !!p && (typeof p.serientermine === "boolean" ? p.serientermine : p.name === "Turboboost"); }
+  const api = { paketSerien, kontoRechnen, kontoAusfall, fcAusfall, kontoIstReaktivierung, kontoSumme, kontoPruefTage, fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
     kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, archivPflicht, archivStand, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };

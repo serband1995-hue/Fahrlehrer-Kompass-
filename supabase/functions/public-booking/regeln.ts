@@ -11,9 +11,10 @@ export type Regeln = {
   vorlauf_min_std: number; // mindestens so viele Stunden vor dem Termin muss gebucht werden (0 = bis zum Beginn, wie bisher)
   vorlauf_max_tage: number; // höchstens so viele Tage im Voraus (0 = keine eigene Grenze)
   absage_std: number; // Schüler dürfen bis so viele Stunden vor dem Termin selbst absagen (Standard 24)
+  absage_ab: "termin" | "tag"; // gezählt ab Beginn des Termins (Standard) oder ab Beginn des Termintags (0 Uhr)
   fenster: Fenster | null; // erlaubte Buchungszeiten je Wochentag; null = keine Einschränkung
 };
-export const STANDARD: Regeln = { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24, fenster: null };
+export const STANDARD: Regeln = { vorlauf_min_std: 0, vorlauf_max_tage: 0, absage_std: 24, absage_ab: "termin", fenster: null };
 export const GRENZEN = { vorlauf_min_std: [0, 720], vorlauf_max_tage: [0, 730], absage_std: [0, 720] } as const;
 
 const RE_ZEIT = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -32,6 +33,7 @@ export function leseRegeln(wert: unknown): Regeln {
     vorlauf_min_std: ganzeZahl(o.vorlauf_min_std, ...GRENZEN.vorlauf_min_std, STANDARD.vorlauf_min_std),
     vorlauf_max_tage: ganzeZahl(o.vorlauf_max_tage, ...GRENZEN.vorlauf_max_tage, STANDARD.vorlauf_max_tage),
     absage_std: ganzeZahl(o.absage_std, ...GRENZEN.absage_std, STANDARD.absage_std),
+    absage_ab: o.absage_ab === "tag" ? "tag" : "termin",
     fenster: null,
   };
   const f = o.fenster;
@@ -80,12 +82,38 @@ export function grundText(g: Grund, r: Regeln): string {
 }
 export function stundenText(n: number): string { return n === 1 ? "1 Stunde" : `${n} Stunden`; }
 
-// Absage durch den Schüler: noch erlaubt, wenn der Termin mindestens absage_std Stunden entfernt ist
-export function absageErlaubt(r: Regeln, stundenBis: number): boolean { return stundenBis >= r.absage_std; }
+// Letzter Moment für die Absage durch den Schüler.
+//   „termin“: Beginn des Termins minus absage_std Stunden.
+//   „tag“:    0 Uhr am Termintag minus absage_std Stunden, z. B. 48 Std., Termin Dienstag 14 Uhr → Samstag, 24 Uhr.
+// tag/uhr = derselbe Moment als Kalendertag und Uhrzeit (nur bei „tag“). Gerechnet wird mit Kalendertagen, damit Anzeige und Prüfung auch
+// bei der Zeitumstellung gleich bleiben. beginnMs(datum, zeit) rechnet die Ortszeit um (kommt von der Edge Function).
+export type Frist = { ms: number; tag: string | null; uhr: string | null };
+function tagePlus(iso: string, n: number): string { return new Date(Date.parse(iso + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10); }
+export function absageFrist(r: Regeln, datum: string, von: string, beginnMs: (datum: string, zeit: string) => number): Frist {
+  if (r.absage_ab !== "tag") return { ms: beginnMs(datum, von) - r.absage_std * 3600000, tag: null, uhr: null };
+  const tag = tagePlus(datum, -Math.floor(r.absage_std / 24) - 1), rest = r.absage_std % 24;
+  if (rest === 0) return { ms: beginnMs(tagePlus(tag, 1), "00:00"), tag, uhr: "23:59" }; // gezeigt wird 23:59 Uhr, weil „24:00 Uhr“ leicht falsch gelesen wird
+  const uhr = String(24 - rest).padStart(2, "0") + ":00";
+  return { ms: beginnMs(tag, uhr), tag, uhr };
+}
+export function absageErlaubt(f: Frist, jetztMs: number): boolean { return jetztMs <= f.ms; }
+
+// Was dem Schüler beim Buchen zugesagt wurde (steht in der Buchung, public_bookings.absage_std/absage_ab).
+// Buchungen ohne diese Angabe sind älter: Ihre Mail zählte immer ab Beginn des Termins.
+export function zusageAusBuchung(b: { absage_std?: unknown; absage_ab?: unknown }, aktuell: Regeln): Regeln {
+  const std = b.absage_std, da = typeof std === "number" && Number.isInteger(std) && std >= GRENZEN.absage_std[0] && std <= GRENZEN.absage_std[1];
+  return { ...aktuell, absage_std: da ? std as number : aktuell.absage_std, absage_ab: da && b.absage_ab === "tag" ? "tag" : "termin" };
+}
+// Es gilt immer die für den Schüler günstigere Frist: eine spätere Verschärfung trifft alte Buchungen nicht, eine Lockerung hilft allen.
+export function geltendeAbsage(b: { absage_std?: unknown; absage_ab?: unknown; datum: string; von: string }, aktuell: Regeln, beginnMs: (datum: string, zeit: string) => number): { regeln: Regeln; frist: Frist } {
+  const zusage = zusageAusBuchung(b, aktuell);
+  const fz = absageFrist(zusage, b.datum, b.von, beginnMs), fa = absageFrist(aktuell, b.datum, b.von, beginnMs);
+  return fa.ms > fz.ms ? { regeln: aktuell, frist: fa } : { regeln: zusage, frist: fz };
+}
 export function absageZuSpaetText(r: Regeln): string {
-  const wann = r.absage_std > 0 ? "innerhalb von " + stundenText(r.absage_std) + " vor dem Termin" : "jetzt";
+  const wann = r.absage_std > 0 ? "innerhalb von " + stundenText(r.absage_std) + (r.absage_ab === "tag" ? " vor Beginn des Termintags" : " vor dem Termin") : r.absage_ab === "tag" ? "am Tag des Termins" : "jetzt";
   return `Eine Online-Stornierung ist ${wann} nicht mehr möglich. Bitte melde dich direkt telefonisch bei deinem Fahrlehrer. Die Fahrstunde wird in diesem Fall trotzdem berechnet — das ist eine feste Regel der Fahrschule.`;
 }
 
 // Was die Buchungsseite anzeigen darf (keine internen Werte)
-export function regelnFuerSeite(r: Regeln): Regeln { return { vorlauf_min_std: r.vorlauf_min_std, vorlauf_max_tage: r.vorlauf_max_tage, absage_std: r.absage_std, fenster: r.fenster }; }
+export function regelnFuerSeite(r: Regeln): Regeln { return { vorlauf_min_std: r.vorlauf_min_std, vorlauf_max_tage: r.vorlauf_max_tage, absage_std: r.absage_std, absage_ab: r.absage_ab, fenster: r.fenster }; }

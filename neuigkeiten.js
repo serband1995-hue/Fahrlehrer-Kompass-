@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.23.2", datum: "2026-12-23", kurz: "Absagefrist: Wer schon gebucht hat, behält seine Frist.",
+    punkte: ["Online-Buchung: Ändert die Fahrschule die Absagefrist, gilt für schon gebuchte Termine weiter die Frist aus der Bestätigungs-Mail. Ist die neue Frist günstiger für den Schüler, gilt sie.",
+             "Büro: Unter Einstellungen › Online-Buchung kannst du wählen, ab wann die Frist zählt: ab Terminbeginn oder ab dem Termintag um 0 Uhr. Schüler sehen dann den genauen letzten Zeitpunkt zum Absagen.",
+             "Büro: Bei jedem Paket gibt es den Haken „Serientermine erlauben“. Damit gehen Serientermine auch bei „Turboboost Automatik“, und der Paketname ist frei wählbar.",
+             "Schülerkonto: Ist die Theorieprüfung im Paket enthalten, zählt eine Zahlung dafür jetzt zum Paket."] },
   { version: "2026.12.23.1", datum: "2026-12-23", kurz: "Nicht erschienen: Der Schüler gibt jetzt Fahrchecks ab.",
     punkte: ["Kommt ein Schüler nicht oder sagt zu spät ab, wählst du beim Termin „Nicht erschienen / zu spät abgesagt“ und dann, wie viele Fahrchecks er abgibt.",
              "Hat er ein Paket, werden die Fahrchecks dort abgezogen, auch bei „Übrige Fahrchecks“. Damit ist es ausgeglichen.",

@@ -163,6 +163,8 @@ async function oeffne({ an = true, nutzer = "ad-1", breite = 1366, hoehe = 860, 
   }
   return { page, ctx, konsole };
 }
+// Ein Fenster nimmt beim Schließen seinen Eintrag im Verlauf zurück (buero.js, verlaufZurueck), einen Augenblick später: erst danach weiter.
+const fensterZu = (page) => page.waitForFunction(() => !document.querySelector("dialog[open]") && !(history.state && history.state.fenster != null));
 const warte = (page, ms = 500) => page.waitForTimeout(ms);
 const gehe = async (page, hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await warte(page, 500); };
 const daten = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__FAKE.tabellen.rechnungen)));
@@ -317,7 +319,7 @@ pruefe("Auslieferung: RECHNUNGEN_LIVE = false", /const RECHNUNGEN_LIVE = false;/
   pruefe("DATEV-Datei: Name und 3 Buchungen", /^EXTF_Buchungsstapel_.*\.csv$/.test(dl.suggestedFilename()) && inhalt.length === 5 && inhalt[0].startsWith('"EXTF"'), dl.suggestedFilename() + " / " + inhalt.length);
 
   // Akte
-  await gehe(page, "#akte?id=s1&reiter=konto"); await warte(page, 700);
+  await fensterZu(page); await gehe(page, "#akte?id=s1&reiter=konto"); await warte(page, 700);
   pruefe("Akte s1: Rechnung und Storno sichtbar", (await page.$$(".re-akte [data-re-zeile]")).length === 2);
   await page.click('.re-akte [data-re="neu-entwurf"]'); await warte(page, 1200);
   pruefe("Akte: Entwurf erstellen öffnet ihn", /Entwurf bearbeiten/.test(await text(page, "dialog[open]")), await text(page, "dialog[open]"));
