@@ -18,6 +18,8 @@
   const da = () => darf() && Array.isArray(S.vertragsdaten);
   const t = (x) => String(x == null ? "" : x).trim();
   const alter = (geb, am) => /^\d{4}-\d{2}-\d{2}$/.test(geb || "") ? +am.slice(0, 4) - +geb.slice(0, 4) - (am.slice(5) < geb.slice(5) ? 1 : 0) : null;
+  // Alter für den Vertrag: am Vertragstag, bei einem Datum in der Zukunft schon heute (unterschrieben wird vielleicht vorher)
+  const alterVertrag = (geb, datum) => { const h = KR.todayISO(); return alter(geb, datum && datum < h ? datum : h); };
   const centAus = (x) => { const r = t(x).replace(/[€\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return /^\d+(\.\d{1,2})?$/.test(r) ? Math.round(Number(r) * 100) : null; };
   const centFeld = (c) => (c / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 
@@ -100,10 +102,12 @@
     const s = art === "umschreibung" ? wahl.find((r) => /umschreib/i.test(r.bezeichnung)) : art === "auffrischung" ? wahl.find((r) => /auffrisch/i.test(r.bezeichnung)) : null;
     return s || wahl.find((r) => !/umschreib|auffrisch|wechsel/i.test(r.bezeichnung)) || null; // Ersterwerb: nie von selbst „Umschreibung“, dann muss das Büro wählen
   }
-  const EINHEIT = (r) => /^pruefung/.test(r.art) ? "je Prüfung" : r.einheit === "45min" ? "je 45 Minuten" : r.einheit === "fahrt" ? "je Fahrt" : r.einheit === "paket" ? "je Paket" : /geb[üu]e?hr/i.test(r.bezeichnung) ? "je Prüfung" : "einmalig";
-  /* o = { klasse, datum, paket (verkauft oder Vorlage mit festen Preisen) | null, grund (Preiszeile), umschreiber, weg, briefkopf, reakt (Cent|null) } */
+  const EINHEIT = (r) => /^pruefung/.test(r.art) ? "je Prüfung" : r.einheit === "45min" ? "je 45 Minuten" : r.einheit === "fahrt" ? "je Fahrt" : r.einheit === "paket" ? "je Paket" : rdFremd(r) ? "je Prüfung" : "einmalig";
+  /* o = { klasse, datum, paket (verkauft oder Vorlage mit festen Preisen) | null, grund (Preiszeile), umschreiber, weg, briefkopf, reakt (Cent|null), leer } – leer: Vorbesitz unbekannt, davon hängen beim Lkw die Pflichtfahrten ab */
   function preise(o) {
-    const alle = zeilen(o.datum), je = (art) => alle.filter((r) => r.art === art && r.klasse === o.klasse).concat(alle.filter((r) => r.art === art && !r.klasse)), p = (r, name, anzahl) => ({ bezeichnung: name || r.bezeichnung, einheit: EINHEIT(r), anzahl: anzahl || 1, preis_cent: r.betrag_cent });
+    const alle = zeilen(o.datum), p = (r, name, anzahl) => ({ bezeichnung: name || r.bezeichnung, einheit: EINHEIT(r), anzahl: anzahl || 1, preis_cent: r.betrag_cent });
+    // Preis der Klasse geht vor dem allgemeinen mit gleichem Namen (wie im Konto), sonst stünde die Position doppelt da
+    const je = (art) => { const k = alle.filter((r) => r.art === art && r.klasse === o.klasse), n = new Set(k.map((r) => r.bezeichnung.toLowerCase())); return k.concat(alle.filter((r) => r.art === art && !r.klasse && !n.has(r.bezeichnung.toLowerCase()))); };
     const fremd = (r) => rdFremd(r), eigene = alle.filter((r) => r.art === "sonstiges" && r.klasse === o.klasse && !istGrund(r) && !fremd(r)); // z. B. Testfahrt B197, Unterweisung am Fahrzeug
     const zusatz = alle.filter((r) => !r.klasse && !istGrund(r) && !fremd(r) && ["sonstiges", "lernapp", "simulator"].includes(r.art));
     const theorie = je("pruefung_theorie")[0], praxis = je("pruefung_praxis")[0], fahr = je("fahrstunde"), sonder = je("sonderfahrt");
@@ -118,7 +122,7 @@
     } else {
       if (o.grund) { posten.push(p(o.grund)); grund = o.grund.betrag_cent; }
       fahr.forEach((r) => posten.push(p(r)));
-      const soll = o.umschreiber || o.klasse === "B+BE" ? null : KR.sonderSoll(formAusKlasse(o.klasse || "B"), o.weg);
+      const soll = o.umschreiber || o.klasse === "B+BE" || (o.leer && LKW(o.klasse)) ? null : KR.sonderSoll(formAusKlasse(o.klasse || "B"), o.weg);
       const pflicht = (r) => { if (!soll) return ""; const n = /überland/i.test(r.bezeichnung) ? soll[0] : /autobahn/i.test(r.bezeichnung) ? soll[1] : /dunkel|nacht|dämmer/i.test(r.bezeichnung) ? soll[2] : 0; return n ? ` (${n} vorgeschrieben)` : ""; };
       const ord = (r) => (/überland/i.test(r.bezeichnung) ? 0 : /autobahn/i.test(r.bezeichnung) ? 1 : 2);
       sonder.sort((a, b) => ord(a) - ord(b)).forEach((r) => (o.umschreiber ? bedarf : posten).push(p(r, r.bezeichnung + pflicht(r))));
@@ -143,13 +147,13 @@
   function firma(b) { const f = {}; for (const [k] of BK_FELDER) f[k] = t(b[k]); f.farbe = t(b.farbe); f.logo = b.logo || null; return f; }
   // f = Werte aus dem Fenster
   function inhalt(x, f, b) {
-    const jung = alter(f.geburtsdatum, f.datum), paket = f.paket, pr = preise({ klasse: f.klasse, datum: f.datum, paket, grund: f.grund, umschreiber: istUmschreiber(x), weg: lkwWegBuero(x), briefkopf: b, reakt: f.reakt });
+    const jung = alterVertrag(f.geburtsdatum, f.datum), paket = f.paket, pr = preise({ klasse: f.klasse, datum: f.datum, paket, grund: f.grund, umschreiber: istUmschreiber(x), weg: lkwWegBuero(x), briefkopf: b, reakt: f.reakt });
     if (!paket && !pr.fahrstunde) pr.posten = []; // ohne Preis für die Fahrstunde ist die Preisliste dieser Klasse nicht vollständig: „Preise … fehlen“ (Büro und Server)
     return {
       datum: f.datum, weg: "vor_ort", firma: firma(b), klasse: f.klasse, klasse_name: klName(f.klasse), vorbesitz: Array.isArray(x.vorbesitz) ? x.vorbesitz.slice() : [],
       schueler: { vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum, geburtsort: f.geburtsort, strasse: f.strasse, plz: f.plz, ort: f.ort, telefon: f.telefon, email: f.email },
       minderjaehrig: jung != null && jung < 18, eltern: jung != null && jung < 18 ? f.eltern.filter(Boolean) : [], bf17: !!f.bf17 && jung != null && jung < 18,
-      paket: paket ? { name: paket.name } : null, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, f.reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null,
+      paket: paket ? { name: paket.name } : null, grund_cent: paket ? null : f.grund ? f.grund.betrag_cent : 0, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, f.reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null,
     };
   }
   // Was fehlt noch? [Text, Feldname]. Gleiche Liste prüft der Server noch einmal (fehlt() in ausbildungsvertrag.ts, scripts/vertrag-test.mjs vergleicht beide)
@@ -280,7 +284,7 @@
       const g = (n) => t(form[n] && form[n].value), reakt = mitReakt() ? centAus(g("reakt")) : null, datum = g("datum"), geb = g("geburtsdatum");
       const f = { vorname: g("vorname"), nachname: g("nachname"), geburtsdatum: geb, geburtsort: g("geburtsort"), strasse: g("strasse"), plz: g("plz"), ort: g("ort"), telefon: g("telefon"), email: g("email"), eltern: [g("eltern1"), g("eltern2")].filter(Boolean),
         bf17: form.bf17.checked, klasse, paket, datum, grund: wahl.find((r) => prSchluessel(r) === g("grund")) || null, reakt, fehler: "" };
-      const a = alter(geb, datum || heute);
+      const a = alterVertrag(geb, datum);
       if (!datum) f.fehler = "Bitte das Vertragsdatum eintragen.";
       else if (f.plz && !KR.plzOk(f.plz)) f.fehler = "Die PLZ hat 5 Ziffern.";
       else if (a != null && (a < 14 || a > 100)) f.fehler = "Bitte das Geburtsdatum prüfen.";
@@ -353,7 +357,7 @@
       const klasse = form.klasse.value, heute = KR.todayISO(), vor = (S.pakete || []).find((p) => p.id === form.paket.value), fest = vor ? bkFest(bkPosten(vor), vor.klasse || klasse) : null;
       if (fest && fest.fehlt.length) { toast("In diesem Paket fehlen Preise: " + fest.fehlt.join(", "), true); return false; }
       const reakt = reaktHeuteText() === "entfällt" ? null : Math.round(reaktBetrag() * 100);
-      const pr = klasse ? preise({ klasse, datum: heute, paket: vor ? { name: vor.name, posten: fest.posten } : null, grund: grundVorschlag(grundWahl(klasse, heute)), weg: null, briefkopf: b, reakt }) : { posten: [], bei_bedarf: [], gebuehren: [] };
+      const pr = klasse ? preise({ klasse, datum: heute, paket: vor ? { name: vor.name, posten: fest.posten } : null, grund: grundVorschlag(grundWahl(klasse, heute)), weg: null, leer: true, briefkopf: b, reakt }) : { posten: [], bei_bedarf: [], gebuehren: [] };
       if (klasse && !vor && !(pr.fahrstunde && pr.grundpreis)) { toast("Für diese Klasse fehlen Preise in der Preisliste. Bitte dort ergänzen oder „Von Hand eintragen“ wählen.", true); return false; }
       return pdfOeffnen({ inhalt: { leer: true, weg: "vor_ort", firma: firma(b), klasse, klasse_name: klName(klasse), paket: vor ? { name: vor.name } : null, posten: pr.posten, bei_bedarf: pr.bei_bedarf, gebuehren: pr.gebuehren, regeln: regeln(b, reakt), agb: t(b.agb_text) ? { text: b.agb_text, stand: b.agb_stand || "" } : null } });
     }, "Drucken");

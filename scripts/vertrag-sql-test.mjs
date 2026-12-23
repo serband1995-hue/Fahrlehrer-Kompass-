@@ -90,6 +90,16 @@ ok("Betrag ohne Datum geht nicht", !!(await als(BUERO, () => db.query("update pu
 ok("Briefkopf: Büro schreibt, Fahrlehrer nicht, Logo nur als kleines JPEG", !(await als(BUERO, () => db.query(`insert into public.fahrschule_briefkopf (fahrschule_id, name, logo) values ('${FS}','Muster','data:image/jpeg;base64,AAAA')`))).fehler && /row-level security/.test((await als(LEHRER, () => db.query(`insert into public.fahrschule_briefkopf (fahrschule_id) values ('${FS}')`))).fehler || "") && !!(await als(BUERO, () => db.query("update public.fahrschule_briefkopf set logo = 'data:image/svg+xml;base64,AAAA'"))).fehler);
 await db.query("delete from public.schueler where id in ('s2','s3')");
 ok("Schüler gelöscht: Entwurf weg, unterschriebener Vertrag bleibt", !(await v(b1.wert)) && (await v(c1.wert)).status === "unterschrieben");
+{ // Grundbetrag laut Vertrag (Umschreibung): das Schülerkonto braucht ihn, Rückgängig nimmt ihn zurück
+  await db.exec("insert into public.schueler values ('g1','" + FS + "','Test Grund',null)");
+  const grund = async () => (await eins("select grund_cent g from public.schueler_vertragsdaten where schueler_id = 'g1'"))?.g ?? null;
+  const e1 = await anlegen(BUERO, "g1", INHALT({ grund_cent: 19900, regeln: { reaktivierung_cent: null } })), vor = await grund(); await unter(BUERO, e1.wert); const nach = await grund();
+  ok("Grundbetrag aus dem Vertrag steht erst nach der Unterschrift in den Vertragsdaten und im Protokoll", vor === null && nach === 19900 && (await eins("select neu from public.aenderungsprotokoll where feld = 'grundbetrag_vertrag' and datensatz_id = 'g1'"))?.neu === "199.00 €", [e1, vor, nach]);
+  const e2 = await anlegen(BUERO, "g1", INHALT({ grund_cent: null })); await unter(BUERO, e2.wert); const paket = await grund(); await zurueck(BUERO, e2.wert);
+  ok("Neuer Vertrag mit Paket: kein eigener Grundbetrag mehr; Rückgängig holt den des früheren Vertrags zurück", paket === null && await grund() === 19900, [paket, await grund()]);
+  const e3 = await anlegen(BUERO, "g1", INHALT({ grund_cent: 0 })); await unter(BUERO, e3.wert);
+  ok("„Ohne Grundbetrag“ bleibt 0 und wird nicht zu „Preisliste“; Unsinn wird abgelehnt", await grund() === 0 && /Grundbetrag prüfen/.test((await anlegen(BUERO, "g1", INHALT({ grund_cent: -5 }))).fehler || ""));
+}
 let nochmal = true; try { await db.exec(MIG); } catch (e) { nochmal = false; console.log(e.message); }
 const NEU = ["fahrschule_briefkopf", "schueler_vertragsdaten", "ausbildungsvertraege"], listeNach = await liste();
 ok("Sicherung: drei Tabellen je einmal ergänzt (nach den Schülern), der Rest unverändert", listeNach.filter((x) => NEU.includes(x.tabelle)).map((x) => x.tabelle + ":" + x.art).join() === "fahrschule_briefkopf:voll,schueler_vertragsdaten:voll,ausbildungsvertraege:anhaengen" && JSON.stringify(listeNach.filter((x) => !NEU.includes(x.tabelle))) === JSON.stringify(listeVor) && listeNach.find((x) => x.tabelle === "schueler").reihe < listeNach.find((x) => x.tabelle === "schueler_vertragsdaten").reihe, listeNach);
@@ -99,5 +109,7 @@ ok("Rückweg bricht ab, solange es unterschriebene Verträge gibt", /erst sicher
 await db.query("delete from public.ausbildungsvertraege where status = 'unterschrieben'");
 let rueck = true; try { await db.exec(RUECK); await db.exec(MIG); } catch (e) { rueck = false; console.log(e.message); }
 ok("Rückweg und wieder einspielen", rueck);
+let nachC2 = ""; await db.exec("alter table public.ausbildungsvertraege add column pruefsumme text"); try { await db.exec(MIG); } catch (e) { nachC2 = e.message; await db.exec("rollback"); }
+ok("Nach der Handy-Unterschrift (r4_c_02) nicht mehr einspielbar: nähme deren Schutz zurück", /schon eingespielt/.test(nachC2), nachC2);
 console.log(`\n${faelle - fehler} von ${faelle} Prüfpunkten grün`);
 process.exit(fehler ? 1 : 0);

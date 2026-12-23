@@ -189,6 +189,27 @@ try {
     pruefe("M6 „behalten“: Datum der Akte bleibt, Vertrag gilt", await db(page, () => window.__FAKE.tabellen.schueler.find((s) => s.id === "s2").vertrag_am) === "2026-07-01");
     await ctx.close();
   }
+  { // ---------- Umschreibung: Vertrag und Schülerkonto nennen denselben Grundbetrag
+    const { page, ctx } = await start({ hash: "#akte?id=s1&reiter=vertrag", vorbereiten: new Function("F", daten.toString().replace(/^[^{]*{/, "").replace(/}\s*$/, "") + ';F.tabellen.schueler.find((x) => x.id === "s1").ausbildungsart = "umschreibung";') });
+    const konto = () => page.evaluate(() => { const z = kontoFuer(S.schueler.find((s) => s.id === "s1")).leistungen.find((l) => l.art === "grundbetrag"); return z ? z.cent + "|" + z.entfaellt + "|" + (z.detail || "") : "keiner"; });
+    const machen = async (wahl) => {
+      await page.waitForSelector("[data-av-machen]"); await page.click("[data-av-machen]"); await dlg(page).waitFor(); await dlg(page).locator("[name=geburtsdatum]").fill("2001-04-12"); if (wahl) await dlg(page).locator("[name=grund]").selectOption(wahl);
+      const [neu] = await Promise.all([ctx.waitForEvent("page"), dlg(page).locator("button[value=ok]").click()]); await warteAufDruck(page); await neu.close();
+      await page.waitForSelector("[data-av-unterschrieben]"); await page.waitForTimeout(300); await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click(); await page.waitForFunction(() => /Unterschrieben am/.test(document.querySelector(".av-seite").innerText) && !document.querySelector("dialog[open]")); await page.waitForTimeout(300);
+      return page.evaluate(() => { const l = window.__FAKE.tabellen.ausbildungsvertraege.find((v) => v.status === "unterschrieben" && v.erstellt_am === window.__FAKE.tabellen.ausbildungsvertraege.filter((q) => q.status === "unterschrieben").map((q) => q.erstellt_am).sort().pop()).inhalt; return (l.posten.find((q) => /Grundbetrag/.test(q.bezeichnung)) || {}).preis_cent + "|" + l.grund_cent; });
+    };
+    const v1 = await machen(), k1 = await konto(); pruefe("U1 Umschreibung: Vertrag und Konto 199,00 €", v1 === "19900|19900" && k1 === "19900|false|laut Ausbildungsvertrag", v1 + " / " + k1);
+    await page.locator("button", { hasText: "Rückgängig" }).last().click(); await page.waitForSelector("[data-av-unterschrieben]"); await page.waitForTimeout(300);
+    pruefe("U2 Rückgängig: kein Betrag laut Vertrag mehr", await page.evaluate(() => vdVon("s1").grund_cent) === null, await konto());
+    await ctx.close();
+  }
+  { // ---------- Ohne Grundbetrag
+    const { page, ctx } = await start({ hash: "#akte?id=s1&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]");
+    await page.click("[data-av-machen]"); await dlg(page).locator("[name=geburtsdatum]").fill("2001-04-12"); await dlg(page).locator("[name=grund]").selectOption("ohne");
+    const [neu] = await Promise.all([ctx.waitForEvent("page"), dlg(page).locator("button[value=ok]").click()]); await warteAufDruck(page); await neu.close();
+    await page.waitForSelector("[data-av-unterschrieben]"); await page.click("[data-av-unterschrieben]"); await page.locator("dialog[open] button[value=ok]").click(); await page.waitForFunction(() => /Unterschrieben am/.test(document.querySelector(".av-seite").innerText));
+    const k = await page.evaluate(() => { const z = kontoFuer(S.schueler.find((s) => s.id === "s1")).leistungen.find((l) => l.art === "grundbetrag"); return z.cent + "|" + z.entfaellt; }); pruefe("U3 „Ohne Grundbetrag“: im Konto entfällt er", k === "0|true", k); await ctx.close();
+  }
   { // ---------- Prüfliste im Büro = Prüfliste auf dem Server
     const { page, ctx } = await start({ hash: "#akte?id=s1&reiter=vertrag" }); await page.waitForSelector("[data-av-machen]");
     const f = { vorname: "A", nachname: "B", geburtsdatum: "2001-01-01", geburtsort: "", strasse: "W 1", plz: "12345", ort: "O", telefon: "1", email: "", eltern: [], bf17: false, klasse: "B", paket: null, datum: HEUTE, reakt: 24000 };
@@ -201,6 +222,14 @@ try {
     pruefe("P2 Grundbetrag passt zur Ausbildungsart", w === "Grundbetrag|Umschreibung, Grundbetrag|Umschreibung, Grundbetrag|Grundbetrag", w);
     const alt = await page.evaluate(() => { const t = BVertrag._test, b = { theorie_wieder_prozent: 0 }; const a = t.preise({ klasse: "B", datum: "2026-02-01", paket: null, grund: null, briefkopf: b, reakt: null }), m = t.preise({ klasse: "B", datum: window.__MORGEN, paket: null, grund: null, briefkopf: b, reakt: null }); return [a.vorher, a.posten[0].preis_cent, m.vorher, m.posten[0].preis_cent]; });
     pruefe("P3 Vertrag vor der ersten Preisliste: erste Preise mit Hinweis; Vertrag ab morgen: neue Preise", JSON.stringify(alt) === "[true,6000,false,6500]", JSON.stringify(alt));
+    const lkw = await page.evaluate(() => { const t = BVertrag._test, h = KR.todayISO(), FS = S.fsId, z = (id, art, klasse, bezeichnung, betrag_cent) => S.preise.push({ id, fahrschule_id: FS, art, klasse, bezeichnung, einheit: art === "sonstiges" ? "pauschal" : "45min", betrag_cent, gueltig_ab: "2026-06-01" });
+      z("l1", "fahrstunde", "CE", "Übungsfahrstunde", 9000); z("l2", "sonderfahrt", "CE", "Überlandfahrt", 9500); z("l3", "fahrstunde", null, "Übungsfahrstunde", 7000); z("l4", "sonstiges", null, "Bearbeitungsgebühr", 2500);
+      const n = (o) => t.preise(Object.assign({ klasse: "CE", datum: h, paket: null, grund: null, briefkopf: {}, reakt: null }, o)), a = n({ weg: "C+CE" }), l = n({ weg: null, leer: true }), b = n({ klasse: "B", weg: null, leer: true });
+      return { akte: a.posten.map((p) => p.bezeichnung).join("|"), leer: l.posten.map((p) => p.bezeichnung).join("|"), b: b.posten.some((p) => p.bezeichnung === "Überlandfahrt (5 vorgeschrieben)"), geb: a.bei_bedarf.find((p) => p.bezeichnung === "Bearbeitungsgebühr") }; });
+    pruefe("P5 Lkw: Pflichtzahl nur, wenn der Vorbesitz bekannt ist (Akte 8, leeres Formular ohne Zahl); Klasse B wie gehabt", /Überlandfahrt \(8 vorgeschrieben\)/.test(lkw.akte) && /Überlandfahrt/.test(lkw.leer) && !/vorgeschrieben/.test(lkw.leer) && lkw.b, JSON.stringify(lkw));
+    pruefe("P6 Preis der Klasse geht vor dem allgemeinen gleichen Namens; eigene Bearbeitungsgebühr ist „einmalig“, nicht „je Prüfung“", lkw.akte.split("|").filter((n) => n === "Übungsfahrstunde").length === 1 && lkw.geb && lkw.geb.einheit === "einmalig", JSON.stringify(lkw));
+    const jungZ = await page.evaluate(() => { const t = BVertrag._test, x = S.schueler.find((s) => s.id === "s1"), h = KR.todayISO(), in10 = KR.addDaysISO(h, 10), geb = (+in10.slice(0, 4) - 18) + in10.slice(4), i = (datum) => t.inhalt(x, { vorname: "A", nachname: "B", geburtsdatum: geb, datum, eltern: ["P"], klasse: "B", paket: null, grund: null, reakt: null }, {}); return [i(in10).minderjaehrig, i(h).minderjaehrig].join(); });
+    pruefe("P7 wird vor dem Vertragstag 18, ist es heute aber noch nicht: Eltern unterschreiben mit", jungZ === "true,true", jungZ);
     // zweiter PC hat dieselbe Angabe geändert: nichts überschreiben
     await page.click("[data-av-machen]"); await dlg(page).waitFor();
     await page.evaluate(() => { window.__FAKE.tabellen.schueler_vertragsdaten.push({ schueler_id: "s1", fahrschule_id: S.fsId, vorname: "Andere", nachname: "", geburtsdatum: null, geburtsort: "", eltern: [], bf17: false, reakt_cent: null, reakt_am: null, reakt_mit: "" }); });
