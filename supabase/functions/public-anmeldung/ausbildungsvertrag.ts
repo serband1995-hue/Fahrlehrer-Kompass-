@@ -5,7 +5,7 @@ import type { Block, Dok, Feld, TabZeile } from "./pdf.ts";
 import { datumDE, zeitDE } from "./vertrag.ts";
 import { jpegAusDataUrl } from "./regeln.ts";
 
-export const VERTRAG_FASSUNG = "2026-12-23";
+export const VERTRAG_FASSUNG = "2026-12-23-2";
 
 export type Firma = {
   name: string; vertreten: string; strasse: string; plz: string; ort: string; register: string; telefon: string; email: string; ustid: string; aufsicht: string;
@@ -24,7 +24,7 @@ export type Vertrag = {
   leer?: boolean;                      // leeres Formular zum Ausfüllen von Hand
   weg: "vor_ort" | "online";           // online = Unterschrift per Link außerhalb der Fahrschule: dann mit Widerrufsbelehrung
 };
-export type Signatur = { rolle: "fahrschule" | "schueler" | "eltern"; name: string; zeitIso: string; jpeg: Uint8Array; weg: string };
+export type Signatur = { rolle: "fahrschule" | "schueler" | "eltern"; name: string; zeitIso: string; jpeg: Uint8Array; weg: string; sofort?: boolean }; // sofort: beim Unterschreiben angekreuzt, dass die Ausbildung vor Ende der 14 Tage beginnt
 
 const STRICH = "_".repeat(27); // leeres Formular: Linie zum Ausfüllen
 export function euro(cent: number): string {
@@ -143,7 +143,7 @@ export function unterschriftFelder(v: Vertrag, sig: Signatur[]): Block[] {
   return [
     { art: "ueberschrift", text: "Bestätigung und Unterschriften" },
     { art: "haken", an: digital, text: "Ich habe die AGB und die Datenschutzhinweise vor der Unterschrift bekommen." },
-    ...(v.weg === "online" ? [{ art: "haken", an: digital, text: "Ich möchte, dass die Ausbildung schon vor Ende der 14 Tage beginnt.", klein: "Widerrufe ich danach, bezahle ich die Leistungen, die ich bis dahin bekommen habe." } as Block] : []),
+    ...(v.weg === "online" ? [{ art: "haken", an: sig.some((x) => x.rolle === "schueler" && x.sofort === true), text: "Ich möchte, dass die Ausbildung schon vor Ende der 14 Tage beginnt.", klein: "Widerrufe ich danach, bezahle ich die Leistungen, die ich bis dahin bekommen habe." } as Block] : []),
     { art: "abstand", hoehe: 6 },
     { art: "felder", felder },
   ];
@@ -188,6 +188,8 @@ function widerrufBloecke(v: Vertrag): Block[] {
     { art: "ueberschrift", text: "Widerrufsrecht" },
     { art: "absatz", text: "Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses." },
     { art: "absatz", text: `Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (${an}) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist.` },
+    // Widerrufsfunktion (§ 356a BGB, seit 19.06.2026): Schaltfläche auf der Seite hinter dem persönlichen Link
+    { art: "absatz", text: "Sie können Ihr Widerrufsrecht auch online ausüben: über die Schaltfläche „Vertrag widerrufen“ auf der Seite, die Sie mit Ihrem persönlichen Link zur Unterschrift öffnen. Wenn Sie diese Online-Funktion nutzen, senden wir Ihnen unverzüglich per E-Mail eine Eingangsbestätigung mit dem Inhalt Ihrer Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs." },
     { art: "absatz", text: "Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden." },
     { art: "ueberschrift", text: "Folgen des Widerrufs" },
     { art: "absatz", text: "Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet." },
@@ -209,7 +211,7 @@ function protokollBloecke(v: Vertrag, p: Protokoll): Block[] {
     { art: "tabelle", kopf: ["Wer", "Name", "Wann", "Wie"], breiten: [130, 110, 120, 125], rechts: [false, false, false, false], zeilen: p.sig.map((x) => ({ z: [rolle[x.rolle], x.name, zeitDE(x.zeitIso), x.weg] })) },
     { art: "zeile", label: "Vertragstext", wert: `Fassung ${VERTRAG_FASSUNG}` },
     { art: "zeile", label: "Prüfsumme (SHA-256)", wert: p.pruefsumme },
-    { art: "zeile", label: "Kopie gesendet an", wert: p.kopie_an },
+    { art: "zeile", label: "Kopie per E-Mail", wert: p.kopie_an },
     { art: "abstand", hoehe: 6 },
     { art: "klein", text: "Die Prüfsumme gehört zum Vertragstext ohne Unterschriften und Protokoll, so wie er vor der Unterschrift angezeigt wurde. Ändert sich daran ein Zeichen, passt die Prüfsumme nicht mehr." },
   ];
@@ -217,7 +219,12 @@ function protokollBloecke(v: Vertrag, p: Protokoll): Block[] {
 
 const FUSS = (v: Vertrag, was: string, quer?: string) => `${was}${v.leer ? "" : " · " + person(v.schueler)} · Fassung ${VERTRAG_FASSUNG}${quer ? " · " + quer : ""}`;
 // Was vor der Unterschrift angezeigt wird (davon die Prüfsumme)
-export const vertragOhneUnterschrift = (v: Vertrag): Dok => ({ titel: `Ausbildungsvertrag ${person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag"), farbe: v.firma.farbe, dicht: true, blocks: [...vertragBloeckeNeu(v), ...agbBloecke(v), ...(v.weg === "online" ? widerrufBloecke(v) : [])] });
+// Gleicher Stand → gleiche Bytes (kein Datum, kein Zufall im PDF): sonst wäre die Prüfsumme wertlos.
+export function vertragOhneUnterschrift(v: Vertrag, muster?: { quer: string; hinweis: string }): Dok {
+  const b = vertragBloeckeNeu(v);
+  if (muster) b.splice(1, 0, { art: "hinweis", text: muster.hinweis });
+  return { titel: `Ausbildungsvertrag ${person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag", muster?.quer), farbe: v.firma.farbe, dicht: true, quer: muster?.quer, blocks: [...b, ...agbBloecke(v), ...(v.weg === "online" ? widerrufBloecke(v) : [])] };
+}
 export function vertragDok(v: Vertrag, protokoll: Protokoll | null, muster?: { quer: string; hinweis: string }): Dok {
   const b = vertragBloeckeNeu(v);
   if (muster) b.splice(1, 0, { art: "hinweis", text: muster.hinweis });

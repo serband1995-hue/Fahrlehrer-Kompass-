@@ -7,11 +7,12 @@
 //   vertrag_pdf          (mit Anmeldung des Büros, Authorization: Bearer <JWT>) { anmeldung_id }  PDF zum Herunterladen
 //   av_pdf               (mit Anmeldung des Büros) { vertrag_id } gespeicherter Ausbildungsvertrag (Runde 4) oder { inhalt } Ansicht/leeres Formular als PDF, mit { behoerde } die Bestätigung für die Führerscheinstelle. Speichert nichts.
 //   vertrag_ablegen      (mit Anmeldung des Büros) { anmeldung_id }  PDF als art='vertrag' bei den Schüler-Dokumenten ablegen (Team T4: Bucket und Tabelle schueler-dokumente)
-// Schreibt nur mit der Service-Rolle. Keine E-Mails. Die IP wird nie gespeichert, nur ein HMAC-Hash (30 Tage).
+//   av_laden/av_ansehen/av_unterschreiben/av_kopie/av_widerruf { u, … } und av_ablegen (Büro): Ausbildungsvertrag am Handy unterschreiben, siehe unterschrift.ts
+// Schreibt nur mit der Service-Rolle. E-Mails nur aus unterschrift.ts (Vertragskopie, Widerruf). Die IP wird nie gespeichert, nur ein HMAC-Hash (30 Tage).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { elternLinkAbgelaufen, elternNameOk, honigtopfGefuellt, jpegAusDataUrl, linkSchluesselOk, pruefeAnmeldung, RATEN, ratenGrund, vertragFertig, zeitMarke, zeitPruefen, ZEIT_TEXT, VERTRAG_FUER_ALLE } from "./regeln.ts";
 import { baueDokument } from "./pdf.ts";
-import { behoerdeDok, fehlt, leseBehoerde, leseVertrag, vertragDok, VERTRAG_FASSUNG } from "./ausbildungsvertrag.ts";
+import { AV_AKTIONEN, avAktion } from "./unterschrift.ts";
 import { ENTWURF_HINWEIS, schuelerName, TEXT_VERSION, unterschriftBloecke, vertragBloecke, type VertragInhalt } from "./vertrag.ts";
 
 const SUPA_URL = Deno.env.get("SUPABASE_URL")!;
@@ -293,27 +294,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, dokument_id: r.dokument_id, schon: !!r.schon });
     }
 
-    if (action === "av_pdf") {
-      const p = await bueroProfil(req);
-      if (!p) return json({ error: "Nicht berechtigt" }, 403);
-      let inhalt: unknown = body.inhalt;
-      if (body.vertrag_id !== undefined) {
-        if (typeof body.vertrag_id !== "string" || !/^[0-9a-f-]{36}$/.test(body.vertrag_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
-        const { data: a } = await svc().from("ausbildungsvertraege").select("fahrschule_id, inhalt, fassung").eq("id", body.vertrag_id).maybeSingle();
-        if (!a || (p.rolle !== "super_admin" && a.fahrschule_id !== p.fahrschule_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
-        if (a.fassung !== VERTRAG_FASSUNG && !body.behoerde) return json({ error: "Der Vertragstext wurde inzwischen geändert. Ist der Vertrag schon unterschrieben, gilt das unterschriebene Papier. Sonst bitte einen neuen Vertrag machen.", grund: "fassung" }, 409);
-        inhalt = a.inhalt;
-      }
-      const v = leseVertrag(inhalt), offen = fehlt(v);
-      if (offen.length) return json({ error: "Es fehlt noch: " + offen.join(", "), fehlt: offen }, 422);
-      if (body.behoerde) { // Bestätigung der Fahrschule und Checkliste zu diesem Vertrag
-        if (v.leer) return json({ error: "Dafür braucht es einen Vertrag." }, 422);
-        const ort = (x: unknown) => typeof x === "string" ? x.trim().slice(0, 80) : "";
-        return json({ ok: true, fassung: VERTRAG_FASSUNG, freigegeben: VERTRAG_FREIGEGEBEN, dateiname: `Führerscheinstelle ${`${v.schueler.nachname} ${v.schueler.vorname}`.replace(/[^\p{L}\p{N} .-]+/gu, "").trim()}.pdf`, pdf_base64: base64(baueDokument(behoerdeDok(v, leseBehoerde(body.behoerde), ort(body.pruefort), ort(body.pruefstelle), ENTWURF_AV))) });
-      }
-      const name = v.leer ? "Formular" : `${v.schueler.nachname} ${v.schueler.vorname}`;
-      return json({ ok: true, fassung: VERTRAG_FASSUNG, freigegeben: VERTRAG_FREIGEGEBEN, dateiname: `Ausbildungsvertrag ${name.replace(/[^\p{L}\p{N} .-]+/gu, "").trim()}.pdf`, pdf_base64: base64(baueDokument(vertragDok(v, null, ENTWURF_AV))) });
-    }
+    if (AV_AKTIONEN.includes(action)) return await avAktion({ svc, json, base64, buero: bueroProfil, entwurf: ENTWURF_AV, freigegeben: VERTRAG_FREIGEGEBEN }, action, body, req);
 
     return json({ error: "Unbekannte Aktion" }, 400);
   } catch (e) {
