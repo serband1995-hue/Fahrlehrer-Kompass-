@@ -8,7 +8,7 @@ import * as mod from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), ".."), FN = join(ROOT, "supabase/functions/public-anmeldung"), ZIEL = join(ROOT, "docs/vertrag-muster");
 const dir = mkdtempSync(join(tmpdir(), "vertrag-"));
-for (const n of ["pdf", "vertrag", "ausbildungsvertrag"]) writeFileSync(join(dir, n + ".mjs"), mod.stripTypeScriptTypes(readFileSync(join(FN, n + ".ts"), "utf8").replace(/from "\.\/(\w+)\.ts"/g, 'from "./$1.mjs"'), { mode: "strip" }));
+for (const n of ["pdf", "vertrag", "regeln", "ausbildungsvertrag"]) writeFileSync(join(dir, n + ".mjs"), mod.stripTypeScriptTypes(readFileSync(join(FN, n + ".ts"), "utf8").replace(/from "\.\/(\w+)\.ts"/g, 'from "./$1.mjs"'), { mode: "strip" }));
 const { baueDokument } = await import(pathToFileURL(join(dir, "pdf.mjs")).href);
 const A = await import(pathToFileURL(join(dir, "ausbildungsvertrag.mjs")).href);
 const bild = (n) => new Uint8Array(readFileSync(join(ZIEL, "quelle", n + ".jpg")));

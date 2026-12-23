@@ -3,6 +3,7 @@
 // Der Text ist NICHT anwaltlich geprüft. Wer ihn ändert, erhöht VERTRAG_FASSUNG: unterschriebene Verträge behalten ihre Fassung.
 import type { Block, Dok, Feld, TabZeile } from "./pdf.ts";
 import { datumDE, zeitDE } from "./vertrag.ts";
+import { jpegAusDataUrl } from "./regeln.ts";
 
 export const VERTRAG_FASSUNG = "2026-12-23";
 
@@ -13,16 +14,19 @@ export type Firma = {
 export type Person = { vorname: string; nachname: string; geburtsdatum: string; geburtsort: string; strasse: string; plz: string; ort: string; telefon: string; email: string };
 export type Posten = { bezeichnung: string; anzahl: number; einheit: string; preis_cent: number };
 export type Regeln = {
-  absage_std: number; absage_ab: "termin" | "tag"; preise_fest_monate: number; laufzeit_monate: number; reaktivierung_cent: number;
+  absage_std: number; absage_ab: "termin" | "tag"; preise_fest_monate: number; laufzeit_monate: number; reaktivierung_cent: number | null; // null = es gibt keine Reaktivierung
   abrechnung_tage: number;             // so viele Tage vor der praktischen Prüfung muss alles bezahlt sein
 };
 export type Vertrag = {
   datum: string; firma: Firma; schueler: Person; eltern: string[]; minderjaehrig: boolean; klasse: string; klasse_name: string; vorbesitz: string[]; bf17: boolean;
   paket: { name: string } | null; posten: Posten[]; bei_bedarf: Posten[]; gebuehren: Posten[]; regeln: Regeln;
+  agb?: { text: string; stand: string } | null; // AGB-Text als Anlage; ohne Text nur der Verweis auf die Adresse
+  leer?: boolean;                      // leeres Formular zum Ausfüllen von Hand
   weg: "vor_ort" | "online";           // online = Unterschrift per Link außerhalb der Fahrschule: dann mit Widerrufsbelehrung
 };
 export type Signatur = { rolle: "fahrschule" | "schueler" | "eltern"; name: string; zeitIso: string; jpeg: Uint8Array; weg: string };
 
+const STRICH = "_".repeat(27); // leeres Formular: Linie zum Ausfüllen
 export function euro(cent: number): string {
   const n = Math.round(cent), g = String(Math.floor(Math.abs(n) / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return `${n < 0 ? "-" : ""}${g},${String(Math.abs(n) % 100).padStart(2, "0")} €`;
@@ -30,17 +34,20 @@ export function euro(cent: number): string {
 export const summe = (p: Posten[]) => p.reduce((a, x) => a + Math.round(x.anzahl * x.preis_cent), 0);
 const person = (p: Person) => `${p.vorname} ${p.nachname}`.trim();
 const leer = (t: unknown) => !String(t ?? "").trim();
+const agbText = (v: Vertrag) => (v.agb && !leer(v.agb.text) ? v.agb.text : "");
 
 // Was fehlt noch, bevor gedruckt werden darf? Leere Liste = der Knopf „Vertrag drucken“ geht an.
 export function fehlt(v: Vertrag): string[] {
   const f: string[] = [], s = v.schueler, a = v.firma;
   if (leer(a.name) || leer(a.strasse) || leer(a.plz) || leer(a.ort)) f.push("Name und Anschrift der Fahrschule (Einstellungen)");
+  if (v.leer) return f; // leeres Formular: den Rest trägt man von Hand ein
   if (leer(s.vorname) || leer(s.nachname)) f.push("Vor- und Nachname");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.geburtsdatum || "")) f.push("Geburtsdatum");
   if (leer(s.strasse) || leer(s.plz) || leer(s.ort)) f.push("Anschrift");
   if (leer(s.telefon) && leer(s.email)) f.push("Telefon oder E-Mail");
   if (v.weg === "online" && leer(s.email)) f.push("E-Mail (für die Unterschrift am Handy)");
   if (leer(v.klasse)) f.push("Führerscheinklasse");
+  if (!(v.agb && !leer(v.agb.text)) && leer(a.agb_url)) f.push("AGB der Fahrschule (Einstellungen)");
   if (!v.posten.length || v.posten.some((p) => !(p.preis_cent >= 0) || !(p.anzahl > 0))) f.push("Preise für diese Klasse oder ein Paket");
   if (v.minderjaehrig && !v.eltern.some((e) => !leer(e))) f.push("Name eines Elternteils");
   return f;
@@ -50,12 +57,13 @@ export function absageSatz(r: Regeln): string {
   if (!(r.absage_std > 0)) return "Einen vereinbarten Termin können Sie bis zu seinem Beginn kostenlos absagen oder verschieben.";
   if (r.absage_ab !== "tag") return `Einen vereinbarten Termin können Sie bis ${r.absage_std} Stunden vor Beginn kostenlos absagen oder verschieben.`;
   const tage = r.absage_std / 24, wt = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
-  const bsp = Number.isInteger(tage) && tage < 6 ? ` Beispiel: Ein Termin am Freitag lässt sich bis ${wt[(5 - tage - 1 + 7) % 7]}, 24 Uhr, kostenlos absagen.` : "";
+  const bsp = Number.isInteger(tage) && tage < 6 ? ` Beispiel: Ein Termin am Freitag lässt sich bis ${wt[(5 - tage - 1 + 7) % 7]}, 23:59 Uhr, kostenlos absagen.` : "";
   return `Einen vereinbarten Termin können Sie bis ${r.absage_std} Stunden vor Beginn des Termintags (0 Uhr) kostenlos absagen oder verschieben.${bsp}`;
 }
 
 function preisTabelle(v: Vertrag): Block {
   const z: TabZeile[] = [], paket = !!v.paket;
+  if (v.leer && !v.posten.length) return { art: "tabelle", kopf: ["Leistung", "Einheit", "Preis"], breiten: [300, 110, 80], rechts: [false, false, false], zeilen: Array.from({ length: 10 }, () => ({ z: [" ", " ", " "] })) };
   if (paket) {
     for (const p of v.posten) z.push({ z: [p.bezeichnung, `${p.anzahl} ×`, euro(p.preis_cent), euro(p.anzahl * p.preis_cent)] });
     z.push({ z: [`Paketpreis „${v.paket!.name}“`, "", "", euro(summe(v.posten))], fett: true });
@@ -81,28 +89,28 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
   const b: Block[] = [
     briefkopf(a),
     { art: "titel", text: "Ausbildungsvertrag" },
-    { art: "untertitel", text: `Führerschein Klasse ${v.klasse_name}`, rechts: `Vertragsdatum: ${datumDE(v.datum)}` },
+    { art: "untertitel", text: `Führerschein Klasse ${v.klasse_name || "____________"}`, rechts: `Vertragsdatum: ${v.leer ? "______________" : datumDE(v.datum)}` },
     { art: "abstand", hoehe: 4 },
     { art: "parteien", spalten: [
       { titel: "Fahrschule (wir)", zeilen: [["", a.name], ["", a.strasse], ["", `${a.plz} ${a.ort}`], ["", a.vertreten], ["", a.aufsicht ? `Aufsicht: ${a.aufsicht}` : ""]].filter((z) => z[1]) as [string, string][] },
-      { titel: "Fahrschülerin / Fahrschüler (Sie)", zeilen: [["Name", person(s)], ["Geboren", datumDE(s.geburtsdatum) + (s.geburtsort ? ` in ${s.geburtsort}` : "")], ["Anschrift", `${s.strasse}, ${s.plz} ${s.ort}`], ["Telefon", s.telefon], ["E-Mail", s.email],
-        ...(v.minderjaehrig ? [["Eltern", eltern.join(", ")]] : [])].filter((z) => z[1]) as [string, string][] },
+      { titel: "Fahrschülerin / Fahrschüler (Sie)", zeilen: [...(v.leer ? ["Name", "Geboren", "Ort", "Straße", "PLZ, Ort", "Telefon", "E-Mail", "Eltern"].map((l) => [l, STRICH]) : [["Name", person(s)], ["Geboren", datumDE(s.geburtsdatum) + (s.geburtsort ? ` in ${s.geburtsort}` : "")], ["Anschrift", `${s.strasse}, ${s.plz} ${s.ort}`], ["Telefon", s.telefon], ["E-Mail", s.email],
+        ...(v.minderjaehrig ? [["Eltern", eltern.join(", ")]] : [])])].filter((z) => z[1]) as [string, string][] },
     ] },
     { art: "ueberschrift", text: "1. Ausbildung" },
-    { art: "absatz", text: `Wir bilden Sie für den Führerschein der Klasse ${v.klasse_name} aus.${v.bf17 ? " Sie nehmen am Begleiteten Fahren ab 17 teil." : ""}${v.vorbesitz.length ? ` Diese Klassen haben Sie schon: ${v.vorbesitz.join(", ")}.` : ""} Die Ausbildung besteht aus Theorieunterricht und Fahrstunden nach dem Fahrlehrergesetz und der Fahrschüler-Ausbildungsordnung.` },
+    { art: "absatz", text: `Wir bilden Sie für den Führerschein der Klasse ${v.klasse_name || "____________"} aus.${v.leer ? " Begleitetes Fahren ab 17: [  ] ja  [  ] nein. Diese Klassen haben Sie schon: ____________________." : ""}${v.bf17 ? " Sie nehmen am Begleiteten Fahren ab 17 teil." : ""}${v.vorbesitz.length ? ` Diese Klassen haben Sie schon: ${v.vorbesitz.join(", ")}.` : ""} Die Ausbildung besteht aus Theorieunterricht und Fahrstunden nach dem Fahrlehrergesetz und der Fahrschüler-Ausbildungsordnung.` },
     { art: "absatz", text: "Wie viele Übungsfahrstunden Sie brauchen, hängt von Ihrem Fortschritt ab. Dass Sie die Prüfungen bestehen, können wir nicht zusagen." },
     { art: "ueberschrift", text: v.paket ? `2. Paket und Preise` : "2. Preise" },
     preisTabelle(v),
     { art: "klein", text: [a.preise_hinweis, v.paket ? "" : "Eine Fahrstunde dauert 45 Minuten.", "Für die Prüfstelle gilt die Gebühr, die am Prüfungstag amtlich festgelegt ist. Die Gebühren der Führerscheinstelle zahlen Sie direkt dort."].filter(Boolean).join(" ") },
     { art: "ueberschrift", text: "3. Bezahlung" },
-    { art: "absatz", text: `Unsere Preise sind nach Vertragsschluss und vor der jeweiligen Leistung zu bezahlen. Vor der praktischen Prüfung bekommen Sie eine Abrechnung. Offene Beträge müssen spätestens ${r.abrechnung_tage} Tage vor dem Prüfungstag bezahlt sein, sonst dürfen wir die Vorstellung zur Prüfung verschieben.` },
-    { art: "absatz", text: `Die Preise aus diesem Vertrag gelten ${r.preise_fest_monate} Monate ab Vertragsschluss. Danach dürfen wir für Leistungen, die noch nicht bezahlt sind, die dann gültige Preisliste anwenden. Das teilen wir Ihnen vorher in Textform mit.` },
+    { art: "absatz", text: `Unsere Preise sind nach Vertragsschluss und vor der jeweiligen Leistung zu bezahlen. Vor der praktischen Prüfung bekommen Sie eine Abrechnung. Offene Beträge müssen ${r.abrechnung_tage === 0 ? "vor der Prüfung" : r.abrechnung_tage === 1 ? "spätestens am Tag vor der Prüfung" : `spätestens ${r.abrechnung_tage} Tage vor dem Prüfungstag`} bezahlt sein, sonst dürfen wir die Vorstellung zur Prüfung verschieben.` },
+    { art: "absatz", text: `Die Preise aus diesem Vertrag gelten ${r.preise_fest_monate === 1 ? "einen Monat" : r.preise_fest_monate + " Monate"} ab Vertragsschluss. Danach dürfen wir für Leistungen, die noch nicht bezahlt sind, die dann gültige Preisliste anwenden. Das teilen wir Ihnen vorher in Textform mit.` },
     { art: "ueberschrift", text: "4. Termine und Absage" },
     { art: "absatz", text: `${absageSatz(r)} Bei späterer Absage oder wenn Sie nicht erscheinen, dürfen wir den vollen Preis des Termins berechnen. Sie können nachweisen, dass uns kein oder ein geringerer Schaden entstanden ist.` },
     { art: "absatz", text: "Beginnt eine Fahrstunde wegen unseres Fahrlehrers zu spät oder unterbricht er sie, holen wir die Zeit nach oder schreiben sie Ihnen gut." },
     { art: "ueberschrift", text: "5. Dauer, Reaktivierung und Kündigung" },
     { art: "absatz", text: "Der Vertrag endet, wenn Sie die praktische Prüfung bestanden haben." },
-    { art: "absatz", text: `Haben Sie die Ausbildung ${r.laufzeit_monate} Monate nach Vertragsschluss noch nicht abgeschlossen, führen wir sie mit einer Reaktivierung weiter. Die Reaktivierung kostet ${euro(r.reaktivierung_cent)} oder den Betrag, den Sie im Einzelfall mit uns vereinbaren. Das gilt nach jeweils ${r.laufzeit_monate} weiteren Monaten erneut. Ein neuer Grundbetrag fällt dann nicht an.` },
+    ...(r.reaktivierung_cent != null ? [{ art: "absatz", text: `Haben Sie die Ausbildung ${r.laufzeit_monate} Monate nach Vertragsschluss noch nicht abgeschlossen, führen wir sie mit einer Reaktivierung weiter. Die Reaktivierung kostet ${v.leer && !r.reaktivierung_cent ? "____________ €" : euro(r.reaktivierung_cent)} oder den Betrag, den Sie im Einzelfall mit uns vereinbaren. Das gilt nach jeweils ${r.laufzeit_monate} weiteren Monaten erneut. Ein neuer Grundbetrag fällt dann nicht an.` } as Block] : []),
     { art: "absatz", text: "Sie und wir können den Vertrag jederzeit in Textform kündigen, zum Beispiel per E-Mail oder Brief. Was dann zu bezahlen ist, steht in unseren AGB. Auch hier können Sie einen geringeren Schaden nachweisen." },
     { art: "ueberschrift", text: "6. Prüfung und Führerscheinstelle" },
     { art: "absatz", text: "Wir melden Sie zur Prüfung an, wenn die vorgeschriebene Ausbildung abgeschlossen ist und wir überzeugt sind, dass Sie so weit sind." },
@@ -110,22 +118,24 @@ export function vertragBloeckeNeu(v: Vertrag): Block[] {
     { art: "ueberschrift", text: "7. Datenschutz" },
     { art: "absatz", text: `Wir nutzen Ihre Daten, um Sie auszubilden, abzurechnen und gesetzliche Pflichten zu erfüllen (Art. 6 Abs. 1 Buchst. b und c DSGVO). Soweit es dafür nötig ist, geben wir sie an die Führerscheinstelle, die Prüfstelle und unsere Dienstleister weiter. Sie haben das Recht auf Auskunft, Berichtigung und Löschung und können sich bei der Datenschutzaufsicht beschweren. Mehr dazu: ${a.datenschutz_url}` },
     { art: "ueberschrift", text: v.weg === "online" ? "8. AGB und Widerruf" : "8. AGB" },
-    { art: "absatz", text: `Es gelten unsere Allgemeinen Geschäftsbedingungen (AGB) in der beigefügten Fassung, auch zu finden unter ${a.agb_url}. Steht in diesem Vertrag etwas anderes, gilt der Vertrag.` },
+    { art: "absatz", text: `Es gelten unsere Allgemeinen Geschäftsbedingungen (AGB)${agbText(v) ? ` in der beigefügten Fassung${v.agb!.stand ? ` vom ${datumDE(v.agb!.stand)}` : ""}${a.agb_url ? `, auch zu finden unter ${a.agb_url}` : ""}` : `. Sie stehen unter ${a.agb_url} und liegen in der Fahrschule aus`}. Steht in diesem Vertrag etwas anderes, gilt der Vertrag.` },
     v.weg === "online"
       ? { art: "absatz", text: "Weil Sie diesen Vertrag online schließen, können Sie ihn 14 Tage lang ohne Angabe von Gründen widerrufen. Die Widerrufsbelehrung mit Formular ist als Anlage beigefügt." }
       : { art: "absatz", text: "Dieser Vertrag wird in den Räumen der Fahrschule geschlossen. Ein gesetzliches Widerrufsrecht besteht dafür nicht." },
     { art: "ueberschrift", text: "9. Sonstiges" },
     { art: "absatz", text: "Absprachen, die von diesem Vertrag abweichen, halten wir in Textform fest. Ist eine Regelung unwirksam, bleibt der übrige Vertrag gültig. An Verfahren vor einer Verbraucherschlichtungsstelle nehmen wir nicht teil." },
   ];
-  if (v.minderjaehrig) b.push({ art: "ueberschrift", text: "10. Zustimmung der Eltern" }, { art: "absatz", text: "Sie sind noch nicht 18 Jahre alt. Der Vertrag gilt erst, wenn Ihre gesetzlichen Vertreter zugestimmt haben. Unterschreibt nur ein Elternteil, erklärt er damit, dass er allein sorgeberechtigt ist oder der andere zugestimmt hat." });
+  if (v.leer) b.push({ art: "ueberschrift", text: "10. Wenn Sie noch nicht 18 sind" }, { art: "absatz", text: "Dann gilt der Vertrag erst, wenn Ihre gesetzlichen Vertreter zugestimmt haben. Unterschreibt nur ein Elternteil, erklärt er damit, dass er allein sorgeberechtigt ist oder der andere zugestimmt hat." });
+  else if (v.minderjaehrig) b.push({ art: "ueberschrift", text: "10. Zustimmung der Eltern" }, { art: "absatz", text: "Sie sind noch nicht 18 Jahre alt. Der Vertrag gilt erst, wenn Ihre gesetzlichen Vertreter zugestimmt haben. Unterschreibt nur ein Elternteil, erklärt er damit, dass er allein sorgeberechtigt ist oder der andere zugestimmt hat." });
   return b;
 }
 
 export function unterschriftFelder(v: Vertrag, sig: Signatur[]): Block[] {
   const von = (rolle: Signatur["rolle"], i = 0) => sig.filter((x) => x.rolle === rolle)[i] || null;
   const feld = (rolle: string, name: string, x: Signatur | null, stempel = false): Feld => ({ rolle, name: x ? x.name : name, ortDatum: x ? `am ${zeitDE(x.zeitIso)}` : "Ort, Datum:", jpeg: x ? x.jpeg : null, stempel: stempel && !x });
-  const felder: Feld[] = [feld("Fahrschülerin / Fahrschüler", person(v.schueler), von("schueler")), feld("Für die Fahrschule", v.firma.name, von("fahrschule"), true)];
-  if (v.minderjaehrig) {
+  const felder: Feld[] = [feld("Fahrschülerin / Fahrschüler", v.leer ? "" : person(v.schueler), von("schueler")), feld("Für die Fahrschule", v.firma.name, von("fahrschule"), true)];
+  if (v.leer) felder.splice(1, 0, feld("Gesetzliche Vertretung (unter 18)", "", null));
+  else if (v.minderjaehrig) {
     const e = v.eltern.filter((x) => !leer(x));
     e.forEach((n, i) => felder.splice(e.length === 1 ? 1 : felder.length, 0, feld(`Gesetzliche Vertretung${e.length > 1 ? ` ${i + 1}` : ""}`, n, von("eltern", i))));
   }
@@ -137,6 +147,37 @@ export function unterschriftFelder(v: Vertrag, sig: Signatur[]): Block[] {
     { art: "abstand", hoehe: 6 },
     { art: "felder", felder },
   ];
+}
+
+// AGB als Anlage: Zeilen, die mit „§“ oder „1.“ beginnen und kurz sind, werden Überschriften, der Rest Fließtext
+function agbBloecke(v: Vertrag): Block[] {
+  const t = agbText(v); if (!t) return [];
+  const b: Block[] = [{ art: "seite" }, { art: "titel", text: "Anlage: Allgemeine Geschäftsbedingungen" }, { art: "untertitel", text: v.firma.name, rechts: v.agb!.stand ? `Stand: ${datumDE(v.agb!.stand)}` : "" }];
+  for (const roh of t.split(/\r?\n/)) { const z = roh.trim(); if (z) b.push(z.length <= 90 && /^(§\s*\d+|\d{1,2}\.)\s/.test(z) && !/[.;:]$/.test(z) ? { art: "ueberschrift", text: z } : { art: "klein", text: z }); }
+  return b;
+}
+
+/* Gespeicherter oder vom Büro geschickter Stand (JSON) → Vertrag. Alles wird geprüft und gekürzt: ein falsches Feld wird leer, nie ein Absturz.
+   Der Stand ist eingefroren (ausbildungsvertraege.inhalt): derselbe Stand ergibt immer denselben Vertrag. */
+export function leseVertrag(j: unknown): Vertrag {
+  const o = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? x as Record<string, unknown> : {});
+  const t = (x: unknown, n = 160) => (typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n) : "");
+  const z = (x: unknown, min: number, max: number, std: number) => (typeof x === "number" && Number.isFinite(x) && x >= min && x <= max ? x : std);
+  const tag = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(t(x)) ? t(x) : "");
+  const l = (x: unknown, n: number) => (Array.isArray(x) ? x.slice(0, n) : []);
+  const posten = (x: unknown): Posten[] => l(x, 40).map(o).map((p) => ({ bezeichnung: t(p.bezeichnung), einheit: t(p.einheit, 40), anzahl: z(p.anzahl, 0, 999, 0), preis_cent: Math.round(z(p.preis_cent, 0, 10000000, -1)) })).filter((p) => p.bezeichnung);
+  const v = o(j), a = o(v.firma), s = o(v.schueler), r = o(v.regeln), pk = o(v.paket), agb = o(v.agb), wort = (k: Record<string, unknown>, f: string, n = 160) => t(k[f], n);
+  return {
+    datum: tag(v.datum), klasse: t(v.klasse, 20), klasse_name: t(v.klasse_name, 80) || t(v.klasse, 20), minderjaehrig: v.minderjaehrig === true, bf17: v.bf17 === true, leer: v.leer === true, weg: v.weg === "online" ? "online" : "vor_ort",
+    eltern: l(v.eltern, 2).map((e) => t(e, 100)).filter(Boolean), vorbesitz: l(v.vorbesitz, 16).map((e) => t(e, 5)).filter(Boolean),
+    firma: { name: wort(a, "name"), vertreten: wort(a, "vertreten"), strasse: wort(a, "strasse"), plz: wort(a, "plz", 10), ort: wort(a, "ort", 80), register: wort(a, "register"), telefon: wort(a, "telefon", 40), email: wort(a, "email", 200), ustid: wort(a, "ustid", 40), aufsicht: wort(a, "aufsicht"),
+      farbe: /^#[0-9a-f]{6}$/i.test(t(a.farbe)) ? t(a.farbe) : undefined, logo: jpegAusDataUrl(a.logo), agb_url: wort(a, "agb_url", 200), datenschutz_url: wort(a, "datenschutz_url", 200), preise_hinweis: wort(a, "preise_hinweis", 200) },
+    schueler: { vorname: wort(s, "vorname", 60), nachname: wort(s, "nachname", 60), geburtsdatum: tag(s.geburtsdatum), geburtsort: wort(s, "geburtsort", 80), strasse: wort(s, "strasse", 120), plz: wort(s, "plz", 10), ort: wort(s, "ort", 80), telefon: wort(s, "telefon", 40), email: wort(s, "email", 200) },
+    paket: t(pk.name) ? { name: t(pk.name) } : null, posten: posten(v.posten), bei_bedarf: posten(v.bei_bedarf), gebuehren: posten(v.gebuehren),
+    regeln: { absage_std: z(r.absage_std, 0, 720, 24), absage_ab: r.absage_ab === "tag" ? "tag" : "termin", preise_fest_monate: z(r.preise_fest_monate, 1, 36, 6), laufzeit_monate: z(r.laufzeit_monate, 1, 60, 12),
+      reaktivierung_cent: r.reaktivierung_cent == null ? null : Math.round(z(r.reaktivierung_cent, 0, 10000000, 0)), abrechnung_tage: z(r.abrechnung_tage, 0, 60, 3) },
+    agb: typeof agb.text === "string" && agb.text.trim() ? { text: agb.text.replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]+/g, " ").slice(0, 60000), stand: tag(agb.stand) } : null,
+  };
 }
 
 // Gesetzliches Muster (Anlagen 1 und 2 zu Art. 246a EGBGB), mit den Daten der Fahrschule ausgefüllt
@@ -174,15 +215,15 @@ function protokollBloecke(v: Vertrag, p: Protokoll): Block[] {
   ];
 }
 
-const FUSS = (v: Vertrag, was: string, quer?: string) => `${was} · ${person(v.schueler)} · Fassung ${VERTRAG_FASSUNG}${quer ? " · " + quer : ""}`;
+const FUSS = (v: Vertrag, was: string, quer?: string) => `${was}${v.leer ? "" : " · " + person(v.schueler)} · Fassung ${VERTRAG_FASSUNG}${quer ? " · " + quer : ""}`;
 // Was vor der Unterschrift angezeigt wird (davon die Prüfsumme)
-export const vertragOhneUnterschrift = (v: Vertrag): Dok => ({ titel: `Ausbildungsvertrag ${person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag"), farbe: v.firma.farbe, dicht: true, blocks: [...vertragBloeckeNeu(v), ...(v.weg === "online" ? widerrufBloecke(v) : [])] });
+export const vertragOhneUnterschrift = (v: Vertrag): Dok => ({ titel: `Ausbildungsvertrag ${person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag"), farbe: v.firma.farbe, dicht: true, blocks: [...vertragBloeckeNeu(v), ...agbBloecke(v), ...(v.weg === "online" ? widerrufBloecke(v) : [])] });
 export function vertragDok(v: Vertrag, protokoll: Protokoll | null, muster?: { quer: string; hinweis: string }): Dok {
   const b = vertragBloeckeNeu(v);
   if (muster) b.splice(1, 0, { art: "hinweis", text: muster.hinweis });
   return {
-    titel: `Ausbildungsvertrag ${person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag", muster?.quer), farbe: v.firma.farbe, dicht: true, quer: muster?.quer,
-    blocks: [...b, ...unterschriftFelder(v, protokoll ? protokoll.sig : []), ...(v.weg === "online" ? widerrufBloecke(v) : []), ...(protokoll ? protokollBloecke(v, protokoll) : [])],
+    titel: `Ausbildungsvertrag ${v.leer ? "Formular" : person(v.schueler)}`, fuss: FUSS(v, "Ausbildungsvertrag", muster?.quer), farbe: v.firma.farbe, dicht: true, quer: muster?.quer,
+    blocks: [...b, ...unterschriftFelder(v, protokoll ? protokoll.sig : []), ...agbBloecke(v), ...(v.weg === "online" ? widerrufBloecke(v) : []), ...(protokoll ? protokollBloecke(v, protokoll) : [])],
   };
 }
 

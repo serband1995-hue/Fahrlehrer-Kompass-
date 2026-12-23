@@ -28,6 +28,8 @@ create table if not exists public.fahrschule_briefkopf (
   agb_stand date,
   preise_fest_monate integer not null default 6 check (preise_fest_monate between 1 and 36),
   abrechnung_tage integer not null default 3 check (abrechnung_tage between 0 and 60),
+  theorie_wieder_prozent integer not null default 0 check (theorie_wieder_prozent between 0 and 50), -- weiterer Theorieunterricht nach nicht bestandener Prüfung, in % des Grundbetrags; 0 = steht nicht im Vertrag
+  preise_hinweis text not null default '' check (length(preise_hinweis) <= 200),
   geaendert_am timestamptz not null default now(),
   geaendert_von uuid default auth.uid()
 );
