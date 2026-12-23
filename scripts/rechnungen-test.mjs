@@ -75,12 +75,14 @@ const gleich = (name, ist, soll) => pruefe(name, JSON.stringify(ist) === JSON.st
     gleich("Kern: Paket berechnet, dann storniert → Einzelleistungen warnen", RK.ueberschneidung(neu([{ quelle: "grundbetrag", menge: 1 }, { quelle: "fahrstunde|2026-02-01", menge: 1, text: "Fahrstunde" }]), konto, [paketAlt]).length, 2);
     gleich("Kern: Paket neu verkauft → Warnung", RK.ueberschneidung(neu([{ quelle: "paket|2026-05-01|Paket „Y“", menge: 1, text: "Y" }]), { leistungen: [] }, [paketAlt]).length, 1);
     gleich("Kern: über das Paket hinaus ist erlaubt", RK.ueberschneidung(neu([{ quelle: "fahrstunde|2026-05-01", menge: 1, text: "Fahrstunde, über das Paket hinaus" }]), kp, [paketAlt]).length, 0);
-    // Nicht erschienen, berechnet (22.12.2026): neben dem Paket erlaubt, eigene Quelle, trotzdem nie zweimal
-    { const aus = { datum: "2026-05-01", art: "fahrstunde", text: "Nicht erschienen, berechnet: Fahrstunde (45 Min.)", menge: 2, einzelCent: 5500, cent: 11000, ausfall: true }, fahrt = { ...aus, text: "Fahrstunde (45 Min.)", ausfall: undefined }, qa = RK.quelle(aus);
+    // Nicht erschienen oder zu spät abgesagt: eigene Quelle, nie zweimal. Seit 23.12.2026 wird der Ausfall zuerst aus dem Paket genommen,
+    // darum gelten gegenüber dem Paket dieselben Regeln wie für eine Fahrt (erlaubt nur „über das Paket hinaus“)
+    { const aus = { datum: "2026-05-01", art: "fahrstunde", text: "Nicht erschienen oder zu spät abgesagt: Fahrstunde (45 Min.)", menge: 2, einzelCent: 5500, cent: 11000, ausfall: true }, fahrt = { ...aus, text: "Fahrstunde (45 Min.)", ausfall: undefined }, qa = RK.quelle(aus);
       gleich("Kern: Ausfall hat eine eigene Quelle", [qa, RK.quelle(fahrt)], ["ausfall|fahrstunde|2026-05-01", "fahrstunde|2026-05-01"]);
       const k = { leistungen: [paket, aus] }, altA = { ...einzelAlt, posten: [{ quelle: qa, menge: 2 }] };
-      gleich("Kern: Ausfall neben berechnetem Paket warnt nicht", RK.ueberschneidung(neu([{ quelle: qa, menge: 2, text: aus.text }]), k, [paketAlt]).length, 0);
-      gleich("Kern: berechneter Ausfall, dann Paket warnt nicht", RK.ueberschneidung(neu([{ quelle: qp, menge: 1, text: "Paket" }]), k, [altA]).length, 0);
+      gleich("Kern: Ausfall über das berechnete Paket hinaus warnt nicht", RK.ueberschneidung(neu([{ quelle: qa, menge: 2, text: aus.text + ", über das Paket hinaus" }]), k, [paketAlt]).length, 0);
+      gleich("Kern: Ausfall, der im berechneten Paket steckt → Warnung", RK.ueberschneidung(neu([{ quelle: qa, menge: 2, text: aus.text }]), k, [paketAlt]).length, 1);
+      gleich("Kern: berechneter Ausfall, dann Paket → Warnung", RK.ueberschneidung(neu([{ quelle: qp, menge: 1, text: "Paket" }]), k, [altA]).length, 1);
       gleich("Kern: derselbe Ausfall ein zweites Mal → Warnung", RK.doppelt(neu([{ quelle: qa, menge: 2, text: aus.text }]), k, [altA]).length, 1);
       const altF = { ...einzelAlt, posten: [{ quelle: RK.quelle(fahrt), menge: 2 }] };
       gleich("Kern: Fahrt berechnet, dann „nicht erschienen“ → Warnung", RK.doppelt(neu([{ quelle: qa, menge: 2, text: aus.text }]), { leistungen: [aus] }, [altF]).length, 1);

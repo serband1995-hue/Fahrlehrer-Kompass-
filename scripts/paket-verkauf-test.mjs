@@ -588,6 +588,9 @@ try {
     ktOhneSpalte = false; _fcAnzahlFehlt = Date.now() - 700000; delete _paketTermine.a1; routeDetail("a1"); await warte(300);
     const selSpaeter = (ktAufrufe[ktAufrufe.length - 1] || {}).sel || "";
     _fcAnzahlFehlt = 0; ktRows = ktVorher;
+    // Nicht erschienen, berechnet (23.12.2026): zählt ohne Haken im Paket, mit Hinweis; kulant nicht
+    ktRows = [kt("n1", gestern, "10:00", "11:30", { buero_fc_status: "offen", pst: "nicht erschienen", noshow: "2" }), kt("n2", gestern, "12:00", "13:30", { buero_fc_status: "offen", pst: "nicht erschienen" })];
+    delete _paketTermine.a1; routeDetail("a1"); await warte(300); const kAus = karte(), selAus = (ktAufrufe[ktAufrufe.length - 1] || {}).sel || ""; ktRows = ktVorher;
     // nicht ladbar → Hinweis, „–“ statt Paketgröße
     ktFehler = true; delete _paketTermine.a1; routeDetail("a1"); await warte(300);
     const k4f = karte(); ktFehler = false;
@@ -621,7 +624,7 @@ try {
     window.getSupa = () => ({ from: () => { geschrieben = true; return { update: () => ({ eq: () => Promise.resolve({}) }) }; } });
     await schuelerPaketSetzen("a1", "v2");
     window.getSupa = altSupa;
-    return { kZahl, mitSpalteSel, kOhne, spalteDanach, selSpaeter, nutzlastOhneZahl, k0, t1, k2, k3, k4, k4f, k4l, kAgg, kAlt, aggAbruf, aufruf, nochmal, k5, geschrieben, breit: document.documentElement.scrollWidth <= innerWidth + 1 };
+    return { kAus, selAus, kZahl, mitSpalteSel, kOhne, spalteDanach, selSpaeter, nutzlastOhneZahl, k0, t1, k2, k3, k4, k4f, k4l, kAgg, kAlt, aggAbruf, aufruf, nochmal, k5, geschrieben, breit: document.documentElement.scrollWidth <= innerWidth + 1 };
   });
   pruefe("A1 App: Karte „Paket: Boost-Paket B“ mit Posten und Stand (noch nichts gefahren: „0 von 20“)", /Paket: Boost-Paket B/.test(erg.t1) && /Übungsstunden\s*0 von 20/.test(erg.t1) && /Überlandfahrt\s*0 von 5/.test(erg.t1), erg.t1);
   pruefe("A2 App: keine Preise für den Fahrlehrer", !/€|65|80,00/.test(erg.t1), erg.t1);
@@ -636,6 +639,7 @@ try {
   pruefe("A5f App: Fahrlehrer → Hinweis „Du siehst nur deine eigenen Fahrten“ (Leitung/Büro nicht)", /Du siehst nur deine eigenen Fahrten/.test(erg.k4l) && !/eigenen Fahrten/.test(erg.k4), erg.k4l);
   pruefe("A5g App-Gesamtansicht: Termine samt Haken aus DB.lessons (2 + nachgereicht 2 + Büro wählt 1 = 5, 1 wartet), kein eigener Abruf", /Übungsstunden\s*5 von 20/.test(erg.kAgg) && /1 Termin wartet/.test(erg.kAgg) && erg.aggAbruf === 0 && !/eigenen Fahrten/.test(erg.kAgg), { t: erg.kAgg, n: erg.aggAbruf });
   pruefe("A5i App: vom Büro gewählte Zahl zählt (1 + 2 = „3 von 20“), Abfrage fragt buero_fc_anzahl ab", /Übungsstunden\s*3 von 20/.test(erg.kZahl) && /buero_fc_anzahl/.test(erg.mitSpalteSel), { t: erg.kZahl, sel: erg.mitSpalteSel });
+  pruefe("A5m App: nicht erschienen und berechnet → 2 Fahrchecks aus dem Paket, mit Hinweis, ohne Warten auf den Haken", /Übungsstunden\s*2 von 20/.test(erg.kAus) && /Davon 2 Fahrchecks/.test(erg.kAus) && !/wartet noch|warten noch/.test(erg.kAus) && /noshow:payload->>noshow/.test(erg.selAus), { t: erg.kAus, sel: erg.selAus });
   pruefe("A5j App: alte Datenbank ohne Spalte → zweiter Versuch ohne, Stand trotzdem da („4 von 20“)", /Übungsstunden\s*4 von 20/.test(erg.kOhne) && erg.spalteDanach === false, { t: erg.kOhne, s: erg.spalteDanach });
   pruefe("A5k App: 10 Minuten nach dem Fehlschlag wird die Spalte wieder abgefragt", /buero_fc_anzahl/.test(erg.selSpaeter), erg.selSpaeter);
   pruefe("A5l Gesamtansicht: die Zahl vom Büro landet beim Zurückschreiben nie in der Nutzlast", erg.nutzlastOhneZahl === true);
