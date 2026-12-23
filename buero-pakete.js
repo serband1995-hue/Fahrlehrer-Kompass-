@@ -276,7 +276,7 @@ function bkEditor(vorlage, opt) {
       <label class="voll">Name des Pakets<input type="text" name="name" maxlength="120" required value="${esc(st.name)}"${turbo ? " readonly" : ""} placeholder="z. B. Boost-Paket B"></label>
       ${turbo ? `<p class="voll leise klein bk-turbo">Der Name „Turboboost“ bleibt so: Die App zeigt daran das ⚡.</p>` : ""}
       <label>Klasse<select name="klasse">${klassenOptionen(st.klasse)}</select></label>
-      ${serien ? `<label class="wahl voll"><input type="checkbox" name="serientermine"${vorlage && KR.paketSerien(vorlage) ? " checked" : ""}> Serientermine erlauben (⚡ in der App)</label>` : ""}
+      ${serien ? `<label class="wahl voll"><input type="checkbox" name="serientermine"${vorlage && vorlage.serientermine === true ? " checked" : ""}> Serientermine erlauben (⚡ in der App)</label>` : ""}
     </div>
     <h3 class="bk-zwischen">Posten</h3>
     <ul class="bk-posten-liste" data-bk-liste-posten></ul>
