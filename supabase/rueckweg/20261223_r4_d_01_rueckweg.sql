@@ -13,7 +13,8 @@ begin
   execute d;
   d := pg_get_functiondef('public.w24_vorschau(uuid,text,text[])'::regprocedure);
   d := replace(d, ' and to_jsonb(z) -> ''''jahr'''' is not distinct from to_jsonb(b) -> ''''jahr''''', '');
-  execute replace(d, E'     and k.relname::text <> all (public.w24_folge_erlaubt())\n', '');
+  execute replace(replace(d, E'     and k.relname::text <> all (public.w24_folge_erlaubt())\n', ''),
+    E'     and not (p_tabellen is null and not v_tabs ? k.relname::text and exists (select 1 from public.w24_tabellen() g where g.tabelle = k.relname::text and not g.entdeckt))\n', '');
   d := pg_get_functiondef('public.fahrschule_backup_wiederherstellen(uuid,text,text[],text)'::regprocedure);
   i := strpos(d, '  -- R4 D: Rechnungs- und Kundennummern'); j := strpos(d, '  -- Zurückgeschriebene Handy-Stände bekommen');
   if i > 0 and j > i then execute left(d, i - 1) || substr(d, j); end if;

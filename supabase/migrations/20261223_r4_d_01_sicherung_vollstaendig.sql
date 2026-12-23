@@ -133,12 +133,14 @@ begin
         from jsonb_array_elements(tab -> n) with ordinality z(t, nr) where not public.w24_endgueltig_weg(n, z.t)));
     end if;
   end loop;
-  -- Was daran hängt: Vertrag nur, wenn es ihn noch gibt oder die Anmeldung da ist (oder zurückkommt) und keinen neueren Vertrag hat
+  -- Was daran hängt: Vertrag nur, wenn es ihn noch gibt oder die Anmeldung da ist (oder zurückkommt) und keinen neueren Vertrag hat.
+  -- Ein fehlender, nicht unterschriebener kommt nie wieder: „zurückziehen“ löscht ihn, und mit ihm gälten seine alten Links wieder.
   if tab ? 'anmelde_vertraege' then
     tab := tab || jsonb_build_object('anmelde_vertraege', (select coalesce(jsonb_agg(z.t order by z.nr), '[]'::jsonb)
       from jsonb_array_elements(tab -> 'anmelde_vertraege') with ordinality z(t, nr)
      where exists (select 1 from public.anmelde_vertraege v where v.id = (z.t ->> 'id')::uuid)
-        or (not exists (select 1 from public.anmelde_vertraege v where v.anmeldung_id = (z.t ->> 'anmeldung_id')::uuid)
+        or (z.t ->> 'status' = 'unterschrieben'
+            and not exists (select 1 from public.anmelde_vertraege v where v.anmeldung_id = (z.t ->> 'anmeldung_id')::uuid)
             and (exists (select 1 from public.anmeldungen a where a.id = (z.t ->> 'anmeldung_id')::uuid)
                  or exists (select 1 from jsonb_array_elements(coalesce(tab -> 'anmeldungen', '[]')) a where a ->> 'id' = z.t ->> 'anmeldung_id')))));
   end if;
@@ -153,13 +155,15 @@ end $function$;
 revoke all on function public.w24_backup_inhalt(uuid) from public, anon, authenticated;
 
 -- ===== 4. Vorschau und Zurückschreiben anpassen (gezielt am vorhandenen Text; passt er nicht, bricht alles ab) =====
+-- Folge-Löschung (b2): Eine Tabelle, die es bei einer älteren Sicherung noch nicht gab, sperrt „komplett“ nicht mehr. Ihre Zeilen an gelöschten
+-- Schülern gehen mit, stehen aber in der automatischen Vorher-Sicherung.
 do $w24$
 declare
   d text; n integer;
   a1 text := 'join public.%I z on z.fahrschule_id = b.fahrschule_id where b.letzte > z.letzte';
   b1 text := 'join public.%I z on z.fahrschule_id = b.fahrschule_id and to_jsonb(z) -> ''''jahr'''' is not distinct from to_jsonb(b) -> ''''jahr'''' where b.letzte > z.letzte';
   a2 text := E'   where coalesce((x ->> ''loeschen'')::bigint, 0) > 0\n     and not exists (';
-  b2 text := E'   where coalesce((x ->> ''loeschen'')::bigint, 0) > 0\n     and k.relname::text <> all (public.w24_folge_erlaubt())\n     and not exists (';
+  b2 text := E'   where coalesce((x ->> ''loeschen'')::bigint, 0) > 0\n     and k.relname::text <> all (public.w24_folge_erlaubt())\n     and not (p_tabellen is null and not v_tabs ? k.relname::text and exists (select 1 from public.w24_tabellen() g where g.tabelle = k.relname::text and not g.entdeckt))\n     and not exists (';
   a3 text := '  -- Zurückgeschriebene Handy-Stände bekommen eine neue Server-Zeit';
   b3 text := $neu$  -- R4 D: Rechnungs- und Kundennummern nie unter die höchste vergebene Nummer.
   if to_regclass('public.rechnung_zaehler') is not null and to_regclass('public.rechnungen') is not null then
@@ -173,7 +177,8 @@ declare
       on conflict (fahrschule_id) do update set letzte = excluded.letzte where excluded.letzte > z.letzte;
   end if;
   -- R4 D: Übernommene Anmeldung und ihr Schüler bleiben ein Paar. Hat gerade das Zurücksetzen den Schüler entfernt (er steht in der
-  -- Vorher-Sicherung), steht die Anmeldung wieder unter „neu“. Kommt er zurück, gilt sie wieder als übernommen. Früher gelöschte Schüler: nichts.
+  -- Vorher-Sicherung), steht die Anmeldung wieder unter „neu“. Kommt er in diesem Lauf zurück, gilt sie wieder als übernommen.
+  -- Früher gelöschte Schüler und ein bewusstes „zurück auf neu“ bei vorhandenem Schüler: nichts.
   if to_regclass('public.anmeldungen') is not null then
     if coalesce((v_geloescht ->> 'schueler')::bigint, 0) > 0 then
       update public.anmeldungen a set status = 'neu', schueler_id = null, uebernommen_am = null
@@ -183,7 +188,8 @@ declare
     update public.anmeldungen a set status = 'uebernommen', schueler_id = b.schueler_id, uebernommen_am = b.uebernommen_am
       from jsonb_populate_recordset(null::public.anmeldungen, coalesce(v_daten -> 'tabellen' -> 'anmeldungen', '[]'::jsonb)) b
      where a.id = b.id and a.fahrschule_id = v_fs and a.status = 'neu' and b.status = 'uebernommen'
-       and exists (select 1 from public.schueler s where s.id = b.schueler_id and s.fahrschule_id = v_fs);
+       and exists (select 1 from public.schueler s where s.id = b.schueler_id and s.fahrschule_id = v_fs)
+       and b.schueler_id not in (select x ->> 'id' from jsonb_array_elements(public.w24_backup_inhalt(v_vorher_id) -> 'tabellen' -> 'schueler') x);
   end if;
 $neu$;
 begin
@@ -203,7 +209,8 @@ end $w24$;
 -- ===== 5. Wächter: muss immer leer sein =====
 -- „ohne Zuordnung“: hat einen Bezug zu Fahrschule, Schüler oder Konto (Spalte oder Fremdschlüssel), steht aber weder in w24_tabellen_liste noch
 -- in w24_ausgenommen. „blockiert Zurücksetzen“: hängt an einer Zeile, die „komplett“ löschen darf, wird aber selbst nicht zurückgeholt.
--- „ginge verloren“: soll nie gelöscht werden (Art „anhaengen“), verschwände aber still mit so einer Zeile.
+-- Auch: sie wird zurückgeholt, aber nie gelöscht (Art „anhaengen“, „zaehler“) oder zu spät, und hält die Zeile fest.
+-- „ginge verloren“: soll nie gelöscht werden (Art „anhaengen“), verschwände aber still mit so einer Zeile. „verlöre die Verknüpfung“: ebenso.
 create or replace function public.w24_luecken()
  returns table(tabelle text, problem text) language sql stable security definer set search_path to 'public'
 as $function$
@@ -211,7 +218,8 @@ as $function$
   w as (select * from public.w24_tabellen()),
   bezug as (
     select t.name from t join pg_attribute a on a.attrelid = t.oid and a.attnum > 0 and not a.attisdropped
-     where a.attname in ('fahrschule_id', 'schueler_id', 'fahrlehrer_id', 'user_id', 'profil_id', 'owner', 'termin_id')
+     where a.attname in ('fahrschule_id', 'schueler_id', 'fahrlehrer_id', 'user_id', 'profil_id', 'owner', 'termin_id',
+       'fs_id', 'lehrer_id', 'profile_id', 'anmeldung_id', 'rechnung_id', 'vertrag_id', 'fahrzeug_id', 'paket_id')
     union
     select t.name from t join pg_constraint x on x.conrelid = t.oid and x.contype = 'f' join pg_class e on e.oid = x.confrelid join pg_namespace en on en.oid = e.relnamespace
      where (en.nspname = 'auth' and e.relname = 'users') or (en.nspname = 'public' and (e.relname::text in (select w.tabelle from w) or e.relname::text = any (public.w24_ausgenommen()))))
@@ -223,8 +231,13 @@ as $function$
    where w.art = 'voll' and not w.entdeckt and k.relname::text <> all (public.w24_folge_erlaubt())
      and not exists (select 1 from w g where g.tabelle = k.relname::text and not g.entdeckt and g.art in ('voll', 'anhaengen', 'zaehler'))
   union
-  select g.tabelle, 'ginge verloren über ' || w.tabelle
-    from w join pg_constraint x on x.confrelid = format('public.%I', w.tabelle)::regclass and x.contype = 'f' and x.confdeltype = 'c'
+  select g.tabelle, 'blockiert Zurücksetzen über ' || w.tabelle
+    from w join pg_constraint x on x.confrelid = format('public.%I', w.tabelle)::regclass and x.contype = 'f' and x.confdeltype in ('a', 'r')
+    join pg_class k on k.oid = x.conrelid join w g on g.tabelle = k.relname::text and not g.entdeckt
+   where w.art = 'voll' and not w.entdeckt and g.tabelle <> w.tabelle and (g.art in ('anhaengen', 'zaehler') or (g.art = 'voll' and x.confdeltype = 'r' and g.reihe <= w.reihe))
+  union
+  select g.tabelle, case x.confdeltype when 'c' then 'ginge verloren über ' else 'verlöre die Verknüpfung über ' end || w.tabelle
+    from w join pg_constraint x on x.confrelid = format('public.%I', w.tabelle)::regclass and x.contype = 'f' and x.confdeltype in ('c', 'n', 'd')
     join pg_class k on k.oid = x.conrelid join w g on g.tabelle = k.relname::text and g.art = 'anhaengen'
    where w.art = 'voll' and not w.entdeckt
   order by 1, 2

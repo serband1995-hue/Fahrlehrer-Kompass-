@@ -26,6 +26,11 @@ for (const n of ["unhandledRejection", "uncaughtException"]) process.on(n, (e) =
 const stueck = (s, von, bis) => { const i = s.indexOf(von); if (i < 0) throw new Error("nicht gefunden: " + von); return s.slice(i, s.indexOf(bis, i) + bis.length); };
 
 // ---------- Tabellen aus Migrationen, die in der Kopie (noch) nicht stehen: vereinfacht, mit Spalten und Verknüpfungen ----------
+const KOPIE_STAND = "20261223"; // Tag, an dem schema-kopie.json live gelesen wurde
+const bezugAn = (t, sp, x) => {
+  const r = x.match(/references\s+((?:public|auth)\.)?(\w+)\s*(?:\((\w+)\))?(?:[^,]*?on delete (cascade|restrict|set null|set default|no action))?/i);
+  if (r && !t.regeln.some((y) => y.startsWith(`FOREIGN KEY (${sp}) `))) t.regeln.push(`FOREIGN KEY (${sp}) REFERENCES ${r[1] === "auth." ? "auth." : ""}${r[2]}(${r[3] || "id"})${r[4] ? " ON DELETE " + r[4].toUpperCase() : ""}`);
+};
 function neueTabellen() {
   const da = new Set(KOPIE.map((t) => t.t)), neu = new Map(), typ = (s) => (s.match(/^(uuid|text\[\]|text|jsonb|date|boolean|integer|bigint|smallint|timestamptz|numeric(?:\([\d, ]+\))?|time)\b/i) || ["text"])[0];
   for (const f of MIGS) {
@@ -47,6 +52,19 @@ function neueTabellen() {
         bezug(name, rest);
       }
       neu.set(m[1], t);
+    }
+  }
+  // Neue Spalten und Verknüpfungen an vorhandenen Tabellen („alter table … add …“), soweit sie jünger sind als die Kopie
+  for (const f of MIGS) {
+    if (f < KOPIE_STAND) continue;
+    const s = lies("supabase/migrations/" + f).replace(/--[^\n]*/g, "");
+    for (const m of s.matchAll(/alter table (?:if exists )?(?:only )?(?:public\.)?"?(\w+)"?\s+(add[^;]*);/gi)) {
+      const t = neu.get(m[1]) || KOPIE.find((x) => x.t === m[1]); if (!t) continue;
+      for (const c of m[2].matchAll(/\badd (?:column )?(?:if not exists )?(?!constraint|primary|foreign|unique|check|exclude)"?(\w+)"?\s+([\s\S]*?)(?=,\s*add\b|$)/gi)) {
+        if (!t.spalten.some((x) => x.split(" ")[0] === c[1])) t.spalten.push(`${c[1]} ${typ(c[2])}`);
+        bezugAn(t, c[1], c[2]);
+      }
+      for (const c of m[2].matchAll(/\bforeign key\s*\((\w+)\)([\s\S]*?)(?=,\s*add\b|$)/gi)) bezugAn(t, c[1], c[2]);
     }
   }
   return [...neu.values()];
@@ -96,7 +114,7 @@ const TAB = new Map(ALLE.map((t) => [t.t, { ...t, c: t.spalten.map(spalte), fk: 
 const FEST = {
   fahrschulen: (k) => ({ id: FS[k], aktiv: true }),
   profiles: (k, i) => ({ id: person(k, i), rolle: i ? "fahrlehrer" : "fahrschule_admin", aktiv: true }),
-  anmeldungen: () => ({ status: "neu", schueler_id: null, uebernommen_am: null }), rechnung_zaehler: (k, i) => ({ jahr: 2024 + i }),
+  anmeldungen: () => ({ status: "neu", schueler_id: null, uebernommen_am: null }), anmelde_vertraege: () => ({ status: "unterschrieben" }), rechnung_zaehler: (k, i) => ({ jahr: 2024 + i }),
   rechnungen: (k, i) => ({ art: "rechnung", status: "ausgestellt", jahr: 2026, lfd: i + 1, nummer: "RE-2026-" + (i + 1) }), schueler: (k, i) => ({ kundennummer: i + 1, status: "aktiv" }), kalender_termine: () => ({ geloescht: false, payload: {} }),
   zahlungsbelege: (k, i) => ({ nummer: i + 1 }), kunden_zaehler: () => ({ letzte: 3 }), beleg_zaehler: () => ({ letzte: 3 })
 };
@@ -151,6 +169,14 @@ ok("Wächter schlägt an: neue Tabelle mit fahrschule_id ohne Eintrag", /neu_ein
 ok("Wächter schlägt an: neue Tabelle, die nur über eine Verknüpfung dazugehört", /neu_zwei: ohne Zuordnung/.test(await probe("create table public.neu_zwei (nr int primary key, termin text references public.kalender_termine(id))")));
 ok("Wächter schlägt an: ausgenommene Tabelle, die am Schüler hängt, blockiert das Zurücksetzen", /neu_drei: blockiert Zurücksetzen über schueler/.test(await probe("create table public.neu_drei (x text primary key references public.schueler(id) on delete cascade); create or replace function public.w24_ausgenommen() returns text[] language sql immutable as 'select array[''neu_drei'']'")));
 ok("Wächter schlägt an: Beleg-Tabelle, die mit dem Schüler still verschwände", /rechnungen: ginge verloren über schueler/.test(await probe("alter table public.rechnungen add foreign key (schueler_id) references public.schueler(id) on delete cascade")));
+const mitListe = (name, a, reihe, spalten) => `create table public.${name} (id uuid primary key, fahrschule_id uuid, ${spalten}); do $x$ begin execute replace(pg_get_functiondef('public.w24_tabellen_liste()'::regprocedure), '(10,  ''fahrschulen''', '(${reihe}, ''${name}'', ''fs'', ''fahrschule_id'', ''${a}''), (10,  ''fahrschulen'''); end $x$`;
+ok("Wächter schlägt an: Beleg-Tabelle ohne Löschregel hält den Schüler fest", /neu_vier: blockiert Zurücksetzen über schueler/.test(await probe(mitListe("neu_vier", "anhaengen", 95, "schueler_id text references public.schueler(id)"))));
+ok("Wächter schlägt an: volle Tabelle steht vor ihrer Eltern-Tabelle und sperrt sie", /neu_fuenf: blockiert Zurücksetzen über schueler/.test(await probe(mitListe("neu_fuenf", "voll", 1, "schueler_id text references public.schueler(id) on delete restrict"))));
+ok("Wächter schlägt an: Beleg-Tabelle verlöre still die Verknüpfung zum Schüler", /neu_sechs: verlöre die Verknüpfung über schueler/.test(await probe(mitListe("neu_sechs", "anhaengen", 95, "schueler_id text references public.schueler(id) on delete set null"))));
+ok("Wächter bleibt ruhig bei einer richtig eingetragenen Tabelle", await probe(mitListe("neu_gut", "voll", 95, "schueler_id text references public.schueler(id) on delete cascade")) === "");
+ok("Wächter schlägt an: Bezug nur über eine Spalte wie anmeldung_id oder fs_id", /neu_acht: ohne.*neu_sieben: ohne/.test(await probe("create table public.neu_sieben (id uuid primary key, anmeldung_id uuid); create table public.neu_acht (id uuid primary key, fs_id uuid)")));
+const NUR = (await LISTE(db)).filter((t) => t.art === "nur_sichern").map((t) => t.tabelle).sort().join();
+ok("„Nur sichern“ (kommt nie zurück) gilt für genau diese Tabellen, jede weitere bewusst hier eintragen", NUR === "buero_personen,fahrschulen,lc_zuordnung,nachbesetzung_angebote,nachbesetzung_empfaenger,profiles,public_bookings,schueler_dokumente", NUR);
 ok("Wächter und Helfer: weder angemeldet noch anonym aufrufbar", (await eins(db, "select bool_or(has_function_privilege(r, p.oid, 'execute')) x from pg_proc p, unnest(array['anon','authenticated']) r where p.proname in ('w24_luecken','w24_folge_erlaubt','w24_endgueltig_weg','w24_backup_inhalt','papierkorb_spur','w24_privat_tabellen','w24_ausgenommen')")).x === false);
 // public_bookings: Büro und Leitung lesen die Buchungen ihrer Fahrschule samt diesen Spalten ohnehin direkt (Zugriffsregel, live geprüft)
 const heikel = async (d) => (await alle(d, "select t.tabelle || '.' || a.attname x from public.w24_tabellen() t join pg_attribute a on a.attrelid = ('public.' || t.tabelle)::regclass and a.attnum > 0 and not a.attisdropped where a.attname ~ '(token|hash|unterschrift|geheim|secret|passwort)' and a.attname !~ '_am$' and t.tabelle <> all (public.w24_privat_tabellen()) and a.attname <> all (public.w24_ohne_spalten(t.tabelle)) and t.tabelle <> 'public_bookings' order by 1")).map((r) => r.x);
@@ -235,7 +261,34 @@ ok("Mit dem Schüler gilt auch seine Anmeldung wieder als übernommen", (await a
     await db.query("delete from public.anmeldungen where id = $1", [b]);
   }
 }
-// ---------- 6. Ganze Fahrschule löschen geht weiter, Rückweg ----------
+// ---------- 6. Funde der Prüfung ----------
+{
+  const v = zeile("anmelde_vertraege", 0, 1).anmeldung_id, da = async () => (await eins(db, "select count(*)::int n from public.anmelde_vertraege where anmeldung_id = $1", [v])).n, an = zeile("anmeldungen", 0, 1).id;
+  await frei(db, [["delete from public.anmelde_vertraege where anmeldung_id = $1", [v]], rein("anmelde_vertraege", 0, 1, { status: "offen", token_schueler_hash: "alt" }),
+    ["update public.anmeldungen set status = 'uebernommen', schueler_id = 's01', uebernommen_am = now(), geloescht_am = null where id = $1", [an]]]);
+  const id = await sichern(db); await db.query("delete from public.anmelde_vertraege where anmeldung_id = $1", [v]);
+  await frei(db, [["update public.anmeldungen set status = 'neu', schueler_id = null, uebernommen_am = null where id = $1", [an]]]);
+  for (const modus of ["ergaenzen", "komplett"]) {
+    const r = await zurueck(db, id, modus);
+    ok(`${modus}: ein zurückgezogener Vertrag kommt nicht wieder (seine alten Links blieben sonst gültig)`, !!(r.r && r.r.ok) && await da() === 0, r.fehler || r.grund || await da());
+    ok(`${modus}: bewusst „zurück auf neu“ gesetzte Anmeldung bleibt neu, der Schüler war ja da`, (await anm(1)).status === "neu", await anm(1));
+  }
+}
+{ // Eine Sicherung von früher kennt neuere Tabellen noch nicht: „komplett“ geht trotzdem
+  const NEUER = ["schueler_eltern", "theorie_teilnahme", "schueler_verschiebungen"], id = await sichern(db);
+  await frei(db, [["update public.fahrschule_backups set daten = jsonb_set(daten, '{tabellen}', (daten -> 'tabellen') - $2::text[]) where id = $1", [id, NEUER]],
+    ["update public.fahrschule_backups b set pruefsumme = md5(b.daten::text || '|' || (select p.daten from public.fahrschule_backups_privat p where p.backup_id = b.id)::text) where b.id = $1", [id]],
+    ...["buero_personen", ...VOLL].filter((t) => !jeFs(t)).map((t) => rein(t, 0, 8))]);
+  const vorher = await stand(db, 0), r = await zurueck(db, id, "komplett"), n = await stand(db, 0);
+  ok("Ältere Sicherung ohne neuere Tabellen: „komplett“ läuft, nur die Zeilen des neuen Schülers gehen dort mit", !!(r.r && r.r.ok) && !(await verwaist(db)).length && NEUER.every((t) => n[t].length === vorher[t].length - 1), r.fehler || r.grund || NEUER.map((t) => [t, vorher[t].length, n[t].length]));
+  const z = r.r ? await zurueck(db, r.r.vorher_backup_id, "komplett") : {}, w = await stand(db, 0);
+  ok("… und die Vorher-Sicherung bringt sie wieder", !!(z.r && z.r.ok) && NEUER.every((t) => JSON.stringify(w[t]) === JSON.stringify(vorher[t])), z.fehler || z.grund);
+  const eng = (await eins(db, "select public.fahrschule_backup_vorschau($1, 'komplett', array['schueler']) v", [id])).v;
+  await frei(db, [rein("schueler", 0, 9)]); const eng2 = (await eins(db, "select public.fahrschule_backup_vorschau($1, 'komplett', array['schueler']) v", [id])).v;
+  ok("Einzelne Tabelle zurücksetzen bleibt gesperrt, wenn dabei anderes still verschwände", eng2.grund === "folge_loeschung", [eng.grund, eng2.grund]);
+  await frei(db, ["delete from public.schueler where id = 's09'"]);
+}
+// ---------- 7. Ganze Fahrschule löschen geht weiter, Rückweg ----------
 {
   await db.exec("begin"); let f = "";
   try { await db.exec("create table w (fahrschule_id uuid references public.fahrschulen(id) on delete cascade, id uuid default gen_random_uuid(), geloescht_am timestamptz); create trigger s after delete on w for each row execute function public.papierkorb_spur(); insert into public.fahrschulen (id, name, slug) values ('33333333-3333-3333-3333-333333333333', 'x', 'x3'); insert into w values ('33333333-3333-3333-3333-333333333333', default, now()); delete from public.fahrschulen where slug = 'x3'"); } catch (e) { f = e.message; }
