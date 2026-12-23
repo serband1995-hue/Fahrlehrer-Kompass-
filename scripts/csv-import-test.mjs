@@ -10,6 +10,8 @@
 //   I6 Zu große Datei (> 2000 Zeilen) wird abgelehnt; leere/kaputte Datei gibt eine Meldung; Zurück-Taste schließt das Fenster
 //   E1 Export Schülerliste: BOM, Semikolon, Kopf + Zeilen, Umlaute, deutsches Datum, Filter (Klasse) gilt
 //   E2 Export Prüfungen, Zahlungen (Verkäufe), Statistik-Tabellen: Datei mit Kopf + Zeilen, Zahlen deutsch
+//   F  „Fehlendes ergänzen“: nur leere Felder, Abweichungen bleiben, mehrdeutig/fremder Name nie, Geburtsdatum in schueler_vertragsdaten,
+//      gleichzeitige Änderung, Rückgängig leert nur eigene Werte und archiviert niemanden
 //   X  keine JS-Fehler
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/csv-import-test.mjs [ordner-fuer-fotos]
 import { createRequire } from "node:module";
@@ -492,6 +494,125 @@ const DATEI5 = datei("schueler-muster.csv", csv(ZEILEN5)); // Windows-1252, Semi
     return f;
   });
   await pruefe("X1", "[Büro] keine JS-Fehler", () => konsole);
+  await ctx.close();
+}
+
+// ------------------------------------------------------------------ F: Fehlendes ergänzen
+{
+  const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", breite: 360, hoehe: 780 });
+  const F_KOPF = ["Name", "Telefon", "E-Mail", "Geburtsdatum", "Straße", "PLZ", "Ort", "Vertrag am", "Klasse", "Bewerbernummer"];
+  const z = (name, o = {}) => [name, o.tel || "", o.mail || "", o.geb || "", o.str || "", o.plz || "", o.ort || "", o.v || "", o.kl || "", o.bn || ""];
+  // erfundene Bestandsschüler
+  await page.evaluate(() => {
+    const neu = (id, name, o) => {
+      const z = Object.assign({ id, fahrschule_id: S.fsId, fahrlehrer_id: "fl-1", name, status: "aktiv", klasse: "B", ausbildungsart: "ersterwerb", telefon: null, email: null, strasse: null, plz: null, ort: null, vertrag_am: null, bewerbernummer: null, buero_notiz: "Alte Notiz", paket_id: null, inaktiv_seit: null, erstellt_am: "2024-01-10T10:00:00Z", erstellt_von: "bu-1", ausbildung: { form: "Schaltung" } }, o || {});
+      window.__FAKE.tabellen.schueler.push(JSON.parse(JSON.stringify(z))); S.schueler.push(z);
+    };
+    neu("e-leer", "Leer Muster", { email: "" });
+    neu("e-halb", "Halb Muster", { telefon: "0160 2000001", vertrag_am: "2026-08-14", ort: "Altstadt" });
+    neu("e-zwei1", "Doppel Muster"); neu("e-zwei2", "Doppel Muster");
+    neu("e-eltern", "Kind Muster", { telefon: "0160 2000009" });
+    neu("e-archiv", "Archiv Muster", { inaktiv_seit: "2025-01-01" });
+    neu("e-geb", "Gebda Muster", { ausbildung: { form: "Schaltung", geburtsdatum: "2000-01-01" } });
+    neu("e-vd", "Zeile Muster"); neu("e-gleich", "Gleichzeitig Muster"); neu("e-viel", "Zweimal Muster", { telefon: "0160 2000010" });
+    S.vertragsdaten = [{ schueler_id: "e-vd", fahrschule_id: S.fsId, geburtsdatum: null, geburtsort: "Musterstadt" }];
+    window.__FAKE.tabellen.schueler_vertragsdaten = JSON.parse(JSON.stringify(S.vertragsdaten));
+    zeichne();
+  });
+  const F_DATEI = datei("ergaenzen.csv", csv([F_KOPF,
+    z("Leer Muster", { tel: "0160 3000001", mail: "leer.muster@example.org", geb: "02.03.2004", str: "Musterweg 1", plz: "12345", ort: "Musterstadt", v: "01.02.2024", kl: "BE", bn: "BW-1" }),
+    z("Halb Muster", { tel: "0160 9999999", str: "Neuweg 2", plz: "12345", ort: "Neustadt", v: "01.07.2026", mail: "halb.muster@example.org" }),
+    z("Doppel Muster", { v: "01.07.2026" }),
+    z("Mutter Muster", { tel: "0160 2000009", v: "01.07.2026" }),
+    z("Archiv Muster", { v: "01.07.2026" }),
+    z("Gebda Muster", { geb: "05.05.2005", v: "01.07.2026" }),
+    z("Zeile Muster", { geb: "06.06.2004" }),
+    z("Gleichzeitig Muster", { v: "01.07.2026", mail: "gleich.muster@example.org" }),
+    z("Zweimal Muster", { tel: "0160 2000010", v: "01.07.2026" }), z("Zweimal Muster", { tel: "0160 2000010", v: "02.07.2026" }),
+    z("Ganz Neu Muster", { tel: "0160 4000001" }),
+  ]), "utf8");
+  const stand = () => page.evaluate(() => ({ s: Object.fromEntries(window.__FAKE.tabellen.schueler.filter((x) => /^e-/.test(x.id)).map((x) => [x.id, x])), vd: window.__FAKE.tabellen.schueler_vertragsdaten, n: window.__FAKE.tabellen.schueler.length }));
+  const vorher = await stand();
+  await dateiWaehlen(page, F_DATEI);
+  await pruefe("F1", "Vorauswahl „Überspringen“, gleicher Name ohne weiteren Treffer gibt einen Hinweis", async () => {
+    const f = [];
+    const r = await page.$$eval("dialog[open] [name=impDub]", (x) => x.map((y) => y.value + (y.checked ? "*" : "")));
+    if (r.join() !== "weg*,erg,an") f.push("Auswahl: " + r.join());
+    if (!/Gleicher Name wie Leer Muster/.test(await page.$eval('dialog[open] [data-imp-zeile="2"]', (e) => e.textContent))) f.push("Hinweis fehlt");
+    if (!/mit gleichem Namen/.test(await summe(page))) f.push("Summe ohne Hinweis");
+    return f;
+  });
+  await page.check("dialog[open] [name=impDub][value=erg]"); await warte(page, 200);
+  await pruefe("F2", "Vorschau: was dazukommt, was bleibt, wer selbst zu prüfen ist, Satz zum Vertragsdatum; passt auf 360 px", async () => {
+    const f = [], s = await summe(page);
+    if (!/11 Zeilen: 5 werden ergänzt, 1 neu angelegt, 0 ohne fehlende Angaben, 5 bitte selbst prüfen, 0 mit Fehler/.test(s)) f.push("Summe: " + s);
+    const t = await page.$eval("dialog[open] [data-imp-ergliste]", (e) => e.textContent.replace(/\s+/g, " "));
+    for (const re of [/Vertrag am: in der Akte 14\.08\.2026, in der Datei 01\.07\.2026, bleibt/, /Telefon: in der Akte 0160 2000001, in der Datei 0160 9999999, bleibt/, /Anschrift: in der Akte Altstadt, in der Datei Neuweg 2, 12345 Neustadt, bleibt/,
+      /Gleicher Name wie Gebda Muster, aber anderes Geburtsdatum/, /Archiv Muster \(im Archiv\)/, /Mehrere Schüler heißen Doppel Muster/, /Telefonnummer passt zu Kind Muster, aber der Name nicht/, /Mehrere Zeilen der Datei passen zu Zweimal Muster/]) if (!re.test(t)) f.push("fehlt: " + re);
+    const rk = await page.$eval("dialog[open] [data-imp-reakt]", (e) => e.textContent);
+    if (!/Bei 3 Schülern kommt ein Vertragsdatum dazu\. .*12 Monate/.test(rk) || !/Bei 1 davon ist die Reaktivierung dann sofort fällig/.test(rk)) f.push("Reaktivierung: " + rk);
+    const w = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, k: document.querySelector("dialog[open] .imp-erg").scrollWidth - document.querySelector("dialog[open] .imp-erg").clientWidth }));
+    if (w.w > 361 || w.k > 1) f.push("zu breit: " + JSON.stringify(w));
+    return f;
+  });
+  if (FOTOS) await page.screenshot({ path: join(FOTOS, "ergaenzen-360.png") });
+  // jemand trägt zwischen Vorschau und Speichern das Vertragsdatum ein
+  await page.evaluate(() => { window.__FAKE.tabellen.schueler.find((y) => y.id === "e-gleich").vertrag_am = "2025-05-05"; window.__FAKE.log.length = 0; });
+  await page.click("dialog[open] footer button[value=ok]");
+  await page.waitForSelector("dialog[open] [data-imp-ergebnis]", { timeout: 6000 });
+  const nach = await stand();
+  await pruefe("F3", "Nur leere Felder gefüllt; Klasse, Notiz, Fahrlehrer unberührt; Geburtsdatum in schueler_vertragsdaten, nicht in ausbildung", async () => {
+    const f = [], a = nach.s["e-leer"], vd = nach.vd.find((d) => d.schueler_id === "e-leer");
+    if (a.telefon !== "0160 3000001" || a.email !== "leer.muster@example.org" || a.strasse !== "Musterweg 1" || a.plz !== "12345" || a.ort !== "Musterstadt" || a.vertrag_am !== "2024-02-01" || a.bewerbernummer !== "BW-1") f.push("Leer: " + JSON.stringify(a));
+    if (a.klasse !== "B" || a.buero_notiz !== "Alte Notiz" || a.fahrlehrer_id !== "fl-1") f.push("unberührt verletzt: " + JSON.stringify(a));
+    if (a.ausbildung.geburtsdatum || !vd || vd.geburtsdatum !== "2004-03-02" || vd.fahrschule_id !== a.fahrschule_id) f.push("Geburtsdatum: " + JSON.stringify([a.ausbildung, vd]));
+    const v = nach.vd.find((d) => d.schueler_id === "e-vd");
+    if (!v || v.geburtsdatum !== "2004-06-06" || v.geburtsort !== "Musterstadt" || nach.vd.filter((d) => d.schueler_id === "e-vd").length !== 1) f.push("vorhandene Zeile: " + JSON.stringify(v));
+    const mem = await page.evaluate(() => [S.schueler.find((x) => x.id === "e-leer").vertrag_am, (S.vertragsdaten.find((d) => d.schueler_id === "e-leer") || {}).geburtsdatum]);
+    if (mem.join() !== "2024-02-01,2004-03-02") f.push("Speicher: " + mem.join());
+    const up = await page.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "schueler" && l.art === "update" && l.anzahl).length);
+    if (up !== 4) f.push("Updates an schueler: " + up);
+    return f;
+  });
+  await pruefe("F4", "Abweichendes bleibt; mehrdeutig, fremder Name mit gleicher Nummer und doppelte Zeilen ändern nichts; Gleichzeitiges wird gemeldet", async () => {
+    const f = [], h = nach.s["e-halb"];
+    if (h.telefon !== "0160 2000001" || h.vertrag_am !== "2026-08-14" || h.ort !== "Altstadt" || h.strasse !== null || h.plz !== null || h.email !== "halb.muster@example.org") f.push("Halb: " + JSON.stringify(h));
+    for (const id of ["e-zwei1", "e-zwei2", "e-eltern", "e-geb", "e-viel"]) if (JSON.stringify(nach.s[id]) !== JSON.stringify(vorher.s[id])) f.push(id + " geändert");
+    const g = nach.s["e-gleich"];
+    if (g.vertrag_am !== "2025-05-05" || g.email !== "gleich.muster@example.org") f.push("Gleichzeitig: " + JSON.stringify(g));
+    if (nach.s["e-archiv"].vertrag_am !== "2026-07-01" || nach.s["e-archiv"].inaktiv_seit !== "2025-01-01") f.push("Archiv: " + JSON.stringify(nach.s["e-archiv"]));
+    if (nach.n !== vorher.n + 1) f.push("neu angelegt: " + (nach.n - vorher.n));
+    const e = await page.$eval("dialog[open] [data-imp-schritt3]", (x) => x.textContent.replace(/\s+/g, " "));
+    for (const re of [/1 Schüler angelegt, 5 Schüler ergänzt, 0 ohne fehlende Angaben, 5 bitte selbst prüfen, 3 abweichende Angaben nicht überschrieben, 1 inzwischen geändert\./, /Gleichzeitig Muster: inzwischen geändert \(Vertrag am\)/, /solange dieses Fenster offen ist/]) if (!re.test(e)) f.push("Ergebnis fehlt " + re + " in " + e);
+    return f;
+  });
+  await pruefe("F5", "„Ergänzungen rückgängig“ leert nur eigene Werte, archiviert niemanden, Büro-Notiz bleibt", async () => {
+    const f = [];
+    await page.evaluate(() => { window.__FAKE.tabellen.schueler.find((y) => y.id === "e-leer").telefon = "0160 7777777"; }); // inzwischen geändert
+    await page.click("dialog[open] [data-imp-ergzurueck]");
+    await page.waitForSelector("dialog[open]:has-text('Ergänzungen zurücknehmen?') button[value=ok]");
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click();
+    await page.waitForSelector("[data-imp-ergmeldung]", { timeout: 6000 });
+    const r = await stand(), a = r.s["e-leer"], m = await page.$eval("[data-imp-ergmeldung]", (e) => e.textContent);
+    if (a.telefon !== "0160 7777777" || a.email !== "" || a.strasse !== null || a.plz !== null || a.ort !== null || a.vertrag_am !== null || a.bewerbernummer !== null) f.push("Leer: " + JSON.stringify(a));
+    if (r.vd.find((d) => d.schueler_id === "e-leer").geburtsdatum !== null || r.vd.find((d) => d.schueler_id === "e-vd").geburtsdatum !== null || r.vd.find((d) => d.schueler_id === "e-vd").geburtsort !== "Musterstadt") f.push("Vertragsdaten: " + JSON.stringify(r.vd));
+    if (r.s["e-gleich"].vertrag_am !== "2025-05-05" || r.s["e-gleich"].email !== null || r.s["e-halb"].vertrag_am !== "2026-08-14" || r.s["e-halb"].email !== null) f.push("fremde Werte: " + JSON.stringify([r.s["e-gleich"], r.s["e-halb"]]));
+    for (const [id, x] of Object.entries(r.s)) if (x.inaktiv_seit !== vorher.s[id].inaktiv_seit || x.buero_notiz !== "Alte Notiz") f.push(id + " Archiv/Notiz geändert");
+    if (!/inzwischen geändert/.test(m)) f.push("Meldung: " + m);
+    return f;
+  });
+  await pruefe("F6", "Ohne Tabelle (S.vertragsdaten = null): Geburtsdatum bleibt weg, Vorschau sagt es", async () => {
+    const f = [];
+    await page.locator("dialog[open]").last().locator("button[value=ok]").click(); await warte(page, 300);
+    await page.evaluate(() => { S.vertragsdaten = null; });
+    await dateiWaehlen(page, datei("ohne.csv", csv([["Name", "Geburtsdatum"], ["Leer Muster", "02.03.2004"]]), "utf8"));
+    await page.check("dialog[open] [name=impDub][value=erg]"); await warte(page, 200);
+    const t = await page.$eval("dialog[open] [data-imp-ergliste]", (e) => e.textContent);
+    if (!/Geburtsdatum kann gerade nicht ergänzt werden/.test(t)) f.push("Text: " + t);
+    if (!(await page.$eval("dialog[open] footer button[value=ok]", (b) => b.disabled))) f.push("Knopf nicht gesperrt, obwohl nichts zu tun ist");
+    return f;
+  });
+  await pruefe("X3", "[Ergänzen] keine JS-Fehler", () => konsole);
   await ctx.close();
 }
 
