@@ -1965,3 +1965,27 @@ form[data-av-bk]>.wahl{display:flex;align-items:center;gap:10px;min-height:44px;
 .av-logo img{display:block;max-width:240px;max-height:90px;background:#fff;padding:8px;border:1px solid var(--line);border-radius:var(--r-klein);}
 form[data-av-bk] .wahl input[type=color]{width:52px;height:36px;padding:2px;}
 form[data-av-bk] textarea{width:100%;min-height:160px;font:inherit;}
+/* Unterschrift am Handy (R4 C2) */
+.formular fieldset.av-weg{border:1px solid var(--line);border-radius:var(--r-klein);padding:6px 14px 10px;margin:0;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:0;}
+.av-weg legend{font-weight:600;padding:0 6px;}
+.av-form .av-weg label.wahl{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400;}
+.av-weg input{width:22px;height:22px;flex:0 0 auto;margin:0;}
+.av-feldkopf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;}
+.av-zeichenfeld{display:block;width:100%;height:180px;background:#fff;border:1px solid var(--feld);border-radius:var(--r-klein);cursor:crosshair;}
+.av-alle{margin:0 0 8px;padding:10px 14px;border-radius:var(--r-klein);background:var(--gelb-soft);font-weight:600;}
+.av-alle.fertig{background:var(--gruen-soft);}
+.av-karten{display:grid;gap:12px;}
+.av-karte{border:1px solid var(--line);border-radius:var(--r-klein);padding:12px 14px;min-width:0;}
+.av-karte.da{background:var(--gruen-soft);}
+.av-karte.da .av-kinhalt{display:none;}
+.av-kk,.av-kstand{margin:0 0 6px;overflow-wrap:anywhere;}
+.av-kinhalt{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;}
+.av-qr{width:200px;max-width:100%;height:auto;margin:0 auto;border:1px solid var(--line-soft);border-radius:6px;background:#fff;}
+.av-kknoepfe{display:grid;gap:8px;flex:1 1 220px;min-width:0;}
+.av-kknoepfe a.knopf{color:var(--txt);}
+.av-linkfeld{width:100%;min-width:0;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-klein);background:var(--bg);color:var(--muted);font:inherit;font-size:13px;}
+.av-wer{list-style:none;margin:0;padding:0;}
+.av-wer li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line-soft);overflow-wrap:anywhere;}
+.av-widerruf{margin:0 0 12px;padding:12px 14px;border:2px solid var(--rot);border-radius:var(--r-klein);background:var(--rot-soft);}
+.av-nach{margin:0 0 4px;padding:10px 14px;border-radius:var(--r-klein);background:var(--gelb-soft);display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
+@media (orientation:landscape) and (max-height:500px){ .av-zeichenfeld{height:140px;} }
