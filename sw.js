@@ -71,7 +71,6 @@ const CORE_FILES = [
   "./kompass-unterschrift.js",
   "./testfahrt-kern.js",  // Prüfungstestfahrt: läuft auch ohne Internet
   "./testfahrt.js",
-  "./fonts/barlow-latin-700-normal.woff2", // Schrift auf den Schildern der Prüfungstestfahrt
   "./fuhrpark-kern.js",   // W44: Fuhrpark (Regeln)
   "./fuhrpark.js",        // W44: Fuhrpark (Daten und Bildschirme)
   "./fuhrpark-app.js",    // W44: Anschluss an die App

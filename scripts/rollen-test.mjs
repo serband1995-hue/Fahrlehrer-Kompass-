@@ -1099,7 +1099,9 @@ for (const R of ROLLEN) {
       if (B.wahl.length) {
         await page.click(`[data-ks-start="${B.wahl[0]}"]`, { timeout: 5000 }).catch(() => {});
         const weg = await page.waitForURL(/index\.html/, { timeout: 5000 }).then(() => true).catch(() => false);
-        const gemerkt = (await ankunft(page)).ks;
+        let gemerkt = (await ankunft(page)).ks;
+        // … und die App lässt die Wahl nach ihrem Start stehen
+        await warte(page, 900); const spaeter = await page.evaluate((id) => (JSON.parse(localStorage.getItem("kompass-startseite") || "{}")[id] || null), B.id).catch((e) => "nicht lesbar: " + e.message.slice(0, 60)); if (spaeter !== gemerkt) gemerkt = `${gemerkt}, danach ${spaeter}`;
         await pruefe("R23", `[${B.n}] Einstellungen: „${B.wahl[0]}“ antippen → zur App, gemerkt`, () => (weg && gemerkt === B.wahl[0] ? null : `zur App: ${weg}, gemerkt: ${gemerkt}`));
       }
     }
