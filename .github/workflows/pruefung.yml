@@ -84,6 +84,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/strecken-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/pruefungstestfahrt-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/pruefungsreife-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/testfahrt-freigabe-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45c-strecken-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45c-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w44-sql-test.mjs
@@ -200,7 +201,7 @@ jobs:
           npx -y playwright@1.63.0 install --with-deps chromium
       - name: "Prüfungstestfahrt (Schilderwald, Straße, Nachweis, ohne Internet, Rechte, Größen)"
         run: NODE_PATH=$(npm root -g) node scripts/pruefungstestfahrt-test.mjs
-      - name: "Prüfungsreife im Büro (Akte, Bestätigung der Leitung, Zurückziehen, Druckblatt, je Rolle)"
+      - name: "Prüfungsreife im Büro (Akte, Bestätigung der Leitung, Zurückziehen, Druckblatt, Nachweise ohne Akte, je Rolle)"
         run: NODE_PATH=$(npm root -g) node scripts/pruefungsreife-test.mjs
       - name: "Zahlung ausstehend (K8, App und Büro: Knöpfe, Sperre für neue Termine, alte Datenbank)"
         run: NODE_PATH=$(npm root -g) node scripts/zahlung-test.mjs

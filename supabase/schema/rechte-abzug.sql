@@ -538,9 +538,14 @@ create policy "Pruefungstestfahrten lesen" on public.pruefungs_testfahrten as PE
   using (pruefungs_testfahrt_lesbar(fahrschule_id, fahrlehrer_id, schueler_id));  -- eigener oder jetziger Fahrlehrer, Büro und Leitung der Fahrschule, Super-Admin
 -- Trigger: trg_ptf_fest (before update, nichts änderbar), trg_ptf_schueler_weg (after delete on schueler: Fahrten ohne Nachweis gehen mit)
 
--- T2 (Migration 20261224_t2_01, aus der Datei nachgetragen, NICHT live): Bestätigung der Prüfungsreife. Neue Tabelle pruefungsreife_bestaetigungen, RLS an, anon KEIN Zugriff,
+-- T2 (Migration 20261224_t2_01, live seit 24.12.2026): Bestätigung der Prüfungsreife. Neue Tabelle pruefungsreife_bestaetigungen, RLS an, anon KEIN Zugriff,
 --   authenticated nur select; geschrieben wird nur über pruefungsreife_bestaetigen/_zurueckziehen (security definer, prüfen mit pruefungsreife_darf: Leitung der Fahrschule oder Super-Admin,
 --   solange pruefungs_testfahrt_fuer_alle() = false nur Super-Admin).
 create policy "Pruefungsreife Bestaetigung lesen" on public.pruefungsreife_bestaetigungen as PERMISSIVE for SELECT to authenticated
   using (public.zm_darf(fahrschule_id));  -- Büro und Leitung der Fahrschule, Super-Admin
 -- Trigger: trg_prb_fest (before update, nur einmal zurückziehen)
+
+-- T3 (Migration 20261224_t3_01, aus der Datei nachgetragen, NICHT live): keine neue Lese-Regel, kein neues Schreibrecht. Neue Funktion pruefungsreife_stand(text), security definer,
+--   nur authenticated: gibt je Testfahrt nur Stand, Datum, Grund und „laufend“, gefiltert mit pruefungs_testfahrt_lesbar (dieselbe Prüfung wie die Lese-Regel aus T1).
+--   Neue Spalte pruefungs_testfahrten.ausbildung_ende, von außen nicht beschreibbar. pruefungs_testfahrt_hebt_auf: nur intern.
+-- Trigger: trg_ptf_fest lässt nur dieses Datum zu, nur nach hinten; auf schueler trg_ptf_schueler_weg (after delete) und neu trg_ptf_schueler_wechsel (after update of fahrschule_id, status)

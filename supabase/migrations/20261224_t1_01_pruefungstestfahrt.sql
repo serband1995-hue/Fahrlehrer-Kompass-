@@ -184,6 +184,7 @@ begin
 end $cron$;
 
 -- Wird 20261223_r4_d_01 je noch einmal eingespielt, danach auch diese Datei (R4 D schreibt w24_backup_inhalt neu).
+-- Wird DIESE Datei noch einmal eingespielt: danach immer t2_01 und t3_01 (sonst gilt die alte Löschfrist) und den Schalter pruefungs_testfahrt_fuer_alle() prüfen, er steht dann wieder auf aus.
 -- ===== Sicherung (W24): nur anhängen; Unterschriften in den geschützten Teil; Gelöschtes kommt nicht zurück =====
 do $w24$
 declare d text; privat text[]; alt text := '''fahrzeug_eintraege''] loop'; anker text := '  return jsonb_build_object(''tabellen'', tab, ''pruefsumme_ok'', ok);';

@@ -112,7 +112,7 @@ grant execute on function public.pruefungsreife_bestaetigen(uuid, boolean, jsonb
 -- Fertig = das späteste von: letzte Testfahrt des Schülers, letzte Bestätigung, bestandene Praxis (nicht bestanden, oder nur früher in einer anderen Klasse: Tag des Archivs). Fährt der Schüler noch, bleibt alles.
 -- Ist der Schüler gelöscht, kennt die Datenbank nur noch Testfahrt und Bestätigung: Dann zählt das spätere der beiden.
 -- „Fährt noch“ heißt aktiv UND nicht im Archiv: Teil 1 hat nur status geprüft, der bleibt im Archiv aber „aktiv“, damit wäre nie etwas gelöscht worden.
--- Wird t1_01 allein noch einmal eingespielt, setzt es diese Frist und den Schalter zurück: danach immer diese Datei.
+-- Wird t1_01 allein noch einmal eingespielt, setzt es diese Frist und den Schalter zurück: danach immer diese Datei. Und nach dieser Datei immer t3_01, dort steht die gültige Fassung der Frist.
 create or replace function public.pruefungs_testfahrten_aufraeumen() returns integer
  language plpgsql security definer set search_path to 'public'
 as $function$
@@ -129,7 +129,7 @@ begin
 end $function$;
 revoke all on function public.pruefungs_testfahrten_aufraeumen() from public, anon, authenticated;
 
--- Wird 20261223_r4_d_01 je noch einmal eingespielt, danach t1_01 und dann diese Datei (R4 D schreibt w24_backup_inhalt neu).
+-- Wird 20261223_r4_d_01 je noch einmal eingespielt, danach t1_01, diese Datei und t3_01 (R4 D schreibt w24_backup_inhalt neu).
 -- ===== Sicherung (W24): nur anhängen, nach den Testfahrten (91), im geschützten Teil =====
 do $w24$
 declare d text; privat text[]; anker text := '  return jsonb_build_object(''tabellen'', tab, ''pruefsumme_ok'', ok);';

@@ -2254,6 +2254,7 @@ function schuelerCsv() {
 }
 function bindeSchueler(ziel) {
   ziel.querySelector("#sNeu").addEventListener("click", () => schuelerDialog(null));
+  { const sicht = fristenParam("sicht"), suche = fristenParam("suche"); if (window.BTF && (sicht === "inaktiv" || (sicht === "alle" && suche))) BTF.ohneAkte(ziel.querySelector(".schueler-karte"), { suche, nurTreffer: sicht === "alle" }); } // Prüfungstestfahrt, Teil 3: Nachweise ohne Akte
   const imp = ziel.querySelector("#sImport"); if (imp) imp.addEventListener("click", () => BImport.importDialog());
   const csv = ziel.querySelector("#sCsv"); if (csv) csv.addEventListener("click", () => schuelerCsv());
   ziel.querySelector("#sLehrer").addEventListener("change", (e) => setzeFilter("schueler", { lehrer: e.target.value }));
