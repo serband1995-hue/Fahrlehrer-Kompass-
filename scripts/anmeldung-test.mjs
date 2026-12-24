@@ -321,6 +321,12 @@ neu();
   ok("av_pdf: Bestätigung für die Führerscheinstelle, auch bei älterer Textfassung; ohne Behörde neutral", [200, "Führerscheinstelle Muster Mia.pdf", 200, 422], await (async () => { const r = await av("jwt-bu", { vertrag_id: V3, behoerde: { name: "Amt", stempelfeld: "x" }, pruefort: 5 }), q = await av("jwt-bu", { vertrag_id: V1, behoerde: {} }), l = await av("jwt-bu", { inhalt: { leer: true, firma: inhalt.firma }, behoerde: {} }); return [r[0], r.d.dateiname, q[0], l[0]]; })());
   ok("av_pdf: Führerscheinstelle nur mit unterschriebenem Vertrag", [409, 422], await (async () => { T.ausbildungsvertraege[0].status = "gedruckt"; const r = await av("jwt-bu", { vertrag_id: V1, behoerde: {} }); T.ausbildungsvertraege[0].status = "unterschrieben"; const o = await av("jwt-bu", { inhalt, behoerde: {} }); return [r[0], o[0]]; })());
   ok("av_pdf: Unsinn stürzt nicht ab", [422, 422, 404], [(await av("jwt-bu", { inhalt: null }))[0], (await av("jwt-bu", { inhalt: { firma: 5, posten: "x", regeln: [] } }))[0], (await av("jwt-bu", { vertrag_id: 5 }))[0]]);
+  // Aufdruck und Schalter gehören zusammen: nicht freigegeben = „ENTWURF“ quer über und unten auf JEDER Seite, freigegeben = nirgends
+  for (const [was, b] of [["Vertrag", { inhalt }], ["Vertrag für zu Hause", { inhalt: { ...inhalt, weg: "zuhause", firma: { ...inhalt.firma, email: "buero@example.org" } } }], ["leeres Formular", { inhalt: { leer: true, firma: inhalt.firma } }], ["Führerscheinstelle", { vertrag_id: V1, behoerde: {} }]]) {
+    const r = await av("jwt-bu", b), q = Buffer.from(r.d.pdf_base64 || "", "base64").toString("latin1"), n = (m) => q.split(m).length - 1;
+    const seiten = n("/Type /Page /Parent"), soll = r.d.freigegeben === true ? 0 : seiten;
+    ok("av_pdf: ENTWURF auf jeder Seite, solange nicht freigegeben: " + was, [200, "boolean", true, soll, soll], [r[0], typeof r.d.freigegeben, seiten >= 2, n("(ENTWURF) Tj"), (q.match(/\([^\n]* ENTWURF\) Tj/g) || []).length]);
+  }
   ok("av_pdf: hat nichts gespeichert", [3, 0, 0], [T.ausbildungsvertraege.length, T.schueler_dokumente.length, Object.keys(storage.dateien).length]);
 }
 Date.now = vorher;
