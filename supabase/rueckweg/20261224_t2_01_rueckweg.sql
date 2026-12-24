@@ -1,6 +1,8 @@
 -- Rückweg zu 20261224_t2_01_pruefungsreife_bestaetigung.sql. Bricht ab, solange es Bestätigungen gibt (Aufbewahrung): erst sichern, dann bewusst von Hand löschen.
 begin;
 do $$ declare n integer; begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pruefungs_testfahrten' and column_name = 'ausbildung_ende') then
+    raise exception 'Zuerst den Rückweg von Teil 3 ausführen (20261224_t3_01_rueckweg.sql).'; end if;
   if to_regclass('public.pruefungsreife_bestaetigungen') is null then return; end if;
   execute 'select count(*) from public.pruefungsreife_bestaetigungen' into n;
   if n > 0 then raise exception 'Es gibt % Bestätigungen. Bitte zuerst sichern.', n; end if;

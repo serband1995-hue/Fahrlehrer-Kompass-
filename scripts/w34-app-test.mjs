@@ -105,12 +105,17 @@ const klick = (page, sel) => page.evaluate((s) => document.querySelector(s).clic
 const fremde = (page) => page.evaluate(() => [...document.querySelectorAll(".ct-fremd,.cw-fremd")].map((e) => ({ t: e.textContent.replace(/\s+/g, " ").trim(), tag: e.dataset.fremd, edit: !!e.dataset.evedit })));
 const seitlich = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+// Feiertag (25.12.2026: Test war rot): Der Monat zeigt dann bewusst das Feiertagszeichen statt des Punkts. Deshalb wie beim Sonntag ausweichen: gleiche Uhrzeit am nächsten Werktag, nach der Feiertagsliste der App.
+let uhr = process.env.W34_UHR ? new Date(process.env.W34_UHR) : new Date();
+{ const ctx = await browser.newContext({ timezoneId: "Europe/Berlin", locale: "de-DE" }), page = await ctx.newPage(); await page.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort())); await page.goto(basis + "index.html", { waitUntil: "load" });
+  const tage = await page.evaluate((ms) => { for (let n = 0; n < 10; n++) { const d = new Date(ms + n * 864e5); if (!holidayName(dateISO(d)) && (n === 0 || d.getDay() !== 0)) return n; } return 0; }, uhr.getTime()); uhr = new Date(uhr.getTime() + tage * 864e5); await ctx.close(); if (tage) console.log(`    Heute ist Feiertag: Der Test nimmt den Tag in ${tage} Tagen.`); }
+
 for (const g of [{ n: "360", w: 360, h: 780 }, { n: "quer", w: 740, h: 360 }]) {
   const ctx = await browser.newContext({ viewport: { width: g.w, height: g.h }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage();
   // Die Uhr der Seite steht während des Tests: „frei“ zählt heute nur, was noch nicht begonnen hat. Lief sie über eine Slot-Zeit (16:00 → 16:01), sank der Zähler mitten im Test (F4).
   // Nur zum Nachweis: W34_UHR="2026-11-30T19:30" nimmt eine andere Uhrzeit (Abend/Vormittag).
-  await page.clock.setFixedTime(process.env.W34_UHR ? new Date(process.env.W34_UHR) : new Date());
+  await page.clock.setFixedTime(uhr);
   const jsFehler = [];
   page.on("pageerror", (e) => jsFehler.push(e.message));
   page.on("dialog", (d) => d.dismiss().catch(() => {}));

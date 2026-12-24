@@ -4,6 +4,10 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.24.4", datum: "2026-12-24", kurz: "Prüfungsreife: Rückmeldung der Leitung in Vorbereitung.",
+    punkte: ["In der Prüfungstestfahrt steht jetzt, ob die Leitung bestätigt oder zurückgezogen hat, mit Datum und Grund.",
+             "Büro › Schüler › Archiv: Nachweise von gelöschten oder gewechselten Schülern stehen unter „Prüfungsreife ohne Akte“.",
+             "Bis zur Freigabe sieht das nur der Super-Admin."] },
   { version: "2026.12.24.3", datum: "2026-12-24", kurz: "Büro: Prüfungsreife bestätigen ist in Vorbereitung.",
     punkte: ["Büro › Schüler-Akte › „Prüfungen“: Dort stehen die Prüfungstestfahrten zum Ansehen und Drucken.",
              "Die Leitung bestätigt die Prüfungsreife. Danach gibt es ein Blatt für den Schüler und den Prüfer.",

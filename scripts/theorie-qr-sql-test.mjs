@@ -70,6 +70,7 @@ ok("Ausweis fremde Fahrschule: nein", "unbekannter_schueler", (await f(BFL, "pub
 // Sitzung
 const start = (uid, lekt, versatzMin, vor = 15, nach = 30) => f(uid, `public.theorie_qr_starten($1::text[], now() + make_interval(mins => $2), $3, $4)`, [lekt, versatzMin, vor, nach]);
 ok("Lektion falsch", "lektion", (await start(FL, ["99"], 0)).fehler);
+ok("Datum morgen: nein", "datum", (await f(FL, "public.theorie_qr_starten(array['1'], now() + interval '1 day')")).fehler);
 ok("Datum weit weg", "datum", (await f(FL, "public.theorie_qr_starten(array['1'], now() - interval '5 days')")).fehler);
 const S = (await start(FL, ["1", "2"], 0)).sitzung;
 ok("Start liefert Sitzung", true, !!S);
@@ -113,7 +114,10 @@ ok("Manuell fremde Fahrschule: nein", "sitzung", (await f(BFL, "public.theorie_q
 ok("Manuell fremder Schüler: nein", "unbekannter_schueler", (await f(FL, "public.theorie_qr_manuell($1,'sb',true)", [S])).fehler);
 
 // Zeitfenster
-const Sf = (await start(FL, ["3"], 60)).sitzung;
+const Sf = (await start(FL, ["3"], 0)).sitzung;
+ok("Fenster: 15 Minuten vor bis 30 Minuten nach Beginn", [15, 30], await q(`select extract(epoch from beginn - ab)::int / 60 v, extract(epoch from bis - beginn)::int / 60 n from public.theorie_qr_sitzungen where id = '${Sf}'`).then((r) => [r[0].v, r[0].n]));
+// Beginn in 60 Minuten: direkt setzen. Über „starten“ wäre das ab 23 Uhr schon morgen, und morgen lehnt der Server ab (24.12.2026: Test war deshalb nachts rot)
+await db.query(`update public.theorie_qr_sitzungen set beginn = now() + interval '60 minutes', ab = now() + interval '45 minutes', bis = now() + interval '90 minutes' where id = $1`, [Sf]);
 ok("zu früh", "zu_frueh", (await ein(Sf, "0000000000", k1, G(4))).fehler);
 ok("zu früh: Stand ohne Code", ["zu_frueh", null], await f(FL, "public.theorie_qr_stand($1)", [Sf]).then((r) => [r.zustand, r.code]));
 await db.query(`update public.theorie_qr_sitzungen set ab = now() - interval '2 hours', bis = now() - interval '1 minute' where id = $1`, [Sf]);

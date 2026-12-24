@@ -22,15 +22,16 @@
   const BILD = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 
   /* ---------- Laden ---------- */
+  async function standHolen(t) { // false: Funktion fehlt oder kein Netz, dann nichts zeigen und beim nächsten Öffnen neu fragen
+    if (t.standZeit && Date.now() - t.standZeit <= 300000) return true;
+    const r = await supa.rpc("pruefungs_testfahrt_stand"); if (r.error) { if (!t.standZeit) t.an = false; return false; }
+    t.an = !!(r.data && r.data.an); t.jahre = (r.data && Number(r.data.jahre)) || 5; t.standZeit = Date.now(); return true;
+  }
   function laden(sid, frisch) {
     const t = st(); if (!darfSehen()) return Promise.resolve(null);
     if (t.laeuft[sid]) return frisch ? t.laeuft[sid].then(() => laden(sid)) : t.laeuft[sid];
     const lauf = (async () => {
-      if (!t.standZeit || Date.now() - t.standZeit > 300000) {
-        const r = await supa.rpc("pruefungs_testfahrt_stand");
-        if (r.error) { if (!t.standZeit) t.an = false; if (t.je[sid]) t.je[sid].fehler = true; return t.je[sid] || null; } // Funktion fehlt oder kein Netz: nichts zeigen, beim nächsten Öffnen neu
-        t.an = !!(r.data && r.data.an); t.jahre = (r.data && Number(r.data.jahre)) || 5; t.standZeit = Date.now();
-      }
+      if (!(await standHolen(t))) { if (t.je[sid]) t.je[sid].fehler = true; return t.je[sid] || null; }
       if (!t.an) return null;
       const [f, b] = await Promise.all([supa.from("pruefungs_testfahrten").select(FAHRT).eq("fahrschule_id", S.fsId).eq("schueler_id", sid).order("beginn", { ascending: false }).limit(50),
         supa.from("pruefungsreife_bestaetigungen").select("*").eq("fahrschule_id", S.fsId).eq("schueler_id", sid).order("bestaetigt_am", { ascending: false }).limit(50)]);
@@ -58,14 +59,16 @@
   const pflichtText = (p) => PF.map(([k, n]) => `${n} ${p[k][0]} von ${p[k][1]}`).join(", ");
   const ohneArt = (x) => { const n = nwStand(x, NW.stand[x.id]).sonderOhneArt; return n ? ` ${n === 1 ? "Eine Sonderfahrt zählt" : n + " Sonderfahrten zählen"} nicht mit, weil die Art fehlt.` : ""; };
   const pflichtFehlt = (p) => !!p && PF.some(([k]) => p[k][0] < p[k][1]);
+  const gutHTML = (b, ueberholt) => (!b ? "" : `<div class="btf-gut${ueberholt ? " alt" : ""}"><div><b>Bestätigt von ${esc(b.bestaetigt_name)}</b><span>am ${tag(b.bestaetigt_am)}</span>${ueberholt ? `<span>Danach gab es eine neuere Testfahrt. Es zählt die letzte.</span>` : ""}</div><div class="knopfreihe">${ueberholt ? "" : `<button type="button" class="knopf haupt" data-btf-druck="${esc(b.id)}">Bestätigung drucken</button>`}${darfBestaetigen() ? `<button type="button" class="knopf" data-btf-zurueck="${esc(b.id)}">Zurückziehen</button>` : ""}</div></div>`);
+  const altHTML = (d, f) => d.best.filter((y) => y.testfahrt_id === f.id && y.zurueck_am).map((y) => `<p class="btf-alt">Bestätigung vom ${tag(y.bestaetigt_am)} zurückgezogen am ${tag(y.zurueck_am)} von ${esc(y.zurueck_name)}. Grund: ${esc(y.zurueck_grund)}</p>`).join("");
   function karteHTML(x, d) {
     const zeilen = d.fahrten.map((f) => {
-      const b = gueltige(d, f), ueberholt = b && neuere(d, f), alt = d.best.filter((y) => y.testfahrt_id === f.id && y.zurueck_am);
+      const b = gueltige(d, f);
       const offen = f.ergebnis === "reif" && !neuere(d, f) && !fertig(x, f) && !b && !d.ohneBest && !d.fehler;
       return `<li class="btf-zeile"><div class="btf-kopf"><div><b>${ergebnis(f)}</b><span>${tag(f.beginn)}, ${minuten(f)}, ${esc(f.fahrlehrer_name)}</span><span>${esc(TK.zahlenText(f.eintraege))}</span></div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>
-        ${b ? `<div class="btf-gut${ueberholt ? " alt" : ""}"><div><b>Bestätigt von ${esc(b.bestaetigt_name)}</b><span>am ${tag(b.bestaetigt_am)}</span>${ueberholt ? `<span>Danach gab es eine neuere Testfahrt. Es zählt die letzte.</span>` : ""}</div><div class="knopfreihe">${ueberholt ? "" : `<button type="button" class="knopf haupt" data-btf-druck="${esc(b.id)}">Bestätigung drucken</button>`}${darfBestaetigen() ? `<button type="button" class="knopf" data-btf-zurueck="${esc(b.id)}">Zurückziehen</button>` : ""}</div></div>` : ""}
+        ${gutHTML(b, b && neuere(d, f))}
         ${offen ? `<div class="btf-offen"><b>${darfBestaetigen() ? "Bitte noch bestätigen" : "Die Leitung muss noch bestätigen"}</b><span data-btf-pflicht>${offenText(x, f)}</span>${darfBestaetigen() ? `<button type="button" class="knopf haupt" data-btf-best="${esc(f.id)}">Prüfen und bestätigen</button>` : ""}</div>` : ""}
-        ${alt.map((y) => `<p class="btf-alt">Bestätigung vom ${tag(y.bestaetigt_am)} zurückgezogen am ${tag(y.zurueck_am)} von ${esc(y.zurueck_name)}. Grund: ${esc(y.zurueck_grund)}</p>`).join("")}</li>`;
+        ${altHTML(d, f)}</li>`;
     }).join("");
     return `<h3>Prüfungstestfahrten</h3>${klasseVon(x) === "B197" ? `<p class="leise">Das ist nicht die B197-Testfahrt.</p>` : ""}${d.fehler ? `<p class="leise">Gerade nicht vollständig geladen. <button type="button" class="knopf" data-btf-neu>Neu laden</button></p>` : ""}${zeilen ? `<ul class="btf-liste">${zeilen}</ul>` : d.fehler ? "" : `<p class="leise">Noch keine. Die Testfahrt startet der Fahrlehrer in der App.</p>`}`;
   }
@@ -123,13 +126,54 @@
     }, "Bestätigen");
     dlg.querySelector(".dialog-inhalt").scrollTop = 0; // kleine Handys: oben anfangen, nicht beim Haken
   }
-  function zurueckDialog(x, b) {
+  const akteDa = (sid) => S.schueler.some((s) => s.id === sid);
+  function zurueckDialog(x, b, danach) {
     if (!b) return;
-    oeffneDialog("Bestätigung zurückziehen", `<p>Die Bestätigung vom ${tag(b.bestaetigt_am)} gilt dann nicht mehr. Ausgedruckte Blätter bitte einsammeln.</p><div class="formular"><label class="voll">Grund<input type="text" name="grund" required minlength="3" maxlength="300" autocomplete="off" placeholder="z. B. falscher Schüler"></label></div>`, async (form) => {
+    oeffneDialog("Bestätigung zurückziehen", `<p>Die Bestätigung vom ${tag(b.bestaetigt_am)} gilt dann nicht mehr. Ausgedruckte Blätter bitte einsammeln.</p>${akteDa(x.id) && x.fahrlehrer_id ? `<p>Sag bitte auch ${esc(lehrerName(x.fahrlehrer_id))} Bescheid, besonders wenn die Prüfung bald ist.</p>` : ""}<div class="formular"><label class="voll">${akteDa(x.id) ? "Grund, auch in der App zu lesen" : "Grund"}<input type="text" name="grund" required minlength="3" maxlength="300" autocomplete="off" placeholder="z. B. falscher Schüler"></label></div>`, async (form) => {
       const r = await senden(form, "Wird zurückgezogen …", supa.rpc("pruefungsreife_zurueckziehen", { p_id: b.id, p_grund: form.grund.value }));
       if (r.error) { toast("Nicht zurückgezogen: " + fehlerText(r), true); return false; }
-      laden(x.id, true).then(() => malen(x)); toast(r.data === false ? "War schon zurückgezogen" : "Bestätigung zurückgezogen"); return true;
+      laden(x.id, true).then(() => (danach ? danach() : malen(x))); toast(r.data === false ? "War schon zurückgezogen" : "Bestätigung zurückgezogen"); return true;
     }, "Zurückziehen");
+  }
+
+  /* ---------- Nachweise ohne Akte: Schüler › Archiv, unter der Tabelle (das Suchfeld darf beim Tippen nicht springen), mit Hinweis neben der Schülerzahl. Nur da, wenn es welche gibt. Die Suche der Seite gilt auch hier ---------- */
+  let ohneOffen = false, ohneMale = null; // ohneMale: zeichnet den Kasten, der gerade zu sehen ist
+  const frageJe = async (ids, abfrage) => { const alle = []; for (let i = 0; i < ids.length; i += 50) { const r = await alleSeiten(() => abfrage(ids.slice(i, i + 50))); if (r.error) return r; alle.push(...r.data); } return { data: alle }; };
+  async function ohneAkteHolen() { // Liste der Schüler-Ids; null = nichts zu zeigen, false = nicht geladen
+    const t = st(), fs = S.fsId, kannte = t.an; if (!darfSehen()) return null;
+    if (!(await standHolen(t))) return kannte ? false : null; if (!t.an) return null;
+    const a = await alleSeiten(() => supa.from("pruefungs_testfahrten").select("id,schueler_id").eq("fahrschule_id", fs).eq("ergebnis", "reif").order("id")); if (a.error) return false;
+    let weg = [...new Set(a.data.map((f) => f.schueler_id))].filter((id) => !akteDa(id)); if (!weg.length) return [];
+    // frisch nachsehen: Ein eben erst angelegter Schüler hat eine Akte, die hier noch nicht geladen ist
+    const s = await frageJe(weg, (l) => supa.from("schueler").select("id,status").eq("fahrschule_id", fs).in("id", l).order("id")); if (s.error) return false;
+    const da = new Set(s.data.filter((y) => y.status !== "geloescht").map((y) => y.id)); weg = weg.filter((id) => !da.has(id)); if (!weg.length) return [];
+    const [f, b] = await Promise.all([frageJe(weg, (l) => supa.from("pruefungs_testfahrten").select(FAHRT).eq("fahrschule_id", fs).in("schueler_id", l).order("beginn", { ascending: false }).order("id")),
+      frageJe(weg, (l) => supa.from("pruefungsreife_bestaetigungen").select("*").eq("fahrschule_id", fs).in("schueler_id", l).order("bestaetigt_am", { ascending: false }).order("id"))]);
+    if (f.error || (b.error && !prTabelleFehlt(b.error)) || st() !== t) return false;
+    for (const id of weg) t.je[id] = { fahrten: f.data.filter((y) => y.schueler_id === id), best: (b.data || []).filter((y) => y.schueler_id === id), ohneBest: !!b.error, fehler: false };
+    return weg;
+  }
+  // o.suche: Text der Schülersuche. o.nurTreffer: Reiter „Alle“, dort nur zeigen, wenn die Suche hier etwas findet
+  function ohneAkte(karte, o) {
+    if (!darfSehen() || !karte) return; const box = document.createElement("div"), suche = String((o && o.suche) || "").trim().toLowerCase(); box.id = "btfOhne"; karte.after(box);
+    const zahl = karte.querySelector("[data-zahl-schueler]"), hin = document.createElement("div"); hin.id = "btfOhneHin"; if (zahl) zahl.after(hin);
+    const holen = () => { const t = st(), los = Date.now(); return ohneAkteHolen().catch(() => false).then((weg) => { if (st() !== t) return; if (weg) { t.ohne = weg; t.ohneZeit = los; } if (ohneMale) ohneMale(weg || t.ohne || [], weg === false); }); }; // Fahrschule inzwischen gewechselt: verwerfen
+    const male = ohneMale = (weg, halb) => {
+      if (!box.isConnected) return; const t = st(), liste = weg.filter((id) => t.je[id] && !akteDa(id)).flatMap((id) => t.je[id].fahrten.filter((f) => f.ergebnis === "reif").map((f) => [id, t.je[id], f])).filter(([, , f]) => !suche || f.schueler_name.toLowerCase().includes(suche)).sort((a, b) => a[2].schueler_name.localeCompare(b[2].schueler_name, "de") || (a[2].beginn < b[2].beginn ? 1 : -1));
+      if (!liste.length && (!halb || (o && o.nurTreffer))) { box.innerHTML = hin.innerHTML = ""; return; }
+      hin.innerHTML = liste.length ? `<button type="button" class="knopf">${liste.length === 1 ? "1 Nachweis" : liste.length + " Nachweise"} ohne Akte weiter unten</button>` : "";
+      if (liste.length) hin.firstElementChild.addEventListener("click", () => { ohneOffen = box.firstElementChild.open = true; box.scrollIntoView({ block: "start" }); box.querySelector("summary").focus({ preventScroll: true }); });
+      box.innerHTML = `<details class="karte nw-details"${ohneOffen || (suche && liste.length) ? " open" : ""}><summary>Prüfungsreife ohne Akte${liste.length ? ` (${liste.length})` : ""}</summary>
+        <p class="leise">Diese Schüler sind gelöscht oder in einer anderen Fahrschule. Der unterschriebene Nachweis bleibt noch ${t.jahre} Jahre nach dem Jahr, in dem die Ausbildung hier endete. Danach wird er von selbst gelöscht.</p>
+        ${halb ? `<p class="leise">Gerade nicht vollständig geladen. <button type="button" class="knopf" data-btf-neu>Neu laden</button></p>` : ""}
+        <ul class="btf-liste">${liste.map(([, d, f]) => `<li class="btf-zeile"><div class="btf-kopf"><div><b>${esc(f.schueler_name)}</b><span>Klasse ${esc(f.klasse)}, Testfahrt am ${tag(f.beginn)}, ${esc(f.fahrlehrer_name)}</span></div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>${gutHTML(gueltige(d, f), neuere(d, f))}${gueltige(d, f) || d.ohneBest ? "" : neuere(d, f) ? `<p class="btf-alt">Danach gab es eine neuere Testfahrt. Es zählt die letzte.</p>` : altHTML(d, f) ? "" : `<p class="btf-alt">Nicht bestätigt</p>`}${altHTML(d, f)}</li>`).join("")}</ul></details>`;
+      const an = (n, fn) => box.querySelectorAll(`[data-btf-${n}]`).forEach((b) => b.addEventListener("click", () => fn(b.getAttribute("data-btf-" + n), b))), vonBest = (id) => liste.find(([, d]) => d.best.some((b) => b.id === id));
+      box.querySelector("summary").addEventListener("click", () => { ohneOffen = !box.firstElementChild.open; });
+      an("ansehen", (id) => ansehen(liste.find(([, , f]) => f.id === id)[2])); an("druck", (id) => bestaetigungDrucken({ id: vonBest(id)[0] }, id, holen));
+      an("zurueck", (id) => { const [sid, d] = vonBest(id); zurueckDialog({ id: sid }, d.best.find((b) => b.id === id), holen); }); an("neu", (_, b) => { b.disabled = true; holen(); });
+    };
+    const t = st(); if (t.an && t.ohne) male(t.ohne); // sofort aus dem Gemerkten: kein Flackern beim Suchen
+    if (!t.ohneZeit || Date.now() - t.ohneZeit > 300000 || (S.geladenAm && S.geladenAm.getTime() > t.ohneZeit)) seiteFertig.then(holen);
   }
 
   /* ---------- Ansehen und drucken ---------- */
@@ -160,14 +204,15 @@
       body: tabelle([["Fahrschüler", i.schueler || ""], ["Geboren am", geb], ["Klasse", i.klasse || ""], ["Prüfungstestfahrt", `${datumDE(i.testfahrt_am)}, ${i.minuten} Minuten`], ["Festgestellt von", `${i.fahrlehrer || ""}, Fahrlehrer`], ["Bestätigt am", tag(b.bestaetigt_am)]])
         + `<p class="btf-satz">Wir bestätigen: Die praktische Ausbildung ist abgeschlossen und die Prüfungsreife ist festgestellt.</p><div class="dunterschrift"><div>Ort, Datum</div><div>${DRUCK.esc(b.bestaetigt_name)}, Inhaber oder verantwortliche Leitung</div></div>` });
   }
-  async function bestaetigungDrucken(x, id) { // vorher kurz nachsehen: ein anderer Platz kann sie zurückgezogen haben (ohne Antwort nach 3 s gilt der Stand auf dem Schirm)
+  async function bestaetigungDrucken(x, id, danach) { // vorher kurz nachsehen: ein anderer Platz kann sie zurückgezogen haben (ohne Antwort nach 3 s gilt der Stand auf dem Schirm)
     const d = (await Promise.race([laden(x.id, true), new Promise((ja) => setTimeout(ja, 3000))])) || st().je[x.id], b = d && d.best.find((y) => y.id === id), f = b && d.fahrten.find((y) => y.id === b.testfahrt_id);
-    if (!b || b.zurueck_am || (f && neuere(d, f))) { malen(x); toast(!b && d && d.fehler ? "Die Bestätigung ist gerade nicht abrufbar. Bitte noch einmal versuchen." : "Diese Bestätigung gilt nicht mehr.", true); return; }
+    if (!b || b.zurueck_am || (f && neuere(d, f))) { danach ? danach() : malen(x); toast(!b && d && d.fehler ? "Die Bestätigung ist gerade nicht abrufbar. Bitte noch einmal versuchen." : "Diese Bestätigung gilt nicht mehr.", true); return; }
     fenster("Bestätigung der Prüfungsreife", bestaetigungHTML(b));
     if (!(b.inhalt || {}).strasse) toast("Auf dem Blatt fehlt die Anschrift der Fahrschule. Sie steht unter Einstellungen › „Vertrag & Briefkopf“ und gilt für die nächste Bestätigung.");
   }
 
   const css = document.createElement("style"); css.textContent = `
+#btfOhneHin:not(:empty){margin:8px 0;}#btfOhne summary::after{content:"";flex:0 0 9px;height:9px;margin:0 6px 4px auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);}#btfOhne details[open] summary::after{margin-bottom:-4px;transform:rotate(225deg);}
 .btf-liste,.btf-stellen{list-style:none;margin:0;padding:0;}.btf-zeile{padding:14px 0;border-top:1px solid var(--line);}.btf-zeile:first-child{border-top:0;}
 .btf-kopf,.btf-gut{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}.btf-kopf>div:first-child,.btf-gut>div:first-child{flex:1 1 200px;min-width:0;}.btf-zeile b,.btf-kopf span,.btf-gut span,.btf-offen span,.btf-offen b{display:block;overflow-wrap:anywhere;}.btf-kopf span,.btf-gut span{color:var(--muted);}
 .btf-gut,.btf-offen{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);}.btf-offen{background:#FFF6E0;border-color:#E0A73E;color:#4A3000;}.btf-offen .knopf{margin-top:10px;background:#24242A;border-color:#24242A;color:#fff;}.btf-gut{background:var(--gruen-soft);border-color:var(--gruen);}.btf-gut.alt{background:none;border-color:var(--line);}.btf-gut .knopfreihe{margin:0;}.btf-vor{margin:14px 0 0;}.btf-alt{margin:10px 0 0;color:var(--muted);overflow-wrap:anywhere;}
@@ -176,5 +221,5 @@
 .btf-stellen li{display:flex;align-items:center;gap:12px;padding:6px 0;}.btf-mini{flex:0 0 34px;height:34px;}.btf-mini svg{display:block;width:100%;height:100%;}
 .btf-sig{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;}.btf-sig figure{flex:1 1 180px;min-width:0;margin:0;}.btf-sig img{display:block;width:100%;background:#fff;border-radius:6px;}.btf-sig figcaption{color:var(--muted);overflow-wrap:anywhere;}`;
   document.head.appendChild(css);
-  window.BTF = { slot, binde, _test: { bestaetigungHTML, laden, st } };
+  window.BTF = { slot, binde, ohneAkte, _test: { bestaetigungHTML, laden, st } };
 })();
