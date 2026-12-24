@@ -25,8 +25,14 @@
     fahrzeug_fristen: "Autos: Fristen", fahrzeug_eintraege: "Autos: Verlauf und Mängel", fahrzeug_eintrag_verursacher: "Autos: Verursacher",
     zahlungsbelege: "Belege", zahlungs_mails: "Zahlungs-Mails", erinnerungs_mails: "Erinnerungs-Mails",
     aenderungsprotokoll: "Änderungsprotokoll", snapshots: "Handy-Stände der Fahrlehrer",
+    rechnungen: "Rechnungen", rechnung_einstellungen: "Rechnungen: Einstellungen", rechnung_zaehler: "Rechnungs-Nummern", kunden_zaehler: "Kunden-Nummern",
+    anmeldungen: "Online-Anmeldungen", anmelde_vertraege: "Online-Anmeldungen: Verträge", anmelde_links: "Online-Anmeldung: Link",
+    vertrag_unterschriften: "Verträge: Unterschriften",
+    schueler_dokumente: "Dokumente der Schüler (nur die Liste)", fs_strecken: "Strecken", nachbesetzung_angebote: "Frei gewordene Stunden: Angebote", nachbesetzung_empfaenger: "Frei gewordene Stunden: Empfänger",
+    arbeitszeiten: "Arbeitszeiten", arbeitszeit_protokoll: "Arbeitszeiten: Änderungen", arbeitszeit_einstellungen: "Arbeitszeiten: Einstellungen",
     theorie_teilnahme: "Theorie-Teilnahme", lc_zuordnung: "LeadConnector-Zuordnung"
   };
+  const RUECKHOLBAR = ["rechnungen", "rechnung_einstellungen", "rechnung_zaehler", "kunden_zaehler", "anmeldungen", "anmelde_vertraege", "anmelde_links", "fs_strecken"];
   const KS = {
     SPALTEN: "id,erstellt_am,automatisch,format,anlass,zaehlung,arten,groesse_bytes",
     name(t) { return NAMEN[t] || String(t || "").replace(/_/g, " "); },
@@ -57,6 +63,8 @@
     wiederherstellbar(b) { return !!(b && b.format >= 2); },
     LIMIT: 60,
     mengeText(n, eins, mehr) { return Number(n).toLocaleString("de-DE") + " " + (Number(n) === 1 ? eins : mehr); },
+    // Kommt beim Zurückholen nicht zurück? „entdeckt“ steht auch an älteren Sicherungen für Bereiche, die inzwischen zurückkommen (seit 23.12.2026)
+    nurGesichert(x) { return x.art === "nur_sichern" ? !/\(nur /.test(x.name) : x.art === "entdeckt" && !RUECKHOLBAR.includes(x.tabelle); },
     zahlText(x) { return x.art === "fehler" ? "nicht gesichert" : String(x.n); }
   };
   if (typeof window !== "undefined") window.KS = KS;

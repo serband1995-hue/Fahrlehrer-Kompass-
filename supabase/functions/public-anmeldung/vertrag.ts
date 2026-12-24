@@ -43,7 +43,7 @@ export function vertragBloecke(i: VertragInhalt, mitEltern: boolean): Block[] {
     { art: "ueberschrift", text: "§ 5 Entgelt" },
     { art: "absatz", text: "Das Entgelt richtet sich nach der Preisliste der Fahrschule, die vor der Unterschrift ausgehändigt wurde. Zahlungsweise und Fälligkeit stehen in der Preisliste. [Vom Anwalt zu ergänzen: Anmeldegebühr, Grundbetrag, Preis je Fahrstunde.]" },
     { art: "ueberschrift", text: "§ 6 Termine und Absage" },
-    { art: "absatz", text: "Fahrstunden können bis 24 Stunden vor Beginn kostenfrei abgesagt werden. Bei späterer Absage oder Nichterscheinen kann die Fahrschule die Stunde berechnen. [Vom Anwalt zu prüfen.]" },
+    { art: "absatz", text: "Für jeden Termin gilt die Absagefrist, die die Fahrschule bei der Terminvereinbarung nennt. Bis dahin ist die Absage kostenfrei. Bei späterer Absage oder Nichterscheinen kann die Fahrschule die Stunde berechnen. [Vom Anwalt zu prüfen.]" },
     { art: "ueberschrift", text: "§ 7 Laufzeit und Kündigung" },
     { art: "absatz", text: "Der Vertrag endet mit bestandener praktischer Prüfung. Beide Seiten können ihn kündigen. [Vom Anwalt zu ergänzen: Fristen und Folgen der Kündigung.]" },
     { art: "ueberschrift", text: "§ 8 Datenschutz" },

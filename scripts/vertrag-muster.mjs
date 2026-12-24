@@ -50,9 +50,10 @@ if (!eigen.paket && A.summe(paket.posten) !== 259000) throw new Error("Paketsumm
 
 const kern = baueDokument(A.vertragOhneUnterschrift(paket));
 const protokoll = { pruefsumme: createHash("sha256").update(kern).digest("hex"), kopie_an: "lena@example.org", sig: [
-  { rolle: "schueler", name: "Lena Musterfrau", zeitIso: "2026-12-23T16:04:00Z", jpeg: bild("zug-1"), weg: "Link per E-Mail" },
-  { rolle: "eltern", name: "Petra Musterfrau", zeitIso: "2026-12-23T18:21:00Z", jpeg: bild("zug-2"), weg: "Eigener Link per E-Mail" },
-  { rolle: "fahrschule", name: "Erika Beispiel (Büro)", zeitIso: "2026-12-24T09:10:00Z", jpeg: bild("zug-3"), weg: "Im Büro angemeldet" },
+  // wie im echten Ablauf (unterschrift.ts): zuerst die Fahrschule, dann jede Person über ihren eigenen Link
+  { rolle: "fahrschule", name: "Erika Beispiel", zeitIso: "2026-12-23T14:40:00Z", jpeg: bild("zug-3"), weg: "Im Büro" },
+  { rolle: "schueler", name: "Lena Musterfrau", zeitIso: "2026-12-23T16:04:00Z", jpeg: bild("zug-1"), weg: "Eigener Link", sofort: true },
+  { rolle: "eltern", name: "Petra Musterfrau", zeitIso: "2026-12-23T18:21:00Z", jpeg: bild("zug-2"), weg: "Eigener Link", sofort: true },
 ] };
 const [stadt, kreis] = eigen.behoerden || [
   { name: "Führerscheinstelle Stadt Musterstadt", termin: "termine.musterstadt.example", antrag: "Bekommen Sie bei der Führerscheinstelle.", stempelfeld: false },

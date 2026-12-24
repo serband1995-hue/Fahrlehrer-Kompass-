@@ -134,6 +134,8 @@ function darfCachen(url) {
   // Die Landingpage im Unterordner serband/ gehört nicht zur App: nicht zwischenspeichern
   // (sonst landen ihre großen Hintergrundvideos im Speicher des Kompass)
   if (url.origin === self.location.origin && url.pathname.indexOf("/serband/") !== -1) return false;
+  // Der Vertragslink trägt den Schlüssel in der Adresse: nie speichern. Ohne Netz erscheint dann auch nicht die App statt des Vertrags.
+  if (url.origin === self.location.origin && url.pathname.endsWith("/vertrag.html")) return false;
   if (url.origin === self.location.origin) return true;
   return ERLAUBTE_FREMDE.indexOf(url.origin) !== -1;
 }
