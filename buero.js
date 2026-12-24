@@ -2431,7 +2431,7 @@ function akteUebersicht(x) {
     </div>`;
 }
 function aktePruefungen(x) {
-  return `<div class="akte-spalte"><section class="karte akte-karte">${pruefungenAkteHTML(x.id)}</section><section class="karte akte-karte">${theorieAkteHTML(x.id)}</section></div>`;
+  return `<div class="akte-spalte"><section class="karte akte-karte">${pruefungenAkteHTML(x.id)}</section>${window.BTF ? BTF.slot(x) : ""}<section class="karte akte-karte">${theorieAkteHTML(x.id)}</section></div>`;
 }
 function akteZahlungen(x) {
   const id = x.id, darf = typeof belegDarf === "function" && belegDarf();
@@ -2516,6 +2516,7 @@ function bindeAkte(ziel) {
   if (r === "konto" && typeof kontoBinde === "function") kontoBinde(ziel, x); // R2 T5
   if (r === "dokumente" && typeof bindeAkteDokumente === "function") bindeAkteDokumente(ziel, x); // R2 T4
   if (r === "vertrag" && window.BVertrag && BVertrag.da()) BVertrag.bindeAkteVertrag(ziel, x); // R4 C
+  if (r === "pruefungen" && window.BTF) BTF.binde(ziel, x); // Prüfungstestfahrt, Teil 2
   if (r === "notizen") {
     bindeNotizBlock(ziel, id, x.fahrlehrer_id); bindeAufgabenBlock(ziel, id);
     const m = AKTE_ENTWURF[id]; // Entwurf, der beim Weg per Browser-Zurück gerettet wurde
