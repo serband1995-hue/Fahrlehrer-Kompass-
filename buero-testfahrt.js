@@ -162,7 +162,7 @@
   }
   async function bestaetigungDrucken(x, id) { // vorher kurz nachsehen: ein anderer Platz kann sie zurückgezogen haben (ohne Antwort nach 3 s gilt der Stand auf dem Schirm)
     const d = (await Promise.race([laden(x.id, true), new Promise((ja) => setTimeout(ja, 3000))])) || st().je[x.id], b = d && d.best.find((y) => y.id === id), f = b && d.fahrten.find((y) => y.id === b.testfahrt_id);
-    if (!b || b.zurueck_am || (f && neuere(d, f))) { malen(x); toast("Diese Bestätigung gilt nicht mehr.", true); return; }
+    if (!b || b.zurueck_am || (f && neuere(d, f))) { malen(x); toast(!b && d && d.fehler ? "Die Bestätigung ist gerade nicht abrufbar. Bitte noch einmal versuchen." : "Diese Bestätigung gilt nicht mehr.", true); return; }
     fenster("Bestätigung der Prüfungsreife", bestaetigungHTML(b));
     if (!(b.inhalt || {}).strasse) toast("Auf dem Blatt fehlt die Anschrift der Fahrschule. Sie steht unter Einstellungen › „Vertrag & Briefkopf“ und gilt für die nächste Bestätigung.");
   }

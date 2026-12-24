@@ -77,7 +77,8 @@ await q(`update public.schueler set fahrschule_id = '${B}' where id = 's1'`); ok
   await s("fc", `${J - 6}-12-01`, null); await f("alteFahrt", "fc", `${J - 6}-11-15T10:00:00Z`); await f("spaetereFahrt", "fc", `${J - 5}-02-01T10:00:00Z`); await s("fd", null, null); await f("faehrtNoch", "fd", `${J - 9}-02-01T10:00:00Z`);
   await s("fe", `${J - 6}-03-01`, null); await f("ohneDatum", "fe", `${J - 6}-02-01T10:00:00Z`); await s("fe2", `${J - 6}-03-01`, null); await f("silvester", "fe2", `${J - 6}-12-31T23:30:00Z`);
   await s("ff", `${J - 5}-02-01`, null); await f("abgebrochen", "ff", `${J - 6}-12-01T10:00:00Z`); await s("fg", null, null); await f("bestaetigtSpaeter", "fg", `${J - 6}-12-01T10:00:00Z`); await best(LA, F.bestaetigtSpaeter); await q("update public.schueler set inaktiv_seit = $1 where id = 'fg'", [`${J - 6}-12-05`]);
-  ok("Frist zählt ab dem Ende der Ausbildung, nicht ab der Testfahrt; danach ist alles weg", ["abgebrochen", "alteFahrt", "bestaetigtSpaeter", "bestandenImJanuar", "faehrtNoch", "silvester", "spaetereFahrt"], await da());
+  await s("fh", `${J - 5}-02-01`, `${J - 12}-05-05`); await f("zweiteKlasse", "fh", `${J - 6}-12-10T10:00:00Z`); // früher B bestanden, dann neue Klasse, ohne Prüfung ins Archiv
+  ok("Frist zählt ab dem Ende der Ausbildung, nicht ab der Testfahrt; danach ist alles weg", ["abgebrochen", "alteFahrt", "bestaetigtSpaeter", "bestandenImJanuar", "faehrtNoch", "silvester", "spaetereFahrt", "zweiteKlasse"], await da());
   ok("Aufräumen darf weiter kein Konto selbst starten", true, /permission denied/.test(await fehler(() => als(SA, () => q("select public.pruefungs_testfahrten_aufraeumen()")))));
 }
 ok("Rückweg bricht ab, solange es Bestätigungen gibt", true, /Bestätigungen/.test(await fehler(() => db.exec(RUECK)))); await db.exec("rollback"); await db.exec("delete from public.pruefungsreife_bestaetigungen"); await db.exec(RUECK);

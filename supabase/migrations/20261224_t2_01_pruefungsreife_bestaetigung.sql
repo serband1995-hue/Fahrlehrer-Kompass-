@@ -109,7 +109,8 @@ revoke all on function public.pruefungsreife_fest(), public.pruefungsreife_darf(
 grant execute on function public.pruefungsreife_bestaetigen(uuid, boolean, jsonb), public.pruefungsreife_zurueckziehen(uuid, text) to authenticated;
 
 -- Frist (ersetzt die Fassung aus Teil 1): Die Jahre zählen ab dem Ende des Jahres, in dem die Ausbildung fertig war, nicht ab der Testfahrt.
--- Fertig = das späteste von: letzte Testfahrt des Schülers, letzte Bestätigung, bestandene Praxis (nie bestanden: Tag des Archivs). Fährt der Schüler noch, bleibt alles.
+-- Fertig = das späteste von: letzte Testfahrt des Schülers, letzte Bestätigung, bestandene Praxis (nicht bestanden, oder nur früher in einer anderen Klasse: Tag des Archivs). Fährt der Schüler noch, bleibt alles.
+-- Ist der Schüler gelöscht, kennt die Datenbank nur noch Testfahrt und Bestätigung: Dann zählt das spätere der beiden.
 -- „Fährt noch“ heißt aktiv UND nicht im Archiv: Teil 1 hat nur status geprüft, der bleibt im Archiv aber „aktiv“, damit wäre nie etwas gelöscht worden.
 -- Wird t1_01 allein noch einmal eingespielt, setzt es diese Frist und den Schalter zurück: danach immer diese Datei.
 create or replace function public.pruefungs_testfahrten_aufraeumen() returns integer
@@ -120,7 +121,7 @@ begin
   delete from public.pruefungs_testfahrten t
    where (greatest((t.ende at time zone 'Europe/Berlin')::date, (select max((x.ende at time zone 'Europe/Berlin')::date) from public.pruefungs_testfahrten x where x.schueler_id = t.schueler_id and x.fahrschule_id = t.fahrschule_id),
                    (select max((b.bestaetigt_am at time zone 'Europe/Berlin')::date) from public.pruefungsreife_bestaetigungen b where b.schueler_id = t.schueler_id and b.fahrschule_id = t.fahrschule_id),
-                   (select coalesce(s.praxis_bestanden_am, s.inaktiv_seit) from public.schueler s where s.id = t.schueler_id and s.fahrschule_id = t.fahrschule_id))
+                   (select case when s.praxis_bestanden_am >= (t.ende at time zone 'Europe/Berlin')::date then s.praxis_bestanden_am else s.inaktiv_seit end from public.schueler s where s.id = t.schueler_id and s.fahrschule_id = t.fahrschule_id))
             < (date_trunc('year', now() at time zone 'Europe/Berlin') - make_interval(years => public.pruefungs_testfahrt_jahre()))::date
           and not exists (select 1 from public.schueler s where s.id = t.schueler_id and s.status = 'aktiv' and s.inaktiv_seit is null))
       or (t.ergebnis = 'runde' and not exists (select 1 from public.schueler s where s.id = t.schueler_id));
