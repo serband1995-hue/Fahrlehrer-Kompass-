@@ -144,6 +144,9 @@ for (const g of GROESSEN) {
   const leisteOffen = () => page.evaluate(() => !!DRAW.drawerOpen);
   // Frei antippbar? (nichts liegt darüber – so wurden die alten Fehler „verdeckt“ gefunden)
   const frei = (sel) => page.evaluate((sel) => { const x = document.querySelector(sel); if (!x || x.offsetParent === null) return false; const r = x.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (e === x || x.contains(e)); }, sel);
+  // Ein Fenster gleitet nach closeSheet noch etwa 0,26 s nach unten und liegt so lange über den Knöpfen. Warten, bis es wirklich weg ist, statt fester Zeit
+  // (24.12.2026: auf einem langsamen GitHub-Rechner reichten 0,2 s nicht). Nach 3 s geht es weiter: Bleibt es stehen, meldet frei() es wie bisher als verdeckt.
+  const blattWeg = async () => { await page.waitForFunction(() => { const b = document.getElementById("sheet"), d = document.getElementById("scrim"); return (!b || b.getBoundingClientRect().top >= window.innerHeight - 1) && (!d || getComputedStyle(d).visibility === "hidden"); }, null, { timeout: 3000 }).catch(() => console.log(`HINWEIS ${g.name}: Fenster ist nach 3 s noch nicht weg`)); };
   let verdeckt = 0;
   const tippeFrei = async (sel) => { if (!(await frei(sel))) { verdeckt++; console.log(`HINWEIS ${g.name}: ${sel} ist verdeckt oder unsichtbar`); } await tippe(sel); };
   const leiste = async (tab) => { if (!(await leisteOffen())) await tippeFrei("#tvLeisteKnopf"); if (tab) await tippeFrei(`#tdTabs .td-tab[data-tab="${tab}"]`); };
@@ -282,7 +285,7 @@ for (const g of GROESSEN) {
   pruefe(t("24 Radierer löscht den Strich"), (await zustand()).strokes === 2 && (await strichDa()) === 0, await strichDa());
   await tippeFrei("#dbErase"); await warte(250);
   pruefe(t("24a zweites Tippen auf Radierer: Einstellungen"), await page.evaluate(() => !!document.getElementById("erClearStrokes") && !!document.getElementById("erStroke")));
-  await page.evaluate(() => closeSheet()); await warte(250);
+  await page.evaluate(() => closeSheet()); await blattWeg(); await warte(250);
   await tippeFrei("#dbSelect");
   pruefe(t("25 zurück zur Auswahl"), (await zustand()).tool === "select");
 
@@ -437,11 +440,11 @@ for (const g of GROESSEN) {
   await page.evaluate(() => { const o = { id: DRAW.seq++, type: "ampel", x: 80, y: 80, scale: 1, rot: 0 }; DRAW.objects.push(o); DRAW.selId = o.id; render(); }); await warte();
   await aktion("props"); await warte(250);
   pruefe(t("33e Ampelphase einstellbar (Rot, Rot-Gelb, Gelb, Grün)"), await page.evaluate(() => ["rot", "rotgelb", "gelb", "gruen"].every((k) => !!document.querySelector(`#sheet [data-ph="${k}"]`))));
-  await page.evaluate(() => closeSheet()); await warte(200);
+  await page.evaluate(() => closeSheet()); await blattWeg(); await warte(200);
   await page.evaluate(() => { DRAW.strassenFrei = true; DRAW.selId = DRAW.objects.find((o) => o.type === "band_h").id; render(); }); await warte();
   await aktion("props"); await warte(250);
   pruefe(t("33f Straße einstellen (Spuren, Radweg, Gehweg) erreichbar"), await page.evaluate(() => !!document.getElementById("bdOk") && !!document.querySelector("#sheet [data-sl]")));
-  await page.evaluate(() => { closeSheet(); DRAW.strassenFrei = false; DRAW.selId = null; render(); }); await warte(200);
+  await page.evaluate(() => { closeSheet(); DRAW.strassenFrei = false; DRAW.selId = null; render(); }); await blattWeg(); await warte(200);
   if (schmal) await schliessen();
 
   // 8c. Vollbild: Reiterleiste der App weg, Tafel wird höher; wieder aus
