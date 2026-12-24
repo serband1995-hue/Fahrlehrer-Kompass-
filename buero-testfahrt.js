@@ -129,15 +129,15 @@
   const akteDa = (sid) => S.schueler.some((s) => s.id === sid);
   function zurueckDialog(x, b, danach) {
     if (!b) return;
-    oeffneDialog("Bestätigung zurückziehen", `<p>Die Bestätigung vom ${tag(b.bestaetigt_am)} gilt dann nicht mehr. Ausgedruckte Blätter bitte einsammeln.</p>${akteDa(x.id) && x.fahrlehrer_id ? `<p>Sag bitte auch ${esc(lehrerName(x.fahrlehrer_id))} Bescheid, besonders wenn die Prüfung bald ist.</p>` : ""}<div class="formular"><label class="voll">Grund, auch in der App zu lesen<input type="text" name="grund" required minlength="3" maxlength="300" autocomplete="off" placeholder="z. B. falscher Schüler"></label></div>`, async (form) => {
+    oeffneDialog("Bestätigung zurückziehen", `<p>Die Bestätigung vom ${tag(b.bestaetigt_am)} gilt dann nicht mehr. Ausgedruckte Blätter bitte einsammeln.</p>${akteDa(x.id) && x.fahrlehrer_id ? `<p>Sag bitte auch ${esc(lehrerName(x.fahrlehrer_id))} Bescheid, besonders wenn die Prüfung bald ist.</p>` : ""}<div class="formular"><label class="voll">${akteDa(x.id) ? "Grund, auch in der App zu lesen" : "Grund"}<input type="text" name="grund" required minlength="3" maxlength="300" autocomplete="off" placeholder="z. B. falscher Schüler"></label></div>`, async (form) => {
       const r = await senden(form, "Wird zurückgezogen …", supa.rpc("pruefungsreife_zurueckziehen", { p_id: b.id, p_grund: form.grund.value }));
       if (r.error) { toast("Nicht zurückgezogen: " + fehlerText(r), true); return false; }
       laden(x.id, true).then(() => (danach ? danach() : malen(x))); toast(r.data === false ? "War schon zurückgezogen" : "Bestätigung zurückgezogen"); return true;
     }, "Zurückziehen");
   }
 
-  /* ---------- Nachweise ohne Akte: Schüler › Archiv, über der Tabelle, zugeklappt. Nur da, wenn es welche gibt. Die Suche der Seite gilt auch hier ---------- */
-  let ohneOffen = false, ohneLauf = 0;
+  /* ---------- Nachweise ohne Akte: Schüler › Archiv, unter der Tabelle (das Suchfeld darf beim Tippen nicht springen), mit Hinweis neben der Schülerzahl. Nur da, wenn es welche gibt. Die Suche der Seite gilt auch hier ---------- */
+  let ohneOffen = false, ohneMale = null; // ohneMale: zeichnet den Kasten, der gerade zu sehen ist
   const frageJe = async (ids, abfrage) => { const alle = []; for (let i = 0; i < ids.length; i += 50) { const r = await alleSeiten(() => abfrage(ids.slice(i, i + 50))); if (r.error) return r; alle.push(...r.data); } return { data: alle }; };
   async function ohneAkteHolen() { // Liste der Schüler-Ids; null = nichts zu zeigen, false = nicht geladen
     const t = st(), fs = S.fsId, kannte = t.an; if (!darfSehen()) return null;
@@ -154,23 +154,26 @@
     return weg;
   }
   // o.suche: Text der Schülersuche. o.nurTreffer: Reiter „Alle“, dort nur zeigen, wenn die Suche hier etwas findet
-  function ohneAkte(vor, o) {
-    if (!darfSehen() || !vor) return; const nr = ++ohneLauf, box = document.createElement("div"), suche = String((o && o.suche) || "").trim().toLowerCase(); box.id = "btfOhne"; vor.before(box);
-    const holen = () => ohneAkteHolen().catch(() => false).then((weg) => { const t = st(); if (weg) { t.ohne = weg; t.ohneZeit = Date.now(); } if (nr === ohneLauf && box.isConnected) male(weg || t.ohne || [], weg === false); });
-    const male = (weg, halb) => {
-      const t = st(), liste = weg.filter((id) => t.je[id]).flatMap((id) => t.je[id].fahrten.filter((f) => f.ergebnis === "reif").map((f) => [id, t.je[id], f])).filter(([, , f]) => !suche || f.schueler_name.toLowerCase().includes(suche)).sort((a, b) => a[2].schueler_name.localeCompare(b[2].schueler_name, "de") || (a[2].beginn < b[2].beginn ? 1 : -1));
-      if (!liste.length && (!halb || (o && o.nurTreffer))) { box.innerHTML = ""; return; }
+  function ohneAkte(karte, o) {
+    if (!darfSehen() || !karte) return; const box = document.createElement("div"), suche = String((o && o.suche) || "").trim().toLowerCase(); box.id = "btfOhne"; karte.after(box);
+    const zahl = karte.querySelector("[data-zahl-schueler]"), hin = document.createElement("div"); hin.id = "btfOhneHin"; if (zahl) zahl.after(hin);
+    const holen = () => { const t = st(), los = Date.now(); return ohneAkteHolen().catch(() => false).then((weg) => { if (st() !== t) return; if (weg) { t.ohne = weg; t.ohneZeit = los; } if (ohneMale) ohneMale(weg || t.ohne || [], weg === false); }); }; // Fahrschule inzwischen gewechselt: verwerfen
+    const male = ohneMale = (weg, halb) => {
+      if (!box.isConnected) return; const t = st(), liste = weg.filter((id) => t.je[id] && !akteDa(id)).flatMap((id) => t.je[id].fahrten.filter((f) => f.ergebnis === "reif").map((f) => [id, t.je[id], f])).filter(([, , f]) => !suche || f.schueler_name.toLowerCase().includes(suche)).sort((a, b) => a[2].schueler_name.localeCompare(b[2].schueler_name, "de") || (a[2].beginn < b[2].beginn ? 1 : -1));
+      if (!liste.length && (!halb || (o && o.nurTreffer))) { box.innerHTML = hin.innerHTML = ""; return; }
+      hin.innerHTML = liste.length ? `<button type="button" class="knopf">${liste.length === 1 ? "1 Nachweis" : liste.length + " Nachweise"} ohne Akte weiter unten</button>` : "";
+      if (liste.length) hin.firstElementChild.addEventListener("click", () => { ohneOffen = box.firstElementChild.open = true; box.scrollIntoView({ block: "start" }); box.querySelector("summary").focus({ preventScroll: true }); });
       box.innerHTML = `<details class="karte nw-details"${ohneOffen || (suche && liste.length) ? " open" : ""}><summary>Prüfungsreife ohne Akte${liste.length ? ` (${liste.length})` : ""}</summary>
         <p class="leise">Diese Schüler sind gelöscht oder in einer anderen Fahrschule. Der unterschriebene Nachweis bleibt noch ${t.jahre} Jahre nach dem Jahr, in dem die Ausbildung hier endete. Danach wird er von selbst gelöscht.</p>
         ${halb ? `<p class="leise">Gerade nicht vollständig geladen. <button type="button" class="knopf" data-btf-neu>Neu laden</button></p>` : ""}
-        <ul class="btf-liste">${liste.map(([, d, f]) => `<li class="btf-zeile"><div class="btf-kopf"><div><b>${esc(f.schueler_name)}</b><span>Klasse ${esc(f.klasse)}, Testfahrt am ${tag(f.beginn)}, ${esc(f.fahrlehrer_name)}</span></div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>${gutHTML(gueltige(d, f), neuere(d, f))}${altHTML(d, f)}</li>`).join("")}</ul></details>`;
+        <ul class="btf-liste">${liste.map(([, d, f]) => `<li class="btf-zeile"><div class="btf-kopf"><div><b>${esc(f.schueler_name)}</b><span>Klasse ${esc(f.klasse)}, Testfahrt am ${tag(f.beginn)}, ${esc(f.fahrlehrer_name)}</span></div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>${gutHTML(gueltige(d, f), neuere(d, f))}${gueltige(d, f) || d.ohneBest ? "" : neuere(d, f) ? `<p class="btf-alt">Danach gab es eine neuere Testfahrt. Es zählt die letzte.</p>` : altHTML(d, f) ? "" : `<p class="btf-alt">Nicht bestätigt</p>`}${altHTML(d, f)}</li>`).join("")}</ul></details>`;
       const an = (n, fn) => box.querySelectorAll(`[data-btf-${n}]`).forEach((b) => b.addEventListener("click", () => fn(b.getAttribute("data-btf-" + n), b))), vonBest = (id) => liste.find(([, d]) => d.best.some((b) => b.id === id));
       box.querySelector("summary").addEventListener("click", () => { ohneOffen = !box.firstElementChild.open; });
       an("ansehen", (id) => ansehen(liste.find(([, , f]) => f.id === id)[2])); an("druck", (id) => bestaetigungDrucken({ id: vonBest(id)[0] }, id, holen));
       an("zurueck", (id) => { const [sid, d] = vonBest(id); zurueckDialog({ id: sid }, d.best.find((b) => b.id === id), holen); }); an("neu", (_, b) => { b.disabled = true; holen(); });
     };
     const t = st(); if (t.an && t.ohne) male(t.ohne); // sofort aus dem Gemerkten: kein Flackern beim Suchen
-    if (!t.ohneZeit || Date.now() - t.ohneZeit > 300000) seiteFertig.then(holen);
+    if (!t.ohneZeit || Date.now() - t.ohneZeit > 300000 || (S.geladenAm && S.geladenAm.getTime() > t.ohneZeit)) seiteFertig.then(holen);
   }
 
   /* ---------- Ansehen und drucken ---------- */
@@ -209,6 +212,7 @@
   }
 
   const css = document.createElement("style"); css.textContent = `
+#btfOhneHin:not(:empty){margin:8px 0;}#btfOhne summary::after{content:"";flex:0 0 9px;height:9px;margin:0 6px 4px auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);}#btfOhne details[open] summary::after{margin-bottom:-4px;transform:rotate(225deg);}
 .btf-liste,.btf-stellen{list-style:none;margin:0;padding:0;}.btf-zeile{padding:14px 0;border-top:1px solid var(--line);}.btf-zeile:first-child{border-top:0;}
 .btf-kopf,.btf-gut{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}.btf-kopf>div:first-child,.btf-gut>div:first-child{flex:1 1 200px;min-width:0;}.btf-zeile b,.btf-kopf span,.btf-gut span,.btf-offen span,.btf-offen b{display:block;overflow-wrap:anywhere;}.btf-kopf span,.btf-gut span{color:var(--muted);}
 .btf-gut,.btf-offen{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);}.btf-offen{background:#FFF6E0;border-color:#E0A73E;color:#4A3000;}.btf-offen .knopf{margin-top:10px;background:#24242A;border-color:#24242A;color:#fff;}.btf-gut{background:var(--gruen-soft);border-color:var(--gruen);}.btf-gut.alt{background:none;border-color:var(--line);}.btf-gut .knopfreihe{margin:0;}.btf-vor{margin:14px 0 0;}.btf-alt{margin:10px 0 0;color:var(--muted);overflow-wrap:anywhere;}

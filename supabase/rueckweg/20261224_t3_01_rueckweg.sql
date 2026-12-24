@@ -33,6 +33,21 @@ begin
       or (t.ergebnis = 'runde' and not exists (select 1 from public.schueler s where s.id = t.schueler_id));
   get diagnostics n = row_count; return n;
 end $function$;
+create or replace function public.pruefungs_testfahrt_loeschen(p_id uuid) returns boolean
+ language plpgsql security definer set search_path to 'public'
+as $function$
+declare t public.pruefungs_testfahrten;
+begin
+  select * into t from public.pruefungs_testfahrten where id = p_id for update;
+  if not found then return false; end if;
+  if not (coalesce(public.zm_darf(t.fahrschule_id), false) or exists (select 1 from public.profiles p where p.id = auth.uid() and coalesce(p.aktiv, true) and p.id = t.fahrlehrer_id and p.fahrschule_id = t.fahrschule_id and p.rolle in ('fahrlehrer', 'fahrschule_admin'))) then
+    raise exception 'Diese Testfahrt darfst du nicht löschen.' using errcode = '42501'; end if;
+  if t.ergebnis <> 'runde' then raise exception 'Ein unterschriebener Nachweis muss % Jahre bleiben und kann nicht gelöscht werden.', public.pruefungs_testfahrt_jahre() using errcode = '22023'; end if;
+  delete from public.pruefungs_testfahrten where id = p_id;
+  insert into public.aenderungsprotokoll (fahrschule_id, tabelle, datensatz_id, feld, geaendert_von, grund)
+  values (t.fahrschule_id, 'pruefungs_testfahrten', p_id::text, 'endgueltig_geloescht', auth.uid(), 'Testfahrt ohne Nachweis gelöscht');
+  return true;
+end $function$;
 drop function if exists public.pruefungs_testfahrt_hebt_auf(text, uuid, text, timestamptz);
 alter table public.pruefungs_testfahrten drop column if exists ausbildung_ende;
 commit;

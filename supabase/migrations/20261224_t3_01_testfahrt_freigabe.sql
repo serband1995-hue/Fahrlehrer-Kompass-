@@ -50,6 +50,24 @@ as $function$
                   where r.schueler_id = p_schueler and r.fahrschule_id = p_fs and r.klasse = p_klasse and r.ergebnis = 'reif' and r.beginn < p_beginn);
 $function$;
 
+-- Von Hand löschen (Fassung aus Teil 1, dazu die Prüfung oben): Sonst gälte die alte Bestätigung wieder, ohne dass die Leitung es merkt.
+create or replace function public.pruefungs_testfahrt_loeschen(p_id uuid) returns boolean
+ language plpgsql security definer set search_path to 'public'
+as $function$
+declare t public.pruefungs_testfahrten;
+begin
+  select * into t from public.pruefungs_testfahrten where id = p_id for update;
+  if not found then return false; end if;
+  if not (coalesce(public.zm_darf(t.fahrschule_id), false) or exists (select 1 from public.profiles p where p.id = auth.uid() and coalesce(p.aktiv, true) and p.id = t.fahrlehrer_id and p.fahrschule_id = t.fahrschule_id and p.rolle in ('fahrlehrer', 'fahrschule_admin'))) then
+    raise exception 'Diese Testfahrt darfst du nicht löschen.' using errcode = '42501'; end if;
+  if t.ergebnis <> 'runde' then raise exception 'Ein unterschriebener Nachweis muss % Jahre bleiben und kann nicht gelöscht werden.', public.pruefungs_testfahrt_jahre() using errcode = '22023'; end if;
+  if public.pruefungs_testfahrt_hebt_auf(t.schueler_id, t.fahrschule_id, t.klasse, t.beginn) then raise exception 'Diese Testfahrt hebt eine Bestätigung der Leitung auf. Zuerst muss die Leitung die Bestätigung zurückziehen.' using errcode = '22023'; end if;
+  delete from public.pruefungs_testfahrten where id = p_id;
+  insert into public.aenderungsprotokoll (fahrschule_id, tabelle, datensatz_id, feld, geaendert_von, grund)
+  values (t.fahrschule_id, 'pruefungs_testfahrten', p_id::text, 'endgueltig_geloescht', auth.uid(), 'Testfahrt ohne Nachweis gelöscht');
+  return true;
+end $function$;
+
 -- Akte gelöscht, als gelöscht markiert oder in einer anderen Fahrschule: Tag merken, an dem die Ausbildung hier endete.
 -- Bestandene Praxis (nicht aus einer früheren Klasse), sonst Tag des Archivs, sonst heute. Eine Funktion für beide Auslöser: Spielt jemand t1_01 allein ein, klemmt danach kein Speichern am Schüler.
 create or replace function public.pruefungs_testfahrt_schueler_weg() returns trigger
@@ -60,7 +78,8 @@ begin
   if tg_op = 'DELETE' then 
     delete from public.pruefungs_testfahrten t where t.schueler_id = old.id and t.ergebnis = 'runde' and not public.pruefungs_testfahrt_hebt_auf(t.schueler_id, t.fahrschule_id, t.klasse, t.beginn); end if;
   update public.pruefungs_testfahrten t
-     set ausbildung_ende = greatest(t.ausbildung_ende, case when old.praxis_bestanden_am >= (t.ende at time zone 'Europe/Berlin')::date then old.praxis_bestanden_am
+     set ausbildung_ende = greatest(t.ausbildung_ende, case when t.ergebnis = 'runde' then coalesce(t.ausbildung_ende, heute) -- hier zählt nur der Tag des Löschens (30 Tage, siehe Aufräumen c)
+                                                       when old.praxis_bestanden_am >= (t.ende at time zone 'Europe/Berlin')::date then old.praxis_bestanden_am
                                                        when old.status = 'geloescht' and t.ausbildung_ende is not null then t.ausbildung_ende -- schon gemerkt: spätes Löschen verlängert nichts
                                                        else coalesce(old.inaktiv_seit, heute) end)
    where t.schueler_id = old.id and t.fahrschule_id = old.fahrschule_id;

@@ -65,7 +65,7 @@
     const s = stand(), sb = supa(), u = uid(); if (!u || !TF.an()) return false; let ok = false;
     if (sb) try {
       const [r, l] = await Promise.all([sb.from("pruefungs_testfahrten").select(FELDER).eq("schueler_id", sid).order("beginn", { ascending: false }).limit(50),
-        Promise.resolve(sb.rpc("pruefungsreife_stand", { p_schueler: sid })).catch(() => ({ error: { code: "" } }))]);
+        Promise.race([Promise.resolve(sb.rpc("pruefungsreife_stand", { p_schueler: sid })), new Promise((ja) => setTimeout(() => ja({ error: { code: "" } }), 5000))]).catch(() => ({ error: { code: "" } }))]); // hängt nur dieser Teil: nach 5 s ohne ihn weiter
       if (uid() !== u) return false;
       if (!r.error && Array.isArray(r.data)) {
         // Stand der Leitung an die Fahrt hängen. Nur sein Teil fehlt: den bekannten behalten. Gibt es die Funktion noch nicht: nichts wissen, nichts zeigen.
@@ -79,11 +79,12 @@
   };
   // Was die Leitung zu dieser Fahrt gesagt hat, für alle Stellen gleich. null = nichts zu sagen oder nicht bekannt
   function leitung(f) {
-    const l = f && !f.wartet && f.ergebnis === "reif" && f.leitung; if (!l || !l.stand) return null;
+    const l = f && !f.wartet && f.ergebnis === "reif" && f.leitung; if (!l) return null;
     const neuere = fahrten(f.schueler_id).some((y) => y.klasse === f.klasse && new Date(y.beginn) > new Date(f.beginn)); // auch eine, die noch im Handy wartet
     if (l.stand === "zurueck") return { art: "weg", kurz: "Bestätigung zurückgezogen", text: "Bestätigung zurückgezogen am " + tag(l.am), grund: l.grund || "" };
-    if (neuere) return l.stand === "bestaetigt" ? { art: "alt", kurz: "", text: "War bestätigt. Es zählt die neuere Testfahrt." } : null;
-    return l.stand === "bestaetigt" ? { art: "gut", kurz: "von der Leitung bestätigt", text: "Von der Leitung bestätigt am " + tag(l.am) } : { art: "offen", kurz: "noch nicht bestätigt", text: "Von der Leitung noch nicht bestätigt" };
+    if (neuere) return { art: "alt", kurz: "", text: (l.stand === "bestaetigt" ? "War bestätigt. " : "") + "Es zählt die neuere Testfahrt." };
+    if (!l.stand) return null;
+    return l.stand === "bestaetigt" ? { art: "gut", kurz: "von der Leitung bestätigt", text: "Von der Leitung bestätigt am " + tag(l.am) } : { art: "offen", kurz: "Leitung muss noch bestätigen", text: "Von der Leitung noch nicht bestätigt" };
   }
   // „Bestätigt“ kann inzwischen zurückgezogen sein: Solange nicht in den letzten 10 Minuten geladen, steht dabei, von wann der Stand ist
   const frisch = (f) => !veraltet.has(f.schueler_id) && Date.now() - new Date(f.leitung.geladen).getTime() < 600000;
@@ -174,11 +175,11 @@
     const kl = TK.klasse(s.form), regel = kl && TK.regel(stand().regeln, kl), liste = fahrten(sid), o = fahrt(), meine = o && o.sid === sid, f = letzte(sid), lt = !meine && leitung(f);
     const kopf = meine ? [status(sid), o.phase === "fahrt" ? "Die Uhr läuft weiter." : "Es fehlt noch deine Entscheidung."]
       : lt && lt.art === "weg" ? [lt.kurz, "Am " + tag(f.leitung.am) + " von der Leitung", "Grund: " + lt.grund, wasNun(f, lt)]
-      : f && f.ergebnis === "reif" ? ["Prüfungsreif", "Festgestellt am " + tag(f.ende), lt && lt.text, lt && wasNun(f, lt)] : ["Noch nicht prüfungsreif", f ? "Letzte Testfahrt: noch eine Runde" : andereKlasse(sid, kl) ? `In Klasse ${kl} gab es noch keine Prüfungstestfahrt.` : "Es gab noch keine Prüfungstestfahrt."];
+      : f && f.ergebnis === "reif" ? ["Prüfungsreif", "Festgestellt am " + tag(f.ende), lt && lt.text, lt && wasNun(f, lt)] : ["Noch nicht prüfungsreif", f ? "Letzte Testfahrt: noch eine Runde" : liste.length ? `In ${kl ? "Klasse " + kl : "der jetzigen Klasse"} gab es noch keine Prüfungstestfahrt.` : "Es gab noch keine Prüfungstestfahrt."];
     view.innerHTML = `<div class="view-inner tf-seite fade-up" data-sid="${e(sid)}">
       <h1 class="tf-name">${e(s.name)}</h1>
       <section class="tf-kasten${lt && lt.art === "weg" ? " tf-achtung" : ""}" id="tfKopf"><b>${e(kopf[0])}</b>${kopf.slice(1).concat(lt ? standVom(f) : "").filter(Boolean).map((z) => `<span>${e(z)}</span>`).join("")}</section>
-      ${liste.length ? `<section class="tf-kasten tf-liste">${liste.map((x, i) => `<button type="button" data-tf="${e(x.id)}"><span><b>Testfahrt ${liste.length - i}</b><span>${x.klasse !== kl ? "Klasse " + e(x.klasse) + ", " : ""}${tag(x.beginn)}, ${x.ergebnis === "reif" ? "prüfungsreif" : "noch eine Runde"}</span><span>${e(TK.zahlenText(x.eintraege))}</span>${((l) => (l && (meine || x !== f) ? `<span${l.art === "weg" ? ' class="tf-wartet"' : ""}>${e(l.text)}</span>` : ""))(leitung(x))}${x.wartet ? `<span class="tf-wartet">${x.fehler ? "Nicht gespeichert: " + e(x.fehler) : "Wird übertragen, sobald Internet da ist"}</span>` : ""}</span><span class="tf-link">Ansehen</span></button>`).join("")}</section>` : ""}
+      ${liste.length ? `<section class="tf-kasten tf-liste">${liste.map((x, i) => `<button type="button" data-tf="${e(x.id)}"><span><b>Testfahrt ${liste.length - i}</b><span>${x.klasse !== kl ? "Klasse " + e(x.klasse) + ", " : ""}${tag(x.beginn)}, ${x.ergebnis === "reif" ? "prüfungsreif" : "noch eine Runde"}</span><span>${e(TK.zahlenText(x.eintraege))}</span>${((l) => (l && (meine || x !== f) ? `<span>${e(l.text)}</span>` : ""))(leitung(x))}${x.wartet ? `<span class="tf-wartet">${x.fehler ? "Nicht gespeichert: " + e(x.fehler) : "Wird übertragen, sobald Internet da ist"}</span>` : ""}</span><span class="tf-link">Ansehen</span></button>`).join("")}</section>` : ""}
       ${!regel ? `<section class="tf-kasten"><span>Für diese Klasse gibt es die Prüfungstestfahrt noch nicht.</span></section>` : meine ? "" : `<section class="tf-kasten"><b>Vor dem Start</b><span>Handy in die Halterung stecken</span><span>${regel.gesamt} Minuten, davon ${regel.fahrzeit} reine Fahrzeit</span><span>Zwei Fahrstunden einplanen</span><span>Kein Standort wird gespeichert</span>${s.form === "B197" ? "<span>Das ist nicht die B197-Testfahrt</span>" : ""}</section>`}
       ${regel ? `<div class="tf-start"><button type="button" class="tf-ort" id="tfStart">${meine ? (o.phase === "fahrt" ? "Testfahrt fortsetzen" : "Testfahrt auswerten") : "Testfahrt starten"}</button>
         <svg viewBox="0 0 386 210" aria-hidden="true" preserveAspectRatio="xMidYMin slice"><path d="M118 210 168 0H218L268 210Z" fill="#3A4048"/><path d="M193 8V210" stroke="#fff" stroke-width="6" stroke-dasharray="22 16"/>${baum(54, 64, 22)}${baum(334, 104, 26)}</svg></div>` : ""}
@@ -205,7 +206,12 @@
   function zu() { const d = el("tfVoll"); if (d && !d.hidden) { d.hidden = true; d.innerHTML = ""; dahinter(false); sperren(); } if (sig) { sig.forEach((x) => x.ende()); sig = null; } ansicht = ""; }
   function stopp() { clearInterval(takt); takt = null; if (wach) { try { wach.release(); } catch (x) {} } wach = null; }
   async function wachHalten() { try { if (wach || !("wakeLock" in navigator)) return; const w = await navigator.wakeLock.request("screen"); wach = w; w.addEventListener("release", () => { if (wach === w) wach = null; }); if (ansicht !== "fahrt") stopp(); } catch (x) {} }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (ansicht === "fahrt") { if (!ausfallFragen()) wachHalten(); } TF.senden(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (ansicht === "fahrt") { if (!ausfallFragen()) wachHalten(); } TF.senden(); if (!TF.offen()) nachsehen(); });
+  // App kommt wieder nach vorn: Die Leitung kann inzwischen zurückgezogen haben. Erst neu zeichnen (dann steht die Zeit dabei), dann frisch laden.
+  function nachsehen() {
+    const l = el("tfLeitung"), s = document.querySelector("#view .tf-seite[data-sid]"), k = el("tfKarte"), f = l && finde(l.dataset.tf), sid = f ? f.schueler_id : s ? s.dataset.sid : k && !k.hidden ? k.dataset.sid : null;
+    if (!sid || !TF.an()) return; auffrischen(); TF.listeLaden(sid).then(() => { if (!TF.offen()) auffrischen(); });
+  }
   const hinweis = (t) => { const h = el("tfHinweis"); if (h) { h.textContent = t; h.hidden = !t; if (t) h.scrollIntoView({ block: "nearest" }); } else toast(t); };
 
   /* ---------- Schilderwald (während der Fahrt) ---------- */
@@ -355,9 +361,11 @@
     $("#tbTitle").textContent = "Testfahrt ansehen"; setFab(false); view.scrollTop = 0; const f = agg() ? null : finde(id);
     if (!f) { view.innerHTML = `<div class="view-inner tf-seite"><section class="tf-kasten"><span>Diese Testfahrt gibt es nicht mehr.</span></section></div>`; return; }
     const reif = f.ergebnis === "reif", meins = f.fahrlehrer_id === uid();
-    view.innerHTML = `<div class="view-inner tf-seite fade-up">${gruenKopf(f.schueler_name, f.klasse, reif)}
+    // Zählt die Fahrt nicht mehr (zurückgezogen, neuere Fahrt), steht das über dem grünen Schild
+    const lt = leitung(f), vor = !!lt && ["weg", "alt"].includes(lt.art), kasten = `<div id="tfLeitung" data-tf="${e(f.id)}">${leitungHTML(f)}</div>`;
+    view.innerHTML = `<div class="view-inner tf-seite fade-up">${vor ? kasten : ""}${gruenKopf(f.schueler_name, f.klasse, reif)}
       ${f.wartet ? `<section class="tf-kasten tf-achtung"><b>${f.fehler ? "Nicht gespeichert" : "Noch nicht übertragen"}</b><span>${f.fehler ? e(f.fehler) : "Das passiert von selbst, sobald Internet da ist."}</span><button type="button" class="tf-textlink" id="tfNochmal">Jetzt senden</button></section>` : ""}
-      <div id="tfLeitung" data-tf="${e(f.id)}">${leitungHTML(f)}</div>
+      ${vor ? "" : kasten}
       ${zeilen([["Testfahrt", wann(f.beginn, f.ende)], ["Gefahren", TK.minuten(f.dauer_s)], ["Ergebnis", e(TK.zahlenText(f.eintraege))], ["Fahrlehrer", e(f.fahrlehrer_name)], reif ? ["Vom Fahrlehrer bestätigt", `Mindestens ${Number(f.fahrzeit_min) || 0} Minuten reine Fahrzeit${f.fahrten === "ja" ? "; Überland, Autobahn und Nacht gefahren" : ""}`] : ["", ""]])}
       ${reif ? `<section class="tf-kasten tf-sigbild" id="tfBilder"><span>Unterschriften laden</span></section>` : ""}
       <section class="tf-kasten tf-gruenbild">${strasseHTML(f.eintraege, f.dauer_s)}</section>
