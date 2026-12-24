@@ -3893,6 +3893,7 @@ function umschreiberSchueler(sid) { const x = sid && S.schueler.find((y) => y.id
 // W22: Sonderfahrten sind im Büro „Sonderfahrt“ und „Nachtfahrt“. Gesperrt für Umschreiber, außer es ist schon dieselbe
 // Sonderfahrt desselben Schülers (bestehender Termin bleibt bearbeitbar; ein Schülertausch zählt als neu).
 const SF_TERMIN_ARTEN = ["sonder", "nacht"];
+const AUSFALL_STATUS = ["nicht erschienen", "abgebrochen"];
 function umschreiberSfGesperrt(t, art, sid) {
   if (!SF_TERMIN_ARTEN.includes(art) || !umschreiberSchueler(sid)) return false;
   return !(t && t.id && SF_TERMIN_ARTEN.includes(t.art) && t.schueler_id === sid); // nur ein schon gespeicherter Termin
@@ -3933,7 +3934,9 @@ function terminDialog(id, vorgabe) {
   };
   const fzWerte = (w) => Object.assign({ fahrzeug: w.name }, fzSpalteDa() ? { fahrzeug_id: w.id } : {});
   const spiegel = id && pruefungZuSpiegel(t);
+  const ausfall = id && t.schueler_id && AUSFALL_STATUS.includes((t.payload || {}).status || t.status) ? (t.payload || {}).status || t.status : "";
   const body = `<div class="formular">
+      ${ausfall ? `<p class="voll leise klein" data-ausfall-hinweis>Dieser Termin ist „${esc(ausfall)}“. Trägst du eine neue Zeit ein, entsteht ein neuer Termin. Der alte bleibt stehen.</p>` : ""}
       ${spiegel ? `<p class="voll fl-warnung bald" id="spiegelHinweis">Diese Prüfung bitte unter „Prüfungen“ ändern. Datum, Uhrzeit, Personen und Absagen kommen von dort. <button class="knopf klein" type="button" data-zurtafel>Zur Prüfungstafel</button></p>` : ""}
       <label class="voll">Schüler<select name="schueler_id"><option value="">– ohne Schüler –</option>${schuelerOptionen(t.schueler_id)}</select></label>
       <label>Art<select name="art">${Object.entries(ARTEN).map(([k, v]) => `<option value="${k}"${t.art === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -3954,13 +3957,13 @@ function terminDialog(id, vorgabe) {
         <label id="lkwKlasseFeld">Klasse dieser Stunde<select name="lkwKlasse"></select></label>
         <p class="voll leise klein">Fahrlehrer ohne App: Das Büro trägt hier ein, was die App sonst selbst zählt (Sonderfahrten nach Anlage 4).</p>
       </div>
-      ${id && (t.payload || {}).signed ? `<p class="voll fl-warnung bald">Diese Stunde ist vom Schüler unterschrieben. Ändern Sie Datum, Uhrzeit, Art oder Schüler, muss er neu unterschreiben. Korrekturen mit Grund: Schüler öffnen → „Ausbildungsnachweis“.</p>` : ""}
+      ${id && !ausfall && (t.payload || {}).signed ? `<p class="voll fl-warnung bald">Diese Stunde ist vom Schüler unterschrieben. Ändern Sie Datum, Uhrzeit, Art oder Schüler, muss er neu unterschreiben. Korrekturen mit Grund: Schüler öffnen → „Ausbildungsnachweis“.</p>` : ""}
       <p class="voll fl-warnung abgelaufen" id="zahlHinweis" hidden>${ZAHLUNG_MELDUNG}</p>
       ${id && !spiegel ? `<label class="voll wahl"><input type="checkbox" name="absagen"> Termin absagen (löschen)</label>` : ""}
       ${id && !spiegel && typeof maOeffnen === "function" && maAbsagbar(t) && !maGesperrt(t) ? `<p class="voll ma-einstieg"><button type="button" class="knopf gefahr" data-mamit>Weitere Termine mit absagen …</button> <span class="leise klein">Mehrere auf einmal, z. B. bei Krankheit oder Autoausfall</span></p>` : ""}
       ${id && t.art === "theorie" ? anwesenheitTerminHTML(t) : ""}
     </div>
-    <p class="leise klein" id="appHinweis">Der Fahrlehrer sieht die Änderung innerhalb einer Minute in seiner App.${id && t.payload && t.payload.onlineBookingId ? " Online gebuchte Termine: Der Schüler bekommt eine E-Mail." : ""}</p>
+    <p class="leise klein" id="appHinweis">Der Fahrlehrer sieht die Änderung innerhalb einer Minute in seiner App.${id && !ausfall && t.payload && t.payload.onlineBookingId ? " Online gebuchte Termine: Der Schüler bekommt eine E-Mail." : ""}</p>
     ${id ? `<p class="k-link-zeile"><button class="knopf klein" type="button" data-klink>Link kopieren</button> <span class="leise klein">öffnet diesen Termin im Büro (nur nach Anmeldung)</span></p>` : ""}`;
   const amBeimOeffnen = id ? (t.aktualisiert_am || null) : null; // W46: Stand beim Öffnen (Vorbedingung beim Speichern)
   // W46 (Prüfer Büro): Inhalt beim Öffnen – hat eine andere Büro-Aktion nur die Zeit verschoben (Fahrlehrerwechsel, Rückgängig), ist das kein Konflikt
@@ -3986,17 +3989,22 @@ function terminDialog(id, vorgabe) {
       if (typeof nwIstNachweis === "function" && NW_FAHRT_ARTEN.includes(t.art || "fahrstunde") && nwIstNachweis(t)) { setTimeout(() => nwLoeschen(t, () => {}), 0); return true; }
       return sageTermineAb([t], "Termin abgesagt");
     }
+    // Ausfall verschoben (wie in der App, _ausfallNeu): der alte Termin bleibt „nicht erschienen“/„abgebrochen“ stehen, die neue Zeit wird ein neuer Termin.
+    // Ab hier gelten dafür dieselben Prüfungen wie beim Neuanlegen (Zahlung, Stopp, Umschreiber, Überschneidung).
+    const altStatus = id ? (t.payload || {}).status || t.status : "", uhr = new Date();
+    const alsNeu = !!id && !!t.schueler_id && AUSFALL_STATUS.includes(altStatus) && (d.datum !== t.datum || d.von !== t.von)
+      && (d.datum > KR.todayISO() || (d.datum === KR.todayISO() && KR.hm2min(d.bis) > uhr.getHours() * 60 + uhr.getMinutes()));
     // K8: gesperrter Schüler (Zahlung ausstehend): kein neuer künftiger Termin, kein „Trotzdem“ (bestehende Termine bleiben, die Datenbank prüft ebenso)
-    if (neuerTerminGesperrt(t, id, d)) { zahlHinweisZeigen(tdlg, true); toast(ZAHLUNG_MELDUNG, true); return false; }
+    if (neuerTerminGesperrt(t, alsNeu ? null : id, d)) { zahlHinweisZeigen(tdlg, true); toast(ZAHLUNG_MELDUNG, true); return false; }
     // W28: Eine gefahrene, unterschriebene oder schon abgerechnete Stunde wird keine Büro-Art (sie verschwände beim Fahrlehrer und aus Lohn/Nachweis)
     if (id && nurBueroArt(d.art) && !nurBueroArt(t.art) && ["fahrstunde", "sonder", "nacht", "schalt", "pruefung", "theorie"].includes(t.art || "fahrstunde")
       && ((t.datum || "") <= KR.todayISO() || (t.payload || {}).signed || t.buero_fc_status === "abgegeben" || (typeof nwIstNachweis === "function" && nwIstNachweis(t)))) {
       toast("Diese Stunde ist schon gefahren oder abgerechnet. Sie kann kein Büro-Termin werden. Bitte einen neuen Termin anlegen.", true); return false;
     }
     // W22: Umschreiber machen keine Sonderfahrten (eine schon eingetragene bleibt bearbeitbar)
-    if (umschreiberSfGesperrt(t, d.art, d.schueler_id)) { toast("Umschreiber: keine Sonderfahrten. Bitte eine andere Art wählen.", true); return false; }
+    if (umschreiberSfGesperrt(alsNeu ? null : t, d.art, d.schueler_id)) { toast("Umschreiber: keine Sonderfahrten. Bitte eine andere Art wählen.", true); return false; }
     // Stopp-Notiz: Büro vor dem Buchen warnen (wie in der Fahrlehrer-App)
-    if (!id && d.schueler_id && ["fahrstunde", "sonder", "nacht", "schalt"].includes(d.art)) {
+    if ((!id || alsNeu) && d.schueler_id && ["fahrstunde", "sonder", "nacht", "schalt"].includes(d.art)) {
       const sch = S.schueler.find((x) => x.id === d.schueler_id) || {};
       const stopp = offeneNotizen(d.schueler_id).filter((n) => n.art === "stopp");
       if (stopp.length && !(await bestaetige("Achtung bei " + (sch.name || "diesem Schüler"), "Stopp-Notiz: " + stopp.map((n) => n.text).join(" / ") + ". Trotzdem buchen?", "Trotzdem buchen"))) return false;
@@ -4004,7 +4012,7 @@ function terminDialog(id, vorgabe) {
     // P1.4a (W25): Überschneidung – gleicher Fahrlehrer, Schüler oder Fahrzeug (gemeinsamer Baustein mit der App).
     // Beim Bearbeiten nur fragen, wenn sich Zeit, Tag, Personen oder Fahrzeug ändern (sonst störte eine alte Überschneidung jedes Speichern).
     const geaendert = !id || ["datum", "von", "bis", "fahrlehrer_id", "schueler_id", "fahrzeug", "art"].some((k) => (t[k] || "") !== (d[k] || "")) || (fzJetzt ? fzJetzt.id : null) !== fzNeu.id;
-    if (geaendert && !(await kfFrage(kfFinde(Object.assign({}, t, { id: id || null, schueler_id: d.schueler_id || null, art: d.art, fahrlehrer_id: d.fahrlehrer_id, datum: d.datum, von: d.von, bis: d.bis, fahrzeug: d.fahrzeug || null, fahrzeug_id: fzNeu.id }))))) return false;
+    if (geaendert && !(await kfFrage(kfFinde(Object.assign({}, t, { id: id || null, schueler_id: d.schueler_id || null, art: d.art, fahrlehrer_id: d.fahrlehrer_id, datum: d.datum, von: d.von, bis: d.bis, fahrzeug: d.fahrzeug || null, fahrzeug_id: fzNeu.id }, alsNeu ? { status: "geplant", payload: {} } : {}))))) return false;
     // W16 Teil 2: Urlaub des Fahrlehrers (buero-verwaltung.js) – in der App sind diese Tage blockiert; hier eine Warnung, wenn Tag oder Fahrlehrer neu sind
     // vorsichtig: „Abbrechen“ ist der Hauptknopf (Design-Kritiker: nicht aus Gewohnheit speichern)
     if (typeof vwUrlaubWarnen === "function" && (!id || t.datum !== d.datum || t.fahrlehrer_id !== d.fahrlehrer_id)
@@ -4025,7 +4033,23 @@ function terminDialog(id, vorgabe) {
       const neuester = id ? (S.termine.find((y) => y.id === id) || t) : t; // inzwischen neu geladen? dann dessen payload (Unterschrift, Fahrcheck …)
       werte.payload = Object.assign({}, neuester.payload || {}, zus);
     }
-    if (id) {
+    if (alsNeu) {
+      if (fzSpalteDa()) werte.fahrzeug_id = fzNeu.id;
+      // vom Ausfall nur die Art der Sonderfahrt (Fahrlehrer ohne App, eben gewählt) und die Lkw-Klasse mitnehmen, nie Status, Vermerk oder Unterschrift
+      const pl = {}, wp = werte.payload || {}, klasse = wp.lkwKlasse || (d.schueler_id === t.schueler_id && (t.payload || {}).lkwKlasse);
+      if (wp.sonderArt) pl.sonderArt = wp.sonderArt;
+      if (klasse) pl.lkwKlasse = klasse;
+      werte.payload = pl;
+      // Ist es noch derselbe Ausfall? Hat die App ihn inzwischen zurückgesetzt, verschoben oder gelöscht, entstünden sonst zwei Termine (wie W46)
+      const frisch = await supa.from("kalender_termine").select("*").eq("id", id);
+      if (frisch.error) { toast("Nicht gespeichert: " + dbFehlerText(frisch.error), true); return false; }
+      const z = (frisch.data || [])[0];
+      if (!z || z.geloescht || ((z.payload || {}).status || z.status) !== altStatus || z.datum !== t.datum || z.von !== t.von) {
+        if (z) { Object.assign(t, z); try { zeichne(); } catch (e) {} }
+        toast(z && !z.geloescht ? "Dieser Termin wurde inzwischen geändert. Bitte das Fenster schließen und neu öffnen." : "Diesen Termin gibt es nicht mehr. Bitte einen neuen Termin anlegen.", true); return false;
+      }
+    }
+    if (id && !alsNeu) {
       // W46: Vorbedingung auf den Stand beim Öffnen – hat die App oder ein anderer Büro-PC den Termin inzwischen geändert, nicht still überschreiben
       let q = supa.from("kalender_termine").update(werte).eq("id", id);
       if (amBeimOeffnen) q = q.eq("aktualisiert_am", amBeimOeffnen);
@@ -4050,7 +4074,7 @@ function terminDialog(id, vorgabe) {
       if (res.error || !res.data || !res.data.length) { toast("Nicht angelegt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       S.termine.push(res.data[0]);
     }
-    toast("Termin gespeichert"); zeichne(); return true;
+    toast(alsNeu ? `Neuer Termin angelegt. Der alte bleibt „${altStatus}“.${(t.payload || {}).onlineBookingId ? " Bitte dem Schüler selbst Bescheid geben." : ""}` : "Termin gespeichert"); zeichne(); return true;
   });
   if (spiegel) {
     tdlg.querySelectorAll("select,input").forEach((el) => { if (el.name !== "fahrzeug") el.disabled = true; });

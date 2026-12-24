@@ -4,6 +4,9 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.24.1", datum: "2026-12-24", kurz: "Ausfall verschieben: Es entsteht jetzt ein neuer Termin.",
+    punkte: ["Ist ein Termin „nicht erschienen“ oder „abgebrochen“ und du trägst eine neue Zeit ein, entsteht ein neuer Termin. Der alte bleibt stehen, auch mit den Fahrchecks.",
+             "Bisher blieb der verschobene Termin am neuen Tag „nicht erschienen“. Das gilt jetzt in der App und im Büro."] },
   { version: "2026.12.23.5", datum: "2026-12-23", kurz: "Vertrag: Unterschrift am Handy ist in Vorbereitung.",
     punkte: ["Der Ausbildungsvertrag lässt sich bald auch digital unterschreiben: am Handy oder Tablet in der Fahrschule oder zu Hause über einen Link mit QR-Code. Bis zur Freigabe sieht das nur der Super-Admin.",
              "Bei Schülern unter 18 bekommt jeder Elternteil einen eigenen Link. Der Vertrag gilt erst, wenn alle unterschrieben haben.",

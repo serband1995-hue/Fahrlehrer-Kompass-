@@ -100,6 +100,50 @@ async function lauf(titel, { mitStempel = true, zwischen }) {
   const r = await lauf("Nur Zeit", { zwischen: ([i, neu]) => { const z = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === i); z.aktualisiert_am = neu; } });
   pruefe(r.nachher.fahrzeug === null && r.offen === 0 && !/inzwischen geändert/.test(r.toast), "Nur Zeit geändert: gespeichert, keine Konflikt-Meldung (" + r.toast.slice(0, 60) + ")");
 }
+// 6) Ausfall verschoben (23.12.2026): der alte Termin bleibt unverändert „nicht erschienen“, die neue Zeit ist ein neuer, geplanter Termin ohne Vermerk
+{
+  const daten = bauDaten(HEUTE), ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }), page = await ctx.newPage(), konsole = [];
+  page.on("pageerror", (e) => konsole.push(e.message));
+  await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake }));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
+  await page.addInitScript(([d, s]) => { window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: s }; }, [daten, { user: { id: "ad-1", email: "ad-1@example.org" } }]);
+  await page.goto(basis + "buero.html#kalender"); await page.waitForTimeout(600);
+  const stand = (status, notizNur, neueZeit = ["20:00", "21:30"], sonst = "") => page.evaluate(async ([heute, status, notizNur, neueZeit, sonst]) => {
+    const alle = window.__FAKE.tabellen.kalender_termine, t = S.termine.find((x) => x.art === "fahrstunde" && x.datum > heute && x.schueler_id && !(x.payload || {}).status && x.von < "19:00"), roh = alle.find((x) => x.id === t.id);
+    for (const z of [t, roh]) { z.status = status; z.payload = status === "geplant" ? {} : { status, noshow: "2", srcSonder: "x:autobahn:0" }; }
+    const schueler = S.schueler.find((x) => x.id === t.schueler_id), gesperrt = schueler.zahlung_gesperrt_seit;
+    if (sonst === "zahlung") schueler.zahlung_gesperrt_seit = "2026-01-01";
+    if (sonst === "belegt") { const b = Object.assign({}, roh, { id: "belegt-1", schueler_id: null, status: "geplant", payload: {}, von: neueZeit[0], bis: neueZeit[1] }); S.termine.push(b); alle.push(Object.assign({}, b)); }
+    const vorher = JSON.stringify(roh), ids = new Set(alle.map((x) => x.id)), warte = (ms) => new Promise((r) => setTimeout(r, ms));
+    terminDialog(t.id); await warte(250);
+    const dlg = [...document.querySelectorAll("dialog[open]")].pop(), hinweis = !!dlg.querySelector("[data-ausfall-hinweis]");
+    if (!notizNur) { dlg.querySelector("[name=von]").value = neueZeit[0]; dlg.querySelector("[name=bis]").value = neueZeit[1]; }
+    if (sonst === "zurueck") { roh.status = "geplant"; roh.payload = {}; } // die App des Fahrlehrers setzt den Status zurück, während das Fenster offen ist
+    if (sonst === "weg") roh.geloescht = true;
+    dlg.querySelector("footer button[value=ok]").click(); await warte(500); schueler.zahlung_gesperrt_seit = gesperrt;
+    const neu = alle.filter((x) => !ids.has(x.id)), jetzt = alle.find((x) => x.id === t.id);
+    const erg = { hinweis, altGleich: JSON.stringify(jetzt) === vorher, altVon: jetzt.von, altStatus: jetzt.status, neu: neu.map((n) => [n.von, n.bis, n.status, n.schueler_id === jetzt.schueler_id, n.fahrlehrer_id === jetzt.fahrlehrer_id, n.datum === jetzt.datum, JSON.stringify(n.payload)].join(" ")).join(" | "),
+      ausfaelle: KR.fcAusfall(S.termine.filter((x) => x.schueler_id === jetzt.schueler_id && [t.id, ...neu.map((n) => n.id)].includes(x.id)).map(bkTerminFuerZaehler)).length, offen: document.querySelectorAll("dialog[open]").length, fenster: [...document.querySelectorAll("dialog[open] h2, dialog[open] h3")].map((h) => h.textContent).join(" / "), toast: (document.querySelector("#toast") || {}).textContent || "" };
+    document.querySelectorAll("dialog[open]").forEach((d) => d.close()); if (sonst === "belegt") S.termine = S.termine.filter((x) => x.id !== "belegt-1"); if (sonst === "weg") roh.geloescht = false; return erg;
+  }, [HEUTE, status, notizNur, neueZeit, sonst]);
+  const a = await stand("nicht erschienen");
+  pruefe(a.hinweis && a.altGleich && a.neu === "20:00 21:30 geplant true true true {}" && a.offen === 0, "Ausfall verschoben: alter Termin unverändert, neuer geplant und ohne Vermerk (" + JSON.stringify(a) + ")");
+  pruefe(a.ausfaelle === 1 && /Neuer Termin angelegt/.test(a.toast), "Ausfall verschoben: nur einmal berechnet, Meldung nennt den neuen Termin");
+  const b = await stand("nicht erschienen", true);
+  pruefe(b.neu === "" && b.altStatus === "nicht erschienen", "Ausfall ohne neue Zeit gespeichert: kein neuer Termin");
+  const c = await stand("geplant", false, ["22:00", "23:00"]); // 20:00 ist seit oben belegt (Überschneidungs-Frage)
+  pruefe(!c.hinweis && c.neu === "" && c.altVon === "22:00", "Normaler Termin verschoben: wie bisher derselbe Termin (" + JSON.stringify(c) + ")");
+  const e1 = await stand("abgebrochen", false, ["17:00", "18:30"], "belegt");
+  pruefe(e1.neu === "" && e1.offen === 2, "Abgebrochen auf eine belegte Zeit: Überschneidungs-Frage statt stiller Doppelbuchung (" + JSON.stringify([e1.offen, e1.fenster, e1.neu]) + ")");
+  const e2 = await stand("nicht erschienen", false, ["18:00", "19:30"], "zurueck");
+  pruefe(e2.neu === "" && e2.offen > 0 && /inzwischen geändert/.test(e2.toast), "Status inzwischen zurückgesetzt: kein zweiter Termin, Meldung (" + e2.toast.slice(0, 70) + ")");
+  const e3 = await stand("nicht erschienen", false, ["18:00", "19:30"], "weg");
+  pruefe(e3.neu === "" && /gibt es nicht mehr/.test(e3.toast), "Termin inzwischen gelöscht: kein Nachfolger, Meldung (" + e3.toast.slice(0, 70) + ")");
+  const e4 = await stand("nicht erschienen", false, ["18:00", "19:30"], "zahlung");
+  pruefe(e4.neu === "" && /Zahlung/.test(e4.toast), "Zahlung ausstehend: auch am gleichen Tag kein neuer Termin (" + e4.toast.slice(0, 70) + ")");
+  pruefe(!konsole.length, "Ausfall verschieben: keine JS-Fehler " + konsole.join(" / "));
+  await ctx.close();
+}
 await browser.close(); server.close();
 console.log(`\n${gruen} grün, ${rot} rot`);
 process.exit(rot ? 1 : 0);
