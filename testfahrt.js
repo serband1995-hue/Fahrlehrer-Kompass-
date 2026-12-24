@@ -421,8 +421,8 @@ body:not(.light) .tf-seite{--tf-k:var(--surface);--tf-r:var(--line);--tf-t:var(-
 .tf-sig canvas{display:block;width:100%;height:130px;border-bottom:2px solid #8a8a95;background:#fff;}
 .tf-klein{margin:0;font-size:14px;line-height:1.45;color:var(--tf-t2);}.tf-gruenbild{background:#CFE3D1;color:#24242A;}.tf-gruenbild .tf-strasse{max-height:440px;}
 .tf-sigbild{display:flex;gap:14px;}.tf-sigbild>div{flex:1;min-width:0;}.tf-sigbild img{display:block;width:100%;height:auto;background:#fff;border-radius:6px;}.tf-sigbild div span{font-size:13px;}
-@media (max-width:374px){.tf-fuss .tf-leer{font-size:15.5px;padding:0 6px;}}
-@media (max-width:349px){.tf-letzt{font-size:13.5px;}.tf-leiste{padding-left:10px;}.tf-leiste button{font-size:14px;padding:0 6px;}}
+@media (max-width:374px){.tf-fuss .tf-leer{font-size:15.5px;padding:0 6px;}.tf-leiste{padding:0 2px 0 12px;gap:0;}.tf-leiste button{padding:0 7px;}}
+@media (max-width:349px){.tf-letzt{font-size:13px;}.tf-leiste{padding-left:9px;}.tf-leiste button{font-size:13.5px;padding:0 5px;}}
 @media (min-width:600px) and (min-height:700px){.tf-wald{width:100%;max-width:640px;margin:0 auto;}.tf-bild{flex-basis:150px;}.tf-tafel{min-width:200px;font-size:24px;}.tf-unten{width:100%;max-width:640px;margin:0 auto;}}
 /* Quer */
 @media (orientation:landscape) and (max-height:560px){
