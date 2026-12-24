@@ -92,7 +92,9 @@
     return f;
   };
   // Antwort des Servers: abgelehnt (nochmal senden hilft nicht) oder nur keine Verbindung?
-  TK.abgelehnt = (err) => !!err && ["22023", "42501", "22P02", "23514", "23502"].includes(String(err.code || ""));
+  TK.abgelehnt = (err) => !!err && ["22023", "42501", "22P02", "23514", "23502", "P0002", "22007"].includes(String(err.code || ""));
+  // Abgelehnt, kann sich aber von selbst klären: Schüler noch nicht hochgeladen, Uhr am Handy ging vor
+  TK.klaertSich = (err) => !!err && ["P0002", "22007"].includes(String(err.code || ""));
 
   g.TK = TK;
   if (typeof module !== "undefined" && module.exports) module.exports = TK;

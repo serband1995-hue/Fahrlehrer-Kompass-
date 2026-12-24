@@ -13,7 +13,7 @@ begin
   execute regexp_replace(pg_get_functiondef('public.w24_tabellen_liste()'::regprocedure), '\(91, ''pruefungs_testfahrten'', ''fs'', ''fahrschule_id'', ''anhaengen''\),\s*', '');
   execute format('create or replace function public.w24_privat_tabellen() returns text[] language sql immutable set search_path to ''public'' as %L',
     format('select %L::text[]', array(select x from unnest(public.w24_privat_tabellen()) x where x <> 'pruefungs_testfahrten')));
-  execute replace(pg_get_functiondef('public.w24_backup_inhalt(uuid)'::regprocedure), ', ''pruefungs_testfahrten''] loop', '] loop');
+  execute regexp_replace(replace(pg_get_functiondef('public.w24_backup_inhalt(uuid)'::regprocedure), ', ''pruefungs_testfahrten''] loop', '] loop'), '  if tab \? ''pruefungs_testfahrten'' then.*?end if; -- T1\n', '');
 end $w24$;
 drop trigger if exists trg_ptf_schueler_weg on public.schueler;
 drop function if exists public.pruefungs_testfahrt_schueler_weg();
@@ -25,6 +25,7 @@ drop function if exists public.pruefungs_testfahrten_aufraeumen();
 drop function if exists public.pruefungs_testfahrt_stand();
 drop function if exists public.pruefungs_testfahrt_lesbar(uuid, uuid, text);
 drop function if exists public.pruefungs_testfahrt_regeln();
+drop function if exists public.pruefungs_testfahrt_jahre();
 drop function if exists public.pruefungs_testfahrt_fuer_alle();
 commit;
 notify pgrst, 'reload schema';

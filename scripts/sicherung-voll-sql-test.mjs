@@ -116,7 +116,7 @@ const FEST = {
   profiles: (k, i) => ({ id: person(k, i), rolle: i ? "fahrlehrer" : "fahrschule_admin", aktiv: true }),
   anmeldungen: () => ({ status: "neu", schueler_id: null, uebernommen_am: null }), anmelde_vertraege: () => ({ status: "unterschrieben" }), rechnung_zaehler: (k, i) => ({ jahr: 2024 + i }),
   rechnungen: (k, i) => ({ art: "rechnung", status: "ausgestellt", jahr: 2026, lfd: i + 1, nummer: "RE-2026-" + (i + 1) }), schueler: (k, i) => ({ kundennummer: i + 1, status: "aktiv" }), kalender_termine: () => ({ geloescht: false, payload: {} }),
-  zahlungsbelege: (k, i) => ({ nummer: i + 1 }), kunden_zaehler: () => ({ letzte: 3 }), beleg_zaehler: () => ({ letzte: 3 })
+  pruefungs_testfahrten: (k, i) => ({ ergebnis: i ? "runde" : "reif" }), zahlungsbelege: (k, i) => ({ nummer: i + 1 }), kunden_zaehler: () => ({ letzte: 3 }), beleg_zaehler: () => ({ letzte: 3 })
 };
 const LEER = /^(geloescht_am|storno_von|storno_nummer|storno_datum|admin_entfernt_am|zahlung_gesperrt_seit)$/;
 function wert(tab, c, k, i) {
@@ -259,6 +259,19 @@ ok("Mit dem Schüler gilt auch seine Anmeldung wieder als übernommen", (await a
     ok(`${modus}: endgültig Gelöschtes bleibt weg (samt Vertrag), Verlorenes kommt samt Vertrag zurück, neu vorbereiteter Vertrag stört nicht`, !!(r.r && r.r.ok) && !da.includes(a) && da.includes(b) && !(await verwaist(db)).length
       && (await eins(db, "select count(*)::int n from public.anmelde_vertraege where anmeldung_id = $1", [b])).n === 1 && !(await eins(db, "select 1 x from public.fahrzeug_fristen where id = $1", [f])), r.fehler || r.grund || da);
     await db.query("delete from public.anmeldungen where id = $1", [b]);
+  }
+}
+// ---------- 5b. Prüfungstestfahrt: der Nachweis kommt zurück, Gelöschtes und Fahrten ohne Schüler nicht ----------
+{
+  // Oben lief die ältere Migration (R4 D) ein zweites Mal und hat w24_backup_inhalt neu geschrieben: in der richtigen Reihenfolge kommt T1 danach (auch das zweimal)
+  const T1 = lies("supabase/migrations/20261224_t1_01_pruefungstestfahrt.sql").match(/^do \$w24\$[\s\S]*?^end \$w24\$;/m)[0]; await db.exec(T1); await db.exec(T1);
+  const [reif, weg, waise] = [0, 1, 2].map((i) => zeile("pruefungs_testfahrten", 0, i).id), da = async () => (await alle(db, "select id from public.pruefungs_testfahrten where fahrschule_id = $1", [FS[0]])).map((x) => x.id);
+  await db.query("update public.pruefungs_testfahrten set schueler_id = 'gibtsnicht' where id = $1", [waise]); const id = await sichern(db);
+  ok("Prüfungstestfahrten samt Unterschriften stehen nur im geschützten Teil der Sicherung", !!(await eins(db, "select 1 x from public.fahrschule_backups_privat p join public.fahrschule_backups b on b.id = p.backup_id where b.id = $1 and p.daten ? 'pruefungs_testfahrten' and not (b.daten -> 'tabellen') ? 'pruefungs_testfahrten'", [id])));
+  await db.query("insert into public.aenderungsprotokoll (fahrschule_id, tabelle, datensatz_id, feld) values ($1, 'pruefungs_testfahrten', $2, 'endgueltig_geloescht')", [FS[0], weg]); // wie pruefungs_testfahrt_loeschen()
+  for (const modus of ["ergaenzen", "komplett"]) {
+    await db.query("delete from public.pruefungs_testfahrten where fahrschule_id = $1", [FS[0]]); const r = await zurueck(db, id, modus), jetzt = await da();
+    ok(`${modus}: verlorener Nachweis kommt zurück, Gelöschtes und Fahrten ohne Schüler bleiben weg`, !!(r.r && r.r.ok) && jetzt.join() === reif, r.fehler || r.grund || jetzt);
   }
 }
 // ---------- 6. Funde der Prüfung ----------

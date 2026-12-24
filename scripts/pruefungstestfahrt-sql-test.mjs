@@ -44,7 +44,7 @@ const stand = async (u) => (await als(u, () => q("select public.pruefungs_testfa
 
 // ---- Schalter aus: nur Super-Admin
 ok("Schalter aus: Fahrlehrer sieht nichts", false, (await stand(FL)).an);
-ok("Schalter aus: Super-Admin darf", { an: true, regeln: { B: { gesamt: 50, fahrzeit: 25 }, BE: { gesamt: 50, fahrzeit: 25 } } }, await stand(SA));
+ok("Schalter aus: Super-Admin darf", { an: true, jahre: 5, regeln: { B: { gesamt: 50, fahrzeit: 25 }, BE: { gesamt: 50, fahrzeit: 25 } } }, await stand(SA));
 ok("Schalter aus: Fahrlehrer kann nicht speichern", true, /noch nicht freigegeben/.test(await nein(FL, fahrt())));
 const s0 = fahrt({ schueler_id: "s2" }); ok("Super-Admin speichert", { ok: true, id: s0.id, neu: true }, await senden(SA, s0));
 
@@ -58,7 +58,7 @@ ok("Namen, Fahrschule und Regel kommen vom Server", { schueler_name: "Mia Muster
 const v = fahrt(); ok("Vertretung: Kollege derselben Fahrschule darf", true, (await senden(FL2, v)).neu);
 for (const [n, u] of [["Büro", BU], ["gesperrtes Konto", GESP]]) ok(n + " speichert keine Testfahrt", true, /nur der Fahrlehrer/.test(await nein(u, fahrt())));
 ok("fremde Fahrschule: abgelehnt", true, /nicht zu deiner Fahrschule/.test(await nein(FB, fahrt())));
-ok("Schüler gibt es nicht mehr", true, /gibt es nicht mehr/.test(await nein(FL, fahrt({ schueler_id: "weg" }))));
+ok("Schüler gibt es nicht mehr", true, /noch\) nicht/.test(await nein(FL, fahrt({ schueler_id: "weg" }))));
 ok("nicht angemeldet: keine Rechte", true, /permission denied/.test(await fehler(async () => { await db.exec("set role anon"); try { await q("select public.pruefungs_testfahrt_speichern('{}')"); } finally { await db.exec("reset role"); } })));
 ok("direkt schreiben geht nicht", true, /permission denied/.test(await fehler(() => als(FL, () => q("insert into public.pruefungs_testfahrten (id) values (gen_random_uuid())")))));
 
@@ -97,10 +97,11 @@ ok("löschen: Nachweis nie, auch nicht Leitung und Super-Admin", [true, true, tr
 await q("delete from public.schueler where id = 's1'");
 ok("Schüler gelöscht: nur Nachweise bleiben", ["reif", "reif"], (await q("select ergebnis from public.pruefungs_testfahrten where schueler_id = 's1'")).map((x) => x.ergebnis));
 ok("Büro sieht den Nachweis weiter", 2, await zahl(BU));
-const jahr = new Date().getFullYear(), alt = (id, j, s) => q(`insert into public.pruefungs_testfahrten (id, fahrschule_id, schueler_id, schueler_name, fahrlehrer_id, fahrlehrer_name, klasse, beginn, ende, dauer_s, soll_min, fahrzeit_min, ergebnis)
-  values ($1, '${A}', $2, 'x', '${FL}', 'x', 'B', $3::timestamptz - interval '1 hour', $3, 3000, 50, 25, 'runde')`, [id, s, `${j}-06-30T10:00:00Z`]);
+const jahr = new Date().getFullYear(), alt = (id, j, s, erg = "reif") => q(`insert into public.pruefungs_testfahrten (id, fahrschule_id, schueler_id, schueler_name, fahrlehrer_id, fahrlehrer_name, klasse, beginn, ende, dauer_s, soll_min, fahrzeit_min, ergebnis, fahrzeit_ok, fahrten, unterschrift_lehrer, unterschrift_schueler)
+  values ($1, '${A}', $2, 'x', '${FL}', 'x', 'B', $3::timestamptz - interval '1 hour', $3, 3000, 50, 25, '${erg}', true, 'ja', 'x', 'x')`, [id, s, `${j}-06-30T10:00:00Z`]);
 const a5 = uid(), a6 = uid(), a6da = uid(); await alt(a5, jahr - 5, "alt"); await alt(a6, jahr - 6, "alt"); await alt(a6da, jahr - 6, "s2");
 ok("Aufräumen: 5 volle Jahre, danach weg; solange der Schüler in Ausbildung ist, bleibt alles", [1, [a5, a6da]], [(await q("select public.pruefungs_testfahrten_aufraeumen() n"))[0].n, (await q("select id from public.pruefungs_testfahrten where id = any($1) order by id", [[a5, a6, a6da]])).map((x) => x.id)]);
+const waise = uid(); await alt(waise, jahr, "gibtsnicht", "runde"); ok("Aufräumen: Fahrt ohne Nachweis und ohne Schüler geht am selben Tag, Nachweise bleiben", [1, 4], [(await q("select public.pruefungs_testfahrten_aufraeumen() n"))[0].n, (await q("select count(*)::int n from public.pruefungs_testfahrten where ergebnis = 'reif'"))[0].n]);
 ok("Aufräumen darf kein Konto selbst starten", true, /permission denied/.test(await fehler(() => als(SA, () => q("select public.pruefungs_testfahrten_aufraeumen()")))));
 
 // ---- Rückweg
