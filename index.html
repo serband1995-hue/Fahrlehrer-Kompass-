@@ -6825,6 +6825,10 @@ async function doLogout(opts) {
   if (_fsAgg && _fsPersonalBackup) { await _fsExitAggModeJetzt(); }
   // Letzten Stand sichern. Beim Abmelden werden alle Daten dieses Kontos vom Gerät gelöscht, damit
   // die nächste Person nichts davon sieht - klappt das Sichern nicht, wird vorher gewarnt.
+  // Prüfungstestfahrt: eine laufende oder noch nicht übertragene Fahrt (samt Unterschriften) liegt nur auf diesem Gerät. Erst senden, dann sichern:
+  // Kommt ein Nachweis jetzt an, wird der Schüler als prüfungsreif markiert, und das muss noch mit in die Cloud.
+  let testfahrtOffen = false;
+  if (window.TF) { try { testfahrtOffen = await TF.vorAbmelden(opts.gesperrt ? 0 : 4000); } catch (e) {} }
   let gesichert = false;
   if (!opts.gesperrt) { try { gesichert = await pushToCloud(); } catch (e) {} }
   // W31: noch nicht angekommene Akademie-Aufträge zuerst nachschicken; warten sie danach noch, auch bei geglückter Sicherung fragen
@@ -6832,9 +6836,6 @@ async function doLogout(opts) {
   let akademieOffen = false;
   if (!opts.gesperrt && window.Lernschleife && Lernschleife.vorAbmelden) { try { akademieOffen = await Lernschleife.vorAbmelden(4000); } catch (e) {} }
   if (gesichert && akademieOffen && !confirm("Es warten noch Aufträge an die Akademie (keine Verbindung?).\n\nBeim Abmelden gehen sie verloren. Trotzdem abmelden?")) return false;
-  // Prüfungstestfahrt: eine laufende oder noch nicht übertragene Fahrt (samt Unterschriften) liegt nur auf diesem Gerät
-  let testfahrtOffen = false;
-  if (window.TF) { try { testfahrtOffen = await TF.vorAbmelden(opts.gesperrt ? 0 : 4000); } catch (e) {} }
   if (testfahrtOffen && !confirm("Eine Prüfungstestfahrt ist noch nicht gespeichert.\n\nBeim Abmelden geht sie verloren. Trotzdem abmelden?")) return false;
   if (!gesichert && _lokaleDatenVorhanden()) {
     const frage = opts.gesperrt

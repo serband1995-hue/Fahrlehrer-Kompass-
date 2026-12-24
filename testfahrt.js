@@ -225,7 +225,9 @@
     el("tfZurueck").hidden = !l; const s = el("tfSchwer"); s.hidden = !l || !TK.istFehler(l.k); s.textContent = l && l.e ? "War leicht" : "War erheblich";
   }
   function uhr() {
-    const u = el("tfUhr"), o = fahrt(); if (!u || !o) { stopp(); return; } const j = Date.now(), s = TK.gefahren(o, j), voll2 = s >= o.soll.gesamt * 60;
+    const u = el("tfUhr"), o = fahrt(); if (!u) { stopp(); return; }
+    if (!o || o.phase !== "fahrt") { stopp(); if (o) TF.weiter(); else schliessen(); return; } // in einem zweiten Fenster beendet oder entschieden
+    const j = Date.now(), s = TK.gefahren(o, j), voll2 = s >= o.soll.gesamt * 60;
     if (TK.ausfall(o, j)) { ausfallFragen(); return; }
     u.textContent = TK.uhr(s); const v = el("tfVon"), t = voll2 ? o.soll.gesamt + " Min. erreicht" : "von " + o.soll.gesamt + " Min.";
     if (v.textContent !== t) { v.textContent = t; v.classList.toggle("voll", voll2); }
@@ -266,7 +268,7 @@
       <footer class="tf-fuss"><button type="button" class="tf-leer" id="tfRunde">Noch eine Runde</button><button type="button" class="tf-leer" id="tfReif">Prüfungsreif</button></footer>`;
     el("tfZu").addEventListener("click", schliessen); el("tfStellen").addEventListener("click", stellen);
     const w = el("tfWeiter"); if (w) w.addEventListener("click", weiterfahren);
-    el("tfRunde").addEventListener("click", () => fertig("runde"));
+    el("tfRunde").addEventListener("click", () => { if (fehlt > 0 || confirm("„Noch eine Runde“ speichern? Diese Fahrt kann danach nicht mehr „Prüfungsreif“ werden.")) fertig("runde"); });
     el("tfReif").addEventListener("click", () => { if (fehlt > 0) hinweis(`Für „Prüfungsreif“ fehlen noch ${TK.minuten(Math.ceil(fehlt / 60) * 60)}.`); else nachweis(); });
   }
   function weiterfahren() { const o = fahrt(); if (!o) return; const j = Date.now(); merke(Object.assign(o, { phase: "fahrt", seit: j, zuletzt: j, frisch: false, ende: null })); fahrtMalen(); }
