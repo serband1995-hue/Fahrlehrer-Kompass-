@@ -16,6 +16,7 @@
   const darfBestaetigen = () => istAdmin();
   const pad = (n) => String(n).padStart(2, "0"), zeit = (iso) => { const d = new Date(iso); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
   const tag = (iso) => { const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+  const tagIso = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const wann = (f) => `${tag(f.beginn)}, ${zeit(f.beginn)} bis ${zeit(f.ende)} Uhr`;
   const minuten = (f) => TK.minuten(Number(f.dauer_s) || 0), ergebnis = (f) => (f.ergebnis === "reif" ? "Prüfungsreif" : "Noch eine Runde");
   const BILD = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
@@ -27,7 +28,7 @@
     const lauf = (async () => {
       if (!t.standZeit || Date.now() - t.standZeit > 300000) {
         const r = await supa.rpc("pruefungs_testfahrt_stand");
-        if (r.error) { if (!t.standZeit) t.an = false; return t.je[sid] || null; } // Funktion fehlt oder kein Netz: nichts zeigen, beim nächsten Öffnen neu
+        if (r.error) { if (!t.standZeit) t.an = false; if (t.je[sid]) t.je[sid].fehler = true; return t.je[sid] || null; } // Funktion fehlt oder kein Netz: nichts zeigen, beim nächsten Öffnen neu
         t.an = !!(r.data && r.data.an); t.jahre = (r.data && Number(r.data.jahre)) || 5; t.standZeit = Date.now();
       }
       if (!t.an) return null;
@@ -44,6 +45,10 @@
 
   /* ---------- Karte im Reiter „Prüfungen“ ---------- */
   const gueltige = (d, f) => d.best.find((b) => b.testfahrt_id === f.id && !b.zurueck_am);
+  const neuere = (d, f) => d.fahrten.some((y) => y.klasse === f.klasse && y.beginn > f.beginn); // es zählt die letzte Testfahrt der Klasse
+  // Akte „B+BE“ mischt die Fahrten beider Klassen: auch dann keine Zahlen zeigen oder festschreiben
+  const klasseAnders = (x, f) => klasseVon(x) === "B+BE" || !!klasseVon(x) && TK.klasse(formAusKlasse(klasseVon(x))) !== f.klasse;
+  const fertig = (x, f) => !istAktiv(x) || (!!x.praxis_bestanden_am && x.praxis_bestanden_am >= tagIso(f.beginn)); // Archiv oder Prüfung schon bestanden: nichts mehr zu bestätigen
   function pflicht(x) { // gefahrene Pflichtfahrten aus dem Ausbildungsnachweis: { ueberland: [ist, soll], … } oder null, solange er nicht geladen ist
     if (typeof nwPruefeSchluessel === "function") nwPruefeSchluessel();
     const d = typeof NW !== "undefined" && NW.stand[x.id]; if (!d || typeof nwStand !== "function") return null;
@@ -51,19 +56,20 @@
   }
   const PF = [["ueberland", "Überland"], ["autobahn", "Autobahn"], ["nacht", "Nacht"]];
   const pflichtText = (p) => PF.map(([k, n]) => `${n} ${p[k][0]} von ${p[k][1]}`).join(", ");
+  const ohneArt = (x) => { const n = nwStand(x, NW.stand[x.id]).sonderOhneArt; return n ? ` ${n === 1 ? "Eine Sonderfahrt zählt" : n + " Sonderfahrten zählen"} nicht mit, weil die Art fehlt.` : ""; };
   const pflichtFehlt = (p) => !!p && PF.some(([k]) => p[k][0] < p[k][1]);
   function karteHTML(x, d) {
-    const zeilen = d.fahrten.map((f, i) => {
-      const b = gueltige(d, f), alt = d.best.filter((y) => y.testfahrt_id === f.id && y.zurueck_am);
-      const offen = f.ergebnis === "reif" && d.fahrten.findIndex((y) => y.klasse === f.klasse) === i && !b && !d.ohneBest && !d.fehler;
+    const zeilen = d.fahrten.map((f) => {
+      const b = gueltige(d, f), ueberholt = b && neuere(d, f), alt = d.best.filter((y) => y.testfahrt_id === f.id && y.zurueck_am);
+      const offen = f.ergebnis === "reif" && !neuere(d, f) && !fertig(x, f) && !b && !d.ohneBest && !d.fehler;
       return `<li class="btf-zeile"><div class="btf-kopf"><div><b>${ergebnis(f)}</b><span>${tag(f.beginn)}, ${minuten(f)}, ${esc(f.fahrlehrer_name)}</span><span>${esc(TK.zahlenText(f.eintraege))}</span></div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>
-        ${b ? `<div class="btf-gut"><div><b>Bestätigt von ${esc(b.bestaetigt_name)}</b><span>am ${tag(b.bestaetigt_am)}</span></div><div class="knopfreihe"><button type="button" class="knopf haupt" data-btf-druck="${esc(b.id)}">Bestätigung drucken</button>${darfBestaetigen() ? `<button type="button" class="knopf" data-btf-zurueck="${esc(b.id)}">Zurückziehen</button>` : ""}</div></div>` : ""}
-        ${offen ? `<div class="btf-offen"><b>Die Leitung muss noch bestätigen</b><span data-btf-pflicht>${offenText(x)}</span>${darfBestaetigen() ? `<button type="button" class="knopf haupt" data-btf-best="${esc(f.id)}">Prüfen und bestätigen</button>` : ""}</div>` : ""}
+        ${b ? `<div class="btf-gut${ueberholt ? " alt" : ""}"><div><b>Bestätigt von ${esc(b.bestaetigt_name)}</b><span>am ${tag(b.bestaetigt_am)}</span>${ueberholt ? `<span>Danach gab es eine neuere Testfahrt. Es zählt die letzte.</span>` : ""}</div><div class="knopfreihe">${ueberholt ? "" : `<button type="button" class="knopf haupt" data-btf-druck="${esc(b.id)}">Bestätigung drucken</button>`}${darfBestaetigen() ? `<button type="button" class="knopf" data-btf-zurueck="${esc(b.id)}">Zurückziehen</button>` : ""}</div></div>` : ""}
+        ${offen ? `<div class="btf-offen"><b>${darfBestaetigen() ? "Bitte noch bestätigen" : "Die Leitung muss noch bestätigen"}</b><span data-btf-pflicht>${offenText(x, f)}</span>${darfBestaetigen() ? `<button type="button" class="knopf haupt" data-btf-best="${esc(f.id)}">Prüfen und bestätigen</button>` : ""}</div>` : ""}
         ${alt.map((y) => `<p class="btf-alt">Bestätigung vom ${tag(y.bestaetigt_am)} zurückgezogen am ${tag(y.zurueck_am)} von ${esc(y.zurueck_name)}. Grund: ${esc(y.zurueck_grund)}</p>`).join("")}</li>`;
     }).join("");
-    return `<h3>Prüfungstestfahrten</h3>${d.fehler ? `<p class="leise">Gerade nicht vollständig geladen. <button type="button" class="knopf klein" data-btf-neu>Neu laden</button></p>` : ""}${zeilen ? `<ul class="btf-liste">${zeilen}</ul>` : d.fehler ? "" : `<p class="leise">Noch keine. Die Testfahrt startet der Fahrlehrer in der App.</p>`}`;
+    return `<h3>Prüfungstestfahrten</h3>${klasseVon(x) === "B197" ? `<p class="leise">Das ist nicht die B197-Testfahrt.</p>` : ""}${d.fehler ? `<p class="leise">Gerade nicht vollständig geladen. <button type="button" class="knopf" data-btf-neu>Neu laden</button></p>` : ""}${zeilen ? `<ul class="btf-liste">${zeilen}</ul>` : d.fehler ? "" : `<p class="leise">Noch keine. Die Testfahrt startet der Fahrlehrer in der App.</p>`}`;
   }
-  const offenText = (x) => { if (typeof istUmschreiber === "function" && istUmschreiber(x)) return "Umschreiber, ohne Pflichtfahrten"; const p = pflicht(x); return p ? esc(pflichtText(p)) : "Pflichtfahrten werden geladen"; };
+  const offenText = (x, f) => { if (klasseAnders(x, f)) return `Testfahrt in Klasse ${esc(f.klasse)}, in der Akte steht ${esc(klasseVon(x))}`; if (typeof istUmschreiber === "function" && istUmschreiber(x)) return "Umschreiber, ohne Pflichtfahrten"; const p = pflicht(x); return p ? "Pflichtfahrten: " + esc(pflichtText(p)) : "Pflichtfahrten werden geladen"; };
   // Platz in der Akte: sofort gefüllt, wenn der Stand schon da ist (kein Flackern beim Neuzeichnen)
   function slot(x) { const t = st(), d = t.an && t.je[x.id]; return `<section class="karte akte-karte" id="btfKarte"${d ? "" : " hidden"}>${d ? karteHTML(x, d) : ""}</section>`; }
   const hier = (sid) => { const k = document.getElementById("btfKarte"); return k && akteId() === sid ? k : null; };
@@ -75,57 +81,72 @@
     malen(x);
     Promise.all([laden(x.id), seiteFertig]).then(([d]) => {
       malen(x); // Pflichtfahrten nachladen, wenn sie gebraucht werden
-      if (d && hier(x.id) && hier(x.id).querySelector("[data-btf-pflicht]") && !pflicht(x) && typeof nwLadenGeteilt === "function") nwLadenGeteilt(x.id).then((r) => { const s = hier(x.id) && hier(x.id).querySelector("[data-btf-pflicht]"); if (s) s.textContent = r.fehler ? "Pflichtfahrten gerade nicht abrufbar" : ""; if (s && !r.fehler) s.innerHTML = offenText(x); });
+      const k = hier(x.id), stand = pflicht(x) && NW.stand[x.id];
+      if (!d || !k || !k.querySelector("[data-btf-pflicht]") || typeof nwLadenGeteilt !== "function" || (stand && stand.geladenAm >= (S.geladenAm ? S.geladenAm.getTime() : 0))) return;
+      nwLadenGeteilt(x.id).then((r) => { if (!r.fehler) return malen(x); const k2 = hier(x.id); if (k2 && !pflicht(x)) k2.querySelectorAll("[data-btf-pflicht]").forEach((s) => { s.textContent = "Pflichtfahrten gerade nicht abrufbar"; }); });
     });
   }
   function knoepfe(k, x, d) {
     const an = (n, f) => k.querySelectorAll(`[data-btf-${n}]`).forEach((b) => b.addEventListener("click", () => f(b.getAttribute("data-btf-" + n), b)));
-    an("ansehen", (id) => ansehen(d.fahrten.find((f) => f.id === id))); an("druck", (id) => bestaetigungDrucken(d.best.find((b) => b.id === id)));
-    an("best", (id) => bestaetigenDialog(x, d.fahrten.find((f) => f.id === id))); an("zurueck", (id) => zurueckDialog(x, d.best.find((b) => b.id === id)));
+    an("ansehen", (id) => ansehen(d.fahrten.find((f) => f.id === id))); an("druck", (id) => bestaetigungDrucken(x, id));
+    an("best", (id) => { if (oeffnet) return; oeffnet = true; bestaetigenDialog(x, d.fahrten.find((f) => f.id === id)).finally(() => { oeffnet = false; }); }); an("zurueck", (id) => zurueckDialog(x, d.best.find((b) => b.id === id)));
     an("neu", (_, b) => { b.disabled = true; laden(x.id, true).then(() => malen(x)); });
   }
 
   /* ---------- Bestätigen und zurückziehen (nur Leitung und Super-Admin) ---------- */
   const fehlerText = (r) => (r.error ? dbFehlerText(r.error) : "keine Antwort");
+  // Beim Senden: Knopf zeigt es an, die Zurück-Taste fragt nicht mehr nach „verwerfen“. Nach dem Ja des Servers sofort schließen, die Karte lädt im Hintergrund nach.
+  async function senden(form, text, abfrage) {
+    const k = form.querySelector("footer [value=ok]"), alt = k.textContent, dlg = form.closest("dialog"); k.disabled = true; k.textContent = text; delete dlg.dataset.geaendert;
+    const r = await abfrage; k.textContent = alt; if (r.error) dlg.dataset.geaendert = "1"; return r;
+  }
+  let oeffnet = false; // langsames Netz: nicht zwei Fenster
   async function bestaetigenDialog(x, f) {
     if (!f) return; const um = typeof istUmschreiber === "function" && istUmschreiber(x);
-    if (!um && !pflicht(x) && typeof nwLadenGeteilt === "function") await nwLadenGeteilt(x.id);
-    const p = um ? null : pflicht(x), geb = schuelerGeb(x), z = TK.zaehlen(f.eintraege);
-    const warnung = [pflichtFehlt(p) && "Im Ausbildungsnachweis fehlen noch Pflichtfahrten.", !um && !p && "Die Pflichtfahrten konnten gerade nicht geladen werden. Bitte im Reiter „Ausbildungsnachweis“ nachsehen.", !/^\d{4}-\d{2}-\d{2}$/.test(geb) && "Das Geburtsdatum fehlt in der Akte. Auf dem Blatt bleibt dafür eine Zeile zum Ausfüllen.",
+    const anders = klasseAnders(x, f);
+    // Pflichtfahrten immer frisch: Was hier steht, wird festgeschrieben
+    const [nw, bk] = await Promise.all([!um && !anders && typeof nwLadenGeteilt === "function" ? nwLadenGeteilt(x.id) : null, supa.from("fahrschule_briefkopf").select("strasse").eq("fahrschule_id", S.fsId).maybeSingle().then((r) => r, () => ({ error: true }))]);
+    if (!hier(x.id)) return; // inzwischen woanders
+    const p = um || anders || !nw || nw.fehler ? null : pflicht(x), geb = schuelerGeb(x), z = TK.zaehlen(f.eintraege);
+    const warnung = [anders && `Die Testfahrt war Klasse ${f.klasse}, in der Akte steht Klasse ${klasseVon(x)}. Bitte die Pflichtfahrten im Ausbildungsnachweis prüfen.`, String(x.name || "").trim() !== f.schueler_name && `In der Testfahrt steht der Name „${f.schueler_name}“. Auf das Blatt kommt der Name aus der Akte.`,
+      pflichtFehlt(p) && "Im Ausbildungsnachweis fehlen noch Pflichtfahrten." + ohneArt(x), !um && !anders && !p && "Die Pflichtfahrten konnten gerade nicht geladen werden. Bitte im Reiter „Ausbildungsnachweis“ nachsehen.", !/^\d{4}-\d{2}-\d{2}$/.test(geb) && "Das Geburtsdatum fehlt in der Akte. Auf dem Blatt bleibt dafür eine Zeile zum Ausfüllen.",
+      !bk.error && !String((bk.data || {}).strasse || "").trim() && "Die Anschrift der Fahrschule fehlt auf dem Blatt. Bitte zuerst unter Einstellungen › „Vertrag & Briefkopf“ eintragen.",
       (z.erheblich || z.stop) && `In der Testfahrt gab es ${[z.erheblich && (z.erheblich === 1 ? "einen erheblichen Fehler" : z.erheblich + " erhebliche Fehler"), z.stop && (z.stop === 1 ? "einen Eingriff" : z.stop + " Eingriffe")].filter(Boolean).join(" und ")}.`].filter(Boolean);
-    oeffneDialog("Prüfungsreife bestätigen", `${akteDl([["Schüler", f.schueler_name], ["Geburtsdatum", /^\d{4}-\d{2}-\d{2}$/.test(geb) ? datumDE(geb) : "", false, true], ["Klasse", f.klasse], ["Testfahrt", `${tag(f.beginn)}, ${minuten(f)}`], ["Festgestellt von", f.fahrlehrer_name], ["Pflichtfahrten", um ? "entfallen (Umschreiber)" : p ? pflichtText(p) : "", false, true]])}
+    const dlg = oeffneDialog("Prüfungsreife bestätigen", `${akteDl([["Schüler", x.name || f.schueler_name], ["Geburtsdatum", /^\d{4}-\d{2}-\d{2}$/.test(geb) ? datumDE(geb) : "", false, true], ["Prüfungstestfahrt", `Klasse ${f.klasse}${!anders && klasseVon(x) && klasseVon(x) !== f.klasse ? ` (Akte: ${klasseVon(x)})` : ""}, ${tag(f.beginn)}, ${minuten(f)}`], ["Festgestellt von", f.fahrlehrer_name], ["Pflichtfahrten", um ? "entfallen (Umschreiber)" : p ? pflichtText(p) : "", false, true]])}
       ${warnung.length ? `<div class="btf-offen">${warnung.map((w) => `<span>${esc(w)}</span>`).join("")}</div>` : ""}
-      <label class="btf-haken"><input type="checkbox" name="ok"><span>Die praktische Ausbildung ist abgeschlossen</span></label>
-      <p class="leise klein">Bestätigen darf nur, wer die Fahrschule besitzt oder verantwortlich leitet. Die Bestätigung lässt sich danach nicht ändern, nur mit Grund zurückziehen.</p>`, async (form) => {
+      <p class="btf-vor">Bestätigen darf nur, wer die Fahrschule besitzt oder verantwortlich leitet. Danach ist nichts mehr zu ändern, nur mit Grund zurückzuziehen.</p>
+      <label class="btf-haken"><input type="checkbox" name="ok"><span>Die praktische Ausbildung ist abgeschlossen</span></label>`, async (form) => {
       if (!form.ok.checked) { toast("Bitte den Haken setzen: Die praktische Ausbildung ist abgeschlossen.", true); form.ok.focus(); return false; }
-      const r = await supa.rpc("pruefungsreife_bestaetigen", { p_testfahrt: f.id, p_ok: true, p_stand: p });
+      const r = await senden(form, "Wird bestätigt …", supa.rpc("pruefungsreife_bestaetigen", { p_testfahrt: f.id, p_ok: true, p_stand: p }));
       if (r.error || !r.data || !r.data.ok) { toast("Nicht bestätigt: " + fehlerText(r), true); laden(x.id, true).then(() => malen(x)); return false; }
-      await laden(x.id, true); malen(x); toast(r.data.neu ? "Prüfungsreife bestätigt" : "War schon bestätigt"); return true;
+      laden(x.id, true).then(() => malen(x)); toast(r.data.neu ? "Prüfungsreife bestätigt" : "War schon bestätigt"); return true;
     }, "Bestätigen");
+    dlg.querySelector(".dialog-inhalt").scrollTop = 0; // kleine Handys: oben anfangen, nicht beim Haken
   }
   function zurueckDialog(x, b) {
     if (!b) return;
     oeffneDialog("Bestätigung zurückziehen", `<p>Die Bestätigung vom ${tag(b.bestaetigt_am)} gilt dann nicht mehr. Ausgedruckte Blätter bitte einsammeln.</p><div class="formular"><label class="voll">Grund<input type="text" name="grund" required minlength="3" maxlength="300" autocomplete="off" placeholder="z. B. falscher Schüler"></label></div>`, async (form) => {
-      const r = await supa.rpc("pruefungsreife_zurueckziehen", { p_id: b.id, p_grund: form.grund.value });
+      const r = await senden(form, "Wird zurückgezogen …", supa.rpc("pruefungsreife_zurueckziehen", { p_id: b.id, p_grund: form.grund.value }));
       if (r.error) { toast("Nicht zurückgezogen: " + fehlerText(r), true); return false; }
-      await laden(x.id, true); malen(x); toast(r.data === false ? "War schon zurückgezogen" : "Bestätigung zurückgezogen"); return true;
+      laden(x.id, true).then(() => malen(x)); toast(r.data === false ? "War schon zurückgezogen" : "Bestätigung zurückgezogen"); return true;
     }, "Zurückziehen");
   }
 
   /* ---------- Ansehen und drucken ---------- */
   const stellen = (f) => (f.eintraege || []).map((e) => [`Minute ${Math.floor((Number(e.s) || 0) / 60) + 1}`, TK.name(e.k), TK.istFehler(e.k) ? (e.e ? "erheblich" : "leicht") : ""]);
   async function unterschriften(f) { if (f.ergebnis !== "reif") return null; const r = await supa.from("pruefungs_testfahrten").select("unterschrift_lehrer,unterschrift_schueler").eq("id", f.id).maybeSingle(); const u = r.data; return u && BILD.test(u.unterschrift_lehrer || "") && BILD.test(u.unterschrift_schueler || "") ? u : false; }
-  const daten = (f) => [["Testfahrt", wann(f)], ["Gefahren", minuten(f)], ["Ergebnis", TK.zahlenText(f.eintraege)], ["Entschieden von", f.fahrlehrer_name], f.ergebnis === "reif" && ["Bestätigt vom Fahrlehrer", `Mindestens ${Number(f.fahrzeit_min) || 0} Minuten reine Fahrzeit${f.fahrten === "ja" ? "; Überland, Autobahn und Dunkelheit gefahren" : ""}`]].filter(Boolean);
+  const daten = (f) => [["Testfahrt", wann(f)], ["Gefahren", minuten(f)], ["Ergebnis", TK.zahlenText(f.eintraege)], ["Fahrlehrer", f.fahrlehrer_name], f.ergebnis === "reif" && ["Bestätigt vom Fahrlehrer", `Mindestens ${Number(f.fahrzeit_min) || 0} Minuten reine Fahrzeit${f.fahrten === "ja" ? "; Überland, Autobahn und Nacht gefahren" : ""}`]].filter(Boolean);
   function ansehen(f) {
     if (!f) return; let u = null;
+    const zeigeSig = (r) => { const k = dlg.querySelector("[data-btf-sig]"); if (k) k.innerHTML = r ? `<figure><img src="${r.unterschrift_lehrer}" alt="Unterschrift Fahrlehrer"><figcaption>${esc(f.fahrlehrer_name)}, Fahrlehrer</figcaption></figure><figure><img src="${r.unterschrift_schueler}" alt="Unterschrift Schüler"><figcaption>${esc(f.schueler_name)}</figcaption></figure>` : `<p class="leise">Die Unterschriften konnten nicht geladen werden.</p>`; };
     const dlg = oeffneDialog(ergebnis(f), `<p><b>${esc(f.schueler_name)}</b>, Klasse ${esc(f.klasse)}</p>${akteDl(daten(f))}<div class="btf-bild">${TK.strasse(f.eintraege, f.dauer_s)}</div>
       ${stellen(f).length ? `<ul class="btf-stellen">${f.eintraege.map((e, i) => { const s = stellen(f)[i]; return `<li><span class="btf-mini">${TK.schild(e.k)}</span><span><b>${s[1]}${s[2] ? ", " + s[2] : ""}</b> in ${s[0]}</span></li>`; }).join("")}</ul>` : ""}
-      ${f.ergebnis === "reif" ? `<div class="btf-sig" data-btf-sig><p class="leise">Unterschriften werden geladen</p></div>` : ""}`, async () => { if (u === null && f.ergebnis === "reif") u = await unterschriften(f).catch(() => false); if (u === false) { toast("Die Unterschriften konnten gerade nicht geladen werden. Bitte noch einmal versuchen.", true); u = null; return false; } testfahrtDrucken(f, u); return false; }, "Drucken", { abbrechenText: "Schließen" });
+      ${f.ergebnis === "reif" ? `<div class="btf-sig" data-btf-sig><p class="leise">Unterschriften werden geladen</p></div>` : ""}`, async () => { if (u === null && f.ergebnis === "reif") u = await unterschriften(f).catch(() => false); if (u === false) { toast("Die Unterschriften konnten gerade nicht geladen werden. Bitte noch einmal versuchen.", true); u = null; return false; } if (u) zeigeSig(u); testfahrtDrucken(f, u); return false; }, "Drucken", { abbrechenText: "Schließen" });
     dlg.classList.add("btf-dialog");
-    if (f.ergebnis === "reif") unterschriften(f).catch(() => false).then((r) => { u = r || null; const k = dlg.querySelector("[data-btf-sig]"); if (k) k.innerHTML = r ? `<figure><img src="${r.unterschrift_lehrer}" alt="Unterschrift Fahrlehrer"><figcaption>${esc(f.fahrlehrer_name)}, Fahrlehrer</figcaption></figure><figure><img src="${r.unterschrift_schueler}" alt="Unterschrift Schüler"><figcaption>${esc(f.schueler_name)}</figcaption></figure>` : `<p class="leise">Die Unterschriften konnten nicht geladen werden.</p>`; });
+    if (f.ergebnis === "reif") unterschriften(f).catch(() => false).then((r) => { u = r || null; zeigeSig(r); });
   }
   const tabelle = (l) => `<table class="btf-t"><tbody>${l.map(([a, b]) => `<tr><td>${DRUCK.esc(a)}</td><td>${b === null ? '<span class="btf-frei"></span>' : DRUCK.esc(b)}</td></tr>`).join("")}</tbody></table>`;
-  const EXTRA = `.dok .btf-t td:first-child{width:52mm;color:#555}.dok .btf-t td{font-size:11pt;padding:2.6mm 2mm 2.6mm 0}.btf-frei{display:inline-block;width:60mm;border-bottom:.6pt solid #666;height:1.1em}.btf-bilder{display:flex;gap:14mm;margin-top:8mm;break-inside:avoid}.btf-bilder div{flex:1;font-size:8.5pt;color:#555}.btf-bilder img{display:block;width:100%;max-height:26mm;object-fit:contain;border-bottom:.6pt solid #666}.btf-satz{font-size:11.5pt;margin-top:8mm !important}.dunterschrift{margin-top:26mm}`;
+  const EXTRA = `@media screen and (max-width:600px){.dok .btf-t td:first-child{width:38% !important}}.dok .btf-t td:first-child{width:52mm;color:#555}.dok .btf-t td{font-size:11pt;padding:2.6mm 2mm 2.6mm 0}.btf-frei{display:inline-block;width:60mm;border-bottom:.6pt solid #666;height:1.1em}.btf-bilder{display:flex;gap:14mm;margin-top:8mm;break-inside:avoid}.btf-bilder div{flex:1;font-size:8.5pt;color:#555}.btf-bilder img{display:block;width:100%;max-height:26mm;object-fit:contain;border-bottom:.6pt solid #666}.btf-satz{font-size:11.5pt;margin-top:8mm !important}.dunterschrift{margin-top:26mm}`;
   const fenster = (titel, html) => DRUCK.fenster(titel, html, { auto: false, blockiert: "Bitte Pop-ups für das Drucken erlauben." });
   function testfahrtDrucken(f, u) {
     const l = stellen(f);
@@ -136,22 +157,24 @@
   function bestaetigungHTML(b) {
     const i = b.inhalt || {}, geb = /^\d{4}-\d{2}-\d{2}$/.test(i.geburtsdatum || "") ? datumDE(i.geburtsdatum) : null;
     return DRUCK.dokument({ titel: "Bestätigung der Prüfungsreife", fussTitel: "Prüfungsreife " + (i.schueler || ""), fahrschule: i.fahrschule || "", zeilen: [i.strasse, i.ort], logo: DRUCK.logoUrl(S.fs && S.fs.slug), extraCss: EXTRA, leiste: true,
-      body: tabelle([["Fahrschüler", i.schueler || ""], ["Geboren am", geb], ["Klasse", i.klasse || ""], ["Praktische Ausbildung", "abgeschlossen"], ["Testfahrt", `${datumDE(i.testfahrt_am)}, ${i.minuten} Minuten, bestanden`], ["Festgestellt von", `${i.fahrlehrer || ""}, Fahrlehrer`], ["Bestätigt am", tag(b.bestaetigt_am)]])
-        + `<p class="btf-satz">Die praktische Ausbildung ist abgeschlossen und die Prüfungsreife ist festgestellt.</p><div class="dunterschrift"><div>Ort, Datum</div><div>${DRUCK.esc(b.bestaetigt_name)}, Inhaber oder verantwortliche Leitung</div></div>` });
+      body: tabelle([["Fahrschüler", i.schueler || ""], ["Geboren am", geb], ["Klasse", i.klasse || ""], ["Prüfungstestfahrt", `${datumDE(i.testfahrt_am)}, ${i.minuten} Minuten`], ["Festgestellt von", `${i.fahrlehrer || ""}, Fahrlehrer`], ["Bestätigt am", tag(b.bestaetigt_am)]])
+        + `<p class="btf-satz">Wir bestätigen: Die praktische Ausbildung ist abgeschlossen und die Prüfungsreife ist festgestellt.</p><div class="dunterschrift"><div>Ort, Datum</div><div>${DRUCK.esc(b.bestaetigt_name)}, Inhaber oder verantwortliche Leitung</div></div>` });
   }
-  function bestaetigungDrucken(b) {
-    if (!b || b.zurueck_am) return; fenster("Bestätigung der Prüfungsreife", bestaetigungHTML(b));
+  async function bestaetigungDrucken(x, id) { // vorher kurz nachsehen: ein anderer Platz kann sie zurückgezogen haben (ohne Antwort nach 3 s gilt der Stand auf dem Schirm)
+    const d = (await Promise.race([laden(x.id, true), new Promise((ja) => setTimeout(ja, 3000))])) || st().je[x.id], b = d && d.best.find((y) => y.id === id), f = b && d.fahrten.find((y) => y.id === b.testfahrt_id);
+    if (!b || b.zurueck_am || (f && neuere(d, f))) { malen(x); toast("Diese Bestätigung gilt nicht mehr.", true); return; }
+    fenster("Bestätigung der Prüfungsreife", bestaetigungHTML(b));
     if (!(b.inhalt || {}).strasse) toast("Auf dem Blatt fehlt die Anschrift der Fahrschule. Sie steht unter Einstellungen › „Vertrag & Briefkopf“ und gilt für die nächste Bestätigung.");
   }
 
   const css = document.createElement("style"); css.textContent = `
 .btf-liste,.btf-stellen{list-style:none;margin:0;padding:0;}.btf-zeile{padding:14px 0;border-top:1px solid var(--line);}.btf-zeile:first-child{border-top:0;}
 .btf-kopf,.btf-gut{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}.btf-kopf>div:first-child,.btf-gut>div:first-child{flex:1 1 200px;min-width:0;}.btf-zeile b,.btf-kopf span,.btf-gut span,.btf-offen span,.btf-offen b{display:block;overflow-wrap:anywhere;}.btf-kopf span,.btf-gut span{color:var(--muted);}
-.btf-gut,.btf-offen{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);}.btf-offen{background:#FFF6E0;border-color:#E0A73E;color:#4A3000;}.btf-offen .knopf{margin-top:10px;background:#24242A;border-color:#24242A;color:#fff;}.btf-gut .knopfreihe{margin:0;}.btf-alt{margin:10px 0 0;color:var(--muted);overflow-wrap:anywhere;}
-.btf-haken{display:flex;align-items:center;gap:12px;min-height:48px;margin:14px 0 6px;font-weight:700;cursor:pointer;}.btf-haken input{flex:0 0 24px;width:24px;height:24px;margin:0;}
+.btf-gut,.btf-offen{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);}.btf-offen{background:#FFF6E0;border-color:#E0A73E;color:#4A3000;}.btf-offen .knopf{margin-top:10px;background:#24242A;border-color:#24242A;color:#fff;}.btf-gut{background:var(--gruen-soft);border-color:var(--gruen);}.btf-gut.alt{background:none;border-color:var(--line);}.btf-gut .knopfreihe{margin:0;}.btf-vor{margin:14px 0 0;}.btf-alt{margin:10px 0 0;color:var(--muted);overflow-wrap:anywhere;}
+.btf-haken{display:flex;align-items:center;gap:12px;min-height:48px;margin:14px 0 6px;font-weight:700;cursor:pointer;}.btf-haken input{flex:0 0 24px;width:24px;height:24px;margin:0;accent-color:var(--gruen);}
 .btf-bild{background:#CFE3D1;color:#24242A;border-radius:12px;padding:12px;margin:14px 0;}.btf-bild svg{display:block;width:100%;max-height:420px;}.btf-bild .tf-weitere{text-align:center;margin:6px 0 0;}.btf-dialog .tf-zahl,.btf-dialog .tf-zahl3{font-family:var(--f-kopf);font-weight:800;}
 .btf-stellen li{display:flex;align-items:center;gap:12px;padding:6px 0;}.btf-mini{flex:0 0 34px;height:34px;}.btf-mini svg{display:block;width:100%;height:100%;}
-.btf-sig{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;}.btf-sig figure{flex:1 1 180px;margin:0;}.btf-sig img{display:block;width:100%;background:#fff;border-radius:6px;}.btf-sig figcaption{color:var(--muted);}`;
+.btf-sig{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;}.btf-sig figure{flex:1 1 180px;min-width:0;margin:0;}.btf-sig img{display:block;width:100%;background:#fff;border-radius:6px;}.btf-sig figcaption{color:var(--muted);overflow-wrap:anywhere;}`;
   document.head.appendChild(css);
   window.BTF = { slot, binde, _test: { bestaetigungHTML, laden, st } };
 })();

@@ -21,7 +21,7 @@ await db.exec(`
   grant usage on schema auth, public to authenticated, anon;
   create table public.fahrschulen (id uuid primary key, name text);
   create table public.profiles (id uuid primary key, fahrschule_id uuid, rolle text, aktiv boolean default true, name text);
-  create table public.schueler (id text primary key, fahrschule_id uuid, fahrlehrer_id uuid, name text, status text default 'aktiv', ausbildung jsonb);
+  create table public.schueler (id text primary key, fahrschule_id uuid, fahrlehrer_id uuid, name text, status text default 'aktiv', ausbildung jsonb, praxis_bestanden_am date, inaktiv_seit date);
   create table public.schueler_vertragsdaten (schueler_id text primary key, fahrschule_id uuid, geburtsdatum date);
   create table public.fahrschule_briefkopf (fahrschule_id uuid primary key, name text default '', strasse text default '', plz text default '', ort text default '');
   create table public.aenderungsprotokoll (id bigint generated always as identity, fahrschule_id uuid, tabelle text, datensatz_id text, feld text, geaendert_von uuid, grund text);
@@ -62,12 +62,24 @@ ok("zurückziehen: Büro darf nicht", true, /nur die Leitung/.test(await fehler(
 ok("Leitung zieht zurück, Grund und Name bleiben sichtbar", [true, "Falscher Schüler", "Erika Beispiel"], [await zieh(LA, b1.id, " Falscher Schüler "), (await z(b1.id)).zurueck_grund, (await z(b1.id)).zurueck_name]); ok("zweimal zurückziehen: nichts", false, await zieh(LA, b1.id, "nochmal"));
 ok("zurückgezogen bleibt zurückgezogen", true, /nicht geändert/.test(await fehler(() => q("update public.pruefungsreife_bestaetigungen set zurueck_am = null, zurueck_name = null, zurueck_grund = null where id = $1", [b1.id]))));
 const b2 = await best(LA, f1, true); ok("danach neu bestätigen: neue Zeile mit neuem Briefkopf", [true, "Fahrschule Muster GmbH", "Musterweg 1", "12345 Musterstadt"], [b2.neu && b2.id !== b1.id, (await z(b2.id)).inhalt.fahrschule, (await z(b2.id)).inhalt.strasse, (await z(b2.id)).inhalt.ort]);
+await q("update public.schueler set name = 'Mia Neumann' where id = 's1'"); await zieh(LA, b2.id, "Name geändert"); const b2n = await best(LA, f1); ok("Name kommt frisch aus der Akte: Schreibfehler lässt sich berichtigen", ["Mia Muster", "Mia Neumann"], [(await z(b2.id)).inhalt.schueler, (await z(b2n.id)).inhalt.schueler]);
 const r2 = await fahrt("s2", "runde"); ok("„Noch eine Runde“ lässt sich nicht bestätigen", true, /Noch eine Runde/.test(await nein(LA, r2)));
 const alt = await fahrt("s3", "reif", 5000), jung = await fahrt("s3", "runde", 100); ok("neuere Testfahrt: die ältere zählt nicht mehr", true, /neuere Testfahrt/.test(await nein(LA, alt)));
 await q("delete from public.pruefungs_testfahrten where id = $1", [jung]); const b3 = await best(LA, alt); ok("Geburtsdatum fehlt: geht, Feld fehlt im Inhalt", [true, false], [b3.neu, "geburtsdatum" in (await z(b3.id)).inhalt]);
 const f2 = await fahrt("s2"); const b4 = await best(LA, f2); ok("kaputtes Geburtsdatum wird nicht übernommen", false, "geburtsdatum" in (await z(b4.id)).inhalt);
 const f3 = await fahrt("s1", "reif", 90); await q("delete from public.pruefungs_testfahrten where id = $1", [f1]); ok("Testfahrt weg (Frist vorbei): Bestätigungen gehen mit", 0, (await q("select count(*)::int n from public.pruefungsreife_bestaetigungen where testfahrt_id = $1", [f1]))[0].n);
 await q(`update public.schueler set fahrschule_id = '${B}' where id = 's1'`); ok("nach Fahrschulwechsel nicht mehr", true, /neue Fahrschule/.test(await nein(LA, f3))); ok("unbekannte Testfahrt", true, /gibt es nicht mehr/.test(await nein(LA, uid())));
+{ // Frist: ab Ende des Jahres, in dem die Ausbildung fertig war (Testfahrt im Dezember, bestanden im Januar)
+  const J = new Date().getFullYear(), F = {}, da = async () => { await q("select public.pruefungs_testfahrten_aufraeumen()"); return (await q("select id from public.pruefungs_testfahrten where id = any($1)", [Object.values(F)])).map((r) => Object.keys(F).find((k) => F[k] === r.id)).sort(); };
+  const s = (id, archiv, best) => q("insert into public.schueler (id, fahrschule_id, name, inaktiv_seit, praxis_bestanden_am) values ($1, $2, 'x', $3, $4)", [id, A, archiv, best]); // im Archiv bleibt status „aktiv“ (wie live)
+  const f = async (k, sid, ende) => { F[k] = await fahrt(sid); await db.exec("alter table public.pruefungs_testfahrten disable trigger trg_ptf_fest"); await q("update public.pruefungs_testfahrten set beginn = $2::timestamptz - interval '1 hour', ende = $2 where id = $1", [F[k], ende]); await db.exec("alter table public.pruefungs_testfahrten enable trigger trg_ptf_fest"); };
+  await s("fa", `${J - 1}-01-10`, `${J - 5}-01-10`); await f("bestandenImJanuar", "fa", `${J - 6}-12-15T10:00:00Z`); await s("fb", `${J - 1}-12-20`, `${J - 6}-12-20`); await f("vorbei", "fb", `${J - 6}-12-15T10:00:00Z`);
+  await s("fc", `${J - 6}-12-01`, null); await f("alteFahrt", "fc", `${J - 6}-11-15T10:00:00Z`); await f("spaetereFahrt", "fc", `${J - 5}-02-01T10:00:00Z`); await s("fd", null, null); await f("faehrtNoch", "fd", `${J - 9}-02-01T10:00:00Z`);
+  await s("fe", `${J - 6}-03-01`, null); await f("ohneDatum", "fe", `${J - 6}-02-01T10:00:00Z`); await s("fe2", `${J - 6}-03-01`, null); await f("silvester", "fe2", `${J - 6}-12-31T23:30:00Z`);
+  await s("ff", `${J - 5}-02-01`, null); await f("abgebrochen", "ff", `${J - 6}-12-01T10:00:00Z`); await s("fg", null, null); await f("bestaetigtSpaeter", "fg", `${J - 6}-12-01T10:00:00Z`); await best(LA, F.bestaetigtSpaeter); await q("update public.schueler set inaktiv_seit = $1 where id = 'fg'", [`${J - 6}-12-05`]);
+  ok("Frist zählt ab dem Ende der Ausbildung, nicht ab der Testfahrt; danach ist alles weg", ["abgebrochen", "alteFahrt", "bestaetigtSpaeter", "bestandenImJanuar", "faehrtNoch", "silvester", "spaetereFahrt"], await da());
+  ok("Aufräumen darf weiter kein Konto selbst starten", true, /permission denied/.test(await fehler(() => als(SA, () => q("select public.pruefungs_testfahrten_aufraeumen()")))));
+}
 ok("Rückweg bricht ab, solange es Bestätigungen gibt", true, /Bestätigungen/.test(await fehler(() => db.exec(RUECK)))); await db.exec("rollback"); await db.exec("delete from public.pruefungsreife_bestaetigungen"); await db.exec(RUECK);
 ok("Rückweg räumt alles weg, Teil 1 bleibt", { t: null, f: 0, t1: true }, (await q("select to_regclass('public.pruefungsreife_bestaetigungen')::text t, (select count(*)::int from pg_proc where proname like 'pruefungsreife_%') f, to_regclass('public.pruefungs_testfahrten') is not null t1"))[0]); await db.exec(T2); ok("danach wieder einspielbar", 0, (await q("select count(*)::int n from public.pruefungsreife_bestaetigungen"))[0].n);
 console.log(`\n${gut} von ${gut + bad} Prüfpunkten grün`); process.exit(bad ? 1 : 0);

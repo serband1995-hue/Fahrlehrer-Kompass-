@@ -57,7 +57,7 @@ end $function$;
 -- p_ok: „Die praktische Ausbildung ist abgeschlossen“. p_stand: was die Leitung dabei gesehen hat, je Pflichtfahrt [gefahren, nötig].
 create or replace function public.pruefungsreife_bestaetigen(p_testfahrt uuid, p_ok boolean, p_stand jsonb default null) returns jsonb
  language plpgsql security definer set search_path to 'public'
-as $function$
+as $function$ -- Name und Geburtsdatum kommen frisch aus der Akte, damit sich ein Schreibfehler der Testfahrt berichtigen lässt
 declare t public.pruefungs_testfahrten; ich public.profiles; s public.schueler; da public.pruefungsreife_bestaetigungen; bk public.fahrschule_briefkopf; geb text; fsname text; neu uuid; k text; w jsonb;
 begin
   select * into t from public.pruefungs_testfahrten where id = p_testfahrt;
@@ -85,7 +85,7 @@ begin
   select f.name into fsname from public.fahrschulen f where f.id = t.fahrschule_id;
   insert into public.pruefungsreife_bestaetigungen (testfahrt_id, fahrschule_id, schueler_id, bestaetigt_von, bestaetigt_name, inhalt)
   values (t.id, t.fahrschule_id, t.schueler_id, ich.id, coalesce(nullif(btrim(ich.name), ''), 'Leitung'), jsonb_strip_nulls(jsonb_build_object(
-    'schueler', t.schueler_name, 'geburtsdatum', geb, 'klasse', t.klasse, 'testfahrt_am', (t.beginn at time zone 'Europe/Berlin')::date, 'minuten', t.dauer_s / 60, 'fahrlehrer', t.fahrlehrer_name,
+    'schueler', coalesce(nullif(btrim(s.name), ''), t.schueler_name), 'geburtsdatum', geb, 'klasse', t.klasse, 'testfahrt_am', (t.beginn at time zone 'Europe/Berlin')::date, 'minuten', t.dauer_s / 60, 'fahrlehrer', t.fahrlehrer_name,
     'fahrten', t.fahrten, 'stand', p_stand, 'fahrschule', coalesce(nullif(btrim(bk.name), ''), fsname), 'strasse', nullif(btrim(bk.strasse), ''), 'ort', nullif(btrim(concat_ws(' ', bk.plz, bk.ort)), ''))))
   returning id into neu;
   return jsonb_build_object('ok', true, 'id', neu, 'neu', true);
@@ -107,6 +107,26 @@ end $function$;
 
 revoke all on function public.pruefungsreife_fest(), public.pruefungsreife_darf(uuid), public.pruefungsreife_bestaetigen(uuid, boolean, jsonb), public.pruefungsreife_zurueckziehen(uuid, text) from public, anon, authenticated;
 grant execute on function public.pruefungsreife_bestaetigen(uuid, boolean, jsonb), public.pruefungsreife_zurueckziehen(uuid, text) to authenticated;
+
+-- Frist (ersetzt die Fassung aus Teil 1): Die Jahre zählen ab dem Ende des Jahres, in dem die Ausbildung fertig war, nicht ab der Testfahrt.
+-- Fertig = das späteste von: letzte Testfahrt des Schülers, letzte Bestätigung, bestandene Praxis (nie bestanden: Tag des Archivs). Fährt der Schüler noch, bleibt alles.
+-- „Fährt noch“ heißt aktiv UND nicht im Archiv: Teil 1 hat nur status geprüft, der bleibt im Archiv aber „aktiv“, damit wäre nie etwas gelöscht worden.
+-- Wird t1_01 allein noch einmal eingespielt, setzt es diese Frist und den Schalter zurück: danach immer diese Datei.
+create or replace function public.pruefungs_testfahrten_aufraeumen() returns integer
+ language plpgsql security definer set search_path to 'public'
+as $function$
+declare n integer;
+begin
+  delete from public.pruefungs_testfahrten t
+   where (greatest((t.ende at time zone 'Europe/Berlin')::date, (select max((x.ende at time zone 'Europe/Berlin')::date) from public.pruefungs_testfahrten x where x.schueler_id = t.schueler_id and x.fahrschule_id = t.fahrschule_id),
+                   (select max((b.bestaetigt_am at time zone 'Europe/Berlin')::date) from public.pruefungsreife_bestaetigungen b where b.schueler_id = t.schueler_id and b.fahrschule_id = t.fahrschule_id),
+                   (select coalesce(s.praxis_bestanden_am, s.inaktiv_seit) from public.schueler s where s.id = t.schueler_id and s.fahrschule_id = t.fahrschule_id))
+            < (date_trunc('year', now() at time zone 'Europe/Berlin') - make_interval(years => public.pruefungs_testfahrt_jahre()))::date
+          and not exists (select 1 from public.schueler s where s.id = t.schueler_id and s.status = 'aktiv' and s.inaktiv_seit is null))
+      or (t.ergebnis = 'runde' and not exists (select 1 from public.schueler s where s.id = t.schueler_id));
+  get diagnostics n = row_count; return n;
+end $function$;
+revoke all on function public.pruefungs_testfahrten_aufraeumen() from public, anon, authenticated;
 
 -- Wird 20261223_r4_d_01 je noch einmal eingespielt, danach t1_01 und dann diese Datei (R4 D schreibt w24_backup_inhalt neu).
 -- ===== Sicherung (W24): nur anhängen, nach den Testfahrten (91), im geschützten Teil =====

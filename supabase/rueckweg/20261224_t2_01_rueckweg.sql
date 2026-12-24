@@ -19,5 +19,17 @@ drop function if exists public.pruefungsreife_zurueckziehen(uuid, text);
 drop function if exists public.pruefungsreife_darf(uuid);
 drop table if exists public.pruefungsreife_bestaetigungen;
 drop function if exists public.pruefungsreife_fest();
+-- Aufräumen wieder wie in Teil 1
+create or replace function public.pruefungs_testfahrten_aufraeumen() returns integer
+ language plpgsql security definer set search_path to 'public'
+as $function$
+declare n integer;
+begin
+  delete from public.pruefungs_testfahrten t
+   where (t.ende at time zone 'Europe/Berlin' < date_trunc('year', now() at time zone 'Europe/Berlin') - make_interval(years => public.pruefungs_testfahrt_jahre())
+          and not exists (select 1 from public.schueler s where s.id = t.schueler_id and s.status = 'aktiv'))
+      or (t.ergebnis = 'runde' and not exists (select 1 from public.schueler s where s.id = t.schueler_id));
+  get diagnostics n = row_count; return n;
+end $function$;
 commit;
 notify pgrst, 'reload schema';
