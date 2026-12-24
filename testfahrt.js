@@ -135,7 +135,7 @@
   // Seite neu zeichnen, wenn sie gerade zu sehen ist
   function auffrischen() {
     const s = document.querySelector("#view .tf-seite[data-sid]"); if (s && !TF.offen()) { const y = view.scrollTop; TF.seite(s.dataset.sid, true); view.scrollTop = y; }
-    const l = el("tfLeitung"), f = l && finde(l.dataset.tf); if (f) l.innerHTML = leitungHTML(f); // offene Ansicht einer Fahrt
+    const l = el("tfLeitung"), f = l && finde(l.dataset.tf); if (f) { l.innerHTML = leitungHTML(f); const lt = leitung(f); if (lt && ["weg", "alt"].includes(lt.art)) l.parentElement.prepend(l); } // offene Ansicht einer Fahrt: zählt sie nicht mehr, nach oben über das Schild
     TF.karte(); TF.heute();
   }
   window.addEventListener("online", () => TF.senden());

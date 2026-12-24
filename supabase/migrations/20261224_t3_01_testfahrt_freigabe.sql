@@ -78,10 +78,10 @@ begin
   if tg_op = 'DELETE' then 
     delete from public.pruefungs_testfahrten t where t.schueler_id = old.id and t.ergebnis = 'runde' and not public.pruefungs_testfahrt_hebt_auf(t.schueler_id, t.fahrschule_id, t.klasse, t.beginn); end if;
   update public.pruefungs_testfahrten t
-     set ausbildung_ende = greatest(t.ausbildung_ende, case when t.ergebnis = 'runde' then coalesce(t.ausbildung_ende, heute) -- hier zählt nur der Tag des Löschens (30 Tage, siehe Aufräumen c)
-                                                       when old.praxis_bestanden_am >= (t.ende at time zone 'Europe/Berlin')::date then old.praxis_bestanden_am
+     set ausbildung_ende = greatest(t.ausbildung_ende, case when t.ergebnis = 'runde' then case when old.status = 'geloescht' then coalesce(t.ausbildung_ende, heute) else heute end -- hier zählt nur der Tag des Löschens (30 Tage, siehe Aufräumen c), auch beim zweiten Mal
+                                                       when old.praxis_bestanden_am >= (t.ende at time zone 'Europe/Berlin')::date then least(old.praxis_bestanden_am, heute) -- Tippfehler wie 2206: das Datum geht nur nach hinten, also höchstens heute
                                                        when old.status = 'geloescht' and t.ausbildung_ende is not null then t.ausbildung_ende -- schon gemerkt: spätes Löschen verlängert nichts
-                                                       else coalesce(old.inaktiv_seit, heute) end)
+                                                       else least(coalesce(old.inaktiv_seit, heute), heute) end)
    where t.schueler_id = old.id and t.fahrschule_id = old.fahrschule_id;
   return null;
 end $function$;
@@ -105,13 +105,14 @@ begin
   update public.pruefungs_testfahrten t set ausbildung_ende = heute
    where t.ausbildung_ende is null and not exists (select 1 from public.schueler s where s.id = t.schueler_id and s.fahrschule_id = t.fahrschule_id and s.status is distinct from 'geloescht');
   with weg as (delete from public.pruefungs_testfahrten t
-   where (greatest(t.ausbildung_ende, (t.ende at time zone 'Europe/Berlin')::date, (select max((x.ende at time zone 'Europe/Berlin')::date) from public.pruefungs_testfahrten x where x.schueler_id = t.schueler_id and x.fahrschule_id = t.fahrschule_id),
+   where not (t.ergebnis = 'runde' and public.pruefungs_testfahrt_hebt_auf(t.schueler_id, t.fahrschule_id, t.klasse, t.beginn)) -- geht erst nach dem Nachweis, den sie aufhebt
+     and ((greatest(t.ausbildung_ende, (t.ende at time zone 'Europe/Berlin')::date, (select max((x.ende at time zone 'Europe/Berlin')::date) from public.pruefungs_testfahrten x where x.schueler_id = t.schueler_id and x.fahrschule_id = t.fahrschule_id),
                    (select max((b.bestaetigt_am at time zone 'Europe/Berlin')::date) from public.pruefungsreife_bestaetigungen b where b.schueler_id = t.schueler_id and b.fahrschule_id = t.fahrschule_id),
                    (select case when s.praxis_bestanden_am >= (t.ende at time zone 'Europe/Berlin')::date then s.praxis_bestanden_am else s.inaktiv_seit end from public.schueler s where s.id = t.schueler_id and s.fahrschule_id = t.fahrschule_id))
             < (date_trunc('year', now() at time zone 'Europe/Berlin') - make_interval(years => public.pruefungs_testfahrt_jahre()))::date
           and not exists (select 1 from public.schueler s where s.id = t.schueler_id and s.fahrschule_id = t.fahrschule_id and s.status = 'aktiv' and s.inaktiv_seit is null))
-      or (t.ergebnis = 'runde' and not public.pruefungs_testfahrt_hebt_auf(t.schueler_id, t.fahrschule_id, t.klasse, t.beginn) and (not exists (select 1 from public.schueler s where s.id = t.schueler_id)
-          or (t.ausbildung_ende < heute - 30 and not exists (select 1 from public.schueler s where s.id = t.schueler_id and s.fahrschule_id = t.fahrschule_id and s.status is distinct from 'geloescht'))))
+      or (t.ergebnis = 'runde' and (not exists (select 1 from public.schueler s where s.id = t.schueler_id)
+          or (t.ausbildung_ende < heute - 30 and not exists (select 1 from public.schueler s where s.id = t.schueler_id and s.fahrschule_id = t.fahrschule_id and s.status is distinct from 'geloescht')))))
    returning t.id, t.fahrschule_id)
   insert into public.aenderungsprotokoll (fahrschule_id, tabelle, datensatz_id, feld, grund)
   select w.fahrschule_id, 'pruefungs_testfahrten', w.id::text, 'endgueltig_geloescht', 'Aufbewahrung vorbei' from weg w;
