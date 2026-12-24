@@ -107,6 +107,7 @@ async function starteApp(page, prof, { behalte = false, vorher = "" } = {}) {
       const heuteIso = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
       const rpcAntwort = (name) => name === "fs_kollegen" ? [{ id: "u-anna", name: "Anna Muster", klassen: ["B"] }]
         : name === "kalender_abo_status" ? { darf: true, aktiv: false }
+        : name === "pruefungs_testfahrt_stand" ? { an: prof.rolle === "super_admin", regeln: null } // wie der Server bei ausgeschaltetem Schalter
         : name === "fs_fahrzeug_belegung" ? [{ id: "fremd-1", datum: heuteIso, von: "10:00", bis: "11:30", art: "fahrstunde", fahrzeug: "Q2 Muster", fahrlehrer_id: "u-anna", fahrlehrer_name: "Anna Muster", eigen: false, schueler_name: "GEHEIM Schüler", payload: { note: "GEHEIM" } }] : null;
       const baue = (tab) => {
         const st = { tab, art: "select", einzeln: false, werte: null };
@@ -403,6 +404,11 @@ for (const R of ROLLEN) {
         if (eigen && s.fahrlehrer_id !== "u-ich") return "falscher Fahrlehrer: " + s.fahrlehrer_id;
         return null;
       }, R.eigen));
+      // Prüfungstestfahrt (24.12.2026): solange der Schalter aus ist, nur beim Super-Admin in der eigenen Ansicht
+      if (R.eigen) await pruefe("R40", `${P} Prüfungstestfahrt in der Schülerakte: ${R.prof.rolle === "super_admin" ? "sichtbar" : "nicht da"}`, () => page.evaluate(async (soll) => {
+        const s = DB.students.find((x) => x.name === "Rollen Muster"); if (!s) return "Schüler fehlt"; const titel = document.getElementById("tbTitle").textContent; routeDetail(s.id); await new Promise((o) => setTimeout(o, 400));
+        const k = document.getElementById("tfKarte"), da = !!k && !k.hidden && k.getBoundingClientRect().height >= 44; if (/Schüler/.test(titel)) routeHome(); return da === soll ? null : `sichtbar: ${da}`;
+      }, R.prof.rolle === "super_admin"));
     }
     // K3 (22.11.2026): Menüpunkt „Buchungs-QR fürs Auto“ nur mit eigenem Buchungslink und nur in der eigenen Ansicht
     // R30 (W34, 🗣 Serband 29.11.2026): Kalender-Filter mit allen Autos und Fahrlehrern; fremde Termine nur Zeit/Auto/Fahrlehrer
