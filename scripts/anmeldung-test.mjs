@@ -17,7 +17,7 @@ const mod = await import("node:module");
 const strip = (q) => typeof mod.stripTypeScriptTypes === "function" ? mod.stripTypeScriptTypes(q, { mode: "strip" })
   : require("typescript").transpileModule(q, { compilerOptions: { module: require("typescript").ModuleKind.ESNext, target: require("typescript").ScriptTarget.ES2022 } }).outputText;
 const dir = mkdtempSync(join(tmpdir(), "anmeldung-"));
-for (const n of ["regeln", "pdf", "vertrag", "index"]) {
+for (const n of ["regeln", "pdf", "vertrag", "ausbildungsvertrag", "index"]) {
   let q = readFileSync(join(FN, n + ".ts"), "utf8");
   q = q.replace(/^import \{ createClient \} from .*$/m, "const { createClient } = globalThis.__supa;").replace(/from "\.\/(\w+)\.ts"/g, 'from "./$1.mjs"');
   writeFileSync(join(dir, (n === "index" ? "fn" : n) + ".mjs"), strip(q));
@@ -302,6 +302,27 @@ neu();
   T.anmeldungen.find((x) => x.id === A1).schueler_id = "s-neu"; // „Zurück auf neu“ und anderer Schüler: das alte Dokument gehört dem früheren Schüler
   const r5 = await bu("vertrag_ablegen", "jwt-bu", A1);
   ok("Dokument des früheren Schülers zählt nicht: für den neuen Schüler wird ein eigenes abgelegt", [200, false, 3, "s-neu"], [r5.status, !!r5.data.schon, T.schueler_dokumente.length, T.schueler_dokumente[T.schueler_dokumente.length - 1].schueler_id]); }
+// ---------- Ausbildungsvertrag drucken (av_pdf, Runde 4 C): nur Büro und Leitung der eigenen Fahrschule, speichert nichts ----------
+{
+  neu(); const { VERTRAG_FASSUNG } = await import(pathToFileURL(join(dir, "ausbildungsvertrag.mjs")).href);
+  const p1 = { bezeichnung: "Grundbetrag", einheit: "einmalig", anzahl: 1, preis_cent: 34900 };
+  const inhalt = { datum: "2026-12-23", weg: "vor_ort", firma: { name: "Fahrschule Muster", strasse: "Weg 1", plz: "12345", ort: "Musterstadt", agb_url: "www.example.org/agb" }, klasse: "B", klasse_name: "B", vorbesitz: [], schueler: { vorname: "Mia", nachname: "Muster", geburtsdatum: "2000-05-17", strasse: "Weg 1", plz: "12345", ort: "Musterstadt", telefon: "1" },
+    eltern: [], posten: [p1], bei_bedarf: [], gebuehren: [], regeln: { absage_std: 48, absage_ab: "tag", preise_fest_monate: 6, laufzeit_monate: 12, reaktivierung_cent: 24000, abrechnung_tage: 3 } };
+  const V1 = "00000000-0000-4000-8000-000000000001", V2 = "00000000-0000-4000-8000-000000000002", V3 = "00000000-0000-4000-8000-000000000003";
+  T.ausbildungsvertraege = [{ id: V1, fahrschule_id: FS, status: "unterschrieben", fassung: VERTRAG_FASSUNG, inhalt }, { id: V2, fahrschule_id: FS2, fassung: VERTRAG_FASSUNG, inhalt }, { id: V3, fahrschule_id: FS, status: "unterschrieben", fassung: "alt", inhalt }];
+  const av = async (jwt, b) => { const r = await rufe(Object.assign({ action: "av_pdf" }, b), jwt ? { Authorization: "Bearer " + jwt } : {}); return Object.assign([r.status], { d: r.data }); };
+  ok("av_pdf: ohne Anmeldung, Fahrlehrer, fremde Fahrschule → kein Vertrag", [403, 403, 404], [(await av("", { vertrag_id: V1 }))[0], (await av("jwt-fl", { vertrag_id: V1 }))[0], (await av("jwt-bu", { vertrag_id: V2 }))[0]]);
+  const g = await av("jwt-bu", { vertrag_id: V1 }), roh = Buffer.from(g.d.pdf_base64 || "", "base64").toString("latin1");
+  ok("av_pdf: Büro bekommt das PDF mit Namen", [200, "%PDF-", "Ausbildungsvertrag Muster Mia.pdf"], [g[0], roh.slice(0, 5), g.d.dateiname]);
+  ok("av_pdf: Super-Admin darf jede Fahrschule", 200, (await av("jwt-sa", { vertrag_id: V2 }))[0]);
+  ok("av_pdf: ältere Textfassung wird nicht mit neuem Text nachgedruckt", [409, "fassung"], await (async () => { const r = await av("jwt-bu", { vertrag_id: V3 }); return [r[0], r.d.grund]; })());
+  ok("av_pdf: Angaben fehlen → 422 mit Liste", [422, ["Geburtsdatum", "Anschrift"]], await (async () => { const r = await av("jwt-bu", { inhalt: { ...inhalt, schueler: { ...inhalt.schueler, geburtsdatum: "", ort: "" } } }); return [r[0], r.d.fehlt]; })());
+  ok("av_pdf: leeres Formular braucht nur die Fahrschule", [200, "Ausbildungsvertrag Formular.pdf"], await (async () => { const r = await av("jwt-bu", { inhalt: { leer: true, firma: inhalt.firma } }); return [r[0], r.d.dateiname]; })());
+  ok("av_pdf: Bestätigung für die Führerscheinstelle, auch bei älterer Textfassung; ohne Behörde neutral", [200, "Führerscheinstelle Muster Mia.pdf", 200, 422], await (async () => { const r = await av("jwt-bu", { vertrag_id: V3, behoerde: { name: "Amt", stempelfeld: "x" }, pruefort: 5 }), q = await av("jwt-bu", { vertrag_id: V1, behoerde: {} }), l = await av("jwt-bu", { inhalt: { leer: true, firma: inhalt.firma }, behoerde: {} }); return [r[0], r.d.dateiname, q[0], l[0]]; })());
+  ok("av_pdf: Führerscheinstelle nur mit unterschriebenem Vertrag", [409, 422], await (async () => { T.ausbildungsvertraege[0].status = "gedruckt"; const r = await av("jwt-bu", { vertrag_id: V1, behoerde: {} }); T.ausbildungsvertraege[0].status = "unterschrieben"; const o = await av("jwt-bu", { inhalt, behoerde: {} }); return [r[0], o[0]]; })());
+  ok("av_pdf: Unsinn stürzt nicht ab", [422, 422, 404], [(await av("jwt-bu", { inhalt: null }))[0], (await av("jwt-bu", { inhalt: { firma: 5, posten: "x", regeln: [] } }))[0], (await av("jwt-bu", { vertrag_id: 5 }))[0]]);
+  ok("av_pdf: hat nichts gespeichert", [3, 0, 0], [T.ausbildungsvertraege.length, T.schueler_dokumente.length, Object.keys(storage.dateien).length]);
+}
 Date.now = vorher;
 console.log(bad ? `\n${bad} Abweichung(en)` : "\nAlles in Ordnung");
 process.exit(bad ? 1 : 0);

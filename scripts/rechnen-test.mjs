@@ -276,6 +276,11 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   k = rechne({ vertragAm: "2026-01-05", termine: [fs("2026-02-01", "10:00", "10:45"), fs("2026-02-02", "10:00", "11:30")], belege: [beleg(1, "2026-01-05", 390, "Grundbetrag")] });
   gleich("Konto ohne Paket: Grundbetrag + 3 × 55", 39000 + 16500, k.leistungCent); gleich("Konto ohne Paket: offen 16500", 16500, k.offenCent);
   gleich("Konto ohne Paket: Preis gefragt am Vertragstag", "2026-01-05", (() => { let tag = ""; rechne({ vertragAm: "2026-01-05", termine: [fs("2026-02-01", "10:00", "10:45")], preis: (a, b, d) => { tag = d; return 100; } }); return tag; })());
+  // 5b. Grundbetrag laut unterschriebenem Vertrag (Umschreibung) geht vor der Preisliste; 0 = ohne Grundbetrag, null = Preisliste; ein Paket enthält ihn schon
+  k = rechne({ vertragAm: "2026-01-05", grundCent: 19900 }); gleich("Konto Grundbetrag laut Vertrag", "19900|laut Ausbildungsvertrag", k.leistungCent + "|" + k.leistungen[0].detail);
+  k = rechne({ vertragAm: "2026-01-05", grundCent: 0, grundbetragPflicht: true }); gleich("Konto Vertrag ohne Grundbetrag: entfällt, vollständig", "0|true|false", k.leistungCent + "|" + k.leistungen[0].entfaellt + "|" + k.unvollstaendig);
+  gleich("Konto ohne Betrag im Vertrag: Preisliste", 39000, rechne({ vertragAm: "2026-01-05", grundCent: null }).leistungCent);
+  gleich("Konto Paket: Grundbetrag laut Vertrag zählt nicht extra", 100000, rechne({ paket, vertragAm: "2026-01-10", grundCent: 19900 }).leistungCent);
   // 6. stornierte, abgesagte und noch nicht abgehakte Termine zählen nicht (wie im Paket)
   k = rechne({ termine: [fs("2026-02-01", "10:00", "10:45", { status: "abgesagt" }), fs("2026-02-02", "10:00", "10:45", { status: "nicht erschienen" }), fs("2026-02-03", "10:00", "10:45", { status: "abgebrochen" }), fs("2026-02-04", "10:00", "10:45", { status: "geplatzt" }), fs("2026-02-05", "10:00", "10:45", { bueroFc: "offen" }), fs("2026-12-30", "10:00", "10:45")] });
   gleich("Konto Termine ohne Zählung: Leistung 0", 0, k.leistungCent); gleich("Konto Termine ohne Zählung: Status leer", "leer", k.status);

@@ -5,17 +5,22 @@
 //   vertrag_laden        { v }                         Vertragstext für den Schüler- oder Eltern-Link
 //   vertrag_unterschreiben { v, unterschrift, name?, bestaetigt }  Unterschrift speichern; sind alle da: Vertrag gilt, PDF wird abgelegt
 //   vertrag_pdf          (mit Anmeldung des Büros, Authorization: Bearer <JWT>) { anmeldung_id }  PDF zum Herunterladen
+//   av_pdf               (mit Anmeldung des Büros) { vertrag_id } gespeicherter Ausbildungsvertrag (Runde 4) oder { inhalt } Ansicht/leeres Formular als PDF, mit { behoerde } die Bestätigung für die Führerscheinstelle. Speichert nichts.
 //   vertrag_ablegen      (mit Anmeldung des Büros) { anmeldung_id }  PDF als art='vertrag' bei den Schüler-Dokumenten ablegen (Team T4: Bucket und Tabelle schueler-dokumente)
 // Schreibt nur mit der Service-Rolle. Keine E-Mails. Die IP wird nie gespeichert, nur ein HMAC-Hash (30 Tage).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { elternLinkAbgelaufen, elternNameOk, honigtopfGefuellt, jpegAusDataUrl, linkSchluesselOk, pruefeAnmeldung, RATEN, ratenGrund, vertragFertig, zeitMarke, zeitPruefen, ZEIT_TEXT, VERTRAG_FUER_ALLE } from "./regeln.ts";
 import { baueDokument } from "./pdf.ts";
+import { behoerdeDok, fehlt, leseBehoerde, leseVertrag, vertragDok, VERTRAG_FASSUNG } from "./ausbildungsvertrag.ts";
 import { ENTWURF_HINWEIS, schuelerName, TEXT_VERSION, unterschriftBloecke, vertragBloecke, type VertragInhalt } from "./vertrag.ts";
 
 const SUPA_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const BUCKET = "schueler-dokumente"; // Team T4 (Runde 2): privat, Pfad <fahrschule_id>/<schueler_id>/<uuid>.<endung>
 const MAX_BODY = 700000;
+// Ausbildungsvertrag (Runde 4): Solange Serband den Text nicht freigegeben hat, steht auf jeder Seite „ENTWURF“. Erst nach seinem Ja auf true.
+const VERTRAG_FREIGEGEBEN = false;
+const ENTWURF_AV = VERTRAG_FREIGEGEBEN ? undefined : { quer: "ENTWURF", hinweis: "ENTWURF. Noch nicht freigegeben, bitte nicht unterschreiben lassen." };
 
 function svc() { return createClient(SUPA_URL, SERVICE_KEY); }
 function corsHeaders() {
@@ -144,6 +149,17 @@ async function bueroAufrufer(req: Request, anmeldungId: unknown): Promise<{ user
   const { data: v } = await supa.from("anmelde_vertraege").select("*").eq("anmeldung_id", anmeldungId).maybeSingle();
   if (!v || (p.rolle !== "super_admin" && p.fahrschule_id !== (v as VRow).fahrschule_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
   return { userId: u.user.id, vertrag: v as VRow };
+}
+
+// Büro, Leitung oder Super-Admin (JWT). null = nicht berechtigt
+async function bueroProfil(req: Request): Promise<{ id: string; rolle: string; fahrschule_id: string | null } | null> {
+  const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!auth) return null;
+  const supa = svc();
+  const { data: u, error } = await supa.auth.getUser(auth);
+  if (error || !u || !u.user) return null;
+  const { data: p } = await supa.from("profiles").select("id, rolle, aktiv, fahrschule_id").eq("id", u.user.id).maybeSingle();
+  return p && p.aktiv !== false && ["buero", "fahrschule_admin", "super_admin"].includes(p.rolle) ? p : null;
 }
 
 Deno.serve(async (req: Request) => {
@@ -275,6 +291,29 @@ Deno.serve(async (req: Request) => {
         return json({ error: text[r.grund || ""] || "Ablage nicht möglich.", grund: r.grund }, 409);
       }
       return json({ ok: true, dokument_id: r.dokument_id, schon: !!r.schon });
+    }
+
+    if (action === "av_pdf") {
+      const p = await bueroProfil(req);
+      if (!p) return json({ error: "Nicht berechtigt" }, 403);
+      let inhalt: unknown = body.inhalt;
+      if (body.vertrag_id !== undefined) {
+        if (typeof body.vertrag_id !== "string" || !/^[0-9a-f-]{36}$/.test(body.vertrag_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
+        const { data: a } = await svc().from("ausbildungsvertraege").select("fahrschule_id, inhalt, fassung, status").eq("id", body.vertrag_id).maybeSingle();
+        if (!a || (p.rolle !== "super_admin" && a.fahrschule_id !== p.fahrschule_id)) return json({ error: "Vertrag nicht gefunden" }, 404);
+        if (a.fassung !== VERTRAG_FASSUNG && !body.behoerde) return json({ error: "Der Vertragstext wurde inzwischen geändert. Ist der Vertrag schon unterschrieben, gilt das unterschriebene Papier. Sonst bitte einen neuen Vertrag machen.", grund: "fassung" }, 409);
+        if (body.behoerde && a.status !== "unterschrieben") return json({ error: "Erst wenn der Vertrag unterschrieben ist, können wir ihn der Führerscheinstelle bestätigen." }, 409);
+        inhalt = a.inhalt;
+      }
+      const v = leseVertrag(inhalt), offen = fehlt(v);
+      if (offen.length) return json({ error: "Es fehlt noch: " + offen.join(", "), fehlt: offen }, 422);
+      if (body.behoerde) { // Bestätigung der Fahrschule und Checkliste zu diesem Vertrag
+        if (v.leer || body.vertrag_id === undefined) return json({ error: "Dafür braucht es einen unterschriebenen Vertrag." }, 422);
+        const ort = (x: unknown) => typeof x === "string" ? x.trim().slice(0, 80) : "";
+        return json({ ok: true, fassung: VERTRAG_FASSUNG, freigegeben: VERTRAG_FREIGEGEBEN, dateiname: `Führerscheinstelle ${`${v.schueler.nachname} ${v.schueler.vorname}`.replace(/[^\p{L}\p{N} .-]+/gu, "").trim()}.pdf`, pdf_base64: base64(baueDokument(behoerdeDok(v, leseBehoerde(body.behoerde), ort(body.pruefort), ort(body.pruefstelle), ENTWURF_AV))) });
+      }
+      const name = v.leer ? "Formular" : `${v.schueler.nachname} ${v.schueler.vorname}`;
+      return json({ ok: true, fassung: VERTRAG_FASSUNG, freigegeben: VERTRAG_FREIGEGEBEN, dateiname: `Ausbildungsvertrag ${name.replace(/[^\p{L}\p{N} .-]+/gu, "").trim()}.pdf`, pdf_base64: base64(baueDokument(vertragDok(v, null, ENTWURF_AV))) });
     }
 
     return json({ error: "Unbekannte Aktion" }, 400);

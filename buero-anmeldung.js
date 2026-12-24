@@ -134,7 +134,7 @@
       const aktion = r === "neu"
         ? `<button class="knopf klein haupt" type="button" data-an-uebernehmen="${esc(a.id)}">Übernehmen</button><button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen / ändern</button><button class="knopf klein" type="button" data-an-ablehnen="${esc(a.id)}">Ablehnen</button>`
         : r === "uebernommen"
-          ? `<button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen</button><button class="knopf klein" type="button" data-an-zurueck="${esc(a.id)}">Zurück auf „neu“</button>`
+          ? `${W.BVertrag && BVertrag.da() && a.schueler_id && S.schueler.some((s) => s.id === a.schueler_id) && !(v && v.status === "unterschrieben") ? `<a class="knopf klein haupt" href="${akteLink(a.schueler_id, "vertrag")}">Vertrag</a>` : ""}<button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen</button><button class="knopf klein" type="button" data-an-zurueck="${esc(a.id)}">Zurück auf „neu“</button>`
           : `<button class="knopf klein" type="button" data-an-ansehen="${esc(a.id)}">Ansehen</button><button class="knopf klein haupt" type="button" data-an-holen="${esc(a.id)}">Wiederherstellen</button><button class="knopf klein gefahr" type="button" data-an-weg="${esc(a.id)}">Endgültig löschen</button>`;
       return `<tr data-an-zeile="${esc(a.id)}">
         <td>${r === "abgelehnt" ? pkKasten(a.id, "Anmeldung von " + name(a), gewaehlt) : ""}<b>${esc(name(a))}</b><div class="unter">${esc(datumDE(String(a.geburtsdatum).slice(0, 10)))}${al != null ? ` (${al} Jahre)` : ""}</div></td>
@@ -226,6 +226,7 @@
       nachAnlegen: async (s) => {
         const z = await setze(id, { status: "uebernommen", schueler_id: s.id, uebernommen_am: new Date().toISOString() }, { status: "neu" });
         if (!z) return;
+        if (W.BVertrag) await BVertrag.ausAnmeldung(s, a); // R4 C: Vorname, Nachname und Geburtsdatum für den Ausbildungsvertrag
         await laden(true); const vv = vertragVon(a); // frischer Stand (der Vertrag kann inzwischen fertig sein)
         if (vv && vv.status === "unterschrieben" && !vv.dokument_id) { const r = await edge("vertrag_ablegen", id); if (r.ok) toast("Der Vertrag liegt jetzt bei den Dokumenten des Schülers."); else toast("Vertrag noch nicht abgelegt: " + r.text, true); await laden(true); }
         zeichne();

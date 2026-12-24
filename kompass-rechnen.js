@@ -754,7 +754,8 @@
     }
     return aus;
   }
-  /* o: { heute, jetztMin, vertragAm, preisTag, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, termineAb }
+  /* o: { heute, jetztMin, vertragAm, preisTag, paket, termine, pruefDaten, belege, preis, grundbetragPflicht, grundCent, termineAb }
+     grundCent: Grundbetrag laut unterschriebenem Ausbildungsvertrag (0 = ohne), geht vor der Preisliste; null/undefined = Preisliste.
      preis(art, bez, datum) → Cent | null („entfällt“) | undefined (fehlt) | { cent, einheit, angenommenAb } (Einheit „fahrt“/„pauschal“: je Termin
      statt je 45 Minuten; angenommenAb: Tag vor dem ersten Preis, es gilt der früheste).
      preisTag: fehlt das Vertragsdatum, gelten die Preise dieses Tages (Schüler angelegt am), damit eine Preiserhöhung nie laufende Schüler trifft.
@@ -811,10 +812,10 @@
       const kurz = posten.map((p) => (Number(p.anzahl) || 0) + " × " + (p.bezeichnung || p.art)).join(", ");
       leistungen.push({ datum: tag, art: "paket", text: "Paket „" + (paket.name || "") + "“", detail: kurz, menge: 1, einzelCent: Number(paket.gesamt_cent) || 0, cent: Number(paket.gesamt_cent) || 0, fehlt: false, entfaellt: false });
     } else if (vertrag) {
-      const p = preis("grundbetrag", "Grundbetrag", vertrag);
+      const laut = o.grundCent != null, p = laut ? { cent: o.grundCent > 0 ? Number(o.grundCent) : null } : preis("grundbetrag", "Grundbetrag", vertrag); // null = entfällt
       const pc = p !== null && typeof p === "object" ? p.cent : p;
       // Gibt es in der Preisliste überhaupt einen Grundbetrag (grundbetragPflicht), aber keinen für diese Klasse: Preis fehlt statt still 0 €
-      if (pc !== undefined || o.grundbetragPflicht) zeile(vertrag, "grundbetrag", "Grundbetrag", 1, p);
+      if (pc !== undefined || o.grundbetragPflicht) zeile(vertrag, "grundbetrag", "Grundbetrag", 1, p, laut ? { detail: "laut Ausbildungsvertrag" } : null);
     }
     let ohneVertrag = false;
     if (!paket && !vertrag && o.grundbetragPflicht && (einzel.length || (o.belege || []).length)) {

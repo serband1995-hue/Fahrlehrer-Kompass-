@@ -40,8 +40,8 @@ function kontoPreisFn(x) {
   };
 }
 function kontoEingabe(x, termine, pruefDaten, belege, paket, termineAb) {
-  const d = new Date();
-  return { heute: KR.todayISO(), jetztMin: d.getHours() * 60 + d.getMinutes(), vertragAm: x.vertrag_am || "", preisTag: schuelerPreisTag(x), paket: paket || null, grundbetragPflicht: (S.preise || []).some((r) => r.art === "grundbetrag"),
+  const d = new Date(), vd = typeof vdVon === "function" ? vdVon(x.id) : null; // R4 C: im Vertrag vereinbarter Grundbetrag (z. B. Umschreibung) geht vor der Preisliste
+  return { grundCent: vd ? vd.grund_cent : null, heute: KR.todayISO(), jetztMin: d.getHours() * 60 + d.getMinutes(), vertragAm: x.vertrag_am || "", preisTag: schuelerPreisTag(x), paket: paket || null, grundbetragPflicht: (S.preise || []).some((r) => r.art === "grundbetrag"),
     termine: termine || [], pruefDaten: pruefDaten || [], belege: belege || [], preis: kontoPreisFn(x), termineAb: termineAb || null };
 }
 // Alle bekannten Belege (schlanke Abfrage + S.belege), nach id vereinigt, nur dieser Fahrschule

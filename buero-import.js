@@ -7,7 +7,11 @@
    (auch nach dem Neuladen und auf anderen Geräten, ohne neue Spalte), die Prüfsumme hält Name, Telefon, E-Mail, Klasse, Vertrag am, Ausbildungsart
    und Fahrlehrer fest: stimmt sie nicht mehr, wurde der Schüler seit dem Import geändert und bleibt aktiv. Es wird NIE gelöscht (an Schülern hängen
    Eltern-Mail, Prüfungen, Provisionen …): „Import rückgängig“ legt die Schüler ins Archiv, bis 24 Stunden nach dem Import, nur für den eigenen Lauf,
-   nur ungeänderte Schüler, an denen nichts hängt. Archivierte zählen nicht mehr als Dubletten. */
+   nur ungeänderte Schüler, an denen nichts hängt. Archivierte zählen nicht mehr als Dubletten.
+   „Fehlendes ergänzen“: füllt bei EINDEUTIG erkannten vorhandenen Schülern nur leere Felder (Telefon, E-Mail, Anschrift, Vertrag am,
+   Bewerbernummer, Geburtsdatum in schueler_vertragsdaten; das jsonb „ausbildung“ gehört der Fahrlehrer-App und bleibt unberührt).
+   Eingetragenes wird nie überschrieben. Rückgängig dafür leert nur die selbst eingetragenen Werte, solange das Fenster offen ist;
+   ergänzte Schüler wandern nie ins Archiv. */
 (function () {
   "use strict";
   const MAX_ZEILEN = 2000, MAX_BYTES = 3 * 1024 * 1024;
@@ -141,12 +145,16 @@
     return r;
   }
 
-  function gebVon(x) { return String((x.ausbildung || {}).geburtsdatum || x.geburtsdatum || ""); }
+  // Geburtsdatum: erst die Vertragsdaten (Büro), dann ausbildung (App)
+  const vertragsdaten = () => (Array.isArray(S.vertragsdaten) ? S.vertragsdaten : null);
+  const gebVon = (x) => schuelerGeb(x);
+  // Vorhandene Schüler für den Abgleich (ohne rückgängig gemachte Importe)
+  const bestand = () => S.schueler.filter((x) => !String(x.buero_notiz || "").startsWith(MARKE_WEG))
+    .map((x) => ({ x, wer: x.name, nk: namensSchluessel(x.name), geb: (datumLesen(gebVon(x).slice(0, 10)).iso || ""), tel: ziffern(x.telefon).slice(-9), mail: String(x.email || "").trim().toLowerCase(), bn: String(x.bewerbernummer || "").trim().toLowerCase(), kn: x.kundennummer ? String(x.kundennummer) : "" }));
   // Dubletten: gleicher Name + Geburtsdatum, gleiche Telefonnummer (letzte 9 Ziffern), gleiche E-Mail, gleiche Bewerber-/Kundennummer.
   // Gegen vorhandene Schüler (ohne rückgängig gemachte Importe) und gegen frühere gültige Zeilen der Datei.
   function dublettenPruefen(zeilen) {
-    const vorhanden = S.schueler.filter((x) => !String(x.buero_notiz || "").startsWith(MARKE_WEG))
-      .map((x) => ({ wer: x.name, nk: namensSchluessel(x.name), geb: gebVon(x).slice(0, 10), tel: ziffern(x.telefon).slice(-9), mail: String(x.email || "").toLowerCase(), bn: String(x.bewerbernummer || "").toLowerCase(), kn: x.kundennummer ? String(x.kundennummer) : "" }));
+    const vorhanden = bestand();
     const gesehen = [];
     for (const r of zeilen) {
       const k = { wer: "Zeile " + r.nr + " der Datei", nk: namensSchluessel(r.name), geb: r.geburtsdatum || "", tel: ziffern(r.telefon).slice(-9), mail: r.email.toLowerCase(), bn: r.bewerbernummer.toLowerCase(), kn: r.kundennummer };
@@ -161,7 +169,191 @@
       for (const v of vorhanden) { const g = treffer(v); if (g) { r.dublette = { mit: v.wer, grund: g, inDatei: false }; break; } }
       if (!r.dublette) for (const v of gesehen) { const g = treffer(v); if (g) { r.dublette = { mit: v.wer, grund: g, inDatei: true }; break; } }
       if (!r.fehler.length && !r.dublette) gesehen.push(k);
+      // Gleicher Name, sonst kein Treffer: nur ein Hinweis, damit nicht aus Versehen doppelt angelegt wird
+      const gleich = !r.dublette && k.nk && vorhanden.find((v) => v.nk === k.nk);
+      r.namensHinweis = gleich ? "Gleicher Name wie " + gleich.wer + " (schon vorhanden). Bitte prüfen, sonst doppelt." : "";
     }
+  }
+
+  // ---------- Fehlendes ergänzen ----------
+  const leer = (v) => String(v == null ? "" : v).trim() === "";
+  const ADRESSE = ["strasse", "plz", "ort"];
+  const FELD_TEXT = { telefon: "Telefon", email: "E-Mail", anschrift: "Anschrift", vertrag_am: "Vertrag am", bewerbernummer: "Bewerbernummer", geburtsdatum: "Geburtsdatum" };
+  // Zu welchem vorhandenen Schüler gehört die Zeile? { x } nur bei eindeutigem Treffer, { pruefen } im Zweifel, null = neu
+  function zielSuchen(r, alle, nameInDatei) {
+    const nk = namensSchluessel(r.name), tel = ziffern(r.telefon).slice(-9), mail = r.email.toLowerCase(), bn = r.bewerbernummer.toLowerCase(), kn = r.kundennummer;
+    const kontakt = (v) => (tel.length >= 7 && v.tel === tel ? "Telefonnummer" : mail && v.mail === mail ? "E-Mail" : "");
+    const nummer = (v) => (bn && v.bn === bn ? "Bewerbernummer" : kn && v.kn === kn ? "Kundennummer" : "");
+    const geb = (v) => !!(r.geburtsdatum && v.geb === r.geburtsdatum);
+    const gleich = alle.filter((v) => v.nk === nk);
+    if (!gleich.length) {
+      const v = alle.find((y) => kontakt(y) || nummer(y));
+      return v ? { pruefen: `${kontakt(v) || nummer(v)} passt zu ${v.wer}, aber der Name nicht.` } : null;
+    }
+    const passend = gleich.filter((v) => !(r.geburtsdatum && v.geb && v.geb !== r.geburtsdatum));
+    if (!passend.length) return { pruefen: `Gleicher Name wie ${gleich[0].wer}, aber anderes Geburtsdatum.` };
+    const sicher = passend.filter((v) => geb(v) || nummer(v));
+    const ziel = passend.length === 1 ? passend[0] : sicher.length === 1 ? sicher[0] : null;
+    if (!ziel) return { pruefen: `Mehrere Schüler heißen ${passend[0].wer}.` };
+    const fremd = alle.find((v) => v !== ziel && nummer(v));
+    if (fremd) return { pruefen: `${nummer(fremd)} gehört auch zu ${fremd.wer}.` };
+    // Nur der Name passt: dann muss er im Büro und in der Datei genau einmal vorkommen, der Schüler darf nicht im Archiv sein und nichts darf dagegen sprechen
+    if (!(geb(ziel) || nummer(ziel) || kontakt(ziel))) {
+      if (gleich.length > 1 || nameInDatei > 1) return { pruefen: `Der Name ${ziel.wer} kommt mehrfach vor.` };
+      if (ziel.x.inaktiv_seit) return { pruefen: `${ziel.wer} steht im Archiv, und nur der Name passt.` };
+      const anders = [tel.length >= 7 && ziel.tel.length >= 7 ? "Telefonnummer" : "", mail && ziel.mail ? "E-Mail" : "", bn && ziel.bn ? "Bewerbernummer" : "", kn && ziel.kn ? "Kundennummer" : ""].filter(Boolean);
+      if (anders.length) return { pruefen: `Nur der Name passt zu ${ziel.wer}. Anders: ${anders.join(", ")}.` };
+    }
+    return { x: ziel.x };
+  }
+  // Was kommt dazu (nur leere Felder), was weicht ab und bleibt?
+  function ergaenzung(r, x) {
+    const felder = {}, dazu = [], bleibt = [];
+    let geb = "", gebOhne = false;
+    const eins = (k, neu, alt, gleich, zeig) => {
+      if (!neu) return;
+      if (leer(alt)) { felder[k] = neu; dazu.push({ k, text: zeig(neu) }); }
+      else if (!gleich(alt, neu)) bleibt.push({ k, akte: zeig(alt), datei: zeig(neu) });
+    };
+    const klein = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+    eins("telefon", r.telefon, x.telefon, (a, b) => ziffern(a).slice(-9) === ziffern(b).slice(-9), String);
+    eins("email", r.email, x.email, klein, String);
+    eins("vertrag_am", r.vertrag_am, x.vertrag_am, (a, b) => String(a).slice(0, 10) === b, (v) => datumDE(String(v).slice(0, 10)));
+    if (schuelerSpalteDa("bewerbernummer")) eins("bewerbernummer", r.bewerbernummer, x.bewerbernummer, klein, String);
+    if (schuelerSpalteDa("strasse") && (r.strasse || r.plz || r.ort)) {
+      const neu = KR.adresseNorm({ strasse: r.strasse, plz: r.plz, ort: r.ort }), zeig = (a) => KR.adresseZeilen(a).join(", ");
+      if (ADRESSE.every((k) => leer(x[k]))) { Object.assign(felder, neu); dazu.push({ k: "anschrift", text: zeig(neu) }); }
+      else if (ADRESSE.some((k) => neu[k] && !klein(neu[k], x[k] || ""))) bleibt.push({ k: "anschrift", akte: zeig(x), datei: zeig(neu) });
+    }
+    if (r.geburtsdatum) {
+      const alt = gebVon(x).slice(0, 10);
+      if (alt) { if ((datumLesen(alt).iso || alt) !== r.geburtsdatum) bleibt.push({ k: "geburtsdatum", akte: datumDE(alt), datei: datumDE(r.geburtsdatum) }); }
+      else if (vertragsdaten()) { geb = r.geburtsdatum; dazu.push({ k: "geburtsdatum", text: datumDE(geb) }); }
+      else gebOhne = true;
+    }
+    return { x, felder, geb, gebOhne, dazu, bleibt };
+  }
+  // Setzt r.erg: null = neuer Schüler, { pruefen } oder die Ergänzung
+  function ergaenzenPruefen(zeilen) {
+    const alle = bestand(), anzahl = new Map(), ziele = new Map();
+    zeilen.forEach((r) => { const k = namensSchluessel(r.name); anzahl.set(k, (anzahl.get(k) || 0) + 1); });
+    for (const r of zeilen) {
+      r.erg = null;
+      if (r.fehler.length) continue;
+      const z = zielSuchen(r, alle, anzahl.get(namensSchluessel(r.name)));
+      if (!z) continue;
+      if (z.pruefen) { r.erg = z; continue; }
+      r.erg = ergaenzung(r, z.x);
+      if (!ziele.has(z.x.id)) ziele.set(z.x.id, []);
+      ziele.get(z.x.id).push(r);
+    }
+    for (const liste of ziele.values()) if (liste.length > 1) liste.forEach((r) => { r.erg = { pruefen: `Mehrere Zeilen der Datei passen zu ${r.erg.x.name}.` }; });
+  }
+  // Ein neues Vertragsdatum ändert die Reaktivierung: bei wie vielen ist sie dadurch sofort fällig?
+  function reaktSofort(plan) {
+    const faellig = (s) => ["gesperrt", "pruefen_faellig"].includes(KR.reaktInfo(s).stufe);
+    return plan.filter((p) => !p.x.inaktiv_seit && !faellig(p.x) && faellig(Object.assign({}, p.x, { vertrag_am: p.felder.vertrag_am }))).length;
+  }
+
+  const ERGAENZT = new Set(); // in dieser Sitzung ergänzte Schüler: „Import rückgängig“ eines früheren Laufs lässt sie aktiv
+  const ersetze = (z) => { const i = S.schueler.findIndex((y) => y.id === z.id); if (i >= 0) S.schueler[i] = z; };
+  const merkeVd = (z) => { if (!vertragsdaten()) return; const i = S.vertragsdaten.findIndex((y) => y.schueler_id === z.schueler_id); if (i >= 0) S.vertragsdaten[i] = z; else S.vertragsdaten.push(z); };
+  const nochLeer = (q, k, alt) => (alt == null ? q.is(k, null) : q.eq(k, alt)); // Bedingung: Feld ist in der Datenbank noch leer
+  async function lesen(tab, spalte, ids) {
+    const m = new Map();
+    for (const teil of bloecke(ids)) {
+      const r = await supa.from(tab).select("*").in(spalte, teil);
+      if (r.error) throw new Error(dbFehlerText(r.error));
+      (r.data || []).forEach((z) => m.set(z[spalte], z));
+    }
+    return m;
+  }
+  // Schreibt den Plan: je Schüler höchstens ein update an „schueler“, frisch gelesen und nur in noch leere Felder
+  async function ergaenzen(plan, fort) {
+    const erg = { ok: [], geaendert: [], fehl: [] };
+    const frisch = await lesen("schueler", "id", plan.map((p) => p.x.id));
+    const mitGeb = plan.filter((p) => p.geb).map((p) => p.x.id);
+    let vd = new Map(), vdFehler = "";
+    if (mitGeb.length) { try { vd = await lesen("schueler_vertragsdaten", "schueler_id", mitGeb); } catch (e) { vdFehler = e.message; } }
+    let n = 0;
+    for (const p of plan) {
+      if (fort) fort(++n, plan.length);
+      const id = p.x.id, name = p.x.name, f = frisch.get(id);
+      const e = { id, name, alt: {}, neu: {}, geb: "" }, weg = [];
+      try {
+        if (!f || namensSchluessel(f.name) !== namensSchluessel(name)) { erg.geaendert.push({ name, was: p.dazu.map((d) => FELD_TEXT[d.k]) }); continue; }
+        const adresse = ADRESSE.some((k) => k in p.felder), adresseFrei = ADRESSE.every((k) => leer(f[k]));
+        for (const [k, v] of Object.entries(p.felder)) {
+          if (ADRESSE.includes(k) ? !adresseFrei : !leer(f[k])) { if (!ADRESSE.includes(k)) weg.push(FELD_TEXT[k]); continue; }
+          e.neu[k] = v; e.alt[k] = f[k] == null ? null : f[k];
+        }
+        if (adresse && !adresseFrei) weg.push(FELD_TEXT.anschrift);
+        if (Object.keys(e.neu).length) {
+          const werte = Object.assign({}, e.neu);
+          if ("aktualisiert_am" in f) werte.aktualisiert_am = new Date().toISOString(); // auch ein früherer Import sieht so die Änderung
+          let q = supa.from("schueler").update(werte).eq("id", id);
+          for (const k of Object.keys(e.neu)) q = nochLeer(q, k, e.alt[k]);
+          const up = await q.select("*");
+          if (up.error) { erg.fehl.push({ name, grund: dbFehlerText(up.error) }); continue; }
+          if (up.data && up.data.length) ersetze(up.data[0]);
+          else { Object.keys(e.neu).forEach((k) => { const t = FELD_TEXT[ADRESSE.includes(k) ? "anschrift" : k]; if (!weg.includes(t)) weg.push(t); }); e.neu = {}; e.alt = {}; }
+        }
+        if (p.geb) {
+          const d = vd.get(id);
+          if (vdFehler) erg.fehl.push({ name, grund: "Geburtsdatum: " + vdFehler });
+          else if ((f.ausbildung || {}).geburtsdatum || (d && d.geburtsdatum)) weg.push(FELD_TEXT.geburtsdatum);
+          else {
+            const q = d ? supa.from("schueler_vertragsdaten").update({ geburtsdatum: p.geb }).eq("schueler_id", id).is("geburtsdatum", null)
+              : supa.from("schueler_vertragsdaten").insert({ schueler_id: id, fahrschule_id: f.fahrschule_id, geburtsdatum: p.geb });
+            const up = await q.select("*");
+            if (up.error && !/duplicate key/i.test(up.error.message || "")) erg.fehl.push({ name, grund: "Geburtsdatum: " + dbFehlerText(up.error) });
+            else if (up.data && up.data.length) { merkeVd(up.data[0]); e.geb = p.geb; }
+            else weg.push(FELD_TEXT.geburtsdatum);
+          }
+        }
+      } catch (err) { erg.fehl.push({ name, grund: err.message || String(err) }); }
+      if (Object.keys(e.neu).length || e.geb) { erg.ok.push(e); ERGAENZT.add(id); }
+      if (weg.length) erg.geaendert.push({ name, was: weg });
+    }
+    return erg;
+  }
+  // Rückgängig: nur Werte leeren, die noch genau so dastehen, wie wir sie eingetragen haben. Archiv und Büro-Notiz bleiben unberührt.
+  async function ergaenzungZurueck(liste, fort) {
+    let geleert = 0, geaendert = 0; const fehl = [], rest = [];
+    const gleich = (k, a, b) => (k === "vertrag_am" && a ? String(a).slice(0, 10) : a == null ? null : a) === b;
+    let n = 0;
+    for (const e of liste) {
+      if (fort) fort(`Nehme zurück … ${++n} von ${liste.length}`);
+      let weg = false;
+      try {
+        if (Object.keys(e.neu).length) {
+          const f = await supa.from("schueler").select("*").eq("id", e.id).maybeSingle();
+          if (f.error) throw new Error(dbFehlerText(f.error));
+          const z = f.data || {};
+          const adresseOk = ADRESSE.filter((k) => k in e.neu).every((k) => gleich(k, z[k], e.neu[k]));
+          const keys = Object.keys(e.neu).filter((k) => (ADRESSE.includes(k) ? adresseOk : gleich(k, z[k], e.neu[k])));
+          if (keys.length < Object.keys(e.neu).length) geaendert++;
+          if (keys.length) {
+            let q = supa.from("schueler").update(Object.fromEntries(keys.map((k) => [k, e.alt[k]]))).eq("id", e.id);
+            for (const k of keys) q = e.neu[k] == null ? q.is(k, null) : q.eq(k, e.neu[k]);
+            const up = await q.select("*");
+            if (up.error) throw new Error(dbFehlerText(up.error));
+            if (up.data && up.data.length) { ersetze(up.data[0]); weg = true; } else geaendert++;
+          }
+        }
+        if (e.geb) {
+          const up = await supa.from("schueler_vertragsdaten").update({ geburtsdatum: null }).eq("schueler_id", e.id).eq("geburtsdatum", e.geb).select("*");
+          if (up.error) throw new Error(dbFehlerText(up.error));
+          if (up.data && up.data.length) { merkeVd(up.data[0]); weg = true; } else geaendert++;
+        }
+      } catch (err) { fehl.push(`${e.name}: ${err.message || err}`); rest.push(e); }
+      if (weg) geleert++;
+    }
+    zeichne();
+    const t = [`Bei ${geleert} Schülern sind die ergänzten Angaben wieder leer`];
+    if (geaendert) t.push(`${geaendert} mal blieb etwas stehen, weil es inzwischen geändert wurde`);
+    if (fehl.length) t.push(`Nicht geklappt: ${fehl.slice(0, 3).join("; ")}${fehl.length > 3 ? "; …" : ""}`);
+    return { text: t.join(". ") + ".", rest };
   }
 
   // ---------- Rückgängig ----------
@@ -201,13 +393,16 @@
   // Nur Tabellen mit Spalte schueler_id (live geprüft); der Import selbst legt in keiner davon etwas an
   const DRAN_TABELLEN = ["kalender_termine", "kalender_pruefungen", "pruefungstermine", "provisionen", "schueler_punkte", "schueler_verschiebungen", "zahlungsbelege", "zahlungs_mails", "erinnerungs_mails",
     "schueler_pakete", "schueler_notizen", "schueler_aufgaben", "schueler_eltern", "schueler_privat", "fahrschule_empfehlungen", "theorie_teilnahme"];
+  // R4 C: Verträge und Vertragsdaten zählen auch, sobald es die Tabellen gibt (S.vertragsdaten ist dann eine Liste)
+  const dranTabellen = () => DRAN_TABELLEN.concat(vertragsdaten() ? ["ausbildungsvertraege", "schueler_vertragsdaten"] : []);
   async function haengtDran(ids, fort) {
     const dran = new Set();
     const lokal = ["termine", "pruefungen", "pruefungstermine", "verkaeufe", "aufgaben", "notizen", "theorie", "provisionen"];
     for (const liste of lokal) (S[liste] || []).forEach((e) => { if (e && ids.includes(e.schueler_id)) dran.add(e.schueler_id); });
     let nr = 0;
-    for (const tab of DRAN_TABELLEN) {
-      if (fort) fort(`Prüfe, ob etwas daran hängt … ${++nr} von ${DRAN_TABELLEN.length}`);
+    const tabellen = dranTabellen();
+    for (const tab of tabellen) {
+      if (fort) fort(`Prüfe, ob etwas daran hängt … ${++nr} von ${tabellen.length}`);
       for (const teil of bloecke(ids)) {
         const res = await supa.from(tab).select("schueler_id").in("schueler_id", teil);
         if (res.error) { if (FELD_FEHLT.test(res.error.message || "")) break; throw new Error(`Prüfung (${tab}): ${dbFehlerText(res.error)}`); }
@@ -248,7 +443,7 @@
     for (const x of liste) {
       const f = frisch.get(x.id);
       if (!f) continue; // schon weg
-      const g = veraendert(f) || (dran.has(x.id) ? "Termine, Zahlungen, Prüfungen oder Notizen hängen daran" : "");
+      const g = veraendert(f) || (ERGAENZT.has(x.id) ? "wurde danach ergänzt" : "") || (dran.has(x.id) ? "Termine, Zahlungen, Prüfungen oder Notizen hängen daran" : "");
       if (g) bleiben.push({ x: f, grund: g }); else frei.push(f);
     }
     return { frei, bleiben, gesperrt: "", id };
@@ -379,26 +574,62 @@
 
     const rechnen = () => {
       ST.zeilen = ST.daten.map((z, i) => zeileBauen(z, ST.map, i + 2));
-      dublettenPruefen(ST.zeilen.filter((r) => true));
+      dublettenPruefen(ST.zeilen);
+      ergaenzenPruefen(ST.zeilen);
     };
     const anzahlen = () => {
       const fehler = ST.zeilen.filter((r) => r.fehler.length), dub = ST.zeilen.filter((r) => !r.fehler.length && r.dublette);
-      const gueltig = ST.zeilen.filter((r) => !r.fehler.length && (!r.dublette || ST.dubletten === "an"));
-      return { fehler, dub, gueltig };
+      if (ST.dubletten !== "erg") {
+        const gueltig = ST.zeilen.filter((r) => !r.fehler.length && (!r.dublette || ST.dubletten === "an"));
+        return { fehler, dub, gueltig, plan: [], voll: [], pruefen: [], doppelt: [], treffer: [] };
+      }
+      const ok = ST.zeilen.filter((r) => !r.fehler.length);
+      const treffer = ok.filter((r) => r.erg && !r.erg.pruefen);
+      return { fehler, dub, treffer,
+        gueltig: ok.filter((r) => !r.erg && !(r.dublette && r.dublette.inDatei)), // wirklich neu
+        doppelt: ok.filter((r) => !r.erg && r.dublette && r.dublette.inDatei),
+        pruefen: ok.filter((r) => r.erg && r.erg.pruefen),
+        plan: treffer.filter((r) => r.erg.dazu.length).map((r) => r.erg),
+        voll: treffer.filter((r) => !r.erg.dazu.length) };
+    };
+    const bleibtText = (b) => `${FELD_TEXT[b.k]}: in der Akte ${b.akte}, in der Datei ${b.datei}, bleibt`;
+    const archivText = (x) => (x.inaktiv_seit ? " (im Archiv)" : "");
+    // Karten je erkanntem Schüler: auf dem Handy lesbar, ohne die Tabelle zur Seite zu schieben
+    const ergListe = (a) => {
+      const karten = ST.zeilen.filter((r) => !r.fehler.length && r.erg && (r.erg.pruefen || r.erg.dazu.length || r.erg.bleibt.length || r.erg.gebOhne)).map((r) => {
+        if (r.erg.pruefen) return `<div data-imp-karte="${r.nr}"><b>${esc(r.name)}</b> <span class="marke-pill gelb">Bitte selbst prüfen</span><div>Zeile ${r.nr}: ${esc(r.erg.pruefen)} Hier ändert sich nichts.</div></div>`;
+        const e = r.erg;
+        return `<div data-imp-karte="${r.nr}"><b>${esc(e.x.name)}</b>${esc(archivText(e.x))}${e.dazu.length ? `<div>Kommt dazu: ${esc(e.dazu.map((d) => FELD_TEXT[d.k] + " " + d.text).join(" · "))}</div>` : ""}${e.bleibt.map((b) => `<div class="imp-fehler">${esc(bleibtText(b))}</div>`).join("")}${e.gebOhne ? '<div class="leise klein">Geburtsdatum kann gerade nicht ergänzt werden.</div>' : ""}</div>`;
+      });
+      const v = a.plan.filter((p) => p.felder.vertrag_am), sofort = reaktSofort(v);
+      const ohne = a.treffer.filter((r) => r.erg.gebOhne).length;
+      return (v.length ? `<p class="fl-warnung" data-imp-reakt>Bei ${v.length} ${v.length === 1 ? "Schüler" : "Schülern"} kommt ein Vertragsdatum dazu. Danach richten sich Preise und Reaktivierung (12 Monate). ${sofort ? `Bei ${sofort} davon ist die Reaktivierung dann sofort fällig.` : "Sofort fällig wird dadurch keine Reaktivierung."}</p>` : "")
+        + (ohne ? `<p class="fl-warnung">Das Geburtsdatum kann gerade nicht ergänzt werden (${ohne} Schüler). Alles andere geht.</p>` : "")
+        + (karten.length ? `<div class="imp-erg">${karten.join("")}</div>` : "");
     };
     const vorschau = () => {
       const a = anzahlen();
       const mitName = ST.map.includes("name") || (ST.map.includes("vorname") || ST.map.includes("nachname"));
-      s2.querySelector("[data-imp-summe]").innerHTML = `<b>${ST.zeilen.length}</b> Zeilen: <b>${a.gueltig.length}</b> werden importiert, <b>${a.dub.length}</b> Dubletten${ST.dubletten === "an" ? " (werden mit angelegt)" : " (werden übersprungen)"}, <b>${a.fehler.length}</b> mit Fehler (werden nicht importiert).${mitName ? "" : " <span class=\"imp-fehler\">Ohne Spalte „Name“ oder „Vorname“/„Nachname“ geht kein Import.</span>"}`;
+      const erg = ST.dubletten === "erg";
+      const gleichNamen = ST.zeilen.filter((r) => !r.fehler.length && r.namensHinweis).length;
+      const ohneName = mitName ? "" : " <span class=\"imp-fehler\">Ohne Spalte „Name“ oder „Vorname“/„Nachname“ geht kein Import.</span>";
+      s2.querySelector("[data-imp-summe]").innerHTML = erg
+        ? `<b>${ST.zeilen.length}</b> Zeilen: <b>${a.plan.length}</b> werden ergänzt, <b>${a.gueltig.length}</b> neu angelegt, <b>${a.voll.length}</b> ohne fehlende Angaben, <b>${a.pruefen.length}</b> bitte selbst prüfen, ${a.doppelt.length ? `<b>${a.doppelt.length}</b> doppelt in der Datei, ` : ""}<b>${a.fehler.length}</b> mit Fehler.${ohneName}`
+        : `<b>${ST.zeilen.length}</b> Zeilen: <b>${a.gueltig.length}</b> werden importiert, <b>${a.dub.length}</b> Dubletten${ST.dubletten === "an" ? " (werden mit angelegt)" : " (werden übersprungen)"}, <b>${a.fehler.length}</b> mit Fehler (werden nicht importiert).${gleichNamen ? ` <span class="imp-fehler">${gleichNamen} mit gleichem Namen wie ein vorhandener Schüler: bitte prüfen.</span>` : ""}${ohneName}`;
+      s2.querySelector("[data-imp-ergliste]").innerHTML = erg ? ergListe(a) : "";
       s2.querySelector("[data-imp-tabelle]").innerHTML = ST.zeilen.map((r) => {
-        const art = r.fehler.length ? "fehler" : r.dublette ? "dublette" : "ok";
-        const text = r.fehler.length ? r.fehler.join(", ") : r.dublette ? `Dublette: ${r.dublette.grund} wie ${r.dublette.mit}` + (ST.dubletten === "an" ? " (wird angelegt)" : "") : "";
+        let art = "ok", stat = "Anlegen", farbe = "gruen", text = "";
+        if (r.fehler.length) { art = "fehler"; stat = "Fehler"; farbe = "rot"; text = r.fehler.join(", "); }
+        else if (erg && r.erg && r.erg.pruefen) { art = "dublette"; stat = "Selbst prüfen"; farbe = "gelb"; text = r.erg.pruefen; }
+        else if (erg && r.erg) { art = "dublette"; stat = r.erg.dazu.length ? "Ergänzen" : "Nichts zu tun"; farbe = r.erg.dazu.length ? "gruen" : "gelb"; text = `Schon vorhanden: ${r.erg.x.name}${archivText(r.erg.x)}`; }
+        else if (r.dublette && (!erg || r.dublette.inDatei)) { art = "dublette"; stat = ST.dubletten === "an" ? "Anlegen" : "Überspringen"; farbe = "gelb"; text = `Dublette: ${r.dublette.grund} wie ${r.dublette.mit}` + (ST.dubletten === "an" ? " (wird angelegt)" : ""); }
+        else if (r.namensHinweis) text = r.namensHinweis;
         const plus = r.hinweise.length ? r.hinweise.join("; ") : "";
-        const stat = art === "fehler" ? "Fehler" : art === "dublette" ? (ST.dubletten === "an" ? "Anlegen" : "Überspringen") : "Anlegen";
-        return `<tr class="imp-${art}" data-imp-zeile="${r.nr}"><td class="zahlspalte">${r.nr}</td><td><span class="marke-pill ${art === "fehler" ? "rot" : art === "dublette" ? "gelb" : "gruen"}">${stat}</span></td><td>${esc(r.name)}</td><td>${esc(r.telefon)}</td><td>${esc(r.email)}</td><td>${esc(r.geburtsdatum ? datumDE(r.geburtsdatum) : "")}</td><td>${esc(r.klasse || "")}</td><td>${esc(r.ausbildungsart ? AUSBILDUNGSARTEN[r.ausbildungsart] || "" : "")}</td><td>${esc(r.vertrag_am ? datumDE(r.vertrag_am) : "")}</td><td>${esc(r.fahrlehrer_id ? lehrerName(r.fahrlehrer_id) : "")}</td><td>${text ? `<span class="${art === "fehler" ? "imp-fehler" : "imp-warn"}">${esc(text)}</span>` : ""}${plus ? `<span class="leise klein"> ${esc(plus)}</span>` : ""}</td></tr>`;
+        return `<tr class="imp-${art}" data-imp-zeile="${r.nr}"><td class="zahlspalte">${r.nr}</td><td><span class="marke-pill ${farbe}">${stat}</span></td><td>${esc(r.name)}</td><td>${esc(r.telefon)}</td><td>${esc(r.email)}</td><td>${esc(r.geburtsdatum ? datumDE(r.geburtsdatum) : "")}</td><td>${esc(r.klasse || "")}</td><td>${esc(r.ausbildungsart ? AUSBILDUNGSARTEN[r.ausbildungsart] || "" : "")}</td><td>${esc(r.vertrag_am ? datumDE(r.vertrag_am) : "")}</td><td>${esc(r.fahrlehrer_id ? lehrerName(r.fahrlehrer_id) : "")}</td><td>${text ? `<span class="${art === "fehler" ? "imp-fehler" : "imp-warn"}">${esc(text)}</span>` : ""}${plus ? `<span class="leise klein"> ${esc(plus)}</span>` : ""}</td></tr>`;
       }).join("");
-      knopf.textContent = a.gueltig.length === 1 ? "1 Schüler importieren" : a.gueltig.length + " Schüler importieren";
-      knopf.disabled = !a.gueltig.length || !mitName;
+      const n = a.gueltig.length, m = a.plan.length;
+      knopf.textContent = !erg || !m ? (n === 1 ? "1 Schüler importieren" : n + " Schüler importieren") : n ? `${m} ergänzen, ${n} anlegen` : `${m} Schüler ergänzen`;
+      knopf.disabled = !(n + m) || !mitName;
     };
     const zuordnungHTML = () => ST.kopf.map((k, i) => `<label class="imp-spalte"><span class="imp-spaltenname">${esc(k || "(ohne Name)")}</span><span class="leise klein">${esc((ST.daten.find((z) => (z[i] || "").trim()) || [])[i] || "")}</span>
         <select data-imp-spalte="${i}" aria-label="Spalte ${esc(k)} zuordnen">${FELDER.map(([id, n]) => `<option value="${id}"${ST.map[i] === id ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join("");
@@ -407,8 +638,10 @@
         <h3>Spalten zuordnen</h3><div class="imp-zuordnung" data-imp-zuordnung>${zuordnungHTML()}</div>
         <fieldset class="imp-dub"><legend>Dubletten (gleicher Name und Geburtsdatum, gleiche Telefonnummer oder E-Mail, in der Datei oder schon vorhanden)</legend>
           <label class="wahl"><input type="radio" name="impDub" value="weg"${ST.dubletten === "weg" ? " checked" : ""}> Überspringen (empfohlen)</label>
-          <label class="wahl"><input type="radio" name="impDub" value="an"${ST.dubletten === "an" ? " checked" : ""}> Trotzdem anlegen</label></fieldset>
-        <h3>Vorschau</h3><p data-imp-summe></p>
+          <label class="wahl"><input type="radio" name="impDub" value="erg"${ST.dubletten === "erg" ? " checked" : ""}> Fehlendes ergänzen</label>
+          <label class="wahl"><input type="radio" name="impDub" value="an"${ST.dubletten === "an" ? " checked" : ""}> Trotzdem anlegen</label>
+          <p class="leise klein">Ergänzen füllt nur leere Felder. Was schon dasteht, bleibt. Wer noch nicht vorhanden ist, wird neu angelegt.</p></fieldset>
+        <h3>Vorschau</h3><p data-imp-summe></p><div data-imp-ergliste></div>
         <div class="tabellen-kasten imp-kasten"><table class="tabelle imp-tab"><thead><tr><th class="zahlspalte">Zeile</th><th>Aktion</th><th>Name</th><th>Telefon</th><th>E-Mail</th><th>Geburtsdatum</th><th>Klasse</th><th>Art</th><th>Vertrag am</th><th>Fahrlehrer</th><th>Hinweis</th></tr></thead><tbody data-imp-tabelle></tbody></table></div>`;
       s2.querySelectorAll("[data-imp-spalte]").forEach((s) => s.addEventListener("change", () => {
         ST.map[+s.dataset.impSpalte] = s.value;
@@ -452,25 +685,67 @@
     };
     const importieren = async () => {
       const a = anzahlen();
-      if (!a.gueltig.length) return;
+      if (!a.gueltig.length && !a.plan.length) return;
+      const modusErg = ST.dubletten === "erg";
       knopf.disabled = true;
       sperre(true); // während „Wird angelegt …“ nicht schließbar (✕, Abbrechen, Esc, Zurück-Taste), sonst ginge die Ergebnisseite verloren
       const jetzt = new Date();
       ST.laufId = kurzeId();
       const marke = MARKE + "#" + ST.laufId + " " + datumDE(KR.todayISO()) + " " + String(jetzt.getHours()).padStart(2, "0") + ":" + String(jetzt.getMinutes()).padStart(2, "0");
-      s2.querySelector("[data-imp-summe]").textContent = "Wird angelegt …";
-      let erg;
-      try { erg = await anlegen(a.gueltig, marke, (n, m) => { s2.querySelector("[data-imp-summe]").textContent = `Wird angelegt … ${n} von ${m}`; }); }
-      catch (e) { sperre(false); toast("Import abgebrochen: " + (e.message || e), true); knopf.disabled = false; vorschau(); return; }
+      const stand2 = s2.querySelector("[data-imp-summe]");
+      stand2.textContent = modusErg ? "Wird gespeichert …" : "Wird angelegt …";
+      let erg, eg = { ok: [], geaendert: [], fehl: [] };
+      try {
+        if (a.plan.length) eg = await ergaenzen(a.plan, (n, m) => { stand2.textContent = `Wird ergänzt … ${n} von ${m}`; });
+        erg = await anlegen(a.gueltig, marke, (n, m) => { stand2.textContent = `Wird angelegt … ${n} von ${m}`; });
+      }
+      catch (e) {
+        // Schon Ergänztes muss auf der Ergebnisseite bleiben, sonst wäre „rückgängig“ verloren
+        if (!eg.ok.length) { sperre(false); toast("Import abgebrochen: " + (e.message || e), true); knopf.disabled = false; vorschau(); return; }
+        erg = { ok: [], fehl: [{ nr: "-", name: "neue Schüler", grund: e.message || String(e) }] };
+      }
       sperre(false);
       zeichne();
       delete dlg.dataset.geaendert; // nichts mehr, was verloren ginge
-      s3.innerHTML = `<h3>Fertig</h3><p data-imp-ergebnis><b>${erg.ok.length}</b> ${erg.ok.length === 1 ? "Schüler" : "Schüler"} angelegt${a.dub.length && ST.dubletten === "weg" ? `, <b>${a.dub.length}</b> Dubletten übersprungen` : ""}${a.fehler.length ? `, <b>${a.fehler.length}</b> Zeilen mit Fehler nicht importiert` : ""}${erg.fehl.length ? `, <b>${erg.fehl.length}</b> von der Datenbank abgelehnt` : ""}.</p>
-        ${erg.fehl.length ? `<ul class="imp-liste">${erg.fehl.map((f) => `<li>Zeile ${f.nr} (${esc(f.name)}): ${esc(f.grund)}</li>`).join("")}</ul>` : ""}
-        <p class="leise klein">Die Schüler tragen in der Büro-Notiz „${esc(marke)}“. Die Kennung in der Büro-Notiz bitte stehen lassen, sonst geht „Rückgängig“ für diesen Schüler nicht mehr. „Import rückgängig“ legt sie ins Archiv (24 Stunden lang, nichts wird gelöscht). Noch ohne Fahrlehrer? Die Liste „Aktiv“ zeigt sie zum Zuordnen.</p>
-        <div data-imp-rueck>${erg.ok.length ? `<button type="button" class="knopf" data-imp-rueckgaengig>Import rückgängig</button>` : ""}</div>`;
+      const abw = a.treffer.filter((r) => r.erg.bleibt.length), abwZahl = abw.reduce((m, r) => m + r.erg.bleibt.length, 0);
+      const teile = [`<b>${erg.ok.length}</b> Schüler angelegt`];
+      if (modusErg) teile.push(`<b>${eg.ok.length}</b> Schüler ergänzt`, `<b>${a.voll.length}</b> ohne fehlende Angaben`, `<b>${a.pruefen.length}</b> bitte selbst prüfen`, `<b>${abwZahl}</b> abweichende Angaben nicht überschrieben`);
+      if (eg.geaendert.length) teile.push(`<b>${eg.geaendert.length}</b> inzwischen geändert`);
+      if (eg.fehl.length) teile.push(`<b>${eg.fehl.length}</b> nicht gespeichert`);
+      if (ST.dubletten === "weg" && a.dub.length) teile.push(`<b>${a.dub.length}</b> Dubletten übersprungen`);
+      if (a.doppelt.length) teile.push(`<b>${a.doppelt.length}</b> doppelt in der Datei übersprungen`);
+      if (a.fehler.length) teile.push(`<b>${a.fehler.length}</b> Zeilen mit Fehler nicht importiert`);
+      if (erg.fehl.length) teile.push(`<b>${erg.fehl.length}</b> von der Datenbank abgelehnt`);
+      const punkte = erg.fehl.map((f) => `Zeile ${f.nr} (${f.name}): ${f.grund}`)
+        .concat(eg.fehl.map((f) => `${f.name}: ${f.grund}`))
+        .concat(eg.geaendert.map((g) => `${g.name}: inzwischen geändert (${g.was.join(", ")}), nicht ergänzt`))
+        .concat(a.pruefen.map((r) => `Zeile ${r.nr} (${r.name}): bitte selbst prüfen. ${r.erg.pruefen}`))
+        .concat(abw.map((r) => `${r.erg.x.name}: ${r.erg.bleibt.map(bleibtText).join("; ")}`));
+      const beides = erg.ok.length && eg.ok.length;
+      s3.innerHTML = `<h3>Fertig</h3><p data-imp-ergebnis>${teile.join(", ")}.</p>
+        ${punkte.length ? `<ul class="imp-liste">${punkte.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+        ${erg.ok.length ? `<p class="leise klein">Die neuen Schüler tragen in der Büro-Notiz „${esc(marke)}“. Die Kennung in der Büro-Notiz bitte stehen lassen, sonst geht „Rückgängig“ für diesen Schüler nicht mehr. „Import rückgängig“ legt sie ins Archiv (24 Stunden lang, nichts wird gelöscht). Noch ohne Fahrlehrer? Die Liste „Aktiv“ zeigt sie zum Zuordnen.</p>` : ""}
+        ${eg.ok.length ? '<p class="leise klein">Die ergänzten Angaben kannst du nur jetzt zurücknehmen, solange dieses Fenster offen ist. Danach bitte in der Akte ändern.</p>' : ""}
+        <div data-imp-rueck>${erg.ok.length ? `<button type="button" class="knopf" data-imp-rueckgaengig>${beides ? "Neue Schüler: " : ""}Import rückgängig</button>` : ""}</div>
+        <div data-imp-rueckerg>${eg.ok.length ? '<button type="button" class="knopf" data-imp-ergzurueck>Ergänzungen rückgängig</button>' : ""}</div>`;
       zeigeSchritt(3); knopf.textContent = "Fertig"; knopf.disabled = false;
-      toast(`${erg.ok.length} ${erg.ok.length === 1 ? "Schüler" : "Schüler"} importiert`);
+      toast(modusErg ? `${eg.ok.length} ergänzt, ${erg.ok.length} angelegt` : `${erg.ok.length} Schüler importiert`);
+      let offen = eg.ok;
+      // „Ergänzungen rückgängig“ gibt es nur hier: ✕, Esc und die Zurück-Taste fragen vorher, „Fertig“ schließt direkt
+      const halten = () => { if (offen.length) { dlg.dataset.geaendert = "1"; dlg._frage = ["Fenster schließen?", "Danach kannst du die ergänzten Angaben nicht mehr auf einmal zurücknehmen.", "Ja, schließen", "Offen lassen"]; } else { delete dlg.dataset.geaendert; dlg._frage = null; } };
+      halten();
+      const ez = s3.querySelector("[data-imp-ergzurueck]");
+      if (ez) ez.addEventListener("click", async () => {
+        ez.disabled = true;
+        if (!(await bestaetige("Ergänzungen zurücknehmen?", `Bei ${offen.length} Schülern werden die eben ergänzten Angaben wieder geleert.\nEs wird niemand gelöscht oder ins Archiv gelegt.`, "Ja, zurücknehmen", "Nein", true))) { ez.disabled = false; return; }
+        const box = s3.querySelector("[data-imp-rueckerg]"); const fz = document.createElement("p"); fz.className = "leise klein"; box.appendChild(fz);
+        sperre(true);
+        try {
+          const r = await ergaenzungZurueck(offen, (x) => { fz.textContent = x; });
+          offen = r.rest; halten(); fz.textContent = r.text; fz.dataset.impErgmeldung = "1"; toast(r.text, !!r.rest.length);
+          if (r.rest.length) { box.querySelectorAll("p").forEach((p) => { if (p !== fz) p.remove(); }); ez.disabled = false; } else ez.remove();
+        } finally { sperre(false); }
+      });
       const rk = s3.querySelector("[data-imp-rueckgaengig]");
       if (rk) rk.addEventListener("click", async () => {
         rk.disabled = true;

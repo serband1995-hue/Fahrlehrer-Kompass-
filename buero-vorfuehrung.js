@@ -162,6 +162,7 @@ const TEST_KONTEN = ["gesperrt-1", "agb-1", "fl-x", "sa-1"];
 function vorfuehrZusatz(tab, heute) {
   const FS = "fs-test-1";
   tab.profiles = tab.profiles.filter((p) => !TEST_KONTEN.includes(p.id));
+  tab.fahrschule_briefkopf = [{ fahrschule_id: FS, name: "Fahrschule Muster GmbH", vertreten: "Geschäftsführung: Alex Muster", strasse: "Musterstraße 1", plz: "12345", ort: "Musterstadt", telefon: "01234 567890", email: "info@example.org", register: "", ustid: "", aufsicht: "", farbe: "", logo: null, agb_url: "www.example.org/agb", datenschutz_url: "www.example.org/datenschutz", agb_text: "", agb_stand: null, preise_hinweis: "Alle Preise inklusive Mehrwertsteuer.", preise_fest_monate: 6, abrechnung_tage: 3, theorie_wieder_prozent: 0, geaendert_am: "2026-01-01T10:00:00Z" }];
   const jetzt = Date.now();
   const vor = (tage, uhr) => { const t = new Date(addTage(heute, -tage) + "T" + uhr + ":00").getTime(); return new Date(Math.min(t, jetzt - 3600000)).toISOString(); };
   const lehrerVon = (sid) => (tab.schueler.find((s) => s.id === sid) || {}).fahrlehrer_id || null;
@@ -568,6 +569,43 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
     T.fahrschule_preise = (T.fahrschule_preise || []).filter((r) => r.runde_id !== p_runde);
     for (const v of T.fahrschule_pakete || []) for (const p of v.posten || []) if (p.preis_ab) { const rest = p.preis_ab.filter((x) => x.runde !== p_runde); n += p.preis_ab.length - rest.length; p.preis_ab = rest; }
     return n;
+  };
+  // Ausbildungsvertrag (R4_c): wie der Server. Das PDF baut nur der Server; in der Vorführung kommt eine Probeseite
+  const avVertrag = (id) => { const v = tabelle("ausbildungsvertraege").find((x) => x.id === id); if (!v) throw new Error("Verträge macht nur das Büro oder die Leitung."); return v; };
+  const avDaten = (s) => { const t = tabelle("schueler_vertragsdaten"); let d = t.find((x) => x.schueler_id === s.id); if (!d) t.push(d = { schueler_id: s.id, fahrschule_id: s.fahrschule_id, vorname: "", nachname: "", geburtsdatum: null, geburtsort: "", eltern: [], bf17: false, reakt_cent: null, reakt_am: null, reakt_mit: "", grund_cent: null }); return d; };
+  R.vertrag_anlegen = ({ p_schueler, p_fassung, p_inhalt }) => {
+    paketRolle(); const s = tabelle("schueler").find((x) => x.id === p_schueler); if (!s) throw new Error("Verträge macht nur das Büro oder die Leitung.");
+    const t = tabelle("ausbildungsvertraege"); t.forEach((v) => { if (v.schueler_id === p_schueler && v.status === "gedruckt") v.status = "ersetzt"; });
+    const id = "00000000-0000-4000-8000-" + String(t.length + 1).padStart(12, "0");
+    t.push({ id, fahrschule_id: s.fahrschule_id, schueler_id: p_schueler, status: "gedruckt", weg: "papier", fassung: p_fassung, vertrag_am: p_inhalt.datum, inhalt: kopie(p_inhalt), unterschrieben_am: null, vorher: (({ reakt_cent, reakt_am, reakt_mit }) => ({ reakt_cent, reakt_am, reakt_mit }))(avDaten(s)), bearbeiter: paketBearbeiter(), erstellt_am: new Date().toISOString() });
+    return id;
+  };
+  R.vertrag_unterschrieben = ({ p_vertrag, p_am, p_akte_datum }) => {
+    const v = avVertrag(p_vertrag), s = tabelle("schueler").find((x) => x.id === v.schueler_id), c = v.inhalt.regeln.reaktivierung_cent;
+    if (v.status !== "gedruckt") throw new Error("Dieser Vertrag ist schon als unterschrieben eingetragen.");
+    if (s.vertrag_am && s.vertrag_am !== v.vertrag_am && !["ersetzen", "behalten"].includes(p_akte_datum)) return { ok: false, grund: "anderes_datum", akte: s.vertrag_am, vertrag: v.vertrag_am };
+    const d = avDaten(s), a0 = v.vorher, spaeter = d.reakt_cent != null && d.reakt_mit !== "Ausbildungsvertrag" && !!a0 && (a0.reakt_cent !== d.reakt_cent || a0.reakt_am !== d.reakt_am || a0.reakt_mit !== d.reakt_mit);
+    Object.assign(v, { status: "unterschrieben", unterschrieben_am: p_am, vorher: { vertrag_am: s.vertrag_am || null, reakt_cent: d.reakt_cent, reakt_am: d.reakt_am, reakt_mit: d.reakt_mit, grund_cent: d.grund_cent, druck: a0 } });
+    if (!s.vertrag_am || p_akte_datum === "ersetzen") s.vertrag_am = v.vertrag_am;
+    if (Number.isInteger(c) && !spaeter) Object.assign(d, { reakt_cent: c, reakt_am: v.vertrag_am, reakt_mit: "Ausbildungsvertrag" });
+    d.grund_cent = Number.isInteger(v.inhalt.grund_cent) ? v.inhalt.grund_cent : null;
+    return { ok: true, absprache_bleibt: spaeter && d.reakt_cent !== c ? d.reakt_cent : null };
+  };
+  R.vertrag_unterschrift_zurueck = ({ p_vertrag }) => {
+    const v = avVertrag(p_vertrag), s = tabelle("schueler").find((x) => x.id === v.schueler_id), a = v.vorher || {}, d = avDaten(s);
+    if (tabelle("ausbildungsvertraege").some((y) => y.schueler_id === v.schueler_id && y.id !== v.id && (y.status === "gedruckt" || (y.status === "unterschrieben" && y.erstellt_am > v.erstellt_am)))) throw new Error("Es gibt schon einen neueren Vertrag.");
+    if (s.vertrag_am === v.vertrag_am) s.vertrag_am = a.vertrag_am || null;
+    if (d.reakt_mit === "Ausbildungsvertrag" && d.reakt_am === v.vertrag_am) Object.assign(d, { reakt_cent: a.reakt_cent == null ? null : a.reakt_cent, reakt_am: a.reakt_am || null, reakt_mit: a.reakt_mit || "" });
+    d.grund_cent = a.grund_cent == null ? null : a.grund_cent;
+    Object.assign(v, { status: "gedruckt", unterschrieben_am: null, vorher: a.druck || null }); return true;
+  };
+  if (!F.functions["public-anmeldung"] && F.vorfuehrung) F.functions["public-anmeldung"] = (b) => {
+    if (b.action !== "av_pdf") return { error: "Unbekannte Aktion" };
+    const text = "BT /F1 20 Tf 60 760 Td (Vorf\\374hrung) Tj /F1 12 Tf 0 -30 Td (Hier steht sp\\344ter der fertige Ausbildungsvertrag.) Tj ET", teile = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+      "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>", `<</Length ${text.length}>>stream\n${text}\nendstream`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"];
+    let pdf = "%PDF-1.4\n"; const ab = []; teile.forEach((t, i) => { ab.push(pdf.length); pdf += `${i + 1} 0 obj${t}endobj\n`; });
+    const x = pdf.length; pdf += `xref\n0 6\n0000000000 65535 f \n${ab.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+    return { ok: true, fassung: "vorfuehrung", dateiname: "Ausbildungsvertrag Vorführung.pdf", pdf_base64: btoa(pdf) };
   };
   for (const [k, f] of Object.entries(R)) if (!F.rpcs[k]) F.rpcs[k] = f;
   window.__FAKE = F;

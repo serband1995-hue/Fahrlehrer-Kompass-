@@ -93,6 +93,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/nachbesetzung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/absage-zusage-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/preisrunde-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/vertrag-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/anmeldung-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/kalender-abo-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/theorie-qr-sql-test.mjs
@@ -195,6 +196,8 @@ jobs:
           npx -y playwright@1.63.0 install --with-deps chromium
       - name: "Zahlung ausstehend (K8, App und Büro: Knöpfe, Sperre für neue Termine, alte Datenbank)"
         run: NODE_PATH=$(npm root -g) node scripts/zahlung-test.mjs
+      - name: "Ausbildungsvertrag im Büro (R4 C): Angaben, Preise, Druck, Unterschrift, leeres Formular, Briefkopf"
+        run: NODE_PATH=$(npm root -g) node scripts/vertrag-test.mjs
       - name: "Sync-Punkt: grün/gelb/rot, Nicht angekommen, Gerätespeicher (W23)"
         run: NODE_PATH=$(npm root -g) node scripts/sync-status-test.mjs
       - name: "Büro: Seitenleiste (8 Punkte) und Doppelbelegung gesehen (K18)"

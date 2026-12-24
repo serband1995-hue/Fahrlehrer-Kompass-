@@ -4,6 +4,16 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.23.4", datum: "2026-12-23", kurz: "Büro: Ausbildungsvertrag mit einem Knopf drucken.",
+    punkte: ["Büro › Schüler-Akte: Im neuen Reiter „Vertrag“ machst du den Ausbildungsvertrag. Name, Anschrift, Klasse und Preise sind schon eingetragen. „Vertrag drucken“ geht, sobald nichts mehr fehlt. Was fehlt, steht darüber.",
+             "Die Preise stehen fest im Vertrag. Eine spätere Preisänderung ändert ihn nicht.",
+             "Vor dem Drucken wählst du, wo unterschrieben wird: in der Fahrschule oder zu Hause. Für zu Hause stehen das Widerrufsrecht und die Belehrung mit im Vertrag.",
+             "Nach dem Unterschreiben tippst du auf „Ist unterschrieben“. Dann steht das Vertragsdatum in der Akte. Ein Foto oder Scan kann gleich mit dazu.",
+             "„Für die Führerscheinstelle“ druckt die Bestätigung der Fahrschule und eine Checkliste, was der Schüler dort braucht.",
+             "Schüler-Import: Mit „Fehlendes ergänzen“ füllt eine Liste bei vorhandenen Schülern nur leere Felder, zum Beispiel Anschrift oder Geburtsdatum. Eingetragenes bleibt.",
+             "Reaktivierung: Ihr könnt für einen Schüler einen eigenen Betrag vereinbaren, im Vertrag oder später. Datum und Person stehen dabei.",
+             "Es gibt auch ein leeres Formular zum Ausfüllen von Hand.",
+             "Logo, Anschrift und AGB der Fahrschule stehen unter Einstellungen › Vertrag & Briefkopf."] },
   { version: "2026.12.23.3", datum: "2026-12-23", kurz: "Büro: Alle Preise auf einmal ändern mit der Preisrunde.",
     punkte: ["Büro › Zahlungen › Preise: Mit „Preisrunde“ änderst du die ganze Preisliste und die Paketpreise auf einmal, zum Beispiel 5 % mehr ab 1. Januar. Du siehst vorher jeden alten und neuen Preis und kannst einzelne ändern.",
              "Geplante Preise stehen oben auf der Seite. Bis zu ihrem Tag kannst du sie zurücknehmen.",
