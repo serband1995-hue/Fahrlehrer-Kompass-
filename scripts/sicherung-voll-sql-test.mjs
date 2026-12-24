@@ -264,7 +264,8 @@ ok("Mit dem Schüler gilt auch seine Anmeldung wieder als übernommen", (await a
 // ---------- 5b. Prüfungstestfahrt: der Nachweis kommt zurück, Gelöschtes und Fahrten ohne Schüler nicht ----------
 {
   // Oben lief die ältere Migration (R4 D) ein zweites Mal und hat w24_backup_inhalt neu geschrieben: in der richtigen Reihenfolge kommt T1 danach (auch das zweimal)
-  const T1 = lies("supabase/migrations/20261224_t1_01_pruefungstestfahrt.sql").match(/^do \$w24\$[\s\S]*?^end \$w24\$;/m)[0]; await db.exec(T1); await db.exec(T1);
+  const T1 = lies("supabase/migrations/20261224_t1_01_pruefungstestfahrt.sql").match(/^do \$w24\$[\s\S]*?^end \$w24\$;/m)[0], T2 = lies("supabase/migrations/20261224_t2_01_pruefungsreife_bestaetigung.sql").match(/^do \$w24\$[\s\S]*?^end \$w24\$;/m)[0]; for (const s of [T1, T1, T2, T2]) await db.exec(s);
+  const best = async () => (await alle(db, "select testfahrt_id t from public.pruefungsreife_bestaetigungen where fahrschule_id = $1", [FS[0]])).map((x) => x.t);
   const [reif, weg, waise] = [0, 1, 2].map((i) => zeile("pruefungs_testfahrten", 0, i).id), da = async () => (await alle(db, "select id from public.pruefungs_testfahrten where fahrschule_id = $1", [FS[0]])).map((x) => x.id);
   await db.query("update public.pruefungs_testfahrten set schueler_id = 'gibtsnicht' where id = $1", [waise]); const id = await sichern(db);
   ok("Prüfungstestfahrten samt Unterschriften stehen nur im geschützten Teil der Sicherung", !!(await eins(db, "select 1 x from public.fahrschule_backups_privat p join public.fahrschule_backups b on b.id = p.backup_id where b.id = $1 and p.daten ? 'pruefungs_testfahrten' and not (b.daten -> 'tabellen') ? 'pruefungs_testfahrten'", [id])));
@@ -272,7 +273,13 @@ ok("Mit dem Schüler gilt auch seine Anmeldung wieder als übernommen", (await a
   for (const modus of ["ergaenzen", "komplett"]) {
     await db.query("delete from public.pruefungs_testfahrten where fahrschule_id = $1", [FS[0]]); const r = await zurueck(db, id, modus), jetzt = await da();
     ok(`${modus}: verlorener Nachweis kommt zurück, Gelöschtes und Fahrten ohne Schüler bleiben weg`, !!(r.r && r.r.ok) && jetzt.join() === reif, r.fehler || r.grund || jetzt);
+    ok(`${modus}: die Bestätigung kommt mit ihrer Testfahrt zurück, ohne sie bleibt sie weg`, (await best()).join() === reif, await best());
   }
+}
+{ // Rückweg T2 und wieder hin: die Funktion ist danach zeichengenau dieselbe
+  const def = async () => (await eins(db, "select pg_get_functiondef('public.w24_backup_inhalt(uuid)'::regprocedure) || pg_get_functiondef('public.w24_tabellen_liste()'::regprocedure) d")).d, mit = await def();
+  const block = (p) => lies(p).match(/^do \$w24\$[\s\S]*?^end \$w24\$;/m)[0]; await db.exec(block("supabase/rueckweg/20261224_t2_01_rueckweg.sql")); const ohne = await def(); await db.exec(block("supabase/migrations/20261224_t2_01_pruefungsreife_bestaetigung.sql"));
+  ok("Teil 2 zurück und wieder hin: Sicherungs-Funktionen ohne Reste", !/-- T2|pruefungsreife/.test(ohne) && /-- T1/.test(ohne) && (await def()) === mit);
 }
 // ---------- 6. Funde der Prüfung ----------
 {

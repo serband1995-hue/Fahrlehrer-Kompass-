@@ -138,7 +138,7 @@
   };
 
   /* ---------- Startseite je Schüler ---------- */
-  const baum = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#6FA583"/><circle cx="${x - r * 0.25}" cy="${y - r * 0.25}" r="${r * 0.55}" fill="#fff" opacity=".13"/>`;
+  const baum = TK.baum;
   TF.seite = (sid, ohneLaden) => {
     const s = schueler(sid); if (!s || agg()) { routeHome(); return; }
     $("#tbTitle").textContent = "Testfahrt"; setFab(false); view.scrollTop = 0;
@@ -235,26 +235,7 @@
   }
 
   /* ---------- Straße (Auswertung) ---------- */
-  const WEG = "M76 560C76 470 310 486 310 400S70 352 70 262 312 236 312 150 196 74 196 74";
-  const FAHNE = `<g transform="translate(196 24)"><rect x="-3" width="5" height="50" fill="#111"/><rect x="2" width="44" height="30" fill="#fff" stroke="#111" stroke-width="2"/>${[0, 1, 2, 3].map((i) => [0, 1].map((j) => ((i + j) % 2 ? "" : `<rect x="${2 + i * 11}" y="${j * 15}" width="11" height="15" fill="#111"/>`)).join("")).join("")}</g>`;
-  const AUTO = `<g transform="translate(250 87) rotate(-68) scale(.72)"><rect x="-19" y="-36" width="38" height="72" rx="13" fill="#fff" stroke="#111" stroke-width="2.5"/><path d="M-13-14Q0-22 13-14L11-3H-11Z" fill="#2b3a4a"/><path d="M-12 24Q0 29 12 24L10 16H-10Z" fill="#2b3a4a"/><rect x="-14" y="1" width="28" height="11" rx="2.5" fill="#1E8E4E"/><rect x="-15" y="-36" width="8" height="5" rx="2" fill="#FFD100"/><rect x="7" y="-36" width="8" height="5" rx="2" fill="#FFD100"/></g>`;
-  // Punkte auf dem Weg messen (einmal), auch wenn das Bild gerade nicht zu sehen ist
-  let punkte = null;
-  function wegPunkt(t) {
-    if (!punkte) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", WEG); const l = p.getTotalLength(); punkte = Array.from({ length: 101 }, (_, i) => { const q = p.getPointAtLength((l * i) / 100); return [q.x, q.y]; }); }
-    const i = Math.min(99, Math.max(1, Math.round(t * 100))), a = punkte[i - 1], b = punkte[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return { x: punkte[i][0], y: punkte[i][1], nx: (b[1] - a[1]) / n, ny: -(b[0] - a[0]) / n };
-  }
-  function strasseHTML(liste, dauer) {
-    const r = TK.stationen(liste, dauer);
-    const teile = r.drauf.map((x, i) => {
-      const p = wegPunkt(x.t), seite = i % 2 ? -1 : 1, X = Math.min(350, Math.max(36, p.x + p.nx * 24 * seite)), Y = Math.min(566, Math.max(66, p.y + p.ny * 24 * seite)), zahl = x.n > 1 ? x.n : "", punkt = zahl || x.e; // Zahl erst ab 2; ein roter Punkt heißt erheblich
-      return TK.schildTeil(x.k, X, Y, 52) + (punkt ? `<circle cx="${X + 25}" cy="${Y - 24}" r="${zahl ? 15 : 10}" fill="${x.k === "gut" ? "#5BD18E" : x.e || x.k === "stop" ? "#C4161C" : "#F2B632"}" stroke="#fff" stroke-width="3"/><text x="${X + 25}" y="${Y - 17.5}" text-anchor="middle" class="tf-zahl3" font-size="19" fill="${x.e || x.k === "stop" ? "#fff" : "#24242A"}">${zahl}</text>` : "");
-    }).join("");
-    return `<svg class="tf-strasse" viewBox="0 0 386 600" role="img" aria-label="${e("Strecke mit " + TK.zahlenText(liste))}">${baum(34, 402, 18)}${baum(40, 160, 16)}${baum(350, 560, 15)}${baum(216, 328, 14)}${baum(190, 208, 14)}
-      <path d="${WEG}" fill="none" stroke="#fff" stroke-width="54" stroke-linecap="round"/><path d="${WEG}" fill="none" stroke="#3A4048" stroke-width="46" stroke-linecap="round"/><path d="${WEG}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="15 13"/>
-      ${AUTO}<circle cx="76" cy="560" r="9" fill="#fff"/>${FAHNE}${teile}</svg>${r.weitere ? `<p class="tf-weitere">Und ${r.weitere} weitere in der Liste</p>` : ""}`;
-  }
+  const strasseHTML = TK.strasse;
   const schwerText = (liste) => { const k = TK.schwerpunkt(liste); return k ? "Hier noch aufpassen: " + TK.name(k) : TK.zaehlen(liste).stop ? "Es gab einen Eingriff" : "Nichts Auffälliges eingetragen"; };
   const X_KNOPF = `<button type="button" class="tf-x" id="tfZu" aria-label="Schließen, später entscheiden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>`;
   const kopfZurueck = (t) => `<header class="tf-titel"><h2>${t}</h2><button type="button" class="tf-textlink" id="tfZu">Zur Strecke</button></header>`;
@@ -299,9 +280,9 @@
     const o = fahrt(); if (!o) return; ansicht = "nachweis"; const z = TK.zaehlen(o.eintraege), d = voll("tf-hell", "Nachweis der Prüfungsreife"), achtung = [z.erheblich && (z.erheblich === 1 ? "einen erheblichen Fehler" : z.erheblich + " erhebliche Fehler"), z.stop && (z.stop === 1 ? "einen Eingriff" : z.stop + " Eingriffe")].filter(Boolean).join(" und ");
     d.innerHTML = `<div class="tf-roll">${kopfZurueck("Nachweis")}${gruenKopf(o.name, o.klasse, true)}
       ${achtung ? `<section class="tf-kasten tf-achtung"><b>In dieser Fahrt gab es ${achtung}.</b><span>Du entscheidest, ob ${e(vorname(o.name))} trotzdem bereit ist.</span></section>` : ""}
-      ${zeilen([["Testfahrt", wann(o.beginn, o.ende)], ["Gefahren", TK.minuten(o.gefahren)], ["Ergebnis", e(TK.zahlenText(o.eintraege))], ["Entschieden von", e(ich())]])}
+      ${zeilen([["Testfahrt", wann(o.beginn, o.ende)], ["Gefahren", TK.minuten(o.gefahren)], ["Ergebnis", e(TK.zahlenText(o.eintraege))], ["Fahrlehrer", e(ich())]])}
       <section class="tf-kasten"><label class="tf-haken"><input type="checkbox" id="tfFz"><span>Mindestens ${o.soll.fahrzeit} Minuten waren reine Fahrzeit, ohne Übungen im Stand</span></label>
-      ${o.umschreiber ? "" : `<label class="tf-haken"><input type="checkbox" id="tfPf"><span>Überland, Autobahn und Dunkelheit sind gefahren<small>${e(pflichtText(o))}</small></span></label>`}</section>
+      ${o.umschreiber ? "" : `<label class="tf-haken"><input type="checkbox" id="tfPf"><span>Überland, Autobahn und Nacht sind gefahren<small>${e(pflichtText(o))}</small></span></label>`}</section>
       ${[["Fahrlehrer", "L"], ["Schüler", "S"]].map(([n, k]) => `<section class="tf-kasten tf-sig"><div><b>Unterschrift ${n}</b><button type="button" data-leer="${k}" hidden>Nochmal</button></div><span class="tf-hier">Hier unterschreiben</span><canvas id="tfSig${k}" aria-label="Unterschrift ${n}, hier mit dem Finger unterschreiben"></canvas></section>`).join("")}
       <p class="tf-klein">Danach ist der Nachweis fest gespeichert. Er bleibt ${jahre()} und lässt sich nicht ändern oder löschen.</p><p class="tf-hinweis" id="tfHinweis" role="status" hidden></p></div>
       <footer class="tf-fuss"><button type="button" class="tf-voll" id="tfSpeichern">Speichern</button></footer>`;
@@ -342,7 +323,7 @@
     const reif = f.ergebnis === "reif", meins = f.fahrlehrer_id === uid();
     view.innerHTML = `<div class="view-inner tf-seite fade-up">${gruenKopf(f.schueler_name, f.klasse, reif)}
       ${f.wartet ? `<section class="tf-kasten tf-achtung"><b>${f.fehler ? "Nicht gespeichert" : "Noch nicht übertragen"}</b><span>${f.fehler ? e(f.fehler) : "Das passiert von selbst, sobald Internet da ist."}</span><button type="button" class="tf-textlink" id="tfNochmal">Jetzt senden</button></section>` : ""}
-      ${zeilen([["Testfahrt", wann(f.beginn, f.ende)], ["Gefahren", TK.minuten(f.dauer_s)], ["Ergebnis", e(TK.zahlenText(f.eintraege))], ["Entschieden von", e(f.fahrlehrer_name)], reif ? ["Bestätigt", `Mindestens ${Number(f.fahrzeit_min) || 0} Minuten reine Fahrzeit${f.fahrten === "ja" ? "; Überland, Autobahn und Dunkelheit gefahren" : ""}`] : ["", ""]])}
+      ${zeilen([["Testfahrt", wann(f.beginn, f.ende)], ["Gefahren", TK.minuten(f.dauer_s)], ["Ergebnis", e(TK.zahlenText(f.eintraege))], ["Fahrlehrer", e(f.fahrlehrer_name)], reif ? ["Bestätigt", `Mindestens ${Number(f.fahrzeit_min) || 0} Minuten reine Fahrzeit${f.fahrten === "ja" ? "; Überland, Autobahn und Nacht gefahren" : ""}`] : ["", ""]])}
       ${reif ? `<section class="tf-kasten tf-sigbild" id="tfBilder"><span>Unterschriften laden</span></section>` : ""}
       <section class="tf-kasten tf-gruenbild">${strasseHTML(f.eintraege, f.dauer_s)}</section>
       ${(f.eintraege || []).length ? `<section class="tf-kasten">${f.eintraege.map((x) => `<div class="tf-stelle nurlesen">${stelle({ k: x.k, e: x.e, s: Number(x.s) || 0 })}</div>`).join("")}</section>` : ""}

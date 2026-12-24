@@ -2,7 +2,7 @@
    Cached nur die App-Hülle (HTML, Icons, Manifest) plus Schriften und die Supabase-Bibliothek (alles lokal im Repo, W20).
    Antworten von Supabase (Schülerdaten) und anderen Diensten werden NIE gespeichert. */
 
-const CACHE_VERSION = "kompass-v215";
+const CACHE_VERSION = "kompass-v216";
 const CORE_FILES = [
   "./rechtstexte.css",
   "./datenschutz.html",
@@ -71,6 +71,7 @@ const CORE_FILES = [
   "./kompass-unterschrift.js",
   "./testfahrt-kern.js",  // Prüfungstestfahrt: läuft auch ohne Internet
   "./testfahrt.js",
+  "./buero-testfahrt.js",  // Prüfungstestfahrt im Büro
   "./fuhrpark-kern.js",   // W44: Fuhrpark (Regeln)
   "./fuhrpark.js",        // W44: Fuhrpark (Daten und Bildschirme)
   "./fuhrpark-app.js",    // W44: Anschluss an die App

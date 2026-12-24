@@ -532,8 +532,15 @@ create policy "sd Dateien hochladen" on storage.objects for insert to authentica
 create policy "sd Dateien loeschen" on storage.objects for delete to authenticated
   using (bucket_id = 'schueler-dokumente' and public.sd_datei_loeschbar(name));  -- Waise: Büro/Leitung; mit Zeile: Leitung, nur Papierkorb
 
--- T1 (Migration 20261224_t1_01, aus der Datei nachgetragen, NICHT live): Prüfungstestfahrt. Neue Tabelle pruefungs_testfahrten, RLS an, anon KEIN Zugriff,
+-- T1 (Migration 20261224_t1_01, live seit 24.12.2026): Prüfungstestfahrt. Neue Tabelle pruefungs_testfahrten, RLS an, anon KEIN Zugriff,
 --   authenticated nur select; geschrieben wird nur über pruefungs_testfahrt_speichern/_loeschen (security definer). Schalter pruefungs_testfahrt_fuer_alle() = false: nur Super-Admin speichert.
 create policy "Pruefungstestfahrten lesen" on public.pruefungs_testfahrten as PERMISSIVE for SELECT to authenticated
   using (pruefungs_testfahrt_lesbar(fahrschule_id, fahrlehrer_id, schueler_id));  -- eigener oder jetziger Fahrlehrer, Büro und Leitung der Fahrschule, Super-Admin
 -- Trigger: trg_ptf_fest (before update, nichts änderbar), trg_ptf_schueler_weg (after delete on schueler: Fahrten ohne Nachweis gehen mit)
+
+-- T2 (Migration 20261224_t2_01, aus der Datei nachgetragen, NICHT live): Bestätigung der Prüfungsreife. Neue Tabelle pruefungsreife_bestaetigungen, RLS an, anon KEIN Zugriff,
+--   authenticated nur select; geschrieben wird nur über pruefungsreife_bestaetigen/_zurueckziehen (security definer, prüfen mit pruefungsreife_darf: Leitung der Fahrschule oder Super-Admin,
+--   solange pruefungs_testfahrt_fuer_alle() = false nur Super-Admin).
+create policy "Pruefungsreife Bestaetigung lesen" on public.pruefungsreife_bestaetigungen as PERMISSIVE for SELECT to authenticated
+  using (public.zm_darf(fahrschule_id));  -- Büro und Leitung der Fahrschule, Super-Admin
+-- Trigger: trg_prb_fest (before update, nur einmal zurückziehen)

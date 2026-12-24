@@ -105,7 +105,7 @@ await tipp("#tfStellen"); await bild("5-stellen"); await tipp('#tfVoll [data-weg
 await page.evaluate(() => history.back()); await page.waitForTimeout(250); ok("B25 Zurück-Taste führt zur Straße", /Deine Strecke/.test(await text("#tfVoll")));
 
 // ---- Nachweis ohne Internet
-await tipp("#tfReif"); const n0 = await text("#tfVoll"); await bild("6-nachweis"); ok("B26 Nachweis: Angaben und ehrlicher Hinweis auf erheblichen Fehler und Eingriff", /einen erheblichen Fehler und einen Eingriff/.test(n0) && /Entschieden von/.test(n0) && /5 Jahre/.test(n0) && /Überland/.test(n0), n0);
+await tipp("#tfReif"); const n0 = await text("#tfVoll"); await bild("6-nachweis"); ok("B26 Nachweis: Angaben und ehrlicher Hinweis auf erheblichen Fehler und Eingriff", /einen erheblichen Fehler und einen Eingriff/.test(n0) && /Fahrlehrer/.test(n0) && /5 Jahre/.test(n0) && /Überland/.test(n0), n0);
 await tipp("#tfSpeichern"); ok("B27 sagt genau, was fehlt", /Haken bei der Fahrzeit, Haken bei den Pflichtfahrten, Unterschrift Fahrlehrer, Unterschrift Schüler/.test(await text("#tfHinweis")), await text("#tfHinweis"));
 await page.check("#tfFz"); await page.check("#tfPf"); await malen("L"); await malen("S"); ja = false; await page.evaluate(() => history.back()); await page.waitForTimeout(250); ok("B28 Haken und Unterschriften gehen nicht aus Versehen verloren", dialoge.some((d) => /Haken und Unterschriften/.test(d)) && (await page.isVisible("#tfSpeichern"))); ja = true;
 await bild("7-unterschrieben"); await page.evaluate(() => { __S.netz = false; }); await tipp("#tfSpeichern"); await page.waitForTimeout(300); const w0 = await text("#view");
