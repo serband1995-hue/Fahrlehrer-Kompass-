@@ -107,6 +107,7 @@ async function starteApp(page, prof, { behalte = false, vorher = "" } = {}) {
       const heuteIso = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
       const rpcAntwort = (name) => name === "fs_kollegen" ? [{ id: "u-anna", name: "Anna Muster", klassen: ["B"] }]
         : name === "kalender_abo_status" ? { darf: true, aktiv: false }
+        : name === "pruefungs_testfahrt_stand" ? { an: prof.rolle === "super_admin", regeln: null } // wie der Server bei ausgeschaltetem Schalter
         : name === "fs_fahrzeug_belegung" ? [{ id: "fremd-1", datum: heuteIso, von: "10:00", bis: "11:30", art: "fahrstunde", fahrzeug: "Q2 Muster", fahrlehrer_id: "u-anna", fahrlehrer_name: "Anna Muster", eigen: false, schueler_name: "GEHEIM Schüler", payload: { note: "GEHEIM" } }] : null;
       const baue = (tab) => {
         const st = { tab, art: "select", einzeln: false, werte: null };
@@ -403,6 +404,11 @@ for (const R of ROLLEN) {
         if (eigen && s.fahrlehrer_id !== "u-ich") return "falscher Fahrlehrer: " + s.fahrlehrer_id;
         return null;
       }, R.eigen));
+      // Prüfungstestfahrt (24.12.2026): solange der Schalter aus ist, nur beim Super-Admin in der eigenen Ansicht
+      if (R.eigen) await pruefe("R48", `${P} Prüfungstestfahrt in der Schülerakte: ${R.prof.rolle === "super_admin" ? "sichtbar" : "nicht da"}`, () => page.evaluate(async (soll) => {
+        const s = DB.students.find((x) => x.name === "Rollen Muster"); if (!s) return "Schüler fehlt"; const titel = document.getElementById("tbTitle").textContent; routeDetail(s.id); await new Promise((o) => setTimeout(o, 400));
+        const k = document.getElementById("tfKarte"), da = !!k && !k.hidden && k.getBoundingClientRect().height >= 44; if (/Schüler/.test(titel)) routeHome(); return da === soll ? null : `sichtbar: ${da}`;
+      }, R.prof.rolle === "super_admin"));
     }
     // K3 (22.11.2026): Menüpunkt „Buchungs-QR fürs Auto“ nur mit eigenem Buchungslink und nur in der eigenen Ansicht
     // R30 (W34, 🗣 Serband 29.11.2026): Kalender-Filter mit allen Autos und Fahrlehrern; fremde Termine nur Zeit/Auto/Fahrlehrer
@@ -910,9 +916,17 @@ for (const R of ROLLEN) {
       if (schleife) try { sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "buero", t: Date.now() })); } catch (e) {}
       d.tabellen.profiles.push({ id: "ad-2", name: "Leitung Fährt Muster", email: "ad-2@example.org", rolle: "fahrschule_admin", faehrt_selbst: true, fahrschule_id: d.tabellen.fahrschulen[0].id, aktiv: true, agb_akzeptiert_version: "1.0" });
     }, [daten, { user: { id: B.id, email: B.id + "@example.org" } }, !!B.schleife]);
+    // Was die Büro-Seite der App mitgibt, wird festgehalten, sobald die App aufgeht. Danach startet sie auf einem frischen Gerät einmal neu
+    // (erste Anmeldung) und verbraucht den Hinweis: ein Lesen danach träfe zufällig vor oder mitten in diesen Neustart.
+    await page.addInitScript((id) => { if (!/index\.html/.test(location.pathname) || sessionStorage.getItem("test-ankunft")) return; const j = (s, k) => JSON.parse(s.getItem(k) || "null");
+      sessionStorage.setItem("test-ankunft", JSON.stringify({ ks: (j(localStorage, "kompass-startseite") || {})[id] || null, w: j(sessionStorage, "kompass-weiterleitung"), h: j(sessionStorage, "kompass-start-hinweis") })); }, B.id);
     await page.goto(bBasis + "buero.html#schueler");
     await warte(page, 700);
     return { ctx, page, konsole };
+  }
+  async function ankunft(page) {
+    for (let i = 0; i < 20; i++) { try { return await page.evaluate(() => JSON.parse(sessionStorage.getItem("test-ankunft") || "{}")); } catch (e) { if (!/context was destroyed|navigation/i.test(e.message)) throw e; await warte(page, 150); } }
+    return {};
   }
   async function pinWahl(page, B) {
     const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1200 }).catch(() => null);
@@ -1085,7 +1099,9 @@ for (const R of ROLLEN) {
       if (B.wahl.length) {
         await page.click(`[data-ks-start="${B.wahl[0]}"]`, { timeout: 5000 }).catch(() => {});
         const weg = await page.waitForURL(/index\.html/, { timeout: 5000 }).then(() => true).catch(() => false);
-        const gemerkt = await page.evaluate((id) => { try { return JSON.parse(localStorage.getItem("kompass-startseite") || "{}")[id] || null; } catch (e) { return "?"; } }, B.id).catch(() => "?");
+        let gemerkt = (await ankunft(page)).ks;
+        // … und die App lässt die Wahl nach ihrem Start stehen
+        await warte(page, 900); const spaeter = await page.evaluate((id) => (JSON.parse(localStorage.getItem("kompass-startseite") || "{}")[id] || null), B.id).catch((e) => "nicht lesbar: " + e.message.slice(0, 60)); if (spaeter !== gemerkt) gemerkt = `${gemerkt}, danach ${spaeter}`;
         await pruefe("R23", `[${B.n}] Einstellungen: „${B.wahl[0]}“ antippen → zur App, gemerkt`, () => (weg && gemerkt === B.wahl[0] ? null : `zur App: ${weg}, gemerkt: ${gemerkt}`));
       }
     }
@@ -1120,7 +1136,7 @@ for (const R of ROLLEN) {
     }
     await page.click("#zurApp", { timeout: 4000 }).catch(() => {});
     const weg = await page.waitForURL(/index\.html/, { timeout: 5000 }).then(() => true).catch(() => false);
-    const st = await page.evaluate((id) => ({ ks: JSON.parse(localStorage.getItem("kompass-startseite") || "{}")[id], w: JSON.parse(sessionStorage.getItem("kompass-weiterleitung") || "null"), h: JSON.parse(sessionStorage.getItem("kompass-start-hinweis") || "null") }), B.id).catch(() => ({}));
+    const st = await ankunft(page);
     const zielSoll = B.zurApp === "Zur Fahrschul-Ansicht" ? "gesamt" : "eigen";
     await pruefe("R37", `[${B.n}] Tipp → App, Startseite „${zielSoll}“ gemerkt, Hinweis für die App`, () => (weg && st.ks === zielSoll && st.w && st.w.nach === "app" && st.h && /Startseite auf diesem Gerät/.test(st.h.text) ? null : `weg: ${weg}, ${JSON.stringify(st)}`));
     await ctx.close();

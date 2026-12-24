@@ -2,7 +2,7 @@
 // serband1995-hue.github.io und teilen sich den Cache-Speicher. Der Kompass darf nur eigene alte Caches
 // löschen, nie die der Akademie oder anderer Seiten.
 // Ohne Browser, läuft auch in der GitHub-Prüfung.  Aufruf:  node scripts/cache-test.mjs
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import vm from "node:vm";
@@ -50,6 +50,12 @@ pruefe("sonst nichts übrig", nachher.length === fremde.length + 1, nachher);
 
 const leer = await aufraeumen([]);
 pruefe("leerer Speicher: kein Fehler", leer.length === 0, leer);
+
+// Doppelte Einträge: cache.addAll lehnt sie ab, dann richtet sich die neue Version auf keinem Handy ein (Fund 24.12.2026). Jede Datei muss es auch geben, sonst dasselbe.
+const liste = vm.runInNewContext(quelle.match(/const CORE_FILES = (\[[\s\S]*?\n\]);/)[1]), wo = (f) => new URL("../" + f.replace(/^\.\//, "").split("?")[0], import.meta.url);
+const doppelt = liste.filter((f, i) => liste.indexOf(f) !== i), fehlt = liste.filter((f) => f !== "./" && !existsSync(wo(f)));
+pruefe(`Zwischenspeicher-Liste (${liste.length} Dateien): nichts doppelt`, liste.length > 100 && !doppelt.length, doppelt);
+pruefe("Zwischenspeicher-Liste: jede Datei gibt es", !fehlt.length, fehlt);
 
 console.log(`\n${faelle - fehler} ok, ${fehler} Fehler.`);
 process.exit(fehler ? 1 : 0);

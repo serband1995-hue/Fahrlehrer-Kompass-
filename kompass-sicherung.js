@@ -27,7 +27,7 @@
     aenderungsprotokoll: "Änderungsprotokoll", snapshots: "Handy-Stände der Fahrlehrer",
     rechnungen: "Rechnungen", rechnung_einstellungen: "Rechnungen: Einstellungen", rechnung_zaehler: "Rechnungs-Nummern", kunden_zaehler: "Kunden-Nummern",
     anmeldungen: "Online-Anmeldungen", anmelde_vertraege: "Online-Anmeldungen: Verträge", anmelde_links: "Online-Anmeldung: Link",
-    vertrag_unterschriften: "Verträge: Unterschriften",
+    vertrag_unterschriften: "Verträge: Unterschriften", pruefungs_testfahrten: "Prüfungstestfahrten und Nachweise",
     schueler_dokumente: "Dokumente der Schüler (nur die Liste)", fs_strecken: "Strecken", nachbesetzung_angebote: "Frei gewordene Stunden: Angebote", nachbesetzung_empfaenger: "Frei gewordene Stunden: Empfänger",
     arbeitszeiten: "Arbeitszeiten", arbeitszeit_protokoll: "Arbeitszeiten: Änderungen", arbeitszeit_einstellungen: "Arbeitszeiten: Einstellungen",
     theorie_teilnahme: "Theorie-Teilnahme", lc_zuordnung: "LeadConnector-Zuordnung"

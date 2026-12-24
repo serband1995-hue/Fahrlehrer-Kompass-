@@ -4784,6 +4784,7 @@ function _lokaleNutzerdatenLoeschen() {
   try { if (window.STR) STR.vergessen(); } catch (e) {} // W35: Strecken-Liste dieses Kontos (Zwischenspeicher)
   try { if (window.FPA) FPA.vergessen(); } catch (e) {} // W44: Fuhrpark dieses Kontos
   try { if (window.ZAPP) ZAPP.vergessen(); } catch (e) {} // R3 T3: Zeiterfassung dieses Kontos
+  try { if (window.TF) TF.vergessen(); } catch (e) {} // Prüfungstestfahrt: laufende Fahrt, Wartendes und Liste dieses Kontos
   try { localStorage.removeItem("kompass-su-v1"); } catch (e) {} // K6: Merker Schüler-Überblick
   try { localStorage.removeItem("kompass-su-sort-v1"); } catch (e) {} // W18: Sortierung/Filter (Fahrlehrer-Name) des Schüler-Überblicks
   try { if (window.SYNC) SYNC.vergessen(); } catch (e) {} // W23: Sync-Punkt dieses Kontos
@@ -6824,6 +6825,10 @@ async function doLogout(opts) {
   if (_fsAgg && _fsPersonalBackup) { await _fsExitAggModeJetzt(); }
   // Letzten Stand sichern. Beim Abmelden werden alle Daten dieses Kontos vom Gerät gelöscht, damit
   // die nächste Person nichts davon sieht - klappt das Sichern nicht, wird vorher gewarnt.
+  // Prüfungstestfahrt: eine laufende oder noch nicht übertragene Fahrt (samt Unterschriften) liegt nur auf diesem Gerät. Erst senden, dann sichern:
+  // Kommt ein Nachweis jetzt an, wird der Schüler als prüfungsreif markiert, und das muss noch mit in die Cloud.
+  let testfahrtOffen = false;
+  if (window.TF) { try { testfahrtOffen = await TF.vorAbmelden(opts.gesperrt ? 0 : 4000); } catch (e) {} }
   let gesichert = false;
   if (!opts.gesperrt) { try { gesichert = await pushToCloud(); } catch (e) {} }
   // W31: noch nicht angekommene Akademie-Aufträge zuerst nachschicken; warten sie danach noch, auch bei geglückter Sicherung fragen
@@ -6831,6 +6836,7 @@ async function doLogout(opts) {
   let akademieOffen = false;
   if (!opts.gesperrt && window.Lernschleife && Lernschleife.vorAbmelden) { try { akademieOffen = await Lernschleife.vorAbmelden(4000); } catch (e) {} }
   if (gesichert && akademieOffen && !confirm("Es warten noch Aufträge an die Akademie (keine Verbindung?).\n\nBeim Abmelden gehen sie verloren. Trotzdem abmelden?")) return false;
+  if (testfahrtOffen && !confirm("Eine Prüfungstestfahrt ist noch nicht gespeichert.\n\nBeim Abmelden geht sie verloren. Trotzdem abmelden?")) return false;
   if (!gesichert && _lokaleDatenVorhanden()) {
     const frage = opts.gesperrt
       ? "Abmelden löscht alle Daten dieses Kontos von diesem Gerät. Änderungen, die noch nicht in der Cloud gesichert sind, gehen dabei verloren.\n\nWirklich abmelden?"
@@ -9093,7 +9099,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.24.1";
+const APP_VERSION="2026.12.24.2";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -10188,6 +10194,9 @@ $("#fab").addEventListener("click",()=>{ if(_fabArt==="termin")openNeuerTerminSh
 /* W35 Strecken per GPS (strecken.js, strecken-kern.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
 function routeStrecken(){ if(window.STR)STR.liste(); else { $("#tbTitle").textContent="Strecken"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Strecken laden … bitte die App neu öffnen.</p></div>`; } }
 function routeStreckeDetail(id){ if(window.STR)STR.detail(id); else routeStrecken(); }
+/* Prüfungstestfahrt (testfahrt-kern.js, testfahrt.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
+function routeTestfahrt(sid){ if(window.TF)TF.seite(sid); else routeDetail(sid); }
+function routeTestfahrtAnsehen(id){ if(window.TF)TF.ansehen(id); else routeHome(); }
 /* W44 Fuhrpark (fuhrpark-kern.js, fuhrpark.js, fuhrpark-app.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
 function routeAutos(){ if(window.FPA)FPA.liste(); else { $("#tbTitle").textContent="Autos"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Autos laden … bitte die App neu öffnen.</p></div>`; } }
 function routeAutoAkte(id,reiter){ if(window.FPA)FPA.akte(id,reiter); else routeAutos(); }
@@ -10790,6 +10799,7 @@ function routeDetail(id){
       <button class="akte-btn" id="waKontaktBtn"><div class="ab-ic">${_li("sprechblase")}</div><div class="ab-lab">WhatsApp</div></button>
       ${sichtbar("vortest")?`<a class="akte-btn" href="https://fahrschule-boost.de/kalender-vortest/" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;"><div class="ab-ic">${_li("kalender")}</div><div class="ab-lab">Vortest buchen</div></a>`:""}
     </div>
+    ${window.TF?TF.karteHTML(s):""}
     ${_akteKlapp("ausbildung","Ausbildung",ausbSu,`
       <div class="form-pick"><div class="klasse-zeile"><span>Klasse ${esc(formLabel(s.form||"B"))}</span><button type="button" class="klasse-aendern" id="klasseAendernBtn" aria-expanded="false">Ändern</button></div><div class="pills" id="dashFormPills" hidden>${formsFuer(s).map(f=>`<button class="pill ${s.form===f?'sel':''}" data-form="${f}">${formLabel(f)}</button>`).join("")}</div></div>${lkwWegHTML(s)}
       <div class="theorie-card" style="margin-top:9px;">
@@ -10837,6 +10847,7 @@ function routeDetail(id){
   let gefeiert={}; try{ gefeiert=JSON.parse(localStorage.getItem("serband-gefeiert")||"{}")||{}; }catch(e){}
   if(done&&!gefeiert[s.id]){ gefeiert[s.id]=1; try{localStorage.setItem("serband-gefeiert",JSON.stringify(gefeiert));}catch(e){} setTimeout(()=>celebrate(),420); }
   if(!done&&gefeiert[s.id]){ delete gefeiert[s.id]; try{localStorage.setItem("serband-gefeiert",JSON.stringify(gefeiert));}catch(e){} }
+  if(window.TF)TF.karte();
   $("#backBtn").addEventListener("click",routeHome);
   $("#editBtn").addEventListener("click",()=>routeSchuelerForm(s.id));
   const prb=$("#pruefReifBtn"); if(prb)prb.addEventListener("click",()=>{ s.pruefungsreifManuell=!s.pruefungsreifManuell; save(); _akteNeuZeichnen(id); });
@@ -18665,6 +18676,7 @@ function routeDashboard(){
     </header>
     ${_h2BueroHTML()}
     <div id="zeitKarte" hidden></div>
+    <div id="tfHeute" hidden></div>
     ${_h2FortsetzenHTML(e)}
     ${_h2JetztHTML(e)}
     ${hinweise.length?`<section class="h2-achtung"><div class="h2-ueber">Achtung, ${hinweise.length}</div><div class="h2-chips">${hinweise.map(h=>`<button class="h2-chip ${h.farbe}" ${h.backup?'data-h2backup="1"':h.pruef?'data-h2pruef="1"':`data-h2akte="${esc(h.sid)}"`}><b>${esc(h.name)}</b><span>${esc(h.text)}</span></button>`).join("")}</div></section>`:''}
@@ -18676,6 +18688,7 @@ function routeDashboard(){
   </div>`;
   _bindWasNeuBanner();
   if(window.ZAPP)ZAPP.karte(); // R3 T3: Stempel-Knopf
+  if(window.TF)TF.heute(); // laufende Prüfungstestfahrt
   _h2Stand=_h2Signatur();
   document.querySelectorAll("#view [data-h2akte]").forEach(b=>b.addEventListener("click",()=>routeDetail(b.dataset.h2akte)));
   document.querySelectorAll("#view [data-h2fortsetzen]").forEach(b=>b.addEventListener("click",()=>routeFahrstunde(b.dataset.h2fortsetzen)));
@@ -20475,7 +20488,7 @@ function navZurueck(){
   if(_navStack.length<2)return;
   const aktuell=_navStack.pop();
   // K10: Einträge überspringen, deren Schüler es nicht mehr gibt (gelöscht oder an einen anderen Fahrlehrer gegangen)
-  const schuelerWeg=(e)=>{ try{ return /^route(Detail|Plan|Notes|Historie|Exam|AkteTermine|AktePruefung|SchuelerForm|Bogen|Fahrstunde)$/.test(e.name)&&e.args&&e.args[0]&&typeof e.args[0]==="string"&&!DB.students.some(st=>st.id===e.args[0]); }catch(err){ return false; } };
+  const schuelerWeg=(e)=>{ try{ return /^route(Detail|Plan|Notes|Historie|Exam|AkteTermine|AktePruefung|SchuelerForm|Bogen|Fahrstunde|Testfahrt)$/.test(e.name)&&e.args&&e.args[0]&&typeof e.args[0]==="string"&&!DB.students.some(st=>st.id===e.args[0]); }catch(err){ return false; } };
   // … und Einträge der anderen Ansicht (nach dem Wechsel eigene Ansicht ↔ ganze Fahrschule zeichnen sie nichts mehr)
   const andereAnsicht=(e)=>{ try{ return e.agg!==undefined&&e.agg!==!!_fsAgg; }catch(err){ return false; } };
   while(_navStack.length>1&&(schuelerWeg(_navStack[_navStack.length-1])||andereAnsicht(_navStack[_navStack.length-1])))_navStack.pop();
@@ -20504,7 +20517,7 @@ function _navStelleZurueck(y){
 const SEITE2_ROUTEN=new Set(["routeKalender","routePruefungen","routePruefungenWoche","routeTodos","routeStats","routeNichtBesteher","routeArchive","routeSettings",
   "routeWaitlist","routeArbeitszeit","routeDetail","routePlan","routeNotes","routeHistorie","routeExam","routeAkteTermine","routeAktePruefung",
   "routePrueferListe","routePruefer","routePrueferAkte","routeFCMissing","routeFCAbgabe","routeSchuelerTexte","routePlanVorlagen","routePlanVorlageEdit","routeWetter",
-  "routeStrecken","routeStreckeDetail","routeAutos","routeAutoAkte","routeZeiterfassung"]);
+  "routeStrecken","routeStreckeDetail","routeAutos","routeAutoAkte","routeZeiterfassung","routeTestfahrt","routeTestfahrtAnsehen"]);
 let _seite2Zaehler=0;
 function _titelDoppeltPruefen(){
   // Steht derselbe Titel groß in der Seite, oben nur das Logo zeigen (wie auf Heute). Der Text bleibt für die Reiter-Markierung.
@@ -20591,6 +20604,7 @@ function _seite2Markieren(name){
     const sh=document.getElementById("sheet"), dr=document.getElementById("drawer"), ap=document.getElementById("adminPanel"), ff=document.getElementById("fsFilterDrawer");
     if(document.getElementById("bueroNotizPopup")){ sperre(); return; } // Büro-Nachricht muss bewusst bestätigt werden
     if(sh&&sh.classList.contains("open")){ sheetZurueck(); sperre(); return; } // genau eine Fenster-Ebene
+    if(window.TF&&TF.zurueck()){ sperre(); return; } // Prüfungstestfahrt (Vollbild)
     if(window.STR&&STR.zurueck&&STR.zurueck()){ sperre(); return; } // W35: Strecken-Aufnahme/Speichern (Vollbild)
     if(ap&&ap.classList.contains("open")){ try{closeAdminPanel();}catch(e){} sperre(); return; }
     if(ff&&ff.classList.contains("open")){ try{_fsCloseFilterPanel();}catch(e){} sperre(); return; }
@@ -20636,6 +20650,9 @@ routeDashboard();
 <script src="pruefer-wissen.js"></script>
 <script src="strecken-kern.js"></script>
 <script src="strecken.js"></script>
+<script src="kompass-unterschrift.js"></script><!-- Unterschriftfeld (gemeinsam mit Vertrag und Büro) -->
+<script src="testfahrt-kern.js"></script><!-- Prüfungstestfahrt: Rechnen und Schilder -->
+<script src="testfahrt.js"></script><!-- Prüfungstestfahrt: Bildschirme -->
 <script src="fuhrpark-kern.js"></script><!-- W44: Fuhrpark (Regeln) -->
 <script src="fuhrpark.js"></script><!-- W44: Fuhrpark (Daten und Bildschirme, gemeinsam mit dem Büro) -->
 <script src="fuhrpark-app.js"></script><!-- W44: Anschluss an die App (Menü › Autos) -->
@@ -20646,7 +20663,7 @@ routeDashboard();
 <script>
 /* Redesign v2: markiert nur den aktiven Tab anhand des Seitentitels — reine Anzeige, keine Logik. */
 (function(){
-  const map={"Strecken":"strecken","Strecke":"strecken","Heute":"heute","Start":"heute","Alle Schüler":"schueler","Fahrstunde":"heute","Nach der Stunde":"heute","Termine":"schueler","Prüfung":"schueler","Schüler":"schueler","Kalender":"kalender","Prüfungen":"pruefungen","Diese Woche":"pruefungen","Prüfer":"pruefungen","Warteliste":"schueler","Ausbildungsplan":"schueler","Notizen":"schueler","Persönlichkeitsbogen":"schueler","Persönlichkeitsprofil":"schueler","Prüfung eintragen":"schueler","Risiko-Themen":"schueler","Schülerdatei":"schueler","Historie":"schueler","Ergebnis eintragen":"schueler","Neuer Schüler":"schueler","Schüler bearbeiten":"schueler","Bestehens-Daten":"schueler"};
+  const map={"Strecken":"strecken","Strecke":"strecken","Heute":"heute","Start":"heute","Alle Schüler":"schueler","Fahrstunde":"heute","Nach der Stunde":"heute","Termine":"schueler","Prüfung":"schueler","Schüler":"schueler","Kalender":"kalender","Prüfungen":"pruefungen","Diese Woche":"pruefungen","Prüfer":"pruefungen","Warteliste":"schueler","Ausbildungsplan":"schueler","Notizen":"schueler","Persönlichkeitsbogen":"schueler","Persönlichkeitsprofil":"schueler","Prüfung eintragen":"schueler","Risiko-Themen":"schueler","Schülerdatei":"schueler","Testfahrt":"schueler","Testfahrt ansehen":"schueler","Historie":"schueler","Ergebnis eintragen":"schueler","Neuer Schüler":"schueler","Schüler bearbeiten":"schueler","Bestehens-Daten":"schueler"};
   const t=document.getElementById("tbTitle"); if(!t)return;
   const paint=()=>{ try{ if(typeof _titelDoppeltPruefen==="function")_titelDoppeltPruefen(); }catch(e){} const k=map[(t.textContent||"").trim()]||"mehr"; t.classList.toggle("tb-lang",!/\s/.test((t.textContent||"").trim())&&(t.textContent||"").trim().length>13); t.classList.toggle("tb-sehrlang",!/\s/.test((t.textContent||"").trim())&&(t.textContent||"").trim().length>=19); /* langes Einzelwort: etwas kleiner statt abschneiden */ document.querySelectorAll(".tab-i").forEach(b=>b.classList.toggle("on",b.dataset.tab===k)); };
   new MutationObserver(paint).observe(t,{childList:true,characterData:true,subtree:true});
