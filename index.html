@@ -9093,7 +9093,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.23.4";
+const APP_VERSION="2026.12.23.5";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -14412,6 +14412,16 @@ function openGiftTimeSheet(id,retFn){
   });
   const gr=$("#giftReset"); if(gr)gr.addEventListener("click",()=>commit(bookedMin));
 }
+/* „Nicht erschienen/zu spät abgesagt“ oder „Abgebrochen“ auf eine neue Zeit verschoben (23.12.2026): Der Ausfall gehört zum alten Tag (Fahrchecks, Lohn,
+   Konto), die neue Zeit ist ein NEUER Termin. Sonst bliebe der verschobene Termin „nicht erschienen“ und berechnet, und der Fahrlehrer sähe ihn als erledigt.
+   Liegt die neue Zeit schon hinter uns, wird nur eine falsche Uhrzeit berichtigt: dann wie bisher ändern. */
+function _ausfallNeu(l,date,von,bis){ return !!l.sid&&(l.status==="nicht erschienen"||l.status==="abgebrochen")&&(date!==l.date||von!==l.von)&&!isAbsolved(date,bis); }
+function _ausfallNeuerTermin(l,o){
+  const n={id:uid(),date:o.date,von:o.von,bis:o.bis,art:o.art,sid:l.sid,name:l.name||"",status:"geplant",note:o.note||"",fc:null};
+  if(o.fahrzeug)n.fahrzeug=o.fahrzeug;
+  if(l._fahrlehrerId){ n._fahrlehrerId=l._fahrlehrerId; if(l._fahrlehrerName)n._fahrlehrerName=l._fahrlehrerName; } // Gesamtansicht: gleicher Fahrlehrer
+  DB.lessons.push(n); save(); return n;
+}
 function openEventEdit(id,overrides){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return;
   const cur=Object.assign({date:l.date,von:l.von,art:l.art,note:l.note||"",fahrzeug:l.fahrzeug||null},overrides||{});
@@ -14429,6 +14439,7 @@ function openEventEdit(id,overrides){
   const konflikt=(_fsAgg&&cur.fahrzeug)?_fsFahrzeugKonflikt(id,cur.date,cur.von,cur.fahrzeug):null;
   const konfliktBlock=konflikt?`<p class="muted-p" style="font-size:12px;color:#cf9a3e;margin:-4px 0 8px;">${esc(cur.fahrzeug)} ist zu dieser Zeit schon bei ${esc(konflikt)} eingetragen — nur ein Hinweis, buchen geht trotzdem.</p>`:'';
   openSheet(`<div class="sheet-h">Bearbeiten</div>
+    ${l.sid&&(l.status==="nicht erschienen"||l.status==="abgebrochen")?`<p class="muted-p" style="font-size:12.5px;margin:-4px 0 12px;">Dieser Termin ist „${esc(l.status)}“. Trägst du eine neue Zeit ein, entsteht ein neuer Termin. Der alte bleibt stehen.</p>`:""}
     <div class="field"><label>Datum</label><input type="date" id="esDate" value="${esc(cur.date)}"></div>
     <div class="field"><label>Uhrzeit (Beginn)</label><input type="time" id="esTime" value="${esc(cur.von)}"></div>
     <div class="field"><label>Art</label>
@@ -14469,10 +14480,19 @@ function openEventEdit(id,overrides){
     const note=$("#esNote").value.trim();
     // K8: Verschieben auf ein anderes Datum = neuer Termin; gleicher Tag oder Art-Wechsel bleibt erlaubt (wie in der Datenbank)
     if(date!==l.date&&_zahlungStopp(l.sid,date,newArt))return;
+    const alsNeu=_ausfallNeu(l,date,von,bis);
     // P1.4a: nur fragen, wenn sich Zeit, Tag, Art oder Fahrzeug ändert (eine alte Überschneidung blockiert nicht jedes Notiz-Speichern)
     const zeitNeu=date!==l.date||von!==l.von||bis!==l.bis||newArt!==l.art||(newFahrzeug||null)!==(l.fahrzeug||null);
-    const kf=zeitNeu?_kfFinde(Object.assign({},l,{date,von,bis,art:newArt,fahrzeug:newFahrzeug})):[];
+    const kf=zeitNeu?_kfFinde(Object.assign({},l,{date,von,bis,art:newArt,fahrzeug:newFahrzeug},alsNeu?{status:"geplant"}:{})):[];
     _kfFrage(kf,()=>{
+    if(alsNeu){
+      const altStatus=l.status, online=!!l.onlineBookingId, n=_ausfallNeuerTermin(l,{date,von,bis,art:newArt,note,fahrzeug:newFahrzeug});
+      const text=`Neuer Termin eingetragen ✓ Der alte bleibt „${altStatus}“.`+(online?" Bitte sag dem Schüler selbst Bescheid.":"");
+      const s=DB.students.find(x=>x.id===l.sid);
+      if(newArt==="sonder"&&s&&!s.umschreiber){ openSFPickerForLesson(n.id,l.sid,date,von,bis,note,"sonder",newFahrzeug); toast(text); }
+      else { closeSheet(); toast(text); routeKalender(); }
+      return;
+    }
     if(newArt==="sonder"&&l.art!=="sonder"&&l.sid){
       // Art wird auf Sonderfahrt geändert → SF-Picker anzeigen
       openSFPickerForLesson(id,l.sid,date,von,bis,note,"sonder",newFahrzeug);

@@ -202,6 +202,22 @@ for (const [w, h] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
     await termin({ date: "2026-12-08" }); const h2 = await page.evaluate(() => /schon eine Fahrstunde/.test(document.querySelector(".es-actions").parentElement.textContent)); await waehle("ns0");
     return gleich([k, h, h2].join(" "), "–|1 Fahrcheck|Nichts berechnen (kulant) true false");
   });
+  // Verschieben nach einem Ausfall: neuer Termin, der Ausfall bleibt am alten Tag (nie „nicht erschienen“ am neuen Tag, nie doppelt berechnet)
+  const verschiebe = async (l, date, von) => { await page.evaluate((l) => { DB.lessons = [Object.assign({ id: "ns", sid: "t1", art: "fahrstunde", date: "2026-12-10", von: "14:00", bis: "15:30", status: "nicht erschienen", noshow: "2" }, l)]; openEventEdit("ns"); }, l || {}); await page.waitForTimeout(250);
+    await page.evaluate(([d, v]) => { document.getElementById("esDate").value = d; if (v) document.getElementById("esTime").value = v; document.getElementById("esSave").click(); }, [date, von]); await page.waitForTimeout(350);
+    return page.evaluate(() => DB.lessons.map((x) => [x.date, x.von, x.bis, x.status, x.noshow || "-"].join(" ")).join(" | ") + " → " + _fcTopfFuer(DB.students[0]).uebrig); };
+  await schueler(page, { p: { art: "paket", anzahl: 10, name: "Boost-Paket B", am: "2026-12-08T09:00:00Z" } });
+  await pruefe(P + " V1", "Ausfall auf morgen verschoben: alter bleibt berechnet, neuer ist geplant, 2 Fahrchecks weg", async () => gleich(await verschiebe({}, "2026-12-11"), "2026-12-10 14:00 15:30 nicht erschienen 2 | 2026-12-11 14:00 15:30 geplant - → 8"));
+  await pruefe(P + " V2", "gleicher Tag, spätere Uhrzeit: ebenso; abgebrochen: ebenso, kostet nichts", async () => gleich((await verschiebe({}, "2026-12-10", "17:00")) + " ; " + (await verschiebe({ status: "abgebrochen", noshow: undefined }, "2026-12-12")), "2026-12-10 14:00 15:30 nicht erschienen 2 | 2026-12-10 17:00 18:30 geplant - → 8 ; 2026-12-10 14:00 15:30 abgebrochen - | 2026-12-12 14:00 15:30 geplant - → 10"));
+  await pruefe(P + " V3", "falsche Uhrzeit in der Vergangenheit berichtigt und normaler Termin verschoben: kein zweiter Termin", async () => gleich((await verschiebe({ date: "2026-12-08" }, "2026-12-09")) + " ; " + (await verschiebe({ status: "geplant", noshow: undefined }, "2026-12-11")), "2026-12-09 14:00 15:30 nicht erschienen 2 → 8 ; 2026-12-11 14:00 15:30 geplant - → 10"));
+  await pruefe(P + " V4", "Sonderfahrt: neuer Termin, danach Kästchen wählbar; nur eine Notiz geändert: kein neuer Termin", async () => {
+    await verschiebe({ art: "sonder", srcSonder: "t1:autobahn:0", srcSonderMin: 90 }, "2026-12-11");
+    const auswahl = await page.evaluate(() => !!document.querySelector('.sf-opt[data-grp="autobahn"][data-idx="0"]:not([disabled])')); await page.click('.sf-opt[data-grp="autobahn"][data-idx="0"]'); await page.waitForTimeout(300);
+    const r = await page.evaluate(() => { const n = DB.lessons.find((x) => x.id !== "ns"); return [DB.lessons.length, n.status, n.srcSonder, DB.students[0].plan.sonder.autobahn.filter((o) => o && o.tid === n.id).length, _fcTopfFuer(DB.students[0]).uebrig].join(" "); });
+    const notiz = await verschiebe({ note: "x" }, "2026-12-10");
+    return gleich([auswahl, r, notiz].join(" ; "), "true ; 2 geplant t1:autobahn:0 2 6 ; 2026-12-10 14:00 15:30 nicht erschienen 2 → 6");
+  });
+  await page.evaluate(() => { try { closeSheet(); } catch (e) {} });
   // Blatt: Korrektur und weiteres Paket
   await schueler(page, { p: { art: "paket", anzahl: 40, name: "Boost-Paket B", am: "2026-12-10T09:00:00Z" } });
   await page.evaluate(() => { const s = DB.students[0]; for (let i = 1; i <= 6; i++) s.plan.stunden[i] = { d: "01.12.26", iso: "2026-12-01" }; routeDetail("t1"); });

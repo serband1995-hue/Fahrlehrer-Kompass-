@@ -3933,7 +3933,9 @@ function terminDialog(id, vorgabe) {
   };
   const fzWerte = (w) => Object.assign({ fahrzeug: w.name }, fzSpalteDa() ? { fahrzeug_id: w.id } : {});
   const spiegel = id && pruefungZuSpiegel(t);
+  const ausfall = id && t.schueler_id && ["nicht erschienen", "abgebrochen"].includes((t.payload || {}).status || t.status) ? (t.payload || {}).status || t.status : "";
   const body = `<div class="formular">
+      ${ausfall ? `<p class="voll leise klein" data-ausfall-hinweis>Dieser Termin ist „${esc(ausfall)}“. Trägst du eine neue Zeit ein, entsteht ein neuer Termin. Der alte bleibt stehen.</p>` : ""}
       ${spiegel ? `<p class="voll fl-warnung bald" id="spiegelHinweis">Diese Prüfung bitte unter „Prüfungen“ ändern. Datum, Uhrzeit, Personen und Absagen kommen von dort. <button class="knopf klein" type="button" data-zurtafel>Zur Prüfungstafel</button></p>` : ""}
       <label class="voll">Schüler<select name="schueler_id"><option value="">– ohne Schüler –</option>${schuelerOptionen(t.schueler_id)}</select></label>
       <label>Art<select name="art">${Object.entries(ARTEN).map(([k, v]) => `<option value="${k}"${t.art === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -4025,7 +4027,15 @@ function terminDialog(id, vorgabe) {
       const neuester = id ? (S.termine.find((y) => y.id === id) || t) : t; // inzwischen neu geladen? dann dessen payload (Unterschrift, Fahrcheck …)
       werte.payload = Object.assign({}, neuester.payload || {}, zus);
     }
-    if (id) {
+    // Ausfall verschoben (wie in der App, _ausfallNeu): der alte Termin bleibt „nicht erschienen“/„abgebrochen“ stehen, die neue Zeit wird ein neuer Termin
+    const altStatus = id ? (t.payload || {}).status || t.status : "", uhr = new Date();
+    const alsNeu = !!id && !!t.schueler_id && (altStatus === "nicht erschienen" || altStatus === "abgebrochen") && (d.datum !== t.datum || d.von !== t.von)
+      && (d.datum > KR.todayISO() || (d.datum === KR.todayISO() && KR.hm2min(d.bis) > uhr.getHours() * 60 + uhr.getMinutes()));
+    if (alsNeu) {
+      if (fzSpalteDa()) werte.fahrzeug_id = fzNeu.id;
+      if (werte.payload) werte.payload = Object.fromEntries(["sonderArt", "lkwKlasse"].filter((k) => werte.payload[k]).map((k) => [k, werte.payload[k]])); // nichts vom Ausfall mitnehmen (Status, Vermerk, Unterschrift)
+    }
+    if (id && !alsNeu) {
       // W46: Vorbedingung auf den Stand beim Öffnen – hat die App oder ein anderer Büro-PC den Termin inzwischen geändert, nicht still überschreiben
       let q = supa.from("kalender_termine").update(werte).eq("id", id);
       if (amBeimOeffnen) q = q.eq("aktualisiert_am", amBeimOeffnen);
@@ -4050,7 +4060,7 @@ function terminDialog(id, vorgabe) {
       if (res.error || !res.data || !res.data.length) { toast("Nicht angelegt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
       S.termine.push(res.data[0]);
     }
-    toast("Termin gespeichert"); zeichne(); return true;
+    toast(alsNeu ? `Neuer Termin angelegt. Der alte bleibt „${altStatus}“.${(t.payload || {}).onlineBookingId ? " Bitte dem Schüler selbst Bescheid geben." : ""}` : "Termin gespeichert"); zeichne(); return true;
   });
   if (spiegel) {
     tdlg.querySelectorAll("select,input").forEach((el) => { if (el.name !== "fahrzeug") el.disabled = true; });

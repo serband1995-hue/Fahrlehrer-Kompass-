@@ -100,6 +100,37 @@ async function lauf(titel, { mitStempel = true, zwischen }) {
   const r = await lauf("Nur Zeit", { zwischen: ([i, neu]) => { const z = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === i); z.aktualisiert_am = neu; } });
   pruefe(r.nachher.fahrzeug === null && r.offen === 0 && !/inzwischen geändert/.test(r.toast), "Nur Zeit geändert: gespeichert, keine Konflikt-Meldung (" + r.toast.slice(0, 60) + ")");
 }
+// 6) Ausfall verschoben (23.12.2026): der alte Termin bleibt unverändert „nicht erschienen“, die neue Zeit ist ein neuer, geplanter Termin ohne Vermerk
+{
+  const daten = bauDaten(HEUTE), ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }), page = await ctx.newPage(), konsole = [];
+  page.on("pageerror", (e) => konsole.push(e.message));
+  await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake }));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
+  await page.addInitScript(([d, s]) => { window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: s }; }, [daten, { user: { id: "ad-1", email: "ad-1@example.org" } }]);
+  await page.goto(basis + "buero.html#kalender"); await page.waitForTimeout(600);
+  const stand = (status, notizNur, neueZeit = ["20:00", "21:30"]) => page.evaluate(async ([heute, status, notizNur, neueZeit]) => {
+    const alle = window.__FAKE.tabellen.kalender_termine, t = S.termine.find((x) => x.art === "fahrstunde" && x.datum > heute && x.schueler_id && !(x.payload || {}).status && x.von < "19:00"), roh = alle.find((x) => x.id === t.id);
+    for (const z of [t, roh]) { z.status = status; z.payload = status === "geplant" ? {} : { status, noshow: "2", srcSonder: "x:autobahn:0" }; }
+    const vorher = JSON.stringify(roh), ids = new Set(alle.map((x) => x.id)), warte = (ms) => new Promise((r) => setTimeout(r, ms));
+    terminDialog(t.id); await warte(250);
+    const dlg = [...document.querySelectorAll("dialog[open]")].pop(), hinweis = !!dlg.querySelector("[data-ausfall-hinweis]");
+    if (!notizNur) { dlg.querySelector("[name=von]").value = neueZeit[0]; dlg.querySelector("[name=bis]").value = neueZeit[1]; }
+    dlg.querySelector("footer button[value=ok]").click(); await warte(500);
+    const neu = alle.filter((x) => !ids.has(x.id)), jetzt = alle.find((x) => x.id === t.id);
+    const erg = { hinweis, altGleich: JSON.stringify(jetzt) === vorher, altVon: jetzt.von, altStatus: jetzt.status, neu: neu.map((n) => [n.von, n.bis, n.status, n.schueler_id === jetzt.schueler_id, n.fahrlehrer_id === jetzt.fahrlehrer_id, n.datum === jetzt.datum, JSON.stringify(n.payload)].join(" ")).join(" | "),
+      ausfaelle: KR.fcAusfall(S.termine.filter((x) => x.schueler_id === jetzt.schueler_id && [t.id, ...neu.map((n) => n.id)].includes(x.id)).map(bkTerminFuerZaehler)).length, offen: document.querySelectorAll("dialog[open]").length, toast: (document.querySelector("#toast") || {}).textContent || "" };
+    document.querySelectorAll("dialog[open]").forEach((d) => d.close()); return erg;
+  }, [HEUTE, status, notizNur, neueZeit]);
+  const a = await stand("nicht erschienen");
+  pruefe(a.hinweis && a.altGleich && a.neu === "20:00 21:30 geplant true true true {}" && a.offen === 0, "Ausfall verschoben: alter Termin unverändert, neuer geplant und ohne Vermerk (" + JSON.stringify(a) + ")");
+  pruefe(a.ausfaelle === 1 && /Neuer Termin angelegt/.test(a.toast), "Ausfall verschoben: nur einmal berechnet, Meldung nennt den neuen Termin");
+  const b = await stand("nicht erschienen", true);
+  pruefe(b.neu === "" && b.altStatus === "nicht erschienen", "Ausfall ohne neue Zeit gespeichert: kein neuer Termin");
+  const c = await stand("geplant", false, ["22:00", "23:00"]); // 20:00 ist seit oben belegt (Überschneidungs-Frage)
+  pruefe(!c.hinweis && c.neu === "" && c.altVon === "22:00", "Normaler Termin verschoben: wie bisher derselbe Termin (" + JSON.stringify(c) + ")");
+  pruefe(!konsole.length, "Ausfall verschieben: keine JS-Fehler " + konsole.join(" / "));
+  await ctx.close();
+}
 await browser.close(); server.close();
 console.log(`\n${gruen} grün, ${rot} rot`);
 process.exit(rot ? 1 : 0);
