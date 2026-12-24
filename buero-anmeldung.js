@@ -48,17 +48,21 @@
         AN.fehler = typeof dbFehlerText === "function" ? dbFehlerText(res.error) : String(res.error.message || ""); return false; // alter Stand bleibt stehen
       }
       AN.da = true; AN.fehler = "";
-      const vor = JSON.stringify([AN.liste.map((a) => [a.id, a.status, a.geaendert_am]), AN.vertraege.map((v) => [v.id, v.status, v.dokument_id])]);
+      const vor = JSON.stringify([AN.liste.map((a) => [a.id, a.status, a.geaendert_am]), AN.vertraege.map((v) => [v.id, v.status, v.dokument_id, v.liegtBei])]);
       AN.liste = res.data || [];
       if (vertragSichtbar()) {
         const v = await supa.from("anmelde_vertraege").select(VERTRAG_SPALTEN).eq("fahrschule_id", fs);
         AN.vertraege = v.error ? [] : (v.data || []);
+        // Bei wem liegt das PDF? Nach „Zurück auf neu“ und erneutem Übernehmen gehört die alte dokument_id noch zum früheren Schüler
+        const ids = AN.vertraege.map((x) => x.dokument_id).filter(Boolean);
+        const d = ids.length ? await alleSeiten(() => supa.from("schueler_dokumente").select("id,schueler_id").eq("fahrschule_id", fs).eq("art", "vertrag").is("geloescht_am", null).order("id")) : { data: [] };
+        AN.vertraege.forEach((x) => { x.liegtBei = x.dokument_id ? ((d.data || []).find((y) => y.id === x.dokument_id) || {}).schueler_id || null : null; });
       } else AN.vertraege = [];
       const l = await supa.from("anmelde_links").select("*").eq("fahrschule_id", fs).maybeSingle();
       AN.link = l.error ? null : (l.data || null);
       AN.fs = fs; AN.am = Date.now();
       AN.dubl = null;
-      return vor !== JSON.stringify([AN.liste.map((a) => [a.id, a.status, a.geaendert_am]), AN.vertraege.map((v) => [v.id, v.status, v.dokument_id])]);
+      return vor !== JSON.stringify([AN.liste.map((a) => [a.id, a.status, a.geaendert_am]), AN.vertraege.map((v) => [v.id, v.status, v.dokument_id, v.liegtBei])]);
     } catch (e) { AN.fehler = "Anmeldungen gerade nicht abrufbar."; return false; }
     finally { AN.laeuft = false; }
   }
@@ -228,7 +232,7 @@
         if (!z) return;
         if (W.BVertrag) await BVertrag.ausAnmeldung(s, a); // R4 C: Vorname, Nachname und Geburtsdatum für den Ausbildungsvertrag
         await laden(true); const vv = vertragVon(a); // frischer Stand (der Vertrag kann inzwischen fertig sein)
-        if (vv && vv.status === "unterschrieben" && !vv.dokument_id) { const r = await edge("vertrag_ablegen", id); if (r.ok) toast("Der Vertrag liegt jetzt bei den Dokumenten des Schülers."); else toast("Vertrag noch nicht abgelegt: " + r.text, true); await laden(true); }
+        if (vv && vv.status === "unterschrieben") { const r = await edge("vertrag_ablegen", id); toast(r.ok ? "Der Vertrag liegt jetzt bei den Dokumenten des Schülers." : "Vertrag noch nicht abgelegt: " + r.text, !r.ok); await laden(true); } // auch mit alter dokument_id: nach „Zurück auf neu“ ist es ein anderer Schüler
         zeichne();
       },
     };
@@ -308,7 +312,7 @@
     return `${kopf}<ul class="an-sign">${zeile("Schüler", v.schueler_unterschrieben_am)}${v.eltern_noetig ? zeile("Eltern", v.eltern_unterschrieben_am, v.eltern_name) : ""}</ul>
       <p class="${fertig ? "" : "leise klein"}">${fertig ? `<span class="marke-pill gruen">Der Vertrag gilt: alle nötigen Unterschriften sind da.</span>` : `Der Vertrag gilt erst mit allen nötigen Unterschriften.${abg ? " <b>Der Eltern-Link ist abgelaufen.</b>" : ""}`}</p>
       <div class="knopfreihe">${fertig
-        ? `<button type="button" class="knopf" data-an-vertrag="pdf">PDF herunterladen</button>${v.dokument_id ? `<span class="marke-pill gruen">Bei den Dokumenten des Schülers abgelegt</span>` : a.status === "uebernommen" ? `<button type="button" class="knopf haupt" data-an-vertrag="ablegen">In der Schüler-Akte ablegen</button>` : `<span class="leise klein">Wird bei „Übernehmen“ automatisch in der Schüler-Akte abgelegt.</span>`}`
+        ? `<button type="button" class="knopf" data-an-vertrag="pdf">PDF herunterladen</button>${a.status === "uebernommen" && v.liegtBei && v.liegtBei === a.schueler_id ? `<span class="marke-pill gruen">Bei den Dokumenten des Schülers abgelegt</span>` : a.status === "uebernommen" ? `<button type="button" class="knopf haupt" data-an-vertrag="ablegen">In der Schüler-Akte ablegen</button>` : `<span class="leise klein">Wird bei „Übernehmen“ automatisch in der Schüler-Akte abgelegt.</span>`}`
         : `<button type="button" class="knopf" data-an-vertrag="vorbereiten">Neue Links erzeugen</button><button type="button" class="knopf" data-an-vertrag="zurueckziehen">Vertrag zurückziehen</button>`}</div><div id="anLinks"></div>`;
   }
   async function edge(action, anmeldungId) {

@@ -5871,7 +5871,7 @@ async function versucheSchliessen(dlg) {
 function parkeFenster() {
   const offen = [...document.querySelectorAll("dialog[open]")].reverse();
   for (const d of offen) {
-    if (hatEingabe(d) && !d.dataset.festhalten) d._geparkt = true;
+    if (d._parken || (hatEingabe(d) && !d.dataset.festhalten)) d._geparkt = true; // _parken: Fenster, dessen Inhalt es nur jetzt gibt (Links zur Unterschrift)
     d.close();
   }
 }

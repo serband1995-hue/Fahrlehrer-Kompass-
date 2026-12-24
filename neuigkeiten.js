@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.23.5", datum: "2026-12-23", kurz: "Vertrag: Unterschrift am Handy ist in Vorbereitung.",
+    punkte: ["Der Ausbildungsvertrag lässt sich bald auch digital unterschreiben: am Handy oder Tablet in der Fahrschule oder zu Hause über einen Link mit QR-Code. Bis zur Freigabe sieht das nur der Super-Admin.",
+             "Bei Schülern unter 18 bekommt jeder Elternteil einen eigenen Link. Der Vertrag gilt erst, wenn alle unterschrieben haben.",
+             "Danach liegt der Vertrag als PDF bei den Dokumenten, und der Schüler bekommt eine Kopie per E-Mail.",
+             "Sicherungen: Auch die neuen Bereiche haben jetzt verständliche Namen."] },
   { version: "2026.12.23.4", datum: "2026-12-23", kurz: "Büro: Ausbildungsvertrag mit einem Knopf drucken.",
     punkte: ["Büro › Schüler-Akte: Im neuen Reiter „Vertrag“ machst du den Ausbildungsvertrag. Name, Anschrift, Klasse und Preise sind schon eingetragen. „Vertrag drucken“ geht, sobald nichts mehr fehlt. Was fehlt, steht darüber.",
              "Die Preise stehen fest im Vertrag. Eine spätere Preisänderung ändert ihn nicht.",

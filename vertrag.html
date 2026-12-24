@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f1f1f4">
+<title>Ausbildungsvertrag</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts/fonts-buero.css">
+<style>
+  /* Aussehen wie anmelden.html (Design B): Archivo + Plus Jakarta Sans, Karten mit 1-px-Rand, Tinte als Hauptknopf. Eigene Seite ohne Login. */
+  :root{
+    --bg:#f1f1f4; --surface:#ffffff; --surface-2:#e9e9ee; --line:#cdcdd5; --line-soft:#dcdce2; --feld:#85858f;
+    --txt:#24242a; --muted:#5a5a65; --akzent:#2f6b47; --fokus:#2f6b47; --rot:#a03a2b; --rot-soft:rgba(192,80,63,.10);
+    --gelb-soft:rgba(207,154,62,.16); --pill-gelb:#7a5410; --ink:#24242a; --ink-auf:#fff; --gruen:#24693f; --gruen-soft:rgba(76,175,114,.14);
+    --f-kopf:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif; --f-text:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#1b1f27; --surface:#232933; --surface-2:#2b323e; --line:#38414f; --line-soft:#2e3643; --feld:#7a8598; --txt:#eceff4; --muted:#b2bac7;
+      --akzent:#8fcaa4; --fokus:#8fcaa4; --rot:#f5a094; --rot-soft:rgba(207,90,72,.18); --gelb-soft:rgba(207,154,62,.2); --pill-gelb:#d9a64a;
+      --ink:#eceff4; --ink-auf:#1b1f27; --gruen:#8fd6a9; --gruen-soft:rgba(76,175,114,.18); color-scheme:dark; }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{background:var(--bg);color:var(--txt);font:16px/1.5 var(--f-text);-webkit-font-smoothing:antialiased;min-height:100vh;overflow-wrap:anywhere;}
+  h1,h2,h3{font-family:var(--f-kopf);font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:0;}
+  [hidden]{display:none !important;}
+  .seite{max-width:600px;margin:0 auto;padding:20px 16px 48px;}
+  .kopf{margin-bottom:14px;}
+  .kopf .fs{font-size:15px;color:var(--muted);font-weight:600;margin:0 0 4px;}
+  .kopf h1{font-size:26px;}
+  .karte{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 12px;}
+  .karte > h2{font-size:20px;margin:0 0 10px;}
+  .klein{font-size:15px;color:var(--muted);margin:0 0 8px;}
+  p{margin:0 0 10px;}
+  .entwurf{background:var(--gelb-soft);border:1px solid var(--pill-gelb);border-radius:12px;padding:10px 14px;font-weight:700;margin:0 0 12px;}
+  .meldung{border-radius:12px;padding:12px 14px;margin:0 0 14px;font-weight:600;background:var(--rot-soft);color:var(--rot);border:1px solid var(--rot);}
+  .meldung ul{margin:4px 0 0;padding-left:20px;}
+  .knoepfe{display:flex;flex-direction:column;gap:10px;margin:6px 0 0;}
+  .knopf{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:8px 18px;border-radius:24px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font:inherit;font-weight:700;cursor:pointer;text-decoration:none;}
+  .knopf.haupt{background:var(--ink);border-color:var(--ink);color:var(--ink-auf);}
+  .knopf:disabled{opacity:.55;cursor:default;}
+  #absenden{padding-left:8px;padding-right:8px;}
+  input[type=text],input[type=email]{width:100%;min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid var(--feld);background:var(--surface);color:var(--txt);font:inherit;font-size:16px;}
+  input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--fokus);outline-offset:2px;}
+  [aria-invalid=true]{border-color:var(--rot) !important;border-width:2px !important;}
+  .feld{display:block;margin:0 0 14px;}
+  .feld > span{display:block;font-size:14px;font-weight:600;margin:0 0 4px;}
+  .fehler{color:var(--rot);font-size:15px;font-weight:600;margin:4px 0 0;}
+  .haken{display:flex;gap:12px;align-items:flex-start;margin:14px 0 0;}
+  .haken input{width:26px;height:26px;margin:0;flex:0 0 auto;accent-color:var(--akzent);}
+  .haken label{font-size:16px;}
+  .haken small{display:block;color:var(--muted);font-size:14px;}
+  .haken.ungueltig input{outline:2px solid var(--rot);outline-offset:2px;}
+  .unterschrift-feld{width:100%;height:180px;border:1px solid var(--feld);border-radius:12px;background:#fff;display:block;cursor:crosshair;}
+  .feldkopf{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px;font-weight:600;}
+  .feldkopf .knopf{min-height:44px;font-size:15px;}
+  .uebersicht{border-top:1px solid var(--line);margin:18px 0 12px;padding:14px 0 0;}
+  .uebersicht h3{font-size:16px;margin:0 0 6px;}
+  .uebersicht ul{margin:0;padding-left:20px;font-size:15px;}
+  .kurz{margin:0 0 12px;padding:12px 14px 12px 30px;border-radius:12px;background:var(--surface-2);}
+  .kurz li{margin:2px 0;} .kurz li:first-child{font-weight:700;}
+  .stand{list-style:none;margin:0 0 10px;padding:0;}
+  .stand li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line-soft);}
+  .stand b{font-weight:600;}
+  .fertig{text-align:center;padding:24px 16px;}
+  .fertig .haken-gross{width:56px;height:56px;border-radius:50%;background:var(--gruen-soft);color:var(--gruen);display:inline-flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;margin:0 0 12px;}
+  .fertig h2{font-size:22px;margin:0 0 8px;}
+  .fertig .stand{text-align:left;}
+  /* Vertragstext */
+  .vertrag{font-size:15px;line-height:1.55;}
+  .vertrag h2{font-size:22px;margin:14px 0 8px;}
+  .vertrag h3{font-size:16px;margin:18px 0 6px;}
+  .vertrag p{margin:0 0 8px;}
+  .vertrag .fk{margin:0 0 6px;padding:0 0 10px;border-bottom:2px solid var(--line);}
+  .vertrag .fk img{max-width:180px;max-height:64px;display:block;margin:0 0 6px;background:#fff;border-radius:4px;}
+  .vertrag .fk b{display:block;}
+  .vertrag .fk span{display:block;font-size:13px;color:var(--muted);}
+  .vertrag .unter{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-weight:600;}
+  .vertrag .partei{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;}
+  .vertrag .partei > b{display:block;font-size:13px;color:var(--muted);margin:0 0 4px;}
+  .vertrag dl{display:grid;grid-template-columns:minmax(0,96px) minmax(0,1fr);gap:2px 10px;margin:0 0 4px;}
+  .vertrag dt{color:var(--muted);} .vertrag dd{margin:0;}
+  .vertrag .tab{margin:0 0 10px;border-top:1px solid var(--line);}
+  .vertrag .pz{padding:7px 0;border-bottom:1px solid var(--line-soft);}
+  .vertrag .pz.fett{font-weight:700;}
+  .vertrag .pz .unten{display:flex;justify-content:space-between;gap:12px;}
+  .vertrag .pz .unten span:first-child{color:var(--muted);}
+  .vertrag .pz .unten span:last-child{flex:0 0 auto;max-width:65%;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;margin-left:auto;}
+  .vertrag .gruppe{background:var(--surface-2);padding:6px 8px;font-weight:700;}
+  .vertrag .kl{font-size:13px;color:var(--muted);}
+  .vertrag hr{border:0;border-top:2px solid var(--line);margin:22px 0;}
+  noscript p{padding:16px;}
+  @media (min-width:700px){ .unterschrift-feld{height:220px;} .karte{padding:22px;} .knoepfe{flex-direction:row;flex-wrap:wrap;} .knoepfe .knopf{flex:1;} }
+  @media (orientation:landscape) and (max-height:500px){ .unterschrift-feld{height:160px;} } /* nach der Tablet-Regel, sonst gewinnt die */
+</style>
+</head>
+<body>
+<noscript><p>Diese Seite braucht JavaScript.</p></noscript>
+<main class="seite" id="seite"><p class="klein">Einen Moment …</p></main>
+<script src="kompass-unterschrift.js"></script>
+<script>
+const API = "https://oectrvkjunntzsggyhxv.supabase.co/functions/v1/public-anmeldung";
+const TOKEN = (new URLSearchParams(location.search).get("u") || "").trim();
+const seite = document.getElementById("seite");
+let D = null;          // letzte Antwort von av_laden
+let ELTERN = false;    // Eltern werden gesiezt
+let feld = null;       // Unterschriftfeld
+const w = (du, sie) => (ELTERN ? sie : du);
+
+function el(tag, attr, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attr || {})) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v); }
+  for (const c of kinder.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+async function api(body) {
+  let res; // hängt das Netz, nicht ewig warten (Unterschreiben und Widerruf brauchen auf dem Server länger)
+  const grenze = AbortSignal.timeout ? AbortSignal.timeout(["av_unterschreiben", "av_widerruf"].includes(body.action) ? 60000 : 30000) : undefined;
+  try { res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: grenze }); }
+  catch (e) { const f = new Error("Keine Verbindung. Bitte " + w("prüfe dein Netz und versuche", "prüfen Sie Ihr Netz und versuchen Sie") + " es noch einmal."); f.netz = true; throw f; }
+  let data = null; try { data = await res.json(); } catch (e) { /* keine Antwort zum Lesen */ }
+  if (!res.ok || !data) { const f = new Error((data && data.error) || "Da ist etwas schiefgelaufen. Bitte " + w("versuche", "versuchen Sie") + " es noch einmal."); f.status = res.status; f.data = data || {}; f.netz = res.status >= 500 || res.ok; throw f; }
+  return data;
+}
+const zone = { timeZone: "Europe/Berlin" };
+const alsDatum = (s) => new Date(String(s).length === 10 ? s + "T12:00:00Z" : s);
+const datum = (s) => (s && !isNaN(alsDatum(s)) ? alsDatum(s).toLocaleDateString("de-DE", Object.assign({ day: "2-digit", month: "2-digit", year: "numeric" }, zone)) : "");
+const uhr = (s) => (s && !isNaN(alsDatum(s)) ? alsDatum(s).toLocaleTimeString("de-DE", Object.assign({ hour: "2-digit", minute: "2-digit" }, zone)) : "");
+
+function zeige(titel, ...inhalt) {
+  if (feld) { feld.ende(); feld = null; }
+  seite.replaceChildren(el("div", { class: "kopf" }, D && D.fahrschule ? el("p", { class: "fs", text: D.fahrschule }) : null, el("h1", { text: titel || "Ausbildungsvertrag" })), ...inhalt.filter(Boolean));
+  window.scrollTo(0, 0);
+}
+function einfach(text, nochmal, titel) {
+  zeige(titel, el("div", { class: "karte" }, el("p", { class: "meldung", role: "alert", text }),
+    nochmal ? el("div", { class: "knoepfe" }, knopf("Noch einmal versuchen", "haupt", () => laden())) : null));
+}
+function knopf(text, art, beiKlick, attr) {
+  const k = el("button", Object.assign({ type: "button", class: "knopf" + (art ? " " + art : ""), text }, attr || {}));
+  if (beiKlick) k.addEventListener("click", () => beiKlick(k));
+  return k;
+}
+
+/* ---------- PDF ---------- */
+function blobAus(r) { const bin = atob(r.pdf_base64), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new Blob([b], { type: "application/pdf" }); }
+// ansehen: Fenster sofort beim Tippen öffnen (sonst sperrt der Browser es). speichern: Datei herunterladen
+async function pdf(aktion, k, meld, speichern) {
+  const fenster = speichern ? null : window.open("about:blank", "_blank");
+  if (fenster) { try { fenster.document.title = "Vertrag"; fenster.document.body.textContent = "Der Vertrag wird geladen …"; fenster.document.body.style.cssText = "font:18px system-ui,sans-serif;padding:24px"; } catch (e) { /* egal */ } }
+  k.disabled = true; meld.hidden = true;
+  try {
+    const r = await api({ action: aktion, u: TOKEN });
+    const url = URL.createObjectURL(blobAus(r));
+    if (fenster && !fenster.closed) { try { fenster.opener = null; fenster.document.body.textContent = "Das PDF ist fertig. Zeigt " + w("dein", "Ihr") + " Gerät es hier nicht an, liegt es bei den Downloads."; } catch (e) { /* egal */ } fenster.location.href = url; }
+    else { const l = el("a", { href: url, download: r.dateiname || "Ausbildungsvertrag.pdf" }); document.body.append(l); l.click(); l.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 600000);
+  } catch (e) {
+    if (fenster) fenster.close();
+    if (e.status === 409 && aktion === "av_ansehen") { await laden(); return; }
+    meld.textContent = e.status === 410 ? "Das PDF gibt es hier nicht mehr. Bitte " + w("frag", "fragen Sie") + " die Fahrschule nach " + w("deinem", "Ihrem") + " Vertrag." : e.message;
+    meld.hidden = false;
+  } finally { k.disabled = false; }
+}
+
+/* ---------- Vertragstext: alle Block-Arten aus pdf.ts, nur als Text ---------- */
+function tabelle(b) {
+  const t = el("div", { class: "tab", role: "list" });
+  for (const z of b.zeilen || []) {
+    if (z.gruppe) { t.append(el("div", { class: "gruppe", role: "listitem", text: z.z[0] })); continue; }
+    const rest = z.z.slice(1).map((v, i) => ({ v: String(v == null ? "" : v).trim(), kopf: (b.kopf || [])[i + 1] || "" })).filter((x) => x.v);
+    const preis = rest.length && b.rechts && b.rechts.some(Boolean) ? rest.pop() : null;
+    const links = rest.map((x) => (x.kopf === "Einzelpreis" ? "Einzelpreis " + x.v : x.v)).join(" · ");
+    t.append(el("div", { class: "pz" + (z.fett ? " fett" : ""), role: "listitem" }, el("div", { text: z.z[0] }),
+      links || preis ? el("div", { class: "unten" }, el("span", { text: links }), preis ? el("span", { text: preis.v }) : null) : null));
+  }
+  return t;
+}
+const paare = (zeilen) => el("dl", {}, (zeilen || []).flatMap(([l, v]) => (l ? [el("dt", { text: l }), el("dd", { text: v })] : el("dd", { style: "grid-column:1/-1", text: v }))));
+function vertragKarte(d) {
+  const k = el("div", { class: "karte vertrag", id: "vertragText" });
+  let dl = null;
+  for (const b of d.bloecke || []) {
+    if (b.art !== "zeile") dl = null;
+    if (b.art === "kopf") k.append(el("div", { class: "fk" }, /^data:image\/(jpeg|png);base64,/.test(d.logo || "") ? el("img", { src: d.logo, alt: "Logo" }) : null, el("b", { text: b.name }), (b.zeilen || []).map((z) => el("span", { text: z }))));
+    else if (b.art === "titel") k.append(el("h2", { text: b.text }));
+    else if (b.art === "untertitel") k.append(el("p", { class: "unter" }, el("span", { text: b.text }), b.rechts ? el("span", { text: b.rechts }) : null));
+    else if (b.art === "hinweis") k.append(el("div", { class: "entwurf", text: b.text }));
+    else if (b.art === "ueberschrift") k.append(el("h3", { text: b.text }));
+    else if (b.art === "absatz") k.append(el("p", { text: b.text }));
+    else if (b.art === "klein") k.append(el("p", { class: "kl", text: b.text }));
+    else if (b.art === "zeile") { if (!dl) { dl = el("dl"); k.append(dl); } dl.append(el("dt", { text: b.label }), el("dd", { text: b.wert })); }
+    else if (b.art === "abstand") k.append(el("div", { style: "height:8px" }));
+    else if (b.art === "seite") k.append(el("hr"));
+    else if (b.art === "parteien") for (const s of b.spalten || []) k.append(el("div", { class: "partei" }, el("b", { text: s.titel }), paare(s.zeilen)));
+    else if (b.art === "tabelle") k.append(tabelle(b));
+    else if (b.art === "haken") k.append(el("p", { text: (b.an ? "☒ " : "☐ ") + b.text + (b.klein ? " " + b.klein : "") }));
+    else if (b.art === "felder") for (const f of b.felder || []) k.append(el("p", {}, el("b", { text: f.rolle + ": " }), f.name || ""));
+    else if (b.art === "unterschrift") k.append(el("p", {}, el("b", { text: b.rolle + ": " }), [b.name, b.zeit].filter(Boolean).join(", ")));
+  }
+  return k;
+}
+
+/* ---------- Wer noch fehlt ---------- */
+const ROLLE = { fahrschule: "Fahrschule", schueler: "Fahrschüler", eltern: "Elternteil" };
+function andereListe(andere) {
+  const l = (andere || []).filter((a) => !(a.rolle === "fahrschule" && a.da));
+  if (!l.length) return null;
+  return el("ul", { class: "stand" }, l.map((a) => el("li", {}, el("span", {}, el("b", { text: a.name }), " (" + (ROLLE[a.rolle] || a.rolle) + ")"), el("span", { text: a.da ? "✓ unterschrieben" : "fehlt noch" }))));
+}
+
+/* ---------- offen: lesen und unterschreiben ---------- */
+function zeigeOffen(d, hinweis) {
+  const meldOben = hinweis ? el("p", { class: "meldung", role: "alert", id: "hinweisOben", text: hinweis }) : null;
+  const wer = el("div", { class: "karte" },
+    el("p", {}, w("Du unterschreibst als ", "Sie unterschreiben als "), el("b", { text: d.name }), ELTERN ? " (Elternteil von " + d.schueler + ")." : "."),
+    el("p", { class: "klein", text: [d.klasse ? "Führerschein Klasse " + d.klasse : "", d.bis ? "Der Link gilt bis " + datum(d.bis) + "." : ""].filter(Boolean).join(" · ") }),
+    (d.andere || []).some((a) => a.rolle !== "fahrschule") ? el("p", { class: "klein", text: "Außer " + w("dir", "Ihnen") + " unterschreibt:" }) : null,
+    andereListe(d.andere),
+    (d.kurz || []).length ? el("ul", { class: "kurz", id: "kurz" }, d.kurz.map((z) => el("li", { text: z }))) : null,
+    el("p", { class: "klein", style: "margin:0", text: w("Lies dir den Vertrag in Ruhe durch. Unterschrieben wird ganz unten.", "Lesen Sie den Vertrag in Ruhe durch. Unterschrieben wird ganz unten.") }),
+    el("div", { class: "knoepfe" }, knopf("Zur Unterschrift", "", () => form.scrollIntoView({ block: "start" }), { id: "zurUnterschrift" })));
+  const pdfMeld = el("p", { class: "meldung", role: "alert", hidden: true });
+  const ansehen = el("div", { class: "karte" }, pdfMeld, el("div", { class: "knoepfe", style: "margin:0" }, knopf("Als PDF ansehen", "", (k) => pdf("av_ansehen", k, pdfMeld, false), { id: "ansehen" })));
+
+  const canvas = el("canvas", { class: "unterschrift-feld", id: "unterschrift", role: "img", tabindex: "-1", "aria-label": "Feld für die Unterschrift. Mit Finger, Stift oder Maus unterschreiben." });
+  const fUnterschrift = el("p", { class: "fehler", hidden: true });
+  const gelesen = el("input", { type: "checkbox", id: "gelesen" });
+  const fGelesen = el("p", { class: "fehler", hidden: true });
+  const hakenBox = el("div", { class: "haken" }, gelesen, el("label", { for: "gelesen", text: "Ich habe den Vertrag gelesen und bin einverstanden. Die AGB und die Datenschutzhinweise habe ich bekommen." }));
+  let sofort = null;
+  if (d.sofort_frage) sofort = el("input", { type: "checkbox", id: "sofort" });
+  const meld = el("div", { class: "meldung", role: "alert", id: "meld", hidden: true });
+  const uebersicht = el("div", { class: "uebersicht", id: "uebersicht" }, el("h3", { text: w("Das unterschreibst du", "Das unterschreiben Sie") }), el("ul", {}, (d.uebersicht || []).map((z) => el("li", { text: z }))));
+  const absenden = el("button", { class: "knopf haupt", type: "submit", id: "absenden", text: "Zahlungspflichtig unterschreiben" });
+  const form = el("form", { class: "karte", novalidate: true },
+    el("h2", { text: "Unterschreiben" }),
+    el("p", {}, "Name: ", el("b", { id: "signName", text: d.name })),
+    d.weg === "vor_ort" ? el("p", { class: "klein", id: "hier", text: w("Du unterschreibst in der Fahrschule. Bist du schon zu Hause, unterschreib hier nicht: Die Fahrschule schickt dir dann einen anderen Link.", "Sie unterschreiben in der Fahrschule. Sind Sie schon zu Hause, unterschreiben Sie hier nicht: Die Fahrschule schickt Ihnen dann einen anderen Link.") }) : null,
+    el("div", { class: "feldkopf" }, el("span", { text: "Unterschrift" }), knopf("Löschen", "", () => feld.leeren(), { id: "loeschen" })),
+    canvas, el("p", { class: "klein", style: "margin:6px 0 0", text: "Mit Finger, Stift oder Maus im weißen Feld unterschreiben." }), fUnterschrift,
+    hakenBox, fGelesen,
+    sofort ? el("div", { class: "haken" }, sofort, el("label", { for: "sofort" }, "Ich möchte, dass die Ausbildung schon vor Ende der 14 Tage beginnt.",
+      el("small", { text: "Freiwillig. Widerrufe ich danach, bezahle ich die Leistungen, die ich bis dahin bekommen habe." }))) : null,
+    uebersicht, meld, el("div", { class: "knoepfe" }, absenden),
+    el("p", { class: "klein", style: "margin:12px 0 0", text: "Das ist eine einfache elektronische Signatur." }));
+
+  zeige("Ausbildungsvertrag", d.entwurf ? el("div", { class: "entwurf", id: "entwurf", text: d.entwurf }) : null, meldOben, wer, vertragKarte(d), ansehen, form);
+  const fehlerWeg = (p, ziel) => { p.hidden = true; ziel.classList.remove("ungueltig"); ziel.removeAttribute("aria-invalid"); };
+  feld = KompassUnterschrift(canvas, { onChange: () => { if (feld && feld.hatInhalt()) fehlerWeg(fUnterschrift, canvas); } });
+  gelesen.addEventListener("change", () => { if (gelesen.checked) fehlerWeg(fGelesen, hakenBox); });
+
+  let laeuft = false;
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (laeuft) return; // zweimal getippt: nur einmal senden
+    meld.hidden = true; fehlerWeg(fUnterschrift, canvas); fehlerWeg(fGelesen, hakenBox);
+    const fehlt = [];
+    if (!feld.hatInhalt()) { fehlt.push([w("deine Unterschrift im weißen Feld", "Ihre Unterschrift im weißen Feld"), canvas]); fUnterschrift.textContent = w("Hier fehlt deine Unterschrift.", "Hier fehlt Ihre Unterschrift."); fUnterschrift.hidden = false; canvas.setAttribute("aria-invalid", "true"); }
+    if (!gelesen.checked) { fehlt.push(["der Haken „gelesen und einverstanden“", gelesen]); fGelesen.textContent = w("Bitte setze diesen Haken.", "Bitte setzen Sie diesen Haken."); fGelesen.hidden = false; hakenBox.classList.add("ungueltig"); }
+    if (fehlt.length) {
+      meld.replaceChildren("Es fehlt noch:", el("ul", {}, fehlt.map(([t]) => el("li", { text: t })))); meld.hidden = false;
+      fehlt[0][1].scrollIntoView({ block: "center" }); fehlt[0][1].focus({ preventScroll: true });
+      return;
+    }
+    laeuft = true; absenden.disabled = true; absenden.textContent = "Wird gespeichert …";
+    const body = { action: "av_unterschreiben", u: TOKEN, unterschrift: feld.jpeg(), gelesen: true, pruefsumme: d.pruefsumme };
+    if (sofort) body.sofort_beginn = sofort.checked;
+    try {
+      const r = await api(body);
+      await danach(r);
+    } catch (err) {
+      const grund = err.data && err.data.grund;
+      if (grund === "schon") { await danach(null); return; }                     // z. B. erster Versuch kam doch an
+      if (grund === "geaendert") { await laden("Der Vertrag wurde inzwischen geändert. Bitte noch einmal lesen und neu unterschreiben."); return; }
+      if (grund === "zu" || grund === "abgelaufen" || err.status === 404) { await laden(); return; }
+      laeuft = false; absenden.disabled = false; absenden.textContent = "Zahlungspflichtig unterschreiben";
+      meld.textContent = err.message + (err.netz ? w(" Deine Unterschrift bleibt stehen. Tippe noch einmal auf den Knopf.", " Ihre Unterschrift bleibt stehen. Tippen Sie noch einmal auf den Knopf.") : ""); meld.hidden = false;
+    }
+  });
+}
+
+// Nach dem Unterschreiben: den neuen Stand holen; klappt das gerade nicht, mit der Antwort des Unterschreibens weiter
+async function danach(r) {
+  let neu = null;
+  try { neu = await api({ action: "av_laden", u: TOKEN }); } catch (e) { /* unten */ }
+  if (!neu) neu = Object.assign({}, D, { stand: r && r.fertig ? "fertig" : "schon", andere: (r && r.andere) || (D && D.andere), unterschrieben_am: null, widerruf_bis: null, widerrufen_am: null });
+  D = neu;
+  if (neu.stand === "fertig" || neu.stand === "widerrufen") zeigeFertig(neu, { frisch: true, mail: r && r.mail });
+  else zeigeSchon(neu, r);
+}
+
+/* ---------- unterschrieben ---------- */
+// Nur beim Vertrag von zu Hause aus. Kein Datum dabei: widerruf_bis ist nicht die Widerrufsfrist, es schaltet bloß den Knopf.
+function widerrufKarte(d, text) {
+  return el("div", { class: "karte" }, el("p", { class: "klein", text }),
+    el("div", { class: "knoepfe", style: "margin:0" }, knopf("Vertrag widerrufen", "", () => { history.pushState({ widerruf: 1 }, ""); zeigeWiderrufForm(d); }, { id: "widerrufStart" })));
+}
+function zeigeSchon(d, r) {
+  zeige("Ausbildungsvertrag", el("div", { class: "karte fertig", id: "schon" }, el("div", { class: "haken-gross", "aria-hidden": "true", text: "✓" }),
+    el("h2", { text: w("Deine Unterschrift ist gespeichert", "Ihre Unterschrift ist gespeichert") }),
+    (d.andere || []).some((a) => !a.da) ? el("p", { text: "Es fehlt noch eine Unterschrift. Erst dann gilt der Vertrag." }) : null,
+    andereListe(d.andere),
+    r && r.mail === "gesendet" ? el("p", { class: "klein", text: "Die Kopie kommt per E-Mail." }) : null,
+    el("p", { class: "klein", text: d.weg === "vor_ort" ? w("Fertig. Hast du auf dem Gerät der Fahrschule unterschrieben, gib es bitte zurück.", "Fertig. Haben Sie auf dem Gerät der Fahrschule unterschrieben, geben Sie es bitte zurück.") : w("Du kannst diese Seite schließen. Über denselben Link siehst du später den Stand.", "Sie können diese Seite schließen. Über denselben Link sehen Sie später den Stand.") })),
+    d.weg === "online" ? widerrufKarte(d, w("Du hast von zu Hause aus unterschrieben. Du kannst den Vertrag schon jetzt widerrufen.", "Sie haben von zu Hause aus unterschrieben. Sie können den Vertrag schon jetzt widerrufen.")) : null);
+}
+const MAIL = {
+  gesendet: () => "Eine Kopie kommt per E-Mail.",
+  keine_adresse: () => w("Es ist keine E-Mail-Adresse eingetragen. Speichere dir das PDF jetzt.", "Es ist keine E-Mail-Adresse eingetragen. Speichern Sie das PDF jetzt."),
+  fehler: () => w("Die E-Mail ging gerade nicht raus. Speichere dir das PDF oder frag die Fahrschule.", "Die E-Mail ging gerade nicht raus. Speichern Sie das PDF oder fragen Sie die Fahrschule."),
+};
+function zeigeFertig(d, o) {
+  const opt = o || {}, weg = d.stand === "widerrufen" || !!d.widerrufen_am;
+  const meld = el("p", { class: "meldung", role: "alert", hidden: true });
+  const karte = el("div", { class: "karte fertig", id: weg ? "widerrufen" : "fertig" },
+    weg ? null : el("div", { class: "haken-gross", "aria-hidden": "true", text: "✓" }),
+    el("h2", { text: weg ? "Der Vertrag wurde widerrufen" : "Der Vertrag ist unterschrieben" }),
+    weg && d.widerrufen_am ? el("p", { text: `Der Widerruf ist am ${datum(d.widerrufen_am)} um ${uhr(d.widerrufen_am)} Uhr eingegangen.` }) : null,
+    !weg && d.unterschrieben_am ? el("p", { text: "Unterschrieben am " + datum(d.unterschrieben_am) + "." }) : null,
+    !weg && opt.frisch && d.weg === "vor_ort" ? el("p", { text: w("Hast du auf dem Gerät der Fahrschule unterschrieben, gib es bitte zurück.", "Haben Sie auf dem Gerät der Fahrschule unterschrieben, geben Sie es bitte zurück.") }) : null,
+    !weg && opt.mail && MAIL[opt.mail] ? el("p", { id: "mailHinweis", text: MAIL[opt.mail]() }) : null,
+    meld,
+    // kopie: false = hier kein Download mehr (oder, nach frühem Widerruf, nie ein fertiger Vertrag)
+    d.kopie === false ? (weg ? null : el("p", { class: "klein", text: w("Deinen Vertrag bekommst du bei der Fahrschule.", "Den Vertrag bekommen Sie bei der Fahrschule.") }))
+      : el("div", { class: "knoepfe" }, knopf("Vertrag als PDF speichern", "haupt", (k) => pdf("av_kopie", k, meld, true), { id: "kopie" })));
+  const widerruf = !weg && d.widerruf_bis ? widerrufKarte(d, w("Du hast den Vertrag von zu Hause aus geschlossen. Du kannst ihn hier widerrufen.", "Der Vertrag wurde von zu Hause aus geschlossen. Sie können ihn hier widerrufen.")) : null;
+  zeige("Ausbildungsvertrag", karte, weg && d.bestaetigt === false ? bestaetigungKarte() : null, widerruf);
+}
+
+// Der Widerruf gilt, aber die E-Mail dazu ging nicht raus: ehrlich sagen und noch einmal schicken lassen
+function bestaetigungKarte() {
+  const text = el("p", { role: "status", text: w("Die Bestätigung per E-Mail ging gerade nicht raus. Der Widerruf ist trotzdem gespeichert. Mach am besten ein Bildschirmfoto von dieser Seite.", "Die Bestätigung per E-Mail ging gerade nicht raus. Der Widerruf ist trotzdem gespeichert. Machen Sie am besten ein Bildschirmfoto von dieser Seite.") });
+  const k = knopf("Bestätigung noch einmal schicken", "", async (b) => {
+    b.disabled = true;
+    try {
+      const r = await api({ action: "av_widerruf", u: TOKEN, bestaetigt: true });
+      if (r.mail === "gesendet") { text.textContent = "Die Bestätigung ist verschickt."; b.remove(); return; }
+      text.textContent = "Es hat wieder nicht geklappt. Bitte " + w("versuch", "versuchen Sie") + " es später noch einmal.";
+    } catch (e) { text.textContent = e.message; }
+    b.disabled = false;
+  }, { id: "bestaetigungNochmal" });
+  return el("div", { class: "karte", id: "bestaetigung" }, text, el("div", { class: "knoepfe" }, k));
+}
+
+/* ---------- Widerruf in zwei Schritten (§ 356a BGB) ---------- */
+let wLaeuft = false, wUnklar = false; // wird gerade gesendet · Netzfehler: vielleicht ist der Widerruf trotzdem angekommen
+function zeigeWiderrufForm(d) {
+  const name = el("input", { type: "text", id: "wName", maxlength: 120, autocomplete: "name", value: d.name || "" });
+  const mail = el("input", { type: "email", id: "wMail", maxlength: 200, autocomplete: "email", inputmode: "email" });
+  const meld = el("p", { class: "meldung", role: "alert", id: "wMeld", hidden: true });
+  const ab = el("button", { class: "knopf haupt", type: "submit", id: "widerrufSenden", text: "Widerruf bestätigen" });
+  const zurueck = knopf("Zurück", "", () => history.back());
+  const form = el("form", { class: "karte", novalidate: true },
+    el("h2", { text: "Vertrag widerrufen" }),
+    el("p", { text: "Mit „Widerruf bestätigen“ wird der Ausbildungsvertrag widerrufen. Einen Grund brauchen wir nicht." }),
+    el("label", { class: "feld", for: "wName" }, el("span", { text: w("Dein Name", "Ihr Name") }), name),
+    el("label", { class: "feld", for: "wMail" }, el("span", { text: "E-Mail für die Bestätigung" }), mail),
+    meld, el("div", { class: "knoepfe" }, ab, zurueck));
+  zeige("Ausbildungsvertrag", form);
+  form.addEventListener("input", (e) => { e.target.removeAttribute("aria-invalid"); meld.hidden = true; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (wLaeuft) return;
+    meld.hidden = true; name.removeAttribute("aria-invalid"); mail.removeAttribute("aria-invalid");
+    const falsch = name.value.trim().length < 2 ? [name, w("Bitte trage deinen Namen ein.", "Bitte tragen Sie Ihren Namen ein.")]
+      : !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(mail.value.trim()) ? [mail, w("Bitte trage eine gültige E-Mail-Adresse ein.", "Bitte tragen Sie eine gültige E-Mail-Adresse ein.")] : null;
+    if (falsch) { falsch[0].setAttribute("aria-invalid", "true"); meld.textContent = falsch[1]; meld.hidden = false; falsch[0].focus(); return; }
+    wLaeuft = true; ab.disabled = zurueck.disabled = true; ab.textContent = "Wird gesendet …";
+    try {
+      const r = await api({ action: "av_widerruf", u: TOKEN, name: name.value.trim(), email: mail.value.trim(), bestaetigt: true });
+      wLaeuft = wUnklar = false;
+      D = Object.assign({}, d, { stand: "widerrufen", bestaetigt: r.mail !== "fehler", widerrufen_am: r.am, widerruf_bis: null, kopie: d.stand === "schon" ? false : d.kopie });
+      history.replaceState(null, "");
+      zeige("Ausbildungsvertrag", el("div", { class: "karte fertig", id: "eingegangen" }, el("div", { class: "haken-gross", "aria-hidden": "true", text: "✓" }),
+        el("h2", { text: "Widerruf eingegangen" }),
+        el("p", { text: `Eingegangen am ${datum(r.am)} um ${uhr(r.am)} Uhr.` }),
+        r.schon ? el("p", { text: "Der Vertrag war schon widerrufen." }) : r.mail === "gesendet" ? el("p", { text: "Die Bestätigung geht an " + mail.value.trim() + "." }) : null,
+        r.mail === "fehler" ? null : el("p", { class: "klein", text: w("Kommt keine E-Mail an, merke dir Datum und Uhrzeit und sag der Fahrschule Bescheid.", "Kommt keine E-Mail an, notieren Sie Datum und Uhrzeit und geben Sie der Fahrschule Bescheid.") })),
+        r.mail === "fehler" ? bestaetigungKarte() : null);
+    } catch (err) {
+      wLaeuft = false; wUnklar = wUnklar || !!err.netz; ab.disabled = zurueck.disabled = false; ab.textContent = "Widerruf bestätigen";
+      const g = err.data && err.data.grund;
+      meld.textContent = err.message + (g === "frist" || g === "zu" ? w(" Schreib deiner Fahrschule, zum Beispiel per E-Mail.", " Schreiben Sie der Fahrschule, zum Beispiel per E-Mail.") : err.netz ? w(" Tippe noch einmal auf den Knopf.", " Tippen Sie noch einmal auf den Knopf.") : "");
+      meld.hidden = false;
+    }
+  });
+}
+window.addEventListener("popstate", (e) => {
+  if (wLaeuft) { history.pushState({ widerruf: 1 }, ""); return; } // erst die Antwort abwarten, sonst hält man den Widerruf für gesendet
+  if (!D || !["schon", "fertig", "widerrufen"].includes(D.stand)) return;
+  if (e.state && e.state.widerruf && D.stand !== "widerrufen") zeigeWiderrufForm(D);
+  else if (wUnklar) { wUnklar = false; laden(); } // echten Stand holen
+  else zeichne(D);
+});
+
+/* ---------- Laden ---------- */
+function zeichne(d, hinweis) {
+  D = d; ELTERN = d.rolle === "eltern";
+  document.title = "Ausbildungsvertrag" + (d.fahrschule ? " – " + d.fahrschule : "");
+  if (d.stand === "offen") return zeigeOffen(d, hinweis);
+  if (d.stand === "schon") return zeigeSchon(d, null);
+  if (d.stand === "fertig" || d.stand === "widerrufen") return zeigeFertig(d);
+  const text = d.stand === "abgelaufen" ? "Dieser Link ist abgelaufen. Bitte " + w("frag", "fragen Sie") + " die Fahrschule nach einem neuen Link."
+    : d.stand === "zu" ? "Über diesen Link kann nicht mehr unterschrieben werden. Der Vertrag wurde geändert oder abgebrochen. Bitte " + w("frag", "fragen Sie") + " die Fahrschule."
+    : "Diese Seite kennt den Stand des Vertrags nicht. Bitte " + w("frag", "fragen Sie") + " die Fahrschule.";
+  const tel = String(d.telefon || "").replace(/[^\d+]/g, "");
+  zeige("Ausbildungsvertrag", el("div", { class: "karte", id: "stand-" + d.stand }, el("p", { class: "meldung", role: "alert", text }),
+    tel.length > 5 ? el("div", { class: "knoepfe" }, el("a", { class: "knopf", href: "tel:" + tel, text: "Fahrschule anrufen" })) : null));
+}
+async function laden(hinweis) {
+  zeige("Ausbildungsvertrag", el("p", { class: "klein", text: "Einen Moment …" }));
+  try { zeichne(await api({ action: "av_laden", u: TOKEN }), hinweis); }
+  catch (e) {
+    if (e.status === 404) einfach("Diesen Vertragslink gibt es nicht (mehr). Vielleicht gibt es einen neueren. Bitte frag die Fahrschule.");
+    else einfach(e.message, true);
+  }
+}
+if (history.state) history.replaceState(null, ""); // neu geladen im Widerruf-Formular: „Zurück“ zählt wieder von hier
+if (TOKEN) laden();
+else einfach("Hier fehlt der Link deiner Fahrschule. Bitte öffne den Link oder scanne den QR-Code noch einmal.");
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
    Cached nur die App-Hülle (HTML, Icons, Manifest) plus Schriften und die Supabase-Bibliothek (alles lokal im Repo, W20).
    Antworten von Supabase (Schülerdaten) und anderen Diensten werden NIE gespeichert. */
 
-const CACHE_VERSION = "kompass-v212";
+const CACHE_VERSION = "kompass-v213";
 const CORE_FILES = [
   "./rechtstexte.css",
   "./datenschutz.html",
@@ -134,6 +134,8 @@ function darfCachen(url) {
   // Die Landingpage im Unterordner serband/ gehört nicht zur App: nicht zwischenspeichern
   // (sonst landen ihre großen Hintergrundvideos im Speicher des Kompass)
   if (url.origin === self.location.origin && url.pathname.indexOf("/serband/") !== -1) return false;
+  // Der Vertragslink trägt den Schlüssel in der Adresse: nie speichern. Ohne Netz erscheint dann auch nicht die App statt des Vertrags.
+  if (url.origin === self.location.origin && url.pathname.endsWith("/vertrag.html")) return false;
   if (url.origin === self.location.origin) return true;
   return ERLAUBTE_FREMDE.indexOf(url.origin) !== -1;
 }
