@@ -217,6 +217,15 @@ for (const [w, h] of [[360, 740], [412, 915], [768, 1024], [1280, 800]]) {
     const notiz = await verschiebe({ note: "x" }, "2026-12-10");
     return gleich([auswahl, r, notiz].join(" ; "), "true ; 2 geplant t1:autobahn:0 2 6 ; 2026-12-10 14:00 15:30 nicht erschienen 2 → 6");
   });
+  await pruefe(P + " V5", "Zahlung ausstehend: auch am gleichen Tag kein neuer Termin (die Datenbank lehnte ihn ab)", async () => {
+    const alt = await page.evaluate(() => { const a = _schuelerFristen; _schuelerFristen = Object.assign({}, a, { t1: { zahlung_gesperrt_seit: "2026-12-01" } }); return JSON.stringify(a || {}); });
+    const r = await verschiebe({}, "2026-12-10", "17:00"); await page.evaluate((a) => { _schuelerFristen = JSON.parse(a); }, alt); return gleich(/geplant/.test(r) || !/nicht erschienen/.test(r) ? r : "gesperrt", "gesperrt");
+  });
+  await pruefe(P + " V6", "Doppeltipp auf Speichern: ein neuer Termin, keine Frage; Lkw-Klasse bleibt", async () => {
+    await page.evaluate(() => { DB.lessons = [{ id: "ns", sid: "t1", art: "fahrstunde", date: "2026-12-10", von: "14:00", bis: "15:30", status: "nicht erschienen", noshow: "2", lkwKlasse: "CE" }]; openEventEdit("ns"); }); await page.waitForTimeout(250);
+    const r = await page.evaluate(() => { document.getElementById("esDate").value = "2026-12-11"; const b = document.getElementById("esSave"); b.click(); b.click(); const n = DB.lessons.filter((x) => x.id !== "ns"); return [n.length, n[0].lkwKlasse, !!document.getElementById("kfJa")].join(" "); });
+    return gleich(r, "1 CE false");
+  });
   await page.evaluate(() => { try { closeSheet(); } catch (e) {} });
   // Blatt: Korrektur und weiteres Paket
   await schueler(page, { p: { art: "paket", anzahl: 40, name: "Boost-Paket B", am: "2026-12-10T09:00:00Z" } });

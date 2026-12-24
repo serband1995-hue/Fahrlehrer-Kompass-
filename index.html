@@ -9093,7 +9093,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.23.5";
+const APP_VERSION="2026.12.24.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss (Bereich: rechtliche Absicherung) - Version hochzählen
 // und alle Nutzer müssen erneut zustimmen, sobald sich der Text inhaltlich ändert.
@@ -14419,6 +14419,7 @@ function _ausfallNeu(l,date,von,bis){ return !!l.sid&&(l.status==="nicht erschie
 function _ausfallNeuerTermin(l,o){
   const n={id:uid(),date:o.date,von:o.von,bis:o.bis,art:o.art,sid:l.sid,name:l.name||"",status:"geplant",note:o.note||"",fc:null};
   if(o.fahrzeug)n.fahrzeug=o.fahrzeug;
+  if(l.lkwKlasse)n.lkwKlasse=l.lkwKlasse; // Lkw mit Anhänger: Klasse der Stunde bleibt
   if(l._fahrlehrerId){ n._fahrlehrerId=l._fahrlehrerId; if(l._fahrlehrerName)n._fahrlehrerName=l._fahrlehrerName; } // Gesamtansicht: gleicher Fahrlehrer
   DB.lessons.push(n); save(); return n;
 }
@@ -14471,7 +14472,9 @@ function openEventEdit(id,overrides){
       sheetZurueck(true); if(_sheetEbene)_sheetEbene.geaendert=false; sheetZurueck(true); openEventEdit(id,snap); });
   });
   $("#esBack").addEventListener("click",()=>{ if(sheetZurueck(true)==="leer")openEventSheet("lesson",id,l.sid); });
+  let neuDa=false; // Doppeltipp: der eben angelegte neue Termin ist schon gespeichert
   $("#esSave").addEventListener("click",()=>{
+    if(neuDa)return;
     const date=$("#esDate").value||cur.date; const von=$("#esTime").value||cur.von;
     // Bisherige Dauer behalten (45 Min, 3 Std, Theorie …); Standardlänge nur, wenn die Art wechselt.
     const altDauer=(l.von&&l.bis)?hm2min(l.bis)-hm2min(l.von):0;
@@ -14479,17 +14482,21 @@ function openEventEdit(id,overrides){
     const bis=min2hm(hm2min(von)+dur);
     const note=$("#esNote").value.trim();
     // K8: Verschieben auf ein anderes Datum = neuer Termin; gleicher Tag oder Art-Wechsel bleibt erlaubt (wie in der Datenbank)
-    if(date!==l.date&&_zahlungStopp(l.sid,date,newArt))return;
+    // Neuer Termin aus einem Ausfall: gleiche Sperren wie beim Neuanlegen, auch am gleichen Tag (sonst lehnt die Datenbank ihn ab und er stünde nur auf dem Handy)
     const alsNeu=_ausfallNeu(l,date,von,bis);
+    if((date!==l.date||alsNeu)&&_zahlungStopp(l.sid,date,newArt))return;
+    if(alsNeu&&newArt==="sonder"&&_umschreiberOhneSF(l.sid)){ toast("Umschreiber: keine Sonderfahrten. Bitte eine andere Art wählen."); return; }
+    if(alsNeu&&FZ_ARTEN.includes(newArt)&&!_stoppErlaubt(l.sid,date))return;
     // P1.4a: nur fragen, wenn sich Zeit, Tag, Art oder Fahrzeug ändert (eine alte Überschneidung blockiert nicht jedes Notiz-Speichern)
     const zeitNeu=date!==l.date||von!==l.von||bis!==l.bis||newArt!==l.art||(newFahrzeug||null)!==(l.fahrzeug||null);
     const kf=zeitNeu?_kfFinde(Object.assign({},l,{date,von,bis,art:newArt,fahrzeug:newFahrzeug},alsNeu?{status:"geplant"}:{})):[];
     _kfFrage(kf,()=>{
     if(alsNeu){
+      if(neuDa)return; neuDa=true;
       const altStatus=l.status, online=!!l.onlineBookingId, n=_ausfallNeuerTermin(l,{date,von,bis,art:newArt,note,fahrzeug:newFahrzeug});
       const text=`Neuer Termin eingetragen ✓ Der alte bleibt „${altStatus}“.`+(online?" Bitte sag dem Schüler selbst Bescheid.":"");
       const s=DB.students.find(x=>x.id===l.sid);
-      if(newArt==="sonder"&&s&&!s.umschreiber){ openSFPickerForLesson(n.id,l.sid,date,von,bis,note,"sonder",newFahrzeug); toast(text); }
+      if(newArt==="sonder"&&s&&!s.umschreiber){ routeKalender(); openSFPickerForLesson(n.id,l.sid,date,von,bis,note,"sonder",newFahrzeug); toast(text); }
       else { closeSheet(); toast(text); routeKalender(); }
       return;
     }
