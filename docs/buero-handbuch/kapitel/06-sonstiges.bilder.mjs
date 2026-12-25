@@ -148,8 +148,8 @@ const einstellungen = [
   { id: "06-einst-sicherheit", geraet: "pc", rolle: "buero", pin: true, url: einst("sicherheit"), hoehe: 800, marken: [{ sel: "[data-es-pin]", nr: 1 }, { sel: "[data-es-sperren]", nr: 2 }], ausschnitt: { sel: ".es-inhalt", rand: 14, maxHoehe: 700 } },
   { id: "06-einst-sicherheit-leitung", geraet: "pc", url: einst("sicherheit"), hoehe: 800, marken: [{ sel: ".es-leer", nr: 1 }], ausschnitt: { sel: ".es-inhalt", rand: 14, maxHoehe: 700 } },
   { id: "06-einst-backups", geraet: "pc", url: einst("backups"), hoehe: 800, marken: [{ sel: ".es-link", nr: 1 }], ausschnitt: { sel: ".es-inhalt", rand: 14, maxHoehe: 700 } },
-  { id: "06-einst-darstellung", geraet: "pc", url: einst("darstellung"), hoehe: 900, marken: [{ sel: ".es-zeile >> nth=0", nr: 1 }, { sel: ".ks-start", nr: 2 }, { sel: "[data-ks-start=buero]", nr: 3 }], ausschnitt: { sel: ".es-inhalt", rand: 14, maxHoehe: 900 } },
-  { id: "06-einst-darstellung-buero", geraet: "pc", rolle: "buero", pin: true, url: einst("darstellung"), hoehe: 800, marken: [{ sel: ".es-satz", nr: 1 }], ausschnitt: { sel: ".es-inhalt", rand: 14, maxHoehe: 700 } },
+  { id: "06-einst-darstellung", geraet: "pc", url: einst("darstellung"), hoehe: 800, marken: [{ sel: ".es-zeile >> nth=0", nr: 1 }], ausschnitt: { sel: ".es-inhalt", rand: 14, maxHoehe: 700 } },
+  { id: "06-einst-nutzung", geraet: "pc", url: einst("nutzung"), hoehe: 800, marken: [{ sel: "#esAgbStand", nr: 1 }, { sel: ".es-agb summary", nr: 2 }], ausschnitt: { sel: ".es-inhalt", rand: 14, maxHoehe: 700 } },
 ];
 
 // ---------------------------------------------------------------- Backups

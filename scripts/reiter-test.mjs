@@ -260,18 +260,18 @@ await pruefe("B4", "Super-Admin: normales Menü ohne Umschalter", async () => {
 });
 
 // C. Gesamtansicht
-await pruefe("C1", "Fahrschul-Menü unverändert (fs_dash … fs_stats, buero.html)", async () => {
+await pruefe("C1", "Fahrschul-Menü unverändert (fs_dash … fs_stats), seit v220 ohne Weg ins Büro", async () => {
   if (!(await gibtFunktion(page, "_fsSetDrawer"))) return { skip: "_fsSetDrawer fehlt" };
   const r = await page.evaluate(() => {
     const altP = _authProfile; _authProfile = Object.assign({}, altP || {}, { rolle: "fahrschule_admin" }); // K12: nur Leitung/Büro/Super-Admin
     try {
       _fsSetDrawer(true);
       const nav = document.querySelector(".drawer-nav");
-      return { n: [...nav.querySelectorAll("[data-nav]")].map((b) => b.dataset.nav), buero: !!nav.querySelector('a[href="buero.html"]') };
+      return { n: [...nav.querySelectorAll("[data-nav]")].map((b) => b.dataset.nav), buero: !!nav.querySelector('[href*="buero"],[onclick*="buero" i]') || /büro/i.test(nav.textContent) };
     } finally { _authProfile = altP; _fsSetDrawer(false); }
   });
   const f = ["fs_dash", "fs_kalender", "fs_schueler", "fs_lehrer", "fs_fahrzeuge", "fs_stats"].filter((k) => !r.n.includes(k)).map((k) => `${k} fehlt`);
-  if (!r.buero) f.push("Link buero.html fehlt");
+  if (r.buero) f.push("Weg ins Büro im Menü (App und Büro sind seit v220 getrennt)");
   return f;
 });
 

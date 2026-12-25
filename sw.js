@@ -2,7 +2,7 @@
    Cached nur die App-Hülle (HTML, Icons, Manifest) plus Schriften und die Supabase-Bibliothek (alles lokal im Repo, W20).
    Antworten von Supabase (Schülerdaten) und anderen Diensten werden NIE gespeichert. */
 
-const CACHE_VERSION = "kompass-v219";
+const CACHE_VERSION = "kompass-v220";
 const CORE_FILES = [
   "./rechtstexte.css",
   "./datenschutz.html",
@@ -65,6 +65,7 @@ const CORE_FILES = [
   "./fonts/source-serif-4-latin-opsz-normal.woff2",
   "./fonts/source-serif-4-latin-opsz-italic.woff2",
   "./startseite.js",
+  "./nutzungsbedingungen.js",   // v220: Text und Version für App und Büro
   "./pruefer-wissen.js",
   "./strecken-kern.js",   // W35: Strecken per GPS (Rechnen)
   "./strecken.js",        // W35: Strecken-Bildschirme
@@ -166,6 +167,24 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+/* v220: Ohne Netz erschien unter der Adresse des Büros die App. App und Büro sind getrennt: Dort kommt die gespeicherte Büro-Seite
+   oder diese kleine Seite, nie index.html. */
+const BUERO_SEITE = /\/buero(\.html)?$/;
+const BUERO_OFFLINE = `<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kompass Büro</title>
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#f1f1f4;color:#24242a;font-family:-apple-system,"Segoe UI",Arial,sans-serif;line-height:1.5}
+main{max-width:420px;text-align:center}h1{font-size:24px;margin:0 0 8px}p{font-size:16px;margin:0 0 20px}button{min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#2f6b47;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+@media(prefers-color-scheme:dark){body{background:#17171b;color:#f1f1f4}}</style></head>
+<body><main><h1>Keine Internetverbindung</h1><p>Das Kompass Büro braucht Internet. Bitte Verbindung prüfen und neu laden.</p><button type="button" onclick="location.reload()">Neu laden</button></main></body></html>`;
+function bueroOhneNetz(req) {
+  return caches.match(req, { ignoreSearch: true }).then((da) => da ||
+    new Response(BUERO_OFFLINE, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }));
+}
+/* v220: Die Adresse einer Seite kommt hier samt dem Teil nach „#“ an. Darin steckt beim Passwort-Link der Anmelde-Schlüssel, der so
+   lesbar im Zwischenspeicher lag. Gespeichert wird darum ohne diesen Teil; beim Suchen zählt er ohnehin nicht. */
+function ohneAnker(req, url) {
+  return url.hash ? new Request(url.href.split("#")[0], { headers: req.headers }) : req;
+}
+
 /* Netzwerk zuerst, offline Fallback auf den Cache.
    Alles außerhalb von darfCachen() geht unberührt am Service Worker vorbei. */
 self.addEventListener("fetch", (event) => {
@@ -180,11 +199,12 @@ self.addEventListener("fetch", (event) => {
       .then((response) => {
         if (response && (response.ok || response.type === "opaque")) {
           const copy = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
+          caches.open(CACHE_VERSION).then((cache) => cache.put(ohneAnker(req, url), copy)).catch(() => {});
         }
         return response;
       })
       .catch(() =>
+        req.mode === "navigate" && BUERO_SEITE.test(url.pathname) ? bueroOhneNetz(req) :
         caches.match(req).then((cached) => {
           if (cached) return cached;
           if (req.mode === "navigate") return caches.match("./index.html");

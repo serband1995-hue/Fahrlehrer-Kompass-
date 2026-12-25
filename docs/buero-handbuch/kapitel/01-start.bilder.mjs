@@ -12,7 +12,7 @@ const alle = (liste) => liste.map((b) => ({ ...b, vorInit: "(" + dlgInit + ")();
   vorher: b.ausschnitt && b.geraet !== "handy" && !/streifen/.test(b.id) ? async (page, h) => { if (b.vorher) await b.vorher(page, h); await page.evaluate(() => { const s = document.getElementById("rollenStreifen"); if (s) s.style.visibility = "hidden"; }); } : b.vorher }));
 const zeigeLogin = async (page) => {
   await page.evaluate(() => {
-    for (const id of ["app", "wer", "hinweis", "rollenStreifen"]) { const e = document.getElementById(id); if (e) e.hidden = true; }
+    for (const id of ["app", "wer", "hinweis", "neuPasswort", "agb", "rollenStreifen"]) { const e = document.getElementById(id); if (e) e.hidden = true; }
     document.getElementById("login").hidden = false;
   });
 };
@@ -29,18 +29,18 @@ const teil1 = [
   { id: "01-login-fehler", geraet: "pc", vorher: async (page, h) => { await zeigeLogin(page); await h.tippe("#loginMail", "buero@example.org"); await h.tippe("#loginPw", "falsches-Passwort");
       await page.evaluate(() => { document.getElementById("loginFehler").textContent = loginFehlerText({ message: "Invalid login credentials" }); }); },
     marken: [{ sel: "#loginFehler", nr: 1 }], ausschnitt: { sel: ".login-karte", rand: 14 } },
-  { id: "01-login-links", geraet: "pc", vorher: async (page) => { await zeigeLogin(page); },
-    marken: [{ sel: ".login-karte > a.leise", nr: 1 }, { sel: ".login-wechsel a.knopf", nr: 2 }], ausschnitt: { sel: ".login-karte", rand: 14 } },
+  { id: "01-login-links", geraet: "pc", vorher: async (page, h) => { await zeigeLogin(page); await h.tippe("#loginMail", "buero@example.org"); await h.klick("#loginVergessen"); },
+    marken: [{ sel: "#loginMail", nr: 1 }, { sel: "#loginVergessen", nr: 2 }], ausschnitt: { sel: ".login-karte", rand: 14 } },
+  { id: "01-neues-passwort", geraet: "pc", vorher: async (page, h) => { await page.evaluate(() => { zeigeNeuesPasswort({ id: "bu-1", email: "buero@example.org" }); }); await h.tippe("#npwNeu", "Beispiel-Passwort"); await h.tippe("#npwWdh", "Beispiel-Passwort"); },
+    marken: [{ sel: "#npwNeu", nr: 1 }, { sel: "#npwWdh", nr: 2 }, { sel: "#npwKnopf", nr: 3 }], ausschnitt: { sel: "#neuPasswort .login-karte", rand: 14 } },
   { id: "01-login-handy", geraet: "handy", vorher: async (page) => { await zeigeLogin(page); } },
   // ---- Hinweis-Seiten ----
   { id: "01-hinweis-gesperrt", geraet: "pc", vorher: zeigeHinweis("Zugang gesperrt", "Dein Zugang ist aktuell gesperrt. Bitte wende dich an die Fahrschul-Leitung oder an Serband."),
     marken: [{ sel: "#hinweisKnoepfe .knopf", nr: 1 }], ausschnitt: { sel: ".login-karte:has(#hinweisTitel)", rand: 14 } },
-  { id: "01-hinweis-rolle", geraet: "pc", vorher: zeigeHinweis("Nur für das Büro", "Diese Seite ist für Büro und Fahrschul-Leitung. Als Fahrlehrer arbeitest du in der Kompass-App.",
-      '<a class="knopf haupt" href="index.html">Zur Kompass-App</a><button class="knopf" type="button" data-abmelden>Abmelden</button>'),
-    marken: [{ sel: "#hinweisKnoepfe a", nr: 1 }, { sel: "#hinweisKnoepfe button", nr: 2 }], ausschnitt: { sel: ".login-karte:has(#hinweisTitel)", rand: 14 } },
-  { id: "01-hinweis-agb", geraet: "pc", vorher: zeigeHinweis("Nutzungsbedingungen", "Bitte melde dich einmal in der Kompass-App an und bestätige dort die Nutzungsbedingungen. Danach funktioniert auch die Büro-Seite.",
-      '<a class="knopf haupt" href="index.html">Zur Kompass-App</a><button class="knopf" type="button" data-abmelden>Abmelden</button>'),
-    marken: [{ sel: "#hinweisKnoepfe a", nr: 1 }, { sel: "#hinweisKnoepfe button", nr: 2 }], ausschnitt: { sel: ".login-karte:has(#hinweisTitel)", rand: 14 } },
+  { id: "01-hinweis-rolle", geraet: "pc", vorher: zeigeHinweis("Kein Zugang", "Diese Seite ist nur für das Büro und die Fahrschul-Leitung. Mit deinem Zugang kommst du hier nicht hinein. Fahrlehrer arbeiten in der Kompass-App."),
+    marken: [{ sel: "#hinweisKnoepfe .knopf", nr: 1 }], ausschnitt: { sel: ".login-karte:has(#hinweisTitel)", rand: 14 } },
+  { id: "01-hinweis-agb", geraet: "pc", hoehe: 900, vorher: async (page, h) => { await page.evaluate(() => { zeigeAgb({ id: "bu-1", email: "buero@example.org" }); }); await page.evaluate(() => { const b = document.getElementById("agbText"); b.scrollTop = b.scrollHeight; }); await page.locator("#agbHaken").check(); await h.warte(200); },
+    marken: [{ sel: "#agbText", nr: 1 }, { sel: ".agb-haken", nr: 2 }, { sel: "#agbKnopf", nr: 3 }], ausschnitt: { sel: "#agb .login-karte", rand: 14 } },
   { id: "01-hinweis-verbindung", geraet: "pc", vorher: zeigeHinweis("Keine Verbindung", "Das Profil konnte nicht geladen werden. Bitte Internet prüfen und die Seite neu laden.",
       '<button class="knopf haupt" type="button" onclick="location.reload()">Neu laden</button><button class="knopf" type="button" data-abmelden>Abmelden</button>'),
     marken: [{ sel: "#hinweisKnoepfe button:first-child", nr: 1 }, { sel: "#hinweisKnoepfe button:last-child", nr: 2 }], ausschnitt: { sel: ".login-karte:has(#hinweisTitel)", rand: 14 } },
@@ -170,8 +170,8 @@ const teil3 = [
     marken: [{ sel: "#installieren", nr: 1 }], ausschnitt: { sel: "aside.seite", rand: 6 } },
   { id: "01-abmelden", geraet: "pc", marken: [{ sel: ".nutzer-name", nr: 1 }, { sel: ".nutzer-rolle", nr: 2 }, { sel: "#abmelden", nr: 3 }], ausschnitt: { sel: ".seite-fuss", rand: 16 } },
   { id: "01-abmelden-buero", geraet: "pc", rolle: "buero", pin: true, marken: [{ sel: ".nutzer-name", nr: 1 }, { sel: "#abmelden", nr: 2 }], ausschnitt: { sel: ".seite-fuss", rand: 16 } },
-  { id: "01-index-hinweis", geraet: "pc", vorher: async (page, h) => { await page.goto(page.url().replace(/buero\.html.*$/, "index.html")); await page.waitForTimeout(2500); await page.evaluate(() => { _zeigeBueroHinweis(); }); await h.warte(400); },
-    marken: [{ sel: "#bhOeffnen", nr: 1 }, { sel: "#bhAbmelden", nr: 2 }], ausschnitt: { sel: "#bueroHinweis > div", rand: 30 } },
+  { id: "01-index-hinweis", geraet: "pc", vorher: async (page, h) => { await page.goto(page.url().replace(/buero\.html.*$/, "index.html")); await page.waitForTimeout(2500); await page.evaluate(() => { _zeigeBueroHinweis(); document.getElementById("bhAdresse").textContent = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/buero.html"; }); await h.warte(400); },
+    marken: [{ sel: "#bhAdresse", nr: 1 }, { sel: "#bhAbmelden", nr: 2 }], ausschnitt: { sel: "#bueroHinweis > div", rand: 30 } },
   { id: "01-wer-ganz-abmelden", geraet: "pc", rolle: "buero", marken: [{ sel: ".wer-ganz-ab", nr: 1 }], ausschnitt: { sel: ".wer-karte", rand: 14 } },
 ];
 export default alle([...teil1, ...teil2, ...teil3]);

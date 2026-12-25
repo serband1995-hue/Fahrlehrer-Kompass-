@@ -1,11 +1,11 @@
 [
   {
     "datei": "pdf/01-Start-und-Anmeldung.pdf",
-    "seiten": 60
+    "seiten": 59
   },
   {
     "datei": "pdf/02-Schueler-und-Akte.pdf",
-    "seiten": 63
+    "seiten": 64
   },
   {
     "datei": "pdf/03-Kalender-und-Termine.pdf",
@@ -21,10 +21,10 @@
   },
   {
     "datei": "pdf/06-Team-Statistik-und-Einstellungen.pdf",
-    "seiten": 78
+    "seiten": 80
   },
   {
     "datei": "pdf/00-Gesamt-Buero-Handbuch.pdf",
-    "seiten": 398
+    "seiten": 401
   }
 ]

@@ -383,30 +383,16 @@ for (const g of GROESSEN) {
     return f;
   });
 
-  // ---------- (g) Knopf „Zur Büro-Seite“ ----------
-  await pruefe(`G1 ${P}`, "Leitung: Knopf „Zur Büro-Seite“ sichtbar, zeigt auf buero.html, Untertitel, mind. 44 px", async () => {
-    const r = await page.evaluate(() => {
-      const a = [...document.querySelectorAll("#view a, #view button")].find((x) => /Zur Büro-Seite/i.test(x.innerText));
-      if (!a) return null;
-      const b = a.getBoundingClientRect();
-      const pf = a.querySelector(".fbl-pfeil"); const ic = a.querySelector("svg");
-      return { href: a.getAttribute("href"), h: b.height, w: b.width, t: a.innerText.replace(/\s+/g, " "), pfeil: !!pf && pf.textContent.trim() === "›" && pf.getBoundingClientRect().width > 0, svg: !!ic && ic.getBoundingClientRect().width > 0, bg: getComputedStyle(a).backgroundColor, emoji: /🖥/.test(a.innerText) };
-    });
-    if (!r) return "Knopf fehlt";
-    const f = [];
-    if (r.href !== "buero.html") f.push("zeigt auf " + r.href);
-    if (r.h < 44 || r.w <= 0) f.push(`Größe ${r.w}×${r.h}`);
-    if (!/Kalender aller Fahrlehrer, Prüfungstafel, Fristen/i.test(r.t)) f.push("Untertitel fehlt");
-    if (/[–—]/.test(r.t)) f.push("Gedankenstrich");
-    if (r.pfeil || /›/.test(r.t)) f.push("Pfeil „›“ noch da (Ohne KI-Look 17.12.2026: keine Pfeile an Knöpfen)");
-    if (!r.svg) f.push("Strichsymbol fehlt");
-    if (r.emoji) f.push("noch Emoji 🖥️");
-    if (/rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)/.test(r.bg)) f.push("Hintergrund weiß/leer: " + r.bg);
-    return f;
+  // ---------- (g) v220: App und Büro sind getrennt, kein Weg mehr ins Büro ----------
+  const wegInsBuero = () => page.evaluate(() => [...document.querySelectorAll("#view a,#view button,#drawer a,#drawer button")]
+    .filter((x) => /^zur büro-seite|büro-seite (am pc )?öffnen/i.test(x.textContent.trim()) || /buero\.html/.test((x.getAttribute("href") || "") + (x.getAttribute("onclick") || "")) || x.classList.contains("fs-buero-link")).map((x) => x.textContent.trim().slice(0, 40)));
+  await pruefe(`G1 ${P}`, "Leitung: auf der Übersicht und im Menü weder Karte noch Eintrag zur Büro-Seite, die übrigen Karten sind da", async () => {
+    const da = await page.evaluate(() => /Kalender/.test(view.innerText) && /Weitere Verwaltung/.test(view.innerText) && !!document.querySelector("#view .d-tile"));
+    return [...(da ? [] : ["Übersicht unvollständig"]), ...(await wegInsBuero())];
   });
   for (const hell of [true, false]) {
-    await pruefe(`G1b ${P}`, `Knopf „Zur Büro-Seite“ (${hell ? "hell" : "dunkel"}): Titel und Untertitel mit Kontrast mind. 4,5:1 (Richter 17.12.2026)`, async () => {
-      await page.evaluate((h) => document.body.classList.toggle("light", h), hell); await warte(page, 600);
+    await pruefe(`G1b ${P}`, `Super-Admin ohne Fahrschule, Einstellungen (${hell ? "hell" : "dunkel"}): Knopf „Zu meiner Fahrlehrer-Ansicht“ mind. 44 px, Texte mit Kontrast mind. 4,5:1`, async () => {
+      await page.evaluate((h) => { document.body.classList.toggle("light", h); window.__profAlt = _authProfile; _authProfile = { id: "u9", rolle: "super_admin", fahrschule_id: null, name: "Super Muster" }; routeSettings(); }, hell); await warte(page, 600);
       const r = await page.evaluate(() => {
         const rgb = (c) => { const m = c.match(/[\d.]+/g) || []; const k = /^color\(srgb/.test(c) ? 255 : 1; return { r: (+m[0] || 0) * k, g: (+m[1] || 0) * k, b: (+m[2] || 0) * k, a: m[3] == null ? 1 : +m[3] }; }; // color-mix() liefert „color(srgb 0..1)“
         const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
@@ -414,27 +400,25 @@ for (const g of GROESSEN) {
           let erg = schichten.length && schichten[schichten.length - 1].a >= 1 ? schichten.pop() : rgb(getComputedStyle(document.body).backgroundColor);
           while (schichten.length) { const c = schichten.pop(); erg = { r: c.r * c.a + erg.r * (1 - c.a), g: c.g * c.a + erg.g * (1 - c.a), b: c.b * c.a + erg.b * (1 - c.a), a: 1 }; } return erg; };
         const kontrast = (el) => { const a = lum(rgb(getComputedStyle(el).color)), b = lum(hinter(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
-        const els = [...document.querySelectorAll("#view .fs-buero-link .fbl-t, #view .fs-buero-link .fbl-s")];
-        return els.map((e) => [e.innerText.trim().slice(0, 30), Math.round(kontrast(e) * 100) / 100]);
+        const k = document.getElementById("fsZurEigenen"); if (!k) return null;
+        const m = k.getBoundingClientRect(), box = k.closest(".res-block");
+        return { h: m.height, breit: m.left >= 0 && m.right <= innerWidth, texte: [...box.querySelectorAll("h4,p"), k].map((e) => [e.innerText.trim().slice(0, 30), Math.round(kontrast(e) * 100) / 100]) };
       });
-      await page.evaluate(() => document.body.classList.add("light"));
-      if (!r.length) return "Titel/Untertitel nicht gefunden";
-      return r.filter((x) => x[1] < 4.5).map((x) => `„${x[0]}“ Kontrast ${x[1]}:1`);
+      await page.evaluate(() => { document.body.classList.add("light"); _authProfile = window.__profAlt; routeFahrschuleDashboard(); });
+      if (!r) return "Knopf fehlt";
+      return [...(r.h < 44 || !r.breit ? [`Knopf ${r.h} px hoch, im Bild: ${r.breit}`] : []), ...r.texte.filter((x) => x[1] < 4.5).map((x) => `„${x[0]}“ Kontrast ${x[1]}:1`)];
     });
   }
   await pruefe(`H3 ${P}`, "Start der Gesamtansicht nicht breiter als der Bildschirm", () => zuBreit(page));
-  await pruefe(`G2 ${P}`, "Büro-Rolle: Knopf sichtbar; Fahrlehrer-Rolle: kein Knopf", async () => {
-    await daten(page, "fs", "buero"); await ev(page, `routeFahrschuleDashboard()`); await warte(page, 300);
-    const buero = await page.evaluate(() => [...document.querySelectorAll("#view a")].some((x) => /Zur Büro-Seite/i.test(x.innerText) && x.getAttribute("href") === "buero.html"));
-    await daten(page, "fs", "fahrlehrer"); await ev(page, `document.getElementById("view").innerHTML=""; routeFahrschuleDashboard()`); // K12: für einen Fahrlehrer zeichnet die Gesamtansicht gar nichts (Ansicht vorher leeren)
-    await ev(page, `void 0`); await warte(page, 300);
-    const fl = await page.evaluate(() => /Zur Büro-Seite/i.test(document.getElementById("view").innerText));
-    await daten(page, "normal"); await ev(page, `routeDashboard()`); await warte(page, 300);
-    const normal = await page.evaluate(() => /Zur Büro-Seite/i.test(document.getElementById("view").innerText) || !!document.querySelector('#view a[href="buero.html"]'));
+  await pruefe(`G2 ${P}`, "Büro- und Fahrlehrer-Rolle: nirgends ein Weg zur Büro-Seite, das Büro sieht die Gesamtansicht nicht", async () => {
     const f = [];
-    if (!buero) f.push("Büro sieht den Knopf nicht");
-    if (fl) f.push("Fahrlehrer-Rolle sieht den Knopf in der Gesamtansicht");
-    if (normal) f.push("normale Fahrlehrer-App zeigt den Knopf");
+    for (const rolle of ["buero", "fahrlehrer"]) {
+      await daten(page, "fs", rolle); await ev(page, `document.getElementById("view").innerHTML=""; routeFahrschuleDashboard()`); await warte(page, 300);
+      if (await page.evaluate(() => view.innerText.trim())) f.push(rolle + ": Gesamtansicht gezeichnet");
+      f.push(...(await wegInsBuero()).map((x) => rolle + ": " + x));
+    }
+    await daten(page, "normal"); await ev(page, `routeDashboard()`); await warte(page, 300);
+    f.push(...(await wegInsBuero()).map((x) => "eigene Ansicht: " + x));
     return f;
   });
 
@@ -550,7 +534,7 @@ for (const g of GROESSEN) {
       const th = hell ? "hell" : "dunkel", gr = g.w === 412 ? "412" : "740x360";
       await daten(page, "fs");
       await page.evaluate((h) => document.body.classList.toggle("light", h), hell);
-      for (const [name, code] of [["kalender-woche-leer", `routeKalender("woche","${TAG}")`], ["kalender-tag-leer", `routeKalender("tag","${TAG}")`], ["kalender-woche-anna", `_fsCalLehrerFilter=["L1"]; routeKalender("woche","${TAG}")`], ["start-buero-knopf", `_fsCalLehrerFilter=[]; routeFahrschuleDashboard()`]]) {
+      for (const [name, code] of [["kalender-woche-leer", `routeKalender("woche","${TAG}")`], ["kalender-tag-leer", `routeKalender("tag","${TAG}")`], ["kalender-woche-anna", `_fsCalLehrerFilter=["L1"]; routeKalender("woche","${TAG}")`], ["start-uebersicht", `_fsCalLehrerFilter=[]; routeFahrschuleDashboard()`]]) {
         await ev(page, code); await warte(page, 900);
         await page.screenshot({ path: join(BILDER2, `${name}-${th}-${gr}.png`) });
       }
@@ -561,123 +545,53 @@ for (const g of GROESSEN) {
   await ctx.close();
 }
 
-// ---------- (g) Tipp auf den Knopf öffnet die Büro-Seite im selben Fenster ----------
-await pruefe("G3", "Tipp auf „Zur Büro-Seite“ öffnet buero.html im selben Fenster", async () => {
+// ---------- (g) v220: Der einzige Wechsel ist der zwischen Fahrschule und eigener Ansicht. Er wartet wie früher der Sprung ins Büro
+// auf jedes laufende und anstehende Speichern der Gesamtansicht. ----------
+async function wechselSeite(fn) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
-  const page = await ctx.newPage();
-  page.on("dialog", (d) => d.dismiss().catch(() => {}));
+  const page = await ctx.newPage(); const fragen = [];
+  page.on("dialog", (d) => { fragen.push(d.message()); d.dismiss().catch(() => {}); });
   await page.clock.setFixedTime(JETZT);
   await page.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
   await page.goto(basis + "index.html", { waitUntil: "load", timeout: 20000 });
   await warte(page, 600);
-  await page.evaluate(() => { for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) e.style.display = "none"; } });
+  await page.evaluate(() => { for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) e.style.display = "none"; }
+    const leer = async () => ({ data: [], error: null }); const q = new Proxy(function () {}, { get: (_t, k) => (k === "then" ? (ok) => ok({ data: [], error: null }) : k === "single" || k === "maybeSingle" ? leer : () => q), apply: () => q });
+    window.getSupa = () => ({ from: () => q, rpc: leer, auth: { getUser: leer, getSession: leer } }); });
   try {
-    await daten(page, "fs");
-    await ev(page, `routeFahrschuleDashboard()`); await warte(page, 300);
-    const k = page.locator("#view a", { hasText: /Zur Büro-Seite/i });
-    if (!(await k.count())) return "Knopf fehlt";
-    const seiten = ctx.pages().length;
-    await Promise.all([page.waitForURL(/buero\.html/, { timeout: 5000 }), k.first().click()]);
-    if (ctx.pages().length !== seiten) return "neues Fenster geöffnet";
-    return null;
+    await daten(page, "fs", "super_admin");
+    await page.evaluate(() => { _fsPersonalBackup = { students: [], lessons: [], exams: [] }; routeSettings(); }); await warte(page, 300);
+    return await fn(page, fragen);
   } finally { await ctx.close(); }
-});
-
-// ---------- (g) Speichern läuft, das nächste steht schon an: erst wechseln, wenn nichts mehr offen ist ----------
-await pruefe("G4", "„Zur Büro-Seite“ während Speichern (1200 ms) + anstehendem Speichern: Wechsel erst danach, „Speichere …“ sichtbar", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
-  const page = await ctx.newPage();
-  page.on("dialog", (d) => d.dismiss().catch(() => {}));
-  await page.clock.setFixedTime(JETZT);
-  await page.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
-  await page.goto(basis + "index.html", { waitUntil: "load", timeout: 20000 });
-  await warte(page, 600);
-  await page.evaluate(() => { for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) e.style.display = "none"; } localStorage.removeItem("__k2probe"); });
-  try {
-    await daten(page, "fs");
-    await ev(page, `routeFahrschuleDashboard()`); await warte(page, 300);
-    if (!(await page.locator("#fsBueroLink").count())) return "Knopf fehlt";
-    // Speichern-Attrappe: jedes Speichern dauert 1200 ms; beim Verlassen der Seite den Stand festhalten
-    await page.evaluate(() => {
-      window.__laeuft = 0; window.__fertig = 0;
-      window._fsSyncAggJetztKern = async () => { _fsSyncDebounce = null; __laeuft++; await new Promise((ok) => setTimeout(ok, 1200)); __laeuft--; __fertig++; return true; };
-      window.addEventListener("beforeunload", () => localStorage.setItem("__k2probe", JSON.stringify({ laeuft: __laeuft, fertig: __fertig, ansteht: !!_fsSyncDebounce, p: !!_fsSyncLaeuftP, toast: document.getElementById("toast").textContent })));
-      _fsSyncAggJetzt(); _fsSyncDebounce = setTimeout(_fsSyncAggJetzt, 400);
-    });
-    await Promise.all([page.waitForURL(/buero\.html/, { timeout: 8000 }), page.locator("#fsBueroLink").click()]);
-    const r = await page.evaluate(() => JSON.parse(localStorage.getItem("__k2probe") || "null"));
-    if (!r) return "kein Stand beim Seitenwechsel festgehalten";
-    const f = [];
-    if (r.laeuft || r.p) f.push("beim Wechsel lief noch ein Speichern");
-    if (r.ansteht) f.push("beim Wechsel stand noch ein Speichern an");
-    if (r.fertig < 2) f.push("nur " + r.fertig + " Speichern fertig (erwartet 2)");
-    if (!/Speichere/.test(r.toast)) f.push("keine Rückmeldung „Speichere …“ (Toast: " + r.toast + ")");
-    return f;
-  } finally { await ctx.close(); }
-});
-await pruefe("G5", "langes Speichern (3 s): Hinweis bleibt stehen, Knopf zeigt „Speichere …“ und ist gesperrt; andere Seite gewählt: kein Sprung mehr, Hinweis weg", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
-  const page = await ctx.newPage();
-  page.on("dialog", (d) => d.dismiss().catch(() => {}));
-  await page.clock.setFixedTime(JETZT);
-  await page.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
-  await page.goto(basis + "index.html", { waitUntil: "load", timeout: 20000 });
-  await warte(page, 600);
-  await page.evaluate(() => { for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) e.style.display = "none"; } });
-  try {
-    await daten(page, "fs");
-    await ev(page, `routeFahrschuleDashboard()`); await warte(page, 300);
-    await page.evaluate(() => {
-      window._fsSyncAggJetztKern = async () => { _fsSyncDebounce = null; await new Promise((ok) => setTimeout(ok, 3000)); return true; };
-      _fsSyncAggJetzt();
-    });
-    let gesprungen = false;
-    page.on("framenavigated", (fr) => { if (fr === page.mainFrame() && /buero\.html/.test(fr.url())) gesprungen = true; });
-    await page.locator("#fsBueroLink").click(); await warte(page, 2200);
-    const f = [];
-    const mitte = await page.evaluate(() => { const t = document.getElementById("toast"), k = document.getElementById("fsBueroLink"); return { zeigt: t.classList.contains("show") && /Speichere/.test(t.textContent), busy: !!k && k.getAttribute("aria-busy") === "true" && /Speichere/.test(k.innerText) && getComputedStyle(k).pointerEvents === "none" }; });
-    if (!mitte.zeigt) f.push("Hinweis „Speichere …“ nach 2 s schon weg");
-    if (!mitte.busy) f.push("Knopf zeigt beim Warten nicht „Speichere …“ oder ist nicht gesperrt");
-    await ev(page, `routeFahrschuleLehrer()`);
-    await warte(page, 1500);
-    if (gesprungen || /buero\.html/.test(page.url())) f.push("ist trotzdem zur Büro-Seite gesprungen");
-    const t = await page.evaluate(() => { const t = document.getElementById("toast"); return t.classList.contains("show") ? t.textContent : ""; });
-    if (/Speichere/.test(t)) f.push("Hinweis „Speichere …“ bleibt stehen");
-    return f;
-  } finally { await ctx.close(); }
-});
-
-await pruefe("G6", "Menü-Eintrag „Büro-Seite am PC öffnen“ (ohne Knopf auf der Seite): ohne Bedienung Wechsel nach dem Speichern, nach Tipp auf eine andere Seite kein Sprung", async () => {
-  const f = [];
-  for (const mitTipp of [false, true]) {
-    const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
-    const page = await ctx.newPage();
-    page.on("dialog", (d) => d.dismiss().catch(() => {}));
-    await page.clock.setFixedTime(JETZT);
-    await page.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
-    await page.goto(basis + "index.html", { waitUntil: "load", timeout: 20000 });
-    await warte(page, 600);
-    await page.evaluate(() => { for (const id of ["loginOverlay", "splash"]) { const e = document.getElementById(id); if (e) e.style.display = "none"; } });
-    try {
-      await daten(page, "fs");
-      await ev(page, `routeFahrschuleDashboard(); routeFahrschuleLehrer()`); await warte(page, 300);
-      let gesprungen = false;
-      page.on("framenavigated", (fr) => { if (fr === page.mainFrame() && /buero\.html/.test(fr.url())) gesprungen = true; });
-      await page.evaluate(() => {
-        window._fsSyncAggJetztKern = async () => { _fsSyncDebounce = null; await new Promise((ok) => setTimeout(ok, 1500)); return true; };
-        _fsSyncAggJetzt();
-        if (document.getElementById("fsBueroLink")) throw new Error("Knopf darf hier nicht da sein");
-        _fsZurBueroSeite(null);
-      });
-      await warte(page, 400);
-      if (mitTipp) await page.evaluate(() => { document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); routeFahrschuleDashboard(); });
-      await warte(page, 2200);
-      if (!mitTipp && !gesprungen) f.push("ohne Bedienung nicht zur Büro-Seite gewechselt");
-      if (mitTipp && gesprungen) f.push("nach Tipp auf eine andere Seite trotzdem gesprungen");
-    } finally { await ctx.close(); }
-  }
-  return f;
-});
+}
+const tippeEigene = (page) => page.click('#ksStartKasten [data-ks-start="eigen"]', { timeout: 5000 });
+await pruefe("G3", "Einstellungen › „Fahrlehrer-Ansicht“: Wechsel in die eigene Ansicht, Adresse bleibt die App", () => wechselSeite(async (page) => {
+  const vorher = page.url().split("#")[0]; await tippeEigene(page); await warte(page, 700);
+  return [...((await page.evaluate(() => !!_fsAgg)) ? ["noch in der Fahrschule"] : []), ...(page.url().split("#")[0] === vorher ? [] : ["Adresse " + page.url()])];
+}));
+await pruefe("G4", "Wechsel während Speichern (1200 ms) + anstehendem Speichern: erst danach, nichts läuft mehr", () => wechselSeite(async (page) => {
+  await page.evaluate(() => {
+    window.__laeuft = 0; window.__fertig = 0; window.__stand = null;
+    window._fsSyncAggJetztKern = async () => { _fsSyncDebounce = null; __laeuft++; await new Promise((ok) => setTimeout(ok, 1200)); __laeuft--; __fertig++; return true; };
+    const alt = _fsSetDrawer; window._fsSetDrawer = (an) => { if (!an && !__stand) __stand = { laeuft: __laeuft, fertig: __fertig, ansteht: !!_fsSyncDebounce, p: !!_fsSyncLaeuftP }; return alt(an); };
+    _fsSyncAggJetzt(); _fsSyncDebounce = setTimeout(_fsSyncAggJetzt, 400);
+  });
+  await tippeEigene(page); await page.waitForFunction(() => window.__stand, null, { timeout: 9000 }).catch(() => {});
+  const r = await page.evaluate(() => window.__stand); if (!r) return "nicht gewechselt";
+  return [...(r.laeuft || r.p ? ["beim Wechsel lief noch ein Speichern"] : []), ...(r.ansteht ? ["beim Wechsel stand noch ein Speichern an"] : []), ...(r.fertig < 2 ? ["nur " + r.fertig + " Speichern fertig (erwartet 2)"] : [])];
+}));
+await pruefe("G5", "langes Speichern (3 s): bis dahin bleibt die Fahrschule, die Knöpfe sind gesperrt, dann die eigene Ansicht", () => wechselSeite(async (page) => {
+  await page.evaluate(() => { window._fsSyncAggJetztKern = async () => { _fsSyncDebounce = null; await new Promise((ok) => setTimeout(ok, 3000)); return true; }; _fsSyncAggJetzt(); });
+  await tippeEigene(page); await warte(page, 2000);
+  const mitte = await page.evaluate(() => ({ agg: !!_fsAgg, zu: [...document.querySelectorAll("#ksStartKasten [data-ks-start]")].every((b) => b.disabled), t: (document.querySelector("#ksStartKasten .ks-meldung") || {}).textContent })); await warte(page, 1800);
+  return [...(mitte.agg ? [] : ["zu früh gewechselt"]), ...(mitte.zu ? [] : ["Knöpfe nicht gesperrt"]), ...(/Wechsle/.test(mitte.t) ? [] : ["keine Rückmeldung: " + mitte.t]), ...((await page.evaluate(() => !!_fsAgg)) ? ["nach dem Speichern nicht gewechselt"] : [])];
+}));
+await pruefe("G6", "Speichern scheitert: Rückfrage, bei „Nein“ bleibt die Fahrschule samt gemerkter Wahl", () => wechselSeite(async (page, fragen) => {
+  await page.evaluate(() => { KS_START.setzen(_authProfile, "gesamt"); routeSettings(); window._fsSyncAggJetztKern = async () => { _fsSyncDebounce = null; _fsUngespeichert = true; return false; }; _fsUngespeichert = true; }); await warte(page, 200);
+  await tippeEigene(page); await warte(page, 900);
+  const r = await page.evaluate(() => ({ agg: !!_fsAgg, w: KS_START.lesen(_authProfile) }));
+  return [...(fragen.length === 1 && /Nicht alle Änderungen konnten gespeichert werden/.test(fragen[0]) ? [] : ["Rückfrage: " + fragen.join(" | ")]), ...(r.agg ? [] : ["trotzdem gewechselt"]), ...(r.w === "gesamt" ? [] : ["gemerkt: " + r.w])];
+}));
 
 await browser.close();
 server.close();
