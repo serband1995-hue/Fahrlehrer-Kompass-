@@ -86,6 +86,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/pruefungstestfahrt-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/pruefungsreife-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/testfahrt-freigabe-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/testfahrt-stellen-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45c-strecken-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45c-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w44-sql-test.mjs
