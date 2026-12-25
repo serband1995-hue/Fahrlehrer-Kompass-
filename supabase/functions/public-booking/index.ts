@@ -764,7 +764,10 @@ async function angebotAnlegen(req: Request): Promise<Response> {
   const regeln = await ladeRegeln(lehrer.id);
   const belegt = await belegtAm(lehrer, datum, null); // die Zeit muss im Kalender wirklich frei sein (ein wiederhergestellter Termin blockiert)
   const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
-  if (g) return json({ error: g.text, code: g.code }, 409);
+  if (g) {
+    const urlaub = g.code === "belegt" && (await bueroUrlaub(lehrer.id, datum, datum)).length > 0; // den Grund nennen: im Büro-Kalender sieht die Zeit sonst frei aus
+    return json({ error: urlaub ? "Der Fahrlehrer hat an diesem Tag Urlaub." : g.text, code: g.code }, 409);
+  }
   let sq = supa.from("schueler").select("id, name, email, telefon, fahrschule_id, fahrlehrer_id, inaktiv_seit, zahlung_gesperrt_seit").in("id", [...new Set(schueler_ids as string[])]).eq("fahrschule_id", lehrer.fahrschule_id);
   if (!["buero", "fahrschule_admin", "super_admin"].includes(caller.rolle)) sq = sq.eq("fahrlehrer_id", caller.id); // nur Büro, Leitung, Super-Admin dürfen fremde Schüler anschreiben
   const { data: sch, error: sErr } = await sq;
