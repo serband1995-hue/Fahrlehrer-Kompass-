@@ -114,7 +114,9 @@ insert into kalender_termine(id,fahrschule_id,schueler_id,datum,geloescht,storni
 const fr=async d=>(await q(`select t.id from kalender_termine t where storniert_am is not null and storno_frist_vorbei(t,'${d}') order by 1`)).map(r=>r.id).join();
 ok("31.12.2031","",await fr("2031-12-31")); ok("01.01.2032","best_x,gel_x",await fr("2032-01-01")); ok("01.01.2033 (aktiv nie)","arch_x,best_x,fehlt_x,gel_x,theo_x",await fr("2033-01-01"));
 await db.exec("alter table kalender_termine disable trigger user; update kalender_termine set storniert_am='2020-01-01' where storniert_am is not null; alter table kalender_termine enable trigger user");
-ok("Fristlauf",2,(await q("select stornierte_aufraeumen('2032-01-01') n"))[0].n); ok("danach","akt_x,arch_x,fehlt_l,fehlt_x,theo_x",(await q("select id from kalender_termine order by 1")).map(r=>r.id).join());
+// Aus alter Sicherung wieder aktiv, Kennzeichen noch da: Der Fristlauf nimmt nur Gelöschtes
+await db.exec("alter table kalender_termine disable trigger user; insert into kalender_termine(id,fahrschule_id,schueler_id,datum,geloescht,storniert_am) select 'sich',fahrschule_id,'fehlt','2015-01-01',false,'2020-01-01' from kalender_termine where id='best_x'; alter table kalender_termine enable trigger user");
+ok("Fristlauf",2,(await q("select stornierte_aufraeumen('2032-01-01') n"))[0].n); ok("danach","akt_x,arch_x,fehlt_l,fehlt_x,sich,theo_x",(await q("select id from kalender_termine order by 1")).map(r=>r.id).join());
 // Viel Storniertes darf dem Papierkorb nicht den Platz nehmen (Grenze 5000 je Nacht)
 await db.exec(`alter table kalender_termine disable trigger user; insert into kalender_termine(id,fahrschule_id,schueler_id,datum,geloescht,geloescht_am,storniert_am) select 'v'||n,'${A}','akt','2026-01-01',true,'2026-01-02','2026-01-02' from generate_series(1,5200) n;
 insert into kalender_termine(id,fahrschule_id,schueler_id,datum,geloescht,geloescht_am) values('zz_plan','${A}','akt','2026-02-01',true,'2026-01-02'); alter table kalender_termine enable trigger user`);

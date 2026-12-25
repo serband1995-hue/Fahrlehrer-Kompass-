@@ -185,7 +185,7 @@ create or replace function public.stornierte_aufraeumen(p_heute date default (no
  language plpgsql security definer set search_path to 'public' as $f$
 begin
   return cardinality(public.stornierte_weg(array(select t.id from public.kalender_termine t
-    where ((t.storniert_am is not null and t.storniert_am < now() - interval '7 days') or t.admin_entfernt_am < now() - interval '7 days')
+    where ((t.geloescht and t.storniert_am is not null and t.storniert_am < now() - interval '7 days') or t.admin_entfernt_am < now() - interval '7 days')
       and t.datum < make_date(extract(year from p_heute)::int - 5, 1, 1) -- schneller Vorfilter, die Regel steht in storno_frist_vorbei
       and public.storno_frist_vorbei(t, p_heute) limit 5000), 'Aufbewahrung vorbei (5 Jahre)'));
 end $f$;

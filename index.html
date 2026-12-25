@@ -16035,7 +16035,7 @@ async function _stornoNachholen(){
         if(w.zeile&&!weg.has(id)){
           if(w.zeile.fahrschule_id!==schule)continue;
           const {error}=await supa.from("kalender_termine").insert(Object.assign({},w.zeile,{ geloescht:true, aktualisiert_am:nowIso, payload:Object.assign({},w.zeile.payload,{ storno:w.storno }) }));
-          if(error&&error.code!=="P0001")throw error;
+          if(error&&error.code!=="P0001"&&error.code!=="23505")throw error; // 23505: gibt es schon, gehört inzwischen jemand anderem
           geschrieben=true;
         }
       } else if(!r.geloescht){

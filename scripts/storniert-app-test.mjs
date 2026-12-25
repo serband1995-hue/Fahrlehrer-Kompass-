@@ -481,6 +481,16 @@ await pruefe("S16c", "15 Tage ohne Netz: Antwort und Grund verfallen nicht; ein 
   if (J(await merker()) !== "{}") f.push("Merker übrig"); return f;
 });
 
+await pruefe("S16e", "Stunde gehört auf dem Server inzwischen jemand anderem (Anlegen scheitert): Merker hängt nicht, fremde Zeile bleibt", async () => {
+  await uhrzurueck(); await neu([{ id: "fr", date: GESTERN }], { hoch: false }); const f = [];
+  await loesche("fr"); await antwort("ja"); await grund("Doppelt eingetragen"); await warte(p, 100); if (!((await merker()).fr || {}).zeile) return "Vorbereitung: keine Zeile im Merker";
+  // Für diese Person unsichtbar (Lese-Regel): Das Lesen findet nichts, das Anlegen meldet „gibt es schon“
+  await p.evaluate(() => { const g = window.getSupa, s = g(); window.__g = g; const von = s.from.bind(s); window.__ins = 0;
+    window.getSupa = () => Object.assign({}, s, { from: (t) => { const q = von(t); return t !== "kalender_termine" ? q : new Proxy(q, { get: (_z, k) => (k !== "insert" ? q[k] : (w) => { if (w.id !== "fr") return q.insert(w); window.__ins++; return Promise.resolve({ data: null, error: { code: "23505", message: "doppelt" } }); }) }); } }); });
+  await bruecke(); const n = await p.evaluate(() => { window.getSupa = window.__g; return window.__ins; });
+  if (n !== 1) f.push(n + " Versuche"); if (J(await merker()) !== "{}") f.push("Merker hängt: " + J(Object.keys(await merker()))); return f;
+});
+
 await pruefe("S16d", "Büro verschiebt den Termin, während das Fenster offen ist: nichts wird gelöscht, Hinweis kommt", async () => {
   await uhrzurueck(); await neu([{ id: "o" }]); const f = [];
   await loesche("o"); await antwort("ja"); await p.evaluate((d) => { DB.lessons.find((l) => l.id === "o").date = d; }, MORGEN); await grund("Doppelt eingetragen"); await warte(p, 150);
