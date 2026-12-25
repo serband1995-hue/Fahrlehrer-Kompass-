@@ -547,6 +547,10 @@ async function arbeitstag(page, u, davor, tief) {
       await page.evaluate(([lid, sid]) => { try { closeSheet(); } catch (e) {} openEventSheet("lesson", lid, sid); }, [lid, sid]); await warte(page, 300);
       await page.click("#esEdit"); await warte(page, 300);
       await page.fill("#esDate", UEBERMORGEN); await page.click("#esSave"); await warte(page, 400);
+      // Urlaub vom Büro (25.12.2026): Berta hat ab UEBERMORGEN Urlaub (ur-1) → genau bei ihr muss die Rückfrage „Urlaub“ kommen, bei allen anderen keine
+      const frage = await page.evaluate(() => (document.querySelector("#kfJa") ? document.querySelector(".kf-liste").innerText : ""));
+      if (/Urlaub/.test(frage) !== (u.id === "u-berta")) return "Rückfrage wegen Urlaub: „" + frage + "“";
+      if (u.id === "u-berta") { await page.click("#kfJa"); await warte(page, 400); }
       await flush(page);
       const z = tab.kalender_termine.find((t) => t.id === lid);
       return z && z.datum === UEBERMORGEN && z.fahrlehrer_id === u.id ? null : "Datum in der Datenbank: " + (z && z.datum);

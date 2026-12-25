@@ -989,6 +989,9 @@ const W45B_NEU = `  done=ueRund(done); plan=ueRund(plan); // W45b: Kommazahlen-R
   return {done,plan,total:ueRund(done+plan),fcCounted:ueRund(fcCounted),fcDone:ueRund(fcDone),fcOffen:ueRund(fcOffen),fcWartet:ueRund(fcWartet),fcFehlt:ueRund(fcFehlt)};`;
 const W45B_ALT = "  return {done,plan,total:done+plan,fcCounted,fcDone,fcOffen,fcWartet,fcFehlt};";
 function w45bZurueck(q) { if (!q.includes(W45B_NEU)) throw new Error("W45b-Stelle fehlt in ueRange"); return q.replace(W45B_NEU, W45B_ALT); }
+// Urlaub vom Büro (25.12.2026): dayEvents bekommt genau eine Zeile dazu (Anzeige-Block, art „block“ = 0 UE). Nur sie wird entfernt,
+// der Rest bleibt streng verglichen. Dass der Urlaub nichts mitzählt, prüft urlaub-eigen-test.mjs (E3).
+const urlaubZurueck = (q) => q.replace(/\n  const bu=_bueroUrlaubTermin\(iso\); if\(bu\)ev\.push\(\{kind:"urlaub",id:bu\.id,von:bu\.von,bis:bu\.bis,art:"block",sid:null,name:bu\.name,status:"geplant",fc:null,note:""\}\); \/\/ Urlaub vom Büro \(nur eigene Ansicht\)(?=\n)/, "");
 // Vergleichsstand: FAHR_BASIS, sonst Abzweigpunkt dieses Zweigs von origin/main (Stand vor dem Bau).
 const BASIS = process.env.FAHR_BASIS || (() => { const m = spawnSync("git", ["-C", REPO, "merge-base", "HEAD", "origin/main"], { encoding: "utf8" }); return m.status === 0 ? m.stdout.trim() : "main"; })();
 await pruefe("F4c", "Rechnen/Abgleich unverändert gegenüber " + BASIS.slice(0, 10) + " (ueRange, dayEvents, dayFreeSlots, nextLessonEvents, themenDesTages, stundenProtokollText, save, pushToCloud, _fsSyncAggChanges)", async () => {
@@ -1001,7 +1004,7 @@ await pruefe("F4c", "Rechnen/Abgleich unverändert gegenüber " + BASIS.slice(0,
     let a = schneide(alt, n), b = schneide(neu, n);
     // W21: Prüfungen kommen aus der neuen Quelle; nur diese drei Stellen sind absichtlich anders.
     // Auf beiden Seiten zurückdrehen: liegt die Basis schon nach W21 (z. B. auf main), stünde der W21-Text sonst nur links.
-    if (n === "dayEvents") { if (a && a.includes("_ptIstSpiegel(")) a = w21Zurueck(a); if (b) b = w21Zurueck(b); }
+    if (n === "dayEvents") { if (a) a = urlaubZurueck(a); if (b) b = urlaubZurueck(b); if (a && a.includes("_ptIstSpiegel(")) a = w21Zurueck(a); if (b) b = w21Zurueck(b); }
     if (n === "ueRange") { if (a && a.includes("ueRund(")) a = w45bZurueck(a); if (b) b = w45bZurueck(b); }
     if (a === null) continue;
     if (b === null) fl.push(`${n} fehlt`); else if (a !== b) fl.push(`${n} geändert`);
