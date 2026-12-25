@@ -4804,7 +4804,7 @@ function _tabHinweis() {
   const h = document.createElement("div"); h.id = "w46TabHinweis"; h.setAttribute("role", "alert");
   h.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;gap:10px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 10px 6px 14px;background:#92400e;color:#fff;font-size:13px;line-height:1.3;box-shadow:0 2px 8px rgba(0,0,0,.25);";
   h.innerHTML = '<span style="flex:1;min-width:0;">Die App ist in einem anderen Fenster offen.<br><b>Hier speichert sie nichts.</b></span><button type="button" style="flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#92400e;font-weight:700;font-size:14px;">Hier nutzen</button>';
-  h.querySelector("button").addEventListener("click", () => { _tabUebernehmen(); location.reload(); });
+  h.querySelector("button").addEventListener("click", () => location.reload()); // übernommen wird erst beim Start der neu geladenen Seite, siehe _tabWiederDa
   document.body.appendChild(h);
 }
 try { if (document.visibilityState !== "hidden" || !localStorage.getItem(_TAB_KEY)) _tabUebernehmen(); } catch (e) {}
@@ -4817,7 +4817,9 @@ function _tabWiederDa() {
   let inArbeit = false;
   try { const sh = document.getElementById("sheet"), a = document.activeElement; inArbeit = !!(sh && sh.classList.contains("open")) || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); } catch (e) {}
   if (inArbeit) { _tabHinweis(); return; }
-  _tabUebernehmen(); location.reload();
+  // v220: Nicht schon vorher übernehmen. Fragt der Browser wegen ungespeicherter Änderungen nach und man bricht ab, bliebe dieses Fenster
+  // sonst mit altem Stand und Schreibrecht stehen. So steht dann der Hinweis da, und es speichert nichts.
+  _tabHinweis(); location.reload();
 }
 window.addEventListener("pageshow", _tabWiederDa);
 // Bewusst KEINE Freigabe beim Schließen: ein übrig gebliebenes Fenster hat einen alten Stand im Arbeitsspeicher und dürfte sonst wieder
@@ -4907,7 +4909,7 @@ function _openNeuesPasswortSheet(){
     try{
       const supa=getSupa();
       const vorher=await fuerKonto, jetzt=await kontoId();
-      if(vorher&&jetzt&&vorher!==jetzt){ toast("In einem anderen Tab ist inzwischen ein anderes Konto angemeldet. Das Passwort wurde nicht geändert. Bitte den Link noch einmal öffnen."); return; }
+      if(vorher&&jetzt&&vorher!==jetzt){ toast("In einem anderen Tab ist inzwischen ein anderes Konto angemeldet. Das Passwort wurde nicht geändert. Bitte über „Passwort vergessen?“ einen neuen Link anfordern."); return; }
       const {error}=await supa.auth.updateUser({password:a});
       if(error)throw error;
       closeSheet();
@@ -4997,7 +4999,7 @@ function _profilNachladen(uid){
       if (error || !data) throw error || new Error("leer");
       _profilMerken(Object.assign({}, data, { fahrschule_name: _authProfile && _authProfile.fahrschule_name, fahrschule_slug: _authProfile && _authProfile.fahrschule_slug }));
       // „Fährt selbst“ geändert: Startansicht ist eine andere → neu starten (Prüf-Team 21.11.)
-      if (!data.aktiv || (data.rolle !== "buero" && AGB_VERSION && data.agb_akzeptiert_version !== AGB_VERSION) || data.rolle !== (_authProfile && _authProfile.rolle) || (data.faehrt_selbst === true) !== !!(_authProfile && _authProfile.faehrt_selbst === true)) { location.reload(); return; }
+      if (!data.aktiv || (data.rolle !== "buero" && AGB_VERSION && data.agb_akzeptiert_version !== AGB_VERSION) || data.rolle !== (_authProfile && _authProfile.rolle) || (data.faehrt_selbst === true) !== !!(_authProfile && _authProfile.faehrt_selbst === true)) { _verlassenGeklaert = true; location.reload(); return; }
       _authProfile = Object.assign({}, _authProfile, data);
     } catch (e) { _profilNachladen(uid); }
   }, 20000);
@@ -9608,6 +9610,12 @@ document.addEventListener("visibilitychange",()=>{
 // v220: In der Fahrschul-Ansicht liegt eine Änderung bis zum Speichern (1,5 s) nur im Fenster. Verlässt man die Seite vorher (z. B. über das
 // Lesezeichen zum Büro) oder schlug das Speichern fehl, fragt der Browser nach. Beim Abmelden hat die App schon selbst gefragt.
 let _verlassenGeklaert=false;
+// Tipp auf Telefonnummer oder E-Mail öffnet nur das Telefon, die Seite bleibt: keine Rückfrage
+document.addEventListener("click",e=>{
+  const a=e.target&&e.target.closest&&e.target.closest("a[href]");
+  if(!a||_verlassenGeklaert||!/^(tel|mailto|sms|whatsapp|webcal):/i.test(a.getAttribute("href")||""))return;
+  _verlassenGeklaert=true; setTimeout(()=>{ _verlassenGeklaert=false; },1000);
+},true);
 window.addEventListener("beforeunload",e=>{
   if(!_fsAgg||_verlassenGeklaert||!(_fsSyncLaeuftP||_fsSyncDebounce||_fsUngespeichert)||_lokalerSpeicherGehoertAnderem())return;
   e.preventDefault(); e.returnValue="";

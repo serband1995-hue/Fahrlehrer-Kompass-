@@ -7025,7 +7025,11 @@ async function pwLinkEinloesen() {
   clearTimeout(uhr);
   if (pwFertig) return;
   const user = r.data && (r.data.user || (r.data.session && r.data.session.user));
-  if (!r.error && user) { pwFertig = true; zeigeNeuesPasswort(user); return; }
+  if (!r.error && user) {
+    pwFertig = true;
+    ANMELDE_SPEICHER.schreib(BA.neuesPw, JSON.stringify({ id: user.id, t: Date.now() })); // ein zweiter Büro-Tab kann den Merker inzwischen weggeräumt haben
+    zeigeNeuesPasswort(user); return;
+  }
   if (nr !== pwLauf) return; // ein neuer Versuch läuft schon
   if (netzFehler(r.error)) { ohneNetz(); return; }
   // Ein ungültiger Link hebt die Pflicht aus einem früheren Link nicht auf

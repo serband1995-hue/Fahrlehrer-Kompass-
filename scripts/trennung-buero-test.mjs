@@ -1,7 +1,7 @@
 // v220: Büro mit eigener Anmeldung (getrennt von der App), Passwort vergessen und Nutzungsbedingungen im Büro.
 // Läuft mit der ECHTEN Supabase-Bibliothek aus vendor/: Nur so zeigt sich, unter welchem Namen die Sitzung liegt und was „Abmelden“
 // wirklich beendet. Alle Anfragen an Supabase beantwortet dieser Test selbst, nichts verlässt den Rechner (keine echte Datenbank, keine Mails).
-// B1–B26 stehen im Entwurf zur Trennung, B27–B34 sind Funde des Prüf-Teams. Nur einzelne Fälle:  NUR=B9,B22
+// B1–B26 stehen im Entwurf zur Trennung, B27–B37 sind Funde des Prüf-Teams. Nur einzelne Fälle:  NUR=B9,B22
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/trennung-buero-test.mjs      Gegenprobe: KOMPASS_ROOT=/pfad/anderer/stand
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -111,7 +111,7 @@ async function welt({ breite = 1280, hoehe = 800, dunkel = false, sw = false, vo
     return json(200, {});
   });
   W.ctx = ctx;
-  W.seite = async (pfad) => { const p = await ctx.newPage(); p.on("pageerror", (e) => W.fehler.push(String(e).slice(0, 160))); p.fenster = []; p.on("dialog", (d) => { p.fenster.push(d.type()); d.accept().catch(() => {}); }); if (pfad) await p.goto(basis + pfad, { waitUntil: "load" }); return p; };
+  W.seite = async (pfad) => { const p = await ctx.newPage(); p.on("pageerror", (e) => W.fehler.push(String(e).slice(0, 160))); p.fenster = []; p.on("dialog", (d) => { p.fenster.push(d.type()); (p.antwort === "abbrechen" ? d.dismiss() : d.accept()).catch(() => {}); }); if (pfad) await p.goto(basis + pfad, { waitUntil: "load" }); return p; };
   // Gerätespeicher vor dem ersten Start füllen (auf einer Seite ohne eigenes Skript)
   W.speicher = async (werte) => { const p = await ctx.newPage(); await p.goto(basis + "fonts/fonts.css"); await p.evaluate((w) => { for (const [k, v] of Object.entries(w)) localStorage.setItem(k, v); }, werte); await p.close(); };
   W.zahl = (pfad, suche) => W.log.filter((x) => x.pfad === pfad && (!suche || x.suche.includes(suche))).length;
@@ -571,6 +571,40 @@ await fall("B34", async () => {
   pruefe("B34", "[App] alles gespeichert: keine Rückfrage", [g, soll(da, "nicht gespeichert"), soll(!b.fenster.length, "Rückfrage: " + b.fenster)]); await V.ctx.close();
   const [X, c, h] = await start(); await aendere(c); await c.evaluate(() => { doLogout({ ohneFrage: true }); }).catch(() => {}); await wartAuf(() => appAnmeldung(c), 15000);
   pruefe("B34", "[App] Abmelden: keine doppelte Rückfrage des Browsers", [h, soll(!c.fenster.includes("beforeunload"), "Rückfrage: " + c.fenster)]); await X.ctx.close();
+});
+await fall("B35", async () => {
+  // App in zwei Fenstern: Fenster A (Fahrschul-Ansicht, noch nicht gespeichert) kommt zurück, die Rückfrage des Browsers wird abgebrochen.
+  // A darf danach nichts speichern, sonst überschreibt es den neuen Stand aus Fenster B.
+  const id = KONTO.leitungFaehrt, W = await welt(); await W.speicher({ [ALT]: JSON.stringify(W.neueSitzung(id)), "serband-data-owner": id, [UM]: "1" });
+  const a = await W.seite("index.html"), f = [soll(await wartAuf(() => appKonto(a), 12000), "A nicht angemeldet")]; await a.mouse.click(5, 5); await a.waitForTimeout(1500);
+  await a.evaluate(() => _fsEnterAggMode(_authProfile.fahrschule_id)); f.push(soll(await wartAuf(() => a.evaluate(() => !!_fsAgg && !!_fsBaseline)), "keine Fahrschul-Ansicht"));
+  await a.mouse.click(5, 5); await a.evaluate(() => { _fsUngespeichert = true; window.__alt = 1; if (document.activeElement) document.activeElement.blur(); });
+  const b = await W.seite("index.html"); f.push(soll(await wartAuf(() => appKonto(b), 12000), "B nicht angemeldet")); await b.waitForTimeout(1500);
+  await b.evaluate(() => { DB.lessons.push({ id: "neu-in-B", sid: null, date: "2026-12-28", von: "14:00", bis: "15:00", art: "block" }); save(); }); await b.waitForTimeout(500);
+  a.antwort = "abbrechen"; const lage = () => a.evaluate(() => ({ alt: !!window.__alt, fremd: _tabFremd(), hinweis: !!document.getElementById("w46TabHinweis") }));
+  await a.evaluate(() => { setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 50); }); await wartAuf(async () => a.fenster.length > 0, 5000); await a.waitForTimeout(500);
+  const eins = await lage(); pruefe("B35", "[App] „Abbrechen“ beim Neuladen: Das Fenster mit altem Stand bekommt kein Schreibrecht, der Hinweis steht da", [...f, soll(a.fenster.includes("beforeunload"), "keine Rückfrage"), soll(eins.alt && eins.fremd && eins.hinweis, JSON.stringify(eins))]);
+  a.fenster.length = 0; await a.evaluate(() => { setTimeout(() => document.querySelector("#w46TabHinweis button").click(), 50); }); await wartAuf(async () => a.fenster.length > 0, 5000); await a.waitForTimeout(500);
+  const zwei = await lage(); await a.evaluate(() => { window.confirm = () => true; return _fsExitAggMode(); }); await a.evaluate(() => { save(); }); await a.waitForTimeout(1500);
+  pruefe("B35", "[App] „Hier nutzen“ und „Abbrechen“: ebenso, der Stand aus dem anderen Fenster bleibt auf dem Gerät", [soll(zwei.alt && zwei.fremd && zwei.hinweis, JSON.stringify(zwei)), soll(await a.evaluate(() => /neu-in-B/.test(localStorage.getItem(STORE_KEY) || "")), "Termin aus Fenster B überschrieben")]);
+  a.antwort = null; await a.evaluate(() => { setTimeout(() => { const k = document.querySelector("#w46TabHinweis button"); if (k) k.click(); else location.reload(); }, 50); }); await a.waitForTimeout(1500); await wartAuf(() => appKonto(a), 12000); await a.waitForTimeout(1000);
+  pruefe("B35", "[App] neu geladen: Das Fenster übernimmt mit dem aktuellen Stand", [soll(!(await a.evaluate(() => !!window.__alt || _tabFremd())), "nicht übernommen"), soll(await a.evaluate(() => DB.lessons.some((l) => l.id === "neu-in-B")), "Termin fehlt")]);
+  await W.ctx.close();
+});
+await fall("B36", async () => {
+  // Link wird bei langsamem Netz noch geprüft, inzwischen öffnet jemand das Büro in einem zweiten Tab
+  const W = await welt(); let halt = true;
+  await W.ctx.route(/auth\/v1\/user/, async (r) => { while (halt && r.request().method() === "GET") await new Promise((x) => setTimeout(x, 100)); return r.fallback(); });
+  const eins = await W.seite("buero.html" + linkTeil(W, KONTO.buero)); await eins.waitForTimeout(500); const zwei = await W.seite("buero.html"), f = [await bis(zwei, "login")];
+  halt = false; f.push(await bis(eins, "neuPasswort")); await eins.reload();
+  pruefe("B36", "Büro im zweiten Tab während der Link-Prüfung: Die Pflicht zum neuen Passwort bleibt", [...f, await bis(eins, "neuPasswort")]); await W.ctx.close();
+});
+await fall("B37", async () => {
+  const W = await welt(); await W.speicher({ [ALT]: JSON.stringify(W.neueSitzung(KONTO.leitung)), "serband-data-owner": KONTO.leitung });
+  const a = await W.seite("index.html"), f = [soll(await wartAuf(() => a.evaluate(() => !!_fsAgg && !!_fsBaseline), 15000), "Fahrschul-Ansicht nicht da")];
+  await a.evaluate(() => { _fsUngespeichert = true; const l = document.createElement("a"); l.href = "tel:0170000111"; l.id = "ruf"; l.textContent = "Anrufen"; l.style.cssText = "position:fixed;left:0;top:0;z-index:999999;padding:20px;background:#fff"; document.body.appendChild(l); });
+  await a.click("#ruf"); await a.waitForTimeout(700); const nachRuf = a.fenster.slice(); await a.waitForTimeout(900); await a.goto(basis + "buero.html").catch(() => {});
+  pruefe("B37", "[App] Tipp auf eine Telefonnummer: keine Rückfrage. Beim echten Verlassen danach schon", [...f, soll(!nachRuf.length, "Rückfrage beim Anrufen"), soll(a.fenster.includes("beforeunload"), "keine Rückfrage beim Verlassen")]); await W.ctx.close();
 });
 
 await browser.close(); server.close();
