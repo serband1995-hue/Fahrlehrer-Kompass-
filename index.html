@@ -16380,8 +16380,8 @@ function _maAusfuehren(ids){
         if(deleteLessonMitRueckgaengig(id,zeichne))ok.push(id); else nicht.push({id,grund:"nicht möglich"});
       }catch(e){ nicht.push({id,grund:"Fehler"}); }
     }
-    const gr=[...new Set(nicht.map(x=>x.grund))].join(", ");
-    const text=ok.length?(nicht.length?`${ok.length} abgesagt, ${nicht.length} nicht`:(ok.length===1?"1 Termin abgesagt":`${ok.length} Termine abgesagt`)):"";
+    const gruende=[...new Set(nicht.map(x=>x.grund))], gr=gruende.join(", ");
+    const text=ok.length?(nicht.length?`${ok.length} abgesagt, ${nicht.length} nicht${gruende.length===1?` (${gr})`:""}`:(ok.length===1?"1 Termin abgesagt":`${ok.length} Termine abgesagt`)):"";
     if(ok.length){ const u=$("#toast .ut-txt"); if(u)u.textContent=text+(vorher?` (+ ${vorher} frühere Änderung${vorher===1?"":"en"})`:""); }
     else toast("Nichts abgesagt"+(gr?" ("+gr+")":""));
     _ma=null;
