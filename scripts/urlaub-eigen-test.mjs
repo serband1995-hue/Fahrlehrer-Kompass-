@@ -96,11 +96,11 @@ await pruefe("E5", "Eigener Urlaub am selben Tag: kein doppelter Eintrag (eigene
     // Leitung löscht die eigene Sperre: der Büro-Urlaub muss sofort sichtbar sein, nach „Rückgängig“ wieder nur einmal
     const weg = DB.lessons.find((l) => l.id === "b1"); DB.lessons = DB.lessons.filter((l) => l !== weg); routeKalender("tag", di); n.push(dayEvents(di).filter((e) => e.art === "block").length);
     DB.lessons.push(weg); routeKalender("tag", di); n.push(dayEvents(di).filter((e) => e.art === "block").length);
-    _fsAgg = null; _fsBaseline = null; DB.students = alt.s; DB.lessons = alt.l; DB.exams = alt.x; window.__T.kalender_termine = []; return n; }, D);
+    document.getElementById("fsCalTiles")?.remove(); _fsAgg = null; _fsBaseline = null; DB.students = alt.s; DB.lessons = alt.l; DB.exams = alt.x; window.__T.kalender_termine = []; return n; }, D);
   if (g.join() !== "1,1,1,1,1") f.push("Gesamtansicht: " + g.join()); return f; });
 await pruefe("E6", "Gebuchte Stunde im Urlaub bleibt sichtbar mit Warnzeichen, neue Stunde fragt nach", async () => {
   await setze([U()], [stunde()]); const f = []; const x = await zeig("tag", D.mi);
-  if (!/Max/.test(x)) f.push("Stunde fehlt"); if (!/⚠/.test(x)) f.push("kein Warnzeichen");
+  if (!/Max/.test(x)) f.push("Stunde fehlt"); if (!/⚠/.test(x)) f.push("kein Warnzeichen"); if (!/Urlaub, ganzer Tag gesperrt/.test(x)) f.push("Urlaub steht nicht oben");
   if (process.env.BILDER) await page.screenshot({ path: join(process.env.BILDER, "urlaub-stunde.png") });
   const k = await page.evaluate((t) => _kfFinde([{ date: t, von: "13:00", bis: "14:30", art: "fahrstunde", sid: "s1" }]).map((y) => _kfName(y.t)), D.di);
   if (k.join() !== "Urlaub") f.push("Rückfrage: " + (k.join() || "keine"));
@@ -122,6 +122,11 @@ await pruefe("E9", "Ohne Netz bleibt der Urlaub, gelöscht verschwindet er, ande
   await setze([]); if (!(await frei())) f.push("gelöschter Urlaub sperrt weiter");
   await setze([U()]); if (!(await page.evaluate(() => { const da = localStorage.getItem("kompass-buero-urlaub-v1") !== null; _lokaleNutzerdatenLoeschen(); return da && localStorage.getItem("kompass-buero-urlaub-v1") === null; }))) f.push("Abmelden lässt den Urlaub auf dem Gerät");
   return f; });
+await pruefe("E11", "Urlaub kommt an, während ein Fenster offen ist: nach dem Schließen zeichnet der Kalender neu", async () => {
+  await setze([], []); await zeig("tag", D.mi);
+  await page.evaluate(async (u) => { openSheet("<p>offen</p>"); window.__T.fahrschule_urlaub = [u]; await ladeBueroUrlaub(); }, U());
+  const vorher = await page.evaluate(() => /Urlaub/.test(document.querySelector("#calBody").innerText)); await page.evaluate(() => closeSheet()); await page.waitForTimeout(1500);
+  const nachher = await page.evaluate(() => /Urlaub/.test(document.querySelector("#calBody").innerText)); return !vorher && nachher ? [] : ["vorher/nachher: " + vorher + "/" + nachher]; });
 await pruefe("E10", "keine JS-Fehler", async () => js);
 await browser.close(); server.close();
 console.log(rot ? `\n${rot} FEHLER, ${gruen} ok` : `\nAlles grün (${gruen} Fälle)`);

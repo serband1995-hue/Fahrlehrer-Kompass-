@@ -1676,6 +1676,7 @@ body.light:has(#view[data-seite2]) .cal-wrap.cal-tag>.cal-nav{background:var(--k
 .cw-col.holiday .cw-dnum{color:#e0986a;}
 .cw-holiday{font-size:10.5px;font-weight:800;color:#e0986a;background:rgba(224,152,106,.12);border:1px solid rgba(224,152,106,.25);border-radius:7px;padding:4px 5px;margin-bottom:5px;line-height:1.25;text-align:center;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;min-width:0;} /* 18.12.2026: lange Feiertagsnamen (z. B. Weihnachtsfeiertag) brechen um, statt die Woche am Handy zu verbreitern */
 .cd-holiday{background:rgba(224,152,106,.12);border:1px solid rgba(224,152,106,.3);border-radius:11px;padding:11px 14px;margin-bottom:12px;font-size:13.5px;font-weight:800;color:#e0a679;text-align:center;}
+.cd-holiday.cd-gesperrt{background:var(--surface);border-color:var(--line);color:inherit;}
 /* View-Sheet */
 .cal-viewopts{display:flex;flex-direction:column;gap:8px;}
 .cal-viewopt{display:flex;align-items:center;justify-content:space-between;padding:15px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-align:left;}
@@ -1797,7 +1798,7 @@ body:not(.light) .cw-col.today .cw-dnum{color:var(--gold);}
 .ct-ev.ct-schmal{padding:5px 6px;}
 .ct-ev.ct-schmal .ct-ev-n{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ct-ev.ct-schmal .ct-ev-a,.ct-ev.ct-schmal .ct-fl{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.ct-ev.ct-blockhinten{z-index:0;opacity:.75;}
+.ct-ev.ct-blockhinten{z-index:0;}
 /* W34: fremde Termine (nur Anzeige): grau, gestrichelt, nicht antippbar zum Bearbeiten */
 .cw-ev.cw-fremd,.ct-ev.ct-fremd{background:repeating-linear-gradient(135deg,rgba(128,128,140,.18) 0,rgba(128,128,140,.18) 5px,transparent 5px,transparent 10px),var(--bg) !important;border:1.5px dashed var(--feld) !important;border-left:4px solid var(--feld) !important;color:var(--muted);cursor:default;box-shadow:none !important;opacity:.9;font-style:italic;}
 .cw-fremd .cw-fz{color:var(--muted);}
@@ -13958,9 +13959,15 @@ async function ladeBueroUrlaub(){
     _bueroUrlaub={uid:wer,fs,rows};
     if(!anders)return;
     try{ localStorage.setItem(BU_KEY,JSON.stringify(_bueroUrlaub)); }catch(e){}
-    const sh=$("#sheet"); if(!(sh&&sh.classList.contains("open"))&&!_calDragActive)routeKalenderRefresh();
-    _h2Auffrischen();
+    _buZeichnen();
   }catch(e){ console.warn("[Kompass] Urlaub vom Büro nicht geladen:",e&&e.message); }
+}
+// Neu zeichnen; ist gerade ein Fenster offen oder wird gezogen, gleich danach nachholen (sonst bliebe der alte Stand stehen)
+let _buTimer=null;
+function _buZeichnen(){
+  clearTimeout(_buTimer); _buTimer=null;
+  const sh=$("#sheet"); if((sh&&sh.classList.contains("open"))||_calDragActive){ _buTimer=setTimeout(_buZeichnen,800); return; }
+  routeKalenderRefresh(); _h2Auffrischen();
 }
 // Der Urlaub eines Tages wie ein Kalendereintrag, sonst null. Höchstens einer je Tag und keiner, wenn der Tag schon selbst ganz gesperrt ist.
 function _bueroUrlaubTermin(iso){
@@ -13974,7 +13981,7 @@ function openBueroUrlaubSheet(id){
   const u=_bueroUrlaubListe().find(x=>id.startsWith("urlaub_"+x.id+"_")); if(!u){ toast("Dieser Urlaub wurde gelöscht"); routeKalenderRefresh(); return; }
   openSheet(`<div class="sheet-h">Urlaub</div>
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 12px;">${u.von===u.bis?isoDE(u.von):`${isoDE(u.von)} bis ${isoDE(u.bis)}`}</p>
-    <p style="font-size:14px;margin:0 0 16px;">Vom Büro oder der Leitung eingetragen. An diesen Tagen kann niemand online buchen. Stimmt etwas nicht, melde dich im Büro.</p>
+    <p style="font-size:14px;margin:0 0 16px;">Vom Büro oder der Leitung eingetragen. Schüler können an diesen Tagen nicht online buchen. Stimmt etwas nicht, melde dich im Büro.</p>
     <div class="btn-row"><button class="btn btn-primary" id="buOk" style="flex:1;">Schließen</button></div>`);
   $("#buOk").addEventListener("click",closeSheet);
 }
@@ -15441,7 +15448,7 @@ function calEventChip(e,iso){
   const draggable=_calZiehbar(e,iso);
   const dispName=(e.art==="theorie"&&e.lektion)?esc("Lektion "+e.lektion):esc(_kachelName(e));
   const kf=e.kind==="lesson"&&_kfIdsAmTag(iso).has(e.id); // P1.4a: Warnzeichen bei Überschneidung
-  return `<div class="cw-ev${off?' off':''}${examSoon?' exam-soon':''}${draggable?' cw-draggable':''}${zahlTag?' zahl-offen':''}${kf?' kf-ueber':''}" style="border-left-color:${c.col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"${draggable?` data-dragid="${esc(e.id)}"`:''}>${kf?'<span class="kf-zeichen kf-ecke" title="Überschneidung" aria-label="Überschneidung">⚠</span>':''}<span class="cw-evt">${esc(e.von)}</span><span class="cw-evn">${dispName}${sf}${stat}${fzTag}${zahlTag}${pruefLabel}</span>${flTag}</div>`;
+  return `<div class="cw-ev${off?' off':''}${examSoon?' exam-soon':''}${draggable?' cw-draggable':''}${zahlTag?' zahl-offen':''}${kf?' kf-ueber':''}" style="border-left-color:${c.col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"${draggable?` data-dragid="${esc(e.id)}"`:''}>${kf?'<span class="kf-zeichen kf-ecke" title="Überschneidung" aria-label="Überschneidung">⚠</span>':''}<span class="cw-evt">${_istGanzerBlockTag(e)?"":esc(e.von)}</span><span class="cw-evn">${dispName}${sf}${stat}${fzTag}${zahlTag}${pruefLabel}</span>${flTag}</div>`;
 }
 // TAGESANSICHT
 function calDayHTML(){
@@ -15503,7 +15510,9 @@ function calDayHTML(){
   const cnt=countRange(iso,iso);
   const doneUE=dayUE(iso,true), planUE=dayUE(iso,false);
   const hol=holidayName(iso);
-  return `${hol?`<div class="cd-holiday">${esc(hol)}, Feiertag in Hessen</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
+  // Ganzer Tag gesperrt (nur eigene Ansicht): steht auch oben, denn eine Stunde am Morgen verdeckt die Beschriftung des Blocks
+  const zuTag=_fsAgg?null:evs.find(e=>_istGanzerBlockTag(e)&&e.status!=="abgebrochen");
+  return `${hol?`<div class="cd-holiday">${esc(hol)}, Feiertag in Hessen</div>`:''}${zuTag?`<div class="cd-holiday cd-gesperrt">${esc(zuTag.name&&zuTag.name!=="—"?zuTag.name:"Blockiert")}, ganzer Tag gesperrt</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
     ${quer?`<div class="ct-quer-hinweis">${maxSp} Termine gleichzeitig – seitlich wischen ↔</div><div class="ct-quer">`:''}<div class="ct-wrap" style="height:${totalH}px${quer?`;min-width:${52+maxSp*CT_SPALTE_MIN}px`:''}">${quer?'<div class="ct-zeitspalte"></div>':''}${hourLines}${nowLine}<div class="ct-events">${blocks}</div></div>${quer?'</div>':''}`;
 }
 // UE eines Tages (done=nur absolvierte)
@@ -18750,7 +18759,7 @@ function _h2DanachHTML(e){
     if(z.frei) return `<div class="h2-zeile h2-frei"><span class="h2-zeit">${esc(z.frei.von)}</span><span class="h2-balken"></span><span class="h2-wer">frei</span>
       <button class="h2-vergeben" data-freeslot="${esc(z.frei.date||heute)}|${esc(z.frei.von)}|${esc(z.frei.bis)}|${esc(z.frei.art||"fahrstunde")}">+ vergeben</button></div>`;
     const ev=z.ev, art=CAL_ARTEN[ev.art]||{lab:"Termin",col:"var(--k-akzent)"};
-    return `<button class="h2-zeile" data-h2ev="${esc(ev.kind)}|${esc(ev.id)}|${esc(ev.sid||"")}"><span class="h2-zeit">${esc(ev.von)}</span><span class="h2-balken" style="background:${art.col}"></span><span class="h2-wer">${esc(ev.sid||ev.kind==="urlaub"?ev.name:art.lab)}</span><span class="h2-art">${esc(ev.kind==="pruefung"?"Prüfung":art.lab)}</span></button>`;
+    return `<button class="h2-zeile" data-h2ev="${esc(ev.kind)}|${esc(ev.id)}|${esc(ev.sid||"")}"><span class="h2-zeit">${_istGanzerBlockTag(ev)?"Heute":esc(ev.von)}</span><span class="h2-balken" style="background:${art.col}"></span><span class="h2-wer">${esc(ev.sid||ev.kind==="urlaub"?ev.name:art.lab)}</span><span class="h2-art">${esc(ev.kind==="pruefung"?"Prüfung":art.lab)}</span></button>`;
   }).join("")+(alleFrei.length>2?`<button class="h2-zeile h2-weitere" id="h2Weitere"><span class="h2-wer">+ ${alleFrei.length-2} weitere ${alleFrei.length-2===1?"Lücke":"Lücken"} im Kalender</span></button>`:""):`<p class="h2-nichts">Heute ist danach nichts mehr geplant</p>`;
   return `<section class="h2-danach"><div class="h2-kopfzeile"><span class="h2-ueber">Danach</span><span class="h2-danach-info">${info}</span></div><div class="h2-liste">${liste}</div></section>`;
 }
