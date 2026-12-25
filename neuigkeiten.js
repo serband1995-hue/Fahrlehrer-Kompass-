@@ -4,6 +4,8 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.25.5", datum: "2026-12-25", kurz: "Kleine Verbesserungen im Hintergrund.",
+    punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar. Für dich ändert sich nichts."] },
   { version: "2026.12.25.4", datum: "2026-12-25", kurz: "Kleine Verbesserungen im Hintergrund.",
     punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar. Für dich ändert sich nichts."] },
   { version: "2026.12.25.3", datum: "2026-12-25", kurz: "Büro und App sind getrennt: Büro meldet sich einmal neu an.",

@@ -8,6 +8,7 @@
 -- Löschen (P7 „Gelöscht ist gelöscht“): „Noch eine Runde“ ist löschbar und geht mit dem Schüler. Der unterschriebene Nachweis („prüfungsreif“) bleibt
 --   5 Jahre nach Ablauf des Jahres, auch wenn der Schüler gelöscht wird; danach räumt der Zeitplan auf.
 --   NOCH ZU PRÜFEN: Die 5 Jahre (§ 31 Abs. 3 FahrlG) sind bisher nur aus einem Suchauszug belegt. Die Frist steht NUR in pruefungs_testfahrt_jahre().
+-- Wird t1_01, t4_01 oder t5_01 noch einmal eingespielt: danach IMMER auch 20261225_t6_01 (nach t4_01 allein lehnt der Server Fahrten mit Fehlerpunkten ab, obwohl die App sie anbietet).
 begin;
 
 create or replace function public.pruefungs_testfahrt_fuer_alle() returns boolean language sql immutable set search_path to 'public' as $$ select false $$;

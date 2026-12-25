@@ -88,6 +88,7 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/testfahrt-freigabe-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/testfahrt-stellen-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/testfahrt-orte-sql-test.mjs
+          NODE_PATH=/tmp/w15-pg/node_modules node scripts/testfahrt-punkte-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45c-strecken-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w45c-sql-test.mjs
           NODE_PATH=/tmp/w15-pg/node_modules node scripts/w44-sql-test.mjs
@@ -206,8 +207,13 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/pruefungstestfahrt-test.mjs
       - name: "Prüfungstestfahrt mit GPS (Orte je Stelle, Linie nur im Handy, Löschen, Lücken)"
         run: |
+          node scripts/testfahrt-katalog-test.mjs
           node scripts/testfahrt-gps-kern-test.mjs
           NODE_PATH=$(npm root -g) node scripts/testfahrt-gps-test.mjs
+      - name: "Prüfungstestfahrt: App gegen die echten Datenbank-Funktionen (Fehlerpunkte, Korrekturzüge, alte Fahrten, Rückweg)"
+        run: |
+          npm i --silent --no-save --prefix /tmp/w15-pg @electric-sql/pglite@0.2.17
+          NODE_PATH=/tmp/w15-pg/node_modules:$(npm root -g) node scripts/testfahrt-app-server-test.mjs
       - name: "Prüfungsreife im Büro (Akte, Bestätigung der Leitung, Zurückziehen, Druckblatt, Nachweise ohne Akte, je Rolle)"
         run: NODE_PATH=$(npm root -g) node scripts/pruefungsreife-test.mjs
       - name: "Zahlung ausstehend (K8, App und Büro: Knöpfe, Sperre für neue Termine, alte Datenbank)"
