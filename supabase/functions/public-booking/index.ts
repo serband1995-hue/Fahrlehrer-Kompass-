@@ -334,6 +334,19 @@ async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: st
 
 // Bestätigte Online-Buchungen DIESES Fahrlehrers belegen die Zeit, auch wenn die App sie noch nicht in den Kalender übernommen hat
 // (Überlappung zählt, nicht nur gleiche Anfangszeit). Kommt zu den Zeiten aus extra dazu. Lesefehler → nichts als frei zeigen.
+// Urlaub, den das Büro oder die Leitung einträgt (fahrschule_urlaub, ganze Tage von–bis). Ohne Fahrlehrer-ID (andere Person) sperrt er niemanden.
+// Gilt nur in der Fahrschule, in der der Fahrlehrer gerade ist. Nicht lesbar = Fehler, damit nie ein Urlaubstag als frei gilt.
+async function bueroUrlaub(fahrlehrerId: string, von: string, bis: string): Promise<{ von: string; bis: string }[]> {
+  const { data, error } = await svc().from("fahrschule_urlaub").select("von, bis, fahrschule_id").eq("fahrlehrer_id", fahrlehrerId).lte("von", bis).gte("bis", von);
+  if (error) throw new Error("Urlaub nicht lesbar");
+  if (!data || !data.length) return [];
+  const { data: prof, error: pe } = await svc().from("profiles").select("fahrschule_id").eq("id", fahrlehrerId).maybeSingle();
+  if (pe) throw new Error("Fahrschule nicht lesbar");
+  return data.filter((u: any) => prof?.fahrschule_id && u.fahrschule_id === prof.fahrschule_id)
+    .map((u: any) => ({ von: String(u.von).slice(0, 10), bis: String(u.bis).slice(0, 10) }));
+}
+const tagPlus = (tag: string, n: number) => new Date(Date.parse(tag + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+const GANZER_TAG = { von: 0, bis: 24 * 60 };
 async function mitBuchungen(fahrlehrerId: string, von: string, bis: string, extra: AutoBelegung | null): Promise<AutoBelegung> {
   const { data, error } = await svc().from("public_bookings").select("datum, von, bis").eq("fahrlehrer_id", fahrlehrerId).eq("status", "bestaetigt").gte("datum", von).lte("datum", bis);
   if (error) throw new Error("Buchungen nicht lesbar");
@@ -342,6 +355,10 @@ async function mitBuchungen(fahrlehrerId: string, von: string, bis: string, extr
   for (const b of data || []) {
     const tag = String(b.datum).slice(0, 10), v = String(b.von || "").slice(0, 5).padStart(5, "0"), e = String(b.bis || "").slice(0, 5).padStart(5, "0"); // „9:00“ ist in der Tabelle erlaubt
     if (gueltigeZeit(v) && gueltigeZeit(e)) (out[tag] = out[tag] || []).push({ von: hm2min(v), bis: hm2min(e) });
+  }
+  for (const u of await bueroUrlaub(fahrlehrerId, von, bis)) {
+    const ende = u.bis < bis ? u.bis : bis;
+    for (let tag = u.von > von ? u.von : von; tag <= ende; tag = tagPlus(tag, 1)) (out[tag] = out[tag] || []).push({ ...GANZER_TAG });
   }
   return out;
 }
@@ -528,6 +545,7 @@ async function belegtAm(lehrer: any, datum: string, ausser: string | null = null
   }
   const { data: bu, error: be } = await supa.from("public_bookings").select("von, bis, status").eq("fahrlehrer_id", lehrer.id).eq("datum", datum).eq("status", "bestaetigt");
   if (be) throw new Error("Buchungen nicht lesbar");
+  if ((await bueroUrlaub(lehrer.id, datum, datum)).length) belegt = belegt.concat([{ ...GANZER_TAG }]);
   return belegt.concat(belegtAusBuchungen(bu || []));
 }
 
