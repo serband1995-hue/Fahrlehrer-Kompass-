@@ -232,6 +232,17 @@ pruefe("B26 Löschen entfernt die Strecke", await page.evaluate(() => window.__T
   const r = await page.evaluate(() => ({ t: document.getElementById("toast").textContent, liste: STR.liste_().length, detail: !!document.getElementById("strLoeschen") }));
   pruefe("B26b schon gelöschte Strecke: Meldung „gibt es nicht mehr“, aus der Liste, Detail zu", /gibt es nicht mehr/.test(r.t) && r.liste === 0 && !r.detail, r);
 }
+{ // Büro-Liste sagt dasselbe wie die App (buero-strecken.js ohne Browser, nur die Zeile)
+  const src = await readFile(join(ROOT, "buero-strecken.js"), "utf8"), a = src.indexOf("function stbZeileHTML"), b = src.indexOf("function renderStrecken");
+  const zeile = new Function("SK", "esc", "stbDarfLoeschen", src.slice(a, b) + "return stbZeileHTML;")(SK, (x) => String(x == null ? "" : x), () => false);
+  const s = (n) => zeile({ id: "x", name: "Probe", zwecke: [], punkte: [[50.1, 8.7], [50.101, 8.701]], laenge_m: 150, markierungen: Array.from({ length: n }, () => ({ typ: "stopp", lat: 50.1, lon: 8.7, m: 5 })) });
+  pruefe("B26d Büro-Liste: 0 Markierungen „Noch nicht erfasst“, sonst 1 Schild, 2 Schilder", /Noch nicht erfasst/.test(s(0)) && !/0 Schilder/.test(s(0)) && />1 Schild</.test(s(1)) && />2 Schilder</.test(s(2)), s(0).slice(0, 200));
+}
+// Liste: ohne Markierung steht „Noch nicht erfasst“ statt „0 Schilder“
+await page.evaluate(() => { const g = { id: "leer-1", fahrschule_id: "fs-A", name: "Ohne Schild", zwecke: [], punkte: [[50.1, 8.7], [50.101, 8.701]], markierungen: [], laenge_m: 150, verfasser_id: "u-x", verfasser_vorname: "X", erstellt_am: "2026-11-29" };
+  STR.setzen([g, Object.assign({}, g, { id: "eins-1", name: "Mit Schild", markierungen: [{ typ: "stopp", lat: 50.1, lon: 8.7 }] })]); routeStrecken(); }); await page.waitForTimeout(400);
+{ const t = await page.evaluate(() => ["leer-1", "eins-1"].map((id) => (document.querySelector(`[data-str="${id}"] .str-meta`) || {}).textContent || ""));
+  pruefe("B26c Liste: 0 Markierungen „Noch nicht erfasst“, sonst Anzahl der Schilder", /Noch nicht erfasst/.test(t[0]) && !/0 Schilder/.test(t[0]) && /1 Schild/.test(t[1]), t); }
 // Ohne Tabelle (Migration noch nicht eingespielt)
 await page.evaluate(() => { getSupa = () => ({ from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: null, error: { code: "PGRST205", message: "Could not find the table 'public.fs_strecken'" } }); } }) }); STR.vergessen(); routeStrecken(); });
 await page.waitForTimeout(700);
