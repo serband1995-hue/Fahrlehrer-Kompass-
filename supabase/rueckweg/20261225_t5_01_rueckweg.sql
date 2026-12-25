@@ -1,5 +1,5 @@
 -- Rückweg zu 20261225_t5_01_testfahrt_orte.sql. ACHTUNG: löscht alle gespeicherten Orte, Nachweise bleiben.
--- Vorher die App zurücknehmen oder pruefungs_testfahrt_ort_tage() auf 0 stellen. Muss VOR dem Rückweg von t1_01 laufen (die Orte hängen an den Testfahrten). Zweimal ausführbar.
+-- Vorher pruefungs_testfahrt_ort_tage() auf 0 stellen und die App lassen, wie sie ist: Eine App vor v221 räumt Orte und Linie, die noch im Handy liegen, nicht mehr weg. Muss VOR dem Rückweg von t1_01 laufen (die Orte hängen an den Testfahrten). Zweimal ausführbar.
 begin;
 set local lock_timeout = '5s';
 do $$ begin

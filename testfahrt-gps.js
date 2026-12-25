@@ -5,6 +5,7 @@
 (function (g) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
+  if (!node && !(g.TG && g.SK)) return; // Rechenkern fehlt (halber Zwischenspeicher): Die App läuft dann wie ohne Orte
   const TG = g.TG || require("./testfahrt-gps-kern.js"), SK = g.SK || require("./strecken-kern.js");
   const G = {}, DB = "kompass-testfahrt-gps", LADEN = "punkte", WARTE_MS = 3000;
 
@@ -74,13 +75,15 @@
     (liste || []).forEach(dazu); if (id && speicher.f === id) speicher.punkte.forEach(dazu);
     return [...alle.values()].sort((x, y) => x.a - y.a || x.m - y.m);
   };
-  // Löscht alles außer der genannten Fahrt. Ein Watch für eine gelöschte Fahrt hört auf, sonst legte er gleich neue Punkte an.
-  G.raeumen = (behalte) => {
+  // Löscht alles außer der genannten Fahrt, mit „ab“ auch deren Abschnitte von davor (a ist nie kleiner als die Uhrzeit beim Beginn). Ein Watch für eine gelöschte Fahrt hört auf, sonst legte er gleich neue Punkte an.
+  G.raeumen = (behalte, ab) => {
     laeuft.forEach((x) => { if (!behalte || x.id !== behalte) x.weg = true; });
     if (!behalte || speicher.f !== behalte) { G.stopp(); speicher = { f: null, punkte: [] }; }
+    else if (ab) speicher.punkte = speicher.punkte.filter((p) => p.a >= ab);
     return still(tun("readwrite", (s) => {
       if (!behalte) { s.clear(); return; }
       s.delete(g.IDBKeyRange.upperBound([behalte], true)); s.delete(g.IDBKeyRange.lowerBound([behalte, []], true));
+      if (ab) s.delete(g.IDBKeyRange.bound([behalte], [behalte, ab]));
     }), undefined).then(() => {});
   };
   G.leeren = () => G.raeumen(null);

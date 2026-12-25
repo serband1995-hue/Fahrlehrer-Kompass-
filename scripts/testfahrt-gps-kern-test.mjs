@@ -179,6 +179,7 @@ console.log("K13 Gerät mit nachgestelltem GPS, ohne IndexedDB");
   ok("K13 Korrektur nicht über den Abschnitt", { 0: true, 2: true, 5: false, 10: false }, TG.moeglich(p, G.marke()));
   G.stopp(); ok("K13 Stopp", [0, "kein", null, 3], [watches.size, G.stufe(), G.marke(), (await G.laden("f1")).length]);
   await G.raeumen("f1"); ok("K13 raeumen behält die eigene Fahrt", 3, (await G.laden("f1")).length);
+  { const l = await G.laden("f1"), juengster = l[l.length - 1].a; await G.raeumen("f1", juengster); const r = await G.laden("f1"); ok("K13 raeumen mit Frist: nur der alte Abschnitt geht, der jüngste bleibt", [true, true, l.filter((p) => p.a === juengster).length], [l.length > r.length, r.every((p) => p.a === juengster), r.length]); }
   ok("K13 andere Fahrt sieht nichts", 0, (await G.laden("f2")).length);
   G.start("f1"); const lauf = G.laden("f1"); await G.leeren(); ok("K13 leeren: Punkte weg, Watch aus, laufendes Laden bringt nichts zurück", [0, 0, 0], [(await lauf).length, (await G.laden("f1")).length, watches.size]);
   setze("navigator", {}); G.start("f3"); ok("K13 kein GPS im Gerät", ["gesperrt", null], [G.stufe(), G.marke() && G.marke().p]);

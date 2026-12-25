@@ -9,7 +9,7 @@
    Nicht zu verwechseln mit der B197-Testfahrt. */
 (function () {
   "use strict";
-  if (typeof TK === "undefined") return;
+  if (typeof TK === "undefined" || !TK.zuAlt) return; // auch mit einem älteren Rechenkern aus dem Zwischenspeicher lieber gar nichts als eine halbe Fahrt; nach dem nächsten Öffnen ist alles da
   const TF = (window.TF = {});
   const K_FAHRT = "kompass-testfahrt-v1", K_OFFEN = "kompass-testfahrt-offen-v1", K_LISTE = "kompass-testfahrt-liste-v1", K_ORTE = "kompass-testfahrt-orte-v1";
   const FELDER = "id,schueler_id,schueler_name,fahrlehrer_id,fahrlehrer_name,klasse,beginn,ende,dauer_s,soll_min,fahrzeit_min,eintraege,ergebnis,fahrten,gespeichert_am";
@@ -38,7 +38,7 @@
   const merke = (o) => schreib(K_FAHRT, o) || (weg(K_LISTE), schreib(K_FAHRT, o));
   TF.laeuft = (sid) => { const o = fahrt(); return !!o && (!sid || o.sid === sid); };
   // Abmelden: was noch nicht beim Server ist, ginge verloren
-  TF.vergessen = () => { stopp(); zu(); [K_FAHRT, K_OFFEN, K_LISTE, K_ORTE].forEach(weg); st = null; linieWeg(); };
+  TF.vergessen = () => { stopp(); zu(); const l = orteOffen().filter((x) => x.weg); [K_FAHRT, K_OFFEN, K_LISTE, K_ORTE].forEach(weg); if (l.length) orteSchreiben(l); /* zugesagtes Löschen holt die nächste Anmeldung nach; darin steht nur die Kennung der Fahrt */ st = null; linieWeg(); };
   TF.vorAbmelden = async (ms) => {
     if (offen().length || orteOffen().length) { try { await Promise.race([TF.senden(true), new Promise((r) => setTimeout(r, ms == null ? 4000 : ms))]); } catch (x) {} }
     return !!(offen().length || fahrt()); // nach wartenden Orten wird nicht gefragt
@@ -46,7 +46,8 @@
 
   /* ---------- Orte im Handy: Warteschlange getrennt vom Nachweis, dazu das Wegräumen von Resten ---------- */
   const orteOffen = () => (lies(K_ORTE) || { liste: [] }).liste || [], orteSchreiben = (l) => (l.length ? schreib(K_ORTE, { liste: l }) : (weg(K_ORTE), true));
-  const orteRaus = (id) => { const l = orteOffen(); if (l.some((x) => x.id === id)) orteSchreiben(l.filter((x) => x.id !== id)); };
+  // Ein Eintrag hat entweder „orte“ (noch zu senden) oder „weg“ (Löschwunsch: bleibt, bis der Server das Löschen bestätigt hat)
+  const orteRaus = (id, art) => { const l = orteOffen(), passt = (x) => x.id === id && (art === undefined || !!x.weg === art); if (l.some(passt)) orteSchreiben(l.filter((x) => !passt(x))); };
   const ortAn = () => hatGps && stand().ortTage > 0;
   // Frist in Tagen, nur vom Server. Noch nie gehört (null): vorsichtshalber so kurz wie bei der Linie
   const ortFrist = () => { const t = stand().ortTage; return t == null ? TG.LINIE_TAGE : t; };
@@ -56,7 +57,7 @@
   // Beim Laden der Datei und bei jeder Rückkehr, auch ohne Anmeldung: Es bleibt nur die Linie der Fahrt, die noch nicht entschieden und höchstens 7 Tage alt ist
   function reste() {
     if (!hatGps) return; const o = roh(K_FAHRT);
-    if (o && o.gps === true && o.id && !TG.abgelaufen(o.zuletzt, TG.LINIE_TAGE, Date.now())) geraet.raeumen(o.id); else linieWeg();
+    if (o && o.gps === true && o.id && !TG.abgelaufen(o.zuletzt, TG.LINIE_TAGE, Date.now())) geraet.raeumen(o.id, Date.now() - TG.LINIE_TAGE * 864e5); else linieWeg(); // nach „Doch noch weiterfahren“ gehen alte Abschnitte trotzdem nach 7 Tagen
   }
   // Sobald das Konto bekannt ist: Orte eines anderen Kontos und Orte nach Ablauf der Frist
   function orteAufraeumen() {
@@ -64,7 +65,7 @@
     if (o && o.uid !== u) linieWeg();
     if (hat && (o.uid !== u || TG.abgelaufen(o.zuletzt, ortFrist(), Date.now()))) { try { localStorage.setItem(K_FAHRT, JSON.stringify(Object.assign({}, o, { eintraege: TG.ohneOrte(o.eintraege) }))); } catch (x) {} }
     if (q && q.uid !== u) weg(K_ORTE);
-    else if (q) { const l = orteOffen(), gilt = l.filter((x) => !TG.abgelaufen(x.ende, ortFrist(), Date.now())); if (gilt.length < l.length) orteSchreiben(gilt); }
+    else if (q) { const l = orteOffen(), gilt = l.filter((x) => (x.weg ? !TK.zuAlt(x.ende) : !TG.abgelaufen(x.ende, ortFrist(), Date.now()))); if (gilt.length < l.length) orteSchreiben(gilt); }
   }
 
   /* ---------- Stand vom Server: darf ich, welche Dauer gilt, welche Fahrten gibt es ---------- */
@@ -161,17 +162,18 @@
     return lauf.then((neu) => { if (sendet === lauf) sendet = null; if (neu) auffrischen(); return neu; });
   }
   // Orte: eigener Lauf, damit ein Fehler oder Hänger hier nie einen Nachweis aufhält. Keine Meldung, höchstens Schweigen.
-  let ortLauf = null; const ortGeloescht = new Set(); // von Hand gelöscht, während sie unterwegs waren
+  let ortLauf = null, ortNein = ""; // ortNein: Der Server hat das Löschen abgelehnt
   function orteSenden() {
     if (ortLauf) return ortLauf; const sb = supa(), u = uid(); if (!hatGps || !sb || !u || !orteOffen().length) return Promise.resolve(); orteAufraeumen();
     const lauf = (async () => {
       const dran = new Set();
       for (;;) {
-        const x = orteOffen().find((y) => !dran.has(y.id) && !offen().some((z) => z.p.id === y.id)); if (!x) return; dran.add(x.id); // Nachweis noch nicht da: später
-        let r; try { r = await sb.rpc("pruefungs_testfahrt_orte_speichern", { p_id: x.id, p_orte: x.orte }); } catch (f) { return; }
+        const x = orteOffen().find((y) => !dran.has(y.id + !!y.weg) && !offen().some((z) => z.p.id === y.id)); if (!x) return; dran.add(x.id + !!x.weg); // Nachweis noch nicht da: später
+        let r; try { r = await (x.weg ? sb.rpc("pruefungs_testfahrt_orte_loeschen", { p_id: x.id }) : sb.rpc("pruefungs_testfahrt_orte_speichern", { p_id: x.id, p_orte: x.orte })); } catch (f) { return; }
         if (uid() !== u) return; const code = r.error ? String(r.error.code || "") : "";
-        if (!r.error && ortGeloescht.has(x.id)) { try { await sb.rpc("pruefungs_testfahrt_orte_loeschen", { p_id: x.id }); } catch (f) {} if (uid() !== u) return; }
-        if (!r.error || (TK.abgelehnt(r.error) && code !== "P0002")) { orteRaus(x.id); const k = el("tfOrte"), f = k && k.dataset.tf === x.id && finde(x.id); if (f) orteZeigen(f); }
+        if (!r.error || (TK.abgelehnt(r.error) && code !== "P0002")) { // nur diesen Eintrag: Kam beim Speichern ein Löschwunsch dazu, ist er als Nächstes dran
+          if (x.weg && r.error) ortNein = String(r.error.message || "Der Server hat abgelehnt."); orteRaus(x.id, !!x.weg); const f = finde(x.id); if (f) orteZeigen(f, !!x.weg && !r.error);
+        }
         else if (!["P0002", "23503"].includes(code)) return; // keine Verbindung oder Funktion fehlt: später weiter
       }
     })().catch(() => {});
@@ -225,10 +227,10 @@
   const nurProbe = () => (prof() || {}).rolle === "super_admin" && !stand().fuerAlle; // Solange der Schalter für alle aus ist, kommt nur der Super-Admin hierher
   const punkt = (...z) => z.filter(Boolean).map((t) => `<span>${t}</span>`).join("");
   const ortWahlHTML = (s) => `<div class="tf-ortz"><span id="tfOrtName">Orte merken</span><span class="tf-wahl tf-seg" role="group" aria-labelledby="tfOrtName"><button type="button" id="tfOrtAn" aria-pressed="${ortWahl}">An</button><button type="button" id="tfOrtAus" aria-pressed="${!ortWahl}">Aus</button></span></div>
-    <div class="tf-ortsatz">${!ortWahl ? punkt("Kein Standort wird gespeichert") : `${nurProbe() ? '<b class="tf-ernst">Noch nicht mit echten Schülern nutzen. Der Datenschutz-Text fehlt noch.</b>' : ""}${punkt(`Jede angetippte Stelle bekommt ihren Ort. Nach ${stand().ortTage} Tagen wird er gelöscht.`, "Die gefahrene Linie bleibt im Handy und wird nach der Auswertung gelöscht.", "Lass die App offen. Bei gesperrtem Bildschirm gibt es keinen Ort.", `Sag ${e(vorname(s.name))} vorher Bescheid.`)}`}</div>`;
+    <div class="tf-ortsatz">${!ortWahl ? punkt("Kein Standort wird gespeichert") : `${nurProbe() ? '<b class="tf-ernst">Noch nicht mit echten Schülern nutzen. Der Datenschutz-Text fehlt noch.</b>' : ""}${punkt(`Jede angetippte Stelle bekommt ihren Ort. Er wird ${stand().ortTage} Tage nach dem Ende der Fahrt gelöscht, die gefahrene Linie im Handy gleich nach der Auswertung.`, `Lass die App offen, sonst fehlen Orte. Sag ${e(vorname(s.name))} vorher Bescheid.`)}`}</div>`;
   function ortWahlMalen(s, fokus) {
     const k = el("tfOrtWahl"); if (!k) return; k.innerHTML = ortWahlHTML(s);
-    [["tfOrtAn", true], ["tfOrtAus", false]].forEach(([id, an]) => el(id).addEventListener("click", () => { ortWahl = an; ortWahlMalen(s, id); }));
+    [["tfOrtAn", true], ["tfOrtAus", false]].forEach(([id, an]) => el(id).addEventListener("click", () => { ortWahl = an; ortWahlMalen(s, id); if (an) k.scrollIntoView({ block: "nearest" }); /* die Sätze ganz zeigen, nicht halb unter dem Startknopf */ }));
     if (fokus) el(fokus).focus({ preventScroll: true });
   }
   TF.seite = (sid, ohneLaden) => {
@@ -243,7 +245,7 @@
       <section class="tf-kasten${lt && lt.art === "weg" ? " tf-achtung" : ""}" id="tfKopf"><b>${e(kopf[0])}</b>${kopf.slice(1).concat(lt ? standVom(f) : "").filter(Boolean).map((z) => `<span>${e(z)}</span>`).join("")}</section>
       ${liste.length ? `<section class="tf-kasten tf-liste">${liste.map((x, i) => `<button type="button" data-tf="${e(x.id)}"><span><b>Testfahrt ${liste.length - i}</b><span>${x.klasse !== kl ? "Klasse " + e(x.klasse) + ", " : ""}${tag(x.beginn)}, ${x.ergebnis === "reif" ? "prüfungsreif" : "noch eine Runde"}</span>${TK.ergebnisZeilen(eintraege(x)).map((z) => `<span>${e(z)}</span>`).join("")}${((l) => (l && (meine || x !== f) ? `<span>${e(l.text)}</span>` : ""))(leitung(x))}${x.wartet ? `<span class="tf-wartet">${x.fehler ? "Nicht gespeichert: " + e(x.fehler) : "Wird übertragen, sobald Internet da ist"}</span>` : ""}</span>${WEITER_BILD}</button>`).join("")}</section>` : ""}
       ${meine ? "" : !regel ? `<section class="tf-kasten"><span>Für diese Klasse gibt es die Prüfungstestfahrt noch nicht.</span></section>` : `<section class="tf-kasten tf-vor"><b>Vor dem Start</b><span>Handy in die Halterung stecken</span><span>${regel.gesamt} Minuten, davon ${regel.fahrzeit} reine Fahrzeit</span><span>Zwei Fahrstunden einplanen</span>${ortAn() ? "" : "<span>Kein Standort wird gespeichert</span>"}${s.form === "B197" ? "<span>Das ist nicht die B197-Testfahrt</span>" : ""}${ortAn() ? '<div id="tfOrtWahl"></div>' : ""}</section>`}
-      ${regel || meine ? `<div class="tf-start">${STARTBILD()}<button type="button" class="tf-voll" id="tfStart">${!meine ? "Testfahrt starten" : o.phase === "fahrt" || o.phase === "pause" ? "Testfahrt fortsetzen" : "Testfahrt auswerten"}</button></div>` : ""}
+      ${regel || meine ? `<div class="tf-start${!meine && ortAn() ? " eng" : ""}">${STARTBILD()}<button type="button" class="tf-voll" id="tfStart">${!meine ? "Testfahrt starten" : o.phase === "fahrt" || o.phase === "pause" ? "Testfahrt fortsetzen" : "Testfahrt auswerten"}</button></div>` : ""}
     </div>`;
     ortWahlMalen(s); const b = el("tfStart"); if (b) b.addEventListener("click", () => (meine ? TF.weiter() : TF.start(sid)));
     view.querySelectorAll("[data-tf]").forEach((x) => x.addEventListener("click", () => routeTestfahrtAnsehen(x.dataset.tf)));
@@ -278,7 +280,7 @@
     const l = el("tfLeitung"), s = document.querySelector("#view .tf-seite[data-sid]"), k = el("tfKarte"), f = l && finde(l.dataset.tf), sid = f ? f.schueler_id : s ? s.dataset.sid : k && !k.hidden ? k.dataset.sid : null;
     if (!sid || !TF.an()) return; auffrischen(); TF.listeLaden(sid).then(() => { if (!TF.offen()) auffrischen(); });
   }
-  const hinweis = (t) => { const h = el("tfHinweis"); if (h) { h.textContent = t; h.hidden = !t; if (t) h.scrollIntoView({ block: "nearest" }); } else toast(t); };
+  const hinweis = (t) => { const h = el("tfHinweis"); if (h) { h.textContent = t; h.hidden = !t; if (t) { const w = ansicht === "auswertung" && el("tfWeiter"); if (w) w.scrollIntoView({ block: "nearest" }); /* „Doch noch weiterfahren“ nicht unter dem Hinweis */ h.scrollIntoView({ block: "nearest" }); } } else toast(t); };
 
   /* ---------- Fahrt: links am Rand die Schilder (Stellen), rechts auf der Fahrbahn die Bewertungen ---------- */
   const VOLL = "Der Speicher im Handy ist voll", HOECHSTENS = 300; // mehr Einträge nimmt der Server nicht an, Stellen zählen mit
@@ -423,13 +425,13 @@
   const kopfZurueck = (t) => `<header class="tf-titel"><button type="button" class="tf-x" id="tfZu" aria-label="Zurück zur Strecke">${ZURUECK_BILD}</button><h2>${t}</h2></header>`;
   function auswertung() {
     const o = fahrt(); if (!o) { zu(); return; } stopp(); ansicht = "auswertung";
-    const s = o.gefahren, fehlt = o.soll.gesamt * 60 - s, l = eintraege(o), d = voll("tf-gruen tf-auswertung" + (o.gps ? " mitlinie" : ""), "Auswertung der Testfahrt");
+    const s = o.gefahren, fehlt = o.soll.gesamt * 60 - s, l = eintraege(o), mitLinie = !!o.gps && hatGps, d = voll("tf-gruen tf-auswertung" + (mitLinie ? " mitlinie" : ""), "Auswertung der Testfahrt");
     d.innerHTML = `<header class="tf-titel"><div><h2>Deine Strecke</h2><span>${e(o.name)}, Klasse ${e(o.klasse)}</span></div><button type="button" class="tf-x" id="tfZu" aria-label="Schließen, später entscheiden">${X_BILD}</button></header>
-      <div class="tf-aus">${zahlenHTML(l, s)}<div class="tf-strecke">${strasseHTML(l, s)}</div><div class="tf-wege">${o.gps ? zeile("tfLinie", "Gefahrene Linie ansehen") : ""}${zeile("tfStellen", alle(l) + " ansehen")}${zeile("tfWeiter", "Doch noch weiterfahren")}</div></div>
+      <div class="tf-aus">${zahlenHTML(l, s)}<div class="tf-strecke">${strasseHTML(l, s)}</div><div class="tf-wege">${mitLinie ? zeile("tfLinie", "Gefahrene Linie ansehen") : ""}${zeile("tfStellen", alle(l) + " ansehen")}${zeile("tfWeiter", "Doch noch weiterfahren")}</div></div>
       <footer class="tf-fuss"><p class="tf-hinweis" id="tfHinweis" role="status" hidden></p><button type="button" class="tf-leer" id="tfRunde">Noch eine Runde</button><button type="button" class="tf-leer" id="tfReif">Prüfungsreif</button></footer>`;
     // Zu alt: gleich sagen, nicht erst nach den Unterschriften
     const alt = () => { if (!TK.zuAlt(o.beginn)) return false; hinweis(`${ZU_ALT} Verwerfen geht unter „${alle(l)} ansehen“.`); return true; }; alt();
-    if (o.gps) { el("tfLinie").addEventListener("click", () => linie("auswertung")); linieHolen(o.id); }
+    if (mitLinie) { el("tfLinie").addEventListener("click", () => linie("auswertung")); linieHolen(o.id); }
     const gilt = () => { const x = fahrt(); if (x && x.id === o.id && x.phase === "auswertung") return !alt(); abgleich(); return false; };
     el("tfZu").addEventListener("click", schliessen); el("tfStellen").addEventListener("click", () => { offenTeil = null; stellen(); }); el("tfWeiter").addEventListener("click", weiterfahren);
     el("tfRunde").addEventListener("click", () => { if (gilt() && (fehlt > 0 || confirm("„Noch eine Runde“ speichern? Diese Fahrt kann danach nicht mehr „Prüfungsreif“ werden."))) fertig("runde"); });
@@ -471,7 +473,7 @@
   }
   function blattMalen(fokus) {
     const k = el("tfBlatt"), o = fahrt(); if (!k) return; if (!o || o.phase !== "auswertung") { stellen(); return; }
-    const l = eintraege(o), titel = document.querySelector("#tfVoll .tf-titel h2"); if (titel) titel.textContent = alle(l); k.innerHTML = l.length ? blattHTML(l, false, o.gps) : `<section class="tf-kasten"><span>Nichts eingetragen.</span></section>`;
+    const l = eintraege(o), titel = document.querySelector("#tfVoll .tf-titel h2"); if (titel) titel.textContent = alle(l); k.innerHTML = l.length ? blattHTML(l, false, !!o.gps && hatGps) : `<section class="tf-kasten"><span>Nichts eingetragen.</span></section>`;
     // Immer mit dem Stand im Speicher rechnen; in einem zweiten Fenster schon entschieden: nicht wieder anlegen
     const aendern = (i, tun) => { const x = fahrt(), alt = l[i], y = x && x.eintraege[i]; if (!x || x.id !== o.id || x.phase !== "auswertung") { stellen(); return false; } if (!y || y.k !== alt.k || Number(y.s) !== alt.s) { offenTeil = null; blattMalen(); return false; } x.eintraege = tun(x.eintraege, y); if (!merke(x)) hinweis(VOLL + "."); return true; };
     const an = (attr, art, tun) => k.querySelectorAll(`[data-${attr}]`).forEach((b) => b.addEventListener(art, () => tun(+b.dataset[attr], b)));
@@ -523,7 +525,7 @@
   function linieBild() {
     const k = el("tfLinieBild"), o = fahrt(); if (!k || !o) return; const da = linieDa && linieDa.id === o.id ? linieDa : null, l = eintraege(o), r = k.getBoundingClientRect();
     const stellen = l.filter(TK.istOrt).map((x) => { const g = TK.gruppen(l).find((y) => y.ort === x); return { x, p: x.g && x.g.p, stand: TK.standOrt(l, x.n), e: !!g && hatSchwer(g.teile) }; });
-    k.innerHTML = !da ? `<p role="status">Linie wird geladen</p>` : TG.bild(da.stuecke, stellen, { w: Math.round(r.width) || 328, h: Math.round(r.height) || 300, wahl: linieWahl }) || `<p>${TG.abgelaufen(o.zuletzt, TG.LINIE_TAGE, Date.now()) ? `Die Linie ist nach ${TG.LINIE_TAGE} Tagen gelöscht.` : "Auf dieser Fahrt gab es kein GPS."}</p>`;
+    k.innerHTML = !da ? `<p role="status">Linie wird geladen</p>` : TG.bild(da.stuecke, stellen, { w: Math.round(r.width) || 328, h: Math.round(r.height) || 300, wahl: linieWahl }) || `<p>${TG.abgelaufen(o.zuletzt, TG.LINIE_TAGE, Date.now()) ? `Die Linie ist nach ${TG.LINIE_TAGE} Tagen gelöscht.` : "Auf dieser Fahrt gab es kein GPS." + (geraet.stufe() === "gesperrt" ? " Erlaube der App den Standort, dann klappt es beim nächsten Mal." : "")}</p>`;
   }
   window.addEventListener("resize", () => { if (ansicht === "linie") linieBild(); });
   // Ändert nur den Ort, nie Zeit, Bezug oder Nachweis. Lesen, rechnen und schreiben ohne Warten dazwischen.
@@ -607,15 +609,16 @@
     if (reif) bilder(f); orteZeigen(f);
   };
   // Orte einer gespeicherten Fahrt: nur anzeigen, nie im Handy ablegen. Wer sie sehen darf, entscheidet allein der Server.
-  async function orteZeigen(f) {
-    const k = el("tfOrte"), u = uid(); if (!k || !hatGps || !eintraege(f).some(TK.istOrt)) return; const nr = (k.dataset.lauf = String(Number(k.dataset.lauf || 0) + 1));
+  async function orteZeigen(f, leer) { // leer: gerade gelöscht, nicht erst nachfragen
+    const k = el("tfOrte"), u = uid(); if (!k || k.dataset.tf !== f.id || !hatGps || !eintraege(f).some(TK.istOrt)) return; const nr = (k.dataset.lauf = String(Number(k.dataset.lauf || 0) + 1));
     const zeig = (orte, satz, loeschbar) => {
       const je = new Map((orte || []).map((x) => [Number(x.n), [Number(x.lat), Number(x.lon)]]));
       document.querySelectorAll("#view .tf-blatt [data-platz]").forEach((s) => { const n = Number(s.dataset.platz), p = je.get(n); s.hidden = !je.size; /* leer bleibt der Platz stehen, damit die Zeilen fluchten */ s.innerHTML = p && p.every(Number.isFinite) ? `<a data-karte="${n}" href="${e(TG.kartenUrl(p))}" target="_blank" rel="noopener noreferrer">Karte</a>` : ""; });
       k.innerHTML = satz ? `<p class="tf-klein">${e(satz)}</p>${loeschbar ? `<button type="button" class="tf-textlink rot" id="tfOrteWeg">Orte jetzt löschen</button>` : ""}` : "";
       const b = el("tfOrteWeg"); if (b) b.addEventListener("click", () => orteLoeschen(f, b));
     };
-    const w = orteOffen().find((x) => x.id === f.id); if (w) { zeig(w.orte, "Die Orte werden noch übertragen.", true); return; }
+    if (leer) { zeig(); return; }
+    const w = orteOffen().find((x) => x.id === f.id); if (w && w.weg) { zeig(null, ORTE_SPAETER); return; } if (w) { zeig(w.orte, "Die Orte werden noch übertragen.", true); return; }
     if (f.wartet || !ortAn()) { zeig(); return; }
     let r; try { r = await supa().rpc("pruefungs_testfahrt_orte_lesen", { p_id: f.id }); } catch (x) { r = { error: { code: "" } }; }
     if (!k.isConnected || k.dataset.lauf !== nr || uid() !== u) return;
@@ -624,14 +627,16 @@
     else if (d.stand === "da" && Array.isArray(d.orte)) zeig(d.orte, `Orte sichtbar bis ${tag(d.bis)}. Danach werden sie von selbst gelöscht.`, f.fahrlehrer_id === u || (prof() || {}).rolle === "super_admin");
     else zeig(null, d.stand === "abgelaufen" && d.tage > 0 ? nurKurz(Number(d.tage)) : "");
   }
+  const ORTE_SPAETER = "Die Orte werden gelöscht, sobald Internet da ist.";
   async function orteLoeschen(f, b) {
     if (!confirm("Die Orte dieser Fahrt jetzt löschen? Die Testfahrt selbst bleibt.")) return;
-    if (orteOffen().some((x) => x.id === f.id)) { ortGeloescht.add(f.id); orteRaus(f.id); }
-    else {
-      b.disabled = true; let r = null; try { r = await supa().rpc("pruefungs_testfahrt_orte_loeschen", { p_id: f.id }); } catch (x) {} b.disabled = false;
-      if (!r || r.error) { toast(r && TK.abgelehnt(r.error) ? r.error.message : "Löschen geht nur mit Internet."); return; }
-    }
-    toast("Orte gelöscht"); if (b.isConnected) { const k = el("tfOrte"); k.dataset.lauf = String(Number(k.dataset.lauf || 0) + 1); k.innerHTML = ""; document.querySelectorAll("#view .tf-blatt [data-platz]").forEach((s) => { s.hidden = true; s.innerHTML = ""; }); }
+    // Liegt der Nachweis noch im Handy, war auch kein Ort unterwegs. Sonst zählt nur, was der Server bestätigt: Auch ein Ort, der hier noch wartet, kann dort schon angekommen sein.
+    const u = uid(), rest = orteOffen().filter((x) => x.id !== f.id), l = offen().some((x) => x.p.id === f.id) ? rest : rest.concat([{ id: f.id, ende: f.ende, weg: true }]);
+    if (!orteSchreiben(l) && (weg(K_LISTE), !orteSchreiben(l))) { toast(VOLL + "."); return; }
+    b.disabled = true; ortNein = "";
+    if (l !== rest) await Promise.race([ortLauf ? ortLauf.then(orteSenden) : orteSenden(), new Promise((r) => setTimeout(r, 6000))]);
+    if (uid() !== u) return; const wartet = orteOffen().some((x) => x.id === f.id);
+    toast(ortNein || (wartet ? ORTE_SPAETER : "Orte gelöscht")); orteZeigen(f, !wartet && !ortNein);
   }
   async function bilder(f) {
     let a = f.unterschrift_lehrer, b = f.unterschrift_schueler;
@@ -647,7 +652,7 @@
       if (!r || r.error) { toast(r && TK.abgelehnt(r.error) ? r.error.message : "Löschen geht nur mit Internet."); return; }
       stand().je[f.schueler_id] = (stand().je[f.schueler_id] || []).filter((x) => x.id !== f.id); standMerken();
     }
-    if (hatGps) { if (orteOffen().some((x) => x.id === f.id)) ortGeloescht.add(f.id); orteRaus(f.id); }
+    orteRaus(f.id);
     toast("Gelöscht"); if (!schueler(f.schueler_id)) routeDashboard(); else if (_navStack.length > 1 && _navStack[_navStack.length - 2].name === "routeTestfahrt") navZurueck(); else routeTestfahrt(f.schueler_id);
   }
 
@@ -763,7 +768,7 @@ body:not(.light) .tf-lbild:has(svg){background:#C3D6C6;border-radius:16px;}
 #tfVoll a:focus-visible,.tf-seite a:focus-visible{outline:2px solid #0B57A4;outline-offset:-2px;border-radius:10px;}body:not(.light) #tfVoll a:focus-visible,body:not(.light) .tf-seite a:focus-visible{outline-color:#FFD100;}
 #tfVoll button.tf-feldz.weiter{color:var(--tf-g);}.tf-feldz.weiter svg{width:18px;height:18px;}.tf-feldz.leise{color:var(--tf-t2);}
 #tfOrte:empty{display:none;}.tf-seite .tf-textlink.rot{margin:0;color:var(--tf-rot);}
-.mitlinie .tf-strecke{min-height:116px;}
+.mitlinie .tf-strecke{min-height:116px;}#tfVoll.mitlinie:has(#tfHinweis:not([hidden])) .tf-strecke{min-height:84px;}
 /* Startseite, Nachweis, Ansehen */
 .tf-name{margin:4px 0 0;font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.25;overflow-wrap:anywhere;}
 .tf-kasten{box-sizing:border-box;padding:13px 16px;background:var(--tf-k);border-radius:16px;font-size:15px;line-height:1.5;}.tf-kasten>b,.tf-kasten>span{display:block;overflow-wrap:anywhere;}.tf-kasten b{font-weight:600;}.tf-kasten>b{font-size:16px;}.tf-kasten>b~span{color:var(--tf-t2);}
@@ -773,6 +778,8 @@ body:not(.light) .tf-lbild:has(svg){background:#C3D6C6;border-radius:16px;}
 .tf-vor>span{padding:5px 0;border-top:1px solid var(--tf-r);}.tf-vor>b{padding-bottom:6px;}.tf-vor{padding-bottom:6px;}
 body:has(.tf-start) #view{background:#DCEADD;}body:not(.light):has(.tf-start) #view{background:#1B2620;}
 #view .tf-seite:has(.tf-start){min-height:100%;box-sizing:border-box;padding-bottom:16px;}.tf-start{flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-end;padding-top:8px;}.tf-start svg{display:block;width:100%;max-width:440px;height:auto;margin:auto auto 0;}.tf-start .tf-voll{width:100%;max-width:440px;margin:10px auto 0;}
+/* Mit „Orte merken“ ist der Kasten höher: Der Knopf haftet über der Reiterleiste, das Bild kommt nur, wo Platz ist */
+.tf-start.eng{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:2;}.tf-start.eng::before{content:"";position:absolute;z-index:-1;inset:-6px -16px -90px;background:linear-gradient(transparent,var(--tf-wiese) 12px);pointer-events:none;}#tfOrtWahl{scroll-margin:12px 0 calc(158px + env(safe-area-inset-bottom));}@media (max-height:819px){.tf-start.eng svg{display:none;}}
 .tf-gross{box-sizing:border-box;padding:18px 20px;background:#1E7A45;color:#fff;border:2px solid #1E7A45;border-radius:12px;box-shadow:inset 0 0 0 1.5px #fff;}.tf-gross b{display:block;font-size:27px;font-weight:600;line-height:1.15;}.tf-gross span{font-size:17px;font-weight:500;overflow-wrap:anywhere;}.tf-gross.runde{background:#0B57A4;border-color:#0B57A4;}
 .tf-daten{padding:4px 16px;}.tf-daten>div{padding:9px 0;}.tf-daten>div+div{border-top:1px solid var(--tf-r);}.tf-daten span{display:block;font-size:13px;color:var(--tf-t2);}.tf-daten b{font-size:15px;overflow-wrap:anywhere;}
 .tf-seite .tf-achtung,#tfVoll .tf-achtung,.tf-karte.tf-achtung{background:#FFF6E0;color:#4A3000;}.tf-karte.tf-achtung{border-color:#E0A73E;}.tf-kasten.tf-achtung>b~span,.tf-karte.tf-achtung .tf-karte-t span{color:#4A3000;}.tf-seite .tf-achtung .tf-textlink{color:#2F6B47;}
@@ -783,6 +790,7 @@ body:has(.tf-start) #view{background:#DCEADD;}body:not(.light):has(.tf-start) #v
 /* Schmal, hoch, Tablet, quer */
 @media (max-width:419px){.tf-st span{max-width:5.3em;}}
 @media (max-height:600px){.tf-strecke{min-height:116px;}}
+@media (max-width:379px){.tf-gk:has(.tf-kplatz:not([hidden])){flex-wrap:nowrap;}.tf-gk:has(.tf-kplatz:not([hidden])) .tf-st span{font-size:0;}} /* „Karte“ passt so in die Zeile ihrer Stelle; das Wort bleibt zum Vorlesen */
 @media (max-width:379px){.tf-kopf:has(#tfGps) .tf-wer{padding-left:14px;padding-right:4px;}#tfGps{letter-spacing:-.01em;}}
 @media (max-width:349px){.tf-kopf:has(#tfGps) .tf-kl{display:none;}.tf-letztbild{display:none;}.tf-wert{padding-left:6px;gap:6px;font-size:13.5px;letter-spacing:-.02em;}.tf-kreis{width:44px;height:44px;}.tf-tafel{font-size:13.5px;}.tf-uhr{padding-left:8px;}#tfVoll .tf-pauseknopf{margin-right:6px;}}
 @media (orientation:portrait) and (min-height:760px){.tf-kreis{width:52px;height:52px;}.tf-wert{gap:10px;font-size:15px;}.tf-rand{padding-left:4px;padding-right:4px;}.tf-tafel{font-size:15.5px;}.tf-bild{width:min(84cqw,calc(100cqh - 58px),116px);}#tfVoll .tf-eingriff{min-height:72px;}.tf-leiste{min-height:62px;}.tf-zahlen{padding:16px 4px;}.tf-zwei{padding-bottom:13px;}.tf-stand4{padding-top:14px;}}

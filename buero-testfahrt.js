@@ -17,7 +17,8 @@
   const pad = (n) => String(n).padStart(2, "0");
   const tag = (iso) => { const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
   const tagIso = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-  const wann = (f) => TK.wann(f.beginn, f.ende); // über Mitternacht stehen beide Tage da, wie in der App
+  const uhrzeit = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const wann = (f) => (TK.wann ? TK.wann(f.beginn, f.ende) : `${tag(f.beginn)}, ${uhrzeit(f.beginn)} bis ${uhrzeit(f.ende)} Uhr`); /* ohne: kurz nach einem Update liegt noch der ältere Rechenkern im Browser */ // über Mitternacht stehen beide Tage da, wie in der App
   const minuten = (f) => TK.minuten(Number(f.dauer_s) || 0), ergebnis = (f) => (f.ergebnis === "reif" ? "Prüfungsreif" : "Noch eine Runde");
   const BILD = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 
