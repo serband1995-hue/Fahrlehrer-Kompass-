@@ -281,6 +281,24 @@ ok("Mit dem Schüler gilt auch seine Anmeldung wieder als übernommen", (await a
   const block = (p) => lies(p).match(/^do \$w24\$[\s\S]*?^end \$w24\$;/m)[0]; await db.exec(block("supabase/rueckweg/20261224_t2_01_rueckweg.sql")); const ohne = await def(); await db.exec(block("supabase/migrations/20261224_t2_01_pruefungsreife_bestaetigung.sql"));
   ok("Teil 2 zurück und wieder hin: Sicherungs-Funktionen ohne Reste", !/-- T2|pruefungsreife/.test(ohne) && /-- T1/.test(ohne) && (await def()) === mit);
 }
+// ---------- 5c. Orte der Testfahrt (30 Tage): nie in der Sicherung, kommen nie zurück ----------
+{
+  const T = "pruefungs_testfahrt_orte", fahrt = zeile("pruefungs_testfahrten", 0, 0).id, fremde = zeile("pruefungs_testfahrten", 1, 0).id, block = (p) => lies(p).match(/^do \$w24\$[\s\S]*?^end \$w24\$;/m)[0];
+  const orte = async () => (await alle(db, `select testfahrt_id t, orte::text o from public.${T} order by 1`)), rein5 = () => frei(db, [fahrt, fremde].map((id) => [`insert into public.${T} (testfahrt_id, orte) values ($1, $2) on conflict (testfahrt_id) do nothing`, [id, JSON.stringify([{ n: 1, lat: 10.00252, lon: -30.00001 }])]]));
+  await rein5(); const vor = await orte(), id = await sichern(db);
+  const inhalt = async (x) => (await eins(db, "select b::text || coalesce((select p::text from public.fahrschule_backups_privat p where p.backup_id = b.id), '') x from public.fahrschule_backups b where b.id = $1", [x])).x;
+  const sauber = async (x) => { const i = await inhalt(x); return i.includes("pruefungs_testfahrten") && ![T, "10.00252", "30.00001"].some((y) => i.includes(y)); };
+  ok("Orte der Testfahrt: weder Tabellenname noch Ort steht in der Sicherung (offener und geschützter Teil)", vor.length === 2 && await sauber(id));
+  await frei(db, [rein("schueler", 0, 6)]); // etwas zum Zurücksetzen, sonst entsteht keine Vorher-Sicherung
+  const r0 = await zurueck(db, id, "komplett"); ok("komplett: vorhandene Orte beider Fahrschulen bleiben, auch die Vorher-Sicherung enthält keine", !!(r0.r && r0.r.ok) && JSON.stringify(await orte()) === JSON.stringify(vor) && !!r0.r.vorher_backup_id && await sauber(r0.r.vorher_backup_id), r0.fehler || r0.grund);
+  for (const modus of ["ergaenzen", "komplett"]) {
+    await rein5(); await db.query("delete from public.pruefungs_testfahrten where id = $1", [fahrt]); const weg = await orte(), r = await zurueck(db, id, modus), n = await orte();
+    ok(`${modus}: der Nachweis kommt zurück, seine Orte nicht`, weg.length === 1 && !!(r.r && r.r.ok) && !!(await eins(db, "select 1 x from public.pruefungs_testfahrten where id = $1", [fahrt])) && n.length === 1 && n[0].t === fremde, r.fehler || r.grund || n);
+  }
+  const aus = async () => (await eins(db, "select public.w24_ausgenommen() a")).a, mit = await aus(); await db.exec(block("supabase/rueckweg/20261225_t5_01_rueckweg.sql")); const ohne = await aus(), l = await luecken(db);
+  await db.exec(block("supabase/migrations/20261225_t5_01_testfahrt_orte.sql"));
+  ok("Ausnahme zurück und wieder hin: nur dieser Name, ohne ihn schlägt der Wächter an", ohne.join() === mit.filter((x) => x !== T).join() && l.join() === T + ": ohne Zuordnung" && (await aus()).join() === mit.join() && !(await luecken(db)).length, [l, ohne]);
+}
 // ---------- 6. Funde der Prüfung ----------
 {
   const v = zeile("anmelde_vertraege", 0, 1).anmeldung_id, da = async () => (await eins(db, "select count(*)::int n from public.anmelde_vertraege where anmeldung_id = $1", [v])).n, an = zeile("anmeldungen", 0, 1).id;
