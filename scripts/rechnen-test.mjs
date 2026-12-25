@@ -219,10 +219,15 @@ gleich("Aufteilung fehlt", null, KR.aufteilung(100, null));
 gleich("wartetInfo theorie ohne Büro", "theorie", KR.wartetInfo({ theorieWait: "2026-10-01T10:00:00Z" }, {}));
 gleich("wartetInfo theorie mit Büro bestanden", "", KR.wartetInfo({ theorieWait: "2026-10-01T10:00:00Z" }, { theorieBestanden: true }));
 
-// Büro-Seite muss dieselbe Version der Nutzungsbedingungen verlangen wie die App
-const agbApp = (html.match(/const AGB_VERSION="([^"]+)"/) || [])[1];
-const agbBuero = (readFileSync(join(ROOT, "buero.js"), "utf8").match(/const AGB_VERSION = "([^"]+)"/) || [])[1];
-gleich("AGB_VERSION index.html = buero.js", agbApp, agbBuero);
+// v219: Text und Version der Nutzungsbedingungen stehen genau einmal, in nutzungsbedingungen.js. App und Büro lesen beide von dort.
+const agb = (() => { const w = {}; new Function("window", readFileSync(join(ROOT, "nutzungsbedingungen.js"), "utf8"))(w); return w.KOMPASS_AGB || {}; })();
+gleich("Nutzungsbedingungen: Felder", "html,version", Object.keys(agb).sort().join());
+gleich("Nutzungsbedingungen: Version im Text = Version", agb.version, (String(agb.html).match(/Version ([\d.]+)</) || [])[1]);
+gleich("Nutzungsbedingungen: 17 Paragrafen", 17, (String(agb.html).match(/<h3>§\d+ /g) || []).length);
+const bueroJs = readFileSync(join(ROOT, "buero.js"), "utf8");
+gleich("keine eigene AGB-Version in index.html und buero.js", 0, [html, bueroJs].filter((c) => /AGB_VERSION\s*=\s*["'`]/.test(c)).length);
+gleich("kein zweiter AGB-Text in index.html und buero.js", 0, [html, bueroJs].filter((c) => c.includes("Gegenstand und Charakter der App")).length);
+gleich("index.html lädt nutzungsbedingungen.js vor dem Hauptskript", true, html.indexOf('<script src="nutzungsbedingungen.js"></script>') > 0 && html.indexOf('<script src="nutzungsbedingungen.js"></script>') < html.indexOf("const AGB_VERSION"));
 
 // W17 (🗣 Serband 26.11.2026): nur volle 45 Minuten zählen als Fahrcheck (Fahrstunde, Sonder- und Nachtfahrt gleich)
 const zeit = (min) => { const b = 10 * 60 + min; return { von: "10:00", bis: String(Math.floor(b / 60)).padStart(2, "0") + ":" + String(b % 60).padStart(2, "0") }; };

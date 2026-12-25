@@ -130,8 +130,8 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs
       - name: "R3 T4: Kalender-Abo in den Einstellungen"
         run: NODE_PATH=$(npm root -g) node scripts/kalender-abo-app-test.mjs
-      - name: "Zurück-Taste zwischen App und Büro-Seite (18.12.2026: Vor/Zurück, kein Aufblähen des Verlaufs)"
-        run: NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs
+      - name: "v219: App ohne Büro (Hinweis-Seite, Passwort-Link je Rolle, Nutzungsbedingungen)"
+        run: NODE_PATH=$(npm root -g) node scripts/trennung-app-test.mjs
       - name: "R2 T2: Online-Anmeldung (öffentliche Seite am Handy, Büro-Seite je Rolle, Übernahme, Vertrag)"
         run: |
           NODE_PATH=$(npm root -g) node scripts/anmeldung-formular-test.mjs
@@ -335,9 +335,11 @@ jobs:
     # Seit 24.11.2026: lief vorher nicht auf GitHub – ein Fehler, der nur abends auftrat (Termin schon vorbei), blieb unbemerkt.
     name: Büro-Seite (Browser)
     runs-on: ubuntu-latest
-    timeout-minutes: 35   # lokal 8 Minuten, auf GitHub meist langsamer; seit W39 35 statt 25 (lief schon gut 20 Minuten)
+    timeout-minutes: 50   # seit W39 35 statt 25 (lief schon gut 20 Minuten), seit v219 50: zwei Trennungs-Tests dazu (lokal zusammen etwa 9 Minuten)
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # zurueck-app-buero-test mischt die Dateien von vor der Trennung (v218) mit den heutigen
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -369,6 +371,10 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/buero-verwaltung-test.mjs
       - name: "Rückgängig-Zeit aus den Einstellungen (App: Hinweis und Absage-Mail gekoppelt)"
         run: NODE_PATH=$(npm root -g) node scripts/rueckgaengig-zeit-test.mjs
+      - name: "v219: Kein Weg zwischen Büro und App (alle Rollen und Bereiche, Rechtsseiten, Zurück-Taste, alte und neue Dateien gemischt)"
+        run: NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs
+      - name: "v219: Büro mit eigener Anmeldung (Abmelden je Seite, Passwort-Link, Nutzungsbedingungen, Umzug der alten Anmeldung)"
+        run: NODE_PATH=$(npm root -g) node scripts/trennung-buero-test.mjs
 
   verkehrstafel:
     # W39 (02.12.2026): eigener Job mit Luft, weil Büro- und Rollen-Job schon nah an ihrer Grenze sind. Lokal etwa 2 Minuten.

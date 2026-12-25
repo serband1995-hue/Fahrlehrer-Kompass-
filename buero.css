@@ -76,14 +76,27 @@ a{color:var(--akzent-dark);}
 .login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:24px;box-sizing:border-box;}
 .login-karte{box-sizing:border-box;min-width:0;width:min(440px,100%);background:var(--surface);border:1px solid var(--line-soft);border-radius:22px;padding:36px;box-shadow:var(--schatten);display:grid;gap:16px;}
 .login-logo{width:72px;height:72px;border-radius:22%;object-fit:cover;}
-.login-wechsel{text-align:center;padding-top:12px;border-top:1px solid var(--line-soft);display:grid;gap:8px;}
-.login-wechsel a{font-weight:600;}
 .login-zeig{display:flex;align-items:center;gap:8px;font-weight:400 !important;color:var(--muted);}
 .login-zeig input{min-height:0 !important;width:18px;height:18px;padding:0;}
 .login-karte h1{font-size:30px;}
 .login-karte label{display:grid;gap:6px;font-weight:600;}
 .login-karte input{min-height:48px;padding:0 14px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);}
 .fehler{color:var(--rot);min-height:1.5em;margin:0;}
+.fehler.ok{color:var(--pill-gruen);} /* gute Nachricht an derselben Stelle, z. B. „bekommst du gleich eine Mail“ */
+.login-neu,.agb-karte>p,.npw-konto{margin:0;}
+.login-karte .textknopf{min-height:44px;justify-self:start;}
+.login-neu{padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-feld);background:var(--surface-2);}
+.npw-konto{overflow-wrap:anywhere;}
+/* Nutzungsbedingungen: der Text scrollt im Kasten, Haken und Knöpfe bleiben sichtbar */
+.agb-karte{width:min(720px,100%);grid-template-columns:minmax(0,1fr);}
+@media screen and (max-width:480px){#agb{padding:12px;}.agb-karte{padding:22px 18px;}.login-karte.agb-karte h1{font-size:25px;}} /* „Nutzungsbedingungen“ passt auf eine Zeile */
+.agb-text{max-height:50vh;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px;border:1px solid var(--line);border-radius:var(--r-feld);background:var(--bg);overflow-wrap:anywhere;}
+.agb-text h3{font-size:17px;margin:20px 0 6px;}
+.agb-text p{margin:0 0 10px;}
+.login-karte .login-zeig{display:flex;min-height:44px;} /* Kästchen neben dem Text, Tippfläche 44 px */
+.login-karte .agb-haken{color:var(--txt);}
+.agb-haken input{flex:0 0 auto;}
+.es-agb summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;}
 
 /* Grundaufbau */
 .app{display:grid;grid-template-columns:var(--seite) 1fr;min-height:100vh;}
@@ -769,7 +782,7 @@ body.kiosk .rollen-streifen{display:none;}
   .menue-knopf .pfeil{width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s;flex:0 0 auto;margin-left:10px;}
   .menue-offen .menue-knopf .pfeil{transform:rotate(-135deg) translate(-2px,-2px);}
   .menue-offen .menue-knopf{border-color:var(--line);background:var(--surface-2);}
-  body:not(.menue-offen) .seite>:not(.marke):not(.menue-knopf):not(.zur-app){display:none !important;}
+  body:not(.menue-offen) .seite>:not(.marke):not(.menue-knopf){display:none !important;}
   .seite-fuss{margin-top:0;}
   .nav-punkt,.nav-neben .nav-punkt,.seite .knopf,.kopf .knopf,.wer-knoepfe .knopf{min-height:44px;}
   .kopf{gap:10px 14px;margin-bottom:18px;}
@@ -1437,33 +1450,6 @@ td.fz-link{width:280px;min-width:240px;max-width:280px;overflow:hidden;}
 .fz-link-url{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;margin:2px 0 6px;}
 .fz-link .knopfreihe{display:flex;gap:8px;flex-wrap:nowrap;}
 .tabelle td:first-child:has(> b){min-width:130px;}
-
-/* W37 (🗣 Serband 30.11.2026): Knopf „Zur Fahrlehrer-Ansicht“, immer sichtbar (am Handy eigene Zeile unter Logo und Menü, am PC oben in der Leiste) */
-.zur-app{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:48px;margin:0;padding:8px 14px;border-radius:12px;
-  border:1.5px solid var(--akzent-dark,#2f6b47);background:var(--gruen-soft,rgba(47,107,71,.1));color:var(--txt,inherit);font:inherit;font-size:16px;font-weight:700;
-  text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-.zur-app[hidden]{display:none !important;}
-.zur-app svg{flex:0 0 auto;color:var(--akzent-dark,#2f6b47);}
-.zur-app .za-t{flex:1 1 auto;min-width:0;line-height:1.25;}
-
-.zur-app:hover{background:var(--surface-2);}
-.zur-app:focus-visible{outline:3px solid var(--fokus,var(--akzent,#2f6b47));outline-offset:2px;}
-.zur-app[aria-busy=true]{opacity:.7;cursor:progress;}
-@media print{.zur-app{display:none !important;}}
-body.kiosk .zur-app{display:none !important;}
-/* W37 Design-Prüfung: Handy quer (wenig Höhe) – Knopf in derselben Zeile wie Logo und Menü, statt eine eigene Zeile zu belegen */
-@media screen and (max-width:900px) and (max-height:480px){
-  .seite>.zur-app{flex:0 1 auto;width:auto;min-height:44px;padding:4px 12px;}
-}
-/* PC-Leiste: Text auf einer Zeile */
-@media screen and (min-width:901px){ .zur-app{font-size:15px;gap:8px;padding:8px 12px;} }
-@media screen and (min-width:901px) and (max-width:1150px){ .zur-app{font-size:13.5px;gap:6px;padding:8px 10px;} .zur-app svg{width:18px;height:18px;} } /* Ohne KI-Look: Plus Jakarta Sans breiter, Knopf bleibt einzeilig */
-/* W37 (GitHub-Prüfung 1280×720): Mit dem Knopf „Zur …-Ansicht“ passen alle Punkte nur, wenn sie bei wenig Höhe etwas flacher sind */
-@media screen and (min-width:901px) and (max-height:760px) and (pointer:fine){ /* nur mit Maus; Tablet quer mit Finger behält die Höhe (Richter E1) */
-  .seite:has(.zur-app:not([hidden])) .nav-punkt{min-height:36px;}
-  .seite:has(.zur-app:not([hidden])) .nav-neben .nav-punkt{min-height:32px;}
-  .zur-app{min-height:40px;padding:4px 12px;}
-}
 
 /* W43: Mehrere Termine absagen */
 #kMehr{min-width:44px;min-height:44px;font-size:20px;font-weight:800;line-height:1;padding:0 12px;}

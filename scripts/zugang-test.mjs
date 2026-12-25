@@ -194,7 +194,7 @@ for (const g of GROESSEN) {
   }));
   // Ansicht: Leitung mit Kennzeichen hat eine eigene Ansicht wie der Betreiber, reine Leitung nicht.
   // W16 (24.11.2026): kein Umschalter und kein Streifen mehr; gewechselt wird über die Startseite in den Einstellungen.
-  await pruefe("A21", `${P} Leitung fährt selbst: eigene Ansicht + Startseite (3 Möglichkeiten), kein Umschalter; reine Leitung nur Gesamtansicht`, () => page.evaluate(() => {
+  await pruefe("A21", `${P} Leitung fährt selbst: eigene Ansicht + Startseite (2 Möglichkeiten), kein Umschalter; reine Leitung nur Gesamtansicht`, () => page.evaluate(() => {
     const f = [];
     _fsAgg = null;
     _authProfile = { id: "u1", rolle: "fahrschule_admin", fahrschule_id: "f1", name: "Leitung Muster", faehrt_selbst: true };
@@ -202,12 +202,12 @@ for (const g of GROESSEN) {
     _fsSetDrawer(false); _zeigeSaStreifen();
     if (/Admin-Gesamtübersicht|Zu meiner Fahrlehrer-Ansicht/.test(document.querySelector(".drawer-nav").textContent)) f.push("Umschalter im Menü");
     if (document.getElementById("saStreifen")) f.push("Streifen oben noch da");
-    if (KS_START.erlaubt(_authProfile).join() !== "eigen,gesamt,buero") f.push("Startseite: " + KS_START.erlaubt(_authProfile).join());
+    if (KS_START.erlaubt(_authProfile).join() !== "eigen,gesamt") f.push("Startseite: " + KS_START.erlaubt(_authProfile).join());
     _authProfile = { id: "u1", rolle: "fahrschule_admin", fahrschule_id: "f1", name: "Leitung Muster", faehrt_selbst: false };
     if (!_nurGesamtansicht()) f.push("reine Leitung nicht nur Gesamtansicht");
     _fsSetDrawer(false); _zeigeSaStreifen();
     if (/Admin-Gesamtübersicht|Zu meiner Fahrlehrer-Ansicht/.test(document.querySelector(".drawer-nav").textContent)) f.push("reine Leitung hat Umschalter");
-    if (KS_START.erlaubt(_authProfile).join() !== "gesamt,buero") f.push("Startseite reine Leitung: " + KS_START.erlaubt(_authProfile).join());
+    if (KS_START.erlaubt(_authProfile).join() !== "gesamt") f.push("Startseite reine Leitung: " + KS_START.erlaubt(_authProfile).join());
     _authProfile = { id: "u2", rolle: "buero", fahrschule_id: "f1" };
     // W17 (🗣 Serband 26.11.2026): Büro nie in die Gesamtansicht, hat aber auch keinen eigenen Stand
     if (_nurGesamtansicht() || _fsDarfGesamt()) f.push("Büro darf in die Gesamtansicht");

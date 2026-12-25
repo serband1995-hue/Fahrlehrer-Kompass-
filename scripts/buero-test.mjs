@@ -172,14 +172,23 @@ async function pruefeBreite(page, name) {
 }
 
 // 2) Rollen und Sperren
-// W16 (24.11.2026): ein Fahrlehrer wird nicht mehr aufgehalten, sondern gleich zur App geschickt (R13 im Rollen-Test)
+// v219: Büro und App sind getrennt. Ein Fahrlehrer bleibt hier und sieht „Kein Zugang“ mit einem einzigen Knopf (Abmelden).
 {
   const { page, ctx } = await oeffne({ nutzer: "fl-x" });
-  const weg = await page.waitForURL(/index\.html/, { timeout: 4000 }).then(() => true).catch(() => false);
-  if (!weg) fehler("fl-x: nicht zur App weitergeleitet (" + page.url() + ")");
+  await page.waitForTimeout(1500);
+  if (!/\/buero\.html/.test(page.url())) fehler("fl-x: weitergeleitet (" + page.url() + ")");
+  const knoepfe = await page.$$eval("#hinweis button, #hinweis a", (l) => l.map((x) => x.textContent.trim()));
+  if (knoepfe.join() !== "Abmelden") fehler("fl-x: Knöpfe auf „Kein Zugang“: " + knoepfe.join(", "));
   await ctx.close();
 }
-for (const [nutzer, erwartet] of [["gesperrt-1", "Zugang gesperrt"], ["agb-1", "Nutzungsbedingungen"]]) {
+// v219: Nutzungsbedingungen bestätigt man im Büro selbst (genauer: trennung-buero-test B15)
+{
+  const { page, ctx } = await oeffne({ nutzer: "agb-1" });
+  if ((await page.textContent("#agb h1").catch(() => "")) !== "Nutzungsbedingungen" || !(await page.isVisible("#agbText"))) fehler("agb-1: Fenster „Nutzungsbedingungen“ fehlt");
+  if (await page.isVisible("#app")) fehler("agb-1: App trotzdem sichtbar");
+  await ctx.close();
+}
+for (const [nutzer, erwartet] of [["gesperrt-1", "Zugang gesperrt"], ["fl-x", "Kein Zugang"]]) {
   const { page, ctx } = await oeffne({ nutzer });
   const titel = await page.textContent("#hinweisTitel").catch(() => "");
   if (titel !== erwartet) fehler(`${nutzer}: erwartet „${erwartet}“, bekommen „${titel}“`);
@@ -481,11 +490,12 @@ for (const breite of [1220, 1536, 1680, 1800]) {
   await ctx.close();
 }
 
-// 4e4) Anmeldung: eigener Büro-Bereich, Rückweg zur App, Logo mit runden Ecken
+// 4e4) Anmeldung: eigener Büro-Bereich, kein Weg zur App (v219), Logo mit runden Ecken
 {
   const { page, ctx, konsole } = await oeffne({ nutzer: null, breite: 1366, hoehe: 860 });
   if (!/Büro-Anmeldung/.test(await page.textContent("#login h1"))) fehler("Anmeldung: Überschrift „Büro-Anmeldung“ fehlt");
-  if (!(await page.$('#login a[href="index.html"].knopf'))) fehler("Anmeldung: Link zur Fahrlehrer-Anmeldung fehlt");
+  if (await page.$("#login a")) fehler("Anmeldung: Link auf der Anmeldeseite (es darf keinen Weg zur App geben)");
+  if (!(await page.isVisible("#loginVergessen"))) fehler("Anmeldung: „Passwort vergessen?“ fehlt");
   await page.check("#loginZeig");
   if ((await page.getAttribute("#loginPw", "type")) !== "text") fehler("Anmeldung: Passwort anzeigen geht nicht");
   const radius = await page.$eval(".login-logo", (i) => parseFloat(getComputedStyle(i).borderTopLeftRadius));
@@ -494,13 +504,11 @@ for (const breite of [1220, 1536, 1680, 1800]) {
   if (konsole.length) fehler("Anmeldung: Konsole: " + konsole.join(" | "));
   await ctx.close();
   const b = await oeffne({ nutzer: "ad-1", breite: 1366, hoehe: 860 });
-  // W16 Teil 2: Startseite unter Einstellungen › Darstellung & Start. W37 (🗣 Serband 30.11.2026: „Das ist versteckt“): dazu immer
-  // sichtbar der Knopf „Zur Fahrschul-Ansicht“ (reine Leitung) oben in der Leiste (genauer: rollen-test R37)
-  if (await b.page.$("#startWahl")) fehler("Rückweg: alter Kasten „Startseite“ in der Leiste noch da");
-  if (!(await b.page.isVisible("#zurApp"))) fehler("Rückweg: Leitung sieht den Knopf „Zur Fahrschul-Ansicht“ nicht");
-  else if ((await b.page.textContent("#zurAppText")).trim() !== "Zur Fahrschul-Ansicht") fehler("Rückweg: Knopftext " + (await b.page.textContent("#zurAppText")));
+  // v219: auch die Leitung hat hier keinen Knopf zur App und keine Startseiten-Wahl mehr (alle Rollen und Bereiche: zurueck-app-buero-test)
+  if (await b.page.$("#zurApp, #startWahl")) fehler("Leitung: Weg zur App in der Leiste noch da");
   await b.page.evaluate(() => { location.hash = "#einstellungen?thema=darstellung"; }); await b.page.waitForTimeout(700);
-  if (!(await b.page.isVisible('[data-ks-start="gesamt"]'))) fehler("Rückweg: Startseite „Fahrschule“ fehlt unter Einstellungen › Darstellung & Start");
+  if (await b.page.$("[data-ks-start]")) fehler("Leitung: Startseiten-Wahl unter Einstellungen noch da");
+  if (!/Hell oder dunkel/.test(await b.page.textContent("#esBox"))) fehler("Leitung: Thema „Darstellung“ leer");
   const r2 = await b.page.$eval(".marke img", (i) => parseFloat(getComputedStyle(i).borderTopLeftRadius));
   if (!(r2 >= 8)) fehler("Logo in der Seitenleiste: Ecken nicht abgerundet");
   await b.ctx.close();

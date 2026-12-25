@@ -7,13 +7,13 @@ Spalten: Name auf dem Bildschirm | Fundstelle | im Handbuch erklärt | Bild
 | Anmeldung mit E-Mail und Passwort | buero.html:62–76, buero.js:5680–5697 | ja: „Anmeldung mit E-Mail und Passwort“ | 01-login, 01-login-handy |
 | Passwort anzeigen | buero.html:70, buero.js:5681 | ja: „Passwort anzeigen“ | 01-login-zeigen |
 | Wenn die Anmeldung nicht klappt | buero.js:5680–5686 | ja: „Wenn die Anmeldung nicht klappt“ | 01-login-fehler |
-| Passwort vergessen und Wechsel zur Fahrlehrer-App | buero.html:74–76 | ja: „Passwort vergessen und Wechsel zur Fahrlehrer-App“ | 01-login-links |
+| Passwort vergessen | buero.html (`#loginVergessen`), buero.js (`zeigeNeuesPasswort`, `pwLinkEinloesen`) | ja: „Passwort vergessen“ | 01-login-links, 01-neues-passwort |
 | Hinweis „Zugang gesperrt“ | buero.js:5567–5570 | ja: „Hinweis „Zugang gesperrt““ | 01-hinweis-gesperrt |
-| Hinweis „Nur für das Büro“ (falsche Rolle) | buero.js:5571–5578, startseite.js | ja: „Hinweis „Nur für das Büro“ (falsche Rolle)“ | 01-hinweis-rolle |
-| Hinweis „Nutzungsbedingungen“ | buero.js:5579–5583 | ja: „Hinweis „Nutzungsbedingungen““ | 01-hinweis-agb |
+| Hinweis „Kein Zugang“ | buero.js (`starte`) | ja: „Hinweis „Kein Zugang““ | 01-hinweis-rolle |
+| Nutzungsbedingungen bestätigen | buero.js (`zeigeAgb`), nutzungsbedingungen.js | ja: „Nutzungsbedingungen bestätigen“ | 01-hinweis-agb |
 | Hinweis „Keine Verbindung“ | buero.js:5560–5566 | ja: „Hinweis „Keine Verbindung““ | 01-hinweis-verbindung |
 | Hinweise „Keine Fahrschule“ und „Fahrschule deaktiviert“ | buero.js:5598–5606 | ja: „Hinweise „Keine Fahrschule“ und „Fahrschule deaktiviert““ | 01-hinweis-fahrschule |
-| Büro-Personen und die Kompass-App | startseite.js:20–40, index.html:4310–4330, buero.html:112–115 | ja: „Büro-Personen und die Kompass-App“ | 01-index-hinweis |
+| Büro und App sind getrennt | buero.js (`BA`, `abmelden`), index.html (`_zeigeBueroHinweis`) | ja: „Büro und App sind getrennt“ | 01-index-hinweis |
 | Rollen-Streifen oben | buero.js:5519–5538, buero.html:97 | ja: „Rollen-Streifen oben“ | 01-streifen-leitung, 01-streifen-buero |
 | Wer bedient gerade? Namen antippen | buero.js:5272–5290, buero.html:121–128 | ja: „Wer bedient gerade? Namen antippen“ | 01-wer-namen |
 | PIN eingeben | buero.js:5307–5420, 5483–5497 | ja: „PIN eingeben“ | 01-wer-pin, 01-wer-pin-falsch |

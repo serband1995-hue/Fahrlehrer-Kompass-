@@ -4,6 +4,7 @@
 //   R3 Datenschutz nennt Papierkorb höchstens 7 Tage, § 31 FahrlG als „rechtlich zu prüfen“, kein Tracking
 //   R4 Büro-Seite: Link „Datenschutz“ führt hin, Zurück-Taste führt zurück zur Büro-Seite
 //   R5 App (Einstellungen): Link führt hin, Zurück-Taste führt zurück
+//      v219: Aus dem Büro führt „Zurück“ nie in die App (gleicher Tab, neuer Tab, nach Wechsel zu einer zweiten Rechtsseite), aus der App nie ins Büro
 //   R6 Querverweise zwischen den vier Seiten; Seiten stehen in sw.js CORE_FILES
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/rechtstexte-test.mjs
 import { createRequire } from "node:module";
@@ -81,6 +82,10 @@ for (const w of [360, 1366]) {
     await ctx.close();
   }
 }
+await pruefe("R7", "das Skript für „Zurück“ ist in allen vier Seiten wortgleich", async () => {
+  const s = await Promise.all(SEITEN.map(async (x) => ((await readFile(join(ROOT, x), "utf8")).match(/<script>\(function\(\)\{var a=document\.getElementById\("zurueckLink"\)[^]*?<\/script>/) || [""])[0]));
+  return s.every((x) => x && x === s[0]) ? null : SEITEN.filter((_x, i) => !s[i] || s[i] !== s[0]).join();
+});
 await pruefe("R6", "alle Seiten und das Stylesheet stehen in sw.js CORE_FILES", async () => {
   const sw = await readFile(join(ROOT, "sw.js"), "utf8");
   return [...SEITEN, "rechtstexte.css"].filter((x) => !sw.includes(`"./${x}"`)).map((x) => "fehlt in sw.js: " + x);
@@ -112,16 +117,30 @@ async function neueSeite({ id, rolle }) {
   await page.goto(basis + "vorher.html"); await page.goto(basis + "buero.html", { waitUntil: "load" });
   await page.waitForSelector("#nav a", { timeout: 12000 }).catch(() => {}); await warte(page, 600);
   await page.evaluate(() => { location.hash = "#einstellungen?thema=rechtliches"; }); await warte(page, 1000);
-  await pruefe("R4", "[Büro, Super-Admin] Einstellungen › Rechtliches: Link „Datenschutz“ sichtbar", async () => ((await page.locator("#ansicht a[href='datenschutz.html']").isVisible()) ? null : "Link nicht sichtbar"));
-  await page.click("#ansicht a[href='datenschutz.html']");
+  await pruefe("R4", "[Büro, Super-Admin] Einstellungen › Rechtliches: Link „Datenschutz“ sichtbar", async () => ((await page.locator("#ansicht a[href='datenschutz.html#von=buero']").isVisible()) ? null : "Link nicht sichtbar"));
+  await page.click("#ansicht a[href='datenschutz.html#von=buero']");
   await page.waitForURL(/datenschutz\.html/, { timeout: 8000 }).catch(() => {});
   const da = /datenschutz\.html/.test(page.url()) && /Entwurf/.test(await page.evaluate(() => document.body.innerText));
   await page.goBack({ timeout: 6000, waitUntil: "load" }).catch(() => {}); await warte(page, 1200);
   await pruefe("R4", "[Büro] Link führt zur Datenschutzseite, Zurück-Taste zur Büro-Seite", () => (!da ? "Datenschutzseite nicht erreicht" : /buero\.html/.test(page.url()) ? null : "Zurück landet auf " + page.url().replace(basis, "")));
   // Zurück-Link auf der Seite selbst führt zur Büro-Seite zurück
-  await page.waitForSelector("#ansicht a[href='datenschutz.html']", { timeout: 10000 }).catch(() => {}); await page.click("#ansicht a[href='datenschutz.html']"); await page.waitForURL(/datenschutz\.html/, { timeout: 8000 }).catch(() => {});
+  await page.waitForSelector("#ansicht a[href='datenschutz.html#von=buero']", { timeout: 10000 }).catch(() => {}); await page.click("#ansicht a[href='datenschutz.html#von=buero']"); await page.waitForURL(/datenschutz\.html/, { timeout: 8000 }).catch(() => {});
   await page.click("#zurueckLink"); await warte(page, 1200);
   await pruefe("R7", "[Büro] „Zurück“ auf der Rechtsseite führt zur Büro-Seite", () => (/buero\.html/.test(page.url()) ? null : "landet auf " + page.url().replace(basis, "")));
+  // v219: Wechsel zu einer zweiten Rechtsseite: „Zurück“ erst zur ersten, dann ins Büro
+  await page.waitForSelector("#ansicht a[href='datenschutz.html#von=buero']", { timeout: 10000 }).catch(() => {}); await page.click("#ansicht a[href='datenschutz.html#von=buero']"); await page.waitForURL(/datenschutz\.html/, { timeout: 8000 }).catch(() => {});
+  await page.click(".rnav a[href^='avv.html']"); await page.waitForURL(/avv\.html/, { timeout: 8000 }).catch(() => {});
+  await pruefe("R7", "[Büro] zweite Rechtsseite: „Zurück“ zeigt aufs Büro, zwei Tipps landen dort, nie in der App", async () => {
+    const f = [], h = await page.evaluate(() => document.getElementById("zurueckLink").href); if (h !== basis + "buero.html#einstellungen?thema=rechtliches") f.push("Link: " + h);
+    await page.click("#zurueckLink"); await warte(page, 900); if (/index\.html/.test(page.url())) f.push("App nach dem ersten Tipp");
+    if (!/buero\.html/.test(page.url())) { await page.click("#zurueckLink"); await warte(page, 1200); }
+    if (!/buero\.html/.test(page.url())) f.push("landet auf " + page.url().replace(basis, "")); return f; });
+  // In neuem Tab geöffnet (kein Verlauf): der Link selbst muss stimmen, auf jeder der vier Seiten
+  await pruefe("R7", "[Büro] in neuem Tab geöffnet: „Zurück“ und Querverweise bleiben beim Büro, auf allen vier Seiten", async () => {
+    const f = [];
+    for (const s of SEITEN) { const t = await ctx.newPage(); await t.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake })); await t.goto(basis + s + "#von=buero"); const l = await t.evaluate(() => [...document.querySelectorAll(".rnav a")].filter((a) => !/#von=buero$/.test(a.getAttribute("href"))).length); if (l) f.push(s + ": " + l + " Querverweise ohne Merker");
+      await t.click("#zurueckLink"); await warte(t, 700); if (!/buero\.html/.test(t.url())) f.push(s + " landet auf " + t.url().replace(basis, "")); await t.close(); }
+    return f; });
   await pruefe("R4", "[Büro] keine JS-Fehler", () => fehler);
   await ctx.close();
 }
@@ -138,6 +157,12 @@ async function neueSeite({ id, rolle }) {
   const da = /impressum\.html/.test(page.url()) && /Entwurf/.test(await page.evaluate(() => document.body.innerText));
   await page.goBack({ timeout: 6000, waitUntil: "load" }).catch(() => {}); await warte(page, 1500);
   await pruefe("R5", "[App, Einstellungen] Link vorhanden, führt zum Impressum, Zurück-Taste zur App", () => (!da0 ? "Link in den Einstellungen fehlt" : !da ? "Impressum nicht erreicht" : /index\.html/.test(page.url()) ? null : "Zurück landet auf " + page.url().replace(basis, "")));
+  await pruefe("R7", "[App] „Zurück“ auf der Rechtsseite führt in die App, ohne Verlauf ebenso", async () => {
+    const f = []; await page.goto(basis + "index.html", { waitUntil: "load" }); await warte(page, 800); await page.evaluate(() => { location.href = "impressum.html"; }); await page.waitForURL(/impressum\.html/, { timeout: 8000 }).catch(() => {});
+    if ((await page.evaluate(() => document.getElementById("zurueckLink").href)) !== basis + "index.html") f.push("Link zeigt nicht auf die App");
+    await page.click("#zurueckLink"); await warte(page, 1200); if (!/index\.html/.test(page.url())) f.push("landet auf " + page.url().replace(basis, ""));
+    const t = await ctx.newPage(); await t.goto(basis + "avv.html"); await t.evaluate(() => { document.getElementById("zurueckLink").addEventListener("click", (e) => { e.preventDefault(); window.__ziel = e.currentTarget.href; }); }); await t.click("#zurueckLink"); const z = await t.evaluate(() => window.__ziel); if (z !== basis + "index.html") f.push("ohne Verlauf: " + z); await t.close();
+    return f; });
   await pruefe("R5", "[App] keine JS-Fehler", () => fehler);
   await ctx.close();
 }

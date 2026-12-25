@@ -1188,7 +1188,17 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
             F.session = { user: { id: k.id, email } };
             return { data: { user: F.session.user, session: F.session }, error: null };
           },
-          signOut: async () => { F.session = null; return { error: null }; },
+          // v219: Passwort-Link und neues Passwort. Fehler je Schalter: F.linkFehler, F.passwortFehler, F.mailFehler
+          setSession: async () => {
+            F.log.push({ auth: "setSession" });
+            if (F.linkFehler) return { data: { user: null, session: null }, error: F.linkFehler };
+            const k = (F.konten || []).find((x) => x.id === F.linkKonto) || (F.konten || [])[0] || {};
+            F.session = { user: { id: k.id, email: k.email } };
+            return { data: { user: F.session.user, session: F.session }, error: null };
+          },
+          updateUser: async () => { F.log.push({ auth: "updateUser" }); return F.passwortFehler ? { data: {}, error: F.passwortFehler } : { data: { user: F.session && F.session.user }, error: null }; }, // das Passwort selbst nie festhalten
+          resetPasswordForEmail: async (email, opt) => { F.log.push({ auth: "resetPasswordForEmail", redirectTo: opt && opt.redirectTo }); return { data: {}, error: F.mailFehler || null }; },
+          signOut: async (opt) => { F.log.push({ auth: "signOut", scope: (opt && opt.scope) || "global" }); F.session = null; return { error: null }; },
           onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
         },
       };

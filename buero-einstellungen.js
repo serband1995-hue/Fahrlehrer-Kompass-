@@ -262,9 +262,10 @@
     // Rechtstexte (Entwürfe): vorläufig nur für den Super-Admin. Auf true setzen, wenn der Betreiber sie für alle freigibt.
     Object.assign({ id: "rechtliches", titel: "Rechtliches", reihenfolge: 95,
       render(el) {
+        // #von=buero: „Zurück“ auf diesen Seiten führt wieder ins Büro, nicht in die App
         el.innerHTML = `${abschnitt("Rechtliches")}
           ${leer("Entwürfe, vor Veröffentlichung von einem Anwalt prüfen lassen.")}
-          ${linkZeile("datenschutz.html", "Datenschutzerklärung")}${linkZeile("impressum.html", "Impressum")}${linkZeile("avv.html", "Auftragsverarbeitung (AVV)")}${linkZeile("unterauftragnehmer.html", "Unterauftragnehmer")}`;
+          ${linkZeile("datenschutz.html#von=buero", "Datenschutzerklärung")}${linkZeile("impressum.html#von=buero", "Impressum")}${linkZeile("avv.html#von=buero", "Auftragsverarbeitung (AVV)")}${linkZeile("unterauftragnehmer.html#von=buero", "Unterauftragnehmer")}`;
       } }, RECHTSTEXTE_FUER_ALLE ? {} : { rollen: ["superadmin"] }),
     { id: "sicherheit", titel: "Sicherheit (PIN)", reihenfolge: 80,
       render(el) {
@@ -282,16 +283,21 @@
           ${typeof W.renderBackups === "function" ? linkZeile("#backups", "Backups ansehen und sichern", "Läuft jede Nacht von selbst. Hier siehst du, was gesichert ist, sicherst zusätzlich, lädst herunter oder holst Daten zurück.")
             : leer("Backups sind gerade nicht verfügbar. Bitte die Seite neu laden.")}`; // alter Zwischenspeicher ohne buero-verwaltung.js
       } },
-    { id: "darstellung", get titel() { return meineRolle() === "buero" ? "Darstellung" : "Darstellung & Start"; }, reihenfolge: 90,
+    { id: "darstellung", titel: "Darstellung", reihenfolge: 90,
       render(el) {
-        const buero = meineRolle() === "buero"; // das Büro wählt keine Startseite: es arbeitet nur auf der Büro-Seite (W16 Teil 3 B)
-        el.innerHTML = `${abschnitt(this.titel)}
-          ${zeile("Hell oder dunkel", `<div class="es-wert es-text">folgt dem Gerät</div>`, { hinweis: "Die Büro-Seite richtet sich nach der Einstellung deines Geräts." })}
-          ${buero ? `<p class="es-hinweis es-satz">Das Büro arbeitet nur auf der Büro-Seite.</p>` : ""}`;
-        if (buero) return;
-        const kasten = document.createElement("div"); kasten.className = "es-kasten";
-        el.appendChild(kasten);
-        if (typeof KS_START !== "undefined") KS_START.einbauen(kasten, S.profil);
+        el.innerHTML = `${abschnitt("Darstellung")}
+          ${zeile("Hell oder dunkel", `<div class="es-wert es-text">folgt dem Gerät</div>`, { hinweis: "Die Büro-Seite richtet sich nach der Einstellung deines Geräts." })}`;
+      } },
+    // v219: Bestätigt wird im Büro selbst (buero.js, zeigeAgb); hier kann man den Text nachlesen
+    { id: "nutzung", titel: "Nutzungsbedingungen", reihenfolge: 94,
+      render(el) {
+        const da = !!(W.KOMPASS_AGB && W.KOMPASS_AGB.version);
+        if (!da && typeof agbLaden === "function" && !el.dataset.agbVersucht) { el.dataset.agbVersucht = "1"; agbLaden().then(() => { if (el.isConnected) this.render(el); }); } // alte buero.html: Text kommt nach
+        const p = S.profil || {}, am = p.agb_akzeptiert_am ? new Date(p.agb_akzeptiert_am) : null;
+        const tag = am && !isNaN(am) ? " am " + am.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+        el.innerHTML = `${abschnitt("Nutzungsbedingungen")}
+          ${p.agb_akzeptiert_version ? `<p class="es-hinweis es-satz" id="esAgbStand">Bestätigt${tag}, Version ${esc(p.agb_akzeptiert_version)}</p>` : ""}
+          ${da ? `<details class="es-agb"><summary>Text ansehen</summary><div class="agb-text">${W.KOMPASS_AGB.html}</div></details>` : leer("Der Text konnte nicht geladen werden. Bitte Internet prüfen und die Seite neu laden.")}`;
       } },
   ];
   EIGENE.forEach((t) => { if (!LISTE.some((x) => x && x.id === t.id)) LISTE.push(t); }); // schon angemeldeter Eintrag (W15b) geht vor

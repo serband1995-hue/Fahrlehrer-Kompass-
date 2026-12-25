@@ -1,40 +1,30 @@
-/* Startseite je Rolle (Werkstatt 16, 🗣 Serband 24.11.2026: „je nachdem, wo man sich anmeldet, kommt dann die richtige Seite“).
-   Gemeinsam für die App (index.html) und die Büro-Seite (buero.html), ohne Abhängigkeit von einer der beiden.
-   - Fahrlehrer: nur die Fahrlehrer-Ansicht. Öffnet er buero.html, geht es sofort zur App.
-   - Büro: nur die Büro-Seite. Öffnet es die App, geht es nach der Anmeldung sofort zu buero.html (Schalter BUERO_NUR_BUEROSEITE).
-   - Leitung und Super-Admin wählen ihre Startseite einmal in den Einstellungen. Seit W37 (🗣 Serband 30.11.2026: „Das ist versteckt.
-     Also das muss bitte sofort sichtbar sein“) zeigt die Büro-Seite außerdem immer den Knopf „Zur Fahrlehrer-Ansicht“ (zurApp unten).
-   Gespeichert wird je Gerät und Konto nur ein Wort (eigen, gesamt oder buero) unter der Konto-ID, keine Schülerdaten.
-   Je Gerät, weil App und Büro-Seite denselben Gerätespeicher teilen (die Büro-Seite lädt den eigenen Stand nicht)
-   und weil am Handy oft die Fahrlehrer-Ansicht, am PC das Büro gewünscht ist.
-   Schnittstelle (mit Werkstatt 11 abgesprochen): KS_START.einbauen(kasten, profil[, optionen]). */
+/* Startansicht der App je Rolle (Werkstatt 16, 24.11.2026; seit v219 ohne Büro).
+   App und Büro sind getrennt (🗣 Serband 25.12.2026): Das Büro hat eine eigene Seite mit eigener Anmeldung, und kein Weg führt von
+   der einen zur anderen. Hier geht es nur noch darum, ob die App in der „Fahrlehrer-Ansicht“ oder in „Fahrschule“ startet.
+   - Fahrlehrer: nur die Fahrlehrer-Ansicht. Reine Leitung: nur die Fahrschule. Büro: keine Ansicht (die App zeigt nur einen Hinweis).
+   - Leitung, die selbst fährt, und Super-Admin mit Fahrschule wählen in den Einstellungen.
+   Gespeichert wird je Gerät und Konto nur ein Wort (eigen oder gesamt) unter der Konto-ID, keine Schülerdaten. Ein früher
+   gespeichertes „buero“ bleibt liegen und zählt nicht mehr, dann gilt die Vorgabe.
+   Alle früheren Namen bleiben in KS_START, damit eine alte buero.js oder index.html aus dem Zwischenspeicher nicht abstürzt.
+   Schnittstelle: KS_START.einbauen(kasten, profil[, optionen]). */
 (function (g) {
   "use strict";
-  var KEY = "kompass-startseite";        // { "<konto-id>": "eigen" | "gesamt" | "buero" }
-  var WEITER_KEY = "kompass-weiterleitung"; // { nach: "buero" | "app", t: Zeit } – nur in diesem Tab, gegen Schleifen
-  var HINWEIS_KEY = "kompass-start-hinweis"; // W37: { text, t } – die App zeigt nach dem Wechsel einmal, was gemerkt wurde
-  var SCHLEIFE_MS = 20000;
+  var KEY = "kompass-startseite";        // { "<konto-id>": "eigen" | "gesamt" }
+  var WEITER_KEY = "kompass-weiterleitung"; // nur noch der Name (alte Fassungen lesen ihn), wird nicht mehr geschrieben
+  var HINWEIS_KEY = "kompass-start-hinweis"; // ebenso
   var MAX_KONTEN = 8;
-  // Rolle Büro nur auf der Büro-Seite (Hauptsitzung 24.11.: „Kristina darf nie eine Seite ohne Urlaub oder Backups bekommen“).
-  // An seit W16 Teil 3 B (25.11.2026): Urlaub, Schichtplan, Backups (Teil 2) und Buchungslinks, Erste-Hilfe „bezahlt“, Erinnerungen,
-  // Monatsbericht, Provision von Hand, Serientermine, To-do, PIN-Ausweg (Teil 3 A, buero-luecken.js) sind auf der Büro-Seite.
-  // Ausschalten (false): keine Weiterleitung mehr; die App zeigt dem Büro nur den Hinweis „Büro-Seite öffnen“
-  // (W17, 🗣 Serband 26.11.2026: die Gesamtansicht gibt es nur noch für Leitung und Super-Admin).
-  var BUERO_NUR_BUEROSEITE = true;
   var TEXTE = {
     eigen: { titel: "Fahrlehrer-Ansicht", text: "Deine Schüler und Termine" },
-    gesamt: { titel: "Fahrschule", text: "Alle Fahrlehrer und Schüler" },
-    buero: { titel: "Büro-Seite", text: "Eigene Seite fürs Büro, gut am PC" }
+    gesamt: { titel: "Fahrschule", text: "Alle Fahrlehrer und Schüler" }
   };
 
   // Welche Startseiten eine Person haben kann. Die erste ist die Vorgabe (so startet die App heute schon).
   function erlaubt(p) {
     if (!p || p.aktiv === false || !p.rolle) return [];
-    if (p.rolle === "buero") return BUERO_NUR_BUEROSEITE ? ["buero"] : [];
-    if (p.rolle === "super_admin") return p.fahrschule_id ? ["eigen", "gesamt", "buero"] : ["eigen", "buero"];
-    if (p.rolle === "fahrschule_admin") return p.faehrt_selbst === true ? ["eigen", "gesamt", "buero"] : ["gesamt", "buero"];
+    if (p.rolle === "super_admin") return p.fahrschule_id ? ["eigen", "gesamt"] : ["eigen"];
+    if (p.rolle === "fahrschule_admin") return p.faehrt_selbst === true ? ["eigen", "gesamt"] : ["gesamt"];
     if (p.rolle === "fahrlehrer") return ["eigen"];
-    return []; // unbekannte oder leere Rolle: nichts entscheiden, nie weiterleiten
+    return []; // Büro (arbeitet nicht in der App), unbekannte oder leere Rolle
   }
   function standard(p) { return erlaubt(p)[0] || null; }
   function hatWahl(p) { return erlaubt(p).length > 1; }
@@ -45,7 +35,7 @@
       return m && typeof m === "object" && !Array.isArray(m) ? m : {};
     } catch (e) { return {}; }
   }
-  // Gemerkte Startseite; passt sie nicht (mehr) zur Rolle, gilt die Vorgabe.
+  // Gemerkte Startseite; passt sie nicht (mehr) zur Rolle (auch ein altes „buero“), gilt die Vorgabe.
   function lesen(p) {
     var e = erlaubt(p);
     if (!e.length) return null;
@@ -63,77 +53,11 @@
   }
 
   function _aufBuero() { return /\/buero(\.html)?$/.test(g.location.pathname); } // auch /buero ohne Endung (GitHub Pages)
-  function _perZurueck() {
-    try { var n = g.performance && g.performance.getEntriesByType && g.performance.getEntriesByType("navigation")[0]; return !!(n && n.type === "back_forward"); } catch (e) { return false; }
-  }
-  function _merke(nach) { try { g.sessionStorage.setItem(WEITER_KEY, JSON.stringify({ nach: nach, t: Date.now() })); } catch (e) { /* ohne Merker weiter */ } }
 
-  // Automatische Weiterleitung beim Start (nach = "buero" oder "app"). Gibt false zurück, wenn nicht weitergeleitet wird:
-  // - schon auf der Zielseite (z. B. zeigt der Service Worker offline die App unter der Adresse der Büro-Seite),
-  // - die Seite wurde mit „Zurück“/„Vor“ geöffnet,
-  // - die andere Seite hat in diesem Tab gerade erst hierher geschickt (Schleife, z. B. alter gespeicherter Stand der Rolle).
-  // Würde weiter(nach) jetzt weiterleiten? (ohne Nebenwirkung; die App fragt vorher, um nicht umsonst zu sichern)
-  function weiterMoeglich(nach) {
-    if (nach !== "buero" && nach !== "app") return false;
-    if (nach === "buero" ? _aufBuero() : !_aufBuero()) return false;
-    // Mit „Zurück“ (oder „Vor“) hierher gekommen: nicht wieder wegschicken, sonst käme man mit Zurück nie mehr von der
-    // anderen Seite weg (Bedienungs-Prüfer W16). Die Seite zeigt sich dann selbst, das nächste Zurück verlässt sie.
-    if (_perZurueck()) return false;
-    var m = null;
-    try { m = JSON.parse(g.sessionStorage.getItem(WEITER_KEY) || "null"); } catch (e) { m = null; }
-    // Der Merker bleibt stehen (er verfällt nach SCHLEIFE_MS): läuft der Start zweimal, verweigert auch der zweite Lauf
-    if (m && m.nach && m.nach !== nach && Date.now() - (m.t || 0) < SCHLEIFE_MS) return false;
-    return true;
-  }
-  function weiter(nach) {
-    if (!weiterMoeglich(nach)) return false;
-    _merke(nach);
-    g.location.replace(nach === "buero" ? "buero.html" : "index.html");
-    return true;
-  }
-  // Bewusster Wechsel (Tipp in den Einstellungen): ohne Schleifen-Sperre, der Merker gilt für diesen Wechsel.
-  // 🗣 18.12.2026: neuer Verlaufseintrag (assign) statt Ersetzen, damit die Zurück-Taste genau dorthin führt, wo man vorher war
-  // (vorher ersetzte der Knopf „Zur Büro-Seite“ auf Heute die App, „Zur Fahrlehrer-Ansicht“ die zuletzt gezeigte Büro-Seite).
-  // Die automatische Weiterleitung beim Start (weiter) ersetzt weiter, sonst führte Zurück in eine Schleife.
-  function gehe(nach) {
-    _merke(nach);
-    g.location.assign(nach === "buero" ? "buero.html" : "index.html");
-  }
-
-  // W37: Knopf „Zur Fahrlehrer-Ansicht“ auf der Büro-Seite. Ziel ist die eigene Fahrlehrer-Ansicht, wenn es sie gibt, sonst die
-  // Fahrschul-Ansicht (reine Leitung). null = kein Knopf (Büro, Fahrlehrer, unbekannte Rolle: wer keine Büro-Seite UND App-Ansicht hat).
-  function appZiel(p) {
-    var e = erlaubt(p);
-    if (e.indexOf("buero") < 0) return null;
-    if (p.rolle !== "super_admin" && !p.fahrschule_id) return null; // Leitung ohne Fahrschule: die Büro-Seite zeigt nur „Keine Fahrschule“ (Daten-Prüfer W37)
-    var w = lesen(p); // schon gewählte App-Ansicht (z. B. „Fahrschule“) behalten (Prüfer Büro W37); nur „Büro-Seite“ wird ersetzt
-    if (w === "eigen" || w === "gesamt") return w;
-    return e.indexOf("eigen") >= 0 ? "eigen" : e.indexOf("gesamt") >= 0 ? "gesamt" : null;
-  }
+  // Früher führten diese Funktionen von der App ins Büro und zurück. Seit v219 tun sie nichts mehr und fassen location nie an.
+  function _nein() { return false; }
+  function _nichts() { return null; }
   function appTitel(ziel) { return ziel === "gesamt" ? "Fahrschul-Ansicht" : "Fahrlehrer-Ansicht"; }
-  // Bewusster Wechsel zur App: die Startseite dieses Geräts mitsetzen. Sonst schickte die App (Startseite „Büro-Seite“) nach dem
-  // Neuladen oder nach Ablauf der Schleifen-Sperre (20 s) gleich wieder zurück. Die App zeigt danach einmal den Hinweis dazu.
-  function zurApp(p) {
-    var ziel = appZiel(p);
-    if (!ziel) return false;
-    var gemerkt = setzen(p, ziel);
-    try {
-      g.sessionStorage.setItem(HINWEIS_KEY, JSON.stringify({ t: Date.now(), id: p.id, ziel: gemerkt ? ziel : null, text: gemerkt
-        ? "Startseite auf diesem Gerät: " + TEXTE[ziel].titel + "." // gleiches Wort wie unter Einstellungen › Startseite
-        : "Startseite nicht gemerkt (Gerätespeicher voll)." }));
-    } catch (e) { /* ohne Hinweis weiter */ }
-    gehe("app");
-    return true;
-  }
-  // Einmal abholen (die App nach dem Start); älter als eine Minute oder von einem anderen Konto zählt nicht.
-  function hinweisNehmen(p) {
-    try {
-      var h = JSON.parse(g.sessionStorage.getItem(HINWEIS_KEY) || "null");
-      g.sessionStorage.removeItem(HINWEIS_KEY);
-      // Richter E3: nur, wenn die gemerkte Startseite noch gilt (z. B. nicht nach einer Umstufung zum Büro)
-      return h && h.text && Date.now() - (h.t || 0) < 60000 && (!h.id || (p && p.id === h.id)) && (!h.ziel || !p || lesen(p) === h.ziel) ? String(h.text) : null;
-    } catch (e) { return null; }
-  }
 
   function _esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
@@ -169,18 +93,18 @@
   }
 
   // Zeichnet die Wahl in „kasten“. optionen:
-  //   hier:     wo man gerade ist ("eigen", "gesamt" oder "buero"); Vorgabe: auf buero.html "buero", sonst die gemerkte Startseite
-  //   wechseln: function(wert) – führt den Wechsel aus (die App wechselt die Ansicht); Vorgabe: zur App bzw. auf der Büro-Seite bleiben
-  //   kompakt:  true = ohne Erklärzeilen (Fußzeile der Büro-Seite)
+  //   hier:     wo man gerade ist ("eigen" oder "gesamt"); Vorgabe: die gemerkte Startseite
+  //   wechseln: function(wert) – führt den Wechsel aus (die App wechselt die Ansicht)
+  //   kompakt:  true = ohne Erklärzeilen
+  // Auf der Büro-Seite (alte buero.js aus dem Zwischenspeicher) bleibt der Kasten leer.
   function einbauen(kasten, profil, optionen) {
     if (!kasten) return false;
     var o = optionen || {};
     var wahl = erlaubt(profil);
-    if (wahl.length < 2) { kasten.innerHTML = ""; kasten.hidden = true; return false; }
+    if (wahl.length < 2 || _aufBuero()) { kasten.innerHTML = ""; kasten.hidden = true; return false; }
     _stil();
     var aktuell = lesen(profil);
-    // Wo man gerade ist (Design-Prüfung W16): z. B. auf der Büro-Seite, obwohl die Startseite die Fahrlehrer-Ansicht ist
-    var hier = o.hier || (_aufBuero() ? "buero" : aktuell);
+    var hier = o.hier || aktuell; // wo man gerade ist, kann von der Startseite abweichen (Design-Prüfung W16)
     var kopfId = "ks-kopf-" + Math.random().toString(36).slice(2, 8);
     kasten.hidden = false;
     kasten.innerHTML = '<div class="ks-start' + (o.kompakt ? " ks-kompakt" : "") + '" role="group" aria-labelledby="' + kopfId + '">' +
@@ -216,7 +140,7 @@
           if (ergebnis === false) { setzen(profil, vorher); markiere(vorher); meldung.textContent = "Nicht gewechselt. Startseite bleibt: " + TEXTE[vorher].titel + "."; }
         };
         try {
-          var r = typeof o.wechseln === "function" ? o.wechseln(wert) : (wert === "buero" ? (_aufBuero() ? null : gehe("buero")) : gehe("app"));
+          var r = typeof o.wechseln === "function" ? o.wechseln(wert) : false;
           if (r && typeof r.then === "function") r.then(fertig, function () { fertig(); }); else fertig(r);
         } catch (e) { fertig(); }
       });
@@ -224,7 +148,7 @@
     return true;
   }
 
-  g.KS_START = { erlaubt: erlaubt, standard: standard, hatWahl: hatWahl, lesen: lesen, ziel: lesen, setzen: setzen,
-    weiter: weiter, weiterMoeglich: weiterMoeglich, gehe: gehe, einbauen: einbauen,
-    appZiel: appZiel, appTitel: appTitel, zurApp: zurApp, hinweisNehmen: hinweisNehmen, HINWEIS_KEY: HINWEIS_KEY, TEXTE: TEXTE, KEY: KEY, WEITER_KEY: WEITER_KEY, bueroNurBueroseite: BUERO_NUR_BUEROSEITE };
+  g.KS_START = { erlaubt: erlaubt, standard: standard, hatWahl: hatWahl, lesen: lesen, ziel: lesen, setzen: setzen, einbauen: einbauen,
+    weiter: _nein, weiterMoeglich: _nein, gehe: _nein, zurApp: _nein, appZiel: _nichts, hinweisNehmen: _nichts, appTitel: appTitel,
+    HINWEIS_KEY: HINWEIS_KEY, TEXTE: TEXTE, KEY: KEY, WEITER_KEY: WEITER_KEY, bueroNurBueroseite: true };
 })(window);

@@ -57,6 +57,7 @@ Spalten: Name auf dem Bildschirm | Fundstelle | im Handbuch erklärt | Bild
 | Thema „Team &amp; Zugänge“ | buero-einstellungen.js:246–253 | ja: „Thema „Team &amp; Zugänge““ | 06-einst-team |
 | Thema „Sicherheit (PIN)“ | buero-einstellungen.js:254–265 | ja: „Thema „Sicherheit (PIN)““ | 06-einst-sicherheit, 06-einst-sicherheit-leitung |
 | Thema „Backups“ (Einstellungen) | buero-einstellungen.js:266–273 | ja: „Thema „Backups“ (Einstellungen)“ | 06-einst-backups |
-| Thema „Darstellung &amp; Start“ | buero-einstellungen.js:274–295, startseite.js | ja: „Thema „Darstellung &amp; Start““ | 06-einst-darstellung, 06-einst-darstellung-buero |
+| Thema „Darstellung“ | buero-einstellungen.js (Thema `darstellung`) | ja: „Thema „Darstellung““ | 06-einst-darstellung |
+| Thema „Nutzungsbedingungen“ | buero-einstellungen.js (Thema `nutzung`), nutzungsbedingungen.js | ja: „Thema „Nutzungsbedingungen““ | 06-einst-nutzung |
 | Backups: die Seite | buero-verwaltung.js:278–302, 392–420 | ja: „Backups: die Seite“ | 06-backups, 06-backup-handy, 06-backups-leer |
 | Backup ansehen und zurückholen | buero-verwaltung.js:303–392 | ja: „Backup ansehen und zurückholen“ | 06-backup-ansehen, 06-backup-vorschau |

@@ -66,5 +66,7 @@
 
 <p class="fuss">Gelb markierte Stellen sind Platzhalter, die der Betreiber vor der Veröffentlichung ausfüllen muss. Markierte Hinweise „rechtlich zu prüfen“ sind offene Rechtsfragen.</p>
 </div>
-<script>document.getElementById("zurueckLink").addEventListener("click",function(e){if(history.length>1&&document.referrer){e.preventDefault();history.back();}});</script>
+<script>(function(){var a=document.getElementById("zurueckLink"),b=location.hash==="#von=buero"||/\/buero(\.html)?([?#]|$)/.test(document.referrer);
+if(b){a.href="buero.html#einstellungen?thema=rechtliches";document.querySelectorAll('.rnav a,a[href="avv.html"],a[href="datenschutz.html"],a[href="impressum.html"],a[href="unterauftragnehmer.html"]').forEach(function(x){if(x.getAttribute("href").indexOf("#")<0)x.href=x.getAttribute("href")+"#von=buero";});}
+a.addEventListener("click",function(e){if(history.length>1&&document.referrer){e.preventDefault();var z=a.href;history.back();var t=setTimeout(function(){location.href=z;},400);addEventListener("pagehide",function(){clearTimeout(t);},{once:true});}});})();</script>
 </body></html>

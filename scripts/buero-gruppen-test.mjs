@@ -367,12 +367,13 @@ for (const [b, h, nutzer, ganz] of [[1366, 768, "bu-1", true], [1280, 720, "ad-1
   pruefe("G5k", "keine Konsolenfehler", konsole);
   await ctx.close();
 }
-// ---- „Darstellung & Start“: das Büro wählt keine Startseite ----
+// ---- „Darstellung“ (v219): für alle gleich, keine Startseiten-Wahl mehr ----
 {
   const titel = async (nutzer) => { const m = await oeffne({ nutzer, hash: "#einstellungen?thema=darstellung" }); const t = [await m.page.textContent('.es-thema[data-es-thema="darstellung"]'), await m.page.textContent("#esBox")]; await m.ctx.close(); return t; };
   const bu = await titel("bu-1"), ad = await titel("ad-1");
-  pruefe("D1", "Büro: Thema heißt „Darstellung“ mit Satz „Das Büro arbeitet nur auf der Büro-Seite.“", bu[0].trim() === "Darstellung" && /Das Büro arbeitet nur auf der Büro-Seite\./.test(bu[1]) ? null : JSON.stringify(bu));
-  pruefe("D2", "Leitung: Thema heißt „Darstellung & Start“", ad[0].trim() === "Darstellung & Start" && !/Das Büro arbeitet/.test(ad[1]) ? null : JSON.stringify(ad));
+  const gut = (t) => t[0].trim() === "Darstellung" && /Hell oder dunkel/.test(t[1]) && !/Startseite|nur auf der Büro-Seite/.test(t[1]);
+  pruefe("D1", "Büro: Thema heißt „Darstellung“, ohne Startseite", gut(bu) ? null : JSON.stringify(bu));
+  pruefe("D2", "Leitung: Thema heißt auch „Darstellung“, ohne Startseite", gut(ad) ? null : JSON.stringify(ad));
 }
 // ---- Handy ----
 {

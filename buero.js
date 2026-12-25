@@ -1,13 +1,29 @@
 /* Kompass Büro – eigene Seite für Büro und Fahrschul-Leitung (PC).
-   Nutzt dieselbe Anmeldung und dieselben Fahrschul-Tabellen wie die Gesamtansicht in index.html.
+   Eigene Anmeldung (v219): Das Büro hat seine eigene Sitzung auf diesem Gerät. E-Mail und Passwort sind dieselben wie in der App,
+   aber anmelden und abmelden gilt immer nur für eine Seite. Vom Büro führt kein Weg in die App.
+   Die Fahrschul-Tabellen sind dieselben wie in der Gesamtansicht der App (index.html).
    Rechte: Die Datenbank (RLS) entscheidet, was gelesen und geschrieben werden darf;
    die Seite blendet zusätzlich aus, was eine Rolle nicht braucht. */
 "use strict";
 
 const SUPA_URL = "https://oectrvkjunntzsggyhxv.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9lY3RydmtqdW5udHpzZ2d5aHh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1ODkyMjYsImV4cCI6MjA5ODE2NTIyNn0.8zmIzvyKh9x_WvykSO9LJczhff_eztl3rSycqmlPHPY";
-// Muss zu AGB_VERSION in index.html passen (scripts/rechnen-test.mjs prüft das)
-const AGB_VERSION = "1.0";
+// Nutzungsbedingungen: Text und Version stehen nur in nutzungsbedingungen.js (App und Büro laden dieselbe Datei).
+function agbVersion() { return (window.KOMPASS_AGB && KOMPASS_AGB.version) || null; }
+let agbLadung = null;
+// Fehlt die Datei (alte buero.html aus dem Zwischenspeicher, Netz weg): einmal nachladen, höchstens 8 Sekunden → true/false
+function agbLaden() {
+  if (agbVersion()) return Promise.resolve(true);
+  if (!agbLadung) agbLadung = new Promise((ok) => {
+    const sk = document.createElement("script");
+    let uhr = null;
+    const fertig = () => { clearTimeout(uhr); const da = !!agbVersion(); if (!da) agbLadung = null; ok(da); };
+    uhr = setTimeout(fertig, 8000);
+    sk.onload = sk.onerror = fertig; sk.src = "nutzungsbedingungen.js";
+    document.head.appendChild(sk);
+  });
+  return agbLadung;
+}
 // ROLLEN = Zugangsliste (Rechte-Prüfung, NICHT ändern). ROLLEN_ANZEIGE = nur, was auf dem Bildschirm steht: der Super-Admin zeigt kein Etikett (W26).
 const ROLLEN = { super_admin: "Super-Admin", fahrschule_admin: "Fahrschul-Leitung", buero: "Büro" };
 const ROLLEN_ANZEIGE = { fahrschule_admin: "Fahrschul-Leitung", buero: "Büro" };
@@ -58,7 +74,40 @@ function bueroFetch(url, opts) {
   if (tok && String(url).includes("/rest/v1/")) { const h = new Headers(o.headers || {}); h.set("x-buero-sitzung", tok); o.headers = h; }
   return fetch(url, o);
 }
-const supa = window.supabase.createClient(SUPA_URL, SUPA_KEY, { global: { fetch: (url, opts) => bueroFetch(url, opts) } });
+/* ---------- Eigene Sitzung des Büros (v219) ----------
+   Der Name darf nicht nach „sb-…-auth-token“ aussehen: solche Einträge löscht die App beim Abmelden. */
+const BA = {
+  sitzung: "kompass-buero-anmeldung",               // Sitzung des Büros (schreibt die Supabase-Bibliothek)
+  alt: "sb-oectrvkjunntzsggyhxv-auth-token",        // bis v218 gemeinsame Anmeldung, seitdem nur noch die der App
+  neuesPw: "buero-neues-passwort",                  // { id, t }: über einen Passwort-Link angemeldet, neues Passwort fehlt noch
+  umgezogen: "buero-anmeldung-umgezogen",           // "1": die alte Anmeldung ist erledigt (umgezogen oder neu angemeldet)
+};
+const PW_LINK_GILT_MS = 24 * 3600 * 1000;
+// Die Vorführung läuft unter derselben Adresse: Sie fasst diese Einträge nie an, sonst meldete sie das echte Büro am selben PC ab.
+const ANMELDE_SPEICHER = {
+  lies(k) { if (window.BUERO_VORFUEHRUNG) return null; try { return localStorage.getItem(k); } catch (e) { return null; } },
+  schreib(k, v) { if (window.BUERO_VORFUEHRUNG) return false; try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch (e) { return false; } },
+  weg(...liste) { if (window.BUERO_VORFUEHRUNG) return; for (const k of liste) { try { localStorage.removeItem(k); } catch (e) { /* ohne Speicher gibt es nichts zu löschen */ } } },
+  sitzungWeg(k) { this.weg(k, k + "-user", k + "-code-verifier"); },
+};
+function sitzungsKonto(text) { try { const j = JSON.parse(text || "null"); return (j && j.user && j.user.id) || null; } catch (e) { return null; } }
+function schluesselInhalt(jwt) { try { return JSON.parse(atob(String(jwt).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) || {}; } catch (e) { return {}; } }
+/* Link aus der Mail („Passwort vergessen“, Einladung): Supabase hängt den Zugangsschlüssel oder einen Fehler hinter das #.
+   Hier ganz am Anfang herausnehmen, bevor der Verlauf (buNeuerEintrag) und die Bereiche die Adresse lesen. So steht der Schlüssel
+   weder in der Adresse noch im Verlauf. #kalender, #termin=… und #akte?… bleiben unberührt. */
+function pwLinkLesen(hash) {
+  const roh = String(hash || "").replace(/^#/, "");
+  if (window.BUERO_VORFUEHRUNG || !roh || roh.includes("?")) return null;
+  if (/^(error|error_code|error_description)=/.test(roh)) return { fehler: true };
+  const p = new URLSearchParams(roh), at = p.get("access_token"), rt = p.get("refresh_token");
+  return at && rt ? { at, rt, id: schluesselInhalt(at).sub || null } : null;
+}
+const PW_LINK = pwLinkLesen(location.hash);
+if (PW_LINK) history.replaceState(null, "", location.pathname + location.search);
+// Link in ein schon offenes Büro eingefügt: Der Browser lädt dann nicht von selbst neu, also hier (der Start oben übernimmt ihn)
+window.addEventListener("hashchange", (e) => { if (pwLinkLesen(location.hash)) { e.stopImmediatePropagation(); location.reload(); } });
+// detectSessionInUrl aus: Den Link wertet nur init() aus, sonst liefen Bibliothek und Seite um die Wette
+const supa = window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: BA.sitzung, detectSessionInUrl: false }, global: { fetch: (url, opts) => bueroFetch(url, opts) } });
 const S = {
   user: null, profil: null, fsId: null, fs: null, schulen: [],
   lehrer: [], team: [], schueler: [], termine: [], pruefungen: [], pruefungstermine: [], pruefungstage: [], ptFehlt: false, fcAbgaben: [], verkaeufe: [], provisionen: [], fahrzeuge: [], pakete: [],
@@ -6537,7 +6586,7 @@ setInterval(async () => {
 
 /* ---------- Anmeldung ---------- */
 function zeigeNur(id) {
-  for (const x of ["login", "hinweis", "app"]) $(x).hidden = x !== id;
+  for (const x of ["login", "neuPasswort", "agb", "hinweis", "app"]) if ($(x)) $(x).hidden = x !== id;
   if (id !== "app") { const el = $("rollenStreifen"); if (el) el.hidden = true; document.body.classList.remove("mit-streifen"); } else zeigeRollenStreifen();
 }
 // Streifen oben: Super-Admin (alle Rechte), Fahrschul-Leitung oder Büro (mit dem Namen, der gerade bedient)
@@ -6562,49 +6611,56 @@ function zeigeRollenStreifen() {
   el.hidden = false;
   document.body.classList.add("mit-streifen");
 }
-// W37 (🗣 Serband 30.11.2026): Knopf „Zur Fahrlehrer-Ansicht“ (bzw. „Zur Fahrschul-Ansicht“) immer sichtbar für alle mit App-Ansicht.
-// Ein Tipp merkt die Startseite dieses Geräts mit, damit die App nicht gleich (oder nach dem Neuladen) hierher zurückschickt.
-function zeigeZurApp() {
-  const b = $("zurApp");
-  if (!b) return;
-  // Richter W37 B1: alter Zwischenspeicher mit startseite.js ohne appZiel → kein Knopf, die Seite startet trotzdem.
-  // E4: in der Vorführung führte der Knopf in die echte App-Anmeldung → dort keiner.
-  let ziel = null;
-  try { ziel = !window.BUERO_VORFUEHRUNG && window.KS_START && typeof KS_START.appZiel === "function" && S.profil ? KS_START.appZiel(S.profil) : null; } catch (e) { ziel = null; }
-  b.hidden = !ziel;
-  if (!ziel) return;
-  $("zurAppText").textContent = "Zur " + KS_START.appTitel(ziel);
-  b.title = "Wechselt in die Kompass-App. Danach startet dieses Gerät dort.";
-}
-if ($("zurApp")) $("zurApp").addEventListener("click", () => { // ohne Knopf (alter Zwischenspeicher der Seite) nichts tun
-  const b = $("zurApp");
-  if (b.getAttribute("aria-busy") === "true") return; // Doppeltipp
-  if (hatEingaben()) { toast("Erst das offene Fenster speichern oder schließen, dann wechseln."); return; }
-  if (!window.KS_START || typeof KS_START.zurApp !== "function" || !S.profil || !KS_START.appZiel(S.profil)) return;
-  b.setAttribute("aria-busy", "true");
-  $("zurAppText").textContent = "Wechsle …";
-  verwirfGeparkt(); // geparkte Fenster ohne Eingaben (sonst fragt der Browser beim Verlassen)
-  if (!KS_START.zurApp(S.profil)) { b.removeAttribute("aria-busy"); zeigeZurApp(); }
-});
-// Richter 18.12.2026 (B1): Seit der Wechsel einen neuen Verlaufseintrag anlegt, kann der Browser diese Seite per Zurück aus seinem
-// Zwischenspeicher holen – eingefroren mit „Wechsle …“. Dann den Knopf wieder freigeben.
-window.addEventListener("pageshow", (e) => { if (e.persisted && $("zurApp")) { $("zurApp").removeAttribute("aria-busy"); zeigeZurApp(); } });
 function zeigeHinweis(titel, text, knoepfe) {
   $("hinweisTitel").textContent = titel;
   $("hinweisText").textContent = text;
   $("hinweisKnoepfe").innerHTML = knoepfe || `<button class="knopf haupt" type="button" data-abmelden>Abmelden</button>`;
   zeigeNur("hinweis");
 }
+// Nur diese Büro-Sitzung beenden: höchstens 4 s auf den Server warten, dann ist sie auf diesem Gerät in jedem Fall weg.
+// Reihenfolge: erst die Sitzung, dann der Merker. Andersherum käme man über einen Passwort-Link ohne neues Passwort ins Büro.
+// Die Anmeldung der App bleibt unberührt.
+async function bueroSitzungBeenden() {
+  S.meldetAb = true; // dieser Tab meldet selbst ab: sitzungWeg() soll nicht dazwischengehen
+  try { await Promise.race([supa.auth.signOut({ scope: "local" }), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* unten in jedem Fall weg */ }
+  ANMELDE_SPEICHER.sitzungWeg(BA.sitzung);
+  ANMELDE_SPEICHER.weg(BA.neuesPw);
+}
 async function abmelden() {
+  S.meldetAb = true;
   verwirfGeparkt(); // sonst fragt der Browser beim Neuladen nach versteckten Eingaben
-  try { sessionStorage.removeItem("kompass-weiterleitung"); } catch (e) { /* egal */ } // W16: Schleifen-Merker gehört zur Sitzung
+  try { sessionStorage.removeItem("kompass-weiterleitung"); } catch (e) { /* egal */ } // Rest aus Fassungen bis v218
   if (window.KE) KE.leeren(); // W11: Einstellungen dieser Fahrschule nicht auf dem Gerät lassen
   if (KR.setzeFristen) KR.setzeFristen(null); // W15 PR 3: Fristen wieder Standard
   // Erst die PIN-Sitzung auf dem Server beenden (höchstens 3 s warten), dann lokal abmelden: sonst ginge der Aufruf ohne Anmeldung raus.
   try { await Promise.race([beendeSitzung(), new Promise((r) => setTimeout(r, 3000))]); } catch (e) { /* egal */ }
-  try { await supa.auth.signOut({ scope: "local" }); } catch (e) { /* trotzdem neu laden */ } // nur dieser PC, andere Geräte bleiben angemeldet
+  await bueroSitzungBeenden();
   location.hash = "";
   location.reload();
+}
+// Gesperrter Zugang, deaktivierte Fahrschule: überall abmelden (App und Büro, alle Geräte). Im Hintergrund, die Meldung bleibt stehen.
+// Ohne Netz bleibt die Sitzung liegen, der nächste Start versucht es wieder und zeigt dieselbe Meldung.
+function ueberallAbmelden() {
+  S.meldetAb = true;
+  supa.auth.signOut({ scope: "global" }).catch((e) => console.warn(e));
+}
+// Die Büro-Sitzung ist weg oder gehört jetzt einem anderen Konto (anderer Tab, „Von allen Geräten abmelden“ in der App):
+// neu laden, sonst steht das Büro mit altem Stand da und jedes Speichern scheitert.
+function sitzungWeg() {
+  if (!S.user || S.meldetAb || S.sitzungWeg) return;
+  S.sitzungWeg = true;
+  try { sessionStorage.removeItem("buero-sitzung"); } catch (e) { /* egal */ }
+  verwirfGeparkt();
+  // Bei offenen Eingaben fragt der Browser nach. Bleibt man auf der Seite, sagt der Hinweis, was los ist.
+  setTimeout(() => toast("Du bist abgemeldet. Bitte die Seite neu laden und neu anmelden.", true), 1500);
+  location.reload();
+}
+if (!window.BUERO_VORFUEHRUNG) {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== BA.sitzung && e.key !== null) return;
+    if (S.user && sitzungsKonto(ANMELDE_SPEICHER.lies(BA.sitzung)) !== S.user.id) sitzungWeg();
+  });
+  supa.auth.onAuthStateChange((ereignis) => { if (ereignis === "SIGNED_OUT") setTimeout(sitzungWeg, 0); });
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-abmelden]")) abmelden(); });
 
@@ -6622,21 +6678,22 @@ async function starte(user) {
   S.profil = profil;
   if (!profil || profil.aktiv === false) {
     zeigeHinweis("Zugang gesperrt", "Dein Zugang ist aktuell gesperrt. Bitte wende dich an die Fahrschul-Leitung oder an die Verwaltung.");
+    if (profil && profil.aktiv === false) ueberallAbmelden();
     return;
   }
   if (!ROLLEN[profil.rolle]) {
-    // W16 (🗣 Serband 24.11.2026): Fahrlehrer arbeiten nur in der App, also gleich dorthin (gleiche Anmeldung).
-    // Nur wenn das nicht geht (die App hat in diesem Tab eben erst hierher geschickt), bleibt der Hinweis.
-    if (window.KS_START && KS_START.weiter("app")) return;
-    zeigeHinweis("Nur für das Büro", "Diese Seite ist für Büro und Fahrschul-Leitung. Als Fahrlehrer arbeitest du in der Kompass-App.",
-      `<a class="knopf haupt" href="index.html">Zur Kompass-App</a><button class="knopf" type="button" data-abmelden>Abmelden</button>`);
+    zeigeHinweis("Kein Zugang", "Diese Seite ist nur für das Büro und die Fahrschul-Leitung. Mit deinem Zugang kommst du hier nicht hinein. Fahrlehrer arbeiten in der Kompass-App.");
     return;
   }
-  if (profil.agb_akzeptiert_version !== AGB_VERSION) {
-    zeigeHinweis("Nutzungsbedingungen", "Bitte melde dich einmal in der Kompass-App an und bestätige dort die Nutzungsbedingungen. Danach funktioniert auch die Büro-Seite.",
-      `<a class="knopf haupt" href="index.html">Zur Kompass-App</a><button class="knopf" type="button" data-abmelden>Abmelden</button>`);
-    return;
-  }
+  altAufraeumen(user, profil);
+  if (!(await agbLaden())) {
+    // Ohne den Text kann niemand bestätigen. Wer schon einmal bestätigt hat, soll deshalb nicht vor der Tür stehen.
+    if (!profil.agb_akzeptiert_version) {
+      zeigeHinweis("Keine Verbindung", "Die Nutzungsbedingungen konnten nicht geladen werden. Bitte Internet prüfen und die Seite neu laden.",
+        `<button class="knopf haupt" type="button" onclick="location.reload()">Neu laden</button><button class="knopf" type="button" data-abmelden>Abmelden</button>`);
+      return;
+    }
+  } else if (profil.agb_akzeptiert_version !== agbVersion()) { zeigeAgb(user); return; }
   // Fahrschule wählen: Büro und Leitung immer die eigene; Super-Admin kann wechseln
   if (profil.rolle === "super_admin") {
     try {
@@ -6653,6 +6710,7 @@ async function starte(user) {
     const fsRow = (await supa.from("fahrschulen").select("aktiv,name").eq("id", S.fsId).maybeSingle()).data;
     if (fsRow && fsRow.aktiv === false) {
       zeigeHinweis("Fahrschule deaktiviert", `${fsRow.name || "Diese Fahrschule"} ist aktuell deaktiviert. Bitte wende dich an die Fahrschul-Leitung.`);
+      ueberallAbmelden();
       return;
     }
   }
@@ -6660,7 +6718,6 @@ async function starte(user) {
   $("nutzerName").textContent = profil.name || user.email; $("nutzerName").title = $("nutzerName").textContent;
   $("nutzerRolle").textContent = ROLLEN_ANZEIGE[profil.rolle] || "";
   zeigeWerAnzeige();
-  try { zeigeZurApp(); } catch (e) { console.error(e); } // ein neuer Knopf darf den Start der Seite nie verhindern (Richter W37)
   zeigeNur("app");
   zeichne();
   starteWer();
@@ -6736,26 +6793,148 @@ document.addEventListener("visibilitychange", () => {
 
 function loginFehlerText(error) {
   const m = String((error && error.message) || "");
-  if (/invalid login/i.test(m)) return "E-Mail oder Passwort stimmt nicht. Bitte die E-Mail prüfen oder in der Kompass-App „Passwort vergessen?“ nutzen.";
+  if (/invalid login/i.test(m)) return "E-Mail oder Passwort stimmt nicht. Bitte prüfen oder unten auf „Passwort vergessen?“ tippen.";
   if (/not confirmed/i.test(m)) return "Die E-Mail-Adresse ist noch nicht bestätigt. Bitte den Link in der E-Mail anklicken.";
   if (/rate limit|too many/i.test(m)) return "Zu viele Versuche. Bitte ein paar Minuten warten.";
   if (/fetch|network/i.test(m)) return "Keine Internetverbindung.";
   return "Anmeldung fehlgeschlagen: " + (window.KMELD ? KMELD.text(error) : m);
 }
+// Meldung unter dem Formular: ohne Text leer, gut = grün
+function loginMeldung(text, gut) { const m = $("loginFehler"); m.textContent = text || ""; m.classList.toggle("ok", !!gut); }
 $("loginZeig").addEventListener("change", (e) => { $("loginPw").type = e.target.checked ? "text" : "password"; });
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const knopf = $("loginKnopf");
-  $("loginFehler").textContent = "";
+  loginMeldung("");
   knopf.disabled = true; knopf.textContent = "Anmelden …";
   const { data, error } = await supa.auth.signInWithPassword({ email: $("loginMail").value.trim(), password: $("loginPw").value });
   knopf.disabled = false; knopf.textContent = "Anmelden";
   if (error) {
-    $("loginFehler").textContent = loginFehlerText(error);
+    loginMeldung(loginFehlerText(error));
     return;
   }
+  ANMELDE_SPEICHER.weg(BA.neuesPw); // wer sein Passwort kennt, muss kein neues festlegen
   starte(data.user);
 });
+
+/* ---------- Passwort vergessen, neues Passwort, Nutzungsbedingungen (v219: alles im Büro) ---------- */
+const TEXT_LINK_ALT = "Der Link ist abgelaufen oder wurde schon benutzt. Trage deine E-Mail ein und tippe auf „Passwort vergessen?“, dann bekommst du einen neuen.";
+const NEU_LADEN_KNOPF = `<button class="knopf haupt" type="button" onclick="location.reload()">Neu laden</button>`;
+// Bis zu 10 Minuten nach einem Update hat der Browser noch die alte buero.html: alte Links zur App weg, fehlende Teile ergänzen
+(function alteSeiteAnpassen() {
+  if ($("zurApp")) $("zurApp").remove();
+  document.querySelectorAll('#login a[href^="index.html"]').forEach((a) => (a.closest(".login-wechsel") || a).remove());
+  if (!$("loginVergessen")) $("loginKnopf").insertAdjacentHTML("afterend", `<button type="button" class="textknopf" id="loginVergessen">Passwort vergessen?</button>`);
+  if (!$("loginNeu")) { const p = document.createElement("p"); p.id = "loginNeu"; p.className = "login-neu"; p.hidden = true; $("login").querySelector("h1").after(p); }
+})();
+function zeigeLogin(text) {
+  // Einmal erklären, warum man sich neu anmelden muss: solange die frühere gemeinsame Anmeldung hier liegt und noch keine eigene geklappt hat
+  const neu = !!ANMELDE_SPEICHER.lies(BA.alt) && !ANMELDE_SPEICHER.lies(BA.umgezogen);
+  $("loginNeu").textContent = neu ? "Neu: Das Büro hat jetzt eine eigene Anmeldung. Bitte melde dich einmal neu an. E-Mail und Passwort bleiben gleich." : "";
+  $("loginNeu").hidden = !neu;
+  loginMeldung(text || "");
+  zeigeNur("login");
+}
+// Antwort kam gar nicht an (kein Internet) – oder der Server ist gerade nicht erreichbar
+function keineAntwort(e) { return !!e && !e.status && (e.name === "AuthRetryableFetchError" || /fetch|network|load failed/i.test(String(e.message || ""))); }
+function netzFehler(e) { return keineAntwort(e) || (!!e && (e.name === "AuthRetryableFetchError" || e.status >= 500 || e.status === 429)); }
+$("loginVergessen").addEventListener("click", async () => {
+  const knopf = $("loginVergessen"), mail = $("loginMail").value.trim();
+  if (knopf.disabled) return;
+  if (!mail) { loginMeldung("Bitte zuerst oben deine E-Mail-Adresse eintragen, dann auf „Passwort vergessen?“ tippen."); $("loginMail").focus(); return; }
+  loginMeldung("");
+  knopf.disabled = true; knopf.textContent = "Wird gesendet …";
+  let f = null;
+  try { f = (await supa.auth.resetPasswordForEmail(mail, { redirectTo: new URL("buero.html", location.href).href.split(/[?#]/)[0] })).error; } catch (e) { f = e; }
+  knopf.disabled = false; knopf.textContent = "Passwort vergessen?";
+  if (keineAntwort(f)) { loginMeldung("Keine Internetverbindung. Bitte später nochmal auf „Passwort vergessen?“ tippen."); return; }
+  if (f && /^(validation_failed|email_address_invalid)$/.test(f.code || "")) { loginMeldung("Die E-Mail-Adresse stimmt so nicht. Bitte prüfen."); return; }
+  // Immer derselbe Satz, auch bei „zu viele Anfragen“ oder einem Fehler beim Versand: Beides kommt nur bei Adressen, die es gibt,
+  // eine eigene Meldung würde das verraten.
+  if (f) console.warn("Passwort vergessen:", f.message || f);
+  loginMeldung("Wenn es zu dieser E-Mail einen Zugang gibt, bekommst du gleich eine Mail. Schau auch im Spam-Ordner nach. Kommt nach ein paar Minuten nichts an, versuche es noch einmal.", true);
+});
+// Eigenes Fenster statt Büro (neues Passwort, Nutzungsbedingungen): gleicher Rahmen wie die Anmeldung, selbst gebaut
+function fensterVorDemBuero(id, klasse, html) {
+  if ($(id)) $(id).remove();
+  const el = document.createElement("div");
+  el.id = id; el.className = "login"; el.hidden = true;
+  el.innerHTML = `<form class="login-karte ${klasse}" novalidate>${html}</form>`;
+  $("hinweis").after(el);
+  return el.querySelector("form");
+}
+function zeigeNeuesPasswort(user) {
+  const form = fensterVorDemBuero("neuPasswort", "", `
+    <img src="icon-192.png" alt="" class="login-logo">
+    <h1>Neues Passwort festlegen</h1>
+    <p class="leise npw-konto">Für: ${esc(user.email || "")}</p>
+    <input type="email" name="konto" autocomplete="username" value="${esc(user.email || "")}" hidden>
+    <label>Neues Passwort<input type="password" id="npwNeu" autocomplete="new-password" placeholder="mind. 6 Zeichen"></label>
+    <label>Wiederholen<input type="password" id="npwWdh" autocomplete="new-password"></label>
+    <label class="login-zeig"><input type="checkbox" id="npwZeig"> Passwort anzeigen</label>
+    <p class="fehler" id="npwFehler" role="alert"></p>
+    <button type="submit" class="knopf haupt gross" id="npwKnopf">Speichern</button>
+    <button type="button" class="knopf" data-abmelden>Abmelden</button>`);
+  $("npwZeig").addEventListener("change", (e) => { $("npwNeu").type = $("npwWdh").type = e.target.checked ? "text" : "password"; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const a = $("npwNeu").value, b = $("npwWdh").value, knopf = $("npwKnopf"), melde = (t) => { $("npwFehler").textContent = t; };
+    if (knopf.disabled) return;
+    if (a.length < 6) { melde("Mindestens 6 Zeichen"); return; } // gleiche Regeln wie in der App
+    if (a !== b) { melde("Passwörter stimmen nicht überein"); return; }
+    melde(""); knopf.disabled = true; knopf.textContent = "Speichert …";
+    let f = null;
+    try { f = (await supa.auth.updateUser({ password: a })).error; } catch (err) { f = err; }
+    knopf.disabled = false; knopf.textContent = "Speichern";
+    if (f && (f.status === 401 || f.status === 403 || f.name === "AuthSessionMissingError" || /session missing/i.test(f.message || ""))) {
+      await bueroSitzungBeenden(); S.meldetAb = false;
+      zeigeLogin(TEXT_LINK_ALT);
+      return;
+    }
+    if (f) { melde("Passwort nicht gespeichert: " + (window.KMELD ? KMELD.text(f) : f.message)); return; }
+    ANMELDE_SPEICHER.weg(BA.neuesPw); // erst jetzt: vorher führte Neuladen am neuen Passwort vorbei
+    $("neuPasswort").remove(); // das Passwort nicht in der Seite stehen lassen
+    toast("Passwort geändert. Du bist jetzt angemeldet.");
+    starte(user);
+  });
+  zeigeNur("neuPasswort");
+  $("npwNeu").focus();
+}
+function zeigeAgb(user) {
+  const form = fensterVorDemBuero("agb", "agb-karte", `
+    <h1>Nutzungsbedingungen</h1>
+    <p class="leise">Bitte einmal lesen und bestätigen, bevor es losgeht.</p>
+    <div class="agb-text" id="agbText" tabindex="0" role="region" aria-label="Text der Nutzungsbedingungen">${KOMPASS_AGB.html}</div>
+    <p class="leise klein agb-tipp" id="agbTipp">Bitte bis zum Ende scrollen.</p>
+    <label class="login-zeig agb-haken"><input type="checkbox" id="agbHaken"> <span>Ich habe die Nutzungsbedingungen &amp; den Haftungsausschluss gelesen und stimme zu.</span></label>
+    <p class="fehler" id="agbFehler" role="alert"></p>
+    <button type="submit" class="knopf haupt gross" id="agbKnopf" disabled>Bestätigen &amp; weiter</button>
+    <button type="button" class="knopf" data-abmelden>Abmelden</button>`);
+  zeigeNur("agb");
+  window.scrollTo(0, 0);
+  const box = $("agbText"), knopf = $("agbKnopf");
+  let unten = box.scrollHeight <= box.clientHeight + 8, laeuft = false; // gleiche Regel wie in der App (showAgbGate)
+  const stand = () => { knopf.disabled = laeuft || !(unten && $("agbHaken").checked); $("agbTipp").hidden = unten; };
+  box.addEventListener("scroll", () => { if (box.scrollTop + box.clientHeight >= box.scrollHeight - 24) { unten = true; stand(); } });
+  $("agbHaken").addEventListener("change", stand);
+  stand();
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (knopf.disabled) return;
+    laeuft = true; stand(); knopf.textContent = "Speichert …"; $("agbFehler").textContent = "";
+    const version = agbVersion();
+    let ok = false;
+    try {
+      const { data, error } = await supa.from("profiles").update({ agb_akzeptiert_version: version, agb_akzeptiert_am: new Date().toISOString() }).eq("id", user.id).select("id,agb_akzeptiert_version");
+      if (error) console.warn(error);
+      // Nur wenn die Datenbank genau diese eine Zeile mit der neuen Version zurückgibt, ist es wirklich gespeichert
+      ok = !error && Array.isArray(data) && data.length === 1 && data[0].agb_akzeptiert_version === version;
+    } catch (err) { console.warn(err); }
+    if (ok) { starte(user); return; } // liest das Profil frisch und prüft alles noch einmal
+    laeuft = false; stand(); knopf.textContent = "Bestätigen & weiter";
+    $("agbFehler").textContent = "Nicht gespeichert. Bitte Internet prüfen und noch einmal auf „Bestätigen & weiter“ tippen.";
+  });
+}
 
 /* Als App installieren (Chrome/Edge am PC): eigenes Fenster, Symbol auf dem Desktop und in der Taskleiste.
    Die Anmeldung bleibt gespeichert; man muss sich nur nach „Abmelden“ neu anmelden. */
@@ -6773,8 +6952,105 @@ if ("serviceWorker" in navigator && !window.BUERO_VORFUEHRUNG) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
 }
 
+/* ---------- Start ---------- */
+/* Büro-Konten nutzen die App nicht: Ihre frühere gemeinsame Anmeldung zieht einmal hierher um, sie müssen sich nicht neu anmelden.
+   Umziehen, nie kopieren: Zwei Seiten mit demselben Erneuerungs-Schlüssel melden sich gegenseitig ab.
+   Ergebnis: "ja" (umgezogen), "netz" (gerade nicht prüfbar, nächstes Mal wieder), "nein" (Anmeldeseite) */
+async function altUebernehmen() {
+  const SP = ANMELDE_SPEICHER;
+  if (window.BUERO_VORFUEHRUNG || PW_LINK) return "nein";
+  if (SP.lies(BA.sitzung)) return "ja"; // ein anderer Büro-Tab, der gleichzeitig startet, war schneller
+  if (SP.lies(BA.umgezogen) || !SP.lies(BA.alt)) return "nein";
+  // Eigener kleiner Zugang nur hierfür: erneuert die Sitzung bei Bedarf noch unter dem alten Namen
+  const alt = window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: BA.alt, detectSessionInUrl: false, autoRefreshToken: false } });
+  const { data, error } = await alt.auth.getSession();
+  if (error) return SP.lies(BA.sitzung) ? "ja" : netzFehler(error) ? "netz" : "nein";
+  const sitzung = data && data.session, uid = sitzung && sitzung.user && sitzung.user.id;
+  if (!uid) return SP.lies(BA.sitzung) ? "ja" : "nein";
+  // Nur wer sich mit Passwort angemeldet hat. Sonst käme man mit einem Passwort-Link, der in der App gelandet ist, ohne neues Passwort ins Büro.
+  const wege = schluesselInhalt(sitzung.access_token).amr;
+  if (!Array.isArray(wege) || !wege.some((w) => (w && w.method ? w.method : w) === "password")) return "nein";
+  const p = await alt.from("profiles").select("rolle").eq("id", uid).single();
+  if (p.error) return !p.status || p.status >= 500 ? "netz" : "nein";
+  if (!p.data || p.data.rolle !== "buero") return "nein"; // Leitung, Super-Admin und Fahrlehrer brauchen die Anmeldung in der App
+  // Ab hier ohne Warten, damit kein anderer Tab dazwischenkommt
+  const text = SP.lies(BA.alt);
+  if (!text) return SP.lies(BA.sitzung) ? "ja" : "nein"; // inzwischen umgezogen
+  if (sitzungsKonto(text) !== uid) return "nein";
+  if (!SP.schreib(BA.sitzung, text)) { SP.weg(BA.sitzung); return "nein"; } // Speicher voll: alles bleibt beim Alten
+  SP.sitzungWeg(BA.alt);
+  SP.schreib(BA.umgezogen, "1");
+  return "ja";
+}
+// Nach einer Anmeldung von Hand: Am Büro-PC bliebe sonst die frühere Anmeldung desselben Büro-Kontos liegen. Einmal je Browser.
+// Bei Leitung und Super-Admin nie löschen, das ist ihre Anmeldung in der App.
+function altAufraeumen(user, profil) {
+  const SP = ANMELDE_SPEICHER;
+  if (SP.lies(BA.umgezogen)) return;
+  if (profil.rolle === "buero" && sitzungsKonto(SP.lies(BA.alt)) === user.id) SP.sitzungWeg(BA.alt);
+  SP.schreib(BA.umgezogen, "1");
+}
+// Link aus der Mail: anmelden, aber nur das Fenster für das neue Passwort zeigen (bei jeder Art von Link)
+let pwLauf = 0, pwFertig = false;
+async function pwLinkEinloesen() {
+  const nr = ++pwLauf;
+  // Zuerst der Merker, dann die Sitzung: So gibt es keinen Moment mit Sitzung, aber ohne die Pflicht zum neuen Passwort
+  if (!PW_LINK.id) { zeigeLogin(TEXT_LINK_ALT); return; }
+  if (!ANMELDE_SPEICHER.schreib(BA.neuesPw, JSON.stringify({ id: PW_LINK.id, t: Date.now() }))) {
+    zeigeHinweis("Speicher voll", "Der Speicher dieses Browsers ist voll oder gesperrt. Bitte öffne den Link aus der Mail in einem anderen Browser.", NEU_LADEN_KNOPF);
+    return;
+  }
+  const ohneNetz = () => {
+    if (nr !== pwLauf || pwFertig) return;
+    zeigeHinweis("Keine Verbindung", "Der Link konnte nicht geprüft werden. Bitte Internet prüfen.", `<button class="knopf haupt" type="button" id="pwNochmal">Nochmal versuchen</button>`);
+    $("pwNochmal").addEventListener("click", (e) => { e.target.disabled = true; pwLinkEinloesen(); });
+  };
+  const uhr = setTimeout(ohneNetz, 10000);
+  let r;
+  try { r = await supa.auth.setSession({ access_token: PW_LINK.at, refresh_token: PW_LINK.rt }); } catch (e) { r = { error: e }; }
+  clearTimeout(uhr);
+  if (pwFertig) return;
+  const user = r.data && (r.data.user || (r.data.session && r.data.session.user));
+  if (!r.error && user) { pwFertig = true; zeigeNeuesPasswort(user); return; }
+  if (nr !== pwLauf) return; // ein neuer Versuch läuft schon
+  if (netzFehler(r.error)) { ohneNetz(); return; }
+  ANMELDE_SPEICHER.weg(BA.neuesPw);
+  zeigeLogin(TEXT_LINK_ALT);
+}
+// Angemeldet über einen Passwort-Link, aber noch kein neues Passwort? Neuladen führt nicht daran vorbei, nach einem Tag ist Schluss.
+function pwOffen(user) {
+  let m = null;
+  const roh = ANMELDE_SPEICHER.lies(BA.neuesPw);
+  if (!roh) return "nein";
+  try { m = JSON.parse(roh); } catch (e) { return "alt"; }
+  if (!m || !m.id) return "alt";
+  if (m.id !== user.id) return "nein"; // gehört zu einem anderen Konto
+  const alter = Date.now() - Number(m.t);
+  return alter >= -60000 && alter < PW_LINK_GILT_MS ? "offen" : "alt";
+}
 (async function init() {
-  const { data } = await supa.auth.getSession();
-  if (data && data.session && data.session.user) starte(data.session.user);
-  else zeigeNur("login");
+  if (PW_LINK && PW_LINK.fehler) { zeigeLogin(TEXT_LINK_ALT); return; } // eine vorhandene Sitzung bleibt, „Neu laden“ führt wieder hinein
+  if (PW_LINK) { pwLinkEinloesen(); return; }
+  // Ohne Netz wartet die Bibliothek bei abgelaufenem Schlüssel gut 25 Sekunden. So lange keine leere Seite zeigen und danach nicht
+  // die Anmeldung: Man ist ja noch angemeldet. Kommt die Antwort doch noch, geht es normal weiter.
+  const ohneNetz = () => zeigeHinweis("Keine Verbindung", "Bitte Internet prüfen und die Seite neu laden.", NEU_LADEN_KNOPF);
+  const uhr = setTimeout(ohneNetz, navigator.onLine === false ? 500 : 10000);
+  let data = null, error = null, netz = false;
+  try {
+    ({ data, error } = await supa.auth.getSession());
+    if (!(data && data.session) && !error) {
+      const um = await altUebernehmen();
+      if (um === "ja") ({ data, error } = await supa.auth.getSession());
+      netz = um === "netz";
+    }
+  } catch (e) { console.error(e); error = e; }
+  clearTimeout(uhr);
+  const user = data && data.session && data.session.user;
+  if (user) {
+    const pw = pwOffen(user);
+    if (pw === "offen") zeigeNeuesPasswort(user);
+    else if (pw === "alt") { await bueroSitzungBeenden(); S.meldetAb = false; zeigeLogin(TEXT_LINK_ALT); }
+    else starte(user);
+  } else if (netz || netzFehler(error)) ohneNetz();
+  else zeigeLogin();
 })();
