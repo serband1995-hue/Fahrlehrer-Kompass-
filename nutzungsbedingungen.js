@@ -1,4 +1,4 @@
-/* Nutzungsbedingungen & Haftungsausschluss: EINE Quelle für App (index.html) und Büro (buero.js), seit v219.
+/* Nutzungsbedingungen & Haftungsausschluss: EINE Quelle für App (index.html) und Büro (buero.js), seit v220.
    Ändert sich der Text inhaltlich, die Version hier hochzählen (auch in der ersten Zeile des Textes).
    Danach müssen alle Nutzer in der App bzw. im Büro neu bestätigen. */
 window.KOMPASS_AGB = { version: "1.0", html: `

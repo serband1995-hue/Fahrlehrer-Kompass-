@@ -1,4 +1,4 @@
-// Trennung von App und Büro, App-Seite (v219, 🗣 Serband 25.12.2026: „Büro mit eigenem Login, keine Wege zwischen Büro und App“).
+// Trennung von App und Büro, App-Seite (v220, 🗣 Serband 25.12.2026: „Büro mit eigenem Login, keine Wege zwischen Büro und App“).
 // Die App läuft mit der ECHTEN Supabase-Bibliothek aus vendor/. Alle Anfragen an die Datenbank beantwortet dieser Test selbst,
 // alles andere wird abgebrochen (kein Netz, erfundene Namen „Muster“). Nur so sind Schlüssel, scope und Passwort-Link wirklich geprüft.
 //   A1  Büro-Konto in der App: genau eine Hinweis-Seite mit der Adresse des Büros und „Abmelden“, kein Sprung (auch offline, Größe, hell/dunkel)
@@ -139,7 +139,7 @@ if (dran("A1")) {
       if (alle.length !== 1) return alle.length + " Hinweis-Seiten";
       if (document.getElementById("agbGate")) f.push("Nutzungsbedingungen in der App");
       const t = el.innerText.replace(/\s+/g, " ");
-      for (const s of ["Kompass Büro", "Dein Zugang ist für das Büro. Das Büro hat eine eigene Seite mit eigener Anmeldung:", "E-Mail und Passwort sind dieselben. Am besten am PC öffnen.", adr]) if (!t.includes(s)) f.push("fehlt: " + s);
+      for (const s of ["Kompass Büro", "Dein Zugang ist für das Büro. Das Büro hat eine eigene Seite mit eigener Anmeldung:", "E-Mail und Passwort sind dieselben. Noch kein Passwort? Dann tippe dort auf „Passwort vergessen?“. Am besten am PC öffnen.", adr]) if (!t.includes(s)) f.push("fehlt: " + s);
       if (/gespeichert/.test(t)) f.push("Passwort-Zeile ohne Anlass");
       const wege = [...el.querySelectorAll("a,button")]; if (wege.length !== 2) f.push(wege.length + " Knöpfe statt 2");
       const a = document.getElementById("bhAdresse"); if (!a || a.href !== adr) f.push("Adresse: " + (a && a.href));
@@ -181,7 +181,7 @@ if (dran("A1") || dran("A8")) {
 }
 
 // ───────── A2 alter Startseiten-Wert „buero“ ─────────
-// Nachbau der Schnittstelle vor v219 (alte startseite.js aus dem Zwischenspeicher); jeder Sprung wird gezählt
+// Nachbau der Schnittstelle vor v220 (alte startseite.js aus dem Zwischenspeicher); jeder Sprung wird gezählt
 const ALTE_STARTSEITE = `window.__alt=[];(function(g){var e=function(p){return !p?[]:p.rolle==="buero"?["buero"]:p.rolle==="super_admin"?["eigen","gesamt","buero"]:p.rolle==="fahrschule_admin"?(p.faehrt_selbst?["eigen","gesamt","buero"]:["gesamt","buero"]):["eigen"];};
 var l=function(p){var w=(JSON.parse(localStorage.getItem("kompass-startseite")||"{}"))[p.id];return e(p).indexOf(w)>=0?w:e(p)[0];};var s=function(n){return function(){g.__alt.push(n);location.href="buero.html";return true;};};
 g.KS_START={erlaubt:e,hatWahl:function(p){return e(p).length>1;},lesen:l,ziel:l,setzen:function(p,w){localStorage.setItem("kompass-startseite",JSON.stringify({[p.id]:w}));return true;},weiter:s("weiter"),gehe:s("gehe"),zurApp:s("zurApp"),weiterMoeglich:function(){return true;},appZiel:function(){return "eigen";},hinweisNehmen:function(){return null;},
@@ -401,7 +401,7 @@ if (dran("A11")) {
   const gut = "https://oectrvkjunntzsggyhxv.supabase.co/auth/v1/verify?token=x&type=recovery";
   await page.goto(basis + "einladung.html#" + encodeURIComponent(gut));
   await pruefe("A11", "vollständiger Link: neuer Text, ein Knopf, öffnet genau diesen Link", async () => { const t = await page.textContent("#text"), n = await page.locator("button").count(); await page.click("#los"); await warte(400); return [...(t === "Tippe auf den Knopf, um dein Passwort festzulegen. Danach siehst du, wie es weitergeht." ? [] : [t]), ...(n === 1 ? [] : [n + " Knöpfe"]), ...(ziele.join() === gut ? [] : ["Ziel " + ziele.join()])]; });
-  for (const [knopf, name, ziel] of [["#los", "Anmeldung für Fahrlehrer (App)", "index.html"], ["#zumBuero", "Anmeldung für das Büro", "buero.html"]]) {
+  for (const [knopf, name, ziel] of [["#los", "Anmeldung App", "index.html"], ["#zumBuero", "Anmeldung Büro", "buero.html"]]) {
     await page.goto(basis + "leer.html"); await page.goto(basis + "einladung.html#https%3A%2F%2Fboese.example%2F");
     await pruefe("A11", `unvollständiger oder fremder Link: „${name}“ → ${ziel}`, async () => {
       const m = await page.evaluate(() => ({ t: document.getElementById("text").textContent, k: [...document.querySelectorAll("button")].map((b) => b.getBoundingClientRect()).map((r) => ({ o: r.top, u: r.bottom, h: r.height })), breit: document.documentElement.scrollWidth <= innerWidth }));

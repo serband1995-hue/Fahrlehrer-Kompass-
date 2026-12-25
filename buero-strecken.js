@@ -66,7 +66,7 @@ function stbZeileHTML(s) {
       <span><span class="stb-name">${esc(s.name)}</span><br><span class="stb-leise">${esc(s.verfasser_vorname || "")}${s.erstellt_am ? ", " + esc(SK.datumText(s.erstellt_am)) : ""}</span></span>
       <span class="stb-chips stb-weg">${z.map((k) => `<span class="stb-chip">${esc(SK.zweckText(k))}</span>`).join("")}</span>
       <span class="stb-zahl stb-weg">${esc(SK.kmText(s.laenge_m))}</span>
-      <span class="stb-leise stb-weg">${mk.length} ${mk.length === 1 ? "Schild" : "Schilder"}</span>
+      <span class="stb-leise stb-weg">${mk.length ? mk.length + (mk.length === 1 ? " Schild" : " Schilder") : "Noch nicht erfasst"}</span>
       <span class="stb-weg"><button class="knopf klein" type="button" data-stbmaps="${esc(s.id)}">Google Maps</button></span></summary>
     <div class="stb-innen"><div>${SK.svg(s.punkte, { w: 420, h: 280, markierungen: mk, label: "Form der Strecke mit Markierungen" })}
         <p class="stb-leise" style="margin:8px 2px 0;">Grün = Start, dunkles Quadrat = Ziel. Google kann die Route leicht anders legen.</p></div>

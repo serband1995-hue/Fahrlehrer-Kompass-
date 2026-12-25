@@ -383,7 +383,7 @@ for (const g of GROESSEN) {
     return f;
   });
 
-  // ---------- (g) v219: App und Büro sind getrennt, kein Weg mehr ins Büro ----------
+  // ---------- (g) v220: App und Büro sind getrennt, kein Weg mehr ins Büro ----------
   const wegInsBuero = () => page.evaluate(() => [...document.querySelectorAll("#view a,#view button,#drawer a,#drawer button")]
     .filter((x) => /^zur büro-seite|büro-seite (am pc )?öffnen/i.test(x.textContent.trim()) || /buero\.html/.test((x.getAttribute("href") || "") + (x.getAttribute("onclick") || "")) || x.classList.contains("fs-buero-link")).map((x) => x.textContent.trim().slice(0, 40)));
   await pruefe(`G1 ${P}`, "Leitung: auf der Übersicht und im Menü weder Karte noch Eintrag zur Büro-Seite, die übrigen Karten sind da", async () => {
@@ -545,7 +545,7 @@ for (const g of GROESSEN) {
   await ctx.close();
 }
 
-// ---------- (g) v219: Der einzige Wechsel ist der zwischen Fahrschule und eigener Ansicht. Er wartet wie früher der Sprung ins Büro
+// ---------- (g) v220: Der einzige Wechsel ist der zwischen Fahrschule und eigener Ansicht. Er wartet wie früher der Sprung ins Büro
 // auf jedes laufende und anstehende Speichern der Gesamtansicht. ----------
 async function wechselSeite(fn) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });

@@ -1188,7 +1188,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
             F.session = { user: { id: k.id, email } };
             return { data: { user: F.session.user, session: F.session }, error: null };
           },
-          // v219: Passwort-Link und neues Passwort. Fehler je Schalter: F.linkFehler, F.passwortFehler, F.mailFehler
+          // v220: Passwort-Link und neues Passwort. Fehler je Schalter: F.linkFehler, F.passwortFehler, F.mailFehler
           setSession: async () => {
             F.log.push({ auth: "setSession" });
             if (F.linkFehler) return { data: { user: null, session: null }, error: F.linkFehler };

@@ -1,5 +1,5 @@
 /* Kompass Büro – eigene Seite für Büro und Fahrschul-Leitung (PC).
-   Eigene Anmeldung (v219): Das Büro hat seine eigene Sitzung auf diesem Gerät. E-Mail und Passwort sind dieselben wie in der App,
+   Eigene Anmeldung (v220): Das Büro hat seine eigene Sitzung auf diesem Gerät. E-Mail und Passwort sind dieselben wie in der App,
    aber anmelden und abmelden gilt immer nur für eine Seite. Vom Büro führt kein Weg in die App.
    Die Fahrschul-Tabellen sind dieselben wie in der Gesamtansicht der App (index.html).
    Rechte: Die Datenbank (RLS) entscheidet, was gelesen und geschrieben werden darf;
@@ -74,11 +74,11 @@ function bueroFetch(url, opts) {
   if (tok && String(url).includes("/rest/v1/")) { const h = new Headers(o.headers || {}); h.set("x-buero-sitzung", tok); o.headers = h; }
   return fetch(url, o);
 }
-/* ---------- Eigene Sitzung des Büros (v219) ----------
+/* ---------- Eigene Sitzung des Büros (v220) ----------
    Der Name darf nicht nach „sb-…-auth-token“ aussehen: solche Einträge löscht die App beim Abmelden. */
 const BA = {
   sitzung: "kompass-buero-anmeldung",               // Sitzung des Büros (schreibt die Supabase-Bibliothek)
-  alt: "sb-oectrvkjunntzsggyhxv-auth-token",        // bis v218 gemeinsame Anmeldung, seitdem nur noch die der App
+  alt: "sb-oectrvkjunntzsggyhxv-auth-token",        // bis v219 gemeinsame Anmeldung, seitdem nur noch die der App
   neuesPw: "buero-neues-passwort",                  // { id, t }: über einen Passwort-Link angemeldet, neues Passwort fehlt noch
   umgezogen: "buero-anmeldung-umgezogen",           // "1": die alte Anmeldung ist erledigt (umgezogen oder neu angemeldet)
 };
@@ -5549,7 +5549,7 @@ function zugangBearbeiten(id) {
   const rollen = [["fahrlehrer", "Fahrlehrer"], ["buero", "Büro"]].concat(betreiber ? [["fahrschule_admin", "Fahrschul-Leitung"]] : []);
   const rolleWahl = istAdmin()
     ? `<label class="voll">Rolle<select name="rolle">${rollen.map(([w, t]) => `<option value="${w}"${w === p.rolle ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>` : "";
-  const faehrtTeil = betreiber ? `<label class="voll login-zeig" id="zbFaehrtZeile"${p.rolle === "fahrschule_admin" ? "" : " hidden"}><input type="checkbox" name="faehrt"${p.faehrt_selbst ? " checked" : ""}> Fährt selbst (eigene Schüler in der App, ganze Fahrschule per Tipp oben)</label>` : "";
+  const faehrtTeil = betreiber ? `<label class="voll login-zeig" id="zbFaehrtZeile"${p.rolle === "fahrschule_admin" ? "" : " hidden"}><input type="checkbox" name="faehrt"${p.faehrt_selbst ? " checked" : ""}> Fährt selbst (eigene Schüler in der App, ganze Fahrschule in der App unter Einstellungen, Startseite)</label>` : "";
   const klassenTeil = flErlaubnis
     ? `<p class="leise klein voll" id="zbKlassen">Klassen: ${esc((p.klassen || []).join(", ") || "–")}. Sie kommen aus der Fahrlehrerlaubnis, ändern unter „Akte &amp; Klassen“.</p>`
     : `<div class="voll" id="zbKlassen"${lehrtVorher ? "" : " hidden"}>${klassenHaken(p.klassen || [])}</div>`;
@@ -6628,8 +6628,9 @@ async function bueroSitzungBeenden() {
 }
 async function abmelden() {
   S.meldetAb = true;
+  ANMELDE_SPEICHER.schreib(BA.umgezogen, "1"); // wer sich bewusst abmeldet, den holt die frühere gemeinsame Anmeldung nicht gleich wieder herein
   verwirfGeparkt(); // sonst fragt der Browser beim Neuladen nach versteckten Eingaben
-  try { sessionStorage.removeItem("kompass-weiterleitung"); } catch (e) { /* egal */ } // Rest aus Fassungen bis v218
+  try { sessionStorage.removeItem("kompass-weiterleitung"); } catch (e) { /* egal */ } // Rest aus Fassungen bis v219
   if (window.KE) KE.leeren(); // W11: Einstellungen dieser Fahrschule nicht auf dem Gerät lassen
   if (KR.setzeFristen) KR.setzeFristen(null); // W15 PR 3: Fristen wieder Standard
   // Erst die PIN-Sitzung auf dem Server beenden (höchstens 3 s warten), dann lokal abmelden: sonst ginge der Aufruf ohne Anmeldung raus.
@@ -6644,21 +6645,22 @@ function ueberallAbmelden() {
   S.meldetAb = true;
   supa.auth.signOut({ scope: "global" }).catch((e) => console.warn(e));
 }
+// Für wen steht diese Seite gerade? Angemeldet im Büro, oder im Fenster „Neues Passwort“ (dort ist S.user noch leer)
+function fensterKonto() { return (S.user && S.user.id) || S.pwKonto || null; }
 // Die Büro-Sitzung ist weg oder gehört jetzt einem anderen Konto (anderer Tab, „Von allen Geräten abmelden“ in der App):
 // neu laden, sonst steht das Büro mit altem Stand da und jedes Speichern scheitert.
 function sitzungWeg() {
-  if (!S.user || S.meldetAb || S.sitzungWeg) return;
+  if (!fensterKonto() || S.meldetAb || S.sitzungWeg) return;
   S.sitzungWeg = true;
   try { sessionStorage.removeItem("buero-sitzung"); } catch (e) { /* egal */ }
-  verwirfGeparkt();
-  // Bei offenen Eingaben fragt der Browser nach. Bleibt man auf der Seite, sagt der Hinweis, was los ist.
+  // Bei offenen Eingaben, auch hinter der PIN-Sperre versteckten, fragt der Browser nach. Bleibt man auf der Seite, sagt der Hinweis, was los ist.
   setTimeout(() => toast("Du bist abgemeldet. Bitte die Seite neu laden und neu anmelden.", true), 1500);
   location.reload();
 }
 if (!window.BUERO_VORFUEHRUNG) {
   window.addEventListener("storage", (e) => {
     if (e.key !== BA.sitzung && e.key !== null) return;
-    if (S.user && sitzungsKonto(ANMELDE_SPEICHER.lies(BA.sitzung)) !== S.user.id) sitzungWeg();
+    if (fensterKonto() && sitzungsKonto(ANMELDE_SPEICHER.lies(BA.sitzung)) !== fensterKonto()) sitzungWeg();
   });
   supa.auth.onAuthStateChange((ereignis) => { if (ereignis === "SIGNED_OUT") setTimeout(sitzungWeg, 0); });
 }
@@ -6793,6 +6795,7 @@ document.addEventListener("visibilitychange", () => {
 
 function loginFehlerText(error) {
   const m = String((error && error.message) || "");
+  if (/quota/i.test(((error && error.name) || "") + m)) return "Der Speicher dieses Browsers ist voll. Bitte das Büro in einem anderen Browser öffnen.";
   if (/invalid login/i.test(m)) return "E-Mail oder Passwort stimmt nicht. Bitte prüfen oder unten auf „Passwort vergessen?“ tippen.";
   if (/not confirmed/i.test(m)) return "Die E-Mail-Adresse ist noch nicht bestätigt. Bitte den Link in der E-Mail anklicken.";
   if (/rate limit|too many/i.test(m)) return "Zu viele Versuche. Bitte ein paar Minuten warten.";
@@ -6807,7 +6810,8 @@ $("loginForm").addEventListener("submit", async (e) => {
   const knopf = $("loginKnopf");
   loginMeldung("");
   knopf.disabled = true; knopf.textContent = "Anmelden …";
-  const { data, error } = await supa.auth.signInWithPassword({ email: $("loginMail").value.trim(), password: $("loginPw").value });
+  let data = null, error = null;
+  try { ({ data, error } = await supa.auth.signInWithPassword({ email: $("loginMail").value.trim(), password: $("loginPw").value })); } catch (err) { error = err; } // z. B. Speicher voll
   knopf.disabled = false; knopf.textContent = "Anmelden";
   if (error) {
     loginMeldung(loginFehlerText(error));
@@ -6817,7 +6821,7 @@ $("loginForm").addEventListener("submit", async (e) => {
   starte(data.user);
 });
 
-/* ---------- Passwort vergessen, neues Passwort, Nutzungsbedingungen (v219: alles im Büro) ---------- */
+/* ---------- Passwort vergessen, neues Passwort, Nutzungsbedingungen (v220: alles im Büro) ---------- */
 const TEXT_LINK_ALT = "Der Link ist abgelaufen oder wurde schon benutzt. Trage deine E-Mail ein und tippe auf „Passwort vergessen?“, dann bekommst du einen neuen.";
 const NEU_LADEN_KNOPF = `<button class="knopf haupt" type="button" onclick="location.reload()">Neu laden</button>`;
 // Bis zu 10 Minuten nach einem Update hat der Browser noch die alte buero.html: alte Links zur App weg, fehlende Teile ergänzen
@@ -6833,7 +6837,9 @@ function zeigeLogin(text) {
   $("loginNeu").textContent = neu ? "Neu: Das Büro hat jetzt eine eigene Anmeldung. Bitte melde dich einmal neu an. E-Mail und Passwort bleiben gleich." : "";
   $("loginNeu").hidden = !neu;
   loginMeldung(text || "");
+  S.pwKonto = null;
   zeigeNur("login");
+  if (text) $("loginFehler").scrollIntoView({ block: "center" }); // auf kleinen Bildschirmen stand der Satz sonst unter dem Rand
 }
 // Antwort kam gar nicht an (kein Internet) – oder der Server ist gerade nicht erreichbar
 function keineAntwort(e) { return !!e && !e.status && (e.name === "AuthRetryableFetchError" || /fetch|network|load failed/i.test(String(e.message || ""))); }
@@ -6864,6 +6870,7 @@ function fensterVorDemBuero(id, klasse, html) {
   return el.querySelector("form");
 }
 function zeigeNeuesPasswort(user) {
+  S.pwKonto = user.id;
   const form = fensterVorDemBuero("neuPasswort", "", `
     <img src="icon-192.png" alt="" class="login-logo">
     <h1>Neues Passwort festlegen</h1>
@@ -6882,9 +6889,13 @@ function zeigeNeuesPasswort(user) {
     if (knopf.disabled) return;
     if (a.length < 6) { melde("Mindestens 6 Zeichen"); return; } // gleiche Regeln wie in der App
     if (a !== b) { melde("Passwörter stimmen nicht überein"); return; }
+    // Die Bibliothek ändert das Passwort des Kontos, dessen Sitzung gerade im Speicher liegt. Hat sich in einem anderen Tab
+    // inzwischen jemand anders angemeldet, bekäme sonst dieses Konto das neue Passwort.
+    const jetzt = sitzungsKonto(ANMELDE_SPEICHER.lies(BA.sitzung));
+    if (jetzt && jetzt !== user.id) { sitzungWeg(); return; }
     melde(""); knopf.disabled = true; knopf.textContent = "Speichert …";
-    let f = null;
-    try { f = (await supa.auth.updateUser({ password: a })).error; } catch (err) { f = err; }
+    let f = null, konto = null;
+    try { const r = await supa.auth.updateUser({ password: a }); f = r.error; konto = r.data && r.data.user && r.data.user.id; } catch (err) { f = err; }
     knopf.disabled = false; knopf.textContent = "Speichern";
     if (f && (f.status === 401 || f.status === 403 || f.name === "AuthSessionMissingError" || /session missing/i.test(f.message || ""))) {
       await bueroSitzungBeenden(); S.meldetAb = false;
@@ -6892,9 +6903,11 @@ function zeigeNeuesPasswort(user) {
       return;
     }
     if (f) { melde("Passwort nicht gespeichert: " + (window.KMELD ? KMELD.text(f) : f.message)); return; }
+    if (konto && konto !== user.id) { sitzungWeg(); return; } // doch ein anderes Konto: nie unter falschem Namen weiterarbeiten
     ANMELDE_SPEICHER.weg(BA.neuesPw); // erst jetzt: vorher führte Neuladen am neuen Passwort vorbei
+    S.pwKonto = null;
     $("neuPasswort").remove(); // das Passwort nicht in der Seite stehen lassen
-    toast("Passwort geändert. Du bist jetzt angemeldet.");
+    toast("Dein neues Passwort ist gespeichert."); // stimmt auch, wenn danach „Kein Zugang“ steht
     starte(user);
   });
   zeigeNur("neuPasswort");
@@ -6992,6 +7005,7 @@ function altAufraeumen(user, profil) {
 }
 // Link aus der Mail: anmelden, aber nur das Fenster für das neue Passwort zeigen (bei jeder Art von Link)
 let pwLauf = 0, pwFertig = false;
+const PW_MERKER_VORHER = PW_LINK ? ANMELDE_SPEICHER.lies(BA.neuesPw) : null; // schon offene Pflicht zum neuen Passwort (früherer Link)
 async function pwLinkEinloesen() {
   const nr = ++pwLauf;
   // Zuerst der Merker, dann die Sitzung: So gibt es keinen Moment mit Sitzung, aber ohne die Pflicht zum neuen Passwort
@@ -7014,7 +7028,8 @@ async function pwLinkEinloesen() {
   if (!r.error && user) { pwFertig = true; zeigeNeuesPasswort(user); return; }
   if (nr !== pwLauf) return; // ein neuer Versuch läuft schon
   if (netzFehler(r.error)) { ohneNetz(); return; }
-  ANMELDE_SPEICHER.weg(BA.neuesPw);
+  // Ein ungültiger Link hebt die Pflicht aus einem früheren Link nicht auf
+  if (!(PW_MERKER_VORHER && ANMELDE_SPEICHER.schreib(BA.neuesPw, PW_MERKER_VORHER))) ANMELDE_SPEICHER.weg(BA.neuesPw);
   zeigeLogin(TEXT_LINK_ALT);
 }
 // Angemeldet über einen Passwort-Link, aber noch kein neues Passwort? Neuladen führt nicht daran vorbei, nach einem Tag ist Schluss.
@@ -7052,5 +7067,6 @@ function pwOffen(user) {
     else if (pw === "alt") { await bueroSitzungBeenden(); S.meldetAb = false; zeigeLogin(TEXT_LINK_ALT); }
     else starte(user);
   } else if (netz || netzFehler(error)) ohneNetz();
+  else if (ANMELDE_SPEICHER.lies(BA.neuesPw)) { ANMELDE_SPEICHER.weg(BA.neuesPw); zeigeLogin(TEXT_LINK_ALT); } // Link ohne Netz geöffnet und dann neu geladen: der Schlüssel ist weg
   else zeigeLogin();
 })();

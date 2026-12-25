@@ -285,7 +285,7 @@ function anmeldenServer(email, pw) {
 
 /* ============================================================ Attrappe im Browser ============================================================ */
 function attrappeEinbauen() {
-  let KEY = "sb-oectrvkjunntzsggyhxv-auth-token"; // Vorgabe der Bibliothek; das Büro gibt seit v219 einen eigenen storageKey an
+  let KEY = "sb-oectrvkjunntzsggyhxv-auth-token"; // Vorgabe der Bibliothek; das Büro gibt seit v220 einen eigenen storageKey an
   const sitzung = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); return j && j.user ? j : null; } catch (e) { return null; } };
   class Q {
     constructor(t) { this.q = { table: t, op: "select", filters: [], cols: "*", mode: "many", payload: null, opts: null, retSel: false, order: [], range: null, limit: null, count: null, head: false }; }
@@ -985,7 +985,7 @@ async function bueroPhase(nutzer, text, breiten) {
   await ctx.close();
 }
 if (!process.env.W18_NUR || /C/.test(process.env.W18_NUR)) {
-  // v219: Das Büro-Konto in der App: nur der Hinweis mit der Adresse. Die Nutzungsbedingungen bestätigt es im Büro, nicht hier.
+  // v220: Das Büro-Konto in der App: nur der Hinweis mit der Adresse. Die Nutzungsbedingungen bestätigt es im Büro, nicht hier.
   await pruefe("C0", "[Büro] Anmeldung in der App: nur die Hinweis-Seite, keine Nutzungsbedingungen, Abmelden führt zurück zur Anmeldung", async () => {
     const { ctx, page } = await neuerKontext(360, 780); page.__wo = "app-bea"; const f = [];
     try {

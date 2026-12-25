@@ -14,18 +14,142 @@
   TK.name = (k) => NAME[k] || "";
   TK.istFehler = (k) => k !== "gut" && k !== "stop" && !!NAME[k];
 
-  // Schilder: Mitte 0/0, Größe etwa 100 × 100
+  // Bilder: Mitte 0/0, Größe etwa 100 × 100.
+  // Die sieben Bewertungen: dünner Ring mit Linienzeichen in currentColor (weiß auf Asphalt, dunkel auf Weiß und im Druck). Mit Verkehrszeichen nicht zu verwechseln.
+  // Grün und Gelb sind so gewählt, dass sie auf Asphalt und auf Weiß mindestens 3 : 1 haben; eine Fläche darf sie mit --tf-gut und --tf-gelb feiner einstellen.
+  const GUT = "var(--tf-gut,#2AA05C)", GELB = "var(--tf-gelb,#C07F12)", ROT = "#B3171D";
+  const LINIE = (innen, farbe, dick, mal) => `<g fill="none" style="stroke:${farbe}" stroke-width="${dick}" stroke-linecap="round" stroke-linejoin="round" transform="scale(${mal}) translate(-12 -12)">${innen}</g>`;
+  const HAND = '<path d="M7.5 13.2V6.3a1.6 1.6 0 0 1 3.2 0V11M10.7 10.7V4.2a1.6 1.6 0 0 1 3.2 0V10.7M13.9 10.7V5.5a1.6 1.6 0 0 1 3.2 0V11.7M17.1 11.2V8.5a1.5 1.5 0 0 1 3 0V14.5a6.9 6.9 0 0 1-6.9 6.9c-2.6 0-4.2-1.1-5.4-2.8L4 13.7a1.55 1.55 0 0 1 2.4-1.95L7.5 13.2"/>';
+  const KREIS = (innen, farbe = "currentColor") => `<circle r="49" fill="none" style="stroke:${farbe}" stroke-width="3.2"/>${LINIE(innen, farbe, 1.75, 2.6)}`;
+  const ROTKREIS = (dick, mal) => `<circle r="49" fill="${ROT}" stroke="#fff" stroke-width="4"/>${LINIE(HAND, "#fff", dick, mal)}`;
   const Z = {
-    beo: '<path d="M0-44 50 42H-50Z" fill="#fff" stroke="#C4161C" stroke-width="13" stroke-linejoin="round"/><path d="M-21 20Q0-2 21 20Q0 40-21 20Z" fill="none" stroke="#111" stroke-width="5"/><circle cy="19" r="7" fill="#111"/>',
-    pos: '<circle r="48" fill="#fff"/><circle r="45" fill="#0B57A4"/><path d="M-20-20 14 14M16-12V16H-12" fill="none" stroke="#fff" stroke-width="11"/>',
-    tem: '<circle r="48" fill="#C4161C"/><circle r="35" fill="#fff"/><text y="15" text-anchor="middle" class="tf-zahl" font-size="43" fill="#111">50</text>',
-    ver: '<rect x="-46" y="-46" width="92" height="92" rx="10" fill="#FFD100" stroke="#111" stroke-width="4"/><path d="M-7-14V14H-16V26L-37 0-16-26V-14ZM7-14V14H16V26L37 0 16-26V-14Z" fill="#111"/>',
-    bed: '<rect x="-47" y="-47" width="94" height="94" rx="10" fill="#fff"/><rect x="-43" y="-43" width="86" height="86" rx="7" fill="#0B57A4"/><circle r="28" fill="none" stroke="#fff" stroke-width="8"/><circle r="8" fill="#fff"/><path d="M-26 0H26M0 0V27" stroke="#fff" stroke-width="7"/>',
-    gut: '<rect x="-47" y="-47" width="94" height="94" rx="10" fill="#fff"/><rect x="-43" y="-43" width="86" height="86" rx="7" fill="#1E7A45"/><path d="M-24 2-7 20 25-18" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>',
-    stop: '<path d="M-20-48H20L48-20V20L20 48H-20L-48 20V-20Z" fill="#fff"/><path d="M-18-44H18L44-18V18L18 44H-18L-44 18V-18Z" fill="#C4161C"/><text y="12" text-anchor="middle" class="tf-zahl" font-size="34" fill="#fff">STOP</text>',
+    beo: KREIS('<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.9"/>'),
+    pos: KREIS('<path d="M3.5 3.5V20.5M20.5 3.5V6.5M20.5 10.5V13.5M20.5 17.5V20.5"/><rect x="8" y="5.5" width="8" height="13" rx="2.8"/><path d="M8.3 10C10.5 9 13.5 9 15.7 10M8.5 15.3H15.5"/>'),
+    tem: KREIS('<path d="M5.3 18.5A9 9 0 1 1 18.7 18.5"/><path d="M12 12.7 16 8.6"/><circle cx="12" cy="12.7" r="1.3"/><path d="M5.7 12.5H6.7M7.5 8 8.2 8.7M12 6.2V7.2M17.3 12.5H18.3"/>'),
+    ver: KREIS('<path d="M10 9.5V6.3L2.8 12 10 17.7V14.5ZM14 9.5V6.3L21.2 12 14 17.7V14.5Z"/>'),
+    bed: KREIS('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12.5" r="2.3"/><path d="M3.3 10.5C7 9.3 8.5 10.3 9.9 11.5M20.7 10.5C17 9.3 15.5 10.3 14.1 11.5M12 14.8V21"/>'),
+    gut: KREIS('<path d="M5 12.7 10 17.5 19.5 7"/>', GUT),
+    stop: ROTKREIS(1.75, 2.6), // Eingriff: offene Hand
   };
-  TK.schildTeil = (k, x, y, groesse) => `<g transform="translate(${x} ${y}) scale(${groesse / 100})">${Z[k] || ""}</g>`;
-  TK.schild = (k) => `<svg viewBox="-54 -54 108 108" aria-hidden="true" focusable="false">${Z[k] || ""}</svg>`;
+  const TEIL = (inhalt, x, y, groesse) => `<g transform="translate(${x} ${y}) scale(${groesse / 100})">${inhalt}</g>`;
+  const SVG = (inhalt) => `<svg viewBox="-54 -54 108 108" aria-hidden="true" focusable="false">${inhalt}</svg>`;
+  TK.schildTeil = (k, x, y, groesse) => TEIL(Z[k] || "", x, y, groesse);
+  TK.schild = (k) => SVG(Z[k] || "");
+  /* Stand einer Stelle, überall dasselbe Zeichen: Haken im Kreis, Raute mit Ausrufezeichen (erheblich: rot gefüllt), Hand, gestrichelter Ring. Form und Farbe zusammen, lesbar ab 18 px. */
+  const RAUTE = (fuell, rand, zeichen, r = 46, dick = 8) => `<path d="M0-${r} ${r} 0 0 ${r}-${r} 0Z" fill="${fuell}" style="stroke:${rand}" stroke-width="${dick}" stroke-linejoin="round"/><path d="M0-19V5M0 20V20.5" fill="none" style="stroke:${zeichen}" stroke-width="9" stroke-linecap="round"/>`;
+  const STAND = (stand, erheblich) => {
+    if (stand === "eingriff") return ROTKREIS(2.2, 2.75);
+    if (stand === "fehler") return erheblich ? RAUTE(ROT, "#fff", "#fff", 50, 5) : RAUTE("none", GELB, GELB);
+    if (stand === "sicher") return `<g fill="none" style="stroke:${GUT}" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"><circle r="45"/><path d="M-19 2-5 16 20-12"/></g>`;
+    return '<circle r="45" fill="none" stroke="currentColor" stroke-width="8" stroke-dasharray="15.7 12.574" opacity=".72"/>';
+  };
+  TK.standZeichen = (stand, erheblich) => SVG(STAND(stand, erheblich));
+
+  /* Stellen: Verkehrssituationen. Echte Schilder aus dem Katalog (schilder/kat), fehlende selbst gezeichnet.
+     Was kein Schild ist (abbiegen, Fahrstreifen, merken), steht auf einer weißen Karte mit dünnem Rand. Codes nur erweitern, nie umbenennen. */
+  const FOTO = (datei, b, h) => `<image href="schilder/kat/${datei}.webp" x="${-b / 2}" y="${-h / 2}" width="${b}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+  const DREIECK = (innen) => `<path d="M0-45 49 40H-49Z" fill="#111" stroke="#111" stroke-width="10" stroke-linejoin="round"/><path d="M0-45 49 40H-49Z" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><path d="M0-44 48 39.5H-48Z" fill="#C4161C" stroke="#C4161C" stroke-width="4" stroke-linejoin="round"/><path d="M0-23 30 29H-30Z" fill="#fff"/>${innen}`;
+  const KARTE = (innen) => `<rect x="-45" y="-45" width="90" height="90" rx="18" fill="#fff" stroke="#353D49" stroke-width="2.5"/><g fill="none" stroke="#24242A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${innen}</g>`;
+  const ORTE = [
+    ["rechts_vor_links", "Rechts vor links", DREIECK('<path d="M-11 4 11 25M11 4-11 25" fill="none" stroke="#111" stroke-width="7"/>')],
+    ["stopp", "STOP-Schild", FOTO("z206", 100, 100), "z206"],
+    ["vorfahrt_achten", "Vorfahrt gewähren", FOTO("z205", 104, 92), "z205"],
+    ["anlieger_frei", "Anlieger frei", FOTO("z1020-30", 106, 59), "z1020-30"],
+    ["einbahnstrasse", "Einbahnstraße", FOTO("z220-20", 108, 42), "z220-20"],
+    ["merken", "Hier merken", KARTE('<path d="M-15-25H15V26L0 13-15 26Z"/>')],
+    ["vorfahrtstrasse", "Vorfahrtstraße", FOTO("z306", 104, 104), "z306"],
+    ["kreisverkehr", "Kreisverkehr", FOTO("z215", 100, 100), "z215"],
+    ["ampel", "Ampel", DREIECK('<rect x="-7" y="-8" width="14" height="35" rx="4" fill="#111"/><circle cy="-1" r="3.8" fill="#E03A2F"/><circle cy="9.5" r="3.8" fill="#F2B705"/><circle cy="20" r="3.8" fill="#2E9D52"/>')],
+    ["zebrastreifen", "Zebrastreifen", FOTO("z350-10", 100, 100), "z350-10"],
+    ["tempo30", "Tempo 30", '<circle r="49" fill="#fff" stroke="#111" stroke-width="1"/><circle r="47" fill="#C4161C"/><circle r="36" fill="#fff"/><text y="15" text-anchor="middle" class="tf-zahl" font-family="Barlow,Manrope,sans-serif" font-weight="700" font-size="43" fill="#111">30</text>'],
+    ["spielstrasse", "Spielstraße", FOTO("z325p1", 108, 72), "z325p1"],
+    ["fahrradstrasse", "Fahrradstraße", FOTO("z244p1", 100, 100), "z244p1"],
+    ["engstelle", "Engstelle", DREIECK('<path d="M-14 26V19L-6 8V-4M14 26V19L6 8V-4" fill="none" stroke="#111" stroke-width="4.5"/>')],
+    ["bahnuebergang", "Bahnübergang", FOTO("z201-50", 70, 106), "z201-50"],
+    ["abbiegen_links", "Links abbiegen", KARTE('<path d="M16 27V0Q16-12 4-12H-18M-8-23-19-12-8-1"/>')],
+    ["fahrstreifenwechsel", "Fahrstreifenwechsel", KARTE('<path d="M0-28V28" stroke-width="3" stroke-dasharray="8 8"/><path d="M19 27V18C19 2-17 2-17-14V-24M-26-16-17-26-8-16"/>')],
+    ["einparken", "Einparken", '<rect x="-47" y="-47" width="94" height="94" rx="9" fill="#fff" stroke="#111" stroke-width="1"/><rect x="-43" y="-43" width="86" height="86" rx="6" fill="#0E84C9"/><path d="M-15 27V-27H4C17-27 24-20 24-10S17 8 4 8H-15" fill="none" stroke="#fff" stroke-width="12"/>'],
+  ];
+  const ORT_BILD = Object.fromEntries(ORTE.map((x) => [x[0], x[2]])), ORT_NAME = Object.fromEntries(ORTE.map((x) => [x[0], x[1]]));
+  TK.ORTE = ORTE.map(([o, name, inhalt, datei]) => Object.assign({ o, name }, datei ? { bild: `schilder/kat/${datei}.webp` } : { svg: SVG(inhalt) }));
+  TK.TASTEN = ["rechts_vor_links", "stopp", "vorfahrt_achten", "anlieger_frei", "einbahnstrasse", "merken"];
+  TK.istOrt = (x) => !!x && x.k === "ort";
+  TK.ortName = (o) => (Object.prototype.hasOwnProperty.call(ORT_NAME, o) ? ORT_NAME[o] : "Stelle");
+  TK.titel = (x) => (TK.istOrt(x) ? TK.ortName(x.o) : TK.name(x && x.k));
+  const inhaltVon = (x) => (TK.istOrt(x) ? (Object.prototype.hasOwnProperty.call(ORT_BILD, x.o) ? ORT_BILD[x.o] : ORT_BILD.merken) : Z[x && x.k] || "");
+  TK.bild = (x) => SVG(inhaltVon(x));
+  TK.bildTeil = (x, X, Y, groesse) => TEIL(inhaltVon(x), X, Y, groesse);
+
+  /* Stellen und ihre Einträge. Ein Bezug z zählt nur, wenn es die Stelle in derselben Liste gibt und sie nicht später liegt. */
+  const NR_MAX = 300;
+  const istNr = (n) => Number.isInteger(n) && n >= 1 && n <= NR_MAX;
+  const stellenVon = (liste) => { const m = new Map(); (liste || []).forEach((x) => { if (TK.istOrt(x) && istNr(x.n) && !m.has(x.n)) m.set(x.n, x); }); return m; };
+  TK.gruppen = (liste) => {
+    const nach = (liste || []).map((x, i) => ({ x, i })).sort((a, b) => a.x.s - b.x.s || a.i - b.i), stellen = stellenVon(liste), je = new Map(), gruppen = [];
+    nach.forEach(({ x, i }) => { if (!TK.istOrt(x)) return; const g2 = { ort: x, i, teile: [] }; if (stellen.get(x.n) === x) je.set(x.n, g2); gruppen.push(g2); });
+    nach.forEach(({ x, i }) => {
+      if (TK.istOrt(x)) return;
+      const g2 = je.get(x.z);
+      if (g2 && g2.ort.s <= x.s) g2.teile.push({ x, i }); else gruppen.push({ ort: null, i: null, teile: [{ x, i }] });
+    });
+    const zeit = (g2) => (g2.ort ? g2.ort.s : g2.teile[0].x.s), platz = (g2) => (g2.ort ? g2.i : g2.teile[0].i);
+    return gruppen.sort((a, b) => zeit(a) - zeit(b) || platz(a) - platz(b));
+  };
+  // Vorrang: Eingriff vor Fehler vor „sicher“. Ohne Eintrag bleibt die Stelle offen (weder Fehler noch Erfolg).
+  const standVon = (teile) => (teile.some((t) => t.x.k === "stop") ? "eingriff" : teile.some((t) => TK.istFehler(t.x.k)) ? "fehler" : teile.some((t) => t.x.k === "gut") ? "sicher" : "offen");
+  TK.standOrt = (liste, n) => { const x = stellenVon(liste).get(n), g2 = x && TK.gruppen(liste).find((y) => y.ort === x); return g2 ? standVon(g2.teile) : "offen"; };
+  TK.ortsZahlen = (liste) => {
+    const z = { orte: 0, sicher: 0, fehler: 0, eingriff: 0, offen: 0 };
+    const stellen = stellenVon(liste); // doppelte Nummern (nur bei kaputten Daten) zählen nicht, sie werden auch nicht gesendet
+    TK.gruppen(liste).forEach((g2) => { if (g2.ort && stellen.get(g2.ort.n) === g2.ort) { z.orte++; z[standVon(g2.teile)]++; } });
+    return z;
+  };
+  TK.ortsText = (liste) => {
+    const z = TK.ortsZahlen(liste); if (!z.orte) return "";
+    const t = [[z.sicher, "sicher"], [z.fehler, "mit Fehler"], [z.eingriff, "mit Eingriff"], [z.offen, "nicht bewertet"]].filter((x) => x[0]).map((x) => x[0] + " " + x[1]);
+    return z.orte + (z.orte === 1 ? " Stelle: " : " Stellen: ") + t.join(", ");
+  };
+  // Nummer der nächsten Stelle: über allen vorhandenen. Ist oben (300) kein Platz mehr, die kleinste freie; ist alles belegt, null.
+  TK.naechsteNr = (liste) => {
+    const m = stellenVon(liste); let n = Math.max(0, ...m.keys()) + 1;
+    if (n > NR_MAX) for (n = 1; m.has(n); n++);
+    return n <= NR_MAX ? n : null;
+  };
+  TK.BEZUG_S = 15;
+  // ab = früheste Sekunde, die noch gilt (o.bezugAb): nach Pause oder Ausfall hängt sich nichts mehr an eine Stelle von vorher.
+  TK.bezug = (liste, s, ab) => {
+    let l = null;
+    stellenVon(liste).forEach((x) => { if (x.s <= s && x.s >= (ab || 0) && (!l || x.s >= l.s)) l = x; });
+    return l && s - l.s <= TK.BEZUG_S ? l.n : null;
+  };
+  const ohneZ = (x) => { const y = Object.assign({}, x); delete y.z; return y; };
+  TK.loeschen = (liste, i) => {
+    const weg = (liste || [])[i], neu = (liste || []).filter((x, j) => j !== i);
+    return TK.istOrt(weg) && !stellenVon(neu).has(weg.n) ? neu.map((x) => (!TK.istOrt(x) && x.z === weg.n ? ohneZ(x) : x)) : neu;
+  };
+  TK.umhaengen = (liste, i, n) => {
+    const neu = (liste || []).slice(), x = neu[i];
+    if (!x || TK.istOrt(x)) return neu;
+    if (n === null) neu[i] = ohneZ(x);
+    else { const ziel = stellenVon(neu).get(n); if (ziel && ziel.s <= x.s) neu[i] = Object.assign({}, x, { z: n }); }
+    return neu;
+  };
+  // Zum Senden: nur erlaubte Felder, genau wie der Server sie prüft. null = Eintrag ist unbrauchbar.
+  TK.sauber = (x, max) => {
+    if (!Number.isFinite(max)) max = 14400;
+    if (!x || (x.k !== "ort" && !NAME[x.k])) return null;
+    const y = { s: Math.max(0, Math.min(Math.floor(Number(x.s) || 0), Math.floor(max))), k: x.k };
+    if (TK.istOrt(x)) return istNr(x.n) && Object.prototype.hasOwnProperty.call(ORT_NAME, x.o) ? Object.assign(y, { o: x.o, n: x.n }) : null;
+    if (x.e && TK.istFehler(x.k)) y.e = true;
+    if (istNr(x.z)) y.z = x.z;
+    return y;
+  };
+  TK.sauberListe = (liste, max) => {
+    // Der Bezug wird vor dem Kappen geprüft, mit denselben Zeiten wie in TK.gruppen. Kappen ändert die Reihenfolge nicht.
+    const s = (x) => Number(x.s) || 0, stellen = new Map(), aus = [];
+    (liste || []).forEach((x) => { const y = TK.sauber(x, max); if (!y || (TK.istOrt(y) && stellen.has(y.n))) return; if (TK.istOrt(y)) stellen.set(y.n, s(x)); aus.push([y, s(x)]); });
+    return aus.map(([y, zeit]) => (y.z && !(stellen.has(y.z) && stellen.get(y.z) <= zeit) ? ohneZ(y) : y));
+  };
 
   /* Zeit */
   TK.gefahren = (o, jetzt) => Math.min(14400, Math.max(0, Math.floor((o.gefahren || 0) + (o.seit ? (jetzt - o.seit) / 1000 : 0))));
@@ -33,28 +157,37 @@
   TK.minuten = (s) => { const m = Math.floor(s / 60); return m + (m === 1 ? " Minute" : " Minuten"); };
   // War die App während der Fahrt aus (Anruf, Bildschirm gesperrt, Absturz)? Sekunden seit dem letzten Lebenszeichen, ab 15 Minuten; darunter 0.
   // Ob in der Zeit gefahren wurde, weiß nur der Fahrlehrer: die App fragt (testfahrt.js) und rechnet mit nachAusfall weiter.
-  TK.ausfall = (o, jetzt) => { const s = o.seit && o.zuletzt ? Math.floor((jetzt - o.zuletzt) / 1000) : 0; return s >= 900 ? s : 0; };
+  TK.ausfall = (o, jetzt) => { const s = o.phase !== "pause" && o.seit && o.zuletzt ? Math.floor((jetzt - o.zuletzt) / 1000) : 0; return s >= 900 ? s : 0; };
   // gefahren = true: die Zeit zählt mit. false: sie war Pause, die Uhr läuft ab jetzt weiter. Nach 4 Stunden ist die Fahrt vorbei.
+  // bezugAb: die Sekunde nach dem Halt. Eine Stelle genau in der Sekunde des Halts gilt danach nicht mehr.
+  const halt = (o) => Object.assign(o, { bezugAb: Math.floor(o.gefahren || 0) + 1 });
   TK.nachAusfall = (o, jetzt, gefahren) => {
     const alt = TK.ausfall(o, jetzt) > 14400;
-    if (alt) return Object.assign({}, o, { gefahren: TK.gefahren(o, o.zuletzt), seit: null, ende: new Date(o.zuletzt).toISOString(), phase: "auswertung" });
-    if (gefahren) return Object.assign({}, o, { zuletzt: jetzt });
-    return Object.assign({}, o, { gefahren: TK.gefahren(o, o.zuletzt), seit: jetzt, zuletzt: jetzt });
+    if (alt) return halt(Object.assign({}, o, { gefahren: TK.gefahren(o, o.zuletzt), seit: null, ende: new Date(o.zuletzt).toISOString(), phase: "auswertung" }));
+    if (gefahren) return Object.assign({}, o, { zuletzt: jetzt, bezugAb: TK.gefahren(o, jetzt) + 1 });
+    return halt(Object.assign({}, o, { gefahren: TK.gefahren(o, o.zuletzt), seit: jetzt, zuletzt: jetzt }));
   };
   TK.DAUER_MAX = 14400;
+  // Pause mit Ansage: zählt nicht zur gefahrenen Zeit
+  TK.pause = (o, jetzt) => halt(Object.assign({}, o, { phase: "pause", gefahren: TK.gefahren(o, jetzt), seit: null, zuletzt: jetzt }));
+  TK.weiterAusPause = (o, jetzt) => halt(Object.assign({}, o, { phase: "fahrt", seit: jetzt, zuletzt: jetzt, ende: null }));
 
   /* Zählen */
   TK.zaehlen = (liste) => {
     const z = { leicht: 0, erheblich: 0, gut: 0, stop: 0, je: {} };
-    (liste || []).forEach((e) => { if (e.k === "gut") z.gut++; else if (e.k === "stop") z.stop++; else if (e.e) z.erheblich++; else z.leicht++; z.je[e.k] = (z.je[e.k] || 0) + 1; });
+    (liste || []).forEach((e) => { if (TK.istOrt(e)) return; if (e.k === "gut") z.gut++; else if (e.k === "stop") z.stop++; else if (e.e) z.erheblich++; else z.leicht++; z.je[e.k] = (z.je[e.k] || 0) + 1; });
     return z;
   };
+  // Mit unbewerteten Stellen steht nie „Keine Fehler“ da: das klänge nach Erfolg. Dann kann der Text leer sein (nur Stellen, nichts bewertet).
   TK.zahlenText = (liste) => {
     const z = TK.zaehlen(liste), t = [];
     if (z.leicht) t.push(z.leicht + " leicht"); if (z.erheblich) t.push(z.erheblich + " erheblich"); if (z.stop) t.push(z.stop + (z.stop === 1 ? " Eingriff" : " Eingriffe"));
-    if (!t.length) t.push("Keine Fehler"); if (z.gut) t.push(z.gut + " mal gut gemacht");
+    if (!t.length && !TK.ortsZahlen(liste).offen) t.push("Keine Fehler"); if (z.gut) t.push(z.gut + " mal gut gemacht");
     return t.join(", ");
   };
+  // Beides in einem Satz, z. B. „5 Stellen: 1 mit Eingriff, 4 nicht bewertet. 1 Eingriff“; alte Fahrten wie bisher. Nie leer.
+  TK.ergebnisZeilen = (liste) => [TK.ortsText(liste), TK.zahlenText(liste)].filter(Boolean); // für Karten: Stellen und Fehler je in eigener Zeile
+  TK.ergebnisText = (liste) => TK.ergebnisZeilen(liste).join(". ");
   // Bereich mit dem größten Gewicht (erheblich zählt dreifach); bei Gleichstand der, der zuletzt vorkam. Nur ein Hinweis, kein Urteil.
   TK.schwerpunkt = (liste) => {
     const g2 = {}, zuletzt = {};
@@ -63,46 +196,54 @@
     return k || null;
   };
 
-  /* Straße: Lage der Schilder. Rückgabe [{ k, e, n, t }], t = 0 (Start) bis 1 (Ziel). Zu viele: das Wichtigste bleibt, der Rest steht in „weitere“. */
+  /* Straße: Lage der Schilder. Rückgabe [{ k, e, n, t }], t = 0 (Start) bis 1 (Ziel), der Zeit nach. Zu viele: das Wichtigste bleibt, der Rest steht in „weitere“.
+     Eine Stelle ist ein Schild { k: "ort", o, stand, … }; was an ihr hängt, steht nicht noch einmal daneben. */
   TK.STRASSE_MAX = 9;
   TK.stationen = (liste, dauer, max) => {
     max = max || TK.STRASSE_MAX; const d = Math.max(1, dauer || 0);
-    const st = [];
-    (liste || []).slice().sort((a, b) => a.s - b.s).forEach((x) => { // dasselbe Schild kurz hintereinander: eins mit Zahl
-      const l = st[st.length - 1], t = Math.min(1, Math.max(0, x.s / d));
+    const st = [], stellen = stellenVon(liste);
+    TK.gruppen(liste).forEach((g2) => {
+      if (g2.ort && stellen.get(g2.ort.n) !== g2.ort) return;
+      const x = g2.ort || g2.teile[0].x, t = Math.min(1, Math.max(0, x.s / d));
+      if (g2.ort) { st.push({ k: "ort", o: x.o, stand: standVon(g2.teile), e: g2.teile.some((y) => !!y.x.e && TK.istFehler(y.x.k)), n: 1, t, bis: t }); return; }
+      const l = st[st.length - 1]; // dasselbe Schild kurz hintereinander: eins mit Zahl
       if (l && l.k === x.k && !!l.e === !!x.e && t - l.bis < 1 / max) { l.n++; l.bis = t; } else st.push({ k: x.k, e: !!x.e, n: 1, t, bis: t });
     });
-    const wert = (x) => (x.k === "stop" ? 4 : x.e ? 3 : x.k === "gut" ? 1 : 2);
+    const wert = (x) => (x.k === "stop" || x.stand === "eingriff" ? 4 : x.e ? 3 : x.stand === "sicher" ? 1.5 : x.stand === "offen" ? 1 : x.k === "gut" ? 0 : 2); // Stellen stehen vor losem Lob
     const bleibt = st.map((x, i) => [wert(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, max).map((x) => x[1]);
     const drauf = st.filter((x, i) => bleibt.includes(i)), weitere = st.filter((x, i) => !bleibt.includes(i)).reduce((n, x) => n + x.n, 0);
-    // Mindestabstand: erst nach vorn schieben, dann vom Ziel her zurück
-    const ab = Math.min(0.105, 0.84 / Math.max(1, drauf.length - 1)), von = 0.09, bis = 0.93;
-    drauf.forEach((x, i) => { x.t = Math.max(von + (bis - von) * x.t, i ? drauf[i - 1].t + ab : von); });
-    for (let i = drauf.length - 1; i >= 0; i--) drauf[i].t = Math.min(drauf[i].t, i === drauf.length - 1 ? bis : drauf[i + 1].t - ab);
-    return { drauf: drauf.map((x) => ({ k: x.k, e: x.e, n: x.n, t: x.t })), weitere };
+    return { drauf: drauf.map(({ bis: _, ...x }) => x), weitere };
   };
 
   /* Straße zeichnen */
   const baum = TK.baum = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#6FA583"/><circle cx="${x - r * 0.25}" cy="${y - r * 0.25}" r="${r * 0.55}" fill="#fff" opacity=".13"/>`;
-  const WEG = "M76 560C76 470 310 486 310 400S70 352 70 262 312 236 312 150 196 74 196 74";
-  const FAHNE = `<g transform="translate(196 24)"><rect x="-3" width="5" height="50" fill="#111"/><rect x="2" width="44" height="30" fill="#fff" stroke="#111" stroke-width="2"/>${[0, 1, 2, 3].map((i) => [0, 1].map((j) => ((i + j) % 2 ? "" : `<rect x="${2 + i * 11}" y="${j * 15}" width="11" height="15" fill="#111"/>`)).join("")).join("")}</g>`;
-  const AUTO = `<g transform="translate(250 87) rotate(-68) scale(.72)"><rect x="-19" y="-36" width="38" height="72" rx="13" fill="#fff" stroke="#111" stroke-width="2.5"/><path d="M-13-14Q0-22 13-14L11-3H-11Z" fill="#2b3a4a"/><path d="M-12 24Q0 29 12 24L10 16H-10Z" fill="#2b3a4a"/><rect x="-14" y="1" width="28" height="11" rx="2.5" fill="#1E8E4E"/><rect x="-15" y="-36" width="8" height="5" rx="2" fill="#FFD100"/><rect x="7" y="-36" width="8" height="5" rx="2" fill="#FFD100"/></g>`;
-  // Punkte auf dem Weg messen (einmal), auch wenn das Bild gerade nicht zu sehen ist
-  let punkte = null;
-  function wegPunkt(t) {
-    if (!punkte) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", WEG); const l = p.getTotalLength(); punkte = Array.from({ length: 101 }, (_, i) => { const q = p.getPointAtLength((l * i) / 100); return [q.x, q.y]; }); }
-    const i = Math.min(99, Math.max(1, Math.round(t * 100))), a = punkte[i - 1], b = punkte[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return { x: punkte[i][0], y: punkte[i][1], nx: (b[1] - a[1]) / n, ny: -(b[0] - a[0]) / n };
-  }
-  TK.strasse = function (liste, dauer) { // Bild der Auswertung (App und Büro); braucht einen Browser
-    const r = TK.stationen(liste, dauer);
+  // Flach in drei Bahnen: unten nach rechts, Mitte nach links, oben ins Ziel. Schilder stehen nur an den geraden Stücken [von x, bis x, y], nie in der Kurve.
+  const WEG = "M22 212H250C322 212 322 140 250 140H92C20 140 20 68 92 68H292", KURVE = 144; // KURVE = Länge eines Bogens
+  const BAHNEN = [[62, 252, 212], [252, 94, 140], [94, 262, 68]], ABSTAND = 46;
+  const LAENGE = BAHNEN.map((b) => Math.abs(b[1] - b[0])), BEGINN = LAENGE.map((_, i) => LAENGE.slice(0, i).reduce((a, b) => a + b, 0)), GANZ = LAENGE.reduce((a, b) => a + b, 0);
+  const bahnVon = (u) => (u > BEGINN[2] ? 2 : u > BEGINN[1] ? 1 : 0); // u = Weg nur über die geraden Stücke; das Ende einer Bahn gehört noch zu ihr
+  // Wo stehen die Schilder? Der Zeit nach, auf derselben Bahn mindestens ABSTAND auseinander. Rückgabe [{ x, y }] (y = Mitte der Bahn)
+  TK.plaetze = (drauf) => {
+    const lang = 228 + KURVE + 158 + KURVE + 200, start = [0, 228 + KURVE, 228 + 2 * KURVE + 158], anfang = [22, 250, 92];
+    const wunsch = (t) => { const s = t * lang, i = s >= start[2] - KURVE / 2 ? 2 : s >= start[1] - KURVE / 2 ? 1 : 0, r = i === 1 ? -1 : 1, x = anfang[i] + r * (s - start[i]); return BEGINN[i] + Math.max(i ? 0.01 : 0, Math.min(LAENGE[i], (x - BAHNEN[i][0]) * r)); };
+    const nach = (u) => { const i = bahnVon(u), v = u + ABSTAND; return i < 2 && v > BEGINN[i + 1] ? BEGINN[i + 1] + 0.01 : v; }, vor = (u) => { const i = bahnVon(u), v = u - ABSTAND; return i && v <= BEGINN[i] ? BEGINN[i] : v; };
+    const u = []; (drauf || []).forEach((x, i) => { u[i] = i ? Math.max(wunsch(x.t), nach(u[i - 1])) : wunsch(x.t); });
+    for (let i = u.length - 1; i >= 0; i--) u[i] = Math.max(0, Math.min(u[i], i === u.length - 1 ? GANZ : vor(u[i + 1])));
+    return u.map((v) => { const i = bahnVon(v), b = BAHNEN[i]; return { x: Math.round((b[0] + Math.sign(b[1] - b[0]) * (v - BEGINN[i])) * 10) / 10, y: b[2] }; });
+  };
+  const FAHNE = '<g transform="translate(298 29)"><path d="M0 0V31" stroke="#24242A" stroke-width="1.5"/><path d="M.7 0H20.7V14H.7Z" fill="#fff" stroke="#24242A" stroke-width=".8"/><path d="M.7 0H5.7V4.7H.7ZM10.7 0H15.7V4.7H10.7ZM5.7 4.7H10.7V9.4H5.7ZM15.7 4.7H20.7V9.4H15.7ZM.7 9.4H5.7V14H.7ZM10.7 9.4H15.7V14H10.7Z" fill="#24242A"/></g>';
+  TK.strasse = function (liste, dauer) { // Bild der Auswertung (App und Büro)
+    const r = TK.stationen(liste, dauer), orte = TK.plaetze(r.drauf);
     const teile = r.drauf.map((x, i) => {
-      const p = wegPunkt(x.t), seite = i % 2 ? -1 : 1, X = Math.min(350, Math.max(36, p.x + p.nx * 24 * seite)), Y = Math.min(566, Math.max(66, p.y + p.ny * 24 * seite)), zahl = x.n > 1 ? x.n : "", punkt = zahl || x.e; // Zahl erst ab 2; ein roter Punkt heißt erheblich
-      return TK.schildTeil(x.k, X, Y, 52) + (punkt ? `<circle cx="${X + 25}" cy="${Y - 24}" r="${zahl ? 15 : 10}" fill="${x.k === "gut" ? "#5BD18E" : x.e || x.k === "stop" ? "#C4161C" : "#F2B632"}" stroke="#fff" stroke-width="3"/><text x="${X + 25}" y="${Y - 17.5}" text-anchor="middle" class="tf-zahl3" font-size="19" fill="${x.e || x.k === "stop" ? "#fff" : "#24242A"}">${zahl}</text>` : "");
+      const { x: X, y } = orte[i], ecke = (innen) => `<g transform="translate(${X + 15} ${y - 51})"><circle r="10.5" fill="#fff"/>${innen}</g>`;
+      if (x.k === "ort") return `<path d="M${X} ${y - 35}V${y - 10}" stroke="#7D888A" stroke-width="2"/>${TK.bildTeil(x, X, y - 35, 32)}${ecke(TEIL(STAND(x.stand, x.e), 0, 0, 17.5))}`;
+      // Ohne Stelle: nur das Zeichen, ohne Mast. Zahl erst ab 2; rot heißt erheblich
+      const rot = x.e || x.k === "stop", mehr = x.n > 1 ? `<circle r="8.6" fill="${rot ? ROT : "#fff"}" stroke="${rot ? ROT : "#24242A"}" stroke-width="1"/><text y="3.9" text-anchor="middle" font-family="Manrope,system-ui,sans-serif" font-weight="600" font-size="11" fill="${rot ? "#fff" : "#24242A"}">${x.n}</text>` : x.e ? TEIL(STAND("fehler", true), 0, 0, 17.5) : "";
+      return `<circle cx="${X}" cy="${y - 30}" r="15.5" fill="#fff"/>${TK.schildTeil(x.k, X, y - 30, 29)}${mehr ? ecke(mehr) : ""}`;
     }).join("");
-    return `<svg class="tf-strasse" viewBox="0 0 386 600" role="img" aria-label="Strecke mit ${TK.zahlenText(liste)}">${baum(34, 402, 18)}${baum(40, 160, 16)}${baum(350, 560, 15)}${baum(216, 328, 14)}${baum(190, 208, 14)}
-      <path d="${WEG}" fill="none" stroke="#fff" stroke-width="54" stroke-linecap="round"/><path d="${WEG}" fill="none" stroke="#3A4048" stroke-width="46" stroke-linecap="round"/><path d="${WEG}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="15 13"/>
-      ${AUTO}<circle cx="76" cy="560" r="9" fill="#fff"/>${FAHNE}${teile}</svg>${r.weitere ? `<p class="tf-weitere">Und ${r.weitere} weitere in der Liste</p>` : ""}`;
+    return `<svg class="tf-strasse" viewBox="4 4 326 226" role="img" aria-label="Strecke. ${TK.ergebnisText(liste)}" style="color:#24242A;--tf-gut:#1E7A45;--tf-gelb:#A86A00">${baum(23, 174, 9)}${baum(20, 26, 10)}${baum(318, 106, 8)}
+      <path d="${WEG}" fill="none" stroke="#fff" stroke-width="21" stroke-linecap="round"/><path d="${WEG}" fill="none" stroke="#3A4048" stroke-width="18" stroke-linecap="round"/><path d="${WEG}" fill="none" stroke="#fff" stroke-width="1.3" stroke-dasharray="7 7" opacity=".85"/>
+      <circle cx="22" cy="212" r="3.5" fill="#fff"/>${FAHNE}${teile}</svg>${r.weitere ? `<p class="tf-weitere">Und ${r.weitere} weitere in der Liste</p>` : ""}`;
   };
 
   /* Was fehlt noch für „Prüfungsreif“? Leere Liste = alles da. */

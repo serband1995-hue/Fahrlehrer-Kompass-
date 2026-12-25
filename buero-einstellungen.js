@@ -288,7 +288,7 @@
         el.innerHTML = `${abschnitt("Darstellung")}
           ${zeile("Hell oder dunkel", `<div class="es-wert es-text">folgt dem Gerät</div>`, { hinweis: "Die Büro-Seite richtet sich nach der Einstellung deines Geräts." })}`;
       } },
-    // v219: Bestätigt wird im Büro selbst (buero.js, zeigeAgb); hier kann man den Text nachlesen
+    // v220: Bestätigt wird im Büro selbst (buero.js, zeigeAgb); hier kann man den Text nachlesen
     { id: "nutzung", titel: "Nutzungsbedingungen", reihenfolge: 94,
       render(el) {
         const da = !!(W.KOMPASS_AGB && W.KOMPASS_AGB.version);

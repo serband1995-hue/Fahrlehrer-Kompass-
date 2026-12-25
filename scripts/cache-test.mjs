@@ -57,11 +57,11 @@ const doppelt = liste.filter((f, i) => liste.indexOf(f) !== i), fehlt = liste.fi
 pruefe(`Zwischenspeicher-Liste (${liste.length} Dateien): nichts doppelt`, liste.length > 100 && !doppelt.length, doppelt);
 pruefe("Zwischenspeicher-Liste: jede Datei gibt es", !fehlt.length, fehlt);
 
-// v219: Nutzungsbedingungen liegen als eigene Datei im Zwischenspeicher (ohne sie käme ein neues Konto offline nicht weiter)
+// v220: Nutzungsbedingungen liegen als eigene Datei im Zwischenspeicher (ohne sie käme ein neues Konto offline nicht weiter)
 pruefe("Zwischenspeicher-Liste: nutzungsbedingungen.js und startseite.js dabei", ["./nutzungsbedingungen.js", "./startseite.js"].every((f) => liste.includes(f)), "fehlt");
 pruefe("Zwischenspeicher-Liste: buero.html nicht dabei (das Büro braucht Internet)", !liste.some((f) => /buero\.html/.test(f)), "dabei");
 
-// v219: Abruf (fetch). netz = false: ohne Internet. gespeichert: Adressen, die schon im Zwischenspeicher liegen.
+// v220: Abruf (fetch). netz = false: ohne Internet. gespeichert: Adressen, die schon im Zwischenspeicher liegen.
 const ORT = "https://serband1995-hue.github.io/Fahrlehrer-Kompass-/";
 async function abruf(adresse, { netz = true, gespeichert = [], mode = "navigate" } = {}) {
   const handler = {}, abgelegt = [];

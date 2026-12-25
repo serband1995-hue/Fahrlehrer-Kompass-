@@ -219,7 +219,7 @@ gleich("Aufteilung fehlt", null, KR.aufteilung(100, null));
 gleich("wartetInfo theorie ohne Büro", "theorie", KR.wartetInfo({ theorieWait: "2026-10-01T10:00:00Z" }, {}));
 gleich("wartetInfo theorie mit Büro bestanden", "", KR.wartetInfo({ theorieWait: "2026-10-01T10:00:00Z" }, { theorieBestanden: true }));
 
-// v219: Text und Version der Nutzungsbedingungen stehen genau einmal, in nutzungsbedingungen.js. App und Büro lesen beide von dort.
+// v220: Text und Version der Nutzungsbedingungen stehen genau einmal, in nutzungsbedingungen.js. App und Büro lesen beide von dort.
 const agb = (() => { const w = {}; new Function("window", readFileSync(join(ROOT, "nutzungsbedingungen.js"), "utf8"))(w); return w.KOMPASS_AGB || {}; })();
 gleich("Nutzungsbedingungen: Felder", "html,version", Object.keys(agb).sort().join());
 gleich("Nutzungsbedingungen: Version im Text = Version", agb.version, (String(agb.html).match(/Version ([\d.]+)</) || [])[1]);

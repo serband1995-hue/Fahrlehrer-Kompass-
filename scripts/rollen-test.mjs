@@ -12,13 +12,13 @@
 //   (6) K8 „Zahlung ausstehend“ (23.11.2026): R12 Hinweis am bestehenden Termin + Sperre für neue Termine, keine Büro-Knöpfe in der App;
 //       R13 Büro-Seite: Büro, Leitung, Super-Admin sehen die Knöpfe, ein Fahrlehrer kommt nicht hinein
 //   (7) Paket-Baukasten (Werkstatt 13, 24.11.2026): R19 Büro, Leitung und Super-Admin legen einen Schüler mit Paket an (Verkauf beim Speichern)
-//   (8) v219 (🗣 Serband 25.12.2026) App und Büro sind getrennt, jedes mit eigener Anmeldung, kein Weg dazwischen:
+//   (8) v220 (🗣 Serband 25.12.2026) App und Büro sind getrennt, jedes mit eigener Anmeldung, kein Weg dazwischen:
 //       Büro in der App sieht nur die Hinweis-Seite mit der Adresse (R20, R27), Fahrlehrer im Büro „Kein Zugang“ (R13),
 //       nirgends ein Knopf, Link oder Sprung zur anderen Seite (R16, R23, R37), ein alter Startseiten-Wert „buero“ zählt nicht (R21, R22),
 //       Passwort-Link je Rolle ohne Sprung (R22, R26), abgelaufener Link mit Text (R22)
 //   (9) W17 (🗣 Serband 26.11.2026): Gesamtübersicht nur Leitung und Super-Admin. W16: Leitung, die selbst fährt, und Super-Admin mit
 //       Fahrschule wählen ihre Startansicht in den Einstellungen (R6–R8, R24); kein Streifen und kein Umschalter (R2)
-//  (10) v219: Super-Admin ohne eigene Fahrschule kommt aus einer fremden Fahrschule zurück (R50); Nutzungsbedingungen: erst weiter,
+//  (10) v220: Super-Admin ohne eigene Fahrschule kommt aus einer fremden Fahrschule zurück (R50); Nutzungsbedingungen: erst weiter,
 //       wenn die Datenbank die Zustimmung wirklich gespeichert hat (R51); Abmelden sichert vorher alles (R25, R26)
 //       App und Büro zusammen in einem Browser, jede Rolle mit echter Bibliothek und echten Formularen (R52): anmelden, abmelden je Seite,
 //       alle Geräte, Passwort-Link, gesperrt, Nutzungsbedingungen, alte Einladung, zwei Konten nebeneinander, Rolle geändert
@@ -143,7 +143,7 @@ async function starteApp(page, prof, { behalte = false, vorher = "" } = {}) {
   return page.url();
 }
 const aufBuero = (url) => /buero\.html/.test(url);
-// v219: Hinweis-Seite für das Büro in der App (Texte wie im Auftrag)
+// v220: Hinweis-Seite für das Büro in der App (Texte wie im Auftrag)
 const hinweisPruefen = (page, { gespeichert = false } = {}) => page.evaluate(async ({ adresse, gespeichert }) => {
   const f = [], h = document.getElementById("bueroHinweis"); if (!h || getComputedStyle(h).display === "none") return "kein Hinweis";
   if (document.querySelectorAll("#bueroHinweis").length !== 1) f.push("mehrere Hinweis-Seiten");
@@ -159,7 +159,7 @@ const hinweisPruefen = (page, { gespeichert = false } = {}) => page.evaluate(asy
   if (document.documentElement.scrollWidth > innerWidth + 1) f.push("seitlich verschiebbar");
   return f;
 }, { adresse: basis + "buero.html", gespeichert });
-// v219: Gibt es irgendwo auf der sichtbaren Seite, im Menü oder in einem Fenster einen Weg ins Büro?
+// v220: Gibt es irgendwo auf der sichtbaren Seite, im Menü oder in einem Fenster einen Weg ins Büro?
 const BUERO_WEGE = () => [...document.querySelectorAll("a[href],button,[onclick]")].filter((e) => /buero\.html|ZurBuero/.test((e.getAttribute("href") || "") + (e.getAttribute("onclick") || "")) || /^zur büro-seite|büro-seite (am pc )?öffnen/i.test(e.textContent.trim()) || e.matches('[data-ks-start="buero"],#h2Buero,#fsBueroLink')).map((e) => e.textContent.trim().slice(0, 40) || e.outerHTML.slice(0, 60));
 
 for (const R of ROLLEN) {
@@ -177,7 +177,7 @@ for (const R of ROLLEN) {
     const P = `[${R.n} ${g.n}]`;
     const url = await starteApp(page, R.prof);
     await pruefe("R20", `${P} bleibt in der App (keine Weiterleitung)`, () => (aufBuero(url) ? "zur Büro-Seite weitergeleitet" : null));
-    // v219: Das Büro arbeitet auf seiner eigenen Seite. In der App sieht es nur die Hinweis-Seite mit der Adresse.
+    // v220: Das Büro arbeitet auf seiner eigenen Seite. In der App sieht es nur die Hinweis-Seite mit der Adresse.
     if (R.nurHinweis) {
       await pruefe("R20", `${P} nur die Hinweis-Seite: Adresse des Büros, „Abmelden“, kein Knopf „Büro-Seite öffnen“`, () => hinweisPruefen(page));
       await pruefe("R16", `${P} auch per Funktion weder Gesamtansicht noch Büro-Seite`, async () => { const agg = await page.evaluate(async () => (await _fsEnterAggMode("fs-muster")) || !!_fsAgg); return agg ? "Gesamtansicht offen" : aufBuero(page.url()) ? "Büro-Seite" : null; });
@@ -221,7 +221,7 @@ for (const R of ROLLEN) {
       routeDashboard();
       return da === soll ? null : "ist " + (da ? "da" : "nicht da");
     }, aboSoll));
-    // v219: weder auf „Heute“ noch in den Einstellungen oder im Menü ein Weg ins Büro
+    // v220: weder auf „Heute“ noch in den Einstellungen oder im Menü ein Weg ins Büro
     await pruefe("R37", `${P} Startseite, Einstellungen und Menü: kein Weg ins Büro`, async () => {
       const f = [];
       for (const s of ["routeDashboard()", "routeSettings()"]) { await page.evaluate((s) => (0, eval)(s), s); await warte(page, 250); f.push(...(await page.evaluate(BUERO_WEGE)).map((x) => s + ": " + x)); }
@@ -272,7 +272,7 @@ for (const R of ROLLEN) {
       if (!darfGesamt && (n || /Übersicht|Büro/.test(menueText))) f.push("Fahrlehrer sieht Gesamtübersicht/Büro im Menü: " + menueText.replace(/\s+/g, " ").slice(0, 120));
       return f;
     });
-    // v219 (Fund): Ein Super-Admin ohne eigene Fahrschule hat keine Startseiten-Wahl. Aus einer fremden Fahrschule kommt er über die Einstellungen zurück.
+    // v220 (Fund): Ein Super-Admin ohne eigene Fahrschule hat keine Startseiten-Wahl. Aus einer fremden Fahrschule kommt er über die Einstellungen zurück.
     if (R.prof.rolle === "super_admin" && R.prof.fahrschule_id === null) await pruefe("R50", `${P} fremde Fahrschule öffnen, über Menü › Einstellungen zurück in die eigene Ansicht`, async () => {
       await page.evaluate(() => _fsEnterAggMode("fs-muster")); await warte(page, 600);
       if (!(await page.evaluate(() => !!_fsAgg))) return "Fahrschule nicht offen";
@@ -664,7 +664,7 @@ for (const R of ROLLEN) {
       return f;
     });
     // W16: Die Startseite bleibt nach einem Neustart (je Gerät und Konto); ein Wert, der nicht zur Rolle passt, gilt nicht.
-    // v219: das früher wählbare „buero“ ist so ein Wert, bei jeder Rolle: Vorgabe, kein Sprung, keine Schleife.
+    // v220: das früher wählbare „buero“ ist so ein Wert, bei jeder Rolle: Vorgabe, kein Sprung, keine Schleife.
     if (g.n === "360") {
       for (const w of [...R.wahl.slice(1), ...(R.eigen ? [] : ["eigen"]), "buero"]) {
         await page.evaluate((w) => { localStorage.setItem("kompass-startseite", JSON.stringify({ "u-ich": w })); sessionStorage.clear(); }, w);
@@ -682,7 +682,7 @@ for (const R of ROLLEN) {
   }
 }
 
-// R22 (v219): Passwort-Link je Rolle ohne Sprung, alte Merker ohne Wirkung, abgelaufener Link, Offline-Start. Mit der echten Bibliothek: trennung-app-test
+// R22 (v220): Passwort-Link je Rolle ohne Sprung, alte Merker ohne Wirkung, abgelaufener Link, Offline-Start. Mit der echten Bibliothek: trennung-app-test
 {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage();
@@ -691,7 +691,7 @@ for (const R of ROLLEN) {
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   await page.route("**/*", (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
   const neu = async (rest = "") => { await page.goto("about:blank"); await page.goto(basis + "index.html" + rest, { waitUntil: "load", timeout: 20000 }); await warte(page, 600); };
-  // Alte Merker aus der Zeit vor v219: Startseite „buero“, Weiterleitung und Hinweis von der Büro-Seite
+  // Alte Merker aus der Zeit vor v220: Startseite „buero“, Weiterleitung und Hinweis von der Büro-Seite
   const alteMerker = (nach) => page.evaluate((nach) => { localStorage.setItem("kompass-startseite", JSON.stringify({ "u-ich": "buero" })); sessionStorage.clear();
     if (nach) { sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach, t: Date.now() })); sessionStorage.setItem("kompass-start-hinweis", JSON.stringify({ t: Date.now(), id: "u-ich", text: "Startseite auf diesem Gerät: Fahrlehrer-Ansicht." })); } }, nach);
   const FAELLE = [["Leitung", { rolle: "fahrschule_admin" }, "gesamt"], ["Leitung fährt selbst", { rolle: "fahrschule_admin", faehrt_selbst: true }, "eigen"], ["Super-Admin", { rolle: "super_admin" }, "eigen"], ["Fahrlehrer", { rolle: "fahrlehrer" }, "eigen"], ["Büro", { rolle: "buero" }, "hinweis"]];
@@ -737,7 +737,7 @@ for (const R of ROLLEN) {
   await ctx.close();
 }
 
-// R51 (v219): Nutzungsbedingungen. Weiter geht es erst, wenn die Datenbank die Zustimmung wirklich gespeichert hat.
+// R51 (v220): Nutzungsbedingungen. Weiter geht es erst, wenn die Datenbank die Zustimmung wirklich gespeichert hat.
 {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await ctx.newPage(); const jsFehler = [];
@@ -756,7 +756,7 @@ for (const R of ROLLEN) {
   await ctx.close();
 }
 
-// R26 (W16, Richter): eigener Stand (Leitung, die selbst fährt). Früher sicherte der Sprung ins Büro vorher alles; seit v219 braucht das nur
+// R26 (W16, Richter): eigener Stand (Leitung, die selbst fährt). Früher sicherte der Sprung ins Büro vorher alles; seit v220 braucht das nur
 // noch das Abmelden (mit offenen Löschungen wartet es auf Stand, Brücken und Fragebogen-Kopie und fragt, wenn etwas nicht ankam).
 {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
@@ -801,7 +801,7 @@ for (const R of ROLLEN) {
   });
   await new Promise((ok) => bServer.listen(0, "127.0.0.1", ok));
   const bBasis = `http://127.0.0.1:${bServer.address().port}/`;
-  // v219: Fahrlehrer sehen „Kein Zugang“ und „Abmelden“. person = PIN-Person des Büros (mit/ohne Verwalten-Recht). alt: Merker aus der Zeit vor v219
+  // v220: Fahrlehrer sehen „Kein Zugang“ und „Abmelden“. person = PIN-Person des Büros (mit/ohne Verwalten-Recht). alt: Merker aus der Zeit vor v220
   const BUERO_ROLLEN = [{ n: "Büro", id: "bu-1", knoepfe: true }, { n: "Büro, PIN-Person mit Verwalten-Recht", id: "bu-1", knoepfe: true, person: ["Mia Muster", "5917"], nurKnopf: true },
     { n: "Leitung", id: "ad-1", knoepfe: true }, { n: "Super-Admin", id: "sa-1", knoepfe: true },
     { n: "Leitung fährt selbst", id: "ad-2", knoepfe: true, nurKnopf: true },
@@ -827,7 +827,7 @@ for (const R of ROLLEN) {
       // S1: zwei stornierte Stunden (R49)
       if (sa) for (const [id, von, bis] of [["st-r1", "05:00", "05:45"], ["st-r2", "06:00", "06:45"]]) d.tabellen.kalender_termine.push({ id, fahrschule_id: sa.fahrschule_id, fahrlehrer_id: sa.fahrlehrer_id, schueler_id: sa.id, datum: "2026-01-05", von, bis, art: "fahrstunde", status: "geplant", geloescht: true,
         geloescht_am: "2026-01-06T10:00:00Z", storniert_am: "2026-01-06T10:00:00Z", aktualisiert_am: "2026-01-06T10:00:00Z", payload: { storno: { grund: "Doppelt eingetragen", stattgefunden: true } } });
-      // v219: Merker aus der Zeit davor (Startseite „eigen“, eben von der App geschickt) dürfen nichts mehr auslösen
+      // v220: Merker aus der Zeit davor (Startseite „eigen“, eben von der App geschickt) dürfen nichts mehr auslösen
       if (alt) try { sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "app", t: Date.now() - 60000 })); localStorage.setItem("kompass-startseite", JSON.stringify({ [ses.user.id]: "eigen" })); } catch (e) {}
       d.tabellen.profiles.push({ id: "ad-2", name: "Leitung Fährt Muster", email: "ad-2@example.org", rolle: "fahrschule_admin", faehrt_selbst: true, fahrschule_id: d.tabellen.fahrschulen[0].id, aktiv: true, agb_akzeptiert_version: "1.0" });
     }, [daten, { user: { id: B.id, email: B.id + "@example.org" } }, !B.knoepfe && !!B.alt || !!B.nurKnopf]);
@@ -835,7 +835,7 @@ for (const R of ROLLEN) {
     await warte(page, 700);
     return { ctx, page, konsole, geladen };
   }
-  // v219: Auf der sichtbaren Büro-Seite darf nichts zur App führen (Link, Knopf, Formular)
+  // v220: Auf der sichtbaren Büro-Seite darf nichts zur App führen (Link, Knopf, Formular)
   const wegeZurApp = (page) => page.evaluate(() => [...document.querySelectorAll("a[href],button,form,[onclick]")].filter((e) => /(^|\/)index\.html/.test((e.getAttribute("href") || "") + " " + (e.getAttribute("onclick") || "") + " " + (e.getAttribute("action") || "")) || e.matches("[data-ks-start]") || (e.id === "zurApp" && !e.hidden) || /zur (fahrlehrer|fahrschul)-ansicht|zur fahrlehrer-anmeldung/i.test(e.textContent)).map((e) => (e.textContent.trim() || e.outerHTML).slice(0, 50)));
   async function pinWahl(page, B) {
     const frage = await page.waitForSelector("#wer:not([hidden])", { timeout: 1200 }).catch(() => null);
@@ -923,7 +923,7 @@ for (const R of ROLLEN) {
       await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 700);
       return f;
     });
-    // v219: kein Knopf und kein Link zur App, am PC und am Handy; startseite.js lädt das Büro gar nicht mehr
+    // v220: kein Knopf und kein Link zur App, am PC und am Handy; startseite.js lädt das Büro gar nicht mehr
     for (const [gw, gh] of [[1366, 860], [360, 740], [740, 360]]) {
       await page.setViewportSize({ width: gw, height: gh }); await warte(page, 200);
       await pruefe("R37", `[${B.n} ${gw}×${gh}] Büro-Seite: kein Weg zur App`, () => wegeZurApp(page));
@@ -1002,7 +1002,7 @@ for (const R of ROLLEN) {
         return f.concat(konsole);
       });
     }
-    // v219: „Darstellung“ hat keine Startseiten-Wahl mehr, bei keiner Rolle; auch der alte Link auf das Thema geht weiter
+    // v220: „Darstellung“ hat keine Startseiten-Wahl mehr, bei keiner Rolle; auch der alte Link auf das Thema geht weiter
     if (B.knoepfe) {
       await page.evaluate(() => { location.hash = "#einstellungen?thema=darstellung"; }); await warte(page, 900);
       await pruefe("R23", `[${B.n}] Einstellungen › Darstellung: Hell/Dunkel da, keine Startseiten-Wahl, kein Weg zur App`, async () => { const t = await page.evaluate(() => document.getElementById("ansicht").textContent); return [...(/Hell oder dunkel/.test(t) ? [] : ["Thema leer: " + t.slice(0, 100)]), ...(/Startseite auf diesem Gerät|Das Büro arbeitet nur/.test(t) ? ["alter Text zur Startseite"] : []), ...(await wegeZurApp(page))]; });
@@ -1136,7 +1136,7 @@ for (const R of ROLLEN) {
 }
 
 
-// R52 (v219, 🗣 Serband 25.12.2026: Büro und App „getrennt voneinander“): App und Büro ZUSAMMEN, jede Rolle, beide Seiten in einem Browser.
+// R52 (v220, 🗣 Serband 25.12.2026: Büro und App „getrennt voneinander“): App und Büro ZUSAMMEN, jede Rolle, beide Seiten in einem Browser.
 // Anders als oben mit der echten Supabase-Bibliothek und den echten Anmelde-Formularen: Nur so zeigt sich, welche Sitzung wo liegt und was
 // ein Abmelden beendet. Den Anmeldedienst und die Tabellen spielt der Test nach, nichts verlässt den Rechner. Einzelfälle der Seiten:
 // trennung-app-test.mjs und trennung-buero-test.mjs.

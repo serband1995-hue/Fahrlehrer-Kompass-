@@ -367,7 +367,7 @@ for (const [b, h, nutzer, ganz] of [[1366, 768, "bu-1", true], [1280, 720, "ad-1
   pruefe("G5k", "keine Konsolenfehler", konsole);
   await ctx.close();
 }
-// ---- „Darstellung“ (v219): für alle gleich, keine Startseiten-Wahl mehr ----
+// ---- „Darstellung“ (v220): für alle gleich, keine Startseiten-Wahl mehr ----
 {
   const titel = async (nutzer) => { const m = await oeffne({ nutzer, hash: "#einstellungen?thema=darstellung" }); const t = [await m.page.textContent('.es-thema[data-es-thema="darstellung"]'), await m.page.textContent("#esBox")]; await m.ctx.close(); return t; };
   const bu = await titel("bu-1"), ad = await titel("ad-1");

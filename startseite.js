@@ -1,4 +1,4 @@
-/* Startansicht der App je Rolle (Werkstatt 16, 24.11.2026; seit v219 ohne Büro).
+/* Startansicht der App je Rolle (Werkstatt 16, 24.11.2026; seit v220 ohne Büro).
    App und Büro sind getrennt (🗣 Serband 25.12.2026): Das Büro hat eine eigene Seite mit eigener Anmeldung, und kein Weg führt von
    der einen zur anderen. Hier geht es nur noch darum, ob die App in der „Fahrlehrer-Ansicht“ oder in „Fahrschule“ startet.
    - Fahrlehrer: nur die Fahrlehrer-Ansicht. Reine Leitung: nur die Fahrschule. Büro: keine Ansicht (die App zeigt nur einen Hinweis).
@@ -54,7 +54,7 @@
 
   function _aufBuero() { return /\/buero(\.html)?$/.test(g.location.pathname); } // auch /buero ohne Endung (GitHub Pages)
 
-  // Früher führten diese Funktionen von der App ins Büro und zurück. Seit v219 tun sie nichts mehr und fassen location nie an.
+  // Früher führten diese Funktionen von der App ins Büro und zurück. Seit v220 tun sie nichts mehr und fassen location nie an.
   function _nein() { return false; }
   function _nichts() { return null; }
   function appTitel(ziel) { return ziel === "gesamt" ? "Fahrschul-Ansicht" : "Fahrlehrer-Ansicht"; }

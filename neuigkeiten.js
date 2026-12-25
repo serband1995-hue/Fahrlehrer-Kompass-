@@ -4,12 +4,15 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.12.25.2", datum: "2026-12-25", kurz: "Büro und App sind getrennt: Büro meldet sich einmal neu an.",
+  { version: "2026.12.25.3", datum: "2026-12-25", kurz: "Büro und App sind getrennt: Büro meldet sich einmal neu an.",
     punkte: ["Das Büro hat jetzt eine eigene Anmeldung. Fragt es danach, melde dich dort einmal neu an. E-Mail, Passwort und PIN bleiben gleich.",
              "Wer sich im Büro abmeldet, bleibt in der App angemeldet, und umgekehrt.",
              "Passwort vergessen und die Nutzungsbedingungen gehen jetzt direkt im Büro.",
              "Die Knöpfe zwischen App und Büro sind weg. Leitung: Das Büro öffnest du am PC unter serband1995-hue.github.io/Fahrlehrer-Kompass-/buero.html. Am besten als Lesezeichen speichern.",
              "War das Büro als Startseite der App eingestellt, startet die App jetzt wieder mit deiner Ansicht."] },
+  { version: "2026.12.25.2", datum: "2026-12-25", kurz: "Strecken ohne Schilder heißen jetzt „Noch nicht erfasst“.",
+    punkte: ["Reiter „Strecken“: Hat noch niemand Schilder eingetragen, steht dort „Noch nicht erfasst“ statt „0 Schilder“.",
+             "Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar."] },
   { version: "2026.12.25.1", datum: "2026-12-25", kurz: "Gefahrene Stunden gehen beim Löschen nicht mehr verloren.",
     punkte: ["Löschst du eine Stunde, die schon begonnen hat, fragt die App: „Hat die Stunde stattgefunden?“ Bei Ja bleibt sie als „storniert“ gespeichert. Sie ist aus dem Kalender weg und zählt nirgends mit.",
              "Bei Nein ist sie wie bisher nach 7 Tagen für immer weg. Hat der Schüler unterschrieben, bleibt die Stunde auch ohne Frage als „storniert“ gespeichert.",

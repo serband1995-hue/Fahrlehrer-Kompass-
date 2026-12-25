@@ -96,7 +96,10 @@ a{color:var(--akzent-dark);}
 .login-karte .login-zeig{display:flex;min-height:44px;} /* Kästchen neben dem Text, Tippfläche 44 px */
 .login-karte .agb-haken{color:var(--txt);}
 .agb-haken input{flex:0 0 auto;}
-.es-agb summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;}
+.es-agb summary{position:relative;min-height:44px;display:flex;align-items:center;padding-right:28px;font-weight:600;cursor:pointer;list-style:none;}
+.es-agb summary::-webkit-details-marker{display:none;}
+.es-agb summary::after{content:"";position:absolute;right:6px;top:15px;width:9px;height:9px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);} /* wie .av-karte */
+.es-agb[open] summary::after{top:19px;transform:rotate(225deg);}
 
 /* Grundaufbau */
 .app{display:grid;grid-template-columns:var(--seite) 1fr;min-height:100vh;}
@@ -412,7 +415,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
   .suche{min-width:200px;}
 }
 @media (max-width:900px){
-  .app{grid-template-columns:1fr;}
+  .app{grid-template-columns:1fr;grid-template-rows:auto 1fr;} /* kurze Seiten: die Menüzeile nicht in die Höhe ziehen */
   .seite{position:static;height:auto;}
   .inhalt{padding:20px 16px 40px;}
   .kopf{flex-wrap:wrap;}

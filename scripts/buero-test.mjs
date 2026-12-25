@@ -172,7 +172,7 @@ async function pruefeBreite(page, name) {
 }
 
 // 2) Rollen und Sperren
-// v219: Büro und App sind getrennt. Ein Fahrlehrer bleibt hier und sieht „Kein Zugang“ mit einem einzigen Knopf (Abmelden).
+// v220: Büro und App sind getrennt. Ein Fahrlehrer bleibt hier und sieht „Kein Zugang“ mit einem einzigen Knopf (Abmelden).
 {
   const { page, ctx } = await oeffne({ nutzer: "fl-x" });
   await page.waitForTimeout(1500);
@@ -181,7 +181,7 @@ async function pruefeBreite(page, name) {
   if (knoepfe.join() !== "Abmelden") fehler("fl-x: Knöpfe auf „Kein Zugang“: " + knoepfe.join(", "));
   await ctx.close();
 }
-// v219: Nutzungsbedingungen bestätigt man im Büro selbst (genauer: trennung-buero-test B15)
+// v220: Nutzungsbedingungen bestätigt man im Büro selbst (genauer: trennung-buero-test B15)
 {
   const { page, ctx } = await oeffne({ nutzer: "agb-1" });
   if ((await page.textContent("#agb h1").catch(() => "")) !== "Nutzungsbedingungen" || !(await page.isVisible("#agbText"))) fehler("agb-1: Fenster „Nutzungsbedingungen“ fehlt");
@@ -490,7 +490,7 @@ for (const breite of [1220, 1536, 1680, 1800]) {
   await ctx.close();
 }
 
-// 4e4) Anmeldung: eigener Büro-Bereich, kein Weg zur App (v219), Logo mit runden Ecken
+// 4e4) Anmeldung: eigener Büro-Bereich, kein Weg zur App (v220), Logo mit runden Ecken
 {
   const { page, ctx, konsole } = await oeffne({ nutzer: null, breite: 1366, hoehe: 860 });
   if (!/Büro-Anmeldung/.test(await page.textContent("#login h1"))) fehler("Anmeldung: Überschrift „Büro-Anmeldung“ fehlt");
@@ -504,7 +504,7 @@ for (const breite of [1220, 1536, 1680, 1800]) {
   if (konsole.length) fehler("Anmeldung: Konsole: " + konsole.join(" | "));
   await ctx.close();
   const b = await oeffne({ nutzer: "ad-1", breite: 1366, hoehe: 860 });
-  // v219: auch die Leitung hat hier keinen Knopf zur App und keine Startseiten-Wahl mehr (alle Rollen und Bereiche: zurueck-app-buero-test)
+  // v220: auch die Leitung hat hier keinen Knopf zur App und keine Startseiten-Wahl mehr (alle Rollen und Bereiche: zurueck-app-buero-test)
   if (await b.page.$("#zurApp, #startWahl")) fehler("Leitung: Weg zur App in der Leiste noch da");
   await b.page.evaluate(() => { location.hash = "#einstellungen?thema=darstellung"; }); await b.page.waitForTimeout(700);
   if (await b.page.$("[data-ks-start]")) fehler("Leitung: Startseiten-Wahl unter Einstellungen noch da");

@@ -1,7 +1,7 @@
-// v219: Büro mit eigener Anmeldung (getrennt von der App), Passwort vergessen und Nutzungsbedingungen im Büro.
+// v220: Büro mit eigener Anmeldung (getrennt von der App), Passwort vergessen und Nutzungsbedingungen im Büro.
 // Läuft mit der ECHTEN Supabase-Bibliothek aus vendor/: Nur so zeigt sich, unter welchem Namen die Sitzung liegt und was „Abmelden“
 // wirklich beendet. Alle Anfragen an Supabase beantwortet dieser Test selbst, nichts verlässt den Rechner (keine echte Datenbank, keine Mails).
-// B1–B25 stehen im Entwurf v219. Nur einzelne Fälle:  NUR=B9,B22
+// B1–B26 stehen im Entwurf zur Trennung, B27–B34 sind Funde des Prüf-Teams. Nur einzelne Fälle:  NUR=B9,B22
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/trennung-buero-test.mjs      Gegenprobe: KOMPASS_ROOT=/pfad/anderer/stand
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -304,7 +304,7 @@ await fall("B13", async () => {
   W.pwFehler = [422, { error_code: "same_password", msg: "New password should be different from the old password." }]; await neuesPasswort(p, "test1234"); await wartAuf(m);
   pruefe("B13", "gleiches Passwort wie vorher: Meldung, Fenster bleibt, Merker bleibt", [soll((await m()) === "Passwort nicht gespeichert: Das neue Passwort muss anders sein als das alte.", await m()), await bis(p, "neuPasswort", 0), soll((await ls(p))[PW], "Merker weg")]);
   await p.check("#npwZeig"); pruefe("B13", "„Passwort anzeigen“ zeigt beide Felder", soll((await p.getAttribute("#npwNeu", "type")) === "text" && (await p.getAttribute("#npwWdh", "type")) === "text", "Felder noch verdeckt"));
-  W.pwFehler = null; await neuesPasswort(p, "neues-pw-1"); pruefe("B13", "Erfolg: Büro offen mit Hinweis", [await bis(p, "app"), soll((await text(p, "#toast")) === "Passwort geändert. Du bist jetzt angemeldet.", await text(p, "#toast"))]);
+  W.pwFehler = null; await neuesPasswort(p, "neues-pw-1"); pruefe("B13", "Erfolg: Büro offen mit Hinweis", [await bis(p, "app"), soll((await text(p, "#toast")) === "Dein neues Passwort ist gespeichert.", await text(p, "#toast"))]);
   await W.ctx.close();
   const V = await welt(), q = await V.seite("buero.html" + linkTeil(V, KONTO.leitung)); await bis(q, "neuPasswort"); V.sitzungen = {};
   await neuesPasswort(q, "neues-pw-1"); const f = [await bis(q, "login"), soll((await text(q, "#loginFehler")) === LINK_SATZ, await text(q, "#loginFehler"))], s = await ls(q);
@@ -494,6 +494,83 @@ await fall("B19", async () => {
     pruefe("B19", `${breite} px ${dunkel ? "dunkel" : "hell"}: Anmeldung, Passwort, „Kein Zugang“, Nutzungsbedingungen passen aufs Bild, Tippflächen ≥ 44 px`, [...f, ...W.fehler]);
     await W.ctx.close();
   }
+});
+
+/* ---------- Funde des Prüf-Teams (25.12.2026) ---------- */
+const putVon = (W) => W.log.filter((x) => x.m === "PUT" && x.pfad === "/auth/v1/user").map((x) => x.wer);
+await fall("B27", async () => {
+  // Zwei Konten in zwei Tabs: Das Fenster „Für: Büro“ darf nie das Passwort der inzwischen angemeldeten Leitung ändern
+  const W = await welt(); await W.speicher({ [NEU]: JSON.stringify(W.neueSitzung(KONTO.leitung)), [UM]: "1" });
+  const zwei = await W.seite("buero.html"), f = [await bis(zwei, "app")], eins = await W.seite("buero.html" + linkTeil(W, KONTO.buero)); f.push(await bis(eins, "neuPasswort"), await bis(zwei, "neuPasswort"));
+  await zwei.click("#neuPasswort [data-abmelden]"); f.push(await bis(zwei, "login")); await bueroAnmelden(zwei, KONTO.leitung); f.push(await bis(zwei, "app"), await bis(eins, "login"));
+  pruefe("B27", "anderes Konto im zweiten Tab: Das offene Passwort-Fenster verschwindet, kein Passwort wird geändert", [...f, soll(!putVon(W).length, "Passwort geändert")]);
+  await W.ctx.close();
+  // Dasselbe, wenn der Browser den Wechsel im anderen Tab (noch) nicht gemeldet hat: Die Prüfung beim Speichern greift
+  const V = await welt(), p = await V.seite("buero.html" + linkTeil(V, KONTO.buero)), g = [await bis(p, "neuPasswort")];
+  await p.evaluate(([k, w]) => localStorage.setItem(k, w), [NEU, JSON.stringify(V.neueSitzung(KONTO.leitung))]); // im selben Tab geschrieben: kein storage-Ereignis
+  await neuesPasswort(p, "buero-neu-1"); g.push(await bis(p, "app"));
+  pruefe("B27", "Speichern prüft das Konto noch einmal: kein Passwort geändert, die Seite lädt mit dem richtigen Konto neu", [...g, soll(!putVon(V).length && !Object.keys(V.passwort).length, "Passwort geändert für " + putVon(V)), soll((await p.evaluate(() => S.user && S.user.id)) === KONTO.leitung, "falsches Konto")]);
+  await V.ctx.close();
+  // App: gleiches Fenster, gleiche Regel
+  const A = await welt(), a = await A.seite("index.html" + linkTeil(A, KONTO.leitungFaehrt)); const h = [soll(await a.waitForSelector("#npwSave", { timeout: 12000 }).then(() => true).catch(() => false), "kein Passwort-Fenster in der App")];
+  await a.waitForTimeout(500); await a.evaluate(([k, w]) => localStorage.setItem(k, w), [ALT, JSON.stringify(A.neueSitzung(KONTO.leitung))]);
+  await a.fill("#npwNeu", "app-neu-1"); await a.fill("#npwWdh", "app-neu-1"); await a.evaluate(() => document.getElementById("npwSave").click()); await a.waitForTimeout(1500);
+  pruefe("B27", "[App] anderes Konto inzwischen angemeldet: Passwort wird nicht geändert", [...h, soll(!putVon(A).length, "Passwort geändert für " + putVon(A))]); await A.ctx.close();
+});
+await fall("B28", async () => {
+  // Alte gemeinsame Anmeldung liegt noch da, das Büro wird zuerst über einen Passwort-Link geöffnet: „Abmelden“ heißt abgemeldet
+  const W = await welt(); await W.speicher({ [ALT]: JSON.stringify(W.neueSitzung(KONTO.buero)) });
+  const p = await W.seite("buero.html" + linkTeil(W, KONTO.buero)), f = [await bis(p, "neuPasswort")];
+  await p.click("#neuPasswort [data-abmelden]"); await wartAuf(async () => !(await ls(p))[NEU]); await p.waitForTimeout(1500);
+  pruefe("B28", "Abmelden im Passwort-Fenster führt zur Anmeldung, nicht über die alte Anmeldung ins Büro", [...f, await bis(p, "login")]); await W.ctx.close();
+});
+await fall("B29", async () => {
+  // Link ohne Netz geöffnet, dann neu geladen
+  const W = await welt(), teil = linkTeil(W, KONTO.leitung); W.netz = false; const p = await W.seite("buero.html" + teil), f = [await bis(p, "hinweis:Keine Verbindung")];
+  W.netz = true; await p.reload(); f.push(await bis(p, "login"), soll((await text(p, "#loginFehler")) === LINK_SATZ, "Satz: " + (await text(p, "#loginFehler"))), soll(!(await ls(p))[PW], "Merker noch da"));
+  await p.reload(); f.push(await bis(p, "login"), soll((await text(p, "#loginFehler")) === "", "Satz kommt noch einmal"));
+  pruefe("B29", "Link ohne Netz geöffnet und neu geladen: einmal der Satz, warum es nicht weitergeht", f); await W.ctx.close();
+});
+await fall("B30", async () => {
+  // Ein alter, ungültiger Link hebt die Pflicht zum neuen Passwort nicht auf
+  const W = await welt(), p = await W.seite("buero.html" + linkTeil(W, KONTO.buero)), f = [await bis(p, "neuPasswort")]; await p.close();
+  const q = await W.seite("buero.html" + `#access_token=${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: KONTO.buero, exp: 1000, aud: "authenticated", role: "authenticated" })}.${b64({ x: 1 })}&refresh_token=rt-verbraucht&type=recovery`);
+  f.push(await bis(q, "login"), soll((await text(q, "#loginFehler")) === LINK_SATZ, await text(q, "#loginFehler"))); await q.reload();
+  pruefe("B30", "danach neu geladen: wieder das Passwort-Fenster, nicht das Büro", [...f, await bis(q, "neuPasswort")]); await W.ctx.close();
+});
+await fall("B31", async () => {
+  const W = await welt(), p = await W.seite("buero.html"), f = [await bis(p, "login")];
+  await p.evaluate(() => { let g = 1 << 20, i = 0; while (g > 8) { try { localStorage.setItem("voll" + i++, "x".repeat(g)); } catch (e) { g = g >> 1; } } });
+  await bueroAnmelden(p, KONTO.leitung); await wartAuf(async () => (await text(p, "#loginFehler")) || null);
+  pruefe("B31", "Speicher des Browsers voll: Meldung statt ewig „Anmelden …“", [...f, soll((await text(p, "#loginFehler")) === "Der Speicher dieses Browsers ist voll. Bitte das Büro in einem anderen Browser öffnen.", "Meldung: " + (await text(p, "#loginFehler"))), soll(!(await p.isDisabled("#loginKnopf")) && (await text(p, "#loginKnopf")) === "Anmelden", "Knopf gesperrt")]);
+  await W.ctx.close();
+});
+await fall("B32", async () => {
+  // Text in einem Fenster, das hinter der PIN-Sperre versteckt ist; im zweiten Tab wird abgemeldet
+  const W = await welt(); await W.speicher({ [NEU]: JSON.stringify(W.neueSitzung(KONTO.leitung)), [UM]: "1" });
+  const a = await W.seite("buero.html"), f = [await bis(a, "app")]; await a.waitForTimeout(1200);
+  await a.evaluate(() => { oeffneDialog("Notiz", '<label>Text<textarea id="tt"></textarea></label>', async () => true); }); await a.click("#tt"); await a.fill("#tt", "Langer Text"); await a.evaluate(() => parkeFenster());
+  const b = await W.seite("buero.html"); f.push(await bis(b, "app")); await b.click("#abmelden"); f.push(await bis(b, "login", 9000)); await wartAuf(async () => a.fenster.length > 0, 5000);
+  pruefe("B32", "Abmelden im zweiten Tab: Vor dem Verlust versteckter Eingaben fragt der Browser nach", [...f, soll(a.fenster.includes("beforeunload"), "keine Rückfrage: " + a.fenster)]); await W.ctx.close();
+});
+await fall("B33", async () => {
+  for (const [breite, hoehe] of [[360, 740], [1366, 650]]) {
+    const W = await welt({ breite, hoehe }); await W.speicher({ [ALT]: JSON.stringify(W.neueSitzung(KONTO.leitung)) });
+    const p = await W.seite("buero.html#error=access_denied&error_code=otp_expired&error_description=x"), f = [await bis(p, "login")]; await p.waitForTimeout(300);
+    const r = await p.evaluate(() => { const b = document.getElementById("loginFehler").getBoundingClientRect(); return { oben: b.top, unten: b.bottom, hoehe: innerHeight }; });
+    pruefe("B33", `[${breite}x${hoehe}] abgelaufener Link: Der Satz dazu ist ohne Scrollen zu sehen`, [...f, soll(r.oben >= 0 && r.unten <= r.hoehe, JSON.stringify(r))]); await W.ctx.close();
+  }
+});
+await fall("B34", async () => {
+  // App, Fahrschul-Ansicht: eben geändert (oder Speichern gescheitert) und die Seite sofort verlassen
+  const start = async () => { const W = await welt(); await W.speicher({ [ALT]: JSON.stringify(W.neueSitzung(KONTO.leitung)), "serband-data-owner": KONTO.leitung }); const a = await W.seite("index.html"); const da = await wartAuf(() => a.evaluate(() => !!_fsAgg && !!_fsBaseline), 15000); await a.mouse.click(5, 5); return [W, a, soll(da, "Fahrschul-Ansicht nicht da")]; };
+  const aendere = (a) => a.evaluate(() => { const s = DB.students.find((x) => !/Lösch/.test(x.name)); s.telefon = "0170 000111"; save(); return s.id; });
+  const [W, a, f] = await start(); await aendere(a); await a.waitForTimeout(300); await a.goto(basis + "buero.html").catch(() => {});
+  pruefe("B34", "[App] Änderung noch nicht gespeichert: Beim Verlassen fragt der Browser nach", [f, soll(a.fenster.includes("beforeunload"), "keine Rückfrage")]); await W.ctx.close();
+  const [V, b, g] = await start(), id = await aendere(b); const da = await wartAuf(async () => V.t.schueler.find((x) => x.id === id).telefon === "0170 000111", 9000); await b.waitForTimeout(1500); await b.goto(basis + "buero.html").catch(() => {});
+  pruefe("B34", "[App] alles gespeichert: keine Rückfrage", [g, soll(da, "nicht gespeichert"), soll(!b.fenster.length, "Rückfrage: " + b.fenster)]); await V.ctx.close();
+  const [X, c, h] = await start(); await aendere(c); await c.evaluate(() => { doLogout({ ohneFrage: true }); }).catch(() => {}); await wartAuf(() => appAnmeldung(c), 15000);
+  pruefe("B34", "[App] Abmelden: keine doppelte Rückfrage des Browsers", [h, soll(!c.fenster.includes("beforeunload"), "Rückfrage: " + c.fenster)]); await X.ctx.close();
 });
 
 await browser.close(); server.close();

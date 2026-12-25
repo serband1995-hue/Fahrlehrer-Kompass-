@@ -260,7 +260,7 @@ await pruefe("B4", "Super-Admin: normales Menü ohne Umschalter", async () => {
 });
 
 // C. Gesamtansicht
-await pruefe("C1", "Fahrschul-Menü unverändert (fs_dash … fs_stats), seit v219 ohne Weg ins Büro", async () => {
+await pruefe("C1", "Fahrschul-Menü unverändert (fs_dash … fs_stats), seit v220 ohne Weg ins Büro", async () => {
   if (!(await gibtFunktion(page, "_fsSetDrawer"))) return { skip: "_fsSetDrawer fehlt" };
   const r = await page.evaluate(() => {
     const altP = _authProfile; _authProfile = Object.assign({}, altP || {}, { rolle: "fahrschule_admin" }); // K12: nur Leitung/Büro/Super-Admin
@@ -271,7 +271,7 @@ await pruefe("C1", "Fahrschul-Menü unverändert (fs_dash … fs_stats), seit v2
     } finally { _authProfile = altP; _fsSetDrawer(false); }
   });
   const f = ["fs_dash", "fs_kalender", "fs_schueler", "fs_lehrer", "fs_fahrzeuge", "fs_stats"].filter((k) => !r.n.includes(k)).map((k) => `${k} fehlt`);
-  if (r.buero) f.push("Weg ins Büro im Menü (App und Büro sind seit v219 getrennt)");
+  if (r.buero) f.push("Weg ins Büro im Menü (App und Büro sind seit v220 getrennt)");
   return f;
 });
 

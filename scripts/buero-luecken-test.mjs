@@ -258,7 +258,7 @@ for (const [fall, personen, erwartet] of NUR && NUR !== "L7" ? [] : [
       const f = [];
       const h = await page.evaluate(() => { const b = document.querySelector("#wer [data-abmelden]"); return b ? b.getBoundingClientRect().height : 0; });
       if (h < 43.5) f.push("Abmelden nur " + Math.round(h) + " px");
-      if (await page.$('#zurApp, a[href*="index.html"]')) f.push("Weg zur App vorhanden"); // v219: gibt es für niemanden mehr
+      if (await page.$('#zurApp, a[href*="index.html"]')) f.push("Weg zur App vorhanden"); // v220: gibt es für niemanden mehr
       return f;
     });
   }

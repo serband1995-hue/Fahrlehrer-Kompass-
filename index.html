@@ -2294,7 +2294,7 @@ body:has(#view .fahrmodus) .sync-btn{--sync-gelb:#e0a73e;--sync-gruen:#4caf72;--
 <script src="theorie-qr.js"></script><!-- R3/T5: Theorie-Anwesenheit per QR-Code -->
 <script src="lernschleife.js" defer></script><!-- W31: Lernschleife-Kern ohne Oberfläche, schickt nur liegengebliebene Aufträge nach -->
 <script src="startseite.js"></script>
-<script src="nutzungsbedingungen.js"></script><!-- v219: ein Text und eine Version für App und Büro -->
+<script src="nutzungsbedingungen.js"></script><!-- v220: ein Text und eine Version für App und Büro -->
 <script src="lernszenen.js" defer></script>
 <script src="lernszenen-stadt.js" defer></script>
 <script src="lernszenen-neu-a.js" defer></script>
@@ -3329,7 +3329,7 @@ body .hero-tag,#view[data-seite2] .hero-tag{font-style:normal !important;}
     <button class="lo-btn" id="loBtn" onclick="doLogin()">Einloggen</button>
     <button type="button" id="loForgotBtn" style="background:none;border:none;color:var(--muted);font-size:12.5px;margin-top:10px;text-decoration:underline;cursor:pointer;width:100%;min-height:44px;">Passwort vergessen?</button>
     <div class="lo-err" id="loErr"></div>
-    <!-- v219: Das Büro hat eine eigene Seite mit eigener Anmeldung. Von hier führt kein Weg dorthin; meldet sich ein reines
+    <!-- v220: Das Büro hat eine eigene Seite mit eigener Anmeldung. Von hier führt kein Weg dorthin; meldet sich ein reines
          Büro-Konto hier an, zeigt die App nur den Hinweis mit der Adresse (_zeigeBueroHinweis). -->
   </div>
 </div>
@@ -4673,7 +4673,7 @@ function _fsDarfGesamt() { const r = _authProfile && _authProfile.rolle; return 
 function _nurGesamtansicht(p) { p = p || _authProfile; return !!(p && p.rolle === "fahrschule_admin" && !_leitungFaehrtSelbst(p)); }
 // Büro und reine Leitung haben keinen eigenen Fahrlehrer-Stand (nichts hochladen, nichts sichern)
 function _ohneEigenenStand(p) { p = p || _authProfile; return !!(p && (p.rolle === "buero" || _nurGesamtansicht(p))); }
-// v219: Meldet sich ein reines Büro-Konto in der App an (auch über einen alten Einladungs- oder Passwort-Link), sieht es genau diese
+// v220: Meldet sich ein reines Büro-Konto in der App an (auch über einen alten Einladungs- oder Passwort-Link), sieht es genau diese
 // eine Seite: die Adresse des Büros und „Abmelden“. Kein automatischer Sprung; das Büro hat eine eigene Anmeldung.
 // (Ebene 58: über Menü und Leiste, unter dem Fenster fürs neue Passwort)
 let _pwNeuGespeichert = false; // eben über den Link ein neues Passwort gesetzt (kann vor oder nach dem Laden des Profils sein)
@@ -4695,7 +4695,7 @@ function _zeigeBueroHinweis() {
       <p id="bhPasswort" role="status" hidden style="font-size:15px;line-height:1.5;font-weight:700;color:var(--txt);margin:0 0 12px;"></p>
       <p style="font-size:15px;line-height:1.55;color:var(--txt);margin:0 0 6px;">Dein Zugang ist für das Büro. Das Büro hat eine eigene Seite mit eigener Anmeldung:</p>
       <a id="bhAdresse" href="${esc(adresse)}" style="display:flex;align-items:center;justify-content:center;min-height:48px;box-sizing:border-box;padding:6px 0;font-size:15px;line-height:1.4;font-weight:700;color:var(--akzent-bright);text-decoration:underline;overflow-wrap:anywhere;">${esc(adresse)}</a>
-      <p style="font-size:14px;line-height:1.5;color:var(--muted);margin:6px 0 22px;">E-Mail und Passwort sind dieselben. Am besten am PC öffnen.</p>
+      <p style="font-size:14px;line-height:1.5;color:var(--muted);margin:6px 0 22px;">E-Mail und Passwort sind dieselben. Noch kein Passwort? Dann tippe dort auf „Passwort vergessen?“. Am besten am PC öffnen.</p>
       <button class="btn btn-ghost" id="bhAbmelden" type="button" style="width:100%;min-height:48px;">Abmelden</button>
     </div>`;
   document.body.appendChild(el);
@@ -4713,7 +4713,7 @@ function _zeigeAbmelden() { const b = document.getElementById("drawerLogout"); i
 // Einstellungen („Startseite“). Der Name bleibt, weil Anmeldung und Ansichtswechsel ihn aufrufen (Abmelden-Knopf).
 function _zeigeSaStreifen() { _zeigeAbmelden(); }
 // W16: Startansicht je Rolle (startseite.js): „eigen“ (Fahrlehrer-Ansicht) oder „gesamt“ (Fahrschule); wer beides hat, wählt.
-// Ohne das Modul (alter Zwischenspeicher) gilt der bisherige Start. „buero“ gibt es seit v219 nicht mehr: eine alte startseite.js
+// Ohne das Modul (alter Zwischenspeicher) gilt der bisherige Start. „buero“ gibt es seit v220 nicht mehr: eine alte startseite.js
 // aus dem Zwischenspeicher könnte es noch liefern, dann gilt die Vorgabe.
 function _startZiel(p) { try { const z = (window.KS_START && KS_START.ziel(p || _authProfile)) || null; return z === "buero" ? null : z; } catch (e) { return null; } }
 function _startHatWahl(p) { try { return !!(window.KS_START && KS_START.hatWahl(p || _authProfile)); } catch (e) { return false; } }
@@ -4739,7 +4739,7 @@ function _lokaleNutzerdatenLoeschen() {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
-  try { sessionStorage.removeItem("kompass-weiterleitung"); } catch (e) {} // Rest von vor v219 (Sprung ins Büro)
+  try { sessionStorage.removeItem("kompass-weiterleitung"); } catch (e) {} // Rest von vor v220 (Sprung ins Büro)
   try { if (window.PW) PW.vergessen(); } catch (e) {} // K5: gemeinsames Prüfer-Wissen dieses Kontos
   try { if (window.STR) STR.vergessen(); } catch (e) {} // W35: Strecken-Liste dieses Kontos (Zwischenspeicher)
   try { if (window.FPA) FPA.vergessen(); } catch (e) {} // W44: Fuhrpark dieses Kontos
@@ -4830,7 +4830,7 @@ function _supabaseSitzungEntfernen() {
     weg.forEach(k => localStorage.removeItem(k));
   } catch (e) {}
 }
-// v219: Das Büro (buero.html) hat eine eigene Sitzung im selben Browser. Normales Abmelden lässt sie stehen. Nur wenn das Konto überall
+// v220: Das Büro (buero.html) hat eine eigene Sitzung im selben Browser. Normales Abmelden lässt sie stehen. Nur wenn das Konto überall
 // abgemeldet wird (alle Geräte, Zugang gesperrt), fällt sie hier mit weg. Ein anderes Konto im Büro bleibt angemeldet.
 const _BUERO_SITZUNG = "kompass-buero-anmeldung";
 function _bueroSitzungEntfernen(uid) {
@@ -4869,7 +4869,7 @@ async function doForgotPassword(){
     if(error) throw error;
     showLoginErr(_PW_MAIL_TEXT, true);
   }catch(e){
-    // v219: Für unbekannte E-Mails meldet der Dienst nie einen Fehler. Jeder eigene Fehlertext würde also verraten, dass es das Konto
+    // v220: Für unbekannte E-Mails meldet der Dienst nie einen Fehler. Jeder eigene Fehlertext würde also verraten, dass es das Konto
     // gibt. Darum gilt auch bei „zu viele Anfragen“ und bei Versandfehlern derselbe Satz; der Fehler steht nur in der Konsole.
     const m=String((e&&e.message)||""), code=String((e&&e.code)||"");
     if(!(e&&e.status)&&/fetch|network|load failed/i.test(m)) showLoginErr("Keine Internetverbindung. Bitte später nochmal auf „Passwort vergessen?“ tippen.");
@@ -4897,16 +4897,21 @@ function _openNeuesPasswortSheet(){
     <div class="field"><label>Neues Passwort</label><input type="password" id="npwNeu" autocomplete="new-password" placeholder="mind. 6 Zeichen"></div>
     <div class="field"><label>Wiederholen</label><input type="password" id="npwWdh" autocomplete="new-password" placeholder="nochmal eingeben"></div>
     <div class="btn-row"><button class="btn btn-primary" id="npwSave">Speichern</button></div>`);
+  // Für wen das Fenster steht: Die Bibliothek ändert immer das Passwort des Kontos, das gerade im Speicher liegt (auch aus einem anderen Tab).
+  const kontoId=async()=>{ try{ const r=await getSupa().auth.getSession(); const s=r&&r.data&&r.data.session; return (s&&s.user&&s.user.id)||null; }catch(e){ return null; } };
+  const fuerKonto=kontoId();
   $("#npwSave").addEventListener("click",async()=>{
     const a=$("#npwNeu").value, b=$("#npwWdh").value;
     if(!a||a.length<6){toast("Mindestens 6 Zeichen");return;}
     if(a!==b){toast("Passwörter stimmen nicht überein");return;}
     try{
       const supa=getSupa();
+      const vorher=await fuerKonto, jetzt=await kontoId();
+      if(vorher&&jetzt&&vorher!==jetzt){ toast("In einem anderen Tab ist inzwischen ein anderes Konto angemeldet. Das Passwort wurde nicht geändert. Bitte den Link noch einmal öffnen."); return; }
       const {error}=await supa.auth.updateUser({password:a});
       if(error)throw error;
       closeSheet();
-      // v219: Das Büro arbeitet nicht in der App. Der Hinweis (mit der Adresse des Büros) sagt dann, dass das Passwort gespeichert ist.
+      // v220: Das Büro arbeitet nicht in der App. Der Hinweis (mit der Adresse des Büros) sagt dann, dass das Passwort gespeichert ist.
       // Ist das Profil noch nicht geladen, bleibt es beim kurzen Satz; der Hinweis holt die Zeile später selbst nach.
       _pwNeuGespeichert=true; _bueroPasswortZeile();
       const rolle=_authProfile&&_authProfile.rolle;
@@ -4920,7 +4925,7 @@ function _openNeuesPasswortSheet(){
 // Beim Start merken: supabase-js entfernt den Link-Teil der Adresse, sobald es die Sitzung übernommen hat.
 const _PW_RESET_LINK = window.location.hash.includes("type=recovery");
 let _pwResetAusstehend = _PW_RESET_LINK; // gilt nur für die erste Anmeldung auf dieser Seite
-// v219: Abgelaufener oder schon benutzter Link (#error=…&error_code=otp_expired): merken und den Teil nach „#“ gleich entfernen, bevor
+// v220: Abgelaufener oder schon benutzter Link (#error=…&error_code=otp_expired): merken und den Teil nach „#“ gleich entfernen, bevor
 // supabase-js startet (sonst bliebe eine vorhandene Sitzung ungelesen, und nach dem Abmelden käme der Satz noch einmal).
 const _LINK_FEHLER = /^#?(error=|error_code=)|&error_code=/.test(window.location.hash);
 if(_LINK_FEHLER){ try{ history.replaceState(history.state,"",window.location.pathname+window.location.search); }catch(e){} }
@@ -5069,7 +5074,7 @@ async function afterLogin(user) {
       return;
     }
   }
-  // v219: Das Büro bekommt in der App nur den Hinweis mit der Adresse des Büros. Die Nutzungsbedingungen bestätigt es dort (hier läge
+  // v220: Das Büro bekommt in der App nur den Hinweis mit der Adresse des Büros. Die Nutzungsbedingungen bestätigt es dort (hier läge
   // das Fenster dafür über dem fürs neue Passwort).
   if (prof.rolle === "buero") { _zeigeBueroHinweis(); return; }
   // Menü der eigenen Ansicht festhalten (W16: ohne Umschalter; gewechselt wird in den Einstellungen)
@@ -5182,7 +5187,7 @@ function showAgbGate(prof) {
   chk.addEventListener("change", updateBtn);
   btn.addEventListener("click", async () => {
     btn.disabled = true; btn.textContent = "…";
-    // v219: Antwort der Datenbank prüfen. Bisher galt auch ein abgelehntes Speichern als bestätigt, und beim nächsten Start kam das
+    // v220: Antwort der Datenbank prüfen. Bisher galt auch ein abgelehntes Speichern als bestätigt, und beim nächsten Start kam das
     // Fenster wieder. Weiter geht es nur, wenn genau diese Zeile die neue Version trägt.
     let zeile = null;
     try {
@@ -6875,7 +6880,7 @@ async function doLogout(opts) {
     let fehler = null;
     try { const r = supa ? await supa.auth.signOut({ scope: "global" }) : { error: { message: "Anmeldedienst nicht erreichbar" } }; fehler = r && r.error; } catch (e) { fehler = e; }
     if (fehler) { toast("Abmelden auf allen Geräten fehlgeschlagen: " + (fehler.message || "unbekannt")); return false; }
-    _bueroSitzungEntfernen(_authUser && _authUser.id); // v219: auch die eigene Sitzung des Büros in diesem Browser
+    _bueroSitzungEntfernen(_authUser && _authUser.id); // v220: auch die eigene Sitzung des Büros in diesem Browser
   }
   if (_syncTimer) clearInterval(_syncTimer);
   _pullOk = false;
@@ -6891,6 +6896,7 @@ async function doLogout(opts) {
   _lokaleNutzerdatenLoeschen();
   _authUser = null; _authProfile = null;
   // Neu laden setzt Speicher, Timer und Ansicht vollständig zurück.
+  _verlassenGeklaert = true; // oben schon gefragt, der Browser soll nicht noch einmal fragen
   location.reload();
 }
 
@@ -7127,7 +7133,7 @@ function _fsSetDrawer(fahrschuleMode){
   if(!navEl)return;
   if(_normalDrawerNavHTML===null) _normalDrawerNavHTML=navEl.innerHTML;
   if(fahrschuleMode&&!_fsDarfGesamt())fahrschuleMode=false;
-  navEl.innerHTML = fahrschuleMode ? _fsDrawerNavHTML(_startHatWahl()||_hatAdminUmschalter()) : _normalDrawerNavHTML; // W16: kein Umschalter mehr im Menü; v219: der Super-Admin ohne eigene Fahrschule kommt nur über die Einstellungen zurück
+  navEl.innerHTML = fahrschuleMode ? _fsDrawerNavHTML(_startHatWahl()||_hatAdminUmschalter()) : _normalDrawerNavHTML; // W16: kein Umschalter mehr im Menü; v220: der Super-Admin ohne eigene Fahrschule kommt nur über die Einstellungen zurück
   const brandEye=document.querySelector(".brand-eye");
   if(brandEye) brandEye.textContent = fahrschuleMode && _fsAgg ? (_fsAgg.fahrschule.name||"Fahrschule") : (_authProfile&&_authProfile.name?"Fahrlehrer "+_authProfile.name:"Fahrlehrer");
   navEl.querySelectorAll('[data-nav="zeit"]').forEach(b=>{ b.hidden=!document.body.dataset.zeit; }); // R3 T3
@@ -7267,7 +7273,7 @@ async function _fsExitAggMode(){
 }
 async function _fsExitAggModeJetzt(){
   // W14b (Daten-Prüfer): ein laufendes Speichern erst zu Ende kommen lassen (sonst bricht es mitten im Schreiben ab)
-  // v219: in Runden, denn währenddessen kann schon das nächste Speichern gestartet sein (das prüfte früher nur der Sprung ins Büro)
+  // v220: in Runden, denn währenddessen kann schon das nächste Speichern gestartet sein (das prüfte früher nur der Sprung ins Büro)
   for(let runde=0;runde<6&&_fsSyncLaeuftP;runde++){ try{ await _fsSyncLaeuftP; }catch(e){} }
   // Noch nicht geschriebene Änderungen erst speichern - sonst gingen sie beim Umschalten verloren.
   if(_fsAgg&&(_fsSyncDebounce||_fsUngespeichert)){
@@ -7745,7 +7751,7 @@ function fahrlehrerBearbeitenSheet(userId,fahrschuleId){
   const rolleWahl=["fahrlehrer","buero"].includes(l.rolle)||isSuperAdmin()
     ?`<div class="field"><label for="flbRolle">Rolle</label><select id="flbRolle" style="width:100%;">${rollen.map(([w,t])=>`<option value="${w}"${w===l.rolle?" selected":""}>${t}</option>`).join("")}</select></div>`:"";
   // „Fährt selbst“: nur der Betreiber, nur bei der Leitung (eigene Schüler + Gesamtübersicht im Menü)
-  const faehrtTeil=isSuperAdmin()?`<label class="fs-check-row" id="flbFaehrtZeile"${l.rolle==="fahrschule_admin"?"":" hidden"}><input type="checkbox" id="flbFaehrt"${l.faehrt_selbst?" checked":""}><span>Fährt selbst (eigene Schüler)<br><small class="muted-p" style="font-size:12px;">Ganze Fahrschule bleibt per Tipp oben erreichbar</small></span></label>`:"";
+  const faehrtTeil=isSuperAdmin()?`<label class="fs-check-row" id="flbFaehrtZeile"${l.rolle==="fahrschule_admin"?"":" hidden"}><input type="checkbox" id="flbFaehrt"${l.faehrt_selbst?" checked":""}><span>Fährt selbst (eigene Schüler)<br><small class="muted-p" style="font-size:12px;">Ganze Fahrschule bleibt in der App unter Einstellungen, Startseite</small></span></label>`:"";
   const klassenTeil=`<div id="flbKlassen"${lehrtVorher?"":" hidden"}>
       <div class="fs-check-group-label">Klassen, die er/sie unterrichtet</div>
       ${flErlaubnis
@@ -9080,9 +9086,9 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.25.2";
+const APP_VERSION="2026.12.25.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
-// Nutzungsbedingungen & Haftungsausschluss: Text und Version stehen seit v219 nur noch in nutzungsbedingungen.js (für App und Büro).
+// Nutzungsbedingungen & Haftungsausschluss: Text und Version stehen seit v220 nur noch in nutzungsbedingungen.js (für App und Büro).
 // Fehlt die Datei (gesperrt, halb geladen), startet die App trotzdem: _agbNoetig() entscheidet dann ohne Version.
 const AGB_VERSION = (window.KOMPASS_AGB && KOMPASS_AGB.version) || null;
 const AGB_HTML = (window.KOMPASS_AGB && KOMPASS_AGB.html) || "<p>Der Text konnte nicht geladen werden. Bitte die App neu laden.</p>";
@@ -9594,9 +9600,17 @@ document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"&&_notizSofort){ try{ _notizSofort(); }catch(e){} }
   if(document.visibilityState==="hidden"&&_saveSyncDebounce){ clearTimeout(_saveSyncDebounce); _saveSyncDebounce=null; pushToCloud(); }
   if(document.visibilityState==="hidden") _brueckenSofort();
+  if(document.visibilityState==="hidden"&&_fsAgg&&_fsSyncDebounce){ clearTimeout(_fsSyncDebounce); _fsSyncDebounce=null; _fsSyncAggJetzt(); }
   // Zurück in der App (z.B. Tablet nach dem Handy): sofort Änderungen des anderen Geräts holen.
   if(document.visibilityState==="visible"&&_authUser&&_pullOk&&!_fsAgg) pushToCloud();
   if(document.visibilityState==="visible"&&_ptMoeglich())ptLaden(); // W21: zurück in der App
+});
+// v220: In der Fahrschul-Ansicht liegt eine Änderung bis zum Speichern (1,5 s) nur im Fenster. Verlässt man die Seite vorher (z. B. über das
+// Lesezeichen zum Büro) oder schlug das Speichern fehl, fragt der Browser nach. Beim Abmelden hat die App schon selbst gefragt.
+let _verlassenGeklaert=false;
+window.addEventListener("beforeunload",e=>{
+  if(!_fsAgg||_verlassenGeklaert||!(_fsSyncLaeuftP||_fsSyncDebounce||_fsUngespeichert)||_lokalerSpeicherGehoertAnderem())return;
+  e.preventDefault(); e.returnValue="";
 });
 window.addEventListener("pagehide",()=>{
   if(_saveSyncDebounce){ clearTimeout(_saveSyncDebounce); _saveSyncDebounce=null; pushToCloud(); }
@@ -13395,7 +13409,7 @@ function _startseiteEinbauen(){
 // Gibt false zurück, wenn der Wechsel abgebrochen wurde (dann gilt in startseite.js wieder die alte Startseite).
 async function _startseiteWechseln(wert){
   if(!_startHatWahl())return false;
-  if(wert==="buero")return false; // gibt es seit v219 nicht mehr; nur eine alte startseite.js bietet es noch an, dann bleibt die alte Wahl
+  if(wert==="buero")return false; // gibt es seit v220 nicht mehr; nur eine alte startseite.js bietet es noch an, dann bleibt die alte Wahl
   if(wert==="gesamt"){
     if(_fsAgg)return;
     const ok=await _fsEnterAggMode((_authProfile&&_authProfile.fahrschule_id)||"");
@@ -13405,7 +13419,7 @@ async function _startseiteWechseln(wert){
   if(wert==="eigen"&&_fsAgg){ await _fsExitAggMode(); if(_fsAgg)return false; } // „Trotzdem wechseln?“ verneint
 }
 // Gesamtansicht: Die Einstellungen der eigenen Ansicht gehören nicht hierher (sie schrieben sonst in den Fahrschul-Stand), nur die Startseite.
-// v219: Ein Super-Admin ohne eigene Fahrschule hat keine Wahl (nur „eigen“) und käme aus einer fremden Fahrschule sonst nicht mehr heraus.
+// v220: Ein Super-Admin ohne eigene Fahrschule hat keine Wahl (nur „eigen“) und käme aus einer fremden Fahrschule sonst nicht mehr heraus.
 function _einstellungenGesamtansicht(){
   const ohneWahl=!_startHatWahl()&&_hatAdminUmschalter();
   view.innerHTML=`<div class="view-inner view-read fade-up">

@@ -1,4 +1,4 @@
-// Kein Weg zwischen Büro und App (v219, 🗣 Serband 25.12.2026: „Getrennt voneinander“).
+// Kein Weg zwischen Büro und App (v220, 🗣 Serband 25.12.2026: „Getrennt voneinander“).
 // Vorher prüfte dieser Test die Zurück-Taste beim Wechsel zwischen beiden Seiten (18.12.2026). Den Wechsel gibt es nicht mehr.
 //   T1/T2 Büro je Rolle: in keinem Bereich, Einstellungs-Thema, Kopf, Menü oder Hinweis ein Weg in die App
 //   T3    im Code des Büros steht kein Link und kein Sprung zur App
@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const HIER = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const ROOT = process.env.KOMPASS_ROOT || HIER;
-const ALT = process.env.ALT_STAND || "e56021ae3672bdd60057a961ecd31a8a45292241";
+const ALT = process.env.ALT_STAND || "49186ced5650fd4d44b78ce5648d730e8d638293";
 const NUR = (process.env.NUR || "").split(",").filter(Boolean);
 const { bauDaten } = require(join(ROOT, "buero-vorfuehrung.js"));
 const fake = await readFile(join(ROOT, "buero-vorfuehrung.js"), "utf8");

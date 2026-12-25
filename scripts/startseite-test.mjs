@@ -1,6 +1,6 @@
 // Startseiten-Test (Werkstatt 16, 24.11.2026): prüft startseite.js ohne Browser.
 // Wer welche Startansicht haben kann, was gemerkt wird, dass ein altes „buero“ nicht mehr zählt, und dass startseite.js die Seite nie
-// wechselt (v219: App und Büro sind getrennt; die alten Funktionsnamen bleiben für alte Fassungen aus dem Zwischenspeicher).
+// wechselt (v220: App und Büro sind getrennt; die alten Funktionsnamen bleiben für alte Fassungen aus dem Zwischenspeicher).
 // Aufruf:  node scripts/startseite-test.mjs        (auch in der GitHub-Prüfung)
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -59,7 +59,7 @@ const P = {
   // Rolle hat sich geändert: gemerkter Wert passt nicht mehr → Vorgabe
   g.localStorage.setItem(KS.KEY, JSON.stringify({ l1: "eigen", f1: "buero" }));
   pruefe("S2", "gemerkter Wert passt nicht mehr zur Rolle → Vorgabe", KS.lesen(P.leitung) === "gesamt" && KS.lesen(P.fahrlehrer) === "eigen" || "falsch");
-  // v219: Ein früher gespeichertes „buero“ zählt nicht mehr, bleibt aber liegen (falls die Fassung zurückgenommen wird)
+  // v220: Ein früher gespeichertes „buero“ zählt nicht mehr, bleibt aber liegen (falls die Fassung zurückgenommen wird)
   const alt = JSON.stringify({ l1: "buero", l2: "buero", a1: "buero", a2: "buero", b1: "buero" });
   g.localStorage.setItem(KS.KEY, alt);
   pruefe("S2", "alter Wert „buero“ → Vorgabe je Rolle", ["leitung", "leitungFaehrt", "sa", "saOhne", "buero"].map((k) => KS.ziel(P[k])).join() === "gesamt,eigen,eigen,eigen," || ["leitung", "leitungFaehrt", "sa", "saOhne", "buero"].map((k) => KS.ziel(P[k])).join());

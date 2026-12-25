@@ -4,7 +4,7 @@
 //   R3 Datenschutz nennt Papierkorb höchstens 7 Tage, § 31 FahrlG als „rechtlich zu prüfen“, kein Tracking
 //   R4 Büro-Seite: Link „Datenschutz“ führt hin, Zurück-Taste führt zurück zur Büro-Seite
 //   R5 App (Einstellungen): Link führt hin, Zurück-Taste führt zurück
-//      v219: Aus dem Büro führt „Zurück“ nie in die App (gleicher Tab, neuer Tab, nach Wechsel zu einer zweiten Rechtsseite), aus der App nie ins Büro
+//      v220: Aus dem Büro führt „Zurück“ nie in die App (gleicher Tab, neuer Tab, nach Wechsel zu einer zweiten Rechtsseite), aus der App nie ins Büro
 //   R6 Querverweise zwischen den vier Seiten; Seiten stehen in sw.js CORE_FILES
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/rechtstexte-test.mjs
 import { createRequire } from "node:module";
@@ -127,7 +127,7 @@ async function neueSeite({ id, rolle }) {
   await page.waitForSelector("#ansicht a[href='datenschutz.html#von=buero']", { timeout: 10000 }).catch(() => {}); await page.click("#ansicht a[href='datenschutz.html#von=buero']"); await page.waitForURL(/datenschutz\.html/, { timeout: 8000 }).catch(() => {});
   await page.click("#zurueckLink"); await warte(page, 1200);
   await pruefe("R7", "[Büro] „Zurück“ auf der Rechtsseite führt zur Büro-Seite", () => (/buero\.html/.test(page.url()) ? null : "landet auf " + page.url().replace(basis, "")));
-  // v219: Wechsel zu einer zweiten Rechtsseite: „Zurück“ erst zur ersten, dann ins Büro
+  // v220: Wechsel zu einer zweiten Rechtsseite: „Zurück“ erst zur ersten, dann ins Büro
   await page.waitForSelector("#ansicht a[href='datenschutz.html#von=buero']", { timeout: 10000 }).catch(() => {}); await page.click("#ansicht a[href='datenschutz.html#von=buero']"); await page.waitForURL(/datenschutz\.html/, { timeout: 8000 }).catch(() => {});
   await page.click(".rnav a[href^='avv.html']"); await page.waitForURL(/avv\.html/, { timeout: 8000 }).catch(() => {});
   await pruefe("R7", "[Büro] zweite Rechtsseite: „Zurück“ zeigt aufs Büro, zwei Tipps landen dort, nie in der App", async () => {
