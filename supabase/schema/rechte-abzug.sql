@@ -550,7 +550,7 @@ create policy "Pruefungsreife Bestaetigung lesen" on public.pruefungsreife_besta
 --   Neue Spalte pruefungs_testfahrten.ausbildung_ende, von außen nicht beschreibbar. pruefungs_testfahrt_hebt_auf: nur intern.
 -- Trigger: trg_ptf_fest lässt nur dieses Datum zu, nur nach hinten; auf schueler trg_ptf_schueler_weg (after delete) und neu trg_ptf_schueler_wechsel (after update of fahrschule_id, status)
 
--- S1 (Migration 20261225_s1_01, aus der Datei nachgetragen, noch NICHT live): keine neue Lese-Regel, kein neues Schreibrecht. Neue Spalte kalender_termine.storniert_am, setzt nur der Auslöser
+-- S1 (Migration 20261225_s1_01, live seit 25.12.2026): keine neue Lese-Regel, kein neues Schreibrecht. Neue Spalte kalender_termine.storniert_am, setzt nur der Auslöser
 --   (gefahrene und unterschriebene Stunden bleiben beim Löschen gespeichert). Zurückholen: wer die Zeile ändern darf; ein Hochladen vom Handy (Upsert) wirkt nur 24 Stunden lang.
 --   stornierte_endgueltig_loeschen(text[], text), security definer, nur authenticated, prüft mit sd_leitung: Leitung der Fahrschule oder Super-Admin, nur mit festem Grund.
 --   Nur intern: termin_ist_gefahren, termin_muss_bleiben, stornierte_weg, storno_frist_vorbei, stornierte_aufraeumen. papierkorb_leeren, termine_endgueltig_loeschen, papierkorb_rest_leeren und

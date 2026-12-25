@@ -64,11 +64,11 @@ Seitenleiste `#nav` mit 11 Bereichen (`BEREICHE`, buero.js Zeile 138), Navigatio
 
 | Seite / Fenster | Öffnen | Schließen / Zurück | Zurück-Knopf | Android/Browser-Zurück | Befund |
 |---|---|---|---|---|---|
-| Anmeldung `#login` | ohne Sitzung | Anmelden; Links "Zur Fahrlehrer-Anmeldung" und "Passwort vergessen" führen zu `index.html` | Link zur App | verlässt Seite | [gemessen] Überlauf 397 > 360 px (F8) |
-| Heute, Prüfungstafel, Fahrchecks, Fristen, Kalender, Auslastung, Schüler, Verkäufe, Zahlen, Fahrlehrer & Zugänge, Fahrzeuge | Seitenleiste, Zahlenkacheln, Links `#bereich` | andere Seite wählen | Link "← Zur Fahrlehrer-Ansicht" in der Leiste (`#zurApp`) | Hash-Verlauf: Zurück geht Bereich für Bereich (Schüler > Kalender > Prüfungstafel) | [gemessen] alle 11: kein Überlauf, keine Konsolenfehler, alle mit Inhalt, 4 Größen |
+| Anmeldung `#login` | ohne Sitzung | Anmelden; "Passwort vergessen?" bleibt im Büro (seit v220 kein Weg zur App) | nein | verlässt Seite | [gemessen] Überlauf 397 > 360 px (F8) |
+| Heute, Prüfungstafel, Fahrchecks, Fristen, Kalender, Auslastung, Schüler, Verkäufe, Zahlen, Fahrlehrer & Zugänge, Fahrzeuge | Seitenleiste, Zahlenkacheln, Links `#bereich` | andere Seite wählen | kein Weg zur App (seit v220) | Hash-Verlauf: Zurück geht Bereich für Bereich (Schüler > Kalender > Prüfungstafel) | [gemessen] alle 11: kein Überlauf, keine Konsolenfehler, alle mit Inhalt, 4 Größen |
 | Wer-bedient-Fenster `#wer` (PIN) | Start gemeinsames Konto, nach 20 Min. Leerlauf | PIN / "Abbrechen" | nein | [❓] | [❓] in der Vorführung nicht sichtbar |
 | Dialoge (`oeffneDialog`, z. B. "Schüler anlegen") | Knöpfe wie `#sNeu`, `[data-sbearb]` | ✕, Abbrechen, Esc, Android-Zurück | ✕ (`[data-schliessen]`) | schließt nur das Fenster, bleibt auf `#schueler` | [gemessen] ✕ / Esc / Zurück schließen, Seite bleibt (bei 1366 und 360 px) |
-| Hinweis-Seite `#hinweis` (gesperrt, falsche Rolle, AGB) | je nach Konto | Knöpfe | [❓] | [❓] | [❓] |
+| Hinweis-Seite `#hinweis` (gesperrt, kein Zugang, keine Verbindung), Fenster `#neuPasswort` und `#agb` (seit v220) | je nach Konto oder Link aus der Mail | Knöpfe, immer mit "Abmelden" oder "Neu laden" | [❓] | [❓] | [❓] |
 
 ### 1c. Weitere Seiten
 

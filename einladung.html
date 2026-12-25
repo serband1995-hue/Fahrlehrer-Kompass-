@@ -17,7 +17,8 @@
   h1{font-size:24px;margin:14px 0 8px;color:#24242a;}
   p{margin:0 0 16px;font-size:17px;}
   .klein{font-size:14px;color:#5a5a65;}
-  .knopf{display:block;width:100%;border:0;border-radius:12px;padding:16px 18px;font-size:18px;font-weight:700;color:#fff;background:#2f6b47;cursor:pointer;}
+  .knopf{display:block;width:100%;border:0;border-radius:12px;padding:16px 18px;font-family:inherit;font-size:18px;font-weight:700;color:#fff;background:#2f6b47;cursor:pointer;}
+  .knopf + .knopf{margin-top:10px;}
   .knopf:active{transform:scale(.99);}
   .knopf:focus-visible{outline:3px solid #2f6b47;outline-offset:2px;}
   .fehler{color:#a23b2a;font-weight:600;}
@@ -27,9 +28,9 @@
 <main class="karte">
   <img src="icon-192.png" alt="">
   <h1>Willkommen im Fahrlehrer-Kompass</h1>
-  <p id="text">Tippe auf den Knopf, um dein Passwort festzulegen. Danach bist du gleich angemeldet.</p>
+  <p id="text">Tippe auf den Knopf, um dein Passwort festzulegen. Danach siehst du, wie es weitergeht.</p>
   <button class="knopf" id="los" type="button">Passwort festlegen</button>
-  <p class="klein" style="margin-top:16px;">Der Link funktioniert nur einmal. Ist er abgelaufen, tippe in der Anmeldung auf „Passwort vergessen?“.</p>
+  <p class="klein" id="klein" style="margin-top:16px;">Der Link funktioniert nur einmal. Ist er abgelaufen, tippe in der Anmeldung auf „Passwort vergessen?“.</p>
 </main>
 <script>
 // Der eigentliche Passwort-Link steckt hinter dem „#“ der Adresse (wird nie an einen Server geschickt) und wird erst
@@ -40,10 +41,16 @@
   try { ziel = decodeURIComponent((location.hash || "").slice(1)); } catch (e) { ziel = ""; }
   var knopf = document.getElementById("los"), text = document.getElementById("text");
   if (ziel.indexOf(ERLAUBT) !== 0) {
-    text.textContent = "Dieser Link ist nicht vollständig. Öffne ihn bitte noch einmal aus der E-Mail, oder tippe in der Kompass-App auf „Passwort vergessen?“.";
+    text.textContent = "Dieser Link ist nicht vollständig. Öffne ihn bitte noch einmal aus der E-Mail. Klappt das nicht, tippe bei der Anmeldung auf „Passwort vergessen?“.";
     text.className = "fehler";
-    knopf.textContent = "Zur Kompass-App";
+    document.getElementById("klein").hidden = true; // sagt fast dasselbe noch einmal
+    // Die Seite kennt die Rolle nicht: beide Anmeldungen anbieten (App und Büro sind seit v220 getrennt)
+    knopf.textContent = "Anmeldung App";
     knopf.addEventListener("click", function () { location.href = "index.html"; });
+    var buero = document.createElement("button");
+    buero.type = "button"; buero.id = "zumBuero"; buero.className = "knopf"; buero.textContent = "Anmeldung Büro";
+    buero.addEventListener("click", function () { location.href = "buero.html"; });
+    knopf.insertAdjacentElement("afterend", buero);
     return;
   }
   knopf.addEventListener("click", function () { knopf.disabled = true; location.href = ziel; });

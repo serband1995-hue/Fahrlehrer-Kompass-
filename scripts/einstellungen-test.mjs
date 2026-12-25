@@ -63,7 +63,7 @@ const themenListe = (page) => page.$$eval(".es-thema", (l) => l.map((a) => a.tex
 const aktivesThema = (page) => page.$$eval('.es-thema[aria-current="page"]', (l) => l.map((a) => a.dataset.esThema).join(","));
 const setzeHash = async (page, h) => { await page.evaluate((x) => { location.hash = x; }, h); await warte(page, 400); };
 const konfig = (page) => page.evaluate(() => window.__FAKE.tabellen.fahrschulen.find((f) => f.id === "fs-test-1").konfiguration);
-const SOLL = ["Fahrschule", "Preise & Pakete", "Vertrag & Briefkopf", "Zahlungen & Mails", "Belege & Quittungen", "Punktesystem", "Fristen", "Nachrichten-Vorlagen", "Fahrstunden & Kalender", "Online-Buchung", "Nachbesetzung", "Online-Anmeldung", "Löschen & Rückgängig", "Zeiterfassung", "Team & Zugänge", "Sicherheit (PIN)", "Backups", "Darstellung & Start"];
+const SOLL = ["Fahrschule", "Preise & Pakete", "Vertrag & Briefkopf", "Zahlungen & Mails", "Belege & Quittungen", "Punktesystem", "Fristen", "Nachrichten-Vorlagen", "Fahrstunden & Kalender", "Online-Buchung", "Nachbesetzung", "Online-Anmeldung", "Löschen & Rückgängig", "Zeiterfassung", "Team & Zugänge", "Sicherheit (PIN)", "Backups", "Darstellung", "Nutzungsbedingungen"];
 
 try {
   // E1 Leiste
@@ -101,7 +101,7 @@ try {
     pruefe("E2g", "unbekanntes Thema: erstes Thema, kein Fehler", (await aktivesThema(b.page)) === "fahrschule" && !b.konsole.length ? null : b.konsole);
     // alle Themen öffnen, keines leer, Platzhalter nennt „kommt bald“
     const leer = [];
-    for (const id of ["fahrschule", "preise", "zahlungen", "fristen", "vorlagen", "kalender", "team", "sicherheit", "backups", "darstellung"]) {
+    for (const id of ["fahrschule", "preise", "zahlungen", "fristen", "vorlagen", "kalender", "team", "sicherheit", "backups", "darstellung", "nutzung"]) {
       await setzeHash(b.page, "#einstellungen?thema=" + id);
       const t = (await b.page.locator("#esBox").innerText()).trim();
       if (t.length < 15 || (await aktivesThema(b.page)) !== id) leer.push(id);
@@ -286,7 +286,7 @@ try {
     pruefe(`E10b ${b}`, "Thema offen: Inhalt statt Liste, „‹ Alle Themen“ da", !s2[0] && s2[1] && s2[2] ? null : JSON.stringify(s2));
     await page.click(".es-zurueck"); await warte(page, 400);
     pruefe(`E10c ${b}`, "„‹ Alle Themen“ zurück zur Liste", (await page.evaluate(() => !!document.querySelector(".es-themen").offsetParent)) ? null : "Liste fehlt");
-    for (const id of ["fahrschule", "preise", "zahlungen", "kalender", "team", "sicherheit", "darstellung"]) {
+    for (const id of ["fahrschule", "preise", "zahlungen", "kalender", "team", "sicherheit", "darstellung", "nutzung"]) {
       await setzeHash(page, "#einstellungen?thema=" + id);
       const r = await page.evaluate(() => ({ breit: document.documentElement.scrollWidth - window.innerWidth, ueber: [...document.querySelectorAll("#esBox *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).length, klein: [...document.querySelectorAll("#esBox .knopf, #esBox .es-wert, #esBox button, #esBox .zm-wahl")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44).map((e) => e.className || e.tagName) }));
       pruefe(`E10d ${b} ${id}`, "nichts wischt seitlich, nichts ragt raus, Knöpfe und Felder ≥ 44 px", r.breit <= 0 && r.ueber === 0 && !r.klein.length ? null : JSON.stringify(r));
@@ -444,7 +444,7 @@ try {
     const { page, ctx, konsole } = await oeffne({ breite: b, hoehe: h, hash: "#einstellungen?thema=fahrschule" });
     const r = await page.evaluate(() => { const z = document.querySelector(".es-zurueck").getBoundingClientRect(), t = document.querySelector(".es-titel"), h1 = document.getElementById("titel"); return { zw: Math.round(z.width), zh: Math.round(z.height), links: z.left < 40, titel: t.textContent, titelSichtbar: !!t.offsetParent, h1: !!h1.offsetParent, doppelt: [...document.querySelectorAll("#esBox .es-abschnitt")].filter((x) => x.offsetParent && x.textContent.trim() === t.textContent).length }; });
     pruefe(`EF4 ${b}x${h}`, "Zurück-Pfeil links (≥ 44 px), Themenname als Titel, „Einstellungen“ nicht doppelt, Themenname nicht doppelt", r.zw >= 44 && r.zh >= 44 && r.links && r.titel === "Fahrschule" && r.titelSichtbar && !r.h1 && r.doppelt === 0 ? null : JSON.stringify(r));
-    for (const id of ["fahrschule", "preise", "zahlungen", "team", "sicherheit", "darstellung"]) {
+    for (const id of ["fahrschule", "preise", "zahlungen", "team", "sicherheit", "darstellung", "nutzung"]) {
       await setzeHash(page, "#einstellungen?thema=" + id);
       const q = await page.evaluate(() => ({ breit: document.documentElement.scrollWidth - window.innerWidth, ueber: [...document.querySelectorAll("#esBox *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).length }));
       pruefe(`EF5 ${b}x${h} ${id}`, "nichts wischt seitlich", q.breit <= 0 && q.ueber === 0 ? null : JSON.stringify(q));

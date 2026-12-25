@@ -285,7 +285,7 @@ function anmeldenServer(email, pw) {
 
 /* ============================================================ Attrappe im Browser ============================================================ */
 function attrappeEinbauen() {
-  const KEY = "sb-oectrvkjunntzsggyhxv-auth-token";
+  let KEY = "sb-oectrvkjunntzsggyhxv-auth-token"; // Vorgabe der Bibliothek; das Büro gibt seit v220 einen eigenen storageKey an
   const sitzung = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); return j && j.user ? j : null; } catch (e) { return null; } };
   class Q {
     constructor(t) { this.q = { table: t, op: "select", filters: [], cols: "*", mode: "many", payload: null, opts: null, retSel: false, order: [], range: null, limit: null, count: null, head: false }; }
@@ -328,7 +328,7 @@ function attrappeEinbauen() {
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     },
   };
-  window.supabase = { createClient: () => client };
+  window.supabase = { createClient: (_url, _key, o) => { if (o && o.auth && o.auth.storageKey) KEY = o.auth.storageKey; return client; } };
 }
 
 /* ============================================================ Hilfen für den Browser ============================================================ */
@@ -985,6 +985,23 @@ async function bueroPhase(nutzer, text, breiten) {
   await ctx.close();
 }
 if (!process.env.W18_NUR || /C/.test(process.env.W18_NUR)) {
+  // v220: Das Büro-Konto in der App: nur der Hinweis mit der Adresse. Die Nutzungsbedingungen bestätigt es im Büro, nicht hier.
+  await pruefe("C0", "[Büro] Anmeldung in der App: nur die Hinweis-Seite, keine Nutzungsbedingungen, Abmelden führt zurück zur Anmeldung", async () => {
+    const { ctx, page } = await neuerKontext(360, 780); page.__wo = "app-bea"; const f = [];
+    try {
+      const vorher = tab.profiles.find((p) => p.id === BUERO.id).agb_akzeptiert_version;
+      await page.goto(basis + "index.html", { waitUntil: "load", timeout: 20000 });
+      await page.waitForSelector("#loginOverlay:not(.hidden) #loEmail", { state: "visible", timeout: 15000 });
+      await page.fill("#loEmail", BUERO.email); await page.fill("#loPass", PW); await page.click("#loBtn");
+      if (!(await page.waitForSelector("#bueroHinweis", { timeout: 15000 }).catch(() => null))) return "kein Hinweis";
+      await warte(page, 800);
+      if (await page.evaluate(() => !!document.getElementById("agbGate") || !!_fsAgg)) f.push("Nutzungsbedingungen oder Gesamtansicht in der App");
+      if ((await page.getAttribute("#bhAdresse", "href")) !== basis + "buero.html") f.push("Adresse: " + (await page.getAttribute("#bhAdresse", "href")));
+      if (tab.profiles.find((p) => p.id === BUERO.id).agb_akzeptiert_version !== vorher) f.push("Zustimmung in der App gespeichert");
+      await page.click("#bhAbmelden"); await page.waitForSelector("#loginOverlay:not(.hidden) #loEmail", { state: "visible", timeout: 15000 }).catch(() => f.push("Anmeldung erscheint nicht"));
+    } finally { await ctx.close(); }
+    return f;
+  });
   await bueroPhase(BUERO, "Büro", [1366, 1024]);
   await bueroPhase(LEITUNG, "Leitung (Büro-Seite)", [1366]);
 }
