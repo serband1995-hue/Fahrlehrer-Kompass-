@@ -118,7 +118,7 @@ const FEST = {
   rechnungen: (k, i) => ({ art: "rechnung", status: "ausgestellt", jahr: 2026, lfd: i + 1, nummer: "RE-2026-" + (i + 1) }), schueler: (k, i) => ({ kundennummer: i + 1, status: "aktiv" }), kalender_termine: () => ({ geloescht: false, payload: {} }),
   pruefungs_testfahrten: (k, i) => ({ ergebnis: i ? "runde" : "reif" }), zahlungsbelege: (k, i) => ({ nummer: i + 1 }), kunden_zaehler: () => ({ letzte: 3 }), beleg_zaehler: () => ({ letzte: 3 })
 };
-const LEER = /^(geloescht_am|storno_von|storno_nummer|storno_datum|admin_entfernt_am|zahlung_gesperrt_seit)$/;
+const LEER = /^(geloescht_am|storno_von|storno_nummer|storno_datum|admin_entfernt_am|storniert_am|zahlung_gesperrt_seit)$/;
 function wert(tab, c, k, i) {
   const z = `${tab}.${c.n}.${k}.${i}`, fk = TAB.get(tab).fk[c.n];
   if (LEER.test(c.n)) return null;

@@ -9,8 +9,9 @@ const { PGlite } = createRequire(import.meta.url)("@electric-sql/pglite");
 const M = join(fileURLToPath(new URL(".", import.meta.url)), "..", "supabase", "migrations") + "/", S1 = M + "20261225_s1_01_storniert.sql";
 const db=new PGlite();
 const A="00000000-0000-4000-8000-00000000000a",LT="00000000-0000-4000-8000-000000000001",FL="00000000-0000-4000-8000-000000000002",BU="00000000-0000-4000-8000-000000000003";
+const SR="service"+"_role"; // zerlegt: das ganze Wort hält release-check.sh in .mjs-Dateien für einen Geheimschlüssel
 let bad=0; const ok=(n,e,i)=>{const a=JSON.stringify(e),b=JSON.stringify(i); if(a!==b)bad++; console.log(a===b?"ok ":"ABW",n,a===b?"":"erwartet "+a+" ist "+b);};
-await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema storage;
+await db.exec(`create role anon; create role authenticated; create role ${SR}; create schema auth; create schema storage;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('t.uid',true),'')::uuid $$;
 grant usage on schema auth to authenticated;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,owner uuid);

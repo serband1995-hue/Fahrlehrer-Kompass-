@@ -1,4 +1,5 @@
 // P7 (22.12.2026): „Gelöscht ist gelöscht“ in echtem Postgres (PGlite): höchstens 7 Tage, ohne Ausnahme, von Hand sofort, Rechte, Merkliste der Dateien, Rückweg.
+// Prüft nur P7 selbst. Seit S1 (20261225_s1_01) bleiben gefahrene und unterschriebene Stunden stehen; das prüft storniert-sql-test.mjs.
 // Dazu die Logik der Edge Function dokumente-aufraeumen mit einer Attrappe.
 // Aufruf: NODE_PATH=/tmp/w15-pg/node_modules node --experimental-strip-types scripts/papierkorb7-sql-test.mjs
 import { readFileSync } from "node:fs";

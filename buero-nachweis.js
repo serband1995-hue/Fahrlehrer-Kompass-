@@ -8,7 +8,9 @@
    Unterschrift des Schülers, Aufzeichnung „in geeigneter Form“ → NACHWEIS_NEU_AB schaltet das Druckbild um.
    Spur in der Datenbank: Trigger trg_termin_zz_nachweis_spur (supabase/migrations/20261121_nachweis_01_termin_spur.sql).
    Ändert jemand Datum, Uhrzeit, Art oder Schüler einer unterschriebenen Stunde, setzt der Trigger signed=false und
-   legt den alten Abdruck in payload.signaturUngueltig ab. Gelöscht wird nie hart (geloescht=true, Papierkorb). */
+   legt den alten Abdruck in payload.signaturUngueltig ab. Gelöscht wird nie hart (geloescht=true, Papierkorb).
+   S1 (25.12.2026): Gefahrene und unterschriebene Stunden bleiben beim Löschen als „storniert“ gespeichert (Spalte storniert_am, setzt nur der
+   Server: 20261225_s1_01_storniert.sql). Datenbank ohne diese Spalte: alles wie vorher (nwStornoDa). */
 "use strict";
 const NACHWEIS_NEU_AB = "2027-07-01";
 let nwAlle = []; // Stunden des offenen Nachweises (für die Doppel-Prüfung beim Nachtragen)
@@ -63,7 +65,7 @@ async function nwLaden(sid) {
     spur.push(...(r.data || []));
   }
   spur.sort((a, b) => String(b.geaendert_am).localeCompare(String(a.geaendert_am)));
-  return { aktiv: alle.filter((t) => !t.geloescht), papierkorb: alle.filter((t) => t.geloescht), spur, spurFehlt };
+  return { aktiv: alle.filter((t) => !t.geloescht), papierkorb: alle.filter((t) => t.geloescht && !t.storniert_am), storniert: alle.filter((t) => t.geloescht && t.storniert_am), spur, spurFehlt };
 }
 
 // Kennzahlen für Übersicht und Druck
@@ -119,8 +121,8 @@ function nwFehlerText(e, sonst) {
   if (/Zahlung ausstehend/.test(e.message || "")) return typeof ZAHLUNG_MELDUNG === "string" ? ZAHLUNG_MELDUNG : "Zahlung ausstehend";
   return e.code === "P0001" ? "die Leitung hat diesen Termin entfernt" : e.message;
 }
-// P7 (22.12.2026): Gelöscht ist gelöscht. Alles liegt höchstens 7 Tage im Papierkorb, auch gefahrene und unterschriebene Stunden, dann löscht es
-// der Server endgültig (papierkorb_leeren). Kein Archiv, keine einstellbare Frist mehr.
+// P7 (22.12.2026): Alles liegt höchstens 7 Tage im Papierkorb, dann löscht es der Server endgültig (papierkorb_leeren). Keine einstellbare Frist mehr.
+// S1: Gefahrene und unterschriebene Stunden kommen gar nicht in den Papierkorb, sie stehen in der Liste „Storniert“.
 function nwStorno(t) { const s = (t.payload || {}).storno; return s && typeof s === "object" ? s : null; }
 function nwPapierkorbText(t) {
   const st = nwStorno(t);
@@ -131,7 +133,7 @@ function nwSpurWer(p) { return p.bearbeiter || (teamPerson(p.geaendert_von) || {
 function nwSpurZeile(p, t) {
   const wann = new Date(p.geaendert_am).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
   const was = p.feld === "angelegt" ? `Fahrstunde nachgetragen (${esc(nwSpurWert(p, p.neu))})`
-    : p.feld === "geloescht" ? (p.neu === "true" ? "in den Papierkorb gelegt" : "aus dem Papierkorb zurückgeholt")
+    : p.feld === "geloescht" ? (p.neu === "true" ? "gelöscht" : "zurückgeholt")
     : p.feld === "endgueltig_geloescht" ? `endgültig gelöscht (${esc(nwSpurWert(p, p.alt))})`
     : p.feld === "signed" ? (p.neu === "true" ? "vom Schüler unterschrieben" : "Unterschrift ungültig oder entfernt")
     : `${esc(NW_FELD[p.feld] || p.feld)} ${esc(nwSpurWert(p, p.alt))} → ${esc(nwSpurWert(p, p.neu))}`;
@@ -163,17 +165,18 @@ function nwUebersichtHTML(x, d, st) {
       <span class="nw-us">${usTxt}</span>
       <span class="nw-knoepfe"><button type="button" class="knopf klein" data-nwaendern="${esc(t.id)}">Ändern</button><button type="button" class="knopf klein" data-nwloeschen="${esc(t.id)}" aria-label="Fahrstunde vom ${esc(datumDE(t.datum))} löschen">Löschen</button></span></li>`;
   }).join("");
-  const termin = (id) => d.aktiv.concat(d.papierkorb).find((t) => t.id === id);
+  const st0 = (d.storniert || []).slice().sort((a, b) => String(b.datum + (b.von || "")).localeCompare(a.datum + (a.von || ""))), termin = (id) => d.aktiv.concat(d.papierkorb, st0).find((t) => t.id === id);
   return `${nwKachelnHTML(x, st)}
     ${st.fehlt.length ? `<div class="nw-fehlt"><b>Noch offen</b><ul>${st.fehlt.map((f) => `<li${f.dringend ? ' class="dringend"' : ""}>${esc(f.t)}</li>`).join("")}</ul></div>` : `<p class="nw-fehlt gut"><b>✓ Alles da.</b></p>`}
     ${planHinweis.length ? `<p class="fl-warnung bald">${planHinweis.map(esc).join("<br>")}. Im Nachweis stehen nur Fahrten mit Datum und Uhrzeit: bitte nachtragen.</p>` : ""}
     ${st.geplant.length ? `<p class="leise klein">Noch geplant: ${st.geplant.length} Termin${st.geplant.length === 1 ? "" : "e"} (zählen erst, wenn sie gefahren sind).</p>` : ""}
     <div class="nw-kopf"><h3>Gefahrene Stunden (${st.gelaufen.length})</h3><button type="button" class="knopf klein" id="nwNeu">+ Fahrstunde nachtragen</button></div>
     ${zeilen ? `<ul class="nw-liste">${zeilen}</ul>` : `<p class="leise klein">Noch keine gefahrene Stunde im Kalender.</p>`}
-    <details class="nw-details"><summary>Papierkorb (${d.papierkorb.length})</summary>
-      ${d.papierkorb.length ? `<ul class="nw-liste">${d.papierkorb.map((t) => `<li class="nw-zeile"><span class="nw-wann">${esc(datumDE(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")}</span><span class="nw-was">${esc(nwArtText(t))}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}${pkNichtZurueck(t) ? "<br>" + esc(pkNichtZurueck(t)) : ""}</span></span><span class="nw-knoepfe">${pkNichtZurueck(t) ? "" : `<button type="button" class="knopf klein" data-nwzurueck="${esc(t.id)}">Wiederherstellen</button>`}</span></li>`).join("")}</ul>` : `<p class="leise klein">Leer. Gelöschte Stunden landen hier und lassen sich 7 Tage lang zurückholen.</p>`}
+    ${st0.length ? `<details class="nw-details" data-nwkasten="storniert"><summary>Storniert (${st0.length})</summary>${ST_KOPF}<ul class="nw-liste">${st0.map((t) => stZeile(t)).join("")}</ul></details>` : ""}
+    <details class="nw-details" data-nwkasten="papierkorb"><summary>Papierkorb (${d.papierkorb.length})</summary>
+      ${d.papierkorb.length ? `<ul class="nw-liste">${d.papierkorb.map((t) => `<li class="nw-zeile"><span class="nw-wann">${esc(datumDE(t.datum))} ${esc(t.von || "")}–${esc(t.bis || "")}</span><span class="nw-was">${esc(nwArtText(t))}, ${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(nwPapierkorbText(t))}${pkNichtZurueck(t) ? "<br>" + esc(pkNichtZurueck(t)) : ""}</span></span><span class="nw-knoepfe">${pkNichtZurueck(t) ? "" : `<button type="button" class="knopf klein" data-nwzurueck="${esc(t.id)}">Wiederherstellen</button>`}</span></li>`).join("")}</ul>` : `<p class="leise klein">${nwStornoDa() ? "Leer. Gelöschte Stunden lassen sich hier 7 Tage lang zurückholen. Gefahrene und unterschriebene Stunden stehen unter „Storniert“." : "Leer. Gelöschte Stunden landen hier und lassen sich 7 Tage lang zurückholen."}</p>`}
     </details>
-    <details class="nw-details"><summary>Verlauf der Änderungen (${d.spur.length})</summary>
+    <details class="nw-details" data-nwkasten="verlauf"><summary>Verlauf der Änderungen (${d.spur.length})</summary>
       ${d.spurFehlt ? `<p class="leise klein">Verlauf konnte nicht geladen werden.</p>` : d.spur.length ? `<ul class="nw-spur">${d.spur.map((p) => `<li>${nwSpurZeile(p, termin(p.datensatz_id))}</li>`).join("")}</ul>` : `<p class="leise klein">Noch keine Änderung. Jede Änderung wird hier mit Name, Zeit, altem und neuem Wert festgehalten.</p>`}
     </details>
     <label class="wahl nw-teil"><input type="checkbox" id="nwTeil"> Teil-Nachweis (Ausbildung abgebrochen oder Fahrschule gewechselt)</label>`;
@@ -215,11 +218,11 @@ function nwInhalt(ziel, sid, opt) {
   const teilBox = () => { const z = hier(); if (!z) return null; return (nah(opt.teilZiel) || z).querySelector("#nwTeil"); };
   const zeichneNw = (daten) => {
     const z = hier(); if (!z) return;
-    const offen = [...z.querySelectorAll("details")].map((e) => e.open);
+    const offen = [...z.querySelectorAll("details[open]")].map((e) => e.dataset.nwkasten);
     d = daten; nwAlle = d.aktiv || [];
     st = nwStand(x, d);
     z.innerHTML = nwUebersichtHTML(x, d, st);
-    z.querySelectorAll("details").forEach((e, i) => { if (offen[i]) e.open = true; });
+    z.querySelectorAll("details").forEach((e) => { if (offen.includes(e.dataset.nwkasten)) e.open = true; });
     if (opt.teilZiel) { const l = z.querySelector(".nw-teil"); const t = nah(opt.teilZiel); if (l && t) { t.replaceChildren(l); } }
     const box = teilBox();
     if (box) { box.checked = !!NW.teil[sid]; box.addEventListener("change", () => { NW.teil[sid] = box.checked; }); } // Haken je Schüler merken
@@ -227,6 +230,7 @@ function nwInhalt(ziel, sid, opt) {
     z.querySelectorAll("[data-nwaendern]").forEach((b) => b.addEventListener("click", () => nwStundeDialog(x, d.aktiv.find((t) => t.id === b.dataset.nwaendern), neu)));
     z.querySelectorAll("[data-nwloeschen]").forEach((b) => b.addEventListener("click", () => nwLoeschen(d.aktiv.find((t) => t.id === b.dataset.nwloeschen), neu)));
     z.querySelectorAll("[data-nwzurueck]").forEach((b) => b.addEventListener("click", () => nwWiederherstellen(d.papierkorb.find((t) => t.id === b.dataset.nwzurueck), neu)));
+    stBinden(z, d.storniert || [], neu);
     nwKnoepfeSperren();
   };
   const neu = async () => {
@@ -267,11 +271,13 @@ async function nachweisDialog(sid) {
 // Büro-Kalender im Speicher nachziehen (nur Termine im geladenen Zeitraum)
 function nwMerken(zeile) {
   NW.merk = Date.now(); // laufende Ladungen sind ab jetzt zu alt
+  ST.zeit = 0; if (zeile && ST.daten) ST.daten = ST.daten.filter((t) => t.id !== zeile.id);
   if (!zeile) return;
+  if (typeof KONTO_VOLL !== "undefined") delete KONTO_VOLL[zeile.schueler_id]; // Schülerkonto: ganzen Verlauf neu holen (sonst zählt eine alte Stunde weiter)
   const c = NW_FAHRT_ARTEN.includes(zeile.art || "fahrstunde") ? NW.stand[zeile.schueler_id] : null; // gemerkten Stand sofort nachziehen (kein altes Bild beim Neuzeichnen)
   if (c) {
-    c.aktiv = c.aktiv.filter((t) => t.id !== zeile.id); c.papierkorb = c.papierkorb.filter((t) => t.id !== zeile.id);
-    (zeile.geloescht ? c.papierkorb : c.aktiv).push(zeile);
+    c.aktiv = c.aktiv.filter((t) => t.id !== zeile.id); c.papierkorb = c.papierkorb.filter((t) => t.id !== zeile.id); c.storniert = (c.storniert || []).filter((t) => t.id !== zeile.id);
+    (!zeile.geloescht ? c.aktiv : zeile.storniert_am ? c.storniert : c.papierkorb).push(zeile);
     c.aktiv.sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || String(a.id).localeCompare(String(b.id)));
   }
   const i = S.termine.findIndex((t) => t.id === zeile.id);
@@ -282,8 +288,8 @@ function nwMerken(zeile) {
 // payload frisch lesen, damit eine Unterschrift oder ein Fahrcheck aus der App nicht überschrieben wird
 // Mit Zeitstempel: geschrieben wird nur, wenn die Stunde inzwischen nicht von der App geändert wurde (sonst ginge z. B. eine frische Unterschrift verloren)
 async function nwFrisch(id) {
-  const r = await supa.from("kalender_termine").select("payload,aktualisiert_am").eq("id", id).maybeSingle();
-  return r && !r.error && r.data ? { payload: r.data.payload || {}, am: r.data.aktualisiert_am } : null;
+  const r = await supa.from("kalender_termine").select("*").eq("id", id).maybeSingle();
+  return r && !r.error && r.data ? { payload: r.data.payload || {}, am: r.data.aktualisiert_am, zeile: r.data } : null;
 }
 async function nwFrischePayload(id) { const f = await nwFrisch(id); return f ? f.payload : null; }
 
@@ -369,10 +375,18 @@ function nwKurzSperren() {
   setTimeout(() => k.forEach((b) => { if (b.isConnected) b.disabled = false; }), 400);
 }
 
-/* K7 / 🗣 Serband 18.12.2026 („Ich will nichts stornieren. Hat die Fahrstunde nicht stattgefunden, muss ‚Löschen‘ dran stehen.“):
-   Der Knopf heißt immer „Löschen“, keine Grund-Abfrage. Nicht unterschriebene Stunde: sofort weg, „Rückgängig“. Unterschriebene Stunde:
-   eine kurze Rückfrage. Geschrieben wird nur geloescht=true; gelaufene oder unterschriebene Stunden bewahrt die Datenbank selbst auf
-   (trg_termin_zy_papierkorb, termin_ist_nachweis: 5 Jahre, § 31 FahrlG). So geht auch keine Unterschrift aus der App verloren. */
+/* Löschen. 🗣 Serband 18.12.2026 („Ich will nichts stornieren. Hat die Fahrstunde nicht stattgefunden, muss ‚Löschen‘ dran stehen.“): Der Knopf
+   heißt immer „Löschen“. S1, 🗣 25.12.2026: Hat die Stunde schon begonnen (oder ist sie unterschrieben), kommt ein Fenster mit der Frage „Hat die
+   Stunde stattgefunden?“ und dem Grund. Antwort und Grund stehen in payload.storno, ob die Stunde bleibt, entscheidet der Server. Alles andere
+   (geplant, Ausfall) wie vorher: sofort weg, nur geloescht=true, mit „Rückgängig“. */
+function nwStornoDa() { return typeof KR.loeschFrage === "function" && !!KR.LOESCH_GRUENDE && typeof terminSpalteDa === "function" && terminSpalteDa("storniert_am"); }
+// Muss die Stunde einzeln gelöscht werden (mit Frage, ohne Absage-Mail)? "unterschrieben" | "begonnen" | "" = darf mit anderen zusammen abgesagt werden
+const NW_EINZELN = { unterschrieben: "Unterschrieben, bitte einzeln löschen", begonnen: "Hat schon begonnen, bitte einzeln löschen" };
+function nwEinzeln(t) {
+  if (!t || !NW_FAHRT_ARTEN.includes(t.art || "fahrstunde")) return "";
+  if (nwIstUnterschrieben(t)) return "unterschrieben";
+  return nwIstNachweis(t) || (nwStornoDa() && KR.loeschFrage(t)) ? "begonnen" : "";
+}
 function nwIstNachweis(t) {
   const p = t.payload || {};
   if (p.signed || (p.signaturUngueltig && typeof p.signaturUngueltig === "object")) return true;
@@ -391,45 +405,114 @@ async function nwLoeschen(t, nachher) {
   try { await nwLoeschenEcht(t, nachher); } finally { NW.laeuft = false; NW.sperreBis = Date.now() + 500; nwKnoepfeSperren(); }
 }
 async function nwLoeschenEcht(t, nachher) {
-  if (nwIstUnterschrieben(t) && !(await bestaetige("Unterschriebene Stunde löschen?", "Sie verschwindet aus dem Nachweis und aus der Zählung.", "Löschen", "Abbrechen", true))) return;
+  const art = nwStornoDa() ? KR.loeschFrage(t) : "";
+  if (art) { nwLoeschDialog(t, art, nachher); return; }
+  if (nwIstUnterschrieben(t) && !(await bestaetige("Unterschriebene Stunde löschen?", "Sie verschwindet aus dem Nachweis und aus der Zählung.", "Löschen", "Abbrechen", true))) return; // Datenbank ohne „Storniert“
   const res = await supa.from("kalender_termine").update({ geloescht: true, aktualisiert_am: new Date().toISOString() }).eq("id", t.id).select("*");
   if (res.error || !res.data || !res.data.length) { toast("Nicht gelöscht: " + nwFehlerText(res.error, "keine Berechtigung oder gerade geändert"), true); return; }
-  PK.zeit = 0; nwMerken(res.data[0]); zeichne(); nachher();
-  toastUndo("Fahrstunde gelöscht", async () => { await nwWiederherstellen(res.data[0], nachher, true); });
+  nwGeloescht(res.data[0], nachher);
+}
+function nwGeloescht(zeile, nachher) {
+  PK.zeit = 0; nwMerken(zeile); zeichne(); nachher();
+  toastUndo(zeile.storniert_am ? "Fahrstunde gelöscht, gespeichert als „storniert“" : "Fahrstunde gelöscht", async () => { await nwWiederherstellen(zeile, nachher, true); });
+}
+// Name für Fenster und Listen; ohne Akte (gelöscht oder gewechselt) steht das da
+function nwSchueler(t) { return schuelerName(t.schueler_id) || String((t.payload || {}).name || "").trim() || (t.schueler_id ? "Schüler gelöscht" : "ohne Schüler"); }
+function nwWann(t) { return `${datumDE(t.datum)}${t.von ? `, ${t.von}${t.bis ? "–" + t.bis : ""} Uhr` : ""}`; }
+function nwLoeschDialog(t, art, nachher) {
+  if (document.querySelector("dialog[open] .nw-loeschen")) return;
+  const frage = art === "frage";
+  const folge = { ja: "Sie verschwindet aus Kalender und Nachweis und zählt nicht mehr mit. Gespeichert bleibt sie als „storniert“.\nStimmt nur die Zeit oder der Schüler nicht? Dann ändere lieber den Termin.",
+    nein: "Sie lässt sich noch 7 Tage aus dem Papierkorb zurückholen. Danach ist sie für immer weg.",
+    unterschrieben: "Der Schüler hat unterschrieben. Die Stunde bleibt deshalb als „storniert“ gespeichert. Sie verschwindet aus Kalender und Nachweis und zählt nicht mehr mit." };
+  const dlg = oeffneDialog("Stunde löschen", `<div class="nw-loeschen" data-entwurf>
+      <p><b>${esc(nwSchueler(t))}</b><br>${esc(nwWann(t))}</p>
+      ${frage ? `<fieldset class="nw-wahl nw-janein"><legend>Hat die Stunde stattgefunden?</legend>${[["ja", "Ja"], ["nein", "Nein"]].map(([w, n]) => `<label><input type="radio" name="stattgefunden" value="${w}"> ${n}</label>`).join("")}</fieldset>` : ""}
+      <p class="nw-folge" aria-live="polite"></p>
+      <fieldset class="nw-wahl" data-nwgruende hidden></fieldset>
+      <label class="nw-anderer" hidden>Welcher Grund?<input type="text" name="grundtext" maxlength="120" autocomplete="off"><span class="leise klein">Bitte keine Namen eintragen.</span></label>
+    </div>`, async (form) => {
+    const antwort = frage ? (form.querySelector("input[name=stattgefunden]:checked") || {}).value : "ja";
+    if (!antwort) { toast("Bitte Ja oder Nein auswählen.", true); return false; }
+    const wahl = form.querySelector("input[name=grund]:checked");
+    if (!wahl) { toast("Bitte einen Grund auswählen.", true); return false; }
+    const grund = (wahl.value || form.grundtext.value).trim().slice(0, 120);
+    if (!grund) { toast("Bitte den Grund eintragen.", true); form.grundtext.focus(); return false; }
+    // Frisch lesen und nur schreiben, wenn sich seitdem nichts geändert hat: so geht keine Unterschrift aus der App verloren
+    const f = await nwFrisch(t.id);
+    if (!f) { toast("Nicht gelöscht: Die Stunde konnte nicht gelesen werden.", true); return false; }
+    const z = f.zeile, anders = () => { nwMerken(z); zeichne(); nachher(); return true; };
+    if (z.geloescht) { toast("Die Stunde ist schon gelöscht.", true); return anders(); }
+    if (KR.loeschFrage(z) !== art || ["datum", "von", "bis", "art", "schueler_id"].some((k) => (z[k] || "") !== (t[k] || ""))) { toast("Die Stunde wurde inzwischen geändert. Bitte ansehen und noch einmal löschen.", true); return anders(); }
+    const jetzt = new Date().toISOString(), von = (typeof PIN !== "undefined" && PIN && PIN.person && PIN.person.name) || (S.profil && S.profil.name) || null;
+    const payload = Object.assign({}, f.payload, { storno: { grund, am: jetzt, von, stattgefunden: antwort === "ja" }, korrekturGrund: grund }); // korrekturGrund nimmt der Server heraus (Verlauf)
+    let q = supa.from("kalender_termine").update({ geloescht: true, payload, aktualisiert_am: jetzt }).eq("id", t.id);
+    if (f.am) q = q.eq("aktualisiert_am", f.am);
+    const res = await q.select("*");
+    if (res.error || !res.data || !res.data.length) { toast("Nicht gelöscht: " + nwFehlerText(res.error, "Die Stunde wurde gerade in der App geändert. Bitte noch einmal versuchen."), true); return false; }
+    NW.sperreBis = Date.now() + 500; // Doppelklick trifft nicht die nachgerückte Zeile
+    nwGeloescht(res.data[0], nachher); nwKnoepfeSperren(); nwKurzSperren();
+    return true;
+  }, "Löschen");
+  const box = dlg.querySelector(".nw-loeschen"), gruende = box.querySelector("[data-nwgruende]"), anderer = box.querySelector(".nw-anderer");
+  const zeige = (antwort, sperren) => {
+    box.querySelector(".nw-folge").textContent = folge[antwort];
+    gruende.innerHTML = `<legend>Warum löschst du sie?</legend>${KR.LOESCH_GRUENDE[antwort === "nein" ? "nein" : "ja"].concat("").map((g) => `<label><input type="radio" name="grund" value="${esc(g)}"${sperren ? " disabled" : ""}> ${esc(g || "Anderer Grund")}</label>`).join("")}`;
+    gruende.hidden = false; anderer.hidden = true;
+    const felder = [...gruende.querySelectorAll("input")];
+    if (sperren) setTimeout(() => felder.forEach((f) => { f.disabled = false; }), 600); // Doppeltipp auf Ja oder Nein wählt keinen Grund
+  };
+  box.addEventListener("change", (e) => {
+    const alt = dlg.querySelector(".dialog-meldung"); if (alt) alt.remove(); // „Bitte Ja oder Nein auswählen“ ist erledigt
+    if (e.target.name === "stattgefunden") zeige(e.target.value, true);
+    if (e.target.name === "grund") { anderer.hidden = !!e.target.value; if (!e.target.value) anderer.querySelector("input").focus(); }
+  });
+  if (!frage) zeige("unterschrieben", false);
 }
 // R2n M2: Bevor eine künftige Fahrstunde zurückkommt, frisch prüfen, ob die Zeit inzwischen weg ist (online gebucht, Schülern angeboten
 // oder vergeben, anderer Termin). "" = frei, sonst der Grund in einfachen Worten. Lesefehler → nicht zurückholen.
 // sofort = „Rückgängig“ direkt nach dem Löschen: was sich schon vorher im Kalender überschnitt, zählt dann nicht.
+// S1: Online gebucht nur zurück, wenn die Buchung noch gilt. Storniertes auch in der Vergangenheit prüfen (sonst zählt eine neu eingetragene Stunde doppelt).
 async function nwZeitVergeben(t, sofort) {
+  const fehlt = (e) => !!e && (e.code === "42P01" || e.code === "PGRST205"); // Tabelle gibt es (noch) nicht
+  const buchungId = t && (t.payload || {}).onlineBookingId;
+  if (buchungId && !sofort) {
+    const r = await supa.from("public_bookings").select("status").eq("id", buchungId).maybeSingle();
+    if (r.error && !fehlt(r.error)) return "die Online-Buchung konnte nicht geprüft werden, bitte nochmal versuchen";
+    if (!r.error && (!r.data || r.data.status !== "bestaetigt")) return "die Online-Buchung gilt nicht mehr, bitte die Stunde neu eintragen";
+  }
   if (!t || !t.fahrlehrer_id || !t.datum || !t.von || !NW_FAHRT_ARTEN.includes(t.art || "fahrstunde")) return "";
   const jetzt = new Date(), heute = KR.todayISO(), jetztMin = jetzt.getHours() * 60 + jetzt.getMinutes();
-  if (nwVorbei(t, heute, jetztMin)) return "";
-  const von = KR.hm2min(t.von), bis = t.bis ? KR.hm2min(t.bis) : 1440;
-  const trifft = (x) => von < (x.bis ? KR.hm2min(x.bis) : 1440) && bis > (x.von ? KR.hm2min(x.von) : 0);
-  const fehlt = (e) => !!e && (e.code === "42P01" || e.code === "PGRST205"); // Tabelle gibt es (noch) nicht
+  const vorbei = nwVorbei(t, heute, jetztMin);
+  if (vorbei && (sofort || !t.storniert_am)) return "";
+  const ende = (x) => (x.bis ? KR.terminEndeMin(x.von, x.bis) : 1440); // über Mitternacht zählt mit
+  const von = KR.hm2min(t.von), bis = ende(t);
+  const trifft = (x) => von < ende(x) && bis > (x.von ? KR.hm2min(x.von) : 0);
   const lies = (tab, spalten) => supa.from(tab).select(spalten).eq("fahrlehrer_id", t.fahrlehrer_id).eq("datum", t.datum);
+  const andererTermin = (l) => (l || []).some((x) => x.id !== t.id && !x.geloescht && !x.admin_entfernt_am && !(vorbei && x.art === "block") && !["abgebrochen", "storniert", "abgesagt", "nicht erschienen"].includes(String(x.status || "")) && trifft(x)) ? "zu der Zeit steht schon ein anderer Termin im Kalender" : "";
+  const termine = () => lies("kalender_termine", "id, von, bis, art, status, geloescht, admin_entfernt_am");
+  if (vorbei) { const te = await termine(); return te.error ? "die Zeit konnte nicht geprüft werden, bitte nochmal versuchen" : andererTermin(te.data); }
   const [bu, an, te] = await Promise.all([
     lies("public_bookings", "id, von, bis, status, merged_lesson_id"),
     lies("nachbesetzung_angebote", "von, bis, status, ablauf_am, buchung_id"),
-    lies("kalender_termine", "id, von, bis, status, geloescht, admin_entfernt_am"),
+    termine(),
   ]);
   if ((bu.error && !fehlt(bu.error)) || (an.error && !fehlt(an.error)) || te.error) return "die Zeit konnte nicht geprüft werden, bitte nochmal versuchen";
   const buchungen = bu.data || [];
-  if (buchungen.some((b) => b.status === "bestaetigt" && b.merged_lesson_id !== t.id && trifft(b))) return "die Zeit ist inzwischen online gebucht";
+  if (buchungen.some((b) => b.status === "bestaetigt" && b.merged_lesson_id !== t.id && b.id !== buchungId && trifft(b))) return "die Zeit ist inzwischen online gebucht";
   const laeuft = (a) => a.status === "reserviert" || (a.status === "offen" && Date.parse(a.ablauf_am) > Date.now())
     || (a.status === "vergeben" && !!bu.error); // sonst sagt die Buchung selbst, ob die Zeit weg ist (eigene Stunde, verschoben, abgesagt)
   const angebot = (an.data || []).find((a) => laeuft(a) && trifft(a));
   if (angebot) return angebot.status === "vergeben" ? "die Zeit ist inzwischen an einen Schüler vergeben" : "die Zeit wird gerade Schülern angeboten, bitte zuerst das Angebot zurückziehen";
   if (sofort) return "";
-  const anderer = (te.data || []).some((x) => x.id !== t.id && !x.geloescht && !x.admin_entfernt_am && !["abgebrochen", "storniert", "abgesagt", "nicht erschienen"].includes(String(x.status || "")) && trifft(x));
-  return anderer ? "zu der Zeit steht schon ein anderer Termin im Kalender" : "";
+  return andererTermin(te.data);
 }
 async function nwWiederherstellen(t, nachher, still) {
   if (!t) return;
   const vergeben = await nwZeitVergeben(t, still);
   if (vergeben) { toast("Nicht zurückgeholt: " + vergeben, true); return; }
   const res = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).eq("id", t.id).select("*");
-  if (res.error || !res.data || !res.data.length) { toast("Zurückholen ging nicht: " + nwFehlerText(res.error, "keine Berechtigung"), true); return; }
+  if (res.error || !res.data || !res.data.length || res.data[0].geloescht) { toast("Zurückholen ging nicht: " + nwFehlerText(res.error, "keine Berechtigung"), true); return; }
   PK.zeit = 0; nwMerken(res.data[0]); zeichne(); nachher();
   toast(still ? "Fahrstunde ist wieder da" : "Fahrstunde wiederhergestellt");
 }
@@ -517,20 +600,23 @@ async function pkHolen() {
   try {
     if (!PK.geleert) { PK.geleert = true; try { await supa.rpc("papierkorb_leeren"); } catch (e) { /* alte Datenbank: ohne */ } }
     const spalten = "id,datum,von,bis,art,fahrlehrer_id,schueler_id,status,payload,aktualisiert_am";
-    const hol = (sp) => supa.from("kalender_termine").select(sp).eq("fahrschule_id", S.fsId).eq("geloescht", true).order("aktualisiert_am", { ascending: false }).limit(PK_MAX);
-    let r = await hol(spalten + ",geloescht_am,admin_entfernt_am");
+    const hol = (sp, ohneStorno) => { const q = supa.from("kalender_termine").select(sp).eq("fahrschule_id", S.fsId).eq("geloescht", true); return (ohneStorno ? q.is("storniert_am", null) : q).order("aktualisiert_am", { ascending: false }).limit(PK_MAX); };
+    // S1: Storniertes schon auf dem Server ausschließen, sonst nimmt es dem Papierkorb die Plätze weg. Datenbank ohne die Spalte: wie vorher
+    let r = await hol(spalten + ",geloescht_am,admin_entfernt_am,storniert_am", true);
+    if (r.error) r = await hol(spalten + ",geloescht_am,admin_entfernt_am");
     if (r.error) r = await hol(spalten + ",geloescht_am");
     if (r.error) r = await hol(spalten);
     if (fs !== S.fsId) return; // während des Ladens Fahrschule gewechselt
     if (r.error) { PK.fehler = r.error.message; PK.daten = PK.daten || []; }
     // Von der Leitung entfernte Termine gehören nicht in den Papierkorb (gesperrt, lassen sich nicht zurückholen)
-    else { PK.fehler = ""; PK.voll = (r.data || []).length >= PK_MAX; PK.daten = (r.data || []).filter((t) => t.art !== "block" && !t.admin_entfernt_am); }
+    else { PK.fehler = ""; PK.voll = (r.data || []).length >= PK_MAX; PK.daten = (r.data || []).filter((t) => t.art !== "block" && !t.admin_entfernt_am && !t.storniert_am); }
     PK.zeit = Date.now();
   } finally { PK.laedt = false; }
 }
 function pkArt(t) { return NW_FAHRT_ARTEN.includes(t.art || "fahrstunde") ? nwArtText(t) : (ARTEN[t.art] || t.art || "Termin"); }
-// Abgesagte Prüfung (Prüfungstafel hat die Verknüpfung gelöst) und online gebuchte Stunde (Absage ist raus): nicht zurückholen
-function pkNichtZurueck(t) { return t.art === "pruefung" ? "Prüfung: bitte auf der Prüfungstafel neu planen" : (t.payload || {}).onlineBookingId ? "online gebucht: Absage ist raus, bitte neu buchen" : ""; }
+// Abgesagte Prüfung (Prüfungstafel hat die Verknüpfung gelöst) und online gebuchte Stunde (Absage ist raus): nicht zurückholen.
+// S1: Mit „Nein, hat nicht stattgefunden“ gelöscht ging keine Absage raus; ob die Buchung noch gilt, prüft nwZeitVergeben beim Zurückholen.
+function pkNichtZurueck(t) { return t.art === "pruefung" ? "Prüfung: bitte auf der Prüfungstafel neu planen" : (t.payload || {}).onlineBookingId && (nwStorno(t) || {}).stattgefunden !== false ? "online gebucht: Absage ist raus, bitte neu buchen" : ""; }
 function pkZeile(t) {
   const nein = pkNichtZurueck(t), kurz = `${pkArt(t)} vom ${datumDE(t.datum)}`;
   return `<li class="nw-zeile pk-zeile">${pkKasten(t.id, kurz, PK.gewaehlt)}<span class="nw-wann"><b>${esc(datumDE(t.datum))}</b> ${esc(t.von || "")}–${esc(t.bis || "")}</span>
@@ -541,7 +627,7 @@ function pkHTML() {
   const alle = PK.daten || [];
   return `<details class="karte nw-details pk-karte" id="pkKarte"${PK.offen ? " open" : ""}><summary>Papierkorb (${PK.daten ? alle.length + (PK.voll ? "+" : "") : "…"})</summary>
     ${PK.fehler ? `<p class="leise klein">Papierkorb konnte nicht geladen werden.</p>` : !PK.daten ? `<p class="leise klein">Lädt …</p>` : `
-    <p class="leise klein">Gelöschte Termine liegen hier höchstens ${PK_TAGE} Tage. Danach sind sie für immer weg, auch gefahrene und unterschriebene Stunden.</p>
+    <p class="leise klein">Gelöschte Termine liegen hier höchstens ${PK_TAGE} Tage. Danach sind sie für immer weg${nwStornoDa() ? ". Gefahrene und unterschriebene Stunden stehen unter „Storniert“." : ", auch gefahrene und unterschriebene Stunden."}</p>
     ${PK.voll ? `<p class="leise klein">Gezeigt werden die letzten ${PK_MAX} gelöschten Termine.</p>` : ""}
     ${alle.length ? pkLeisteHTML(true) + `<ul class="nw-liste">${alle.map(pkZeile).join("")}</ul>` : `<p class="leise klein">Keine gelöschten Termine.</p>`}`}
   </details>`;
@@ -588,4 +674,73 @@ function pkZeigen(ziel) {
   };
   neu();
   if (!PK.daten || Date.now() - PK.zeit > 60000) pkHolen().then(() => { if (box.isConnected) neu(); });
+  stZeigen(ziel);
+}
+
+/* ---------- S1: Storniert (Akte › Ausbildungsnachweis und Kalender, unter dem Papierkorb) ----------
+   Gefahrene und unterschriebene Stunden, die gelöscht wurden. Zurückholen: Büro und Leitung. Endgültig löschen: nur Leitung und Super-Admin,
+   einzeln, mit festem Grund und zweiter Rückfrage (stornierte_endgueltig_loeschen prüft beides selbst). */
+const ST = { fs: null, voll: false, daten: null, zeit: 0, lauf: null, offen: false, fehler: "" };
+const ST_KOPF = `<p class="leise klein">Diese Stunden zählen nirgends mit. Sie bleiben fünf Jahre gespeichert, gerechnet ab dem Ende des Jahres, in dem die Ausbildung abgeschlossen wurde.</p>`;
+function stDarfWeg() { return typeof dokLeitung === "function" && dokLeitung() && !!KR.STORNO_WEG_GRUENDE; }
+function stGrundText(t) {
+  const s = nwStorno(t) || {};
+  if (!s.automatisch && s.grund && s.grund !== "ohne Grund") return `Grund: „${s.grund}“`;
+  return nwIstUnterschrieben(t) ? "Unterschrieben, deshalb behalten" : "Nicht beantwortet, deshalb behalten";
+}
+function stZeile(t, mitSchueler) {
+  const kurz = `${nwArtText(t)} vom ${datumDE(t.datum)}`;
+  return `<li class="nw-zeile st-zeile"><span class="nw-wann"><b>${esc(datumDE(t.datum))}</b> ${esc(t.von || "")}–${esc(t.bis || "")}</span>
+    <span class="nw-was">${esc(nwArtText(t))}, ${mitSchueler ? esc(nwSchueler(t)) + ", " : ""}${esc(lehrerName(t.fahrlehrer_id) || "–")}<br><span class="leise klein">${esc(stGrundText(t))}</span></span>
+    <span class="nw-knoepfe"><button type="button" class="knopf klein" data-stzurueck="${esc(t.id)}" aria-label="${esc(kurz)} wiederherstellen">Wiederherstellen</button>${stDarfWeg() ? `<button type="button" class="knopf klein gefahr" data-stweg="${esc(t.id)}" aria-label="${esc(kurz)} endgültig löschen">Endgültig löschen</button>` : ""}</span></li>`;
+}
+function stBinden(box, liste, nachher) {
+  const an = (n, f) => box.querySelectorAll(`[data-st${n}]`).forEach((b) => b.addEventListener("click", () => f(liste.find((t) => t.id === b.getAttribute("data-st" + n)), b)));
+  an("zurueck", async (t, b) => { b.disabled = true; try { await nwWiederherstellen(t, nachher); } finally { if (b.isConnected) b.disabled = false; } });
+  an("weg", (t) => stEndgueltig(t, nachher));
+}
+function stEndgueltig(t, nachher) {
+  if (!t || !stDarfWeg() || document.querySelector("dialog[open] .nw-stweg")) return;
+  oeffneDialog("Endgültig löschen", `<div class="nw-stweg" data-entwurf><p><b>${esc(nwSchueler(t))}</b><br>${esc(nwWann(t))}</p>
+      <p>Diese Stunde muss eigentlich fünf Jahre gespeichert bleiben. Lösche sie nur, wenn der Eintrag falsch war.</p>
+      <fieldset class="nw-wahl"><legend>Warum löschst du sie?</legend>${KR.STORNO_WEG_GRUENDE.map((g) => `<label><input type="radio" name="grund" value="${esc(g)}"> ${esc(g)}</label>`).join("")}</fieldset></div>`, async (form) => {
+    const grund = (form.querySelector("input[name=grund]:checked") || {}).value;
+    if (!grund) { toast("Bitte einen Grund auswählen.", true); return false; }
+    if (!(await bestaetige("Wirklich für immer löschen?", `${nwSchueler(t)}, ${nwWann(t)}\nDas lässt sich nicht zurücknehmen.`, "Ja, für immer löschen", "Nein, behalten", true))) return true;
+    const res = await supa.rpc("stornierte_endgueltig_loeschen", { p_ids: [t.id], p_grund: grund });
+    if (res.error) { toast("Nicht gelöscht: " + nwFehlerText(res.error, "keine Berechtigung"), true); return false; }
+    const weg = (res.data || []).includes(t.id), c = NW.stand[t.schueler_id];
+    NW.merk = Date.now(); ST.zeit = 0;
+    if (weg) { if (c) c.storniert = (c.storniert || []).filter((x) => x.id !== t.id); if (ST.daten) ST.daten = ST.daten.filter((x) => x.id !== t.id); }
+    zeichne(); nachher();
+    if (weg) toast("Endgültig gelöscht"); else toast("Nicht gelöscht: Die Stunde wurde inzwischen zurückgeholt oder geändert. Die Liste wird neu geladen.", true);
+    return true;
+  }, "Weiter");
+}
+function stHolen() { return ST.lauf || (ST.lauf = stLesen().finally(() => { ST.lauf = null; })); }
+async function stLesen() {
+  const fs = S.fsId, los = Date.now();
+  const r = await supa.from("kalender_termine").select("id,datum,von,bis,art,fahrlehrer_id,schueler_id,status,payload,aktualisiert_am,geloescht_am,admin_entfernt_am,storniert_am")
+    .eq("fahrschule_id", fs).eq("geloescht", true).not("storniert_am", "is", null).order("datum", { ascending: false }).order("id").limit(PK_MAX);
+  if (fs !== S.fsId) return;
+  if (r.error) { ST.fehler = r.error.message || "Fehler"; ST.daten = ST.daten || []; }
+  else { ST.fehler = ""; ST.voll = (r.data || []).length >= PK_MAX; ST.daten = (r.data || []).filter((t) => !t.admin_entfernt_am); }
+  ST.zeit = NW.merk >= los ? 0 : Date.now(); // währenddessen gelöscht oder zurückgeholt: gleich noch einmal
+}
+// Lädt erst beim Aufklappen
+function stZeigen(ziel) {
+  if (!nwStornoDa()) return;
+  if (ST.fs !== S.fsId) Object.assign(ST, { fs: S.fsId, daten: null, zeit: 0, fehler: "", voll: false });
+  let box = ziel.querySelector("#buStorniert");
+  if (!box) { box = document.createElement("div"); box.id = "buStorniert"; ziel.appendChild(box); }
+  const laden = () => { if (!ST.daten || Date.now() - ST.zeit > 60000) stHolen().then(() => { if (box.isConnected) neu(); }); };
+  const neu = () => {
+    const l = ST.daten || [];
+    box.innerHTML = `<details class="karte nw-details pk-karte" id="stKarte"${ST.offen ? " open" : ""}><summary>Storniert${ST.daten && !ST.fehler ? ` (${l.length}${ST.voll ? "+" : ""})` : ""}</summary>${ST_KOPF}
+      ${ST.fehler ? `<p class="leise klein">Die Liste konnte nicht geladen werden.</p>` : !ST.daten ? `<p class="leise klein">Lädt …</p>` : `${ST.voll ? `<p class="leise klein">Gezeigt werden die ${PK_MAX} neuesten Stunden. Ältere stehen in der Schüler-Akte beim Ausbildungsnachweis.</p>` : ""}
+      ${l.length ? `<ul class="nw-liste">${l.map((t) => stZeile(t, true)).join("")}</ul>` : `<p class="leise klein">Keine stornierten Stunden.</p>`}`}</details>`;
+    const k = box.querySelector("#stKarte"); k.addEventListener("toggle", () => { ST.offen = k.open; if (k.open) laden(); });
+    stBinden(box, l, () => {});
+  };
+  neu();
 }

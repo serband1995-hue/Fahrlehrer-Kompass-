@@ -830,6 +830,20 @@ body.kiosk .rollen-streifen{display:none;}
 .pk-zeile .nw-knoepfe{flex-wrap:wrap;justify-content:flex-end;}
 @media (max-width:1300px){.nw-zeile.pk-zeile{grid-template-columns:32px minmax(0,1fr);}.pk-zeile .pk-kasten{grid-row:1/span 2;align-self:start;}.pk-zeile .nw-wann,.pk-zeile .nw-was{grid-column:2;}.pk-zeile .nw-knoepfe{grid-column:2;justify-content:flex-start;}}
 @media (max-width:640px){.nw-zeile.pk-zeile .nw-knoepfe{grid-column:1/-1;}}
+/* S1: Fenster „Stunde löschen“ (Frage, Grund) und Liste „Storniert“ */
+.nw-wahl{border:0;margin:14px 0 0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;}
+.nw-wahl[hidden],.nw-anderer[hidden]{display:none;}
+.nw-janein{grid-template-columns:1fr 1fr;}
+.nw-wahl legend{padding:0;margin-bottom:8px;font-weight:600;}
+.nw-wahl label{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--r-feld);background:var(--surface);cursor:pointer;min-width:0;overflow-wrap:anywhere;}
+.nw-wahl label:has(input:checked){border-color:var(--txt);background:var(--surface-2);font-weight:600;}
+.nw-wahl input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--txt);}
+.nw-folge{white-space:pre-line;margin:14px 0 0;}.nw-folge:empty{display:none;}
+.nw-anderer{display:grid;gap:6px;margin-top:12px;font-weight:600;}.nw-anderer .leise{font-weight:400;}
+.nw-anderer input{width:100%;min-width:0;min-height:46px;padding:0 12px;border:1px solid var(--feld);border-radius:var(--r-klein);background:var(--bg);font:inherit;font-weight:400;}
+.nw-zeile.st-zeile{grid-template-columns:200px minmax(0,1fr) auto;}
+.st-zeile .nw-knoepfe{flex-wrap:wrap;justify-content:flex-end;}
+@media (max-width:1000px){.nw-zeile.st-zeile{grid-template-columns:minmax(0,1fr);}.st-zeile .nw-wann,.st-zeile .nw-was,.st-zeile .nw-knoepfe{grid-column:1;}.st-zeile .nw-knoepfe{justify-content:flex-start;}}
 .dok-im-korb{flex-wrap:wrap;}.dok-im-korb .dok-info{flex:1 1 0;min-width:0;}.dok-korb .pk-leiste{border-bottom:0;}
 @media (max-width:640px){.dok-im-korb .dok-knoepfe{flex:1 1 100%;}}
 .nw-spur li{padding:4px 0;border-bottom:1px solid var(--line-soft);font-size:15px;}

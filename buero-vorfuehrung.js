@@ -655,6 +655,36 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
   function kopie(x) { return JSON.parse(JSON.stringify(x)); }
   function tabelle(name) { if (!F.tabellen[name]) F.tabellen[name] = []; return F.tabellen[name]; }
 
+  // S1: Spalte storniert_am und der Auslöser trg_termin_zy_papierkorb (supabase/migrations/20261225_s1_01_storniert.sql), vereinfacht.
+  // Datenbank ohne die Spalte (Tests: F.spaltenFehlen): wie vorher
+  const stornoSpalte = () => !((F.spaltenFehlen || {}).kalender_termine || []).includes("storniert_am");
+  if (stornoSpalte()) tabelle("kalender_termine").forEach((t) => { if (!("storniert_am" in t)) t.storniert_am = null; });
+  function terminPapierkorb(alt, r) {
+    if (!stornoSpalte()) return;
+    if (!r.geloescht) { if (alt.geloescht) { r.geloescht_am = r.storniert_am = null; if (r.payload) delete r.payload.storno; } return; }
+    if (alt.geloescht) { r.geloescht_am = alt.geloescht_am; if (alt.storniert_am) Object.assign(r, kopie(alt), { aktualisiert_am: r.aktualisiert_am }); return; }
+    const st = (r.payload || {}).storno, frage = KR.loeschFrage ? KR.loeschFrage(r) : "";
+    r.geloescht_am = new Date().toISOString();
+    r.storniert_am = frage === "unterschrieben" || (frage && !(st && st.stattgefunden === false)) ? r.geloescht_am : null;
+    if (r.storniert_am && !st) r.payload = Object.assign({}, r.payload, { storno: { am: r.geloescht_am, grund: "ohne Grund", automatisch: true } });
+  }
+  function terminWeg(ids, darf, grund) { // endgültig löschen, mit Spur ohne Schülerdaten
+    const weg = tabelle("kalender_termine").filter((t) => ids.includes(t.id) && t.geloescht && !t.admin_entfernt_am && darf(t)), si = meineSitzung(), per = si && personen().find((x) => x.id === si.person);
+    F.tabellen.kalender_termine = tabelle("kalender_termine").filter((t) => !weg.includes(t));
+    weg.forEach((t) => tabelle("aenderungsprotokoll").push({ id: tabelle("aenderungsprotokoll").length + 1, fahrschule_id: t.fahrschule_id, tabelle: "kalender_termine", datensatz_id: t.id, feld: "endgueltig_geloescht", alt: `${t.datum} ${t.von || ""}–${t.bis || ""}`, neu: t.art, geaendert_von: (F.session && F.session.user && F.session.user.id) || null, geaendert_am: new Date().toISOString(), bearbeiter: per ? per.name : null, grund }));
+    return weg.map((t) => t.id);
+  }
+  const TERMIN_RPC = {
+    papierkorb_leeren: () => 0,
+    termine_endgueltig_loeschen: ({ p_ids }) => terminWeg(p_ids, (t) => !t.storniert_am, "Von Hand endgültig gelöscht"),
+    stornierte_endgueltig_loeschen: ({ p_ids, p_grund }) => {
+      if (!(KR.STORNO_WEG_GRUENDE || []).includes(p_grund)) throw new Error("Bitte einen Grund auswählen");
+      if (!["fahrschule_admin", "super_admin"].includes(meinProfil().rolle)) throw new Error("Das darf nur die Leitung");
+      return terminWeg(p_ids, (t) => !!t.storniert_am, "Vor Ablauf gelöscht: " + p_grund);
+    },
+  };
+  for (const [k, f] of Object.entries(TERMIN_RPC)) if (!F.rpcs[k]) F.rpcs[k] = f;
+
   // Wie der Trigger trg_termin_zz_nachweis_spur (supabase/migrations/20261121_nachweis_01_termin_spur.sql)
   function terminSpur(alt, r) {
     const p = r.payload || {}; const grund = p.korrekturGrund || null; delete p.korrekturGrund;
@@ -1093,7 +1123,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
             Object.assign(r, n, { aktualisiert_am: new Date().toISOString() });
             const f2 = w21TagNachziehen(r, alt); if (f2) { Object.assign(r, alt); return { data: null, error: { message: f2 } }; }
           }
-        } else daten.forEach((r) => { const alt = kopie(r); Object.assign(r, kopie(this.werte)); if (this.name === "kalender_termine") { w21KalenderSchutz(alt, r); terminSpur(alt, r); } if (this.name === "arbeitszeiten") azSpur(alt, r); if (this.name === "kalender_pruefungen") w21KpNachPt(r, alt); if (this.name === "schueler" && this.werte && "inaktiv_seit" in this.werte) r.archiv_auto_pt = null; });
+        } else daten.forEach((r) => { const alt = kopie(r); Object.assign(r, kopie(this.werte)); if (this.name === "kalender_termine") { w21KalenderSchutz(alt, r); terminPapierkorb(alt, r); terminSpur(alt, r); } if (this.name === "arbeitszeiten") azSpur(alt, r); if (this.name === "kalender_pruefungen") w21KpNachPt(r, alt); if (this.name === "schueler" && this.werte && "inaktiv_seit" in this.werte) r.archiv_auto_pt = null; });
         if (this.name === "pruefungstermine" || this.name === "kalender_pruefungen") archivDemo(daten.map((r) => r.schueler_id)); // R1/T2
         if (this.name === "fahrschule_pakete") paketStempel(daten);
       } else if (this.art === "delete") {

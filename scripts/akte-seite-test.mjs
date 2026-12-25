@@ -27,6 +27,11 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 let probleme = 0, ok = 0;
 const fehler = (t) => { probleme++; console.log("FEHLER:", t); };
 const pruef = (bed, t) => { if (bed) ok++; else fehler(t); };
+// S1 (v218): Fenster „Stunde löschen“: Nein, Grund; doppelt = Doppelklick auf „Löschen“
+async function loeschFenster(page, doppelt) {
+  const f = page.locator("dialog[open]:has(.nw-loeschen)").last(); await f.locator("label:has(input[value=nein])").click(); await page.waitForTimeout(700);
+  await f.locator("label:has-text('Ausgefallen')").click(); const b = f.locator("footer button[value=ok]"); if (doppelt) await b.dblclick({ delay: 20 }); else await b.click();
+}
 
 async function oeffne({ breite = 1366, hoehe = 860, heute, dunkel = false }) {
   const tag = heute || new Date().toISOString().slice(0, 10);
@@ -116,9 +121,9 @@ const sid = testSchueler();
   await page.locator(`[data-snachweis="${sid}"]`).click(); await page.waitForTimeout(600);
   pruef((await page.evaluate(() => location.hash)).includes("reiter=nachweis") && await page.locator(`.akte-tabs [aria-current="page"][data-akte-reiter="nachweis"]`).count() === 1, "Knopf Nachweis landet nicht im Reiter");
   await page.waitForSelector("#akteNachweis .nw-zeile");
-  // Löschen im Reiter wirkt direkt
+  // Löschen im Reiter: gefahrene Stunde mit Frage und Grund (S1)
   const vorher = await page.locator("#akteNachweis .nw-liste").first().locator(".nw-zeile").count();
-  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await page.waitForTimeout(900);
+  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await loeschFenster(page); await page.waitForTimeout(900);
   pruef(await page.locator("#akteNachweis .nw-liste").first().locator(".nw-zeile").count() === vorher - 1, "Löschen im Reiter: Zeile bleibt");
   pruef(await page.locator(".toast-undo").count() === 1, "Löschen im Reiter: kein Rückgängig");
   await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(800);
@@ -154,7 +159,9 @@ const sid = testSchueler();
   await gehe(`akte?id=${sid}&reiter=nachweis`);
   await page.waitForSelector("#akteNachweis .nw-zeile");
   const n0 = await page.locator("#akteNachweis .nw-liste").first().locator(".nw-zeile").count();
-  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().dblclick({ delay: 20 }); await page.waitForTimeout(1200);
+  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().dblclick({ delay: 20 }); await page.waitForTimeout(300);
+  pruef(await page.locator("dialog[open]").count() === 1, "B1: Doppelklick öffnet nicht genau ein Fenster");
+  await loeschFenster(page, true); await page.waitForTimeout(1200);
   pruef(await page.locator("#akteNachweis .nw-liste").first().locator(".nw-zeile").count() === n0 - 1, "B1: Doppelklick löscht nicht genau eine Stunde");
   await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(800);
   // B2 Haken Teil-Nachweis bleibt
@@ -162,7 +169,7 @@ const sid = testSchueler();
   await page.evaluate(() => ladeDaten()); await page.waitForTimeout(1200);
   pruef(await page.isChecked("#akteTeil #nwTeil"), "B2: Haken Teil-Nachweis springt nach dem Neuladen zurück");
   await page.waitForTimeout(600);
-  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await page.waitForTimeout(1000);
+  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await loeschFenster(page); await page.waitForTimeout(1000);
   pruef(await page.isChecked("#akteTeil #nwTeil"), "B2: Haken springt nach dem Löschen zurück");
   await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(800);
   const [popup] = await Promise.all([page.waitForEvent("popup"), page.click("#akteNwDruck")]); await popup.waitForLoadState();
@@ -220,12 +227,12 @@ const sid = testSchueler();
   pruef(await page.locator("#akteAk #akZugangKnopf").count() === 1, "K2: Akademie-Zugang fehlt");
   // R1: Haken Teil-Nachweis genau einmal im Dokument, auch nach Löschen und Rückgängig (Seite und Fenster)
   await gehe(`akte?id=${sid}&reiter=nachweis`); await page.waitForSelector("#akteNachweis .nw-zeile"); await page.waitForTimeout(500);
-  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await page.waitForTimeout(1200);
+  await page.locator("#akteNachweis .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await loeschFenster(page); await page.waitForTimeout(1200);
   pruef(await page.locator("#nwTeil").count() === 1, "R1: nach Löschen " + await page.locator("#nwTeil").count() + " × Haken Teil-Nachweis");
   await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(1200);
   pruef(await page.locator("#nwTeil").count() === 1, "R1: nach Rückgängig " + await page.locator("#nwTeil").count() + " × Haken Teil-Nachweis");
   await page.evaluate((s) => nachweisDialog(s), sid); await page.waitForSelector("dialog[open] .nw-kacheln");
-  await page.locator("dialog[open] .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await page.waitForTimeout(1200);
+  await page.locator("dialog[open] .nw-zeile:has(.marke-pill.gelb) [data-nwloeschen]").first().click(); await loeschFenster(page); await page.waitForTimeout(1200);
   pruef(await page.locator("dialog[open] #nwTeil").count() === 1, "R1: im Fenster nach Löschen nicht genau ein Haken");
   await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(1000);
   await page.click("dialog[open] [data-schliessen] >> nth=0"); await page.waitForTimeout(500);

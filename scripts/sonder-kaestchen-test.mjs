@@ -518,12 +518,13 @@ await pruefe("K28", "Abruf vom Server: hat ein anderes Gerät den Termin auf 1 K
 
 // ---------- W13 PR 3: Kästchen folgen ihrem Termin ----------
 // Hilfe: Abruf vom Server mit einer Zeile für Termin id (oder ohne Zeile = abgesagt/gelöscht)
-async function abruf(id, zeile) {
-  return p.evaluate(async ({ id, zeile }) => {
+// S1: ohne Zeile fragt der Abruf nach, ob sie gelöscht ist – geloescht:false = der Server kennt sie nicht als gelöscht
+async function abruf(id, zeile, geloescht = true) {
+  return p.evaluate(async ({ id, zeile, geloescht }) => {
     const altSupa = window.getSupa, altP = _authProfile, altU = _authUser;
     // ohne Zeile: die anderen Termine kommen weiter vom Server (sonst greift die Sicherheitssperre „Server liefert nichts“)
     const rows = zeile ? [zeile] : DB.lessons.filter((x) => x.id !== id).map((x) => ({ id: x.id, schueler_id: x.sid, datum: x.date, von: x.von, bis: x.bis, art: x.art, fahrzeug: x.fahrzeug || null, status: x.status, aktualisiert_am: new Date(0).toISOString(), payload: { note: x.note, fc: x.fc } }));
-    const mk = () => { const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: rows, error: null }), then: undefined }; return q; };
+    const mk = () => { const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: rows, error: null }), in: (_s, ids) => ({ eq: async (s, v) => ({ data: s === "geloescht" && v === true && geloescht && ids.includes(id) ? [{ id }] : [], error: null }) }), then: undefined }; return q; };
     window.getSupa = () => ({ from: () => mk(), rpc: async () => ({ data: [], error: null }) });
     _authUser = { id: "u-erfunden" }; _authProfile = { fahrschule_id: "fs-erfunden" };
     try {
@@ -532,7 +533,7 @@ async function abruf(id, zeile) {
       const mem = _abglLaden(); DB.lessons.forEach((x) => { mem.termine[x.id] = _abglWertVon("termine", x); }); _abglSpeichern(mem); // wie nach dem Hochladen
       await pullTermineZuweisungen();
     } finally { window.getSupa = altSupa; _authProfile = altP; _authUser = altU; }
-  }, { id, zeile });
+  }, { id, zeile, geloescht });
 }
 const serverZeile = (t, aend) => Object.assign({ id: t.id, schueler_id: "s1", datum: t.date, von: t.von, bis: t.bis, art: "sonder", fahrzeug: null, status: "geplant",
   aktualisiert_am: new Date(Date.now() + 1e5).toISOString(), payload: { note: "Überlandfahrt", fc: null, srcSonder: t.key, srcSonderIdx: t.idx, srcSonderMin: 90 } }, aend);
@@ -725,20 +726,26 @@ await pruefe("K45", "Tippfehler im Büro (bis vor von, 0 Minuten): die Kästchen
   return plan[1] === T && plan[2] === T && l.srcSonderMin === 90 ? null : `Plan ${JSON.stringify(plan)} min ${l.srcSonderMin}`;
 });
 
-await pruefe("K46", "Abruf: eine schon gefahrene Sonderfahrt, die vom Server verschwindet, bleibt im Plan abgehakt; eine künftige, die einem anderen Fahrlehrer gegeben wurde, ebenso (Daten 2, Fable H2)", async () => {
+await pruefe("K46", "Abruf: eine schon gefahrene Sonderfahrt, die vom Server verschwindet, bleibt im Plan abgehakt, solange sie dort nicht gelöscht ist (S1: gelöscht → Kästchen frei); eine künftige, die einem anderen Fahrlehrer gegeben wurde, ebenso (Daten 2, Fable H2)", async () => {
   const f = [];
   await p.evaluate(() => __t.setze(90));
   await p.evaluate(() => commitSonderZeit(DB.students.find((x) => x.id === "s1"), "nacht", 0, "2026-10-05", "19:30"));
   let t = (await p.evaluate(() => __t.termine("s1")))[0];
-  await abruf(t.id, null);
+  await abruf(t.id, null, false);
   let plan = await p.evaluate(() => __t.plan("s1", "nacht"));
   if (plan[0] !== "2026-10-05" || plan[1] !== "2026-10-05") f.push(`gefahren: Plan ${JSON.stringify(plan)}`);
+  await p.evaluate(() => __t.setze(90));
+  await p.evaluate(() => commitSonderZeit(DB.students.find((x) => x.id === "s1"), "nacht", 0, "2026-10-05", "19:30"));
+  t = (await p.evaluate(() => __t.termine("s1")))[0];
+  await abruf(t.id, null, true);
+  plan = await p.evaluate(() => __t.plan("s1", "nacht"));
+  if (plan[0] || plan[1]) f.push(`gefahren, vom Büro gelöscht: Plan ${JSON.stringify(plan)}`);
   t = await mitTermin();
   // Abruf, bei dem der Server sagt: dieser Termin gehört jetzt einem anderen Fahrlehrer
   await p.evaluate(async (id) => {
     const altSupa = window.getSupa, altP = _authProfile, altU = _authUser;
     const rows = DB.lessons.filter((x) => x.id !== id).map((x) => ({ id: x.id, schueler_id: x.sid, datum: x.date, von: x.von, bis: x.bis, art: x.art, fahrzeug: null, status: x.status, aktualisiert_am: new Date(0).toISOString(), payload: { note: x.note, fc: x.fc } }));
-    const mk = () => { const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: rows, error: null }), then: undefined }; return q; };
+    const mk = () => { const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: rows, error: null }), in: () => ({ eq: async () => ({ data: [], error: null }) }), then: undefined }; return q; };
     window.getSupa = () => ({ from: () => mk(), rpc: async (n, a) => ({ data: n === "termine_nicht_mehr_meine" ? [id] : [], error: null }) });
     _authUser = { id: "u-erfunden" }; _authProfile = { fahrschule_id: "fs-erfunden" };
     try { DB.lessons.find((x) => x.id === id)._syncedAt = 1; const mem = _abglLaden(); DB.lessons.forEach((x) => { mem.termine[x.id] = _abglWertVon("termine", x); }); _abglSpeichern(mem); await pullTermineZuweisungen(); }

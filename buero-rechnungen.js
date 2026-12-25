@@ -212,7 +212,7 @@ async function reAusstellen(ids) {
   try {
     await reLaden(true);
     if (!reBereit()) { toast("Rechnungen gerade nicht abrufbar.", true); return; }
-    const fs = S.fsId, bereit = [], probleme = [], warnungen = [];
+    const fs = S.fsId, bereit = [], probleme = [], warnungen = [], weg = [];
     for (const id of ids) {
       const r = reFinde(id);
       if (!r || r.status !== "entwurf" || r.geloescht_am) { probleme.push("Ein Entwurf ist nicht mehr da oder schon ausgestellt"); continue; }
@@ -225,6 +225,9 @@ async function reAusstellen(ids) {
         if (!voll) { probleme.push(reName(r) + ": ältere Termine konnten nicht geladen werden"); continue; }
         // auch gegen die anderen Entwürfe desselben Stapels prüfen
         const liste = RE.liste.map((y) => (bereit.includes(y) ? Object.assign({}, y, { status: "ausgestellt", nummer: "diesem Stapel" }) : y));
+        // S1: Ist eine Fahrt inzwischen gelöscht oder storniert (auch am Handy oder an einem anderen PC)? Gezählt wird, was gerade frisch gelesen wurde
+        for (const w of RK.weggefallen(r, KR.kontoRechnen(kontoEingabe(x, voll.termine.map(bkTerminFuerZaehler), [], [], null, null))))
+          weg.push(`${reName(r)}: „${w.text}“ vom ${datumDE(w.datum)}: ${w.da ? `Im Konto steht nur noch ${String(w.da).replace(".", ",")} statt ${String(w.menge).replace(".", ",")}. Eine Fahrt ist wohl gelöscht oder storniert.` : "Diese Fahrt ist gelöscht oder storniert."} Bitte aus der Rechnung nehmen.`);
         const konto = kontoFuer(x, voll);
         const d = RK.doppelt(r, konto, liste).concat(RK.ueberschneidung(r, konto, liste));
         if (d.length) warnungen.push(reName(r) + ": „" + d[0].text + "“: Bereits mit " + [...new Set(d.flatMap((y) => y.nummern))].join(", ") + " berechnet – erst stornieren oder Betrag anpassen");
@@ -235,8 +238,8 @@ async function reAusstellen(ids) {
     if (!bereit.length) { toast(probleme.join(" · ") || "Nichts auszustellen.", true); return; }
     const summe = bereit.reduce((a, r) => a + reSumme(r), 0);
     const text = `${bereit.length} Rechnung${bereit.length === 1 ? "" : "en"} über zusammen ${reEuro(summe)} jetzt ausstellen? Danach lassen sie sich nicht mehr ändern oder löschen, nur stornieren.`
-      + (warnungen.length ? "\n\nAchtung, möglicherweise doppelt berechnet:\n" + warnungen.join("\n") : "") + (probleme.length ? "\n\nNicht dabei:\n" + probleme.join("\n") : "");
-    if (!(await (warnungen.length ? reTrotzdem(text) : bestaetige("Rechnung ausstellen?", text, "Ja, ausstellen", "Nein")))) return;
+      + (weg.length ? "\n\nAchtung, Fahrt nicht mehr da:\n" + weg.join("\n") : "") + (warnungen.length ? "\n\nAchtung, möglicherweise doppelt berechnet:\n" + warnungen.join("\n") : "") + (probleme.length ? "\n\nNicht dabei:\n" + probleme.join("\n") : "");
+    if (!(await (warnungen.length || weg.length ? reTrotzdem(text) : bestaetige("Rechnung ausstellen?", text, "Ja, ausstellen", "Nein")))) return;
     let n = 0; const fehler = [];
     for (const r of bereit) {
       const res = await supa.rpc("rechnung_ausstellen", { p_id: r.id, p_stand: r.geaendert_am });
@@ -247,12 +250,12 @@ async function reAusstellen(ids) {
     toast(fehler.length ? `${n} ausgestellt. Nicht ausgestellt: ${fehler.join(" · ")}` : `${n} Rechnung${n === 1 ? "" : "en"} ausgestellt ✓`, fehler.length > 0);
   } finally { RE.arbeitet = false; reNeu(); }
 }
-// Mögliche Doppelabrechnung: ausstellen erst nach ausdrücklichem Haken
+// Mögliche Doppelabrechnung oder gelöschte Fahrt: ausstellen erst nach ausdrücklichem Haken
 function reTrotzdem(text) {
   return new Promise((ok) => {
     let ja = false;
     const dlg = oeffneDialog("Rechnung ausstellen?", `<p style="white-space:pre-line">${esc(text)}</p><div data-entwurf><label class="wahl re-trotzdem"><input type="checkbox" name="trotzdem"> Ich habe das geprüft: trotzdem ausstellen</label></div>`, (form) => {
-      if (!form.trotzdem.checked) { toast("Erst den Haken setzen, oder abbrechen und die alte Rechnung stornieren.", true); return false; }
+      if (!form.trotzdem.checked) { toast("Erst den Haken setzen, oder abbrechen und den Entwurf oder die alte Rechnung prüfen.", true); return false; }
       ja = true; return true;
     }, "Ja, ausstellen", { abbrechenText: "Nein" });
     dlg.addEventListener("close", () => ok(ja));

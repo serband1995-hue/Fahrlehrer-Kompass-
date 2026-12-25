@@ -1903,7 +1903,7 @@ async function archivNachPruefung(sids, opt) {
   for (const s of neu) {
     const absagen = await frageKuenftigeTermine(s, { bereitsArchiviert: true });
     if (!absagen || !absagen.length) continue;
-    await sageTermineAb(absagen, `${s.name} liegt im Archiv, ${absagen.length === 1 ? "1 Termin" : absagen.length + " Termine"} abgesagt`);
+    await sageTermineAb(absagen, archivAbsageText(s.name));
   }
   if (opt && opt.altFrage === false) return; // Spalte/Auslöser fehlt (serverOk false) oder hat nicht archiviert: alte Frage unten
   // Server hat nicht archiviert, obwohl alle Pflichtklassen bestanden sind (Auslöser fehlt): alte Frage
@@ -1978,7 +1978,7 @@ function bindeArchivHinweise(ziel) {
     const s = S.schueler.find((x) => x.id === b.dataset.aterm);
     if (!s) return;
     const absagen = await frageKuenftigeTermine(s, { bereitsArchiviert: true });
-    if (absagen && absagen.length) await sageTermineAb(absagen, `${s.name} liegt im Archiv, ${absagen.length === 1 ? "1 Termin" : absagen.length + " Termine"} abgesagt`);
+    if (absagen && absagen.length) await sageTermineAb(absagen, archivAbsageText(s.name));
     else if (absagen) { /* „Termine lassen“ gewählt: Hinweis bleibt, bis „So lassen“ gedrückt wird */ }
   }));
   ziel.querySelectorAll("[data-alassen]").forEach((b) => b.addEventListener("click", async () => {
@@ -2002,7 +2002,7 @@ async function insArchiv(sid) {
     const absagen = await frageKuenftigeTermine(s);
     if (absagen === null) return;
     if (!(await speichereSchueler(s.id, { inaktiv_seit: KR.todayISO() }, `${s.name} liegt jetzt im Archiv.`)) || !absagen.length) return;
-    await sageTermineAb(absagen, `${s.name} liegt im Archiv, ${absagen.length === 1 ? "1 Termin" : absagen.length + " Termine"} abgesagt`);
+    await sageTermineAb(absagen, archivAbsageText(s.name));
   }
 }
 // Akte: alle Prüfungen des Schülers (Tafel und App), gleicher Tag und gleiche Art nur einmal
@@ -3386,7 +3386,7 @@ function schuelerDialog(id, vorgabe) {
     if (elt.ok && !erg.konflikte.length && !(elt.konflikte || []).length && !(erg.leer && elt.leer && bkAnm && bkAnm.tutWas())) toast(erg.leer && elt.leer ? "Nichts geändert" : archiviert ? `${name} liegt jetzt im Archiv.` : "Gespeichert");
     zeichne();
     if ("fahrlehrer_id" in erg.frei) await verschiebeSchueler(Object.assign({}, basisX, { fahrlehrer_id: basisLehrer }), neuerLehrer);
-    if (absagen.length && archiviert) await sageTermineAb(absagen, `${name} liegt im Archiv, ${absagen.length === 1 ? "1 Termin" : absagen.length + " Termine"} abgesagt`);
+    if (absagen.length && archiviert) await sageTermineAb(absagen, archivAbsageText(name));
     if (bkAnm) {
       await bkAnm.nachSpeichern(id, erg.konflikte); // Werkstatt 13: Verkauf oder Storno des Pakets (merkt sich den Stand, bleibt das Fenster offen)
       // Hinweis Fable (W14): Verkauf, Storno und Zuordnung schreiben paket_id an der Akte vorbei. Die Basis des offenen Fensters
@@ -3987,8 +3987,8 @@ function terminDialog(id, vorgabe) {
     if (KR.hm2min(d.bis) <= KR.hm2min(d.von)) { toast("„Bis“ muss nach „Von“ liegen.", true); return false; }
     const jetzt = new Date().toISOString();
     if (d.absagen) {
-      // K7: ohne Rückfrage (mit Rückgängig). Gelaufene/unterschriebene Nachweis-Stunde: stornieren mit Grund (buero-nachweis.js)
-      if (typeof nwIstNachweis === "function" && NW_FAHRT_ARTEN.includes(t.art || "fahrstunde") && nwIstNachweis(t)) { setTimeout(() => nwLoeschen(t, () => {}), 0); return true; }
+      // K7: ohne Rückfrage (mit Rückgängig). S1: schon begonnen oder unterschrieben → einzeln, mit Frage und Grund, ohne Absage-Mail (buero-nachweis.js)
+      if (typeof nwEinzeln === "function" && nwEinzeln(t)) { setTimeout(() => nwLoeschen(t, () => {}), 0); return true; }
       return sageTermineAb([t], "Termin abgesagt");
     }
     // Ausfall verschoben (wie in der App, _ausfallNeu): der alte Termin bleibt „nicht erschienen“/„abgebrochen“ stehen, die neue Zeit wird ein neuer Termin.
@@ -4128,6 +4128,8 @@ function terminDialog(id, vorgabe) {
   const druck = tdlg.querySelector("[data-anwdruck]");
   if (druck) druck.addEventListener("click", () => druckeAnwesenheit(druck.dataset.anwdruck, (t.payload || {}).lektion, t));
 }
+// Hinweis nach dem Archivieren mit Absagen; nennt auch, was nicht dabei war
+function archivAbsageText(name) { return (ab, nicht, grund) => `${name} liegt im Archiv, ${ab === 1 ? "1 Termin" : ab + " Termine"} abgesagt${nicht ? `, ${nicht} nicht (${grund || "keine Berechtigung oder schon weg"})` : ""}`; }
 // Termine absagen (geloescht: true). 6 Sekunden „Rückgängig“; die Absage-Mail an Online-Buchende geht erst nach Ablauf raus
 // W43: text darf eine Funktion (abgesagt, nicht) sein; erg (optional) bekommt { ab: [ids], nicht: [ids], fehler }
 async function sageTermineAb(termine, text, erg) {
@@ -4136,6 +4138,9 @@ async function sageTermineAb(termine, text, erg) {
   const prf = {};
   for (const t of termine) { if (t._pruefung) prf[t.id] = t; else { const sp = pruefungZuSpiegel(t); if (sp) prf[sp.id] = sp; } }
   termine = termine.filter((t) => !t._pruefung && !pruefungZuSpiegel(t));
+  // S1: Begonnene und unterschriebene Stunden nie gemeinsam und nie mit Absage-Mail (z. B. hat eine zwischen Auswahl und Absage begonnen)
+  const einzeln = typeof nwEinzeln === "function" ? termine.filter((t) => nwEinzeln(t)) : [];
+  termine = termine.filter((t) => !einzeln.includes(t));
   let nPr = 0;
   for (const id of Object.keys(prf)) {
     const g = await speicherePruefung(id, { status: "abgesagt" });
@@ -4143,7 +4148,12 @@ async function sageTermineAb(termine, text, erg) {
     nPr++;
     if (g.kalender_termin_id) S.termine = S.termine.filter((x) => x.id !== g.kalender_termin_id);
   }
-  if (!termine.length) { if (nPr) { zeichne(); toast(txt(nPr, 0)); } return nPr > 0; }
+  const einzelnText = !einzeln.length ? "" : einzeln.length === 1 ? NW_EINZELN[nwEinzeln(einzeln[0])] : "schon begonnen oder unterschrieben, bitte einzeln löschen";
+  if (!termine.length) {
+    if (erg && einzeln.length) { erg.fehler = ""; erg.grund = einzelnText; erg.ab = []; erg.nicht = einzeln.map((t) => t.id); }
+    if (nPr) { zeichne(); toast(txt(nPr, einzeln.length, einzelnText)); } else if (einzeln.length) toast("Nicht abgesagt: " + einzelnText, true);
+    return nPr > 0;
+  }
   // W43: in Stücken zu 100 (lange Adresse bei sehr vielen Terminen); ein fehlgeschlagenes Stück zählt als „nicht abgesagt“
   const res = { data: [], error: null };
   for (let i = 0; i < termine.length; i += 100) {
@@ -4153,7 +4163,8 @@ async function sageTermineAb(termine, text, erg) {
   }
   // W45: Grund für „nicht abgesagt“ – bei Netz-/Serverfehler dessen Text, nicht „keine Berechtigung“
   const teilFehler = res.error;
-  const grund = teilFehler ? dbFehlerText(teilFehler) : "keine Berechtigung oder schon weg";
+  const grund = teilFehler ? dbFehlerText(teilFehler) : einzeln.length ? einzelnText : "keine Berechtigung oder schon weg";
+  termine = termine.concat(einzeln); // ab hier zählen sie als „nicht abgesagt“
   if (res.data.length) res.error = null; // Teilerfolg: die übrigen erscheinen als „nicht“
   if (res.error || !res.data || !res.data.length) { if (erg) { erg.fehler = res.error ? dbFehlerText(res.error) : ""; erg.grund = grund; erg.ab = []; erg.nicht = termine.map((t) => t.id); } toast("Nicht abgesagt: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
   const weg = new Set(res.data.map((r) => r.id));
@@ -4213,10 +4224,12 @@ function holeAbsagenNach() {
   const l = absagenLesen().filter((x) => !(UNDO.offen && UNDO.offen.ids && UNDO.offen.ids.includes(x.id)));
   if (l.length) sendeAbsagen(l.map((x) => x.id));
 }
-// Künftige Termine eines Schülers (heute noch nicht vorbei oder später), ohne Sperrzeiten
-function kuenftigeTermineVon(sid) {
+// Künftige Termine eines Schülers (heute noch nicht vorbei oder später), ohne Sperrzeiten. S1: ohne schon begonnene und unterschriebene
+// Stunden, die löscht man einzeln. auchEinzeln = genau diese
+function kuenftigeTermineVon(sid, auchEinzeln) {
   const heute = KR.todayISO(), jetzt = KR.pad2(new Date().getHours()) + ":" + KR.pad2(new Date().getMinutes());
-  return S.termine.filter((t) => t.schueler_id === sid && t.art !== "block" && !pruefungZuSpiegel(t) && (t.datum > heute || (t.datum === heute && (!t.bis || t.bis > jetzt))));
+  return S.termine.filter((t) => t.schueler_id === sid && t.art !== "block" && !pruefungZuSpiegel(t) && (t.datum > heute || (t.datum === heute && (!t.bis || t.bis > jetzt)))
+    && (typeof nwEinzeln !== "function" || !!nwEinzeln(t) === !!auchEinzeln));
 }
 // Schüler wird archiviert: künftige Termine auch absagen? Ergebnis: null = abgebrochen, sonst die abzusagenden Termine (leer = keine)
 // Künftige, noch nicht gelaufene Prüfungen eines Schülers (sie ersetzen ihre Spiegelzeilen im Kalender)
@@ -4227,12 +4240,13 @@ function kuenftigePruefungenVon(sid) {
 }
 async function frageKuenftigeTermine(x, opt) {
   const pr = kuenftigePruefungenVon(x.id);
-  const l = kuenftigeTermineVon(x.id).concat(pr);
-  if (!l.length) return [];
+  const l = kuenftigeTermineVon(x.id).concat(pr), einzeln = kuenftigeTermineVon(x.id, true);
+  const rest = !einzeln.length ? "" : einzeln.length === 1 ? `Die Stunde am ${datumDE(einzeln[0].datum)} um ${einzeln[0].von} Uhr hat schon begonnen oder ist unterschrieben. Sie bleibt stehen, bitte einzeln löschen.` : `${einzeln.length} Stunden haben schon begonnen oder sind unterschrieben. Sie bleiben stehen, bitte einzeln löschen.`;
+  if (!l.length) { if (einzeln.some((t) => t.datum > KR.todayISO())) await bestaetige("Noch im Kalender", rest, "Verstanden", "Schließen"); return []; } // eine gerade laufende Stunde ist keinen Hinweis wert
   const nT = l.length - pr.length;
   const zahlText = (nT ? (nT === 1 ? "1 künftigen Termin" : nT + " künftige Termine") : "") + (nT && pr.length ? " und " : "") + (pr.length ? (pr.length === 1 ? "1 Prüfung" : pr.length + " Prüfungen") : "");
   const w = await frageDrei(`${zahlText} auch absagen?`,
-    `${opt && opt.bereitsArchiviert ? `${x.name} liegt jetzt im Archiv (bestanden). ` : ""}${x.name} hat noch ${zahlText} (der nächste am ${datumDE(l.map((t) => t.datum).sort()[0])}). Wenn du sie absagst, verschwinden sie beim Fahrlehrer, und online gebuchte Schüler bekommen eine E-Mail. Du kannst die Absage ${Math.round(undoMsFuer(l.length) / 1000)} Sekunden lang rückgängig machen.`,
+    `${opt && opt.bereitsArchiviert ? `${x.name} liegt jetzt im Archiv (bestanden). ` : ""}${x.name} hat noch ${zahlText} (der nächste am ${datumDE(l.map((t) => t.datum).sort()[0])}). Wenn du sie absagst, verschwinden sie beim Fahrlehrer, und online gebuchte Schüler bekommen eine E-Mail. Du kannst die Absage ${Math.round(undoMsFuer(l.length) / 1000)} Sekunden lang rückgängig machen.${rest ? " " + rest : ""}`,
     l.length === 1 ? "Ja, Termin absagen" : "Ja, alle absagen", opt && opt.bereitsArchiviert ? "Nein, Termine lassen" : "Nein, nur archivieren", opt && opt.bereitsArchiviert ? "Später" : "Abbrechen");
   if (w === null) return null;
   return w === "ja" ? l : [];

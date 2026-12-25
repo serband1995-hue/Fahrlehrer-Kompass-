@@ -1836,6 +1836,10 @@ body:not(.light) .fs-buero-link .fbl-ic{color:var(--akzent-bright);}
 .es-act{padding:14px;border-radius:11px;font-size:14px;font-weight:700;background:var(--surface);border:1px solid var(--line);color:var(--txt);text-align:left;}
 .es-act.primary{background:var(--gruen-soft);border-color:var(--gruen-line);color:var(--mint);}
 .es-act.danger{color:#cf5a48;}
+.es-act:disabled{opacity:.5;}
+.sto-frage{font-size:16px;font-weight:700;margin:0 0 10px;color:var(--txt);}
+.sto-wahl{display:flex;gap:8px;margin:0 0 16px;}
+.sto-wahl .es-act{flex:1;min-height:50px;text-align:center;}
 /* W43: Mehrere Termine absagen */
 .cal-mehr{width:44px !important;height:44px !important;font-size:22px;font-weight:800;line-height:1;letter-spacing:.02em;}
 .ma-schnell{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}
@@ -4775,7 +4779,7 @@ function _lokalerDatenEigentuemer() {
 // Entfernt alle personenbezogenen App-Daten vom Gerät (nicht die App-Version und Geräte-Einstellungen).
 function _lokaleNutzerdatenLoeschen() {
   ["serband-app-v1", "serband-sync-stamp", "serband-restore-stamp", "serband-session-cache", "serband-backup-stamp",
-   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", "kompass-kalenderabo-v1", "kompass-buero-aufgaben-v1", OWNER_KEY].forEach(k => {
+   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-zurueck-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", "kompass-kalenderabo-v1", "kompass-buero-aufgaben-v1", OWNER_KEY].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
@@ -5440,16 +5444,18 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
       if (loeschWertFuer) {
         const aktiv = new Set(zuLoeschen);
         for (const id of teil) {
-          if (!loeschWertFuer(id) || geaendertIds.has(id)) continue;
+          const w = loeschWertFuer(id); if (!w || geaendertIds.has(id)) continue;
+          if (w.vorBeginn && aktiv.has(id) && !_zeileBegonnen(noch.find(r => r.id === id))) continue; // S1: noch nicht begonnen, geht unten im Sammel-Update mit
           if (aktiv.has(id) && await _stornoSchreiben(id, nowIso)) selbstWeg.push(id);
           zuLoeschen = zuLoeschen.filter(x => x !== id); _stornoVergessen(id);
         }
       }
+      if (termine) { const z = _zurueckLaden(); zuLoeschen = zuLoeschen.filter(id => !z[id]); } // inzwischen „Rückgängig“
       if (zuLoeschen.length) {
         const upd = Object.assign({}, loeschWert); if (art !== "schueler") upd.aktualisiert_am = nowIso;
         const { error: dErr } = await supa.from(tabelle).update(upd).in("id", zuLoeschen);
         if (dErr) throw dErr;
-        selbstWeg.push(...zuLoeschen);
+        selbstWeg.push(...zuLoeschen); if (loeschWertFuer) zuLoeschen.forEach(_stornoVergessen);
       }
     }
     // Was gelöscht ist oder nicht mehr diesem Fahrlehrer gehört, muss sich das Gerät nicht mehr merken.
@@ -5554,10 +5560,18 @@ function _w46Aufheben(tabelle, lokal) {
   } catch (e) {}
 }
 // Plan-Kästchen einer verknüpften Sonderfahrt freigeben, wenn das Büro den Termin entfernt hat (wie beim Löschen auf dem Gerät).
-// Eine schon gefahrene Sonderfahrt bleibt im Plan abgehakt (Daten 2); nur künftige werden frei.
-function _terminWegPlanFrei(l) {
+// Eine schon gefahrene Sonderfahrt bleibt im Plan abgehakt (Daten 2) – außer sie wurde gelöscht (S1): Storniertes zählt nirgends mit.
+function _terminWegPlanFrei(l, geloescht) {
   const vorbei = (window.KR && KR.terminEndeMin) ? (l.date < todayISO() || (l.date === todayISO() && KR.terminEndeMin(l.von, l.bis) <= new Date().getHours() * 60 + new Date().getMinutes())) : isAbsolved(l.date, l.bis); // über Mitternacht: erst morgen vorbei
-  if (l.srcSonder && !vorbei) { const [sid, grp] = String(l.srcSonder).split(":"); const st = (DB.students || []).find(x => x.id === sid); if (st) _sfFreigeben(st, grp, l); }
+  if (l.srcSonder && (geloescht || !vorbei)) { const [sid, grp] = String(l.srcSonder).split(":"); const st = (DB.students || []).find(x => x.id === sid); if (st) _sfFreigeben(st, grp, l); }
+}
+// S1: Das Büro hat die Sonderfahrt zurückgeholt. Neuere füllt _sfAbgleichen beim Speichern; ältere Verknüpfungen (ohne srcSonderMin) fasst
+// er nicht an, darum hier: leere Kästchen des Termins, die niemand anderem gehören, wieder abhaken.
+function _terminDaPlanFuellen(l) {
+  if (!l.srcSonder || l.srcSonderMin != null || !_sfZaehlt(l)) return;
+  const [sid, grp] = String(l.srcSonder).split(":"); if (l.sid !== sid) return;
+  const st = (DB.students || []).find(x => x.id === sid), arr = st && st.plan && st.plan.sonder && st.plan.sonder[grp]; if (!arr) return;
+  _sfIdx(l).forEach(i => { if (!sfDone(arr[i]) && !_sfTerminZu(sid, grp, i, l)) arr[i] = _sfKaestchen(l); });
 }
 function _w46Melden(tabelle, art, konflikte) {
   const P = _persoenlicheDaten(); let lokalGeaendert = false; const texte = [];
@@ -5573,7 +5587,7 @@ function _w46Melden(tabelle, art, konflikte) {
         mem.termine[e.id] = _abglWertVon("termine", e); lokalGeaendert = true;
         texte.push("Termin " + wann + ": Das Büro hat ihn geändert. Deine Änderung gilt nicht.");
       } else if ((wie === "weg" || wie === "anderer") && e && !_fsAgg && P && Array.isArray(P.lessons)) {
-        const i = P.lessons.indexOf(e); if (i >= 0) { P.lessons.splice(i, 1); try { _terminWegPlanFrei(e); } catch (x) {} }
+        const i = P.lessons.indexOf(e); if (i >= 0) { P.lessons.splice(i, 1); try { _terminWegPlanFrei(e, wie === "weg"); } catch (x) {} }
         delete mem.termine[e.id]; lokalGeaendert = true;
         texte.push("Termin " + wann + (wie === "anderer" ? ": Das Büro hat ihn einem anderen Fahrlehrer gegeben." : ": Das Büro hat ihn gelöscht oder abgesagt.") + " Deine Änderung gilt nicht.");
       } else if (wie === "nichtGeloescht") {
@@ -6202,7 +6216,9 @@ async function pullPublicBookings() {
         }
         if (!warSchonDa) { if (istSperre) sperrenNeu++; else neu.push(r); }
       } else if (r.status === "storniert" && r.merged && !r.cancel_synced) {
-        if (r.merged_lesson_id) deleteLesson(r.merged_lesson_id);
+        // S1: vor Beginn abgesagt = hat nicht stattgefunden; später abgesagt (oder Zeit unbekannt): keine Antwort, der Server behält die Stunde
+        const absageL = r.merged_lesson_id && (DB.lessons || []).find(x => x.id === r.merged_lesson_id);
+        if (absageL) deleteLesson(absageL.id, Object.assign({ grund: "online abgesagt" }, Date.parse(r.storniert_at || "") < Date.parse(absageL.date + "T" + (absageL.von || "00:00")) ? { stattgefunden: false, vorBeginn: true } : {}));
         await supa.from("public_bookings").update({ cancel_synced: true }).eq("id", r.id);
         if (istSperre) sperrenWeg++; else stornos.push(r);
       }
@@ -6720,11 +6736,25 @@ async function pullTermineZuweisungen() {
       if (!fErr && Array.isArray(fremd)) weggegeben = new Set(fremd);
     }
     // P7: Termine ohne _syncedAt (z. B. aus dem Cloud-Stand eines anderen Geräts), die endgültig gelöscht sind, auch hier entfernen
-    const ohneStand = DB.lessons.filter(l => !remoteIds.has(l.id) && !l._syncedAt && l.id).map(l => l.id); const endgueltigWeg = new Set();
+    // S1: nicht nach einer Stunde fragen, die gerade per „Rückgängig“ zurückkommt – der Server meldet Storniertes nach 24 Stunden als weg
+    const zurueck = _zurueckLaden();
+    const ohneStand = DB.lessons.filter(l => !remoteIds.has(l.id) && !l._syncedAt && l.id && !zurueck[l.id]).map(l => l.id); const endgueltigWeg = new Set();
     for (let i = 0; i < ohneStand.length; i += 150) {
       const { data: w, error: wErr } = await supa.rpc("termine_endgueltig_weg", { p_ids: ohneStand.slice(i, i + 150) });
       if (wErr) break; // alte Datenbank oder kein Netz: nichts entfernen
       (Array.isArray(w) ? w : []).forEach(id => endgueltigWeg.add(id));
+    }
+    // S1: Sonderfahrten, die auf dem Server gelöscht (oder schon endgültig weg) sind: Ihr Kästchen wird frei, auch wenn sie gefahren waren.
+    // Lesefehler brechen ab, sonst wäre der Termin weg und das Kästchen bliebe für immer abgehakt.
+    const sonderFehlt = DB.lessons.filter(l => !remoteIds.has(l.id) && l._syncedAt && l.srcSonder && l.id).map(l => l.id); const bueroGeloescht = new Set(endgueltigWeg);
+    for (let i = 0; i < sonderFehlt.length; i += 150) {
+      const teil = sonderFehlt.slice(i, i + 150);
+      const { data: g, error: gErr } = await supa.from("kalender_termine").select("id").in("id", teil).eq("geloescht", true);
+      if (gErr) throw gErr;
+      (g || []).forEach(r => bueroGeloescht.add(r.id));
+      const { data: w, error: wErr } = await supa.rpc("termine_endgueltig_weg", { p_ids: teil });
+      if (wErr && wErr.code !== "PGRST202") throw wErr;
+      (Array.isArray(w) ? w : []).forEach(id => bueroGeloescht.add(id));
     }
     // Hat eine Brücke geschrieben, während gelesen wurde, sind die Zeilen schon veraltet: Runde verwerfen.
     if (gen !== _abglGen) return;
@@ -6740,9 +6770,10 @@ async function pullTermineZuweisungen() {
         // Kennt das Gerät den Termin schon, fehlt er lokal aber, hat der Fahrlehrer ihn gelöscht und die Brücke
         // hat das noch nicht hochgeladen (4 s Wartezeit, Funkloch, App geschlossen): nicht als „neu“ zurückholen –
         // die Brücke löscht ihn gleich auf dem Server. (Leerer Kalender: Sicherheitssperre wie in der Brücke.)
-        if (mem.termine[r.id] && DB.lessons.length) continue;
+        // S1: Bei der letzten Stunde im Kalender löscht sie _stornoNachholen (mit Merker).
+        if ((mem.termine[r.id] && DB.lessons.length) || _stornoWert(r.id)) continue;
         const l = Object.assign({ id: r.id }, merged, { _syncedAt: remoteTime });
-        DB.lessons.push(l); mem.termine[r.id] = _abglWertVon("termine", l);
+        DB.lessons.push(l); _terminDaPlanFuellen(l); mem.termine[r.id] = _abglWertVon("termine", l);
         // W21: der Server-Spiegel einer Prüfung, die diese App selbst eingeplant hat, ist nichts „Neues von der Fahrschule“
         if (!(_ptIstSpiegel(merged) && (_pt.eigene || []).some(e => e.id === merged.pruefungstermin_id && e.quelle === "app"))) neu++;
         continue;
@@ -6784,7 +6815,7 @@ async function pullTermineZuweisungen() {
         if (!bleibt) {
           delete mem.termine[l.id];
           // W13 PR 3: vom Büro abgesagt oder gelöscht → die Kästchen im Plan werden frei (wie beim Löschen auf dem Gerät)
-          if (!weggegeben.has(l.id)) _terminWegPlanFrei(l);
+          if (!weggegeben.has(l.id)) _terminWegPlanFrei(l, bueroGeloescht.has(l.id));
         }
         return bleibt;
       });
@@ -6830,7 +6861,9 @@ async function doLogout(opts) {
   let testfahrtOffen = false;
   if (window.TF) { try { testfahrtOffen = await TF.vorAbmelden(opts.gesperrt ? 0 : 4000); } catch (e) {} }
   let gesichert = false;
-  if (!opts.gesperrt) { try { gesichert = await pushToCloud(); } catch (e) {} }
+  // S1: Noch nicht übertragene Löschungen und „Rückgängig“ liegen nur auf diesem Gerät – dann auch den Kalender-Abgleich abwarten
+  const stornoOffen = Object.keys(_stornoLaden()).length || Object.keys(_zurueckLaden()).length;
+  if (!opts.gesperrt) { try { gesichert = stornoOffen ? await _eigenesSichern(5000) : await pushToCloud(); } catch (e) {} }
   // W31: noch nicht angekommene Akademie-Aufträge zuerst nachschicken; warten sie danach noch, auch bei geglückter Sicherung fragen
   // (sie liegen nur auf diesem Gerät und gehen beim Abmelden verloren). Ohne Sicherung fragt die Warnung darunter (zählt sie mit).
   let akademieOffen = false;
@@ -9441,6 +9474,7 @@ async function _fsSyncAggJetztKern(){
         if(b){ termineAend.push({mein:t,basis:_fsTeile("kalender_termine",b)}); return; }
         termineUpserts.push(Object.assign(t,{fahrschule_id:_fsAgg.fahrschuleId, geloescht:false, erstellt_von:meineId, aktualisiert_am:nowIso}));
       });
+      await _zurueckNachholen(snap.lessons); // S1
       const termineDeletes=(_fsBaseline.lessons||[]).filter(b=>!b._synthetic&&!curTIds.has(b.id)).map(b=>b.id);
       if(termineUpserts.length){ await _fsNeuAberVorhanden(supa,"kalender_termine",termineUpserts); _fsPruefe(await supa.from("kalender_termine").upsert(termineUpserts,{onConflict:"id"})); _fsInBasis("lessons",snap.lessons,termineUpserts); }
       const tErg=await _fsZeilenSicher(supa,"kalender_termine",termineAend,nowIso);
@@ -9449,7 +9483,7 @@ async function _fsSyncAggJetztKern(){
       // Storno nicht ausgeführt: auch den Verlaufseintrag „… gelöscht: Grund“ (früher „storniert:“) beim Schüler zurücknehmen (Bedienungs-Prüfer 24.11.)
       let histZurueck=false;
       tDel.bleibt.forEach(r=>{
-        if(!_stornoWert(r.id))return;
+        const w=_stornoWert(r.id); if(!w||w.vorBeginn)return;
         const b=baseT[r.id], st=b&&(DB.students||[]).find(x=>x.id===b.sid);
         if(!st||!Array.isArray(st.hist))return;
         const anfang=`Fahrstunde ${isoDE(b.date)} ${b.von||""}–${b.bis||""} `;
@@ -9457,10 +9491,11 @@ async function _fsSyncAggJetztKern(){
       });
       [...tDel.weg,...tDel.bleibt.map(r=>r.id)].forEach(id=>{ if(_stornoWert(id)) _stornoVergessen(id); });
       // K7: Stornierte Stunden einzeln mit Grund und Vermerk, der Rest wie bisher in den Papierkorb
-      const termineStorno=tDel.loeschen.filter(id=>_stornoWert(id));
+      const termineStorno=tDel.loeschen.filter(id=>{ const w=_stornoWert(id); return w&&!(w.vorBeginn&&!_zeileBegonnen(tDel.zeilen[id])); });
       for(const id of termineStorno){ await _stornoSchreiben(id,nowIso); _stornoVergessen(id); }
       const termineStornoSet=new Set(termineStorno);
       await _fsLoeschenSchreiben(supa,"kalender_termine",{...tDel,loeschen:tDel.loeschen.filter(id=>!termineStornoSet.has(id)),bleibt:tDel.bleibt,weg:tDel.weg},nowIso);
+      termineDeletes.forEach(_stornoVergessen); await _stornoNachholen(); // S1
 
       // ---- PRÜFUNGEN ---- (W14b: wie Termine)
       const baseP={}; (_fsBaseline.exams||[]).forEach(e=>baseP[e.id]=e);
@@ -9604,10 +9639,12 @@ function _syncTermineBridge(warte){
     if(!_termineAbgerufen){ setTimeout(_syncTermineBridge,6000); if(window.SYNC)SYNC.wartet("termine","Wartet auf den ersten Abruf vom Server"); return false; }
     try{ _absagenNachholen(); _stornoAufraeumen(); _theorieOffenNachholen(); }catch(e){}
     try{
+      await _zurueckNachholen(P.lessons); // S1: „Rückgängig“ zuerst, danach gleicht die Brücke den aktiven Termin ab
       const geschrieben=await _brueckeAbgleichen({ tabelle:"kalender_termine", art:"termine", eintraege:P.lessons, zeileVon:_terminZeileMitAuto,
         loeschWert:{geloescht:true}, aktivFilter:q=>q.eq("geloescht",false), loeschWertFuer:_stornoWert });
       if(geschrieben.length) _lokalAblegen();
       if(geschrieben.length&&_absagenLesen().length){ try{ _absagenNachholen(); }catch(e){} } // W45: gerade übertragene Löschung → wartende Absage jetzt senden
+      if(!_fsAgg) await _stornoNachholen(); // S1
     }catch(e){ console.warn("[Kompass] Kalender-Sync fehlgeschlagen:",e.message); if(window.SYNC)SYNC.fehlerMerken("termine",e); return false; }
   },"termine"),warte===0?0:4000);
 }
@@ -12639,7 +12676,7 @@ function commitSonderZeit(s,grp,idx,date,von){
   const stand=_sfBelegen(s,grp,l,idx); save(); // erst anlegen, dann belegen: das Kästchen merkt sich die Termin-Nummer
   refreshPlanRing(s);buildSonder(s);
   toastUndo(`${label} für ${isoDE(date)} in den Kalender übernommen`,()=>{
-    if((DB.lessons||[]).some(x=>x.id===l.id)){ delete l.srcSonder; delete l.srcSonderIdx; delete l.srcSonderMin; deleteLesson(l.id); } // ohne Verknüpfung: deleteLesson lässt die Kästchen stehen
+    if((DB.lessons||[]).some(x=>x.id===l.id)){ delete l.srcSonder; delete l.srcSonderIdx; delete l.srcSonderMin; deleteLesson(l.id,_ANLEGEN_ZURUECK); } // ohne Verknüpfung: deleteLesson lässt die Kästchen stehen
     _sfZurueck(s,grp,stand);
     save();refreshPlanRing(s);buildSonder(s);
   });
@@ -12803,7 +12840,7 @@ function buchMultiTermine(sid,cfg,ausgewaehlt){
   save();refreshPlanRing(s);
   const cur=$("#stdGrid")?buildSonder(s):null;
   toastUndo(`${erstellteIds.length} ${label}${erstellteIds.length===1?'':'en'} gebucht`,()=>{
-    erstellteIds.forEach(id=>deleteLesson(id));
+    erstellteIds.forEach(id=>deleteLesson(id,_ANLEGEN_ZURUECK));
     if(cfg.art==="sonder")_sfZurueck(s,cfg.grp,vorherPlan);
     save();refreshPlanRing(s);buildSonder(s);
   });
@@ -14219,8 +14256,8 @@ function openEventSheet(kind,id,sid){
       <button class="es-act" id="esCancel">Abgebrochen</button>`}
       ${fcRelevant?`<button class="es-act" id="esGift">Zeit verschenkt${typeof l.tatsaechlicheDauer==="number"?`, <b>${l.tatsaechlicheDauer} Min berechnet</b>`:''}</button>`:''}
       ${l.status&&l.status!=="geplant"?`<button class="es-act" id="esReset">Status zurücksetzen</button>`:''}
-      ${_ptIstSpiegel(l)?"":`<button class="es-act danger" id="esDelete">${istNachweisStunde(l)?"Stunde löschen":"Termin löschen"}</button>`}
-      ${_ptIstSpiegel(l)||l.art==="block"||istNachweisStunde(l)||isAbsolved(l.date,l.bis||l.von)?"":`<button class="es-act danger ma-einstieg" id="esMehrAbsagen">Weitere Termine mit absagen …</button>`}
+      ${_ptIstSpiegel(l)?"":`<button class="es-act danger" id="esDelete">${_loeschtMitGrund(l)?"Stunde löschen":"Termin löschen"}</button>`}
+      ${_ptIstSpiegel(l)||l.art==="block"||_loeschtMitGrund(l)||isAbsolved(l.date,l.bis||l.von)?"":`<button class="es-act danger ma-einstieg" id="esMehrAbsagen">Weitere Termine mit absagen …</button>`}
     </div>`);
   { const b1=$("#esPtErg"); if(b1)b1.addEventListener("click",()=>{ closeSheet(); routeErgebnis(l.sid); }); const b2=$("#esToPruef"); if(b2)b2.addEventListener("click",()=>{ closeSheet(); routePruefungen(); }); }
   const prot=$("#esProtokoll"); if(prot)prot.addEventListener("click",()=>{ closeSheet(); sendeStundenProtokoll(st,l.date); });
@@ -15879,8 +15916,8 @@ function _loeschenMitRueckgaengig(holen, eintrag, text, neuZeichnen, nachAblauf,
 }
 /* K7 Löschen (🗣 Serband 22.11.2026: „Ich will keinen unnötigen Ballast.“ / „keine Meldungen, wo ich etwas bestätigen soll“)
    Fehleintrag → sofort weg, „Rückgängig“ (Dauer einstellbar, Vorgabe 6 s; Cloud: Papierkorb, nach spätestens 7 Tagen endgültig weg, P7).
-   Gelaufene oder (je) unterschriebene Nachweis-Stunde → löschen mit kurzem Grund (steht 7 Tage im
-   Papierkorb des Büros). P7, Serband 22.12.2026: auch sie ist danach endgültig weg, es gibt kein Archiv mehr. */
+   Gelaufene oder (je) unterschriebene Nachweis-Stunde → löschen mit kurzem Grund. S1 (25.12.2026): Ab Beginn wird gefragt, ob sie
+   stattgefunden hat; gefahrene und unterschriebene Stunden bleiben auf dem Server als „storniert“ (siehe _loeschFrage). */
 function istNachweisStunde(l){
   if(!l||!["fahrstunde","sonder","nacht","schalt"].includes(l.art||"fahrstunde"))return false;
   if(l.signed||(l.signaturUngueltig&&typeof l.signaturUngueltig==="object"))return true;
@@ -15889,7 +15926,19 @@ function istNachweisStunde(l){
   if(l.noshow||(typeof l.tatsaechlicheDauer==="number"&&l.tatsaechlicheDauer>0))return true;
   return !["abgebrochen","nicht erschienen"].includes(l.status);
 }
-// Offene Stornos bis zum Abgleich: { id: { uid, grund, am, payload } } – die Brücke schreibt Grund und Vermerk mit
+/* S1 (25.12.2026): Gefahrene und unterschriebene Stunden bleiben nach dem Löschen als „storniert“ gespeichert (20261225_s1_01).
+   _loeschFrage wie KR.loeschFrage: "unterschrieben", "frage" (Beginn vorbei, Schüler, kein Ausfall) oder "" (wie bisher löschen).
+   Ohne Fahrschule (kein Server) und mit alter kompass-rechnen.js im Zwischenspeicher immer "". */
+function _mitServer(){ return !!(_fsAgg||(_authProfile&&_authProfile.fahrschule_id)); }
+function _loeschFrage(l,jetzt){ return l&&_mitServer()&&window.KR&&KR.loeschFrage?KR.loeschFrage(l,jetzt):""; }
+// Würde nach dem Beginn gefragt? (Fahrstunde mit Schüler, kein Ausfall)
+function _loeschFrageSpaeter(l){ return _loeschFrage(l,new Date(9999,0,1)); }
+// Geht nicht einfach weg, sondern über das Fenster „Stunde löschen“
+function _loeschtMitGrund(l){ return !!_loeschFrage(l)||istNachweisStunde(l); }
+/* Offene Löschungen bis zum Abgleich: { id: { uid, grund, am, von, stattgefunden?, vorBeginn?, zeile? } } – die Brücke schreibt Grund und Vermerk mit.
+   stattgefunden fehlt = keine Antwort, der Server behält die Stunde im Zweifel.
+   vorBeginn = gelöscht, bevor sie anfing: Der Vermerk geht nur mit, wenn sie beim Übertragen schon begonnen hat (sonst gälte sie als gefahren).
+   zeile = ganze Stunde, die nie in der Cloud war und bleiben muss (legt _stornoNachholen als gelöschte Zeile an). */
 const _STORNO_KEY="kompass-storno-offen";
 function _stornoLaden(){ try{ const o=JSON.parse(localStorage.getItem(_STORNO_KEY)||"{}"); return o&&typeof o==="object"&&!Array.isArray(o)?o:{}; }catch(e){ return {}; } }
 function _stornoSpeichern(o){ try{ if(Object.keys(o).length)localStorage.setItem(_STORNO_KEY,JSON.stringify(o)); else localStorage.removeItem(_STORNO_KEY); }catch(e){} }
@@ -15899,23 +15948,115 @@ function _stornoVergessen(id){ const o=_stornoLaden(); if(o[id]){ delete o[id]; 
 function _stornoWert(id){
   const o=_stornoLaden()[id]; const uid=_authUser&&_authUser.id;
   if(!o||(o.uid&&uid&&o.uid!==uid))return null;
-  return { geloescht:true, storno:{ grund:o.grund, am:o.am, von:o.von||null } };
+  const storno={ grund:o.grund, am:o.am, von:o.von||null };
+  if(typeof o.stattgefunden==="boolean")storno.stattgefunden=o.stattgefunden;
+  return { geloescht:true, storno, vorBeginn:!!o.vorBeginn, zeile:o.zeile||null };
+}
+// Merker anlegen. antwort: { grund, stattgefunden?, vorBeginn? }
+function _stornoMerken(l,antwort){
+  if(!_mitServer())return;
+  const e={ uid:_authUser&&_authUser.id||null, grund:antwort.grund, am:new Date().toISOString(), von:(_authProfile&&_authProfile.name)||null };
+  if(typeof antwort.stattgefunden==="boolean")e.stattgefunden=antwort.stattgefunden;
+  if(antwort.vorBeginn)e.vorBeginn=true;
+  const f=_loeschFrage(l);
+  if(f==="unterschrieben"||(f&&antwort.stattgefunden!==false)){ const z=_stornoZeile(l); if(z)e.zeile=z; }
+  const o=_stornoLaden(); o[l.id]=e; _stornoSpeichern(o); _zurueckVergessen(l.id);
+}
+// Ganze Zeile für eine Stunde, die noch nie beim Server ankam (sonst null)
+function _stornoZeile(l){
+  if(!_fsAgg)return _abglLaden().termine[l.id]===undefined?_terminZeile(l):null;
+  const lehrer=l._fahrlehrerId||(_fsAgg.lehrer.length===1?_fsAgg.lehrer[0].id:null);
+  if(!lehrer||((_fsBaseline&&_fsBaseline.lessons)||[]).some(x=>x.id===l.id))return null;
+  return Object.assign(_fsTeile("kalender_termine",l),{ fahrlehrer_id:lehrer, fahrschule_id:_fsAgg.fahrschuleId });
+}
+// Hat die Stunde beim Übertragen schon begonnen? 15 Minuten Vorlauf, falls die Uhr des Handys nachgeht
+function _zeileBegonnen(r){ return !(window.KR&&KR.loeschFrage)||!!KR.loeschFrage(r,new Date(Date.now()+15*60000)); }
+/* „Rückgängig“ nach dem Löschen: Merker, bis der Server sicher wieder den aktiven Termin hat. Kommt es erst nach Stunden ohne Netz an,
+   holt _zurueckNachholen die Zeile zurück, und der Abruf räumt die Stunde bis dahin nicht weg. am = Zeitpunkt des Löschens (Vermerk). */
+const _ZURUECK_KEY="kompass-zurueck-offen";
+function _zurueckLaden(){ try{ const o=JSON.parse(localStorage.getItem(_ZURUECK_KEY)||"{}"); return o&&typeof o==="object"&&!Array.isArray(o)?o:{}; }catch(e){ return {}; } }
+function _zurueckSpeichern(o){ try{ if(Object.keys(o).length)localStorage.setItem(_ZURUECK_KEY,JSON.stringify(o)); else localStorage.removeItem(_ZURUECK_KEY); }catch(e){} }
+function _zurueckVergessen(id){ const o=_zurueckLaden(); if(o[id]){ delete o[id]; _zurueckSpeichern(o); } }
+function _zurueckMerken(id,am){ if(!_mitServer())return; const o=_zurueckLaden(); o[id]={ am:am||null, t:Date.now() }; _zurueckSpeichern(o); }
+async function _zurueckNachholen(eintraege){
+  const o=_zurueckLaden(), ids=Object.keys(o).filter(id=>(eintraege||[]).some(l=>l&&l.id===id)); if(!ids.length)return;
+  const supa=getSupa(), weg=(_abglLaden().weg||{}).termine||{};
+  for(let i=0;i<ids.length;i+=150){
+    const {data,error}=await supa.from("kalender_termine").select("id, geloescht, aktualisiert_am, payload").in("id",ids.slice(i,i+150));
+    if(error)throw error;
+    for(const r of (data||[])){
+      if(!r.geloescht)continue;
+      // Nur zurückholen, was dieses Gerät selbst gelöscht hat (nicht, was inzwischen das Büro gelöscht hat)
+      const zeit=_w46Ms(r.aktualisiert_am), v=r.payload&&r.payload.storno;
+      if(!((zeit!=null&&weg[r.id]===zeit)||(o[r.id].am&&v&&_w46Ms(v.am)===_w46Ms(o[r.id].am))))continue;
+      // Ohne payload: Der Vermerk bleibt in der Zeile, daran erkennt die Datenbank das Zurückholen (auch nach mehr als 24 Stunden) und nimmt ihn selbst weg
+      const u=await supa.from("kalender_termine").update({ geloescht:false, aktualisiert_am:new Date().toISOString() }).eq("id",r.id).eq("geloescht",true);
+      if(u.error&&u.error.code!=="P0001")throw u.error;
+      _abglGen++;
+    }
+  }
+  const n=_zurueckLaden(); ids.forEach(id=>{ if(n[id]&&n[id].t===o[id].t)delete n[id]; }); _zurueckSpeichern(n);
 }
 async function _stornoSchreiben(id, nowIso){
   const w=_stornoWert(id); if(!w)return null;
   const supa=getSupa();
   const {data,error}=await supa.from("kalender_termine").select("payload").eq("id",id).maybeSingle();
   if(error)throw error;
-  if(!data)return null; // gibt es nicht (mehr)
+  if(!data||!_stornoWert(id))return null; // gibt es nicht (mehr) oder inzwischen „Rückgängig“
   const r=await supa.from("kalender_termine").update({ geloescht:true, aktualisiert_am:nowIso,
     payload:Object.assign({},data.payload||{},{ storno:w.storno, korrekturGrund:w.storno.grund }) }).eq("id",id);
   // P0001 = von der Leitung entfernt (termin_entfernt_schutz): nichts mehr zu tun, still überspringen
   if(r.error&&r.error.code!=="P0001")throw r.error;
   return true;
 }
-// Alte Merker (Stunde war nie in der Cloud) nicht ewig mitschleppen
+/* S1: Merker, die der normale Abgleich nicht erledigt:
+   - Stunde war nie in der Cloud und muss bleiben: als gelöschte Zeile anlegen, der Server kennzeichnet sie als storniert. Sonst Merker weg.
+   - Letzte Stunde im Kalender: Der Abgleich überträgt einen leeren Kalender nicht, mit Merker ist das Löschen aber gewollt. */
+async function _stornoNachholen(){
+  const uid=_authUser&&_authUser.id, lokal=id=>(DB.lessons||[]).some(l=>l&&l.id===id);
+  const ids=Object.keys(_stornoLaden()).filter(id=>{ const w=_stornoWert(id); return w&&!lokal(id)&&(!_fsAgg||w.zeile); });
+  if(!uid||!ids.length)return;
+  const supa=getSupa(), server=new Map(), weg=new Set();
+  for(let i=0;i<ids.length;i+=150){
+    const teil=ids.slice(i,i+150), {data,error}=await supa.from("kalender_termine").select("*").in("id",teil);
+    if(error)throw error;
+    (data||[]).forEach(r=>server.set(r.id,r));
+    const fehlt=teil.filter(id=>!server.has(id)&&(_stornoWert(id)||{}).zeile); if(!fehlt.length)continue;
+    const {data:w,error:e2}=await supa.rpc("termine_endgueltig_weg",{p_ids:fehlt}); // von Hand endgültig gelöscht: nicht neu anlegen
+    if(e2&&e2.code!=="PGRST202")throw e2;
+    (Array.isArray(w)?w:[]).forEach(id=>weg.add(id));
+  }
+  const nowIso=new Date().toISOString(), schule=_fsAgg?_fsAgg.fahrschuleId:_authProfile.fahrschule_id; let fehler=null;
+  for(const id of ids){
+    const w=_stornoWert(id), r=server.get(id); if(!w||lokal(id))continue; // inzwischen „Rückgängig“
+    try{
+      let geschrieben=false;
+      if(!r){
+        if(w.zeile&&!weg.has(id)){
+          if(w.zeile.fahrschule_id!==schule)continue;
+          const {error}=await supa.from("kalender_termine").insert(Object.assign({},w.zeile,{ geloescht:true, aktualisiert_am:nowIso, payload:Object.assign({},w.zeile.payload,{ storno:w.storno }) }));
+          if(error&&error.code!=="P0001")throw error;
+          geschrieben=true;
+        }
+      } else if(!r.geloescht){
+        if(!_fsAgg){
+          if(r.fahrlehrer_id!==uid)continue;
+          // Vom Büro inzwischen geändert (oder Stand unbekannt): nicht löschen, der nächste Abruf holt den Termin zurück (wie W46)
+          const merk=_abglLaden().termine[id], stand=merk!==undefined?merk:w.zeile?_abglWert(w.zeile):undefined;
+          if(stand!==_w46ServerWert("termine",r)){ _stornoVergessen(id); continue; }
+        }
+        geschrieben=!!(await _stornoSchreiben(id,nowIso));
+      }
+      if(geschrieben){ const m=_abglLaden(); delete m.termine[id]; _w46WegMerken(m,"termine",[id],Date.parse(nowIso)); _abglSpeichern(m); _abglGen++; }
+      _stornoVergessen(id);
+    }catch(e){ fehler=fehler||e; }
+  }
+  if(fehler)throw fehler;
+}
+// Alte Merker nicht ewig mitschleppen. Eine Stunde, die nur noch im Merker steht (zeile), und ein offenes „Rückgängig“ bleiben.
 function _stornoAufraeumen(){ const o=_stornoLaden(), grenze=Date.now()-14*86400000; let n=0;
-  Object.keys(o).forEach(id=>{ const t=Date.parse(o[id]&&o[id].am||""); if(!isNaN(t)&&t<grenze){ delete o[id]; n++; } }); if(n)_stornoSpeichern(o); }
+  Object.keys(o).forEach(id=>{ const t=Date.parse(o[id]&&o[id].am||""); if(!isNaN(t)&&t<grenze&&!o[id].zeile){ delete o[id]; n++; } }); if(n)_stornoSpeichern(o);
+  const z=_zurueckLaden(); let m=0; Object.keys(z).forEach(id=>{ if(!(z[id].t>=grenze)&&!(DB.lessons||[]).some(l=>l&&l.id===id)){ delete z[id]; m++; } }); if(m)_zurueckSpeichern(z); }
 /* Offene Absagen an online Buchende: bis zum Ablauf des Rückgängig gemerkt, damit sie auch rausgehen,
    wenn die App in der Rückgängig-Zeit geschlossen wird (beim nächsten Abgleich nachgeholt). */
 const _ABSAGE_KEY="kompass-absage-offen";
@@ -15970,60 +16111,84 @@ function _lessonEntfernen(l, text, neuZeichnen, nachAblauf, beiRueckgaengig, ohn
   // W13: alle Kästchen des Termins leeren (90 Minuten = 2), Rückgängig stellt alle wieder her
   let sonderAlt=null;
   if(l.srcSonder){ const [sid,grp]=l.srcSonder.split(":"); const st=DB.students.find(x=>x.id===sid); if(st)sonderAlt=_sfFreigeben(st,grp,l); }
-  const id=l.id; const absage=!!l.onlineBookingId&&!ohneAbsage;
+  const id=l.id; const absage=!!l.onlineBookingId&&!ohneAbsage, geloeschtAm=(_stornoLaden()[id]||{}).am;
   if(absage)_absageMerken(id);
   _loeschenMitRueckgaengig(()=>DB.lessons||(DB.lessons=[]), l, text, neuZeichnen,
     // Online gebucht: Die Absage an den Schüler geht erst raus, wenn nicht rückgängig gemacht wurde
     ()=>{ if(absage)_absageSenden(id); try{ nachAblauf&&nachAblauf(); }catch(e){} },
-    ()=>{ if(absage)_absageVergessen(id); if(l.srcSonder&&sonderAlt&&sonderAlt.length){ const [sid,grp]=l.srcSonder.split(":"); const st=DB.students.find(x=>x.id===sid); if(st)_sfZurueck(st,grp,sonderAlt); }
+    ()=>{ if(absage)_absageVergessen(id); _stornoVergessen(id); _zurueckMerken(id,geloeschtAm); if(l.srcSonder&&sonderAlt&&sonderAlt.length){ const [sid,grp]=l.srcSonder.split(":"); const st=DB.students.find(x=>x.id===sid); if(st)_sfZurueck(st,grp,sonderAlt); }
       try{ beiRueckgaengig&&beiRueckgaengig(); }catch(e){} });
 }
-// Termin löschen mit Rückgängig (ohne Rückfrage). Gelaufene/unterschriebene Stunde: vorher kurz nach dem Grund fragen.
+// Termin löschen mit Rückgängig (ohne Rückfrage). Begonnene oder unterschriebene Stunde: vorher das Fenster „Stunde löschen“.
 function deleteLessonMitRueckgaengig(id, neuZeichnen){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return false;
-  if(istNachweisStunde(l)){ openStornoSheet(id,neuZeichnen); return false; }
+  if(_loeschtMitGrund(l)){ openStornoSheet(id,neuZeichnen); return false; }
+  if(_loeschFrageSpaeter(l))_stornoMerken(l,{ grund:"vor Beginn gelöscht", stattgefunden:false, vorBeginn:true }); else _zurueckVergessen(id);
   _lessonEntfernen(l, l.onlineBookingId?"Termin gelöscht, Absage geht gleich raus":"Termin gelöscht", neuZeichnen);
   return true;
 }
+// Ohne Frage (berechneter Ausfall, ohne Schüler, ohne Fahrschule, alte kompass-rechnen.js): Gründe wie bisher
 const STORNO_GRUENDE=["Falsch eingetragen","Doppelt eingetragen","Hat nicht stattgefunden"];
 function openStornoSheet(id, neuZeichnen){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return;
-  const st=DB.students.find(s=>s.id===l.sid);
+  const st=DB.students.find(s=>s.id===l.sid), frage=_loeschFrage(l), G=(window.KR&&KR.LOESCH_GRUENDE)||{};
+  const FALL={
+    unterschrieben:{ stattgefunden:true, gruende:G.ja, text:"Der Schüler hat unterschrieben. Die Stunde bleibt deshalb als „storniert“ gespeichert." },
+    ja:{ stattgefunden:true, gruende:G.ja, text:"Sie verschwindet aus Kalender und Akte und zählt nicht mehr mit. Gespeichert bleibt sie als „storniert“.", tipp:"Stimmt nur die Zeit oder der Schüler nicht? Dann ändere lieber den Termin." },
+    nein:{ stattgefunden:false, gruende:G.nein, text:"Das Büro kann sie noch 7 Tage zurückholen. Danach ist sie für immer weg." },
+    ohne:{ gruende:STORNO_GRUENDE, text:(l.signed?"Schon unterschrieben.":"Schon gelaufen.")+" Sie verschwindet aus Kalender, Nachweis und Zählung."+(_mitServer()?" Das Büro kann sie 7 Tage lang zurückholen, danach ist sie für immer weg.":"") } };
   // Design K7: ein alter Hinweis (z. B. „Wiederhergestellt“) gehört nicht zu diesem Fenster; laufendes Rückgängig bleibt
   try{ const tt=$("#toast"); if(tt&&!tt.classList.contains("undo"))tt.classList.remove("show"); }catch(e){}
   openSheet(`<div class="sheet-h">Stunde löschen</div>
-    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st?esc(st.name)+", ":""}${isoDE(l.date)}, ${esc(l.von||"")}–${esc(l.bis||"")}<br>${l.signed?"Schon unterschrieben.":"Schon gelaufen."} Sie verschwindet aus Kalender, Nachweis und Zählung${_authProfile&&_authProfile.fahrschule_id?". Das Büro kann sie 7 Tage lang zurückholen, danach ist sie für immer weg":""}. Warum?</p>
+    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st||l.name?esc(st?st.name:l.name)+", ":""}${isoDE(l.date)}, ${esc(l.von||"")}–${esc(l.bis||"")}</p>
+    ${frage==="frage"?`<p class="sto-frage" id="stoFrage">Hat die Stunde stattgefunden?</p>
+    <div class="sto-wahl" role="group" aria-labelledby="stoFrage"><button class="es-act" type="button" data-stoantwort="ja" aria-pressed="false">Ja</button><button class="es-act" type="button" data-stoantwort="nein" aria-pressed="false">Nein</button></div>`:""}
+    <div id="stoMehr" aria-live="polite"></div>`);
+  const zeige=fall=>{
+    const text0=$("#stoText")?$("#stoText").value:"", frei=Date.now()+600; // Doppeltipp: Gründe erst nach 600 ms antippbar
+    $("#stoMehr").innerHTML=`<p class="muted-p" style="font-size:13.5px;margin:0 0 12px;">${esc(fall.text)}${fall.tipp?`<br>${esc(fall.tipp)}`:""}<br>Warum löschst du sie?</p>
     <div class="es-actions" id="stoGruende">
-      ${STORNO_GRUENDE.map((g,i)=>`<button class="es-act" type="button" data-stogrund="${i}">${esc(g)}</button>`).join("")}
+      ${(fall.gruende||[]).map((g,i)=>`<button class="es-act" type="button" data-stogrund="${i}" disabled>${esc(g)}</button>`).join("")}
     </div>
-    <label class="muted-p" for="stoText" style="display:block;font-size:13px;margin:14px 0 6px;">Anderer Grund</label>
-    <div style="display:flex;gap:8px;align-items:stretch;"><input id="stoText" type="text" maxlength="120" autocomplete="off" data-kein-entwurf placeholder="kurz, z. B. Schüler krank" style="flex:1;min-width:0;min-height:44px;background:var(--surface);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;">
-    <button class="btn" id="stoLos" type="button" style="min-height:44px;flex:none;" disabled>Löschen</button></div>`);
-  const los=grund=>{ grund=String(grund||"").trim().slice(0,120); if(!grund)return; closeSheet(); stornoLesson(id,grund,neuZeichnen); };
-  document.querySelectorAll("[data-stogrund]").forEach(b=>b.addEventListener("click",()=>los(STORNO_GRUENDE[+b.dataset.stogrund])));
-  const t=$("#stoText"), k=$("#stoLos");
-  // Design K7: gesperrt klar grau, bereit kräftiges Rot (lesbar bei Sonne)
-  const knopfFarbe=()=>{ const an=!!t.value.trim(); k.disabled=!an; k.style.background=an?"#B3261E":"var(--line)"; k.style.color=an?"#fff":"var(--muted)"; k.style.borderColor=an?"#B3261E":"var(--line)"; };
-  knopfFarbe(); t.addEventListener("input",knopfFarbe);
-  t.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); los(t.value); } });
-  k.addEventListener("click",()=>los(t.value));
+    <label class="muted-p" for="stoText" style="display:block;font-size:13px;margin:14px 0 6px;">Anderer Grund (bitte keine Namen)</label>
+    <div style="display:flex;gap:8px;align-items:stretch;"><input id="stoText" type="text" maxlength="120" autocomplete="off" data-kein-entwurf placeholder="kurz" style="flex:1;min-width:0;min-height:44px;background:var(--surface);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;">
+    <button class="btn" id="stoLos" type="button" style="min-height:44px;flex:none;" disabled>Löschen</button></div>`;
+    const los=grund=>{ grund=String(grund||"").trim().slice(0,120); if(!grund||Date.now()<frei)return; closeSheet(); stornoLesson(id,grund,neuZeichnen,fall.stattgefunden); };
+    const knoepfe=[...document.querySelectorAll("[data-stogrund]")];
+    knoepfe.forEach(b=>b.addEventListener("click",()=>los(fall.gruende[+b.dataset.stogrund])));
+    const t=$("#stoText"), k=$("#stoLos"); t.value=text0;
+    // Design K7: gesperrt klar grau, bereit kräftiges Rot (lesbar bei Sonne)
+    const knopfFarbe=()=>{ const an=!!t.value.trim()&&Date.now()>=frei; k.disabled=!an; k.style.background=an?"#B3261E":"var(--line)"; k.style.color=an?"#fff":"var(--muted)"; k.style.borderColor=an?"#B3261E":"var(--line)"; };
+    knopfFarbe(); t.addEventListener("input",knopfFarbe);
+    t.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); los(t.value); } });
+    k.addEventListener("click",()=>los(t.value));
+    setTimeout(()=>{ knoepfe.forEach(b=>{ b.disabled=false; }); knopfFarbe(); },600);
+  };
+  if(frage!=="frage"){ zeige(FALL[frage||"ohne"]); return; }
+  document.querySelectorAll("[data-stoantwort]").forEach(b=>b.addEventListener("click",()=>{
+    if(b.getAttribute("aria-pressed")==="true")return;
+    document.querySelectorAll("[data-stoantwort]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",String(x===b)); });
+    zeige(FALL[b.dataset.stoantwort]); try{ $("#stoMehr").scrollIntoView({block:"nearest"}); }catch(e){}
+  }));
 }
-function stornoLesson(id, grund, neuZeichnen){
+// stattgefunden: Antwort auf „Hat die Stunde stattgefunden?“ (true/false); fehlt sie, behält der Server die Stunde im Zweifel
+function stornoLesson(id, grund, neuZeichnen, stattgefunden){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return false;
-  if(_authProfile&&_authProfile.fahrschule_id){
-    const o=_stornoLaden(); const ich=(_authProfile&&_authProfile.name)||null;
-    o[id]={ uid:_authUser&&_authUser.id||null, grund, am:new Date().toISOString(), von:ich }; _stornoSpeichern(o);
-  }
+  _stornoMerken(l,{ grund, stattgefunden });
   const st=DB.students.find(s=>s.id===l.sid);
   let hEintrag=null;
   if(st)try{ logHist(st,"storno",`Fahrstunde ${isoDE(l.date)} ${l.von||""}–${l.bis||""} gelöscht: ${grund}`); hEintrag=st.hist[st.hist.length-1]; }catch(e){}
-  _lessonEntfernen(l, "Stunde gelöscht", neuZeichnen, null, ()=>{ _stornoVergessen(id);
+  _lessonEntfernen(l, "Stunde gelöscht", neuZeichnen, null, ()=>{
     if(st&&hEintrag&&Array.isArray(st.hist)){ const i=st.hist.indexOf(hEintrag); if(i>=0)st.hist.splice(i,1); } },
-    !isAbsolved(l.date,l.bis)?false:true); // gelaufene Stunde: keine Absage-Mail an den Schüler; künftige (unterschrieben): ja
+    _loeschFrage(l)==="frage"||isAbsolved(l.date,l.von||"00:00")); // ab Beginn: keine Absage-Mail an den Schüler; künftige (unterschrieben): ja
   return true;
 }
-function deleteLesson(id){
+// „Rückgängig“ direkt nach dem Anlegen: Die Stunde hat nie stattgefunden, auch wenn sie in der Vergangenheit liegt
+const _ANLEGEN_ZURUECK={ grund:"Anlegen zurückgenommen", stattgefunden:false, vorBeginn:true };
+// Ohne Rückfrage und ohne Rückgängig. antwort (freiwillig): { grund, stattgefunden?, vorBeginn? } für eine Stunde, die der Server sonst als gefahren behielte
+function deleteLesson(id, antwort){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return;
+  if(antwort&&_loeschFrageSpaeter(l))_stornoMerken(l,antwort); else _zurueckVergessen(id);
   if(l.srcSonder){ const [sid,grp]=l.srcSonder.split(":"); const s=DB.students.find(x=>x.id===sid); if(s)_sfFreigeben(s,grp,l); } // W13: alle Kästchen des Termins
   DB.lessons=(DB.lessons||[]).filter(x=>x.id!==id); save();
   if(l.onlineBookingId){ _absageMerken(id); _absageSenden(id); } else _notifyOnlineBookingChange(id,"cancelled"); // W45: mit Merker, geht nicht still verloren
@@ -16045,13 +16210,16 @@ function _maKandidaten(von,bis){
       if(l.status==="abgebrochen"||l.status==="nicht erschienen")return;
       if(isAbsolved(d,l.bis||l.von))return; // schon vorbei
       out.push({ id:l.id, date:d, von:l.von||"", bis:l.bis||"", art:l.art||"fahrstunde", name:e.name&&e.name!=="—"?e.name:"",
-        fahrzeug:l.fahrzeug||"", fl:_fsAgg?(l._fahrlehrerName||""):"", pruefung:(l.art||"")==="pruefung", gesperrt:istNachweisStunde(l),
+        fahrzeug:l.fahrzeug||"", fl:_fsAgg?(l._fahrlehrerName||""):"", pruefung:(l.art||"")==="pruefung", gesperrt:_maSperre(l),
         online:!!l.onlineBookingId, sonder:!!l.srcSonder });
     });
     d=addDays(d,1);
   }
   return out.sort((a,b)=>(a.date+a.von).localeCompare(b.date+b.von));
 }
+// S1: Diese Stunde geht nur einzeln (Fenster „Stunde löschen“). Text für die Liste oder ""
+function _maSperre(l){ if(!_loeschtMitGrund(l))return "";
+  return l.signed||(l.signaturUngueltig&&typeof l.signaturUngueltig==="object")?"Unterschrieben, bitte einzeln löschen":"Hat schon begonnen, bitte einzeln löschen"; }
 function _maTagText(iso){ return deWeekday(iso)+" "+isoDE(iso).slice(0,6); }
 function _maTageText(liste){
   const tage=[...new Set(liste.map(x=>x.date))].sort();
@@ -16067,7 +16235,7 @@ function openMehrfachAbsage(herkunftId){
   const ws=isoWeekStart(ref);
   // Bedienung W43: am Wochenende (Krankheit „ab morgen“) gleich die nächste Woche mit zeigen
   _ma={ ref, ab:h?(h.von||""):"", von:ws, bis:addDays(ws,weekdayMon0(ref)>=5?13:6), sel:new Set(), herkunft:h?h.id:null };
-  if(h&&!istNachweisStunde(h)&&!isAbsolved(h.date,h.bis||h.von))_ma.sel.add(h.id);
+  if(h&&!_maSperre(h)&&!isAbsolved(h.date,h.bis||h.von))_ma.sel.add(h.id);
   _maZeichnen(true);
 }
 function _maZeichnen(neu){
@@ -16081,7 +16249,7 @@ function _maZeichnen(neu){
       <input type="checkbox" data-kein-entwurf data-maid="${esc(x.id)}"${m.sel.has(x.id)?" checked":""}${x.gesperrt?" disabled":""}>
       <span class="ma-zeit">${esc(x.von)}–${esc(x.bis)}</span>
       <span class="ma-was"><b>${esc(x.name||(CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}</b><span>${esc((CAL_ARTEN[x.art]||CAL_ARTEN.fahrstunde).lab)}${x.fl?", "+esc(x.fl):""}${x.fahrzeug?", "+esc(x.fahrzeug):""}${x.online?", online gebucht":""}</span>
-      ${x.gesperrt?`<span class="ma-hinweis">Unterschrieben – bitte einzeln löschen</span>`:""}${x.pruefung?`<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>`:""}</span>
+      ${x.gesperrt?`<span class="ma-hinweis">${esc(x.gesperrt)}</span>`:""}${x.pruefung?`<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>`:""}</span>
     </label>`;
   const html=`<div class="sheet-h">Mehrere Termine absagen</div>
     <p class="muted-p ma-hilfe" style="margin:-6px 0 10px;">Hake an, was ausfallen soll. Gezeigt wird, was dein Kalender gerade zeigt (Filter gilt), ab jetzt.</p>
@@ -16197,7 +16365,7 @@ function _maAusfuehren(ids){
       try{
         const l=(DB.lessons||[]).find(x=>x.id===id);
         if(!l){ nicht.push({id,grund:"nicht mehr da"}); continue; }
-        if(istNachweisStunde(l)){ nicht.push({id,grund:"schon gelaufen oder unterschrieben"}); continue; } // würde sonst das Storno-Fenster öffnen
+        const sperre=_maSperre(l); if(sperre){ nicht.push({id,grund:sperre}); continue; } // würde sonst das Fenster „Stunde löschen“ öffnen
         if(deleteLessonMitRueckgaengig(id,zeichne))ok.push(id); else nicht.push({id,grund:"nicht möglich"});
       }catch(e){ nicht.push({id,grund:"Fehler"}); }
     }
@@ -16216,7 +16384,7 @@ function _maNichtZeigen(nicht){
     return `<li>${l?esc(isoDE(l.date)+" "+(l.von||"")+"–"+(l.bis||"")+(st?", "+st.name:"")):"Termin"} – ${esc(x.grund)}</li>`; };
   openSheet(`<div class="sheet-h">${nicht.length===1?"1 Termin wurde nicht abgesagt":nicht.length+" Termine wurden nicht abgesagt"}</div>
     <ul class="ma-folgen" id="maNichtListe">${nicht.map(zeile).join("")}</ul>
-    ${nicht.some(x=>(DB.lessons||[]).some(l=>l.id===x.id))?`<p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender. Gelaufene oder unterschriebene Stunden bitte einzeln löschen.</p>`:""}
+    ${nicht.some(x=>(DB.lessons||[]).some(l=>l.id===x.id))?`<p class="muted-p" style="font-size:13.5px;">Diese Termine stehen weiter im Kalender.</p>`:""}
     <div class="ma-fuss zwei"><button type="button" class="btn btn-primary" id="maNichtOk" style="flex:1;min-height:50px;">Verstanden</button></div>`);
   $("#maNichtOk").addEventListener("click",()=>closeSheet());
 }
@@ -17876,9 +18044,9 @@ function openFCMenu(id){
     ${lohnZeile?`<p class="muted-p" style="font-size:12.5px;margin:-6px 0 14px;font-weight:700;">${lohnZeile}</p>`:""}
     <div class="es-actions">${acts}</div>`);
   document.querySelectorAll("[data-fcset]").forEach(b=>b.addEventListener("click",()=>{ closeSheet(); setFC(id,b.dataset.fcset); }));
-  // K7: der Knopf nennt den Grund schon – gelaufene Stunde direkt stornieren (kein zweites Fenster), sonst löschen; je mit Rückgängig (Dauer aus den Einstellungen)
+  // K7/S1: der Knopf nennt Antwort und Grund schon – begonnene Stunde direkt mit „Nein“ löschen (kein zweites Fenster), sonst löschen; je mit Rückgängig (Dauer aus den Einstellungen)
   document.querySelectorAll("[data-fcdel]").forEach(b=>b.addEventListener("click",()=>{ closeSheet(); const l=(DB.lessons||[]).find(x=>x.id===b.dataset.fcdel);
-    if(l&&istNachweisStunde(l))stornoLesson(l.id,"Hat nicht stattgefunden",()=>refreshCurrentView()); else deleteLessonMitRueckgaengig(b.dataset.fcdel,()=>refreshCurrentView()); }));
+    if(l&&_loeschtMitGrund(l))stornoLesson(l.id,"Hat nicht stattgefunden",()=>refreshCurrentView(),false); else deleteLessonMitRueckgaengig(b.dataset.fcdel,()=>refreshCurrentView()); }));
 }
 
 /* Übersicht „FC vergessen“ – welche Schüler, wie oft, wie viel Geld entgeht */

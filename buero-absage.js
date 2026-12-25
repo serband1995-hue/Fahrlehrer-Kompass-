@@ -5,7 +5,7 @@
    Ausführen = derselbe Weg wie die Einzel-Absage im Termin-Fenster: sageTermineAb() aus buero.js
    (geloescht: true, ein Rückgängig-Hinweis, Absage-Mail an online Buchende erst nach Ablauf, Papierkorb).
    Angeboten wird nur, was man einzeln im Termin-Fenster absagen könnte: kommend, keine Sperrzeit, keine Prüfung aus der
-   Prüfungstafel (die sagt man dort ab), keine unterschriebene/gelaufene Nachweis-Stunde (die wird einzeln storniert).
+   Prüfungstafel (die sagt man dort ab), keine unterschriebene oder schon begonnene Stunde (die wird einzeln gelöscht, mit Frage und Grund).
    Prüfungen (Kalender-Art „Prüfung“) nie in der Schnellwahl. Doku: docs/mehrfach-absage.md */
 "use strict";
 let maLaeuft = false;
@@ -24,7 +24,8 @@ function maAbsagbar(t) {
   const heute = KR.todayISO();
   return t.datum > heute || (t.datum === heute && (t.bis || t.von || "") > maJetzt());
 }
-function maGesperrt(t) { return typeof nwIstNachweis === "function" && NW_FAHRT_ARTEN.includes(t.art || "fahrstunde") && nwIstNachweis(t); }
+// S1: "" | "unterschrieben" | "begonnen" – solche Stunden löscht man einzeln (buero-nachweis.js)
+function maGesperrt(t) { return typeof nwEinzeln === "function" ? nwEinzeln(t) : ""; }
 // W44: Auto über die feste Verbindung (fahrzeug_id), sonst der Text im Termin
 function maAutoName(t) { return typeof terminAutoName === "function" ? terminAutoName(t) : String(t.fahrzeug || ""); }
 function maKandidaten(z) {
@@ -78,7 +79,7 @@ function maOeffnen(herkunftId) {
         <span class="ma-zeit">${esc(t.von || "")}–${esc(t.bis || "")}</span>
         <span class="ma-was"><b>${esc(sch ? sch.name : (t.interessent_name || ARTEN[t.art] || t.art || "Termin"))}</b>
         <span>${esc(ARTEN[t.art] || t.art || "")}, ${esc(lehrerName(t.fahrlehrer_id))}${maAutoName(t) ? ", " + esc(maAutoName(t)) : ""}${(t.payload || {}).onlineBookingId ? ", online gebucht" : ""}</span>
-        ${gesperrt ? `<span class="ma-hinweis">Unterschrieben – bitte einzeln im Ausbildungsnachweis stornieren</span>` : ""}${pr ? `<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>` : ""}</span></label>`;
+        ${gesperrt ? `<span class="ma-hinweis">${esc(NW_EINZELN[gesperrt])}</span>` : ""}${pr ? `<span class="ma-hinweis">Prüfung – nur bewusst einzeln anhaken</span>` : ""}</span></label>`;
     };
     dlg.querySelector(".ma-liste").innerHTML = z.liste.length
       ? tage.map((d) => `<div class="ma-tag"><span>${esc(KR.parseISO(d).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" }))}</span><button type="button" class="knopf klein" data-matag="${esc(d)}">Alle am Tag</button></div>${z.liste.filter((t) => t.datum === d).map(zeile).join("")}`).join("")
