@@ -105,8 +105,9 @@ function kontoVollHolen(sid) {
   const v = KONTO_VOLL[sid];
   if (v && (v.stand !== "fehler" || Date.now() - v.am < 30000)) return v;
   if (typeof bkVerlaufLaden !== "function") return { stand: "fehler", am: Date.now() };
-  KONTO_VOLL[sid] = { stand: "laden", am: Date.now() };
+  const e = KONTO_VOLL[sid] = { stand: "laden", am: Date.now() };
   bkVerlaufLaden(sid).then((r) => {
+    if (KONTO_VOLL[sid] !== e) return; // inzwischen gelöscht oder zurückgeholt (nwMerken): dieser Stand ist alt
     KONTO_VOLL[sid] = { stand: r ? "ok" : "fehler", voll: r, am: Date.now() };
     if (document.body.dataset.bereich === "akte" && akteId() === sid && !document.querySelector("dialog[open]")) zeichne();
   });

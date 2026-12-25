@@ -97,6 +97,18 @@
     return aus;
   }
 
+  /* Fahrten dieses Entwurfs, die es (so oft) nicht mehr gibt: Stunde inzwischen gelöscht, storniert oder verschoben (S1).
+     konto = Konto OHNE Paket gerechnet, sonst fehlten auch Fahrten, die nur im Paket stecken. Fahrt und Ausfall desselben Tages zählen gemeinsam.
+     → Liste { text, datum, menge, da } (da = so viel steht noch im Konto) */
+  function weggefallen(entwurf, konto) {
+    const g = (k) => k.replace(/^ausfall\|/, ""), hat = new Map(), jetzt = new Map();
+    const plus = (m, k, n) => m.set(k, Math.round(((m.get(k) || 0) + (Number(n) || 0)) * 100) / 100);
+    for (const z of (konto && konto.leistungen) || []) plus(hat, g(quelle(z)), z.menge);
+    for (const p of entwurf.posten || []) if (p && p.quelle && /^(fahrstunde|ueberland|autobahn|nacht)\|\d{4}-/.test(g(p.quelle))) plus(jetzt, g(p.quelle), p.menge);
+    return [...jetzt].filter(([k, n]) => n > (hat.get(k) || 0) + 1e-9)
+      .map(([k, n]) => ({ text: (entwurf.posten.find((p) => p && p.quelle && g(p.quelle) === k) || {}).text || k, datum: k.split("|")[1], menge: n, da: hat.get(k) || 0 }));
+  }
+
   /* Dieselbe Leistung über eine andere Quelle schon ausgestellt (nicht storniert)? Paket ↔ Einzelleistung/Grundbetrag/anderes Paket.
      Erlaubt ist nur „über das Paket hinaus“ zu einem berechneten Paket, das im Konto noch gilt. Hier wird nichts verrechnet, nur gemeldet.
      → Liste { text, nummern } */
@@ -192,7 +204,7 @@
     return Uint8Array.from(aus);
   }
 
-  const api = { quelle, berechnet, offenePosten, doppelt, ueberschneidung, stornierteIds, summen, steuerAus, fehlendes, cent, datevCsv, cp1252, DATEV_STD, DATEV_SPALTEN, KLEIN_STD };
+  const api = { quelle, berechnet, offenePosten, doppelt, weggefallen, ueberschneidung, stornierteIds, summen, steuerAus, fehlendes, cent, datevCsv, cp1252, DATEV_STD, DATEV_SPALTEN, KLEIN_STD };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RK = api;
 })(typeof self !== "undefined" ? self : this);

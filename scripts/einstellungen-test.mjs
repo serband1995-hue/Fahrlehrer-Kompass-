@@ -485,7 +485,7 @@ try {
 
     await setzeHash(page, "#einstellungen?thema=loeschen");
     const t = await page.locator("#esBox").innerText();
-    pruefe("E13i" + nm, "Thema „Löschen & Rückgängig“: fest 7 Tage (kein Feld), auch unterschriebene Stunden; Rückgängig 6 Sek.", (await page.locator("input[name=tage]").count()) === 0 && (await page.inputValue("input[name=sekunden]")) === "6" && /höchstens 7 Tage im Papierkorb/.test(t) && /auch gefahrene und unterschriebene Stunden/.test(t) ? null : t);
+    pruefe("E13i" + nm, "Thema „Löschen & Rückgängig“: fest 7 Tage (kein Feld), gefahrene und unterschriebene Stunden bleiben als storniert (S1); Rückgängig 6 Sek.", (await page.locator("input[name=tage]").count()) === 0 && (await page.inputValue("input[name=sekunden]")) === "6" && /höchstens 7 Tage im Papierkorb/.test(t) && !/auch gefahrene und unterschriebene Stunden/.test(t) && /Gefahrene und unterschriebene Stunden bleiben beim Löschen als storniert gespeichert, fünf Jahre/.test(t) && /nur die Leitung/.test(t) ? null : t);
     const rest = await page.evaluate(() => { const vor = new Date(Date.now() - 3 * 86400000).toISOString(); return [pkRestTage(vor), nwPapierkorbText({ geloescht_am: vor, payload: { signed: true } }), pkRestTage("kaputt")]; });
     pruefe("E13m" + nm, "Büro-Papierkorb rechnet mit 7 Tagen: nach 3 Tagen noch 4, auch unterschrieben; 7 bei unlesbarem Datum", rest[0] === 4 && /in 4 Tagen endgültig/.test(rest[1]) && rest[2] === 7 ? null : JSON.stringify(rest));
     await page.fill("input[name=sekunden]", "3"); await page.click('form[data-es-ke="sekunden"] button[type=submit]'); await warte(page, 300);

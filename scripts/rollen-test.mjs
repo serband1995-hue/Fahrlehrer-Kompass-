@@ -24,6 +24,8 @@
 //       Leitung fährt selbst immer den Knopf „Zur Fahrlehrer-/Fahrschul-Ansicht“ (360/412 hoch, quer, PC), das Büro (mit und ohne
 //       Verwalten-Recht der PIN-Person) nie; ein Tipp merkt die Startseite des Geräts und wechselt; die App schickt nicht zurück,
 //       auch nicht nach Ablauf der Schleifen-Sperre; App „Heute“ zeigt „Zur Büro-Seite“ (R37)
+//  (11) S1 (🗣 Serband 25.12.2026, „Storniert“): gelaufene Stunde mit „Ja“ löschen (R12); Büro-Seite: „Storniert“ mit Wiederherstellen für
+//       Büro, Leitung und Super-Admin, „Endgültig löschen“ nur für Leitung (auch die selbst fährt) und Super-Admin (R49)
 // Die App läuft lokal mit einer Attrappe statt Datenbank (kein Netz, erfundene Namen „Muster“).
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs        (auch in der GitHub-Prüfung)
 // Gegenprobe: ROLLEN_SEITE=/tmp/alt/index.html … (alter Stand muss bei „Leitung fährt selbst“ durchfallen)
@@ -593,13 +595,15 @@ for (const R of ROLLEN) {
       await pruefe("R8", `${P} Gesamtansicht › Menü › Einstellungen › „Fahrlehrer-Ansicht“ → zurück zu den eigenen Schülern, gemerkt`, () => page.evaluate(() => (!_fsAgg && KS_START.lesen(_authProfile) === "eigen" ? null : "ist " + (_fsAgg ? "gesamt" : "eigen") + ", gemerkt " + KS_START.lesen(_authProfile))));
       await pruefe("R11", `${P} nach dem Umschalten nur Zurück-Einträge der aktuellen Ansicht (kein toter Pfeil)`, () => page.evaluate(() => { const a = !!_fsAgg; const fremd = _navStack.filter((x) => x.agg !== undefined && x.agg !== a).length; return fremd ? fremd + " Einträge der anderen Ansicht" : null; }));
     }
-    // K7 (22.11.2026): in der eigenen Ansicht wird eine gelaufene Stunde nicht gelöscht, sondern storniert (mit Grund), ohne Dialog
+    // K7/S1 (25.12.2026): eine gelaufene Stunde löscht man in der eigenen Ansicht über das Fenster „Stunde löschen“ (Frage, Grund), ohne Dialog.
+    // Mit „Ja“ geht sie als gelöschte Zeile mit Antwort und Grund an den Server (der behält sie als „storniert“, siehe storniert-sql-test)
     if (R.eigen) {
       await maskeWeg();
-      await pruefe("R12", `${P} gelaufene Stunde: „Stunde löschen“ statt „Termin löschen“, Grund wählen, ohne Dialog`, async () => {
+      await pruefe("R12", `${P} gelaufene Stunde: „Stunde löschen“ statt „Termin löschen“, Frage „Hat die Stunde stattgefunden?“ mit Ja, Grund wählen, ohne Dialog`, async () => {
         const f = []; const d0 = dialogZahl;
         await page.evaluate(() => {
-          closeSheet(); ensureAusbildungsplaene(); const c = DB.ausbildungsplaene.find((x) => x.standard) || DB.ausbildungsplaene[0];
+          closeSheet(); clearTimeout(_termineSyncDebounce); // sonst lädt der wartende Abgleich die Stunde je nach Tempo vorher hoch (die Attrappe merkt sich keine Zeilen)
+          ensureAusbildungsplaene(); const c = DB.ausbildungsplaene.find((x) => x.standard) || DB.ausbildungsplaene[0];
           const g = new Date(Date.now() - 864e5), iso = g.getFullYear() + "-" + String(g.getMonth() + 1).padStart(2, "0") + "-" + String(g.getDate()).padStart(2, "0");
           DB.students = [{ id: "stk1", name: "Storno Muster", form: "B", created: Date.now(), plan: newPlan(), planId: c.id, planSnapshot: JSON.parse(JSON.stringify(c.stufen)), telefon: "", todos: [] }];
           DB.lessons = [{ id: "stl1", sid: "stk1", date: iso, von: "10:00", bis: "11:30", art: "fahrstunde", name: "", status: "geplant", note: "", fc: null }];
@@ -609,13 +613,19 @@ for (const R of ROLLEN) {
         const k = await page.evaluate(() => (document.getElementById("esDelete") || {}).textContent);
         if ((k || "").trim() !== "Stunde löschen") f.push("Knopf heißt „" + (k || "").trim() + "“");
         await page.click("#esDelete", { timeout: 4000 }); await warte(page, 450);
+        if (await page.evaluate(() => !document.getElementById("stoFrage") || document.querySelectorAll('[data-stogrund], [data-stoantwort][aria-pressed="true"]').length)) f.push("Frage fehlt oder schon beantwortet");
+        await page.click('[data-stoantwort="ja"]', { timeout: 4000 });
         const so = await page.evaluate(() => ({ g: document.querySelectorAll("[data-stogrund]").length, t: !!document.getElementById("stoText"), noch: DB.lessons.some((l) => l.id === "stl1") }));
-        if (so.g !== 3 || !so.t) f.push("Storno-Fenster unvollständig (" + so.g + " Grund-Knöpfe)");
+        if (so.g !== 2 || !so.t) f.push("Storno-Fenster unvollständig (" + so.g + " Grund-Knöpfe)");
         if (!so.noch) f.push("Stunde schon vor der Grund-Wahl weg");
-        await page.click('[data-stogrund="0"]', { timeout: 4000 }); await warte(page, 400);
-        const nach = await page.evaluate(() => { let o = {}; try { o = JSON.parse(localStorage.getItem("kompass-storno-offen") || "{}"); } catch (e) {} return { weg: !DB.lessons.some((l) => l.id === "stl1"), grund: o.stl1 && o.stl1.grund }; });
+        await page.click('#stoGruende button:text-is("Falsch eingetragen")', { timeout: 4000 }); await warte(page, 400);
+        const nach = await page.evaluate(() => { let o = {}; try { o = JSON.parse(localStorage.getItem("kompass-storno-offen") || "{}"); } catch (e) {} return { weg: !DB.lessons.some((l) => l.id === "stl1"), grund: o.stl1 && o.stl1.grund, ja: o.stl1 && o.stl1.stattgefunden }; });
         if (!nach.weg) f.push("Stunde nach dem Stornieren noch da");
         if (nach.grund !== "Falsch eingetragen") f.push("Grund nicht gemerkt: " + nach.grund);
+        if (nach.ja !== true) f.push("Antwort „Ja“ nicht gemerkt");
+        const beimServer = await page.evaluate(async () => { const n = window.__schreib.length; await _stornoNachholen();
+          return window.__schreib.slice(n).filter((x) => x.tab === "kalender_termine").map((x) => { const w = x.werte || {}, v = (w.payload || {}).storno || {}; return [x.art, w.id, w.schueler_id, w.geloescht, v.grund, v.stattgefunden]; }); });
+        if (JSON.stringify(beimServer) !== JSON.stringify([["insert", "stl1", "stk1", true, "Falsch eingetragen", true]])) f.push("falsch übertragen: " + JSON.stringify(beimServer));
         if (dialogZahl !== d0) f.push("Dialog erschienen");
         return f;
       });
@@ -913,6 +923,9 @@ for (const R of ROLLEN) {
       // R2 T2: eine neue Online-Anmeldung (Büro › Anmeldungen)
       d.tabellen.anmeldungen = [{ id: "an-r1", fahrschule_id: d.tabellen.fahrschulen[0].id, status: "neu", vorname: "Rolle", nachname: "Anmeldung", geburtsdatum: "2001-02-03", telefon: "0151 7770001", email: "rolle@example.org", strasse: "Weg 9", plz: "12345", ort: "Musterstadt", klasse: "B", vorbesitz: [], nachricht: null, datenschutz_am: "2026-12-20T08:00:00Z", eingegangen_am: "2026-12-20T08:00:00Z", geaendert_am: "2026-12-20T08:00:00Z", geloescht_am: null, schueler_id: null, uebernommen_am: null }];
       d.tabellen.anmelde_links = []; d.tabellen.anmelde_vertraege = [];
+      // S1: zwei stornierte Stunden (R49)
+      if (sa) for (const [id, von, bis] of [["st-r1", "05:00", "05:45"], ["st-r2", "06:00", "06:45"]]) d.tabellen.kalender_termine.push({ id, fahrschule_id: sa.fahrschule_id, fahrlehrer_id: sa.fahrlehrer_id, schueler_id: sa.id, datum: "2026-01-05", von, bis, art: "fahrstunde", status: "geplant", geloescht: true,
+        geloescht_am: "2026-01-06T10:00:00Z", storniert_am: "2026-01-06T10:00:00Z", aktualisiert_am: "2026-01-06T10:00:00Z", payload: { storno: { grund: "Doppelt eingetragen", stattgefunden: true } } });
       if (schleife) try { sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "buero", t: Date.now() })); } catch (e) {}
       d.tabellen.profiles.push({ id: "ad-2", name: "Leitung Fährt Muster", email: "ad-2@example.org", rolle: "fahrschule_admin", faehrt_selbst: true, fahrschule_id: d.tabellen.fahrschulen[0].id, aktiv: true, agb_akzeptiert_version: "1.0" });
     }, [daten, { user: { id: B.id, email: B.id + "@example.org" } }, !!B.schleife]);
@@ -983,6 +996,32 @@ for (const R of ROLLEN) {
       const nach = await page.evaluate(() => ({ n: window.__FAKE.tabellen.schueler.length, s: window.__FAKE.tabellen.schueler.find((x) => x.name === "Rolle Anmeldung"), a: window.__FAKE.tabellen.anmeldungen[0].status }));
       if (nach.n !== vorher + 1 || !nach.s || nach.a !== "uebernommen") f.push(`Übernahme: ${nach.n}/${vorher + 1}, ${nach.a}, Dialog offen: ${await page.locator("dialog[open]").count()}`);
       else if (!nach.s.fahrschule_id || (nach.s.ausbildung || {}).geburtsdatum !== "2001-02-03") f.push("Schüler unvollständig");
+      await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 700);
+      return f;
+    });
+    // S1 (25.12.2026): „Storniert“ in der Akte und im Kalender. Büro, Leitung (auch die selbst fährt) und Super-Admin holen zurück;
+    // endgültig löschen nur Leitung und Super-Admin, das Büro auch mit Verwalten-Recht nicht (der Server lehnt es ab: storniert-sql-test)
+    const weg49 = B.id !== "bu-1";
+    await pruefe("R49", `[${B.n}] Büro-Seite: „Storniert“ mit „Wiederherstellen“, ${weg49 ? "mit" : "ohne"} „Endgültig löschen“`, async () => {
+      const f = [], hash0 = await page.evaluate(() => location.hash);
+      const zahl = (k) => page.evaluate((k) => { const e = document.querySelector(k); return e ? { titel: e.querySelector("summary").textContent.trim(), z: e.querySelectorAll("[data-stzurueck]").length, w: e.querySelectorAll("[data-stweg]").length } : null; }, k);
+      const zeile = (id) => page.evaluate((id) => { const t = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === id); return t ? { g: t.geloescht, s: !!t.storniert_am } : null; }, id);
+      const soll = JSON.stringify({ titel: "Storniert (2)", z: 2, w: weg49 ? 2 : 0 });
+      await page.evaluate(() => { location.hash = "#kalender"; }); await page.waitForSelector("#stKarte summary", { timeout: 5000 });
+      await page.click("#stKarte summary"); await page.waitForSelector("#stKarte [data-stzurueck]", { timeout: 5000 });
+      const kal = JSON.stringify(await zahl("#stKarte")); if (kal !== soll) f.push("Kalender: " + kal);
+      await page.evaluate(() => { location.hash = "#akte?id=" + encodeURIComponent(window.__FAKE.tabellen.kalender_termine.find((x) => x.id === "st-r1").schueler_id) + "&reiter=nachweis"; });
+      const kasten = '#akteNachweis [data-nwkasten="storniert"]'; await page.waitForSelector(kasten + " summary", { timeout: 5000 });
+      const akte = JSON.stringify(await zahl(kasten)); if (akte !== soll) f.push("Akte: " + akte);
+      await page.click(kasten + " summary"); await page.click(kasten + ' [data-stzurueck="st-r1"]', { timeout: 4000 }); await warte(page, 500);
+      const r1 = await zeile("st-r1"); if (!r1 || r1.g || r1.s) f.push("Wiederherstellen wirkt nicht: " + JSON.stringify(r1));
+      if (weg49) {
+        await page.click(kasten + ' [data-stweg="st-r2"]', { timeout: 4000 });
+        await page.click('dialog[open] label:has-text("Doppelt eingetragen")', { timeout: 4000 }); await page.click('dialog[open] button:text-is("Weiter")', { timeout: 4000 });
+        await page.click('dialog[open] button:text-is("Ja, für immer löschen")', { timeout: 4000 }); await warte(page, 500);
+        if (await zeile("st-r2")) f.push("Endgültig löschen wirkt nicht");
+      }
+      if (await page.locator("dialog[open]").count()) f.push("Fenster bleibt offen");
       await page.evaluate((h) => { location.hash = h || "#heute"; }, hash0); await warte(page, 700);
       return f;
     });

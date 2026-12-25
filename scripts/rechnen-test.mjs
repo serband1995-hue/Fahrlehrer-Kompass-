@@ -436,5 +436,20 @@ gleich("Geld und Nachweis gleiche Regel (80)", KR.einheitenNachweis(80, 45), KR.
   gleich("Konto sortiert nach Datum", "2026-02-01", k.leistungen[0].datum); gleich("Konto ändert die Eingabe nicht", "2026-03-01", eingabe[0].datum);
 }
 
+// S1: Frage beim Löschen „Hat die Stunde stattgefunden?“ (gleiche Regel wie 20261225_s1_01_storniert.sql). Zeile der Datenbank und Termin der App.
+{ const n = new Date(2026, 11, 25, 10, 30), f = (o) => KR.loeschFrage(o, n);
+  gleich("S1 gestern gefahren (App)", "frage", f({ date: "2026-12-24", von: "10:00", sid: "a" }));
+  gleich("S1 läuft gerade (Büro)", "frage", f({ datum: "2026-12-25", von: "10:30", bis: "12:00", schueler_id: "a", payload: {} }));
+  gleich("S1 beginnt in einer Minute", "", f({ datum: "2026-12-25", von: "10:31", schueler_id: "a" }));
+  gleich("S1 heute ohne gültige Uhrzeit: im Zweifel fragen", "frage", f({ datum: "2026-12-25", von: "", schueler_id: "a" }));
+  gleich("S1 Theorie", "", f({ datum: "2026-12-24", art: "theorie", schueler_id: "a" }));
+  gleich("S1 ohne Schüler", "", f({ datum: "2026-12-24", von: "10:00" }));
+  gleich("S1 nur Name (online gebucht)", "frage", f({ datum: "2026-12-24", payload: { name: "x" } }));
+  gleich("S1 künftig unterschrieben", "unterschrieben", f({ date: "2026-12-30", signed: true }));
+  gleich("S1 Unterschrift ungültig", "unterschrieben", f({ datum: "2026-12-30", payload: { signaturUngueltig: { am: "x" } } }));
+  gleich("S1 Ausfall", "", f({ date: "2026-12-20", sid: "a", status: "nicht erschienen" }));
+  const sql = readFileSync(new URL("../supabase/migrations/20261225_s1_01_storniert.sql", import.meta.url), "utf8");
+  gleich("S1 feste Gründe wie in der Datenbank", KR.STORNO_WEG_GRUENDE.join("|"), [...sql.match(/p_grund not in \(([^)]*)\)/)[1].matchAll(/'([^']*)'/g)].map((m) => m[1]).join("|")); }
+
 console.log(fehler ? `Rechen-Test: ${fehler} von ${faelle} Fällen weichen ab.` : `Rechen-Test: alle ${faelle} Fälle gleich.`);
 process.exit(fehler ? 1 : 0);

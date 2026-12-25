@@ -57,6 +57,12 @@ function testSchueler(heute) {
   return Object.entries(z).filter(([id]) => aktiv.has(id)).sort((a, b) => b[1] - a[1])[0][0];
 }
 const top = (page) => page.locator("dialog[open]").last();
+// S1 (v218): Fenster „Stunde löschen“ ausfüllen. antwort: "ja" | "nein" | null (unterschrieben: keine Frage)
+async function loeschFenster(page, antwort, grund) {
+  if (antwort) { await top(page).locator(`.nw-loeschen label:has(input[value=${antwort}])`).click(); await page.waitForTimeout(700); }
+  await top(page).locator(`.nw-loeschen label:has-text("${grund}")`).click();
+  await top(page).locator("footer button[value=ok]").click();
+}
 
 // ---------- 1. Büro am PC: ganzer Ablauf ----------
 {
@@ -130,7 +136,7 @@ const top = (page) => page.locator("dialog[open]").last();
   await top(page).locator("button[value=ok]").click(); await page.waitForTimeout(400);
   to = await page.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id), ohneId);
   pruef(to.art === "fahrstunde" && "sonderArt" in to.payload && to.payload.sonderArt === null, "sonderArt nicht auf null gesetzt: " + JSON.stringify(to.payload));
-  // Löschen (🗣 18.12.2026: nie „Stornieren“, keine Grund-Abfrage): nicht unterschriebene Stunde sofort weg, „Rückgängig“ wirkt
+  // Löschen (🗣 18.12.2026: der Knopf heißt nie „Stornieren“; S1, 🗣 25.12.2026: bei gefahrenen Stunden Frage und Grund, alles Weitere in storniert-buero-test.mjs)
   const vorher = await top(page).locator(".nw-liste").first().locator(".nw-zeile").count();
   const stornoWort = await top(page).locator(".nw-liste").first().evaluate((l) => /stornier/i.test(l.textContent + [...l.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")).join(" ")));
   pruef(!stornoWort, "„Stornieren“ steht noch im Nachweis");
@@ -141,32 +147,39 @@ const top = (page) => page.locator("dialog[open]").last();
   pruef(!offenVor, "Testdaten: Stunde ist unterschrieben");
   await page.evaluate(() => { window.__FAKE.log.length = 0; });
   const dlgVor = await page.locator("dialog[open]").count();
+  const payloadVor = await page.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id).payload, offeneId);
   await top(page).locator(`[data-nwloeschen="${offeneId}"]`).click();
   await page.waitForTimeout(400);
-  pruef(await page.locator("dialog[open] input[name=grund]").count() === 0 && await page.locator("dialog[open]").count() === dlgVor, "nicht unterschriebene Stunde: Rückfrage oder Grund-Abfrage erscheint");
+  pruef(await page.locator("dialog[open]").count() === dlgVor + 1 && /Hat die Stunde stattgefunden\?/.test(await top(page).innerText()) && await top(page).locator("input:checked").count() === 0, "gefahrene Stunde: Frage „Hat die Stunde stattgefunden?“ ohne Vorauswahl fehlt");
+  pruef(await page.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "update").length) === 0, "vor der Antwort schon geschrieben");
+  await loeschFenster(page, "nein", "Ausgefallen"); await page.waitForTimeout(500);
+  pruef(await page.locator("dialog[open]").count() === dlgVor, "Fenster „Stunde löschen“ bleibt offen");
   pruef(await top(page).locator(".nw-liste").first().locator(".nw-zeile").count() === vorher - 1, "Stunde nicht aus der Liste gelöscht");
   pruef(await top(page).locator(".nw-details summary:has-text('Papierkorb (1)')").count() === 1, "Papierkorb zeigt nicht 1");
   pruef(await page.locator(".toast-undo .toast-text:has-text('Fahrstunde gelöscht')").count() === 1, "Hinweis „Fahrstunde gelöscht“ fehlt");
   const schreib = await page.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "update").map((l) => Object.keys(l.werte).sort().join(",")));
-  pruef(schreib.length === 1 && schreib[0] === "aktualisiert_am,geloescht", "Löschen schreibt mehr als geloescht: " + JSON.stringify(schreib));
+  pruef(schreib.length === 1 && schreib[0] === "aktualisiert_am,geloescht,payload", "Löschen schreibt etwas anderes als geloescht und den Vermerk: " + JSON.stringify(schreib));
+  const payloadNach = await page.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id).payload, offeneId);
+  pruef(payloadNach.storno && payloadNach.storno.stattgefunden === false && payloadNach.storno.grund === "Ausgefallen" && JSON.stringify(Object.assign({}, payloadNach, { storno: undefined })) === JSON.stringify(Object.assign({}, payloadVor, { storno: undefined })), "Löschen verändert mehr als den Vermerk: " + JSON.stringify([payloadVor, payloadNach]));
   // Rückgängig
   await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(500);
   pruef(await top(page).locator(".nw-liste").first().locator(".nw-zeile").count() === vorher, "Rückgängig bringt die Stunde nicht zurück");
-  // unterschriebene Stunde: Rückfrage, Abbrechen lässt sie stehen, „Löschen“ löscht
+  // unterschriebene Stunde: Hinweis und Grund, Abbrechen lässt sie stehen, „Löschen“ legt sie unter „Storniert“
   const signId = await top(page).locator(".nw-zeile:has(.marke-pill.gruen:has-text('unterschrieben')) [data-nwloeschen]").first().getAttribute("data-nwloeschen");
   await top(page).locator(`[data-nwloeschen="${signId}"]`).click(); await page.waitForTimeout(250);
-  pruef(await top(page).locator("h2:has-text('Unterschriebene Stunde löschen?')").count() === 1 && /aus dem Nachweis und aus der Zählung/.test(await top(page).innerText()), "unterschrieben: Rückfrage fehlt");
+  pruef(await top(page).locator("h2:has-text('Stunde löschen')").count() === 1 && /Der Schüler hat unterschrieben/.test(await top(page).innerText()) && await top(page).locator("input[name=stattgefunden]").count() === 0, "unterschrieben: Hinweis fehlt oder es wird gefragt");
   await top(page).locator("footer button:has-text('Abbrechen')").click(); await page.waitForTimeout(250);
   pruef(await page.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id).geloescht === false, signId), "unterschrieben: Abbrechen hat trotzdem gelöscht");
   await top(page).locator(`[data-nwloeschen="${signId}"]`).click(); await page.waitForTimeout(250);
-  await top(page).locator("footer button:has-text('Löschen')").click(); await page.waitForTimeout(500);
+  await loeschFenster(page, null, "Falsch eingetragen"); await page.waitForTimeout(500);
   const sig = await page.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id), signId);
   pruef(sig.geloescht === true && sig.payload.signed === true && !!sig.payload.signatureSnap, "unterschrieben: nicht gelöscht oder Unterschrift verändert");
   pruef(await top(page).locator(".nw-liste").first().locator(".nw-zeile").count() === vorher - 1, "unterschrieben: Stunde nicht aus der Liste");
+  pruef(await top(page).locator(".nw-details summary:has-text('Storniert (1)')").count() === 1 && await top(page).locator(".nw-details summary:has-text('Papierkorb (0)')").count() === 1, "unterschrieben: nicht unter „Storniert“ oder im Papierkorb");
   await page.click(".toast-undo [data-undo]"); await page.waitForTimeout(500);
   pruef(await top(page).locator(".nw-liste").first().locator(".nw-zeile").count() === vorher, "unterschrieben: Rückgängig wirkt nicht");
   // Papierkorb: Löschen noch einmal, dann Wiederherstellen
-  await top(page).locator(`[data-nwloeschen="${offeneId}"]`).click(); await page.waitForTimeout(500);
+  await top(page).locator(`[data-nwloeschen="${offeneId}"]`).click(); await page.waitForTimeout(300); await loeschFenster(page, "nein", "Falsch eingetragen"); await page.waitForTimeout(500);
   const hart = await page.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "delete").length);
   pruef(hart === 0, "hart gelöscht");
   await top(page).locator(".nw-details summary:has-text('Papierkorb')").click();

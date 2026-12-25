@@ -183,6 +183,8 @@ await pruefe("A1", "„⋯“ im Kalender-Kopf (≥ 44 px) → „Mehrere Termin
   const soll = ["ma-a", "ma-b", "ma-c", "ma-d!"].concat(eWoche ? ["ma-e"] : []).sort();
   if (!ebenso(a, soll)) f.push("angeboten " + a.join(",") + " statt " + soll.join(","));
   if (await p.evaluate(() => !document.getElementById("maWeiter").disabled)) f.push("Absage-Knopf ohne Auswahl aktiv");
+  // S1: je Fall ein eigener Text (laufende Stunde: storniert-app-test S12)
+  const h = await p.evaluate(() => [...document.querySelectorAll("[data-maid]:disabled")].map((c) => (c.closest("label").querySelector(".ma-hinweis") || {}).textContent)); if (h.length !== 1 || h[0] !== "Unterschrieben, bitte einzeln löschen") f.push("Hinweis an gesperrter Zeile: " + h);
   return f;
 });
 

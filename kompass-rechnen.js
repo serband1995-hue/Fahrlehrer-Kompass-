@@ -1045,7 +1045,27 @@
   // Serientermine und ⚡ gehören zu Paketen mit dem Merkmal „serientermine“ (Migration 20261223_r4_a_01). Datenbank ohne diese Spalte: wie früher
   // nur das Paket, das genau „Turboboost“ heißt.
   function paketSerien(p) { return !!p && (typeof p.serientermine === "boolean" ? p.serientermine : p.name === "Turboboost"); }
-  const api = { paketSerien, kontoRechnen, kontoAusfall, fcAusfall, kontoIstReaktivierung, kontoSumme, kontoPruefTage, fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
+  // S1 (25.12.2026): Muss beim Löschen gefragt werden „Hat die Stunde stattgefunden?“ Gleiche Regel wie die Datenbank
+  // (termin_ist_gefahren / termin_muss_bleiben in 20261225_s1_01_storniert.sql); im Zweifel entscheidet dort der Server.
+  // t = Zeile der Datenbank (datum, schueler_id, payload) oder Termin der App (date, sid, signed, name).
+  // Ergebnis: "unterschrieben" (bleibt immer) · "frage" (Beginn vorbei, Schüler, kein Ausfall) · "" (wie bisher löschen).
+  const STUNDEN_ARTEN = ["fahrstunde", "sonder", "nacht", "schalt"];
+  function loeschFrage(t, jetzt) {
+    if (!t || STUNDEN_ARTEN.indexOf(t.art || "fahrstunde") < 0) return "";
+    const p = t.payload || t, aus = ["abgebrochen", "nicht erschienen"];
+    if (p.signed || (p.signaturUngueltig && typeof p.signaturUngueltig === "object")) return "unterschrieben";
+    if (!String(t.schueler_id || t.sid || "").trim() && !String(p.name || "").trim()) return "";
+    if (aus.indexOf(t.status) >= 0 || aus.indexOf(p.status) >= 0) return "";
+    const d = String(t.datum || t.date || "").slice(0, 10), n = jetzt || new Date(), heute = dateISO(n);
+    if (!d || d > heute) return "";
+    if (d < heute) return "frage";
+    return !/^([01]?\d|2[0-3]):[0-5]\d$/.test(t.von || "") || hm2min(t.von) <= n.getHours() * 60 + n.getMinutes() ? "frage" : "";
+  }
+  // Gründe zum Antippen, gleich in App und Büro. „Anderer Grund“ ist immer frei.
+  const LOESCH_GRUENDE = { ja: ["Doppelt eingetragen", "Falsch eingetragen"], nein: ["Schüler hat abgesagt", "Ausgefallen", "Falsch eingetragen"] };
+  // Stornierte Stunde vor Ablauf der Frist löschen (nur Leitung): feste Gründe, genau so prüft sie die Datenbank
+  const STORNO_WEG_GRUENDE = ["Doppelt eingetragen", "Falsch eingetragen", "Hat nicht stattgefunden", "Nur zum Testen angelegt"];
+  const api = { loeschFrage, LOESCH_GRUENDE, STORNO_WEG_GRUENDE, paketSerien, kontoRechnen, kontoAusfall, fcAusfall, kontoIstReaktivierung, kontoSumme, kontoPruefTage, fcKontoListe, fcStundeZahl, fcVerbrauchAusPlan, fcPaketGroesse, fcTopf, NUR_BUERO_ARTEN, istNurBueroArt, KONFLIKT_AUS, fahrzeugNorm, autoAusName, terminAuto, terminAutoName, terminZaehltFuerKonflikt, terminUeberlappt, konfliktGruende, terminKonflikte, konfliktIds, konfliktText, spaltenLayout, paketVerbrauch, terminEndeMin, einheitenGeld, einheitenNachweis, RUNDUNG, sonderMinuten, setzeSonderMinuten, sonderEinheiten, sonderEinheitenAusMinuten, terminMinuten, ueRund, SONDER_MIN_STANDARD, paketQuelleAusTerminen, paketHinweise, paketSonderAusPlan, PAKET_SONDER, FS_BUERO_ARTEN, pad2, hm2min, parseISO, dateISO, todayISO, ueOf, addMonthsISO, addDaysISO, daysBetweenISO, reaktFaellig, reaktNachZahlung, reaktInfo,
     setzeReaktRegel, holeReaktRegel, reaktMonate, reaktFreiAm, reaktEntfaellt, reaktRegelAusPreisen, REAKT_MONATE_STANDARD,
     FRISTEN_STANDARD, FRISTEN_GRENZEN, PRAXIS_NACH_THEORIE_MONATE, fristZahl, normFristen, fristenAusZeilen, fristenAusKE, setzeFristen, holeFristen, theorieInfo, antragInfo, theorieFristInfo, umschreibInfo, istEuEwr, EU_EWR, UMSCHREIB_MONATE, theorieSoll, theorieStand, sonderSoll, FAHRLEHRERLAUBNIS,
     kundennummerText, plzOk, adresseNorm, adresseZeilen, ausbildungsKlassen, archivPflicht, archivStand, fahrlehrerFristen, lkwWegAusVorbesitz, LEKT_GRUND, LEKT_B, LEKT_C, LEKT_CE, fcGebucht, fcErhalten, fcFuersBuero, fcVomBuero, lohnStand, LOHN_FC_AB, fcGueltigBis, fcGueltigkeit, fcZeitraum, fcVorZeitraum, fcSoll, aufteilung, FAHR_ARTEN, wartetInfo, istDrittstaat, landKey, DRITTSTAATEN, LAND_NAMEN };

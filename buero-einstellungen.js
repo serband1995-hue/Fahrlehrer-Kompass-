@@ -247,7 +247,8 @@
     { id: "loeschen", titel: "Löschen & Rückgängig", reihenfolge: 65,
       verlassen: () => !entwurfDa("loeschen"), verwerfen: () => entwurfWeg("loeschen"),
       render(el, ctx) {
-        el.innerHTML = `${abschnitt("Papierkorb")}<p class="es-hinweis es-satz" id="esKorb">Gelöschtes liegt höchstens <b>7 Tage</b> im Papierkorb und ist danach für immer weg. Das gilt für Termine (auch gefahrene und unterschriebene Stunden), Dokumente, abgelehnte Anmeldungen und Einträge bei den Autos. Früher löschen geht direkt im Papierkorb.</p>
+        el.innerHTML = `${abschnitt("Papierkorb")}<p class="es-hinweis es-satz" id="esKorb">Gelöschtes liegt höchstens <b>7 Tage</b> im Papierkorb und ist danach für immer weg. Das gilt für Termine, Dokumente, abgelehnte Anmeldungen und Einträge bei den Autos. Früher löschen geht direkt im Papierkorb.</p>
+          <p class="es-hinweis es-satz" id="esStorniert">Gefahrene und unterschriebene Stunden bleiben beim Löschen als <b>storniert</b> gespeichert, fünf Jahre ab dem Ende des Jahres, in dem die Ausbildung abgeschlossen wurde. Endgültig löschen kann sie vorher nur die Leitung.</p>
           ${abschnitt("Rückgängig")}${keKarteHTML(KE_RUECK, ctx.darfSchreiben)}`;
         keKarteBinden(el, ctx, "loeschen", KE_RUECK);
       } },

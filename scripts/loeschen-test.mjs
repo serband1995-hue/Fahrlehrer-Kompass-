@@ -1,12 +1,12 @@
 // Löschen-Test (K7, 🗣 Serband 22.11.2026: „keine Meldungen, wo ich etwas bestätigen soll“ / „kein unnötiger Ballast“).
 // Regel: Fehleintrag (noch nicht gelaufen, nie unterschrieben) → sofort weg, 6 s „Rückgängig“, kein Dialog.
-//        Gelaufene oder (je) unterschriebene Fahrstunde → löschen mit Grund; P7: nach 7 Tagen endgültig weg, kein Archiv.
+//        Begonnene Fahrstunde → Frage „Hat die Stunde stattgefunden?“ und Grund, unterschriebene → nur Grund (S1, Einzelheiten: storniert-app-test).
 // App (Handy 360 px, Attrappe der Datenbank im Arbeitsspeicher, nur erfundene „Muster“-Namen):
-//   L1 künftige Stunde löschen ohne Dialog + Rückgängig      L2 gelaufene Stunde → Stornieren, Grund, Brücke schreibt Storno-Zeile
+//   L1 künftige Stunde löschen ohne Dialog + Rückgängig      L2 gelaufene Stunde → Frage, Grund, Brücke schreibt Storno-Zeile
 //   L3 unterschriebene künftige Stunde → Stornieren (+ Rückgängig nimmt Storno zurück)
 //   L4 online gebucht: Absage erst nach Ablauf, nach Rückgängig gar nicht      L5 Schüler ausblenden ohne Dialog, Termine bleiben, Rückgängig
 //   L6 Leitung in der Fahrschul-Ansicht storniert eine gelaufene Stunde → Storno-Zeile
-//   L7 Büro: Papierkorb im Kalender (zu, aufklappen, Resttage, Markieren, Wiederherstellen, endgültig löschen, leeren), Nachweis-Löschen ohne Grund-Abfrage
+//   L7 Büro: Papierkorb im Kalender (zu, aufklappen, Resttage, Markieren, Wiederherstellen, endgültig löschen, leeren), Nachweis-Löschen mit Frage und Grund (S1)
 //   L8 keine JS-Fehler, kein Dialog
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/loeschen-test.mjs
 import { createRequire } from "node:module";
@@ -153,9 +153,14 @@ await pruefe("L1", "künftige Stunde: „Termin löschen“ ohne Dialog, sofort 
   if (!(await toastRueck())) f.push("kein Hinweis mit Rückgängig (" + (await toastText()) + ")");
   if (!/gelöscht/.test(await toastText())) f.push("Hinweis: " + (await toastText()));
   if (await p.evaluate(() => !!document.querySelector("#stoGruende"))) f.push("Storno-Fenster erschien für Fehleintrag");
-  if ((await storno()).l1) f.push("Storno-Eintrag für Fehleintrag");
+  // S1: nur ein Merker „vor Beginn gelöscht“ (falls die Löschung erst nach dem Beginn ankommt), kein Eintrag im Verlauf
+  const s1 = (await storno()).l1; if (!s1 || s1.vorBeginn !== true || s1.stattgefunden !== false || s1.grund !== "vor Beginn gelöscht" || s1.zeile) f.push("Merker: " + JSON.stringify(s1));
+  if (await p.evaluate(() => (DB.students[0].hist || []).some((h) => h.typ === "storno"))) f.push("Verlaufseintrag für Fehleintrag");
   await p.click("#toast .ut-btn"); await warte(p, 400);
   if (!(await lokal("l1"))) f.push("Rückgängig holt die Stunde nicht zurück");
+  if ((await storno()).l1) f.push("Merker bleibt nach Rückgängig liegen");
+  await bruecke("l1"); await warte(p, 400);
+  if ((await schreibzeilen("l1")).some((x) => x.werte && x.werte.geloescht === true)) f.push("trotz Rückgängig gelöscht");
   if (dialoge() !== d0) f.push("Dialog erschienen");
   return f;
 });
@@ -166,6 +171,9 @@ await pruefe("L2", "gelaufene Stunde: Knopf „Stunde löschen“, Fenster mit G
   await oeffneStunde("l2");
   const k = await sheetKnopf(); if (k !== "Stunde löschen") f.push("Knopf heißt „" + k + "“");
   await p.click("#esDelete"); await warte(p, 450);
+  if (await p.evaluate(() => document.querySelectorAll("[data-stogrund], #stoText, #stoLos").length)) f.push("Gründe schon vor der Antwort sichtbar");
+  if ((await p.evaluate(() => [...document.querySelectorAll("[data-stoantwort]")].map((b) => b.textContent.trim() + b.getAttribute("aria-pressed")).join())) !== "Jafalse,Neinfalse") f.push("Ja/Nein fehlt oder ist vorausgewählt");
+  await p.click('[data-stoantwort="nein"]'); await warte(p, 700);
   const so = await p.evaluate(() => ({ titel: (document.querySelector("#sheet .sheet-h") || {}).textContent, gruende: document.querySelectorAll("[data-stogrund]").length, text: !!document.getElementById("stoText"), los: !!document.getElementById("stoLos"), losAus: (document.getElementById("stoLos") || {}).disabled }));
   if (so.titel !== "Stunde löschen") f.push("Fenster „" + so.titel + "“");
   if (so.gruende !== 3) f.push(so.gruende + " Grund-Knöpfe statt 3");
@@ -184,6 +192,7 @@ await pruefe("L2", "gelaufene Stunde: Knopf „Stunde löschen“, Fenster mit G
     if (u.werte.geloescht !== true) f.push("geloescht nicht true");
     if (u.werte.payload.storno.grund !== "Schüler krank") f.push("Grund " + u.werte.payload.storno.grund);
     if (u.werte.payload.korrekturGrund !== "Schüler krank") f.push("korrekturGrund fehlt");
+    if (u.werte.payload.storno.stattgefunden !== false) f.push("Antwort „Nein“ fehlt: " + JSON.stringify(u.werte.payload.storno));
     if (!u.werte.payload.storno.am || !u.werte.payload.storno.von) f.push("am/von fehlt: " + JSON.stringify(u.werte.payload.storno));
     if (u.ids.length !== 1) f.push("Zeile trifft " + u.ids.length + " Einträge");
   }
@@ -202,9 +211,10 @@ await pruefe("L3", "unterschriebene künftige Stunde: „Stunde löschen“, Gru
   await oeffneStunde("l3");
   const k = await sheetKnopf(); if (k !== "Stunde löschen") f.push("Knopf heißt „" + k + "“");
   await p.click("#esDelete"); await warte(p, 450);
-  await p.click('[data-stogrund="0"]'); await warte(p, 400);
+  if (await p.$("[data-stoantwort]")) f.push("unterschriebene Stunde wird gefragt");
+  await p.click('#stoGruende button:text-is("Falsch eingetragen")'); await warte(p, 400);
   if (await lokal("l3")) f.push("Stunde noch da");
-  const s = (await storno()).l3; if (!s || s.grund !== "Falsch eingetragen") f.push("Storno-Eintrag: " + JSON.stringify(s && s.grund));
+  const s = (await storno()).l3; if (!s || s.grund !== "Falsch eingetragen" || s.stattgefunden !== true) f.push("Storno-Eintrag: " + JSON.stringify(s));
   const hist = await p.evaluate(() => (DB.students[0].hist || []).filter((h) => h.typ === "storno").length); if (hist !== hist0 + 1) f.push("Verlauf: " + hist + " Storno-Einträge statt " + (hist0 + 1));
   await p.click("#toast .ut-btn"); await warte(p, 400);
   if (!(await lokal("l3"))) f.push("Rückgängig holt die Stunde nicht zurück");
@@ -296,8 +306,8 @@ await A.ctx.close();
     await q.evaluate(() => { window.__schreib.length = 0; closeSheet(); openEventSheet("lesson", "gt1", "gs1"); }); await warte(q, 400);
     const k = await q.evaluate(() => (document.getElementById("esDelete") || {}).textContent); if ((k || "").trim() !== "Stunde löschen") f.push("Knopf heißt „" + (k || "").trim() + "“");
     await q.click("#esDelete"); await warte(q, 450);
-    if (!(await q.$("#stoGruende"))) return f.concat("Storno-Fenster fehlt");
-    await q.click('[data-stogrund="2"]'); await warte(q, 400);
+    if (!(await q.$("#stoFrage"))) return f.concat("Fenster mit der Frage fehlt");
+    await q.click('[data-stoantwort="nein"]'); await q.click('#stoGruende button:text-is("Ausgefallen")'); await warte(q, 400);
     if (await q.evaluate(() => DB.lessons.some((l) => l.id === "gt1"))) f.push("Stunde noch in der Ansicht");
     await q.waitForFunction(() => window.__schreib.some((x) => x.tab === "kalender_termine" && x.art === "update"), null, { timeout: 12000 }).catch(() => {});
     const z = await q.evaluate(() => window.__schreib.filter((x) => x.tab === "kalender_termine"));
@@ -305,8 +315,8 @@ await A.ctx.close();
     if (!u) f.push("keine Storno-Zeile: " + JSON.stringify(z.map((x) => x.art + ":" + JSON.stringify(x.werte).slice(0, 90))));
     else {
       if (u.werte.geloescht !== true) f.push("geloescht nicht true");
-      if (u.werte.payload.storno.grund !== "Hat nicht stattgefunden") f.push("Grund " + u.werte.payload.storno.grund);
-      if (u.werte.payload.korrekturGrund !== "Hat nicht stattgefunden") f.push("korrekturGrund fehlt");
+      if (u.werte.payload.storno.grund !== "Ausgefallen" || u.werte.payload.storno.stattgefunden !== false) f.push("Vermerk " + JSON.stringify(u.werte.payload.storno));
+      if (u.werte.payload.korrekturGrund !== "Ausgefallen") f.push("korrekturGrund fehlt");
       if (u.ids.join() !== "gt1") f.push("trifft " + u.ids.join());
     }
     if (z.some((x) => x.art === "update" && x.werte.geloescht === true && !(x.werte.payload && x.werte.payload.storno))) f.push("zusätzlich ein Löschen ohne Storno-Vermerk");
@@ -430,7 +440,7 @@ await A.ctx.close();
     const kopf = await b.evaluate(() => document.querySelector("#pkKarte summary").textContent.trim()); if (kopf !== "Papierkorb (0)") f.push("Kopf „" + kopf + "“");
     return f;
   });
-  await pruefe("L7d", "Büro-Nachweis: Knopf heißt „Löschen“, keine Grund-Abfrage, schreibt nur geloescht=true (Archiv macht die Datenbank), hart nichts gelöscht", async () => {
+  await pruefe("L7d", "Büro-Nachweis: Knopf heißt „Löschen“, fragt „Hat die Stunde stattgefunden?“ und den Grund (S1); Nein schreibt geloescht=true und genau diesen Vermerk, hart nichts gelöscht", async () => {
     const f = [];
     // Schüler mit den meisten vergangenen Fahrstunden (wie nachweis-test)
     const sid = await b.evaluate((tag) => { const z = {}; for (const t of window.__FAKE.tabellen.kalender_termine) if (!t.geloescht && t.schueler_id && t.datum < tag && t.art !== "block") z[t.schueler_id] = (z[t.schueler_id] || 0) + 1; return Object.entries(z).sort((a, c) => c[1] - a[1])[0][0]; }, tag);
@@ -446,12 +456,18 @@ await A.ctx.close();
     if (!/löschen$/.test(await knopf.getAttribute("aria-label") || "")) f.push("aria-label: " + await knopf.getAttribute("aria-label"));
     const vorher = await top.locator(".nw-liste").first().locator(".nw-zeile").count();
     await b.evaluate(() => { window.__FAKE.log.length = 0; });
-    await knopf.click(); await warte(b, 500);
-    if (await b.locator("dialog[open] input[name=grund]").count()) f.push("Grund-Abfrage erscheint noch");
+    await knopf.click(); await warte(b, 400);
+    const frage = b.locator("dialog[open]").last();
+    if (!/Hat die Stunde stattgefunden\?/.test(await frage.innerText())) return f.concat("keine Frage");
+    if (await frage.locator("input:checked").count()) f.push("Antwort vorausgewählt");
+    if (await b.evaluate(() => window.__FAKE.log.some((l) => l.tabelle === "kalender_termine" && l.art === "update"))) f.push("vor der Antwort geschrieben");
+    await frage.locator('input[name=stattgefunden][value="nein"]').check(); await warte(b, 700); await frage.locator('input[name=grund][value="Ausgefallen"]').check();
+    await frage.locator('button:text-is("Löschen")').click(); await warte(b, 500);
     const row = await b.evaluate((id) => window.__FAKE.tabellen.kalender_termine.find((t) => t.id === id), id);
     if (!row || row.geloescht !== true) f.push("Zeile nicht im Papierkorb");
     const w = await b.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "update").map((l) => Object.keys(l.werte || {}).sort().join(",")));
-    if (w.length !== 1 || w[0] !== "aktualisiert_am,geloescht") f.push("geschrieben: " + JSON.stringify(w));
+    if (w.length !== 1 || w[0] !== "aktualisiert_am,geloescht,payload") f.push("geschrieben: " + JSON.stringify(w));
+    const v = await b.evaluate(() => ((window.__FAKE.log.find((l) => l.tabelle === "kalender_termine" && l.art === "update") || {}).werte || {}).payload?.storno); if (!v || v.grund !== "Ausgefallen" || v.stattgefunden !== false || !v.am) f.push("Vermerk " + JSON.stringify(v));
     if ((await b.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "delete").length)) !== 0) f.push("hart gelöscht");
     if ((await top.locator(".nw-liste").first().locator(".nw-zeile").count()) !== vorher - 1) f.push("Stunde nicht aus der Liste weg");
     const hinw = await b.evaluate(() => { const t = document.querySelector(".toast-undo .toast-text"); return t ? t.textContent : ""; }); if (!/Fahrstunde gelöscht/.test(hinw)) f.push("Hinweis: " + hinw.slice(0, 60));

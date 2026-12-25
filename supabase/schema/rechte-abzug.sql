@@ -545,7 +545,14 @@ create policy "Pruefungsreife Bestaetigung lesen" on public.pruefungsreife_besta
   using (public.zm_darf(fahrschule_id));  -- Büro und Leitung der Fahrschule, Super-Admin
 -- Trigger: trg_prb_fest (before update, nur einmal zurückziehen)
 
--- T3 (Migration 20261224_t3_01, aus der Datei nachgetragen, NICHT live): keine neue Lese-Regel, kein neues Schreibrecht. Neue Funktion pruefungsreife_stand(text), security definer,
+-- T3 (Migration 20261224_t3_01, live seit 24.12.2026): keine neue Lese-Regel, kein neues Schreibrecht. Neue Funktion pruefungsreife_stand(text), security definer,
 --   nur authenticated: gibt je Testfahrt nur Stand, Datum, Grund und „laufend“, gefiltert mit pruefungs_testfahrt_lesbar (dieselbe Prüfung wie die Lese-Regel aus T1).
 --   Neue Spalte pruefungs_testfahrten.ausbildung_ende, von außen nicht beschreibbar. pruefungs_testfahrt_hebt_auf: nur intern.
 -- Trigger: trg_ptf_fest lässt nur dieses Datum zu, nur nach hinten; auf schueler trg_ptf_schueler_weg (after delete) und neu trg_ptf_schueler_wechsel (after update of fahrschule_id, status)
+
+-- S1 (Migration 20261225_s1_01, aus der Datei nachgetragen, noch NICHT live): keine neue Lese-Regel, kein neues Schreibrecht. Neue Spalte kalender_termine.storniert_am, setzt nur der Auslöser
+--   (gefahrene und unterschriebene Stunden bleiben beim Löschen gespeichert). Zurückholen: wer die Zeile ändern darf; ein Hochladen vom Handy (Upsert) wirkt nur 24 Stunden lang.
+--   stornierte_endgueltig_loeschen(text[], text), security definer, nur authenticated, prüft mit sd_leitung: Leitung der Fahrschule oder Super-Admin, nur mit festem Grund.
+--   Nur intern: termin_ist_gefahren, termin_muss_bleiben, stornierte_weg, storno_frist_vorbei, stornierte_aufraeumen. papierkorb_leeren, termine_endgueltig_loeschen, papierkorb_rest_leeren und
+--   termine_endgueltig_weg ersetzt, Rechte wie vorher.
+-- Trigger: trg_termin_storno_riegel (before delete auf kalender_termine): solche Stunden bleiben auch bei direktem DELETE der Leitung stehen; trg_termin_zy_papierkorb wie bisher, Funktion ersetzt

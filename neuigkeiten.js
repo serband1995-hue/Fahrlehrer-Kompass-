@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.25.1", datum: "2026-12-25", kurz: "Gefahrene Stunden gehen beim Löschen nicht mehr verloren.",
+    punkte: ["Löschst du eine Stunde, die schon begonnen hat, fragt die App: „Hat die Stunde stattgefunden?“ Bei Ja bleibt sie als „storniert“ gespeichert. Sie ist aus dem Kalender weg und zählt nirgends mit.",
+             "Bei Nein ist sie wie bisher nach 7 Tagen für immer weg. Hat der Schüler unterschrieben, bleibt die Stunde auch ohne Frage als „storniert“ gespeichert.",
+             "Büro: Stornierte Stunden stehen in der Schüler-Akte beim Ausbildungsnachweis und im Kalender unter dem Papierkorb. Von dort lassen sie sich zurückholen.",
+             "Endgültig löschen kann sie nur die Leitung, mit Grund. Sonst verschwinden sie von selbst, wenn die fünf Jahre Aufbewahrung vorbei sind."] },
   { version: "2026.12.24.4", datum: "2026-12-24", kurz: "Prüfungsreife: Rückmeldung der Leitung in Vorbereitung.",
     punkte: ["In der Prüfungstestfahrt steht jetzt, ob die Leitung bestätigt oder zurückgezogen hat, mit Datum und Grund.",
              "Büro › Schüler › Archiv: Nachweise von gelöschten oder gewechselten Schülern stehen unter „Prüfungsreife ohne Akte“.",
