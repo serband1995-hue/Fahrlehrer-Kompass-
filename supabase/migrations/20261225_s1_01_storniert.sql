@@ -49,6 +49,7 @@ begin
       if old.storniert_am is not null then
         new.datum := old.datum; new.von := old.von; new.bis := old.bis; new.art := old.art; new.status := old.status;
         new.schueler_id := old.schueler_id; new.fahrschule_id := old.fahrschule_id; new.fahrlehrer_id := old.fahrlehrer_id; new.payload := old.payload;
+        new.id := old.id; new.admin_entfernt_am := old.admin_entfernt_am; -- sonst wäre sie für alle versteckt
       end if;
       if jsonb_typeof(old.payload->'storno') = 'object' then new.payload := coalesce(new.payload, '{}'::jsonb) || jsonb_build_object('storno', old.payload->'storno'); end if;
       new.storniert_am := coalesce(old.storniert_am, case when public.termin_muss_bleiben(old, old.geloescht_am) then new.geloescht_am end);
@@ -185,6 +186,7 @@ create or replace function public.stornierte_aufraeumen(p_heute date default (no
 begin
   return cardinality(public.stornierte_weg(array(select t.id from public.kalender_termine t
     where ((t.storniert_am is not null and t.storniert_am < now() - interval '7 days') or t.admin_entfernt_am < now() - interval '7 days')
+      and t.datum < make_date(extract(year from p_heute)::int - 5, 1, 1) -- schneller Vorfilter, die Regel steht in storno_frist_vorbei
       and public.storno_frist_vorbei(t, p_heute) limit 5000), 'Aufbewahrung vorbei (5 Jahre)'));
 end $f$;
 

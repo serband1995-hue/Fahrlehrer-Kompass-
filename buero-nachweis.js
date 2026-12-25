@@ -65,7 +65,7 @@ async function nwLaden(sid) {
     spur.push(...(r.data || []));
   }
   spur.sort((a, b) => String(b.geaendert_am).localeCompare(String(a.geaendert_am)));
-  return { aktiv: alle.filter((t) => !t.geloescht), papierkorb: alle.filter((t) => t.geloescht && !t.storniert_am), storniert: alle.filter((t) => t.geloescht && t.storniert_am), spur, spurFehlt };
+  return { aktiv: alle.filter((t) => !t.geloescht), papierkorb: alle.filter((t) => t.geloescht && !t.storniert_am && !t.admin_entfernt_am), storniert: alle.filter((t) => t.geloescht && t.storniert_am && !t.admin_entfernt_am), spur, spurFehlt };
 }
 
 // Kennzahlen für Übersicht und Druck
@@ -87,7 +87,9 @@ function nwStand(x, d) {
   // Ausbildungsplan der App: abgehakte Sonderfahrten ohne Kalendertermin (die fehlen im Nachweis)
   const plan = ((x.ausbildung || {}).plan || {}).sonder || {};
   // Richter W13 (Kann 2): nur Kästchen bis heute; eine geplante Fahrt ist noch nicht „ohne Termin abgehakt“
-  const planIst = {}; for (const [k] of NW_SONDER) planIst[k] = (plan[k] || []).filter((o) => o && o.iso && String(o.iso).slice(0, 10) <= heute).length;
+  // S1: Kästchen einer eben gelöschten Stunde nicht: Die App macht es beim nächsten Abgleich frei, „bitte nachtragen“ wäre falsch
+  const weg = new Set((d.storniert || []).concat(d.papierkorb || []).map((t) => t.id));
+  const planIst = {}; for (const [k] of NW_SONDER) planIst[k] = (plan[k] || []).filter((o) => o && o.iso && String(o.iso).slice(0, 10) <= heute && !weg.has(o.tid)).length;
   const unterschrift = { ok: 0, neu: 0, offen: 0 };
   for (const t of gelaufen) unterschrift[nwUnterschrift(t)]++;
   const theorie = typeof theorieStandVon === "function" ? theorieStandVon(x) : null;
@@ -444,7 +446,7 @@ function nwLoeschDialog(t, art, nachher) {
     const z = f.zeile, anders = () => { nwMerken(z); zeichne(); nachher(); return true; };
     if (z.geloescht) { toast("Die Stunde ist schon gelöscht.", true); return anders(); }
     if (KR.loeschFrage(z) !== art || ["datum", "von", "bis", "art", "schueler_id"].some((k) => (z[k] || "") !== (t[k] || ""))) { toast("Die Stunde wurde inzwischen geändert. Bitte ansehen und noch einmal löschen.", true); return anders(); }
-    const jetzt = new Date().toISOString(), von = (typeof PIN !== "undefined" && PIN && PIN.person && PIN.person.name) || (S.profil && S.profil.name) || null;
+    const jetzt = new Date().toISOString(), von = (S.sitzung && S.sitzung.name) || (S.profil && S.profil.name) || null; // angemeldeter Mensch, nicht das Konto
     const payload = Object.assign({}, f.payload, { storno: { grund, am: jetzt, von, stattgefunden: antwort === "ja" }, korrekturGrund: grund }); // korrekturGrund nimmt der Server heraus (Verlauf)
     let q = supa.from("kalender_termine").update({ geloescht: true, payload, aktualisiert_am: jetzt }).eq("id", t.id);
     if (f.am) q = q.eq("aktualisiert_am", f.am);
@@ -512,7 +514,7 @@ async function nwWiederherstellen(t, nachher, still) {
   const vergeben = await nwZeitVergeben(t, still);
   if (vergeben) { toast("Nicht zurückgeholt: " + vergeben, true); return; }
   const res = await supa.from("kalender_termine").update({ geloescht: false, aktualisiert_am: new Date().toISOString() }).eq("id", t.id).select("*");
-  if (res.error || !res.data || !res.data.length || res.data[0].geloescht) { toast("Zurückholen ging nicht: " + nwFehlerText(res.error, "keine Berechtigung"), true); return; }
+  if (res.error || !res.data || !res.data.length || res.data[0].geloescht) { toast("Zurückholen ging nicht: " + nwFehlerText(res.error, "keine Berechtigung oder nicht mehr da"), true); return; }
   PK.zeit = 0; nwMerken(res.data[0]); zeichne(); nachher();
   toast(still ? "Fahrstunde ist wieder da" : "Fahrstunde wiederhergestellt");
 }
@@ -684,9 +686,10 @@ const ST = { fs: null, voll: false, daten: null, zeit: 0, lauf: null, offen: fal
 const ST_KOPF = `<p class="leise klein">Diese Stunden zählen nirgends mit. Sie bleiben fünf Jahre gespeichert, gerechnet ab dem Ende des Jahres, in dem die Ausbildung abgeschlossen wurde.</p>`;
 function stDarfWeg() { return typeof dokLeitung === "function" && dokLeitung() && !!KR.STORNO_WEG_GRUENDE; }
 function stGrundText(t) {
-  const s = nwStorno(t) || {};
-  if (!s.automatisch && s.grund && s.grund !== "ohne Grund") return `Grund: „${s.grund}“`;
-  return nwIstUnterschrieben(t) ? "Unterschrieben, deshalb behalten" : "Nicht beantwortet, deshalb behalten";
+  const s = nwStorno(t) || {}, am = s.am || t.geloescht_am || t.storniert_am;
+  const wann = `Gelöscht${am ? " am " + new Date(am).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : ""}${s.von ? " von " + s.von : ""}`;
+  if (!s.automatisch && s.grund && s.grund !== "ohne Grund") return `${wann}. Grund: „${s.grund}“`;
+  return `${wann}, ohne Angabe. ${nwIstUnterschrieben(t) ? "Unterschrieben, deshalb behalten" : "Deshalb behalten"}`;
 }
 function stZeile(t, mitSchueler) {
   const kurz = `${nwArtText(t)} vom ${datumDE(t.datum)}`;
@@ -736,7 +739,7 @@ function stZeigen(ziel) {
   const laden = () => { if (!ST.daten || Date.now() - ST.zeit > 60000) stHolen().then(() => { if (box.isConnected) neu(); }); };
   const neu = () => {
     const l = ST.daten || [];
-    box.innerHTML = `<details class="karte nw-details pk-karte" id="stKarte"${ST.offen ? " open" : ""}><summary>Storniert${ST.daten && !ST.fehler ? ` (${l.length}${ST.voll ? "+" : ""})` : ""}</summary>${ST_KOPF}
+    box.innerHTML = `<details class="karte nw-details pk-karte" id="stKarte"${ST.offen ? " open" : ""}><summary>Storniert${ST.daten && !ST.fehler ? ` (${l.length}${ST.voll ? "+" : ""})` : ", zum Ansehen öffnen"}</summary>${ST_KOPF}
       ${ST.fehler ? `<p class="leise klein">Die Liste konnte nicht geladen werden.</p>` : !ST.daten ? `<p class="leise klein">Lädt …</p>` : `${ST.voll ? `<p class="leise klein">Gezeigt werden die ${PK_MAX} neuesten Stunden. Ältere stehen in der Schüler-Akte beim Ausbildungsnachweis.</p>` : ""}
       ${l.length ? `<ul class="nw-liste">${l.map((t) => stZeile(t, true)).join("")}</ul>` : `<p class="leise klein">Keine stornierten Stunden.</p>`}`}</details>`;
     const k = box.querySelector("#stKarte"); k.addEventListener("toggle", () => { ST.offen = k.open; if (k.open) laden(); });

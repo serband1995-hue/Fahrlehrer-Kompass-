@@ -134,7 +134,8 @@ await abschnitt("2) Fenster: Ja, Nein, unterschrieben, ohne Antwort", async () =
   pruef(/Bitte den Grund eintragen/.test(await meldung(page)), "leerer freier Grund wird angenommen");
   await zu(page);
   gleich("ohne Antwort oder Grund wird nichts geschrieben", [await schreiben(page), (await zeile(page, "ja")).geloescht], [[], false]);
-  // Ja
+  // Ja. Im PIN-Fenster stand zuletzt jemand anderes („Wechseln“, dann zurück): Der Vermerk nennt trotzdem die angemeldete Person
+  await page.evaluate(() => { PIN.person = { id: "x", name: "Mia Falsch" }; });
   await loeschen(page, "ja"); await top(page).locator("label:has(input[value=ja])").click(); await page.waitForTimeout(700);
   await top(page).locator("label:has-text('Doppelt eingetragen')").click(); await top(page).locator("button[value=ok]").click(); await page.waitForTimeout(600);
   const s1 = await schreiben(page);
@@ -211,8 +212,10 @@ await abschnitt("4) Listen, Zurückholen (Büro)", async () => {
   await page.waitForSelector("#akteNachweis .nw-zeile");
   const st = await kasten(page, "storniert"), pk = await kasten(page, "papierkorb");
   gleich("Akte: Storniert (4) steht vor Papierkorb (1)", [await page.locator("#akteNachweis details").evaluateAll((l) => l.map((e) => e.dataset.nwkasten)), st.titel, pk.titel], [["storniert", "papierkorb", "verlauf"], "Storniert (4)", "Papierkorb (1)"]);
-  pruef(/zählen nirgends mit/.test(st.text) && /fünf Jahre/.test(st.text) && /Grund: „Doppelt eingetragen“/.test(st.text) && /Nicht beantwortet, deshalb behalten/.test(st.text) && st.text.includes("<b>x</b>"), "Akte: Text der Liste falsch: " + st.text.slice(0, 400));
+  pruef(/zählen nirgends mit/.test(st.text) && /fünf Jahre/.test(st.text) && /Grund: „Doppelt eingetragen“/.test(st.text) && /ohne Angabe\. Deshalb behalten/.test(st.text) && /Gelöscht am \d\d\.\d\d\.\d{4}/.test(st.text) && st.text.includes("<b>x</b>"), "Akte: Text der Liste falsch: " + st.text.slice(0, 400));
   pruef(!/endgültig gelöscht/.test(st.text) && /Ausgefallen/.test(pk.text), "Akte: Storniertes nennt eine 7-Tage-Frist oder Papierkorb falsch");
+  // Sonderfahrt eben storniert: Der Nachweis fordert nicht auf, sie nachzutragen, solange die App das Kästchen noch nicht freigemacht hat
+  gleich("Kästchen einer stornierten Fahrt gilt nicht als „ohne Termin abgehakt“", await page.evaluate(() => { const d = NW.stand["st-s1"], x = { ausbildung: { plan: { sonder: { ueberland: [{ iso: "2026-01-05", tid: "st-doppelt" }, { iso: "2026-01-05", tid: "fremd" }, { iso: "2026-01-06" }] } } } }; return nwStand(x, d).planIst.ueberland; }), 2);
   gleich("Büro sieht „Endgültig löschen“ nicht", [await page.locator("#akteNachweis [data-stweg]").count(), await page.locator("#akteNachweis [data-stzurueck]").count()], [0, 4]);
   await page.locator('#akteNachweis [data-nwkasten="storniert"] summary').click(); await foto(page, "akte-storniert-1366");
   const zurueck = async (id) => { await logLeer(page); await page.locator(`#akteNachweis [data-stzurueck="${id}"]`).click(); await page.waitForTimeout(600); return [(await zeile(page, id)).geloescht, (await schreiben(page)).length, await meldung(page)]; };
@@ -232,7 +235,7 @@ await abschnitt("4) Listen, Zurückholen (Büro)", async () => {
   // Kalender: lädt erst beim Aufklappen
   await logLeer(page); await page.evaluate(() => { location.hash = "#kalender"; }); await page.waitForTimeout(900);
   const abfragen = () => page.evaluate(() => window.__FAKE.log.filter((l) => l.tabelle === "kalender_termine" && l.art === "select").length);
-  gleich("Kalender: Storniert unter dem Papierkorb, zu", [await page.locator("#buPapierkorb + #buStorniert").count(), (await page.locator("#stKarte summary").innerText()).trim()], [1, "Storniert"]);
+  gleich("Kalender: Storniert unter dem Papierkorb, zu", [await page.locator("#buPapierkorb + #buStorniert").count(), (await page.locator("#stKarte summary").innerText()).trim()], [1, "Storniert, zum Ansehen öffnen"]);
   const vor = await abfragen(); await page.locator("#stKarte summary").click(); await page.waitForTimeout(600);
   gleich("Kalender: lädt erst beim Aufklappen, genau einmal", [await abfragen() - vor, (await page.locator("#stKarte summary").innerText()).trim()], [1, "Storniert (3)"]);
   const kt = await page.locator("#stKarte").innerText();
@@ -298,6 +301,8 @@ await abschnitt("6) Mehrere auf einmal und Archiv", async () => {
   gleich("sageTermineAb lässt die begonnene Stunde stehen", [erg, (await zeile(page, "lauf")).geloescht, (await zeile(page, "plan")).geloescht], [[["plan"], ["lauf"], "1 ab, 1 nicht (Hat schon begonnen, bitte einzeln löschen)"], false, true]);
   const nur = await page.evaluate(async () => [await sageTermineAb(S.termine.filter((t) => t.id === "lauf"), "x"), document.getElementById("toast").textContent]);
   gleich("nur eine begonnene Stunde: nichts abgesagt", [nur, (await zeile(page, "lauf")).geloescht], [[false, "Nicht abgesagt: Hat schon begonnen, bitte einzeln löschen"], false]);
+  // Hinweis „Archivierte haben noch künftige Termine“: auch wer nur eine künftige unterschriebene Stunde hat, zählt; eine laufende nicht
+  gleich("Archiv-Hinweis zählt künftige unterschriebene Stunden", await page.evaluate(() => { const alt = S.termine, s = S.schueler.find((x) => x.id === "st-s1"), n = (id) => { S.termine = alt.filter((t) => t.id === id); return archivAltTermine(s); }; const r = [n("plansig"), n("lauf"), n("plan2")]; S.termine = alt; return r; }), [1, 0, 1]);
   await page.evaluate(() => { window.__p = insArchiv("st-s1"); }); await page.waitForTimeout(400);
   await top(page).locator("button:has-text('Ja, ins Archiv')").click(); await page.waitForTimeout(500);
   const at = await top(page).innerText();
@@ -343,9 +348,9 @@ await abschnitt("8) Rechnungsentwurf mit gelöschter Fahrt, Schülerkonto", asyn
     T.rechnungen = [["re-gut", posten(-3, 2)], ["re-weg", posten(-30, 2)]].map(([id, p]) => ({ id, fahrschule_id: "fs-test-1", schueler_id: SID, status: "entwurf", art: "rechnung", nummer: null, geloescht_am: null, geaendert_am: "x", leistung_von: p.datum, leistung_bis: p.datum, empfaenger: { name: "Mia Muster", anschrift: "Beispielstraße 5\n12345 Musterstadt" }, posten: [p] }));
   } });
   const frage = async (id) => { await page.evaluate((i) => { reAusstellen([i]); }, id); await page.waitForSelector("dialog[open]"); await page.waitForTimeout(300); return [await top(page).innerText(), await top(page).locator("input[name=trotzdem]").count()]; };
-  let r = await frage("re-gut"); pruef(r[1] === 0 && !/nicht mehr da/.test(r[0]), "Rechnung: Warnung, obwohl die Fahrt da ist: " + r[0]); await zu(page);
+  let r = await frage("re-gut"); pruef(r[1] === 0 && !/passt nicht mehr/.test(r[0]), "Rechnung: Warnung, obwohl die Fahrt da ist: " + r[0]); await zu(page);
   r = await frage("re-weg");
-  pruef(r[1] === 1 && r[0].includes("vom " + de(tag(-30))) && /Diese Fahrt ist gelöscht oder storniert. Bitte aus der Rechnung nehmen/.test(r[0]), "Rechnung: keine Warnung bei stornierter Fahrt: " + r[0]);
+  pruef(r[1] === 1 && r[0].includes("vom " + de(tag(-30))) && /Fahrt passt nicht mehr zum Konto/.test(r[0]) && /gelöscht, storniert, verschoben oder ohne Fahrcheck\)\. Bitte den Entwurf prüfen/.test(r[0]), "Rechnung: keine Warnung bei stornierter Fahrt: " + r[0]);
   await foto(page, "rechnung-weg-1366"); await zu(page);
   // am Handy eben gelöscht: das Büro hat die Stunde noch im Speicher, geprüft wird frisch
   await page.evaluate(() => { const t = window.__FAKE.tabellen.kalender_termine.find((x) => x.id === "ja"); t.geloescht = true; t.storniert_am = "x"; });

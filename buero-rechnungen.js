@@ -227,7 +227,7 @@ async function reAusstellen(ids) {
         const liste = RE.liste.map((y) => (bereit.includes(y) ? Object.assign({}, y, { status: "ausgestellt", nummer: "diesem Stapel" }) : y));
         // S1: Ist eine Fahrt inzwischen gelöscht oder storniert (auch am Handy oder an einem anderen PC)? Gezählt wird, was gerade frisch gelesen wurde
         for (const w of RK.weggefallen(r, KR.kontoRechnen(kontoEingabe(x, voll.termine.map(bkTerminFuerZaehler), [], [], null, null))))
-          weg.push(`${reName(r)}: „${w.text}“ vom ${datumDE(w.datum)}: ${w.da ? `Im Konto steht nur noch ${String(w.da).replace(".", ",")} statt ${String(w.menge).replace(".", ",")}. Eine Fahrt ist wohl gelöscht oder storniert.` : "Diese Fahrt ist gelöscht oder storniert."} Bitte aus der Rechnung nehmen.`);
+          weg.push(`${reName(r)}: „${w.text}“ vom ${datumDE(w.datum)}: ${w.da ? `Im Konto: nur noch ${String(w.da).replace(".", ",")} statt ${String(w.menge).replace(".", ",")} Einheiten. Eine Fahrt ist wohl gelöscht, storniert oder verschoben, oder der Fahrcheck fehlt.` : "Diese Fahrt steht so nicht mehr im Konto (gelöscht, storniert, verschoben oder ohne Fahrcheck)."} Bitte den Entwurf prüfen.`);
         const konto = kontoFuer(x, voll);
         const d = RK.doppelt(r, konto, liste).concat(RK.ueberschneidung(r, konto, liste));
         if (d.length) warnungen.push(reName(r) + ": „" + d[0].text + "“: Bereits mit " + [...new Set(d.flatMap((y) => y.nummern))].join(", ") + " berechnet – erst stornieren oder Betrag anpassen");
@@ -238,7 +238,7 @@ async function reAusstellen(ids) {
     if (!bereit.length) { toast(probleme.join(" · ") || "Nichts auszustellen.", true); return; }
     const summe = bereit.reduce((a, r) => a + reSumme(r), 0);
     const text = `${bereit.length} Rechnung${bereit.length === 1 ? "" : "en"} über zusammen ${reEuro(summe)} jetzt ausstellen? Danach lassen sie sich nicht mehr ändern oder löschen, nur stornieren.`
-      + (weg.length ? "\n\nAchtung, Fahrt nicht mehr da:\n" + weg.join("\n") : "") + (warnungen.length ? "\n\nAchtung, möglicherweise doppelt berechnet:\n" + warnungen.join("\n") : "") + (probleme.length ? "\n\nNicht dabei:\n" + probleme.join("\n") : "");
+      + (weg.length ? "\n\nAchtung, Fahrt passt nicht mehr zum Konto:\n" + weg.join("\n") : "") + (warnungen.length ? "\n\nAchtung, möglicherweise doppelt berechnet:\n" + warnungen.join("\n") : "") + (probleme.length ? "\n\nNicht dabei:\n" + probleme.join("\n") : "");
     if (!(await (warnungen.length || weg.length ? reTrotzdem(text) : bestaetige("Rechnung ausstellen?", text, "Ja, ausstellen", "Nein")))) return;
     let n = 0; const fehler = [];
     for (const r of bereit) {

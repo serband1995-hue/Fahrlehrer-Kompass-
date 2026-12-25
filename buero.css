@@ -831,7 +831,7 @@ body.kiosk .rollen-streifen{display:none;}
 @media (max-width:1300px){.nw-zeile.pk-zeile{grid-template-columns:32px minmax(0,1fr);}.pk-zeile .pk-kasten{grid-row:1/span 2;align-self:start;}.pk-zeile .nw-wann,.pk-zeile .nw-was{grid-column:2;}.pk-zeile .nw-knoepfe{grid-column:2;justify-content:flex-start;}}
 @media (max-width:640px){.nw-zeile.pk-zeile .nw-knoepfe{grid-column:1/-1;}}
 /* S1: Fenster „Stunde löschen“ (Frage, Grund) und Liste „Storniert“ */
-.nw-wahl{border:0;margin:14px 0 0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;}
+.nw-wahl{border:0;margin:14px 0 0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px;}
 .nw-wahl[hidden],.nw-anderer[hidden]{display:none;}
 .nw-janein{grid-template-columns:1fr 1fr;}
 .nw-wahl legend{padding:0;margin-bottom:8px;font-weight:600;}
@@ -844,13 +844,16 @@ body.kiosk .rollen-streifen{display:none;}
 .nw-zeile.st-zeile{grid-template-columns:200px minmax(0,1fr) auto;}
 .st-zeile .nw-knoepfe{flex-wrap:wrap;justify-content:flex-end;}
 @media (max-width:1000px){.nw-zeile.st-zeile{grid-template-columns:minmax(0,1fr);}.st-zeile .nw-wann,.st-zeile .nw-was,.st-zeile .nw-knoepfe{grid-column:1;}.st-zeile .nw-knoepfe{justify-content:flex-start;}}
+@media (max-width:640px){.st-zeile .nw-knoepfe .knopf{flex:1 1 0;padding-inline:8px;}.dialog-form footer:has([data-nein]){flex-wrap:wrap;}}
+.pk-karte>summary{list-style:none;}.pk-karte>summary::-webkit-details-marker{display:none;}
+.pk-karte>summary::after{content:"›";margin-left:auto;padding:0 10px;font-size:26px;line-height:1;transition:transform .15s;}.pk-karte[open]>summary::after{transform:rotate(90deg);}
 .dok-im-korb{flex-wrap:wrap;}.dok-im-korb .dok-info{flex:1 1 0;min-width:0;}.dok-korb .pk-leiste{border-bottom:0;}
 @media (max-width:640px){.dok-im-korb .dok-knoepfe{flex:1 1 100%;}}
 .nw-spur li{padding:4px 0;border-bottom:1px solid var(--line-soft);font-size:15px;}
 .nw-details{margin-top:10px;}
 .nw-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;}
 .nw-teil{margin-top:12px;}
-.nw-zeile>*{min-width:0;}
+.nw-zeile>*{min-width:0;}.nw-was{overflow-wrap:anywhere;}
 @media (max-width:640px){.nw-kacheln{grid-template-columns:1fr 1fr;gap:8px;}.nw-kachel{padding:8px 10px;}.nw-kachel b{font-size:18px;}.nw-sonder{grid-column:1/-1;order:9;}
   .dialog-breit .dialog-form footer{flex-direction:column-reverse;align-items:stretch;}
   .nw-zeile{grid-template-columns:minmax(0,1fr) auto;}.nw-wann,.nw-was{grid-column:1/-1;}.nw-us{grid-column:1;}.nw-knoepfe{grid-column:2;}
@@ -1474,7 +1477,7 @@ body.kiosk .zur-app{display:none !important;}
 .ma-tag{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 2px;font-weight:700;}
 .ma-zeile{display:flex;align-items:flex-start;gap:12px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-feld);cursor:pointer;background:var(--surface);}
 .ma-zeile input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--rot);}
-.ma-zeile.aus{opacity:.65;cursor:default;}
+.ma-zeile.aus{cursor:default;}.ma-zeile.aus .ma-zeit,.ma-zeile.aus .ma-was b{color:var(--muted);}.ma-zeile.aus input{opacity:.5;}
 .ma-zeile.pr{border-style:dashed;}
 .ma-zeit{flex:none;font-weight:700;min-width:96px;font-variant-numeric:tabular-nums;}
 .ma-was{display:flex;flex-direction:column;min-width:0;color:var(--muted);font-size:var(--s-klein);line-height:1.4;}

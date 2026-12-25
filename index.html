@@ -1850,13 +1850,12 @@ body:not(.light) .fs-buero-link .fbl-ic{color:var(--akzent-bright);}
 .ma-tag{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 2px;font-weight:800;font-size:14px;color:var(--txt);}
 .ma-zeile{display:flex;align-items:flex-start;gap:12px;min-height:52px;padding:10px 12px;border-radius:11px;background:var(--surface);border:1px solid var(--line);cursor:pointer;}
 .ma-zeile input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:#B3261E;}
-.ma-zeile.aus{opacity:.65;cursor:default;}
+.ma-zeile.aus{cursor:default;}.ma-zeile.aus .ma-zeit,.ma-zeile.aus .ma-was b{color:var(--muted);}.ma-zeile.aus input{opacity:.5;}
 .ma-zeile.pr{border-style:dashed;}
 .ma-zeit{flex:none;font-weight:800;font-size:13.5px;min-width:88px;color:var(--txt);}
 .ma-was{display:flex;flex-direction:column;min-width:0;font-size:13px;color:var(--muted);line-height:1.4;}
 .ma-was b{color:var(--txt);font-size:14px;overflow-wrap:anywhere;}
 .ma-hinweis{color:var(--txt);font-weight:800;font-size:12.5px;}
-.ma-hinweis::before{content:"⚠ ";}
 @media (max-height:500px){ #sheet:has(.ma-liste),#sheet:has(.ma-folgen){max-height:96vh !important;} #sheet:has(.ma-liste) .sheet-h{margin-bottom:8px !important;font-size:18px !important;} .ma-hilfe{display:none;} .ma-schnell{flex-wrap:nowrap;overflow-x:auto;margin-bottom:4px;} .ma-chip{flex:none;} .ma-tag{margin:4px 0 0;} .ma-fuss{padding-top:6px;} .ma-fuss .ma-los,.ma-fuss.zwei .es-act{min-height:44px;} }
 .ma-mehr{width:100%;margin:12px 0 0;min-height:48px;}
 .ma-warn{margin:12px 0 0;font-style:normal;}
@@ -5447,7 +5446,8 @@ async function _brueckeAbgleichen({ tabelle, art, eintraege, zeileVon, loeschWer
           const w = loeschWertFuer(id); if (!w || geaendertIds.has(id)) continue;
           if (w.vorBeginn && aktiv.has(id) && !_zeileBegonnen(noch.find(r => r.id === id))) continue; // S1: noch nicht begonnen, geht unten im Sammel-Update mit
           if (aktiv.has(id) && await _stornoSchreiben(id, nowIso)) selbstWeg.push(id);
-          zuLoeschen = zuLoeschen.filter(x => x !== id); _stornoVergessen(id);
+          zuLoeschen = zuLoeschen.filter(x => x !== id);
+          if (aktiv.has(id) || w.storno.stattgefunden !== true) _stornoVergessen(id); // S1: schon gelöscht, hier aber „Ja“: _stornoNachholen sieht nach
         }
       }
       if (termine) { const z = _zurueckLaden(); zuLoeschen = zuLoeschen.filter(id => !z[id]); } // inzwischen „Rückgängig“
@@ -16040,12 +16040,17 @@ async function _stornoNachholen(){
         }
       } else if(!r.geloescht){
         if(!_fsAgg){
-          if(r.fahrlehrer_id!==uid)continue;
+          if(r.fahrlehrer_id!==uid){ _stornoVergessen(id); continue; } // gehört inzwischen jemand anderem
           // Vom Büro inzwischen geändert (oder Stand unbekannt): nicht löschen, der nächste Abruf holt den Termin zurück (wie W46)
           const merk=_abglLaden().termine[id], stand=merk!==undefined?merk:w.zeile?_abglWert(w.zeile):undefined;
           if(stand!==_w46ServerWert("termine",r)){ _stornoVergessen(id); continue; }
         }
         geschrieben=!!(await _stornoSchreiben(id,nowIso));
+      } else if(w.storno.stattgefunden===true&&!r.storniert_am&&"storniert_am" in r&&(_fsAgg||r.fahrlehrer_id===uid)){
+        // Schon mit „Nein“ gelöscht (vorher hier, dann „Rückgängig“, oder vom Büro), jetzt „Ja“: im Zweifel behalten. Zwei Schritte, sonst gilt die alte Antwort weiter
+        const u=await supa.from("kalender_termine").update({ geloescht:false, aktualisiert_am:nowIso }).eq("id",id).eq("geloescht",true);
+        if(u.error&&u.error.code!=="P0001")throw u.error;
+        if(!u.error)geschrieben=!!(await _stornoSchreiben(id,nowIso));
       }
       if(geschrieben){ const m=_abglLaden(); delete m.termine[id]; _w46WegMerken(m,"termine",[id],Date.parse(nowIso)); _abglSpeichern(m); _abglGen++; }
       _stornoVergessen(id);
@@ -16053,9 +16058,9 @@ async function _stornoNachholen(){
   }
   if(fehler)throw fehler;
 }
-// Alte Merker nicht ewig mitschleppen. Eine Stunde, die nur noch im Merker steht (zeile), und ein offenes „Rückgängig“ bleiben.
+// Alte Merker nicht ewig mitschleppen. Was noch nicht übertragen ist (im Abgleich-Gedächtnis oder nur im Merker, zeile) und ein offenes „Rückgängig“ bleiben.
 function _stornoAufraeumen(){ const o=_stornoLaden(), grenze=Date.now()-14*86400000; let n=0;
-  Object.keys(o).forEach(id=>{ const t=Date.parse(o[id]&&o[id].am||""); if(!isNaN(t)&&t<grenze&&!o[id].zeile){ delete o[id]; n++; } }); if(n)_stornoSpeichern(o);
+  Object.keys(o).forEach(id=>{ const t=Date.parse(o[id]&&o[id].am||""); if(!isNaN(t)&&t<grenze&&!o[id].zeile&&_abglLaden().termine[id]===undefined){ delete o[id]; n++; } }); if(n)_stornoSpeichern(o);
   const z=_zurueckLaden(); let m=0; Object.keys(z).forEach(id=>{ if(!(z[id].t>=grenze)&&!(DB.lessons||[]).some(l=>l&&l.id===id)){ delete z[id]; m++; } }); if(m)_zurueckSpeichern(z); }
 /* Offene Absagen an online Buchende: bis zum Ablauf des Rückgängig gemerkt, damit sie auch rausgehen,
    wenn die App in der Rückgängig-Zeit geschlossen wird (beim nächsten Abgleich nachgeholt). */
@@ -16131,9 +16136,9 @@ function deleteLessonMitRueckgaengig(id, neuZeichnen){
 const STORNO_GRUENDE=["Falsch eingetragen","Doppelt eingetragen","Hat nicht stattgefunden"];
 function openStornoSheet(id, neuZeichnen){
   const l=(DB.lessons||[]).find(x=>x.id===id); if(!l)return;
-  const st=DB.students.find(s=>s.id===l.sid), frage=_loeschFrage(l), G=(window.KR&&KR.LOESCH_GRUENDE)||{};
+  const st=DB.students.find(s=>s.id===l.sid), frage=_loeschFrage(l), zeit=x=>[x.date,x.von,x.bis].join(), stand=zeit(l), G=(window.KR&&KR.LOESCH_GRUENDE)||{};
   const FALL={
-    unterschrieben:{ stattgefunden:true, gruende:G.ja, text:"Der Schüler hat unterschrieben. Die Stunde bleibt deshalb als „storniert“ gespeichert." },
+    unterschrieben:{ stattgefunden:true, gruende:G.ja, text:"Der Schüler hat unterschrieben. Die Stunde bleibt deshalb als „storniert“ gespeichert. Sie verschwindet aus Kalender und Akte und zählt nicht mehr mit." },
     ja:{ stattgefunden:true, gruende:G.ja, text:"Sie verschwindet aus Kalender und Akte und zählt nicht mehr mit. Gespeichert bleibt sie als „storniert“.", tipp:"Stimmt nur die Zeit oder der Schüler nicht? Dann ändere lieber den Termin." },
     nein:{ stattgefunden:false, gruende:G.nein, text:"Das Büro kann sie noch 7 Tage zurückholen. Danach ist sie für immer weg." },
     ohne:{ gruende:STORNO_GRUENDE, text:(l.signed?"Schon unterschrieben.":"Schon gelaufen.")+" Sie verschwindet aus Kalender, Nachweis und Zählung."+(_mitServer()?" Das Büro kann sie 7 Tage lang zurückholen, danach ist sie für immer weg.":"") } };
@@ -16142,18 +16147,22 @@ function openStornoSheet(id, neuZeichnen){
   openSheet(`<div class="sheet-h">Stunde löschen</div>
     <p class="muted-p" style="font-size:13.5px;margin:-4px 0 14px;">${st||l.name?esc(st?st.name:l.name)+", ":""}${isoDE(l.date)}, ${esc(l.von||"")}–${esc(l.bis||"")}</p>
     ${frage==="frage"?`<p class="sto-frage" id="stoFrage">Hat die Stunde stattgefunden?</p>
-    <div class="sto-wahl" role="group" aria-labelledby="stoFrage"><button class="es-act" type="button" data-stoantwort="ja" aria-pressed="false">Ja</button><button class="es-act" type="button" data-stoantwort="nein" aria-pressed="false">Nein</button></div>`:""}
+    <div class="sto-wahl" role="group" aria-labelledby="stoFrage"><button class="es-act" type="button" data-stoantwort="ja" aria-pressed="false" disabled>Ja</button><button class="es-act" type="button" data-stoantwort="nein" aria-pressed="false" disabled>Nein</button></div>`:""}
     <div id="stoMehr" aria-live="polite"></div>`);
   const zeige=fall=>{
     const text0=$("#stoText")?$("#stoText").value:"", frei=Date.now()+600; // Doppeltipp: Gründe erst nach 600 ms antippbar
-    $("#stoMehr").innerHTML=`<p class="muted-p" style="font-size:13.5px;margin:0 0 12px;">${esc(fall.text)}${fall.tipp?`<br>${esc(fall.tipp)}`:""}<br>Warum löschst du sie?</p>
+    $("#stoMehr").innerHTML=`<p class="muted-p" style="font-size:13.5px;margin:0 0 12px;">${esc(fall.text)}${fall.tipp?`<br>${esc(fall.tipp)}`:""}</p>
+    <p class="sto-frage">Warum löschst du sie?</p>
     <div class="es-actions" id="stoGruende">
       ${(fall.gruende||[]).map((g,i)=>`<button class="es-act" type="button" data-stogrund="${i}" disabled>${esc(g)}</button>`).join("")}
     </div>
     <label class="muted-p" for="stoText" style="display:block;font-size:13px;margin:14px 0 6px;">Anderer Grund (bitte keine Namen)</label>
     <div style="display:flex;gap:8px;align-items:stretch;"><input id="stoText" type="text" maxlength="120" autocomplete="off" data-kein-entwurf placeholder="kurz" style="flex:1;min-width:0;min-height:44px;background:var(--surface);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;">
     <button class="btn" id="stoLos" type="button" style="min-height:44px;flex:none;" disabled>Löschen</button></div>`;
-    const los=grund=>{ grund=String(grund||"").trim().slice(0,120); if(!grund||Date.now()<frei)return; closeSheet(); stornoLesson(id,grund,neuZeichnen,fall.stattgefunden); };
+    const los=grund=>{ grund=String(grund||"").trim().slice(0,120); if(!grund||Date.now()<frei)return; closeSheet();
+      const jetzt=(DB.lessons||[]).find(x=>x.id===id); // Büro hat den Termin verschoben oder gelöscht, während das Fenster offen war
+      if(!jetzt||zeit(jetzt)!==stand){ toast("Nicht gelöscht: Der Termin wurde gerade geändert. Bitte noch einmal ansehen."); if(neuZeichnen)neuZeichnen(); return; }
+      stornoLesson(id,grund,neuZeichnen,fall.stattgefunden); };
     const knoepfe=[...document.querySelectorAll("[data-stogrund]")];
     knoepfe.forEach(b=>b.addEventListener("click",()=>los(fall.gruende[+b.dataset.stogrund])));
     const t=$("#stoText"), k=$("#stoLos"); t.value=text0;
@@ -16165,8 +16174,10 @@ function openStornoSheet(id, neuZeichnen){
     setTimeout(()=>{ knoepfe.forEach(b=>{ b.disabled=false; }); knopfFarbe(); },600);
   };
   if(frage!=="frage"){ zeige(FALL[frage||"ohne"]); return; }
-  document.querySelectorAll("[data-stoantwort]").forEach(b=>b.addEventListener("click",()=>{
-    if(b.getAttribute("aria-pressed")==="true")return;
+  // Doppeltipp auf „Stunde löschen“ darf die Frage nicht beantworten: Ja und Nein liegen genau darunter
+  const ab=Date.now()+600, jaNein=[...document.querySelectorAll("[data-stoantwort]")]; setTimeout(()=>jaNein.forEach(b=>{ b.disabled=false; }),600);
+  jaNein.forEach(b=>b.addEventListener("click",()=>{
+    if(Date.now()<ab||b.getAttribute("aria-pressed")==="true")return;
     document.querySelectorAll("[data-stoantwort]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",String(x===b)); });
     zeige(FALL[b.dataset.stoantwort]); try{ $("#stoMehr").scrollIntoView({block:"nearest"}); }catch(e){}
   }));
@@ -16370,7 +16381,7 @@ function _maAusfuehren(ids){
       }catch(e){ nicht.push({id,grund:"Fehler"}); }
     }
     const gr=[...new Set(nicht.map(x=>x.grund))].join(", ");
-    const text=ok.length?(nicht.length?`${ok.length} abgesagt, ${nicht.length} nicht (${gr})`:(ok.length===1?"1 Termin abgesagt":`${ok.length} Termine abgesagt`)):"";
+    const text=ok.length?(nicht.length?`${ok.length} abgesagt, ${nicht.length} nicht`:(ok.length===1?"1 Termin abgesagt":`${ok.length} Termine abgesagt`)):"";
     if(ok.length){ const u=$("#toast .ut-txt"); if(u)u.textContent=text+(vorher?` (+ ${vorher} frühere Änderung${vorher===1?"":"en"})`:""); }
     else toast("Nichts abgesagt"+(gr?" ("+gr+")":""));
     _ma=null;
@@ -18046,7 +18057,7 @@ function openFCMenu(id){
   document.querySelectorAll("[data-fcset]").forEach(b=>b.addEventListener("click",()=>{ closeSheet(); setFC(id,b.dataset.fcset); }));
   // K7/S1: der Knopf nennt Antwort und Grund schon – begonnene Stunde direkt mit „Nein“ löschen (kein zweites Fenster), sonst löschen; je mit Rückgängig (Dauer aus den Einstellungen)
   document.querySelectorAll("[data-fcdel]").forEach(b=>b.addEventListener("click",()=>{ closeSheet(); const l=(DB.lessons||[]).find(x=>x.id===b.dataset.fcdel);
-    if(l&&_loeschtMitGrund(l))stornoLesson(l.id,"Hat nicht stattgefunden",()=>refreshCurrentView(),false); else deleteLessonMitRueckgaengig(b.dataset.fcdel,()=>refreshCurrentView()); }));
+    if(l&&_loeschFrage(l)==="unterschrieben")openStornoSheet(l.id,()=>refreshCurrentView()); else if(l&&_loeschtMitGrund(l))stornoLesson(l.id,"Hat nicht stattgefunden",()=>refreshCurrentView(),false); else deleteLessonMitRueckgaengig(b.dataset.fcdel,()=>refreshCurrentView()); }));
 }
 
 /* Übersicht „FC vergessen“ – welche Schüler, wie oft, wie viel Geld entgeht */

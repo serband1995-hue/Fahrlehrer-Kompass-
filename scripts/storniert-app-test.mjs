@@ -252,7 +252,10 @@ await pruefe("S4", "Fenster zu (nach Ja und getipptem Grund) ändert nichts: Stu
 
 await pruefe("S5", "Doppeltipp: direkt nach Nein (und direkt nach dem Öffnen bei Unterschriebenen) löscht kein Grund-Knopf und kein Enter; nach 600 ms geht es", async () => {
   await uhrzurueck(); await neu([{ id: "e" }, { id: "e2", date: MORGEN, signed: true }]); const f = [];
-  await loesche("e");
+  // Zweiter Tipp auf „Stunde löschen“ trifft Ja oder Nein: keine Antwort
+  await oeffne("e"); let a = await p.evaluate(() => { document.getElementById("esDelete").click(); const l = [...document.querySelectorAll("[data-stoantwort]")], zu = l.every((b) => b.disabled); l.forEach((b) => { b.click(); b.disabled = false; b.click(); b.disabled = true; }); return [zu, l.map((b) => b.getAttribute("aria-pressed")), !!document.querySelector("[data-stogrund]")]; });
+  if (J(a) !== J([true, ["false", "false"], false])) f.push("Doppeltipp beantwortet die Frage: " + J(a));
+  await warte(p, 750); if (await p.evaluate(() => [...document.querySelectorAll("[data-stoantwort]")].some((b) => b.disabled))) f.push("Ja und Nein bleiben gesperrt");
   const doppelt = () => { const b = document.querySelector("[data-stogrund]"); const gesperrt = b.disabled; b.click(); b.disabled = false; b.click(); b.disabled = gesperrt; // auch ohne graue Schaltfläche darf nichts passieren
     const t = document.getElementById("stoText"); t.value = "Tippfehler"; t.dispatchEvent(new Event("input")); t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); const los = document.getElementById("stoLos").disabled; t.value = ""; return { gesperrt, los }; };
   let r = await p.evaluate(`(()=>{ document.querySelector('[data-stoantwort="nein"]').click(); return (${doppelt})(); })()`);
@@ -380,6 +383,9 @@ await pruefe("S10", "Fahrcheck-Menü „Hat nicht stattgefunden“ bei laufender
   if (await offen()) f.push("Fenster offen"); if (await lokal("m")) f.push("Stunde noch da"); await bruecke();
   vermerkPruefen(f, (await geschrieben("m")).find((x) => x.werte.geloescht), { grund: "Hat nicht stattgefunden", stattgefunden: false });
   await p.clock.fastForward(20000); await warte(p, 250); await p.evaluate(() => _absagenNachholen()); await warte(p, 150); if (await p.evaluate(() => window.__abs.length)) f.push("Mail verschickt");
+  // Unterschrieben: Fenster mit Hinweis, der Server behält die Stunde ja
+  await uhrzurueck(); await neu([{ id: "m2", date: GESTERN, signed: true }]); await p.evaluate(() => { openFCMenu("m2"); document.querySelector("[data-fcdel]").click(); }); await warte(p, 250);
+  if (!(await lokal("m2")) || !/hat unterschrieben/.test(await sheetText()) || (await p.$("[data-stoantwort]"))) f.push("unterschrieben: kein Fenster mit Hinweis"); await p.evaluate(() => closeSheet());
   return f;
 });
 
@@ -450,6 +456,35 @@ await pruefe("S16", "letzte Stunde im Kalender: das Löschen kommt mit Merker an
   await uhrzurueck(); await neu([{ id: "w2", date: GESTERN }], { anker: false }); await loesche("w2"); await antwort("ja"); await grund("Doppelt eingetragen"); await warte(p, 100);
   await p.evaluate(() => { const r = window.__T.kalender_termine.find((x) => x.id === "w2"); r.von = "13:00"; r.bis = "14:30"; r.aktualisiert_am = new Date(Date.now() + 1000).toISOString(); }); await bruecke(); await abruf();
   if ((await zeile("w2")).geloescht || !(await lokal("w2"))) f.push("Änderung vom Büro gelöscht"); if (J(await merker()) !== "{}") f.push("Merker bleibt");
+  return f;
+});
+
+await pruefe("S16b", "erst Nein, dann doch Ja: nach Rückgängig (mit Netz, im Funkloch) oder nach einem Nein vom Büro bleibt die Stunde als storniert; umgekehrt gewinnt nichts", async () => {
+  const f = [];
+  const weg = async (id, a, g) => { await loesche(id); await antwort(a); await grund(g); await warte(p, 100); };
+  const soll = async (id, was) => { const z = await zeile(id), v = (z.payload || {}).storno || {}; if (!z.geloescht || !z.storniert_am || v.stattgefunden !== true || v.grund !== "Doppelt eingetragen") f.push(was + ": " + J([z.geloescht, z.storniert_am, v])); if (J(await merker()) !== "{}") f.push(was + ": Merker übrig"); await abruf(); if (await lokal(id)) f.push(was + ": wieder im Kalender"); };
+  await uhrzurueck(); await neu([{ id: "z1", date: GESTERN }]); await weg("z1", "nein", "Ausgefallen"); await bruecke(); if ((await zeile("z1")).storniert_am) return "Vorbereitung";
+  await rueckKnopf(); await warte(p, 100); await weg("z1", "ja", "Doppelt eingetragen"); await bruecke(); await soll("z1", "mit Netz");
+  await uhrzurueck(); await neu([{ id: "z2", date: GESTERN }]); await weg("z2", "nein", "Ausgefallen"); await bruecke(); await offline(true);
+  await rueckKnopf(); await warte(p, 100); await bruecke(); await weg("z2", "ja", "Doppelt eingetragen"); await bruecke(); await vor(5); await offline(false); await bruecke(); await soll("z2", "Funkloch");
+  await uhrzurueck(); await neu([{ id: "z3", date: GESTERN }, { id: "z4", date: GESTERN, von: "14:00", bis: "15:30" }]); await offline(true); await weg("z3", "ja", "Doppelt eingetragen"); await weg("z4", "nein", "Ausgefallen");
+  await p.evaluate(() => { for (const id of ["z3", "z4"]) { const r = window.__T.kalender_termine.find((x) => x.id === id); r.geloescht = true; r.storniert_am = null; r.geloescht_am = r.aktualisiert_am = new Date().toISOString(); r.payload.storno = { grund: "Büro", am: r.geloescht_am, stattgefunden: false }; } window.__schreib.length = 0; });
+  await offline(false); await bruecke(); await soll("z3", "Büro sagte Nein"); if ((await geschrieben("z4")).length || (await zeile("z4")).payload.storno.grund !== "Büro") f.push("zweimal Nein: Antwort vom Büro überschrieben");
+  return f;
+});
+
+await pruefe("S16c", "15 Tage ohne Netz: Antwort und Grund verfallen nicht; ein vor Beginn gelöschter Termin gilt nicht als storniert", async () => {
+  await uhrzurueck(); await neu([{ id: "y1", date: GESTERN }, { id: "y2", date: MORGEN }]); const f = []; await offline(true);
+  await loesche("y1"); await antwort("nein"); await grund("Ausgefallen"); await warte(p, 100); await loesche("y2"); await warte(p, 100);
+  await vor(15 * 24); await bruecke(); await offline(false); await bruecke();
+  for (const [id, g] of [["y1", "Ausgefallen"], ["y2", "vor Beginn gelöscht"]]) { const z = await zeile(id), v = z.payload.storno || {}; if (!z.geloescht || z.storniert_am || v.grund !== g || v.stattgefunden !== false) f.push(id + ": " + J([z.geloescht, z.storniert_am, v])); }
+  if (J(await merker()) !== "{}") f.push("Merker übrig"); return f;
+});
+
+await pruefe("S16d", "Büro verschiebt den Termin, während das Fenster offen ist: nichts wird gelöscht, Hinweis kommt", async () => {
+  await uhrzurueck(); await neu([{ id: "o" }]); const f = [];
+  await loesche("o"); await antwort("ja"); await p.evaluate((d) => { DB.lessons.find((l) => l.id === "o").date = d; }, MORGEN); await grund("Doppelt eingetragen"); await warte(p, 150);
+  if (!(await lokal("o")) || J(await merker()) !== "{}") f.push("gelöscht"); if (!/gerade geändert/.test(await p.evaluate(() => document.getElementById("toast").textContent))) f.push("Hinweis fehlt"); if (await offen()) f.push("Fenster offen");
   return f;
 });
 

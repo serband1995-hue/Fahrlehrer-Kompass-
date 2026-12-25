@@ -88,10 +88,15 @@ await als(FL,"update kalender_termine set admin_entfernt_am='2000-01-01' where i
 for (const [u,id] of [[FL,"t_fl"],[BU,"t_bu"]]) { await neu(id,{payload:'{"signed":true,"signatureSnap":"BILD"}'}); await loesch(u,id,true); await alt(id,"8 days");
  await als(u,`update kalender_termine set datum='2015-01-01', schueler_id=null, art='theorie', status='abgebrochen', payload='{}' where id='${id}'`);
  ok("fest: "+id,[true,"s1","fahrstunde","geplant","BILD",true],Object.values((await q(`select datum>current_date-9 d, schueler_id, art, status, payload->>'signatureSnap' b, storniert_am is not null s from kalender_termine where id='${id}'`))[0])); }
+await als(FL,"update kalender_termine set admin_entfernt_am=now(), id='versteckt' where id='t_fl'"); ok("Storniertes lässt sich nicht verstecken oder umbenennen",[{id:"t_fl",e:null}],await q("select id, admin_entfernt_am e from kalender_termine where id in ('t_fl','versteckt')"));
+// „Nein“ und danach „Ja“ (App: zurück, dann noch einmal löschen): bleibt. In einem Schritt gilt die erste Antwort weiter
+await neu("doch"); await loesch(FL,"doch",false); await loesch(FL,"doch",true); ok("Nein, dann Ja in einem Schritt: noch Papierkorb",false,(await z("doch")).s);
+await als(FL,"update kalender_termine set geloescht=false where id='doch'"); await loesch(FL,"doch",true); ok("Nein, zurück, Ja: storniert",[true,true],[(await z("doch")).s,(await z("doch")).o.stattgefunden]);
 ok("Fristlauf in papierkorb_rest_leeren lässt sie stehen",0,(await q("select papierkorb_rest_leeren() r"))[0].r.stornierte); ok("beide noch da",2,(await q("select 1 from kalender_termine where id in ('t_fl','t_bu')")).length);
 // Ein Fehler im Fristlauf nimmt das übrige Aufräumen nicht mit
+await db.exec(`alter table kalender_termine disable trigger user; insert into kalender_termine(id,fahrschule_id,schueler_id,datum,geloescht,geloescht_am,storniert_am) values('uralt','${A}','s1','2015-01-01',true,'2015-01-02','2015-01-02'); alter table kalender_termine enable trigger user`); // nur Uraltes erreicht die Frist-Regel (Vorfilter)
 await db.exec(`insert into anmeldungen(fahrschule_id,status,geloescht_am) values('${A}','abgelehnt',now()-interval '8 days'); create or replace function storno_frist_vorbei(t kalender_termine, p_heute date) returns boolean language plpgsql as $$ begin raise exception 'kaputt'; end $$`);
-const rl=(await q("select papierkorb_rest_leeren() r"))[0].r; ok("Fehler im Fristlauf: Rest wird trotzdem geleert",[1,-1],[rl.anmeldungen,rl.stornierte]); await db.exec(fs.readFileSync(S1,"utf8"));
+const rl=(await q("select papierkorb_rest_leeren() r"))[0].r; ok("Fehler im Fristlauf: Rest wird trotzdem geleert",[1,-1],[rl.anmeldungen,rl.stornierte]); await db.exec(fs.readFileSync(S1,"utf8")); await db.exec("alter table kalender_termine disable trigger user; delete from kalender_termine where id='uralt'; alter table kalender_termine enable trigger user");
 // Leitung endgültig
 await db.exec(`insert into aenderungsprotokoll(fahrschule_id,tabelle,datensatz_id,feld,alt,neu,grund) values('${A}','kalender_termine','ja','schueler_id','s0','s1',null)`);
 const eg=(u,g)=>als(u,`select stornierte_endgueltig_loeschen('{ja}',${g}) w`);
