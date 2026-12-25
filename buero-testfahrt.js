@@ -65,7 +65,7 @@
     const zeilen = d.fahrten.map((f) => {
       const b = gueltige(d, f);
       const offen = f.ergebnis === "reif" && !neuere(d, f) && !fertig(x, f) && !b && !d.ohneBest && !d.fehler;
-      return `<li class="btf-zeile"><div class="btf-kopf"><div><b>${ergebnis(f)}</b><span>${tag(f.beginn)}, ${minuten(f)}, ${esc(f.fahrlehrer_name)}</span><span>${esc(TK.ergebnisText(f.eintraege))}</span></div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>
+      return `<li class="btf-zeile"><div class="btf-kopf"><div><b>${ergebnis(f)}</b><span>${tag(f.beginn)}, ${minuten(f)}, ${esc(f.fahrlehrer_name)}</span>${TK.ergebnisZeilen(f.eintraege).map((z) => `<span>${esc(z)}</span>`).join("")}</div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>
         ${gutHTML(b, b && neuere(d, f))}
         ${offen ? `<div class="btf-offen"><b>${darfBestaetigen() ? "Bitte noch bestätigen" : "Die Leitung muss noch bestätigen"}</b><span data-btf-pflicht>${offenText(x, f)}</span>${darfBestaetigen() ? `<button type="button" class="knopf haupt" data-btf-best="${esc(f.id)}">Prüfen und bestätigen</button>` : ""}</div>` : ""}
         ${altHTML(d, f)}</li>`;
@@ -186,7 +186,7 @@
   const stand = (g) => `<span class="btf-stand">${TK.standZeichen(g.stand, g.erheblich)}<span>${STAND[g.stand]}</span></span>`;
   function listeHTML(f) {
     if (!mitStellen(f)) { const l = stellen(f); return l.length ? `<ul class="btf-stellen">${f.eintraege.map((e, i) => `<li><span class="btf-mini">${TK.bild(e)}</span><span><b>${l[i][1]}${l[i][2] ? ", " + l[i][2] : ""}</b> in ${l[i][0]}</span></li>`).join("")}</ul>` : ""; }
-    const zl = (e, was, rest) => `<div class="btf-zl"><span class="btf-mini">${TK.bild(e)}</span><span class="btf-was">${was}</span>${rest}</div>`, grad = (e) => (schwere(e) ? `<span class="btf-grad">${schwere(e)}</span>` : "");
+    const zl = (e, was, rest) => `<div class="btf-zl"><span class="btf-mini">${TK.bild(e)}</span><span class="btf-was">${was}</span>${rest}</div>`, grad = (e) => (schwere(e) ? `<span class="btf-grad${e.e ? " ernst" : ""}">${schwere(e)}</span>` : "");
     return `<ul class="btf-gruppen">${gruppen(f).map((g) => { if (!g.ort) { const e = g.teile[0].x; return `<li>${zl(e, `<b>${esc(TK.titel(e))}</b><span>${minute(e)}, ohne Stelle</span>`, grad(e))}</li>`; }
       return `<li>${zl(g.ort, `<b>${esc(TK.titel(g.ort))}</b><span>${minute(g.ort)}</span>`, stand(g))}${g.teile.length ? `<ul>${g.teile.map(({ x }) => `<li>${zl(x, esc(TK.titel(x)), grad(x))}</li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>`;
   }
@@ -245,7 +245,7 @@
 .btf-stellen li{display:flex;align-items:center;gap:12px;padding:6px 0;}.btf-mini{flex:0 0 34px;height:34px;}.btf-mini svg{display:block;width:100%;height:100%;}
 .btf-stellen,.btf-gruppen{--tf-gut:#1E7A45;--tf-gelb:#A86A00;}@media (prefers-color-scheme:dark){.btf-stellen,.btf-gruppen{--tf-gut:#8BE3AE;--tf-gelb:#F2B632;}}
 .btf-gruppen,.btf-gruppen ul{list-style:none;margin:0;padding:0;}.btf-gruppen>li{padding:8px 0;border-top:1px solid var(--line);}.btf-gruppen ul{padding-left:20px;}
-.btf-zl{display:flex;align-items:center;gap:12px;min-height:44px;}.btf-was{flex:1;min-width:0;overflow-wrap:anywhere;}.btf-was b,.btf-was>span{display:block;}.btf-was>span,.btf-grad{color:var(--muted);}
+.btf-zl{display:flex;align-items:center;gap:12px;min-height:44px;}.btf-was{flex:1;min-width:0;overflow-wrap:anywhere;}.btf-was b,.btf-was>span{display:block;}.btf-was>span,.btf-grad{color:var(--muted);}.btf-grad.ernst{color:var(--rot);font-weight:700;}
 .btf-gruppen ul .btf-mini{flex-basis:28px;height:28px;}.btf-stand{display:flex;align-items:center;gap:6px;white-space:nowrap;}.btf-stand svg{flex:0 0 20px;width:20px;height:20px;}
 @media (max-width:520px){.btf-gruppen>li>.btf-zl{flex-wrap:wrap;row-gap:2px;}.btf-gruppen>li>.btf-zl .btf-stand{flex:0 0 100%;padding-left:46px;box-sizing:border-box;}}
 .btf-sig{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;}.btf-sig figure{flex:1 1 180px;min-width:0;margin:0;}.btf-sig img{display:block;width:100%;background:#fff;border-radius:6px;}.btf-sig figcaption{color:var(--muted);overflow-wrap:anywhere;}`;

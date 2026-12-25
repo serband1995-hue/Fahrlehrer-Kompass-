@@ -186,7 +186,8 @@
     return t.join(", ");
   };
   // Beides in einem Satz, z. B. „5 Stellen: 1 mit Eingriff, 4 nicht bewertet. 1 Eingriff“; alte Fahrten wie bisher. Nie leer.
-  TK.ergebnisText = (liste) => [TK.ortsText(liste), TK.zahlenText(liste)].filter(Boolean).join(". ");
+  TK.ergebnisZeilen = (liste) => [TK.ortsText(liste), TK.zahlenText(liste)].filter(Boolean); // für Karten: Stellen und Fehler je in eigener Zeile
+  TK.ergebnisText = (liste) => TK.ergebnisZeilen(liste).join(". ");
   // Bereich mit dem größten Gewicht (erheblich zählt dreifach); bei Gleichstand der, der zuletzt vorkam. Nur ein Hinweis, kein Urteil.
   TK.schwerpunkt = (liste) => {
     const g2 = {}, zuletzt = {};
