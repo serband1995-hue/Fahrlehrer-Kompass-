@@ -14,10 +14,11 @@
   const st = () => { if (T.key !== key()) T = { key: key(), an: false, jahre: 5, standZeit: 0, je: {}, laeuft: {} }; return T; };
   const darfSehen = () => typeof TK !== "undefined" && !!(S.profil && ["buero", "fahrschule_admin", "super_admin"].includes(S.profil.rolle));
   const darfBestaetigen = () => istAdmin();
-  const pad = (n) => String(n).padStart(2, "0"), zeit = (iso) => { const d = new Date(iso); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+  const pad = (n) => String(n).padStart(2, "0");
   const tag = (iso) => { const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
   const tagIso = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-  const wann = (f) => `${tag(f.beginn)}, ${zeit(f.beginn)} bis ${zeit(f.ende)} Uhr`;
+  const uhrzeit = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const wann = (f) => (TK.wann ? TK.wann(f.beginn, f.ende) : `${tag(f.beginn)}, ${uhrzeit(f.beginn)} bis ${uhrzeit(f.ende)} Uhr`); /* ohne: kurz nach einem Update liegt noch der ältere Rechenkern im Browser */ // über Mitternacht stehen beide Tage da, wie in der App
   const minuten = (f) => TK.minuten(Number(f.dauer_s) || 0), ergebnis = (f) => (f.ergebnis === "reif" ? "Prüfungsreif" : "Noch eine Runde");
   const BILD = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 
@@ -195,11 +196,12 @@
     const o = TK.istOrt(e) && TK.ORTE.find((y) => y.o === e.o);
     return `<span class="btf-z">${o && o.bild ? `<img src="${DRUCK.esc(new URL(o.bild, location.href).href)}" alt="">` : TK.bild(e)}</span>`;
   }
+  const druckSchwere = (e) => (schwere(e) === "erheblich" ? "<b>erheblich</b>" : schwere(e)); // auch schwarzweiß gedruckt zu erkennen
   function druckListe(f) {
-    if (!mitStellen(f)) { const l = stellen(f); return l.length ? `<h2>Einträge</h2><table><thead><tr><th>Zeit</th><th>Bereich</th><th>Schwere</th></tr></thead><tbody>${l.map((r) => `<tr>${r.map((c) => `<td>${DRUCK.esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""; }
+    if (!mitStellen(f)) { const l = stellen(f); return l.length ? `<h2>Einträge</h2><table><thead><tr><th>Zeit</th><th>Bereich</th><th>Schwere</th></tr></thead><tbody>${l.map(([zeit, name], i) => `<tr><td>${DRUCK.esc(zeit)}</td><td>${DRUCK.esc(name)}</td><td>${druckSchwere(f.eintraege[i])}</td></tr>`).join("")}</tbody></table>` : ""; }
     const tr = (klasse, zeit, e, name, rechts) => `<tr class="${klasse}"><td>${zeit}</td><td><div>${druckBild(e)}<span>${name}</span></div></td><td>${rechts}</td></tr>`;
-    return `<h2>Stellen und Einträge</h2><table class="btf-druck"><thead><tr><th>Zeit</th><th>Stelle und Bereich</th><th>Stand und Schwere</th></tr></thead>${gruppen(f).map((g) => { if (!g.ort) { const e = g.teile[0].x; return `<tbody>${tr("", minute(e), e, DRUCK.esc(TK.titel(e)) + ", ohne Stelle", schwere(e))}</tbody>`; }
-      return `<tbody>${tr("btf-ort", minute(g.ort), g.ort, `<b>${DRUCK.esc(TK.titel(g.ort))}</b>`, stand(g))}${g.teile.map(({ x }) => tr("btf-teil", minute(x) === minute(g.ort) ? "" : minute(x), x, DRUCK.esc(TK.titel(x)), schwere(x))).join("")}</tbody>`; }).join("")}</table>`;
+    return `<h2>Stellen und Einträge</h2><table class="btf-druck"><thead><tr><th>Zeit</th><th>Stelle und Bereich</th><th>Stand und Schwere</th></tr></thead>${gruppen(f).map((g) => { if (!g.ort) { const e = g.teile[0].x; return `<tbody>${tr("", minute(e), e, DRUCK.esc(TK.titel(e)) + ", ohne Stelle", druckSchwere(e))}</tbody>`; }
+      return `<tbody>${tr("btf-ort", minute(g.ort), g.ort, `<b>${DRUCK.esc(TK.titel(g.ort))}</b>`, stand(g))}${g.teile.map(({ x }) => tr("btf-teil", minute(x) === minute(g.ort) ? "" : minute(x), x, DRUCK.esc(TK.titel(x)), druckSchwere(x))).join("")}</tbody>`; }).join("")}</table>`;
   }
   // Tempo 30 ist selbst gezeichnet und braucht seine Schrift auch im Druckfenster
   const druckCss = () => `@font-face{font-family:Barlow;font-weight:700;src:url("${new URL("fonts/barlow-latin-700-normal.woff2", location.href).href}") format("woff2")}.btf-druck{--tf-gut:#1E7A45;--tf-gelb:#A86A00}.dok .btf-druck tbody{break-inside:avoid}.dok .btf-druck td{vertical-align:middle}.dok .btf-druck td:first-child{width:24mm}.dok .btf-druck td:last-child{width:40mm}.btf-druck td>div{display:flex;align-items:center;gap:2.5mm}.btf-z{flex:0 0 8mm;height:8mm;display:flex;align-items:center;justify-content:center}.btf-z img,.btf-z svg{display:block;width:100%;height:100%;object-fit:contain}.btf-druck .btf-teil td:nth-child(2){padding-left:6mm}.btf-druck .btf-teil .btf-z{flex-basis:6mm;height:6mm}.btf-druck .btf-stand{display:flex;align-items:center;gap:1.5mm}.btf-druck .btf-stand svg{flex:0 0 5mm;width:5mm;height:5mm}`;

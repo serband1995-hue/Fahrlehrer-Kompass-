@@ -2,7 +2,7 @@
 // Aufruf: NODE_PATH=$(npm root -g) node scripts/pruefungsreife-test.mjs     Bilder dazu: PRB_BILDER=/ordner
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url), { bauDaten } = require("../buero-vorfuehrung.js"), { chromium } = require("playwright"), ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
@@ -26,6 +26,8 @@ function anbau(F, x) {
   if (x.boese) T.pruefungs_testfahrten[1].fahrlehrer_name = T.pruefungs_testfahrten[1].schueler_name = '<img src=x onerror="window.__xss=1">';
   const ich = () => T.profiles.find((p) => p.id === F.session.user.id), leitung = () => { if (!["fahrschule_admin", "super_admin"].includes(ich().rolle)) throw new Error("Die Prüfungsreife bestätigt nur die Leitung der Fahrschule."); };
   F.rpcs = F.rpcs || {}; if (!x.ohneTeil1) F.rpcs.pruefungs_testfahrt_stand = () => ({ an: x.an !== false, regeln: {}, jahre: 5 }); if (x.ohneTeil2) F.fehler = Object.assign(F.fehler || {}, { pruefungsreife_bestaetigungen: 'relation "pruefungsreife_bestaetigungen" does not exist' });
+  // Orte der Fahrt (Teil A2): Die Attrappe hätte welche, das Büro darf trotzdem nie danach fragen
+  F.rpcs.pruefungs_testfahrt_orte_lesen = () => ({ stand: "da", tage: 30, bis: vor(-29), orte: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ n, lat: 10.00001, lon: -30.00001 })) });
   F.rpcs.pruefungsreife_bestaetigen = (a) => { leitung(); if (F.ablehnen) throw new Error(F.ablehnen); const t = T.pruefungs_testfahrten.find((y) => y.id === a.p_testfahrt), b = { id: "b" + (T.pruefungsreife_bestaetigungen.length + 1), testfahrt_id: t.id, fahrschule_id: FS, schueler_id: t.schueler_id, bestaetigt_name: ich().name, bestaetigt_am: new Date().toISOString(), zurueck_am: null, inhalt: Object.assign({ schueler: t.schueler_name, klasse: "B", testfahrt_am: t.beginn.slice(0, 10), minuten: 51, fahrlehrer: t.fahrlehrer_name, fahrschule: "Fahrschule Muster", stand: a.p_stand }, x.ohneGeb ? {} : { geburtsdatum: "2008-02-01", strasse: "Musterweg 1", ort: "12345 Musterstadt" }) }; T.pruefungsreife_bestaetigungen.push(b); return { ok: true, id: b.id, neu: true }; };
   F.rpcs.pruefungsreife_zurueckziehen = (a) => { leitung(); Object.assign(T.pruefungsreife_bestaetigungen.find((b) => b.id === a.p_id), { zurueck_am: new Date().toISOString(), zurueck_name: ich().name, zurueck_grund: a.p_grund }); return true; };
 }
@@ -90,6 +92,24 @@ for (const [b, dunkel] of [[1366, false], [360, true]]) { const { page: p, ctx }
     if (BILDER) { await w.screenshot({ path: join(BILDER, "s-druck.png"), fullPage: true }); await w.emulateMedia({ media: "print" }); await w.pdf({ path: join(BILDER, "s-druck.pdf"), preferCSSPageSize: true, printBackground: false }); }
     await frei.close(); }
   await ctx.close(); }
+// ---- Zeitraum: über Mitternacht und über mehrere Tage stehen beide Daten da (Fenster und Ausdruck, Büro und Leitung)
+for (const [n, u, von, bis, soll] of [["gleicher Tag, älterer Rechenkern noch im Browser", "sa-1", "2026-12-20T10:05:00+01:00", "2026-12-20T10:56:00+01:00", "20.12.2026, 10:05 bis 10:56 Uhr"], ["gleicher Tag", "sa-1", "2026-12-20T10:05:00+01:00", "2026-12-20T10:56:00+01:00", "20.12.2026, 10:05 bis 10:56 Uhr"], ["über Mitternacht, Büro", "bu-1", "2026-12-20T23:40:00+01:00", "2026-12-21T00:31:00+01:00", "20.12.2026, 23:40 Uhr bis 21.12.2026, 00:31 Uhr"], ["mehrere Tage", "ad-1", "2026-12-20T17:00:00+01:00", "2026-12-23T08:15:00+01:00", "20.12.2026, 17:00 Uhr bis 23.12.2026, 08:15 Uhr"]]) {
+  const { page: p, ctx } = await oeffne(u); await p.evaluate(([von, bis, alt]) => { if (alt) delete TK.wann; Object.assign(__FAKE.tabellen.pruefungs_testfahrten.find((f) => f.id === "t2"), { beginn: von, ende: bis }); return BTF._test.laden("s1", true).then(() => zeichne()); }, [von, bis, /älterer/.test(n)]); await p.waitForTimeout(300);
+  await p.click('[data-btf-ansehen="t2"]'); await p.waitForSelector("dialog[open] [data-btf-sig] img"); const d = await text(p, "dialog[open]"), w = await druck(p, "dialog[open] footer .haupt"), b = await w.evaluate(() => document.body.innerText);
+  ok(`Zeitraum ${n}: Fenster und Ausdruck`, d.includes(soll) && b.includes(soll), [d.slice(0, 200), b.slice(0, 300)]); await w.close(); await ctx.close(); }
+// ---- „erheblich“ im Ausdruck halbfett, „leicht“ nicht: Liste ohne Stellen und Tabelle mit Stellen (mit und ohne eigene Stelle)
+for (const stellen of [false, true]) { const { page: p, ctx } = await oeffne("sa-1", { stellen });
+  if (stellen) { await p.evaluate(() => { __FAKE.tabellen.pruefungs_testfahrten.find((f) => f.id === "t2").eintraege.find((e) => e.k === "ver").e = true; return BTF._test.laden("s1", true).then(() => zeichne()); }); await p.waitForTimeout(300); }
+  await p.click('[data-btf-ansehen="t2"]'); await p.waitForSelector("dialog[open] [data-btf-sig] img"); const w = await druck(p, "dialog[open] footer .haupt");
+  const z = await w.evaluate(() => [...document.querySelectorAll(".dseite tbody td:last-child")].map((td) => [td.textContent.trim(), Number(getComputedStyle(td.querySelector("b") || td).fontWeight), !!td.querySelector("b")]).filter((x) => x[0] === "leicht" || x[0] === "erheblich"));
+  const s = z.filter((x) => x[0] === "erheblich"), l = z.filter((x) => x[0] === "leicht");
+  ok(`Ausdruck ${stellen ? "mit" : "ohne"} Stellen: „erheblich“ halbfett, „leicht“ nicht`, s.length === (stellen ? 2 : 1) && l.length >= 1 && s.every((x) => x[1] >= 600 && x[2]) && l.every((x) => x[1] < 600 && !x[2]), z); await w.close(); await ctx.close(); }
+// ---- Orte bleiben in der App: Das Büro fragt sie nie ab und zeigt weder Ort noch Karte (jede Rolle, Fenster und Ausdruck)
+for (const [n, u] of [["Super-Admin", "sa-1"], ["Leitung", "ad-1"], ["Büro", "bu-1"]]) { const { page: p, ctx } = await oeffne(u, { stellen: true }); await p.click('[data-btf-ansehen="t2"]'); await p.waitForSelector("dialog[open] [data-btf-sig] img"); await p.waitForTimeout(300);
+  const d = await p.evaluate(() => document.querySelector("dialog[open]").innerHTML), w = await druck(p, "dialog[open] footer .haupt"), b = await w.evaluate(() => document.body.innerHTML), r = await p.evaluate(() => __FAKE.log.filter((l) => l.rpc).map((l) => l.rpc));
+  const spur = /10\.00001|-30\.00001|google\.[a-z]+\/maps|maps\.google|>\s*Karte\s*<|Orte/;
+  ok(`${n}: kein Aufruf von orte_lesen, kein Ort und kein Kartenlink in Fenster und Ausdruck`, r.includes("pruefungs_testfahrt_stand") && !r.some((x) => /testfahrt_orte/.test(x)) && !spur.test(d) && !spur.test(b), [r, (d.match(spur) || [])[0], (b.match(spur) || [])[0]]); await w.close(); await ctx.close(); }
+{ const dateien = (await readdir(ROOT)).filter((n) => /^buero.*\.(js|html)$/.test(n)), treffer = []; for (const n of dateien) if (/testfahrt_orte|testfahrt-gps/.test(await readFile(join(ROOT, n), "utf8"))) treffer.push(n); ok("Büro-Dateien kennen weder die Orte-Funktionen noch die GPS-Dateien", dateien.length > 10 && !treffer.length, treffer); }
 // ---- Büro, Schalter aus, alte Datenbank, Ablehnung, fehlende Angaben, böser Text
 { const { page: p, ctx } = await oeffne("bu-1"), k = await text(p, "#btfKarte"); ok("Büro (nach der Freigabe): sieht alles, kann nicht bestätigen", /muss noch bestätigen/.test(k) && !!(await p.$("[data-btf-ansehen]")) && !(await p.$("[data-btf-best]")), k);
   await p.evaluate(async () => { __FAKE.tabellen.pruefungsreife_bestaetigungen.push({ id: "bx", testfahrt_id: "t2", fahrschule_id: S.fsId, schueler_id: "s1", bestaetigt_name: "Leitung Muster", bestaetigt_am: new Date().toISOString(), zurueck_am: null, inhalt: { schueler: "x" } }); zeichne(); }); await p.waitForTimeout(400); ok("Büro: darf die Bestätigung drucken, nicht zurückziehen", !!(await p.$("[data-btf-druck]")) && !(await p.$("[data-btf-zurueck]"))); await ctx.close(); }

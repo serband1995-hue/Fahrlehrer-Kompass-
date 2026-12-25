@@ -556,3 +556,10 @@ create policy "Pruefungsreife Bestaetigung lesen" on public.pruefungsreife_besta
 --   Nur intern: termin_ist_gefahren, termin_muss_bleiben, stornierte_weg, storno_frist_vorbei, stornierte_aufraeumen. papierkorb_leeren, termine_endgueltig_loeschen, papierkorb_rest_leeren und
 --   termine_endgueltig_weg ersetzt, Rechte wie vorher.
 -- Trigger: trg_termin_storno_riegel (before delete auf kalender_termine): solche Stunden bleiben auch bei direktem DELETE der Leitung stehen; trg_termin_zy_papierkorb wie bisher, Funktion ersetzt
+
+-- T5 (Migration 20261225_t5_01, aus der Datei nachgetragen, noch NICHT live): Ort je Stelle einer Prüfungstestfahrt. Neue Tabelle pruefungs_testfahrt_orte, RLS an, bewusst KEINE Zugriffsregel
+--   und kein Recht für anon oder authenticated: Zugriff nur über pruefungs_testfahrt_orte_speichern/_lesen/_loeschen (security definer, nur authenticated).
+--   Sehen (pruefungs_testfahrt_ort_darf): Fahrlehrer der Fahrt und jetziger Fahrlehrer des Schülers, beide aktiv und in der Fahrschule der Fahrt, dazu Super-Admin. Leitung und Büro nicht.
+--   Speichern: nur der Fahrlehrer der Fahrt. Löschen: Fahrlehrer der Fahrt und Super-Admin. Solange pruefungs_testfahrt_fuer_alle() = false nur Super-Admin.
+--   Frist nur in pruefungs_testfahrt_ort_tage() (30 Tage ab Fahrtende), täglich 03:53 gelöscht, nicht in der Sicherung (w24_ausgenommen).
+--   Nur intern: pruefungs_testfahrt_ort_tage, _ort_darf, _ort_schueler_da, _ort_bis, _orte_aufraeumen. pruefungs_testfahrt_stand liefert zusätzlich ort_tage und fuer_alle, Rechte wie vorher. Keine neuen Trigger.

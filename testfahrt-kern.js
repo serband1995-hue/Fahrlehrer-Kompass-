@@ -1,5 +1,6 @@
 /* Prüfungstestfahrt – Kern (nur reine Funktionen und Bilder, ohne App). Wird von testfahrt.js benutzt und in scripts/pruefungstestfahrt-test.mjs geprüft.
-   Nicht zu verwechseln mit der B197-Testfahrt. Kein GPS, kein Ort. */
+   Nicht zu verwechseln mit der B197-Testfahrt. Kein GPS, kein Ort: Das Rechnen mit Orten steht in testfahrt-gps-kern.js (window.TG).
+   Ein Feld g an einer Stelle (Ort im Handy) stört hier nicht: TK.sauber streicht es vor dem Senden. */
 (function (g) {
   "use strict";
   const TK = {};
@@ -154,6 +155,12 @@
   /* Zeit */
   TK.gefahren = (o, jetzt) => Math.min(14400, Math.max(0, Math.floor((o.gefahren || 0) + (o.seit ? (jetzt - o.seit) / 1000 : 0))));
   TK.uhr = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  // Zeitraum einer Fahrt, Ortszeit des Geräts. Über Mitternacht stehen beide Tage da.
+  const zwei = (n) => String(n).padStart(2, "0"), tagVon = (d) => `${zwei(d.getDate())}.${zwei(d.getMonth() + 1)}.${d.getFullYear()}`, uhrVon = (d) => `${zwei(d.getHours())}:${zwei(d.getMinutes())}`;
+  TK.wann = (beginn, ende) => {
+    const a = new Date(beginn), b = new Date(ende);
+    return tagVon(a) === tagVon(b) ? `${tagVon(a)}, ${uhrVon(a)} bis ${uhrVon(b)} Uhr` : `${tagVon(a)}, ${uhrVon(a)} Uhr bis ${tagVon(b)}, ${uhrVon(b)} Uhr`;
+  };
   TK.minuten = (s) => { const m = Math.floor(s / 60); return m + (m === 1 ? " Minute" : " Minuten"); };
   // War die App während der Fahrt aus (Anruf, Bildschirm gesperrt, Absturz)? Sekunden seit dem letzten Lebenszeichen, ab 15 Minuten; darunter 0.
   // Ob in der Zeit gefahren wurde, weiß nur der Fahrlehrer: die App fragt (testfahrt.js) und rechnet mit nachAusfall weiter.
@@ -258,8 +265,14 @@
   // Antwort des Servers: abgelehnt (nochmal senden hilft nicht) oder nur keine Verbindung?
   // „permission denied“ (auch 42501) heißt: Anmeldung gerade abgelaufen. Das ist keine Ablehnung, nach dem Erneuern klappt es.
   TK.abgelehnt = (err) => !!err && !/permission denied/i.test(String(err.message || "")) && ["22023", "42501", "22P02", "23514", "23502", "P0002", "22007"].includes(String(err.code || ""));
-  // Abgelehnt, kann sich aber von selbst klären: Schüler noch nicht hochgeladen, Uhr am Handy ging vor
-  TK.klaertSich = (err) => !!err && ["P0002", "22007"].includes(String(err.code || ""));
+  // Der Server nimmt nur Fahrten an, deren Beginn höchstens 60 Tage her ist (pruefungs_testfahrt_speichern, Code 22007).
+  TK.ALTER_TAGE = 60;
+  TK.zuAlt = (beginn, jetzt) => !!beginn && (jetzt == null ? Date.now() : jetzt) - new Date(beginn).getTime() > TK.ALTER_TAGE * 86400000;
+  // Abgelehnt, kann sich aber von selbst klären: Schüler noch nicht hochgeladen (P0002), Uhr am Handy ging vor (22007). Zu alt (auch 22007) klärt sich nie.
+  TK.klaertSich = (err, beginn, jetzt) => {
+    const code = String((err && err.code) || "");
+    return code === "P0002" || (code === "22007" && !TK.zuAlt(beginn, jetzt));
+  };
 
   g.TK = TK;
   if (typeof module !== "undefined" && module.exports) module.exports = TK;

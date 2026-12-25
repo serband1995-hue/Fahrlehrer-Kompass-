@@ -9092,7 +9092,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.25.4";
+const APP_VERSION="2026.12.25.5";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss: Text und Version stehen seit v220 nur noch in nutzungsbedingungen.js (für App und Büro).
 // Fehlt die Datei (gesperrt, halb geladen), startet die App trotzdem: _agbNoetig() entscheidet dann ohne Version.
@@ -20780,6 +20780,8 @@ routeDashboard();
 <script src="strecken.js"></script>
 <script src="kompass-unterschrift.js"></script><!-- Unterschriftfeld (gemeinsam mit Vertrag und Büro) -->
 <script src="testfahrt-kern.js"></script><!-- Prüfungstestfahrt: Rechnen und Schilder -->
+<script src="testfahrt-gps-kern.js"></script><!-- Prüfungstestfahrt: Rechnen mit Orten -->
+<script src="testfahrt-gps.js"></script><!-- Prüfungstestfahrt: GPS am Handy -->
 <script src="testfahrt.js"></script><!-- Prüfungstestfahrt: Bildschirme -->
 <script src="fuhrpark-kern.js"></script><!-- W44: Fuhrpark (Regeln) -->
 <script src="fuhrpark.js"></script><!-- W44: Fuhrpark (Daten und Bildschirme, gemeinsam mit dem Büro) -->
