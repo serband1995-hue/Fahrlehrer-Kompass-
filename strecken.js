@@ -235,7 +235,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       <span class="str-bild">${SK.svg(s.punkte, { w: 76, h: 76, klein: true, label: "Form der Strecke " + s.name })}</span>
       <span class="str-txt"><span class="str-name">${e(s.name)}</span>
         ${z.length ? `<span class="str-chips">${z.map((k) => `<span class="str-chip">${e(SK.zweckText(k))}</span>`).join("")}${mehr > 0 ? `<span class="str-chip">+${mehr}</span>` : ""}</span>` : ""}
-        <span class="str-meta">${SK.kmText(s.laenge_m)}, ${n} ${n === 1 ? "Schild" : "Schilder"}${s.verfasser_vorname ? ", " + e(s.verfasser_vorname) : ""}</span></span>
+        <span class="str-meta">${SK.kmText(s.laenge_m)}, ${n ? n + (n === 1 ? " Schild" : " Schilder") : "Noch nicht erfasst"}${s.verfasser_vorname ? ", " + e(s.verfasser_vorname) : ""}</span></span>
       <span class="str-pfeil" aria-hidden="true">›</span></button>`;
   }
   function unfertigHTML() {

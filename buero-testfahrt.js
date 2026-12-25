@@ -5,7 +5,7 @@
    - Eine Bestätigung ist festgeschrieben. Gedruckt wird die Kopie vom Tag der Bestätigung, nicht der heutige Stand der Akte.
    - Der Ausbildungsnachweis wird nur gelesen (gefahrene Pflichtfahrten), nie geändert.
    - Kein Paragraf im Ausdruck: Die neuen Regeln gelten voraussichtlich ab 01.07.2027 und sind noch nicht verkündet.
-   Rechnen, Schilder und Straße: testfahrt-kern.js (gemeinsam mit der App). */
+   Rechnen, Schilder und Straße: testfahrt-kern.js (gemeinsam mit der App). Fahrten mit Stellen werden in Fenster und Ausdruck nach Stelle gruppiert. */
 (function () {
   "use strict";
   const FAHRT = "id,schueler_id,schueler_name,fahrlehrer_id,fahrlehrer_name,klasse,beginn,ende,dauer_s,soll_min,fahrzeit_min,eintraege,ergebnis,fahrten";
@@ -65,7 +65,7 @@
     const zeilen = d.fahrten.map((f) => {
       const b = gueltige(d, f);
       const offen = f.ergebnis === "reif" && !neuere(d, f) && !fertig(x, f) && !b && !d.ohneBest && !d.fehler;
-      return `<li class="btf-zeile"><div class="btf-kopf"><div><b>${ergebnis(f)}</b><span>${tag(f.beginn)}, ${minuten(f)}, ${esc(f.fahrlehrer_name)}</span><span>${esc(TK.zahlenText(f.eintraege))}</span></div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>
+      return `<li class="btf-zeile"><div class="btf-kopf"><div><b>${ergebnis(f)}</b><span>${tag(f.beginn)}, ${minuten(f)}, ${esc(f.fahrlehrer_name)}</span><span>${esc(TK.ergebnisText(f.eintraege))}</span></div><button type="button" class="knopf" data-btf-ansehen="${esc(f.id)}">Ansehen</button></div>
         ${gutHTML(b, b && neuere(d, f))}
         ${offen ? `<div class="btf-offen"><b>${darfBestaetigen() ? "Bitte noch bestätigen" : "Die Leitung muss noch bestätigen"}</b><span data-btf-pflicht>${offenText(x, f)}</span>${darfBestaetigen() ? `<button type="button" class="knopf haupt" data-btf-best="${esc(f.id)}">Prüfen und bestätigen</button>` : ""}</div>` : ""}
         ${altHTML(d, f)}</li>`;
@@ -177,14 +177,39 @@
   }
 
   /* ---------- Ansehen und drucken ---------- */
-  const stellen = (f) => (f.eintraege || []).map((e) => [`Minute ${Math.floor((Number(e.s) || 0) / 60) + 1}`, TK.name(e.k), TK.istFehler(e.k) ? (e.e ? "erheblich" : "leicht") : ""]);
+  const minute = (e) => `Minute ${Math.floor((Number(e.s) || 0) / 60) + 1}`, schwere = (e) => (TK.istFehler(e.k) ? (e.e ? "erheblich" : "leicht") : "");
+  const stellen = (f) => (f.eintraege || []).map((e) => [minute(e), TK.titel(e), schwere(e)]);
+  // Mit Stellen wird nach Stelle gruppiert; alte Fahrten (ohne Stelle) bleiben die Liste wie bisher
+  const STAND = { sicher: "sicher", fehler: "mit Fehler", eingriff: "mit Eingriff", offen: "nicht bewertet" };
+  const mitStellen = (f) => (f.eintraege || []).some(TK.istOrt);
+  const gruppen = (f) => TK.gruppen(f.eintraege).map((g) => Object.assign(g, g.ort && { stand: TK.standOrt(f.eintraege, g.ort.n), erheblich: g.teile.some((t) => !!t.x.e && TK.istFehler(t.x.k)) }));
+  const stand = (g) => `<span class="btf-stand">${TK.standZeichen(g.stand, g.erheblich)}<span>${STAND[g.stand]}</span></span>`;
+  function listeHTML(f) {
+    if (!mitStellen(f)) { const l = stellen(f); return l.length ? `<ul class="btf-stellen">${f.eintraege.map((e, i) => `<li><span class="btf-mini">${TK.bild(e)}</span><span><b>${l[i][1]}${l[i][2] ? ", " + l[i][2] : ""}</b> in ${l[i][0]}</span></li>`).join("")}</ul>` : ""; }
+    const zl = (e, was, rest) => `<div class="btf-zl"><span class="btf-mini">${TK.bild(e)}</span><span class="btf-was">${was}</span>${rest}</div>`, grad = (e) => (schwere(e) ? `<span class="btf-grad">${schwere(e)}</span>` : "");
+    return `<ul class="btf-gruppen">${gruppen(f).map((g) => { if (!g.ort) { const e = g.teile[0].x; return `<li>${zl(e, `<b>${esc(TK.titel(e))}</b><span>${minute(e)}, ohne Stelle</span>`, grad(e))}</li>`; }
+      return `<li>${zl(g.ort, `<b>${esc(TK.titel(g.ort))}</b><span>${minute(g.ort)}</span>`, stand(g))}${g.teile.length ? `<ul>${g.teile.map(({ x }) => `<li>${zl(x, esc(TK.titel(x)), grad(x))}</li>`).join("")}</ul>` : ""}</li>`; }).join("")}</ul>`;
+  }
+  // Im Druck stehen echte Schilder als <img> mit voller Adresse: Nur darauf wartet DRUCK vor dem Drucken (Bilder in einem SVG zählt es nicht).
+  function druckBild(e) {
+    const o = TK.istOrt(e) && TK.ORTE.find((y) => y.o === e.o);
+    return `<span class="btf-z">${o && o.bild ? `<img src="${DRUCK.esc(new URL(o.bild, location.href).href)}" alt="">` : TK.bild(e)}</span>`;
+  }
+  function druckListe(f) {
+    if (!mitStellen(f)) { const l = stellen(f); return l.length ? `<h2>Einträge</h2><table><thead><tr><th>Zeit</th><th>Bereich</th><th>Schwere</th></tr></thead><tbody>${l.map((r) => `<tr>${r.map((c) => `<td>${DRUCK.esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""; }
+    const tr = (klasse, zeit, e, name, rechts) => `<tr class="${klasse}"><td>${zeit}</td><td><div>${druckBild(e)}<span>${name}</span></div></td><td>${rechts}</td></tr>`;
+    return `<h2>Stellen und Einträge</h2><table class="btf-druck"><thead><tr><th>Zeit</th><th>Stelle und Bereich</th><th>Stand und Schwere</th></tr></thead>${gruppen(f).map((g) => { if (!g.ort) { const e = g.teile[0].x; return `<tbody>${tr("", minute(e), e, DRUCK.esc(TK.titel(e)) + ", ohne Stelle", schwere(e))}</tbody>`; }
+      return `<tbody>${tr("btf-ort", minute(g.ort), g.ort, `<b>${DRUCK.esc(TK.titel(g.ort))}</b>`, stand(g))}${g.teile.map(({ x }) => tr("btf-teil", minute(x) === minute(g.ort) ? "" : minute(x), x, DRUCK.esc(TK.titel(x)), schwere(x))).join("")}</tbody>`; }).join("")}</table>`;
+  }
+  // Tempo 30 ist selbst gezeichnet und braucht seine Schrift auch im Druckfenster
+  const druckCss = () => `@font-face{font-family:Barlow;font-weight:700;src:url("${new URL("fonts/barlow-latin-700-normal.woff2", location.href).href}") format("woff2")}.btf-druck{--tf-gut:#1E7A45;--tf-gelb:#A86A00}.dok .btf-druck tbody{break-inside:avoid}.dok .btf-druck td{vertical-align:middle}.dok .btf-druck td:first-child{width:24mm}.dok .btf-druck td:last-child{width:40mm}.btf-druck td>div{display:flex;align-items:center;gap:2.5mm}.btf-z{flex:0 0 8mm;height:8mm;display:flex;align-items:center;justify-content:center}.btf-z img,.btf-z svg{display:block;width:100%;height:100%;object-fit:contain}.btf-druck .btf-teil td:nth-child(2){padding-left:6mm}.btf-druck .btf-teil .btf-z{flex-basis:6mm;height:6mm}.btf-druck .btf-stand{display:flex;align-items:center;gap:1.5mm}.btf-druck .btf-stand svg{flex:0 0 5mm;width:5mm;height:5mm}`;
   async function unterschriften(f) { if (f.ergebnis !== "reif") return null; const r = await supa.from("pruefungs_testfahrten").select("unterschrift_lehrer,unterschrift_schueler").eq("id", f.id).maybeSingle(); const u = r.data; return u && BILD.test(u.unterschrift_lehrer || "") && BILD.test(u.unterschrift_schueler || "") ? u : false; }
-  const daten = (f) => [["Testfahrt", wann(f)], ["Gefahren", minuten(f)], ["Ergebnis", TK.zahlenText(f.eintraege)], ["Fahrlehrer", f.fahrlehrer_name], f.ergebnis === "reif" && ["Bestätigt vom Fahrlehrer", `Mindestens ${Number(f.fahrzeit_min) || 0} Minuten reine Fahrzeit${f.fahrten === "ja" ? "; Überland, Autobahn und Nacht gefahren" : ""}`]].filter(Boolean);
+  const daten = (f) => [["Testfahrt", wann(f)], ["Gefahren", minuten(f)], ["Ergebnis", TK.ergebnisText(f.eintraege)], ["Fahrlehrer", f.fahrlehrer_name], f.ergebnis === "reif" && ["Bestätigt vom Fahrlehrer", `Mindestens ${Number(f.fahrzeit_min) || 0} Minuten reine Fahrzeit${f.fahrten === "ja" ? "; Überland, Autobahn und Nacht gefahren" : ""}`]].filter(Boolean);
   function ansehen(f) {
     if (!f) return; let u = null;
     const zeigeSig = (r) => { const k = dlg.querySelector("[data-btf-sig]"); if (k) k.innerHTML = r ? `<figure><img src="${r.unterschrift_lehrer}" alt="Unterschrift Fahrlehrer"><figcaption>${esc(f.fahrlehrer_name)}, Fahrlehrer</figcaption></figure><figure><img src="${r.unterschrift_schueler}" alt="Unterschrift Schüler"><figcaption>${esc(f.schueler_name)}</figcaption></figure>` : `<p class="leise">Die Unterschriften konnten nicht geladen werden.</p>`; };
     const dlg = oeffneDialog(ergebnis(f), `<p><b>${esc(f.schueler_name)}</b>, Klasse ${esc(f.klasse)}</p>${akteDl(daten(f))}<div class="btf-bild">${TK.strasse(f.eintraege, f.dauer_s)}</div>
-      ${stellen(f).length ? `<ul class="btf-stellen">${f.eintraege.map((e, i) => { const s = stellen(f)[i]; return `<li><span class="btf-mini">${TK.schild(e.k)}</span><span><b>${s[1]}${s[2] ? ", " + s[2] : ""}</b> in ${s[0]}</span></li>`; }).join("")}</ul>` : ""}
+      ${listeHTML(f)}
       ${f.ergebnis === "reif" ? `<div class="btf-sig" data-btf-sig><p class="leise">Unterschriften werden geladen</p></div>` : ""}`, async () => { if (u === null && f.ergebnis === "reif") u = await unterschriften(f).catch(() => false); if (u === false) { toast("Die Unterschriften konnten gerade nicht geladen werden. Bitte noch einmal versuchen.", true); u = null; return false; } if (u) zeigeSig(u); testfahrtDrucken(f, u); return false; }, "Drucken", { abbrechenText: "Schließen" });
     dlg.classList.add("btf-dialog");
     if (f.ergebnis === "reif") unterschriften(f).catch(() => false).then((r) => { u = r || null; zeigeSig(r); });
@@ -193,9 +218,8 @@
   const EXTRA = `@media screen and (max-width:600px){.dok .btf-t td:first-child{width:38% !important}}.dok .btf-t td:first-child{width:52mm;color:#555}.dok .btf-t td{font-size:11pt;padding:2.6mm 2mm 2.6mm 0}.btf-frei{display:inline-block;width:60mm;border-bottom:.6pt solid #666;height:1.1em}.btf-bilder{display:flex;gap:14mm;margin-top:8mm;break-inside:avoid}.btf-bilder div{flex:1;font-size:8.5pt;color:#555}.btf-bilder img{display:block;width:100%;max-height:26mm;object-fit:contain;border-bottom:.6pt solid #666}.btf-satz{font-size:11.5pt;margin-top:8mm !important}.dunterschrift{margin-top:26mm}`;
   const fenster = (titel, html) => DRUCK.fenster(titel, html, { auto: false, blockiert: "Bitte Pop-ups für das Drucken erlauben." });
   function testfahrtDrucken(f, u) {
-    const l = stellen(f);
-    fenster("Prüfungstestfahrt", DRUCK.dokument({ titel: "Prüfungstestfahrt", untertitel: ergebnis(f), fussTitel: "Prüfungstestfahrt " + f.schueler_name, fahrschule: (S.fs && S.fs.name) || "", logo: DRUCK.logoUrl(S.fs && S.fs.slug), bezug: { wer: f.schueler_name, zeilen: ["Klasse " + f.klasse] }, extraCss: EXTRA, leiste: true,
-      body: tabelle(daten(f)) + (l.length ? `<h2>Einträge</h2><table><thead><tr><th>Zeit</th><th>Bereich</th><th>Schwere</th></tr></thead><tbody>${l.map((r) => `<tr>${r.map((c) => `<td>${DRUCK.esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "")
+    fenster("Prüfungstestfahrt", DRUCK.dokument({ titel: "Prüfungstestfahrt", untertitel: ergebnis(f), fussTitel: "Prüfungstestfahrt " + f.schueler_name, fahrschule: (S.fs && S.fs.name) || "", logo: DRUCK.logoUrl(S.fs && S.fs.slug), bezug: { wer: f.schueler_name, zeilen: ["Klasse " + f.klasse] }, extraCss: EXTRA + druckCss(), leiste: true,
+      body: tabelle(daten(f)) + druckListe(f)
         + (u ? `<div class="btf-bilder"><div><img src="${u.unterschrift_lehrer}" alt="">${DRUCK.esc(f.fahrlehrer_name)}, Fahrlehrer</div><div><img src="${u.unterschrift_schueler}" alt="">${DRUCK.esc(f.schueler_name)}</div></div>` : "") }));
   }
   function bestaetigungHTML(b) {
@@ -217,8 +241,13 @@
 .btf-kopf,.btf-gut{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}.btf-kopf>div:first-child,.btf-gut>div:first-child{flex:1 1 200px;min-width:0;}.btf-zeile b,.btf-kopf span,.btf-gut span,.btf-offen span,.btf-offen b{display:block;overflow-wrap:anywhere;}.btf-kopf span,.btf-gut span{color:var(--muted);}
 .btf-gut,.btf-offen{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);}.btf-offen{background:#FFF6E0;border-color:#E0A73E;color:#4A3000;}.btf-offen .knopf{margin-top:10px;background:#24242A;border-color:#24242A;color:#fff;}.btf-gut{background:var(--gruen-soft);border-color:var(--gruen);}.btf-gut.alt{background:none;border-color:var(--line);}.btf-gut .knopfreihe{margin:0;}.btf-vor{margin:14px 0 0;}.btf-alt{margin:10px 0 0;color:var(--muted);overflow-wrap:anywhere;}
 .btf-haken{display:flex;align-items:center;gap:12px;min-height:48px;margin:14px 0 6px;font-weight:700;cursor:pointer;}.btf-haken input{flex:0 0 24px;width:24px;height:24px;margin:0;accent-color:var(--gruen);}
-.btf-bild{background:#CFE3D1;color:#24242A;border-radius:12px;padding:12px;margin:14px 0;}.btf-bild svg{display:block;width:100%;max-height:420px;}.btf-bild .tf-weitere{text-align:center;margin:6px 0 0;}.btf-dialog .tf-zahl,.btf-dialog .tf-zahl3{font-family:var(--f-kopf);font-weight:800;}
+.btf-bild{background:#CFE3D1;color:#24242A;border-radius:12px;padding:12px;margin:14px 0;}.btf-bild svg{display:block;width:100%;max-height:340px;}.btf-bild .tf-weitere{text-align:center;margin:6px 0 0;}
 .btf-stellen li{display:flex;align-items:center;gap:12px;padding:6px 0;}.btf-mini{flex:0 0 34px;height:34px;}.btf-mini svg{display:block;width:100%;height:100%;}
+.btf-stellen,.btf-gruppen{--tf-gut:#1E7A45;--tf-gelb:#A86A00;}@media (prefers-color-scheme:dark){.btf-stellen,.btf-gruppen{--tf-gut:#8BE3AE;--tf-gelb:#F2B632;}}
+.btf-gruppen,.btf-gruppen ul{list-style:none;margin:0;padding:0;}.btf-gruppen>li{padding:8px 0;border-top:1px solid var(--line);}.btf-gruppen ul{padding-left:20px;}
+.btf-zl{display:flex;align-items:center;gap:12px;min-height:44px;}.btf-was{flex:1;min-width:0;overflow-wrap:anywhere;}.btf-was b,.btf-was>span{display:block;}.btf-was>span,.btf-grad{color:var(--muted);}
+.btf-gruppen ul .btf-mini{flex-basis:28px;height:28px;}.btf-stand{display:flex;align-items:center;gap:6px;white-space:nowrap;}.btf-stand svg{flex:0 0 20px;width:20px;height:20px;}
+@media (max-width:520px){.btf-gruppen>li>.btf-zl{flex-wrap:wrap;row-gap:2px;}.btf-gruppen>li>.btf-zl .btf-stand{flex:0 0 100%;padding-left:46px;box-sizing:border-box;}}
 .btf-sig{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;}.btf-sig figure{flex:1 1 180px;min-width:0;margin:0;}.btf-sig img{display:block;width:100%;background:#fff;border-radius:6px;}.btf-sig figcaption{color:var(--muted);overflow-wrap:anywhere;}`;
   document.head.appendChild(css);
   window.BTF = { slot, binde, ohneAkte, _test: { bestaetigungHTML, laden, st } };
