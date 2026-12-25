@@ -117,7 +117,7 @@ async function welt({ breite = 1280, hoehe = 800, dunkel = false, sw = false, vo
   W.zahl = (pfad, suche) => W.log.filter((x) => x.pfad === pfad && (!suche || x.suche.includes(suche))).length;
   return W;
 }
-const ls = (p) => p.evaluate(() => Object.assign({}, localStorage));
+const ls = (p) => wartAuf(() => p.evaluate(() => Object.assign({}, localStorage))); // lädt die Seite gerade neu, noch einmal lesen
 // Was sieht man im Büro gerade?
 const bild = (p) => p.evaluate(() => { const da = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.getBoundingClientRect().height > 0; }; return ["login", "neuPasswort", "agb", "hinweis", "app"].filter(da).join("+") + (da("hinweis") ? ":" + document.getElementById("hinweisTitel").textContent : ""); }).catch(() => "(lädt)");
 async function wartAuf(fn, ms = 8000) { const ende = Date.now() + ms; let v; do { v = await fn().catch(() => null); if (v) return v; await new Promise((r) => setTimeout(r, 100)); } while (Date.now() < ende); return v; }
