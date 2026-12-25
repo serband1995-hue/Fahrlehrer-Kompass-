@@ -93,8 +93,11 @@ await pruefe("E5", "Eigener Urlaub am selben Tag: kein doppelter Eintrag (eigene
     Object.assign(window.__T, { fahrschulen: [{ id: "fs-muster", name: "Fahrschule Muster" }], profiles: [{ id: "fl-anna", name: "Anna Muster", rolle: "fahrlehrer", fahrschule_id: "fs-muster", aktiv: true }],
       kalender_termine: [{ id: "b1", fahrschule_id: "fs-muster", fahrlehrer_id: "fl-anna", datum: di, von: "00:00", bis: "23:59", art: "block", status: "geplant", geloescht: false, payload: { name: "Urlaub", blockTyp: "urlaub" } }] });
     await _fsLoadAggData("fs-muster"); const n = [di, mi, dofr].map((t) => dayEvents(t).filter((e) => e.art === "block").length);
+    // Leitung löscht die eigene Sperre: der Büro-Urlaub muss sofort sichtbar sein, nach „Rückgängig“ wieder nur einmal
+    const weg = DB.lessons.find((l) => l.id === "b1"); DB.lessons = DB.lessons.filter((l) => l !== weg); routeKalender("tag", di); n.push(dayEvents(di).filter((e) => e.art === "block").length);
+    DB.lessons.push(weg); routeKalender("tag", di); n.push(dayEvents(di).filter((e) => e.art === "block").length);
     _fsAgg = null; _fsBaseline = null; DB.students = alt.s; DB.lessons = alt.l; DB.exams = alt.x; window.__T.kalender_termine = []; return n; }, D);
-  if (g.join() !== "1,1,1") f.push("Gesamtansicht: " + g.join()); return f; });
+  if (g.join() !== "1,1,1,1,1") f.push("Gesamtansicht: " + g.join()); return f; });
 await pruefe("E6", "Gebuchte Stunde im Urlaub bleibt sichtbar mit Warnzeichen, neue Stunde fragt nach", async () => {
   await setze([U()], [stunde()]); const f = []; const x = await zeig("tag", D.mi);
   if (!/Max/.test(x)) f.push("Stunde fehlt"); if (!/⚠/.test(x)) f.push("kein Warnzeichen");

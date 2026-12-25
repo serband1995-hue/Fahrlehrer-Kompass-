@@ -7174,6 +7174,15 @@ function _fsMapPruefung(row,lehrerName){
 // Zählt jedes Betreten/Verlassen der Gesamtansicht. Ein Ladevorgang, der erst nach dem Verlassen
 // fertig wird, darf DB nicht mehr mit dem Fahrschul-Bestand überschreiben.
 let _fsAggGen=0;
+// Gesamtansicht: Urlaubs-Block nur, wo der Fahrlehrer den Tag nicht schon selbst ganz gesperrt hat (nichts doppelt). Läuft beim Laden und bei
+// jedem Zeichnen des Kalenders: Wird die eigene Sperre gelöscht oder verschoben, ist der Urlaub sofort wieder da und nicht erst nach dem Neuladen.
+let _fsUrlaubAlle=[];
+function _fsUrlaubAbgleich(){
+  const echte=(DB.lessons||[]).filter(l=>!l._synthetic), alt=(DB.lessons||[]).filter(l=>l._synthetic);
+  const gesperrt=new Set(echte.filter(l=>_istGanzerBlockTag(l)&&l.status!=="abgebrochen").map(l=>l._fahrlehrerId+"|"+l.date));
+  const neu=_fsUrlaubAlle.filter(u=>!gesperrt.has(u._fahrlehrerId+"|"+u.date));
+  if(neu.length!==alt.length||neu.some((u,i)=>u!==alt[i]))DB.lessons=[...echte,...neu];
+}
 async function _fsLoadAggData(fahrschuleId){
   const gen=_fsAggGen;
   // Stand beim Start merken: Ändert jemand während des Ladens etwas, wird nicht ersetzt (sonst wäre es weg).
@@ -7220,8 +7229,8 @@ async function _fsLoadAggData(fahrschuleId){
   DB.exams=(pruefungenR.data||[]).map(r=>_fsMapPruefung(r,lehrerName));
   // Urlaub als künstliche "Blockiert"-Termine einspeisen. W14: Abgleich über die Fahrlehrer-ID (fahrschule_urlaub.fahrlehrer_id);
   // ohne ID (andere Person, z. B. Büro) wird niemand blockiert. Nur eine alte Datenbank ohne die Spalte gleicht noch über den Namen ab.
-  // Je Fahrlehrer und Tag höchstens ein Block: Hat er selbst schon den ganzen Tag gesperrt, kommt keiner dazu.
-  const urlaubBlocks=[], schonGesperrt=new Set(DB.lessons.filter(l=>_istGanzerBlockTag(l)&&l.status!=="abgebrochen").map(l=>l._fahrlehrerId+"|"+l.date));
+  // Je Fahrlehrer und Tag höchstens ein Block; den Vergleich mit seinen eigenen Sperren macht _fsUrlaubAbgleich.
+  const urlaubBlocks=[], schonDa=new Set();
   (urlaubR.data||[]).forEach(u=>{
     const passendeLehrer=("fahrlehrer_id" in u)?lehrer.filter(x=>u.fahrlehrer_id&&x.id===u.fahrlehrer_id)
       :lehrer.filter(x=>((x.name||x.email||"").trim().toLowerCase())===((u.mitarbeiter_name||"").trim().toLowerCase()));
@@ -7229,12 +7238,12 @@ async function _fsLoadAggData(fahrschuleId){
       let d=new Date(u.von+"T00:00:00"); const bisD=new Date(u.bis+"T00:00:00"); let guard=0;
       while(d<=bisD&&guard++<400){
         const iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-        const lt=lh.id+"|"+iso; if(!schonGesperrt.has(lt)){ schonGesperrt.add(lt); urlaubBlocks.push({id:"urlaub_"+u.id+"_"+iso,sid:null,date:iso,von:"06:00",bis:"23:00",art:"block",status:"geplant",note:"Urlaub",name:"Urlaub",fahrzeug:null,_fahrlehrerId:lh.id,_fahrlehrerName:lh.name||lh.email,_synthetic:true}); }
+        const lt=lh.id+"|"+iso; if(!schonDa.has(lt)){ schonDa.add(lt); urlaubBlocks.push({id:"urlaub_"+u.id+"_"+iso,sid:null,date:iso,von:"06:00",bis:"23:00",art:"block",status:"geplant",note:"Urlaub",name:"Urlaub",fahrzeug:null,_fahrlehrerId:lh.id,_fahrlehrerName:lh.name||lh.email,_synthetic:true}); }
         d.setDate(d.getDate()+1);
       }
     });
   });
-  DB.lessons=[...DB.lessons,...urlaubBlocks];
+  _fsUrlaubAlle=urlaubBlocks; _fsUrlaubAbgleich();
   _fsAgg={fahrschuleId, fahrschule:fsR.data||{name:"Fahrschule"}, lehrer, fahrzeuge:fahrzeugeR.data||[], pakete:paketeR.data||[]}; try{ if(window.SYNC)SYNC.zeichnen(); }catch(e){} // W23: Punkt in der Gesamtansicht verstecken
   _fsBaseline={students:JSON.parse(JSON.stringify(DB.students)),lessons:JSON.parse(JSON.stringify(DB.lessons)),exams:JSON.parse(JSON.stringify(DB.exams))};
   return true;
@@ -15029,7 +15038,7 @@ function openCalFilterSheet(){
 }
 let _calZuletzt=null, _calSpringJetzt=false;
 function routeKalender(ansicht,datum){
-  ensureDB();
+  ensureDB(); if(_fsAgg)_fsUrlaubAbgleich();
   const _calWarDa=!!$("#calBody"), _calVorher=_calZuletzt, _calY=view.scrollTop;
   // A24: Ansicht und Tag stehen im Verlauf – Zurück führt von „Tag“ wieder zur Woche bzw. zum vorigen Zeitraum
   if(ansicht)_calView=ansicht; if(datum)_calDate=datum;

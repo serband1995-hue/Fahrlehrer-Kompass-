@@ -991,7 +991,7 @@ const W45B_ALT = "  return {done,plan,total:done+plan,fcCounted,fcDone,fcOffen,f
 function w45bZurueck(q) { if (!q.includes(W45B_NEU)) throw new Error("W45b-Stelle fehlt in ueRange"); return q.replace(W45B_NEU, W45B_ALT); }
 // Urlaub vom Büro (25.12.2026): dayEvents bekommt genau eine Zeile dazu (Anzeige-Block, art „block“ = 0 UE). Nur sie wird entfernt,
 // der Rest bleibt streng verglichen. Dass der Urlaub nichts mitzählt, prüft urlaub-eigen-test.mjs (E3).
-const urlaubZurueck = (q) => q.replace(/\n  const bu=_bueroUrlaubTermin\(iso\); if\(bu\)ev\.push\(\{kind:"urlaub",id:bu\.id,von:bu\.von,bis:bu\.bis,art:"block",sid:null,name:bu\.name,status:"geplant",fc:null,note:""\}\);[^\n]*/, "");
+const urlaubZurueck = (q) => q.replace(/\n  const bu=_bueroUrlaubTermin\(iso\); if\(bu\)ev\.push\(\{kind:"urlaub",id:bu\.id,von:bu\.von,bis:bu\.bis,art:"block",sid:null,name:bu\.name,status:"geplant",fc:null,note:""\}\); \/\/ Urlaub vom Büro \(nur eigene Ansicht\)(?=\n)/, "");
 // Vergleichsstand: FAHR_BASIS, sonst Abzweigpunkt dieses Zweigs von origin/main (Stand vor dem Bau).
 const BASIS = process.env.FAHR_BASIS || (() => { const m = spawnSync("git", ["-C", REPO, "merge-base", "HEAD", "origin/main"], { encoding: "utf8" }); return m.status === 0 ? m.stdout.trim() : "main"; })();
 await pruefe("F4c", "Rechnen/Abgleich unverändert gegenüber " + BASIS.slice(0, 10) + " (ueRange, dayEvents, dayFreeSlots, nextLessonEvents, themenDesTages, stundenProtokollText, save, pushToCloud, _fsSyncAggChanges)", async () => {
