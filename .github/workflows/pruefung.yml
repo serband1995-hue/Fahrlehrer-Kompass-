@@ -146,6 +146,10 @@ jobs:
         run: |
           node scripts/strecken-gebiet-kern-test.mjs
           NODE_PATH=$(npm root -g) node scripts/strecken-gebiet-test.mjs
+      - name: "Strecke nachfahren (Rechnen und Bildschirm, Standort bleibt im Handy)"
+        run: |
+          node scripts/strecken-fuehrung-kern-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/strecken-fuehrung-test.mjs
       - name: "Verkauf ohne Provision (Büro, keine Provision ans Büro)"
         run: NODE_PATH=$(npm root -g) node scripts/verkauf-test.mjs
       - name: "Zugang-Test (Fahrlehrer bearbeiten und löschen, Rechte je Rolle)"

@@ -555,6 +555,37 @@ for (const R of ROLLEN) {
         if (kn["t-fremd"] !== sollFremd) f.push(`fremde Strecke: Knöpfe ${kn["t-fremd"]} statt ${sollFremd}`);
         return f;
       });
+      // Stufe C1 „Strecke nachfahren“: ausgeliefert nur für den Super-Admin mit Fahrschule. Nach der Freigabe (SF.FREI) dazu Fahrlehrer
+      // und Leitung, die selbst fährt. Nie: Büro, Leitung, Gesamtansicht, ohne Fahrschule. „Hier merken“ nur, wo man die Strecke bearbeiten darf.
+      const nf = await page.evaluate(async () => {
+        if (!window.SF) return { fehler: "strecken-fuehrung.js fehlt" };
+        const uid = (_authUser && _authUser.id) || "u-test", fsid = (_authProfile && _authProfile.fahrschule_id) || "fs-x", punkte = Array.from({ length: 11 }, (_, i) => [50 + i * 0.001, 8]), geo = Object.getOwnPropertyDescriptor(Navigator.prototype, "geolocation"), aus = { zuerst: SF.FREI, darf: SF.darf() };
+        const mk = (id, vf) => ({ id, fahrschule_id: fsid, name: "Testrunde " + id, zwecke: [], punkte, markierungen: [], laenge_m: 1112, verfasser_id: vf, verfasser_vorname: "X", erstellt_am: "2026-11-30" });
+        let an = 0; Object.defineProperty(Navigator.prototype, "geolocation", { configurable: true, get: () => ({ watchPosition: () => { an++; return an; }, clearWatch: () => { an--; }, getCurrentPosition: () => {} }) });
+        try {
+          STR.setzen([mk("n-eigen", uid), mk("n-fremd", "anderer-" + uid)]);
+          for (const frei of [false, true]) for (const id of ["n-eigen", "n-fremd"]) {
+            SF.FREI = frei; routeStreckeDetail(id); await new Promise((r) => setTimeout(r, 60)); const k = document.getElementById("strNachfahren"), a = { da: !!k, merken: null };
+            if (k) { k.click(); const los = document.getElementById("sfLos"); if (los) los.click(); a.offen = SF.offen(); a.gps = an; a.merken = !!document.getElementById("sfMerken"); SF.vergessen(); a.danach = an; } else a.direkt = SF.start(STR.liste_().find((s) => s.id === id));
+            aus[(frei ? "frei " : "zu ") + id] = a;
+          }
+        } catch (e) { aus.fehler = String(e); } finally { SF.vergessen(); SF.FREI = false; Object.defineProperty(Navigator.prototype, "geolocation", geo); }
+        return aus;
+      });
+      await pruefe("R30c", `${P} Strecke nachfahren: jetzt nur Super-Admin mit Fahrschule, nach der Freigabe nur wer fährt`, () => {
+        if (nf.fehler) return nf.fehler;
+        const rolle = R.prof.rolle, sup = rolle === "super_admin", mit = !st.agg && st.fs, f = [];
+        const soll = { zu: mit && sup, frei: mit && (sup || rolle === "fahrlehrer" || (rolle === "fahrschule_admin" && R.prof.faehrt_selbst === true)) };
+        if (nf.zuerst !== false) f.push("SF.FREI ist nicht false"); if (nf.darf !== soll.zu) f.push(`SF.darf ${nf.darf} statt ${soll.zu}`);
+        for (const art of ["zu", "frei"]) for (const id of ["n-eigen", "n-fremd"]) {
+          const a = nf[art + " " + id], n = `${art === "frei" ? "nach der Freigabe" : "jetzt"}, ${id}`;
+          if (a.da !== soll[art]) { f.push(`${n}: Knopf ${a.da} statt ${soll[art]}`); continue; }
+          if (!a.da) { if (a.direkt !== false) f.push(`${n}: direkter Aufruf startet`); continue; }
+          if (!a.offen || a.gps !== 1 || a.danach !== 0) f.push(`${n}: offen ${a.offen}, GPS ${a.gps}, danach ${a.danach}`);
+          if (a.merken !== (id === "n-eigen" || sup)) f.push(`${n}: „Hier merken“ ${a.merken}`);
+        }
+        return f;
+      });
       await page.evaluate(() => { try { routeDashboard(); } catch (e) {} }); await warte(page, 200);
     }
     // W16: Leitung, die selbst fährt, und Super-Admin wechseln über die Startseite in den Einstellungen (statt Streifen und Menü)
