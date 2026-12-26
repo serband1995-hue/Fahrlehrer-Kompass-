@@ -535,7 +535,7 @@ const HANDY = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch:
   pruefe(/Golf Schalter 1/.test(karte) && /XX-KO 101/.test(karte) && /im Einsatz/.test(karte) && /HU überfällig seit 4 Tagen/.test(karte) && /1 offener Mangel/.test(karte), "A2 Karte: Name, Kennzeichen, Stand, nächste Frist in Worten, offene Mängel");
   gleich(await page.evaluate(() => [...document.querySelectorAll("#fpSeite .fp-karte .fp-tun button")].map((b) => b.textContent.trim())), ["Km", "Mangel", "Mehr"], "A2 Karte: drei Knöpfe (Km, Mangel, Mehr)");
   const andere = await page.evaluate(() => [...document.querySelectorAll("#fpSeite .fp-andere li")].map((l) => l.textContent.replace(/\s+/g, " ").trim()));
-  gleich(andere, ["Golf Automatik 1in der WerkstattWerkstatt", "Golf Automatik 2heute freiim Einsatz", "Golf Schalter 2gerade belegt bis 23:59im Einsatz"], "A2 andere Autos: nur Name, Belegung heute und Stand (kein Kennzeichen, keine Notiz, keine Frist)");
+  gleich(andere, ["Golf Automatik 1in der WerkstattWerkstatt", "Golf Automatik 2heute freiim Einsatz", "Golf Schalter 2gerade belegt bis 24:00im Einsatz"], "A2 andere Autos: nur Name, Belegung heute und Stand (kein Kennzeichen, keine Notiz, keine Frist)");
   pruefe((await page.locator("#fpSeite .fp-andere button, #fpSeite .fp-andere [data-fp-auto]").count()) === 0, "A2 andere Autos haben keine Knöpfe");
   // A3 Km eintragen
   await page.click('#fpSeite [data-fp-tun="km"]'); await blattAufApp(page);

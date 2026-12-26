@@ -465,5 +465,16 @@ neuStart(); T.public_bookings.push({ id: "pb-geschw", fahrlehrer_id: FL2, datum:
 await anlegen();
 { const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("K2: Geschwister mit gleicher E-Mail sperren nicht", "gebucht", r.data.status); }
 
+// --- Urlaub vom Büro (25.12.2026): an Urlaubstagen wird nichts angeboten und nichts angenommen ---
+const buUrlaub = (o = {}) => ({ id: "u1", fahrschule_id: FS, fahrlehrer_id: PA, mitarbeiter_name: "Patrick Test", von: TAG, bis: TAG, ...o });
+neuStart([AUTO_AN(FS)]); T.fahrschule_urlaub = [buUrlaub()]; T.public_bookings.push(bTag("09:30", "11:00"));
+{ const r = await rufe("action=cancel&token=11111111-1111-4111-8111-111111111111", {}); ok("Urlaub: Automatik bietet den frei gewordenen Termin nicht an, Absage klappt", ["cancelled", 0, 0], [r.data.status, T.nachbesetzung_angebote.length, mails.length]); }
+neuStart(); T.fahrschule_urlaub = [buUrlaub()];
+{ const r = await anlegen(); ok("Urlaub: Angebot per Knopf wird abgelehnt", [409, "belegt", "Der Fahrlehrer hat an diesem Tag Urlaub.", 0, 0], [r.status, r.data.code, r.data.error, T.nachbesetzung_angebote.length, mails.length]); }
+neuStart(); await anlegen(); T.fahrschule_urlaub = [buUrlaub()];
+{ const r = await rufe("action=offer_accept&token=" + tokenVon("s1"), {}); ok("Urlaub nach dem Angebot eingetragen: Annahme wird abgelehnt, Angebot geschlossen, nichts gebucht", ["vergeben", "zurueckgezogen", 0], [r.data.status, T.nachbesetzung_angebote[0].status, T.public_bookings.length]); }
+neuStart(); T.fahrschule_urlaub = [buUrlaub({ fahrlehrer_id: FL2 }), buUrlaub({ id: "u2", fahrlehrer_id: null })];
+ok("Urlaub eines Kollegen oder einer anderen Person sperrt das Angebot nicht", 200, (await anlegen()).status);
+
 console.log(`\nNachbesetzung-Test: ${bad ? bad + " Abweichung(en) von " + n : "alle " + n + " ok"}`);
 process.exit(bad ? 1 : 0);

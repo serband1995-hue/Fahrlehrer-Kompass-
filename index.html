@@ -1676,6 +1676,7 @@ body.light:has(#view[data-seite2]) .cal-wrap.cal-tag>.cal-nav{background:var(--k
 .cw-col.holiday .cw-dnum{color:#e0986a;}
 .cw-holiday{font-size:10.5px;font-weight:800;color:#e0986a;background:rgba(224,152,106,.12);border:1px solid rgba(224,152,106,.25);border-radius:7px;padding:4px 5px;margin-bottom:5px;line-height:1.25;text-align:center;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;min-width:0;} /* 18.12.2026: lange Feiertagsnamen (z. B. Weihnachtsfeiertag) brechen um, statt die Woche am Handy zu verbreitern */
 .cd-holiday{background:rgba(224,152,106,.12);border:1px solid rgba(224,152,106,.3);border-radius:11px;padding:11px 14px;margin-bottom:12px;font-size:13.5px;font-weight:800;color:#e0a679;text-align:center;}
+.cd-holiday.cd-gesperrt{background:var(--surface);border-color:var(--line);color:inherit;}
 /* View-Sheet */
 .cal-viewopts{display:flex;flex-direction:column;gap:8px;}
 .cal-viewopt{display:flex;align-items:center;justify-content:space-between;padding:15px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-align:left;}
@@ -1797,7 +1798,7 @@ body:not(.light) .cw-col.today .cw-dnum{color:var(--gold);}
 .ct-ev.ct-schmal{padding:5px 6px;}
 .ct-ev.ct-schmal .ct-ev-n{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ct-ev.ct-schmal .ct-ev-a,.ct-ev.ct-schmal .ct-fl{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.ct-ev.ct-blockhinten{z-index:0;opacity:.75;}
+.ct-ev.ct-blockhinten{z-index:0;}
 /* W34: fremde Termine (nur Anzeige): grau, gestrichelt, nicht antippbar zum Bearbeiten */
 .cw-ev.cw-fremd,.ct-ev.ct-fremd{background:repeating-linear-gradient(135deg,rgba(128,128,140,.18) 0,rgba(128,128,140,.18) 5px,transparent 5px,transparent 10px),var(--bg) !important;border:1.5px dashed var(--feld) !important;border-left:4px solid var(--feld) !important;color:var(--muted);cursor:default;box-shadow:none !important;opacity:.9;font-style:italic;}
 .cw-fremd .cw-fz{color:var(--muted);}
@@ -4735,7 +4736,7 @@ function _lokalerDatenEigentuemer() {
 // Entfernt alle personenbezogenen App-Daten vom Gerät (nicht die App-Version und Geräte-Einstellungen).
 function _lokaleNutzerdatenLoeschen() {
   ["serband-app-v1", "serband-sync-stamp", "serband-restore-stamp", "serband-session-cache", "serband-backup-stamp",
-   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-zurueck-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", "kompass-kalenderabo-v1", "kompass-buero-aufgaben-v1", OWNER_KEY].forEach(k => {
+   "serband-weather-cache", "serband-weather-forecast-cache", "serband-wetter-ort", "kompass-bq-typ", "serband-abgleich-v1", "kompass-storno-offen", "kompass-zurueck-offen", "kompass-absage-offen", "kompass-theorie-offen", "serband-db-defekt", "serband-vor-import", "serband-snapbasis-v1", "serband-gefeiert", "kompass-fahrstunde", "kompass-profil-cache", "kompass-buerofc-v1", "kompass-sync-v1", "fk_lernschleife_v1", "kompass-konflikte-v1", "kompass-speicher-voll-v1", "kompass-ungesendet-v1", "kompass-vor-cloud-v1", "kompass-kalenderabo-v1", "kompass-buero-aufgaben-v1", "kompass-buero-urlaub-v1", OWNER_KEY].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
   try { sessionStorage.removeItem("vd_unlocked"); } catch (e) {}
@@ -5128,6 +5129,7 @@ async function _continueLoginFlow(prof) {
   await pullPublicBookings();
   await pullSchuelerZuweisungen();
   await pullTermineZuweisungen();
+  ladeBueroUrlaub(); // Urlaub, den Büro/Leitung eingetragen haben
   ptLaden(); // W21: Prüfungstage und eigene Prüfungen holen
   try{ if(window.PW)PW.laden({sofort:true}); }catch(e){} // K5: gemeinsames Prüfer-Wissen der Fahrschule
   try{ if(window.SU)SU.pruefen(); }catch(e){} // K6: Schüler-Überblick der Fahrschule
@@ -5143,6 +5145,7 @@ async function _continueLoginFlow(prof) {
   setInterval(() => pullPublicBookings(), 60000);
   setInterval(() => pullSchuelerZuweisungen(), 60000);
   setInterval(() => pullTermineZuweisungen(), 60000);
+  setInterval(() => ladeBueroUrlaub(), 60000);
   // Sofort einmal pushen (aktuellen Stand sichern)
   pushToCloud();
   // Backfill in die Fahrschul-Tabellen (kalender_termine, schueler, kalender_pruefungen):
@@ -7172,6 +7175,15 @@ function _fsMapPruefung(row,lehrerName){
 // Zählt jedes Betreten/Verlassen der Gesamtansicht. Ein Ladevorgang, der erst nach dem Verlassen
 // fertig wird, darf DB nicht mehr mit dem Fahrschul-Bestand überschreiben.
 let _fsAggGen=0;
+// Gesamtansicht: Urlaubs-Block nur, wo der Fahrlehrer den Tag nicht schon selbst ganz gesperrt hat (nichts doppelt). Läuft beim Laden und bei
+// jedem Zeichnen des Kalenders: Wird die eigene Sperre gelöscht oder verschoben, ist der Urlaub sofort wieder da und nicht erst nach dem Neuladen.
+let _fsUrlaubAlle=[];
+function _fsUrlaubAbgleich(){
+  const echte=(DB.lessons||[]).filter(l=>!l._synthetic), alt=(DB.lessons||[]).filter(l=>l._synthetic);
+  const gesperrt=new Set(echte.filter(l=>_istGanzerBlockTag(l)&&l.status!=="abgebrochen").map(l=>l._fahrlehrerId+"|"+l.date));
+  const neu=_fsUrlaubAlle.filter(u=>!gesperrt.has(u._fahrlehrerId+"|"+u.date));
+  if(neu.length!==alt.length||neu.some((u,i)=>u!==alt[i]))DB.lessons=[...echte,...neu];
+}
 async function _fsLoadAggData(fahrschuleId){
   const gen=_fsAggGen;
   // Stand beim Start merken: Ändert jemand während des Ladens etwas, wird nicht ersetzt (sonst wäre es weg).
@@ -7218,7 +7230,8 @@ async function _fsLoadAggData(fahrschuleId){
   DB.exams=(pruefungenR.data||[]).map(r=>_fsMapPruefung(r,lehrerName));
   // Urlaub als künstliche "Blockiert"-Termine einspeisen. W14: Abgleich über die Fahrlehrer-ID (fahrschule_urlaub.fahrlehrer_id);
   // ohne ID (andere Person, z. B. Büro) wird niemand blockiert. Nur eine alte Datenbank ohne die Spalte gleicht noch über den Namen ab.
-  const urlaubBlocks=[];
+  // Je Fahrlehrer und Tag höchstens ein Block; den Vergleich mit seinen eigenen Sperren macht _fsUrlaubAbgleich.
+  const urlaubBlocks=[], schonDa=new Set();
   (urlaubR.data||[]).forEach(u=>{
     const passendeLehrer=("fahrlehrer_id" in u)?lehrer.filter(x=>u.fahrlehrer_id&&x.id===u.fahrlehrer_id)
       :lehrer.filter(x=>((x.name||x.email||"").trim().toLowerCase())===((u.mitarbeiter_name||"").trim().toLowerCase()));
@@ -7226,12 +7239,12 @@ async function _fsLoadAggData(fahrschuleId){
       let d=new Date(u.von+"T00:00:00"); const bisD=new Date(u.bis+"T00:00:00"); let guard=0;
       while(d<=bisD&&guard++<400){
         const iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-        urlaubBlocks.push({id:"urlaub_"+u.id+"_"+iso,sid:null,date:iso,von:"06:00",bis:"23:00",art:"block",status:"geplant",note:"Urlaub",name:"Urlaub",fahrzeug:null,_fahrlehrerId:lh.id,_fahrlehrerName:lh.name||lh.email,_synthetic:true});
+        const lt=lh.id+"|"+iso; if(!schonDa.has(lt)){ schonDa.add(lt); urlaubBlocks.push({id:"urlaub_"+u.id+"_"+iso,sid:null,date:iso,von:"06:00",bis:"23:00",art:"block",status:"geplant",note:"Urlaub",name:"Urlaub",fahrzeug:null,_fahrlehrerId:lh.id,_fahrlehrerName:lh.name||lh.email,_synthetic:true}); }
         d.setDate(d.getDate()+1);
       }
     });
   });
-  DB.lessons=[...DB.lessons,...urlaubBlocks];
+  _fsUrlaubAlle=urlaubBlocks; _fsUrlaubAbgleich();
   _fsAgg={fahrschuleId, fahrschule:fsR.data||{name:"Fahrschule"}, lehrer, fahrzeuge:fahrzeugeR.data||[], pakete:paketeR.data||[]}; try{ if(window.SYNC)SYNC.zeichnen(); }catch(e){} // W23: Punkt in der Gesamtansicht verstecken
   _fsBaseline={students:JSON.parse(JSON.stringify(DB.students)),lessons:JSON.parse(JSON.stringify(DB.lessons)),exams:JSON.parse(JSON.stringify(DB.exams))};
   return true;
@@ -7295,6 +7308,7 @@ async function _fsExitAggModeJetzt(){
   _zeigeSaStreifen();
   _ladeReaktRegel(getSupa()); // W15: wieder die Regel der eigenen Fahrschule (die der Gesamtansicht gilt hier nicht)
   if(window.KE){ if(_authProfile&&_authProfile.fahrschule_id){ KE.lade(getSupa(),_authProfile.fahrschule_id); _sonderMinAusKE(); _fristenAusKE(); } else { KE.leeren(); _sonderMinAusKE(); _fristenAusKE(); } } // W11: wieder die Einstellungen der eigenen Fahrschule; ohne eigene Fahrschule (Super-Admin) die fremden loswerden; W13: Einheit sofort
+  ladeBueroUrlaub();
   routeDashboard();
   // Was in der Gesamtansicht verschoben wurde (Zusammenführen mit dem anderen Gerät), jetzt nachholen.
   if(_authUser&&_pullOk) pushToCloud();
@@ -9605,6 +9619,7 @@ document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"&&_fsAgg&&_fsSyncDebounce){ clearTimeout(_fsSyncDebounce); _fsSyncDebounce=null; _fsSyncAggJetzt(); }
   // Zurück in der App (z.B. Tablet nach dem Handy): sofort Änderungen des anderen Geräts holen.
   if(document.visibilityState==="visible"&&_authUser&&_pullOk&&!_fsAgg) pushToCloud();
+  if(document.visibilityState==="visible"&&_authUser&&_pullOk)ladeBueroUrlaub();
   if(document.visibilityState==="visible"&&_ptMoeglich())ptLaden(); // W21: zurück in der App
 });
 // v220: In der Fahrschul-Ansicht liegt eine Änderung bis zum Speichern (1,5 s) nur im Fenster. Verlässt man die Seite vorher (z. B. über das
@@ -13922,6 +13937,54 @@ function _blockZeitraum(l){
   d=addDays(l.date,1); g=0; while(g++<370){ const x=amTag(d); if(!x)break; out.push(x); d=addDays(d,1); }
   return out;
 }
+/* Urlaub vom Büro/der Leitung (fahrschule_urlaub) in der eigenen Ansicht des Fahrlehrers: wird nur gezeigt und sperrt den Tag.
+   Er steht nie in DB.lessons, wird nie als Termin gespeichert oder gesendet und zählt nie als UE. Ändern kann ihn nur das Büro.
+   Der letzte Stand liegt je Konto und Fahrschule auf dem Gerät, damit der Tag auch beim Start ohne Netz gesperrt ist. */
+const BU_KEY="kompass-buero-urlaub-v1";
+let _bueroUrlaub=null; // {uid,fs,rows:[{id,von,bis}]}
+function _bueroUrlaubListe(){
+  if(_fsAgg||!_authUser||!_authProfile||!_authProfile.fahrschule_id)return [];
+  if(!_bueroUrlaub){ try{ _bueroUrlaub=JSON.parse(localStorage.getItem(BU_KEY)||"null"); }catch(e){} _bueroUrlaub=_bueroUrlaub||{rows:[]}; }
+  return _bueroUrlaub.uid===_authUser.id&&_bueroUrlaub.fs===_authProfile.fahrschule_id&&Array.isArray(_bueroUrlaub.rows)?_bueroUrlaub.rows:[];
+}
+async function ladeBueroUrlaub(){
+  if(_fsAgg||!_authUser||!_authProfile||!_authProfile.fahrschule_id)return;
+  const wer=_authUser.id, fs=_authProfile.fahrschule_id;
+  try{
+    const {data,error}=await getSupa().from("fahrschule_urlaub").select("id,von,bis").eq("fahrschule_id",fs).eq("fahrlehrer_id",wer).order("von");
+    if(error||!data)return; // ohne Netz bleibt der letzte Stand
+    if(_fsAgg||!_authUser||_authUser.id!==wer||!_authProfile||_authProfile.fahrschule_id!==fs)return; // inzwischen abgemeldet oder gewechselt
+    const rows=data.map(u=>({id:u.id,von:String(u.von).slice(0,10),bis:String(u.bis).slice(0,10)}));
+    const anders=JSON.stringify(rows)!==JSON.stringify(_bueroUrlaubListe());
+    _bueroUrlaub={uid:wer,fs,rows};
+    if(!anders)return;
+    try{ localStorage.setItem(BU_KEY,JSON.stringify(_bueroUrlaub)); }catch(e){}
+    _buZeichnen();
+  }catch(e){ console.warn("[Kompass] Urlaub vom Büro nicht geladen:",e&&e.message); }
+}
+// Neu zeichnen; ist gerade ein Fenster offen oder wird gezogen, gleich danach nachholen (sonst bliebe der alte Stand stehen)
+let _buTimer=null;
+function _buZeichnen(){
+  clearTimeout(_buTimer); _buTimer=null;
+  const sh=$("#sheet"); if((sh&&sh.classList.contains("open"))||_calDragActive){ _buTimer=setTimeout(_buZeichnen,800); return; }
+  routeKalenderRefresh(); _h2Auffrischen();
+}
+// Der Urlaub eines Tages wie ein Kalendereintrag, sonst null. Höchstens einer je Tag und keiner, wenn der Tag schon selbst ganz gesperrt ist.
+function _bueroUrlaubTermin(iso){
+  const u=_bueroUrlaubListe().find(x=>x.von<=iso&&iso<=x.bis); if(!u)return null;
+  if((DB.lessons||[]).some(l=>l.date===iso&&_istGanzerBlockTag(l)&&l.status!=="abgebrochen"))return null;
+  return {id:"urlaub_"+u.id+"_"+iso,sid:null,date:iso,von:"00:00",bis:"23:59",art:"block",status:"geplant",name:"Urlaub",_synthetic:true};
+}
+// Termine zum Vergleichen (Überschneidung, freie Zeiten): gespeicherte plus Büro-Urlaub an diesen Tagen
+function _termineMitUrlaub(tage){ return (DB.lessons||[]).concat([...new Set(tage)].map(_bueroUrlaubTermin).filter(Boolean)); }
+function openBueroUrlaubSheet(id){
+  const u=_bueroUrlaubListe().find(x=>id.startsWith("urlaub_"+x.id+"_")); if(!u){ toast("Dieser Urlaub wurde gelöscht"); routeKalenderRefresh(); return; }
+  openSheet(`<div class="sheet-h">Urlaub</div>
+    <p class="muted-p" style="font-size:13.5px;margin:-4px 0 12px;">${u.von===u.bis?isoDE(u.von):`${isoDE(u.von)} bis ${isoDE(u.bis)}`}</p>
+    <p style="font-size:14px;margin:0 0 16px;">Vom Büro oder der Leitung eingetragen. Schüler können an diesen Tagen nicht online buchen. Stimmt etwas nicht, melde dich im Büro.</p>
+    <div class="btn-row"><button class="btn btn-primary" id="buOk" style="flex:1;">Schließen</button></div>`);
+  $("#buOk").addEventListener("click",closeSheet);
+}
 function openBlockEventSheet(l){
   const tage=_blockZeitraum(l), von=tage[0].date, bis=tage[tage.length-1].date;
   const icon="";
@@ -13973,12 +14036,12 @@ document.addEventListener("scroll",e=>{ const q=e.target; if(q&&q.classList&&q.c
 function _kfDa(){ return typeof KR!=="undefined"&&!!KR.terminKonflikte&&!!KR.konfliktIds&&!!KR.spaltenLayout; }
 function _kfFinde(neue){
   if(!_kfDa())return [];
-  const alle=(DB.lessons||[]).map(_kfAusLesson), out=[], schon=new Set();
+  const alle=_termineMitUrlaub([].concat(neue||[]).filter(Boolean).map(o=>o.date)).map(_kfAusLesson), out=[], schon=new Set();
   [].concat(neue||[]).forEach(o=>{ if(!o||o.art==="block")return; const n=_kfAusLesson(o); if(_fsAgg&&!n.fahrlehrer)n.fahrlehrer=_kfLehrerNeu();
     KR.terminKonflikte(n,alle).forEach(k=>{ const key=k.t.id+"|"+n.datum; if(schon.has(key))return; schon.add(key); k.datumNeu=n.datum; out.push(k); }); });
   return out;
 }
-function _kfName(t){ const st=t.schueler&&DB.students.find(s=>s.id===t.schueler); if(st)return st.name;
+function _kfName(t){ if(String(t.id).startsWith("urlaub_"))return "Urlaub"; const st=t.schueler&&DB.students.find(s=>s.id===t.schueler); if(st)return st.name;
   const l=(DB.lessons||[]).find(x=>x.id===t.id); if(t.art==="block")return (l&&l.name)||"Blockiert"; return (CAL_ARTEN[t.art]||{}).lab||""; }
 // Rückfrage zeigen, wenn es Überschneidungen gibt; sonst sofort weiter(). abbruch() nach „Abbrechen“ (Standard: zurück zum vorigen Fenster bzw. zu)
 function _kfFrage(konflikte,weiter,abbruch){
@@ -14001,7 +14064,7 @@ let _kfTagCache=null; // nur für einen Zeichenvorgang (Woche: viele Kacheln je 
 function _kfIdsAmTag(iso){
   if(!_kfTagCache){ _kfTagCache=new Map(); setTimeout(()=>{ _kfTagCache=null; },0); }
   if(!_kfDa())return new Set();
-  if(!_kfTagCache.has(iso))_kfTagCache.set(iso,KR.konfliktIds((DB.lessons||[]).filter(l=>l.date===iso).map(_kfAusLesson)));
+  if(!_kfTagCache.has(iso))_kfTagCache.set(iso,KR.konfliktIds(_termineMitUrlaub([iso]).filter(l=>l.date===iso).map(_kfAusLesson)));
   return _kfTagCache.get(iso);
 }
 /* Fahrstunde/Theorie/Nacht hinzufügen */
@@ -14116,6 +14179,7 @@ function openAddLessonSheet(art){
 /* Termin bearbeiten / verschieben / löschen */
 function openEventSheet(kind,id,sid){
   ensureDB();
+  if(kind==="urlaub")return openBueroUrlaubSheet(id);
   if(kind==="examDone"){
     const ex=(DB.exams||[]).find(e=>e.id===id);
     const st=DB.students.find(s=>s.id===sid);
@@ -14981,7 +15045,7 @@ function openCalFilterSheet(){
 }
 let _calZuletzt=null, _calSpringJetzt=false;
 function routeKalender(ansicht,datum){
-  ensureDB();
+  ensureDB(); if(_fsAgg)_fsUrlaubAbgleich();
   const _calWarDa=!!$("#calBody"), _calVorher=_calZuletzt, _calY=view.scrollTop;
   // A24: Ansicht und Tag stehen im Verlauf – Zurück führt von „Tag“ wieder zur Woche bzw. zum vorigen Zeitraum
   if(ansicht)_calView=ansicht; if(datum)_calDate=datum;
@@ -15384,7 +15448,7 @@ function calEventChip(e,iso){
   const draggable=_calZiehbar(e,iso);
   const dispName=(e.art==="theorie"&&e.lektion)?esc("Lektion "+e.lektion):esc(_kachelName(e));
   const kf=e.kind==="lesson"&&_kfIdsAmTag(iso).has(e.id); // P1.4a: Warnzeichen bei Überschneidung
-  return `<div class="cw-ev${off?' off':''}${examSoon?' exam-soon':''}${draggable?' cw-draggable':''}${zahlTag?' zahl-offen':''}${kf?' kf-ueber':''}" style="border-left-color:${c.col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"${draggable?` data-dragid="${esc(e.id)}"`:''}>${kf?'<span class="kf-zeichen kf-ecke" title="Überschneidung" aria-label="Überschneidung">⚠</span>':''}<span class="cw-evt">${esc(e.von)}</span><span class="cw-evn">${dispName}${sf}${stat}${fzTag}${zahlTag}${pruefLabel}</span>${flTag}</div>`;
+  return `<div class="cw-ev${off?' off':''}${examSoon?' exam-soon':''}${draggable?' cw-draggable':''}${zahlTag?' zahl-offen':''}${kf?' kf-ueber':''}" style="border-left-color:${c.col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"${draggable?` data-dragid="${esc(e.id)}"`:''}>${kf?'<span class="kf-zeichen kf-ecke" title="Überschneidung" aria-label="Überschneidung">⚠</span>':''}<span class="cw-evt">${_istGanzerBlockTag(e)?"":esc(e.von)}</span><span class="cw-evn">${dispName}${sf}${stat}${fzTag}${zahlTag}${pruefLabel}</span>${flTag}</div>`;
 }
 // TAGESANSICHT
 function calDayHTML(){
@@ -15417,7 +15481,9 @@ function calDayHTML(){
   let maxSp=1; lay.forEach(v=>{ if(v.spalten>maxSp)maxSp=v.spalten; });
   const quer=maxSp>3&&52+maxSp*CT_SPALTE_MIN>(document.documentElement.clientWidth||innerWidth)-24;
   items.forEach((it,i)=>{
-    const top=(it.von-startH*60)*pxPerMin; const h=Math.max(34,(it.bis-it.von)*pxPerMin-3);
+    // Sperrzeiten (z. B. ganzer Urlaubstag ab 00:00) nur innerhalb der Zeitachse zeichnen, sonst liegen sie über dem Kalenderkopf
+    const sperre=it.type==="ev"&&it.e.art==="block"&&it.von<endH*60&&it.bis>startH*60, ab=sperre?Math.max(it.von,startH*60):it.von, zu=sperre?Math.min(it.bis,endH*60):it.bis;
+    const top=(ab-startH*60)*pxPerMin; const h=Math.max(34,(zu-ab)*pxPerMin-3);
     const sp=lay.get("i"+i), spStil=sp&&sp.spalten>1?`left:calc(${(sp.spalte*100/sp.spalten).toFixed(3)}% + 2px);right:auto;width:calc(${(100/sp.spalten).toFixed(3)}% - 4px);`:"";
     if(it.type==="ev"){ const e=it.e; const c=CAL_ARTEN[e.art]||CAL_ARTEN.fahrstunde;
       const kf=e.kind==="lesson"&&kfIds.has(e.id), kfKl=kf?" kf-ueber":"", kfZ=kf?`<span class="kf-zeichen" title="Überschneidung" aria-label="Überschneidung">⚠</span>`:"";
@@ -15432,7 +15498,7 @@ function calDayHTML(){
       const examSoon=e.sid&&!!terminFor(e.sid);
       const sehrSchmal=sp&&sp.spalten>=3; // ab 3 Spalten: nur Zeit und Vorname, die Art-Zeile entfällt
       const dispNameDay=(e.art==="theorie"&&e.lektion)?esc("Lektion "+e.lektion):esc(sehrSchmal?firstName(e.name):e.name);
-      blocks+=`<div class="ct-ev${off?' off':''}${examSoon?' exam-soon':''}${kfKl}${sp&&sp.spalten>1?' ct-schmal':''}${sehrSchmal?' ct-sehr-schmal':''}${e.art==='block'?' ct-blockhinten':''}" style="top:${top}px;height:${h}px;${spStil}border-left-color:${c.col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"><div class="${tKl}">${kfZ}${min2hm(it.von)}${flTxt}</div><div class="ct-ev-n">${dispNameDay}${sf}</div><div class="ct-ev-a">${c.lab}${stat}</div></div>`;
+      blocks+=`<div class="ct-ev${off?' off':''}${examSoon?' exam-soon':''}${kfKl}${sp&&sp.spalten>1?' ct-schmal':''}${sehrSchmal?' ct-sehr-schmal':''}${e.art==='block'?' ct-blockhinten':''}" style="top:${top}px;height:${h}px;${spStil}border-left-color:${c.col}" data-evedit="${esc(e.kind)}|${esc(e.id)}|${esc(e.sid||'')}"><div class="${tKl}">${kfZ}${sperre&&it.von<=0&&it.bis>=1439?'Ganzer Tag':min2hm(it.von)}${flTxt}</div><div class="ct-ev-n">${dispNameDay}${sf}</div><div class="ct-ev-a">${c.lab}${stat}</div></div>`;
     } else if(it.type==="fremd"){ const z=_w34Zeile(it.r);
       blocks+=`<div class="ct-ev ct-fremd${sp&&sp.spalten>1?' ct-schmal':''}${sp&&sp.spalten>=3?' ct-sehr-schmal':''}" style="top:${top}px;height:${h}px;${spStil}" data-fremd="${esc(z.info)}" role="note"><div class="ct-ev-t">${esc(it.r.von)}–${esc(it.r.bis)}</div><div class="ct-ev-n">${esc(z.haupt)}</div><div class="ct-ev-a">${esc(z.vn)}</div></div>`;
     } else if(it.type==="free"){ const s=it.s; const c=CAL_ARTEN[s.art]||CAL_ARTEN.fahrstunde;
@@ -15444,7 +15510,9 @@ function calDayHTML(){
   const cnt=countRange(iso,iso);
   const doneUE=dayUE(iso,true), planUE=dayUE(iso,false);
   const hol=holidayName(iso);
-  return `${hol?`<div class="cd-holiday">${esc(hol)}, Feiertag in Hessen</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
+  // Ganzer Tag gesperrt (nur eigene Ansicht): steht auch oben, denn eine Stunde am Morgen verdeckt die Beschriftung des Blocks
+  const zuTag=_fsAgg?null:evs.find(e=>_istGanzerBlockTag(e)&&e.status!=="abgebrochen");
+  return `${hol?`<div class="cd-holiday">${esc(hol)}, Feiertag in Hessen</div>`:''}${zuTag?`<div class="cd-holiday cd-gesperrt">${esc(zuTag.name&&zuTag.name!=="—"?zuTag.name:"Blockiert")}, ganzer Tag gesperrt</div>`:''}${_fsKeineAuswahl()?'':`<div class="cd-summary"><span><b>${evs.filter(e=>!e.doppelt&&e.art!=="block").length}</b> ${_w34Gebraucht()?'deine ':''}belegt</span><span><b>${free.length}</b> frei</span>${_fsAgg?'':`<span><b>${planUE}</b> UE</span>`}</div>`}
     ${quer?`<div class="ct-quer-hinweis">${maxSp} Termine gleichzeitig – seitlich wischen ↔</div><div class="ct-quer">`:''}<div class="ct-wrap" style="height:${totalH}px${quer?`;min-width:${52+maxSp*CT_SPALTE_MIN}px`:''}">${quer?'<div class="ct-zeitspalte"></div>':''}${hourLines}${nowLine}<div class="ct-events">${blocks}</div></div>${quer?'</div>':''}`;
 }
 // UE eines Tages (done=nur absolvierte)
@@ -15702,6 +15770,7 @@ function dayTheorieWindow(iso){
 function dayEvents(iso){
   const ev=[];
   (DB.lessons||[]).filter(l=>l.date===iso&&!(_ptIstSpiegel(l)&&(DB.exams||[]).some(ex=>ex.sid===l.sid&&ex.date===iso&&istPruefung(ex)))).forEach(l=>{ const st=DB.students.find(s=>s.id===l.sid); ev.push({kind:"lesson",ptSpiegel:_ptIstSpiegel(l),id:l.id,von:l.von,bis:l.bis,art:l.art||"fahrstunde",sid:l.sid,name:st?st.name:(l.name||"—"),status:l.status||"geplant",fc:l.fc||null,note:l.note||"",srcSonder:l.srcSonder||null,fahrzeug:l.fahrzeug||null,tatsaechlicheDauer:l.tatsaechlicheDauer??null,noshow:l.noshow||null,_fahrlehrerId:l._fahrlehrerId,_fahrlehrerName:l._fahrlehrerName}); });
+  const bu=_bueroUrlaubTermin(iso); if(bu)ev.push({kind:"urlaub",id:bu.id,von:bu.von,bis:bu.bis,art:"block",sid:null,name:bu.name,status:"geplant",fc:null,note:""}); // Urlaub vom Büro (nur eigene Ansicht)
   // Prüfungstermine: jeder belegte Slot = ein 90-Min-Event (Default 09:00, falls keine Zeit).
   // NUR solange noch kein Ergebnis eingetragen ist – sonst zählt die Prüfung über exams.earnAt (s. ueRange).
   // Prüfungstermine: Block beginnt genau zur eingetragenen Prüfungszeit und dauert PRUEF_MIN (55) Minuten.
@@ -16664,7 +16733,7 @@ function _ptKfFrage(pr){
   const liste=[].concat(pr||[]).filter(p=>p&&p.datum&&p.von&&p.bis&&p.sid);
   const ids=new Set(liste.map(p=>p.id).filter(Boolean)), kts=new Set(liste.map(p=>p.kt).filter(Boolean)), sids=new Set(liste.map(p=>p.sid));
   const eigen=l=>(l.art==="pruefung"&&sids.has(l.sid))||(_ptIstSpiegel(l)&&(kts.has(l.id)||ids.has(l.pruefungstermin_id)||ids.has((l.payload||{}).pruefungstermin_id))); // wie im Büro
-  const alle=(DB.lessons||[]).filter(l=>!eigen(l)).map(_kfAusLesson), out=[], schon=new Set();
+  const alle=_termineMitUrlaub(liste.map(p=>p.datum)).filter(l=>!eigen(l)).map(_kfAusLesson), out=[], schon=new Set();
   liste.forEach((p,i)=>{ const n=_kfAusLesson({id:"_ptneu"+i,date:p.datum,von:p.von,bis:p.bis,art:"pruefung",sid:p.sid,_fahrlehrerId:p.fahrlehrer||null}); if(_fsAgg&&!n.fahrlehrer&&p.fahrlehrer===undefined)n.fahrlehrer=_kfLehrerNeu(); // Prüfung ohne Fahrlehrer (null) bleibt ohne
     KR.terminKonflikte(n,alle).forEach(k=>{ const key=k.t.id+"|"+n.datum; if(schon.has(key))return; schon.add(key); k.datumNeu=n.datum; out.push(k); }); });
   if(!out.length)return Promise.resolve(true);
@@ -18121,7 +18190,7 @@ function kapazitaetAutoWoche(){
 }
 // Fahrstunden-Slots eines Tages, die nicht durch Blockiert (Urlaub, Weiterbildung …) oder Theorie belegt sind.
 function daySlotsVerfuegbar(iso){
-  const sperren=(DB.lessons||[]).filter(l=>l.date===iso&&(l.art==="block"||l.art==="theorie")&&l.status!=="abgebrochen");
+  const sperren=_termineMitUrlaub([iso]).filter(l=>l.date===iso&&(l.art==="block"||l.art==="theorie")&&l.status!=="abgebrochen");
   return daySlots(iso).filter(s=>{ const sv=hm2min(s.von), sb=hm2min(s.bis); return !sperren.some(b=>sv<hm2min(b.bis)&&sb>hm2min(b.von)); });
 }
 // Tatsächlich verfügbare Slots einer Woche (Mo–Sa) - ohne Arbeitszeiten in den Einstellungen wie bisher 32.
@@ -18690,7 +18759,7 @@ function _h2DanachHTML(e){
     if(z.frei) return `<div class="h2-zeile h2-frei"><span class="h2-zeit">${esc(z.frei.von)}</span><span class="h2-balken"></span><span class="h2-wer">frei</span>
       <button class="h2-vergeben" data-freeslot="${esc(z.frei.date||heute)}|${esc(z.frei.von)}|${esc(z.frei.bis)}|${esc(z.frei.art||"fahrstunde")}">+ vergeben</button></div>`;
     const ev=z.ev, art=CAL_ARTEN[ev.art]||{lab:"Termin",col:"var(--k-akzent)"};
-    return `<button class="h2-zeile" data-h2ev="${esc(ev.kind)}|${esc(ev.id)}|${esc(ev.sid||"")}"><span class="h2-zeit">${esc(ev.von)}</span><span class="h2-balken" style="background:${art.col}"></span><span class="h2-wer">${esc(ev.sid?ev.name:art.lab)}</span><span class="h2-art">${esc(ev.kind==="pruefung"?"Prüfung":art.lab)}</span></button>`;
+    return `<button class="h2-zeile" data-h2ev="${esc(ev.kind)}|${esc(ev.id)}|${esc(ev.sid||"")}"><span class="h2-zeit">${_istGanzerBlockTag(ev)?"Heute":esc(ev.von)}</span><span class="h2-balken" style="background:${art.col}"></span><span class="h2-wer">${esc(ev.sid||ev.kind==="urlaub"?ev.name:art.lab)}</span><span class="h2-art">${esc(ev.kind==="pruefung"?"Prüfung":art.lab)}</span></button>`;
   }).join("")+(alleFrei.length>2?`<button class="h2-zeile h2-weitere" id="h2Weitere"><span class="h2-wer">+ ${alleFrei.length-2} weitere ${alleFrei.length-2===1?"Lücke":"Lücken"} im Kalender</span></button>`:""):`<p class="h2-nichts">Heute ist danach nichts mehr geplant</p>`;
   return `<section class="h2-danach"><div class="h2-kopfzeile"><span class="h2-ueber">Danach</span><span class="h2-danach-info">${info}</span></div><div class="h2-liste">${liste}</div></section>`;
 }
