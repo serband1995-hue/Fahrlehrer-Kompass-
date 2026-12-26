@@ -9,6 +9,7 @@
 //
 // Aufruf:      NODE_PATH=$(npm root -g) node scripts/buero-handy-test.mjs        Einzeln: NUR=E1,Z2 oder NUR=E
 // Gegenprobe:  KOMPASS_ROOT=/pfad/anderer/stand      Bilder: BILDER=/ordner      Gleichzeitig: SPUREN=3
+// Schrift wie auf anderen Rechnern gerundet: SCHRIFT=full (oder none, slight, medium)
 // Einmalig beim Umbau:  VORHER=<commit>  vergleicht den PC (HTML und alle berechneten Stile) mit diesem Stand (Fall P3)
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -49,7 +50,7 @@ async function starteServer(ersatz = {}, stand = "") {
   return `http://127.0.0.1:${sv.address().port}/`;
 }
 const basis = await starteServer();
-const browser = await chromium.launch(Object.assign({ args: ["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"] }, process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}));
+const browser = await chromium.launch(Object.assign({ args: [...(process.env.SCHRIFT ? ["--font-render-hinting=" + process.env.SCHRIFT] : []), "--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"] }, process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}));
 
 let okZahl = 0, fehlerZahl = 0;
 // Eine Prüfung. probleme: leer, null oder Liste aus soll(...) = in Ordnung
@@ -161,10 +162,12 @@ fall("P2", async () => { // Drucken am PC: gleiches Blatt, danach gleiche Seite 
   const ohne = await starteServer({ "buero-handy.js": null, "buero-handy.css": null });
   for (const w of [901, 1366]) {
     const [neu, alt] = await Promise.all([seite({ w, h: 800, fest: true }), seite({ w, h: 800, fest: true, url: ohne })]);
-    const a = await blatt(neu), b = await blatt(alt); await ruhe(neu, 400);
-    // Lädt die Seite nach, während das Blatt (schmaler als 900 px) gezeichnet ist, bleibt es trotzdem die PC-Fassung
-    await neu.emulateMedia({ media: "print" }); await neu.setViewportSize({ width: 794, height: 1100 }); await ruhe(neu); const imDruck = await neu.evaluate(() => { zeichne(); return document.querySelectorAll(".h-leiste,.h-zeile").length; }); await neu.setViewportSize({ width: w, height: 800 }); await neu.emulateMedia({ media: "screen" }); await ruhe(neu, 400);
-    pruefe("P2", `Ausdruck am PC gleich, danach dieselbe Seite (${w})`, soll(a.length > 20000 && a === b, "das Blatt ist anders", [a.length, b.length]), gleich(imDruck, 0, "Handy-Teile auf dem Blatt"), await vergleicheSeiten(neu, alt, "nach dem Drucken"));
+    const seiteJetzt = () => neu.evaluate(() => [".seite", ".kopf", "#ansicht"].map((x) => document.querySelector(x).innerHTML).join("")); // ohne den Druck-Kopf, der bleibt gefüllt
+    const vorher = await seiteJetzt(), a = await blatt(neu), b = await blatt(alt); await ruhe(neu, 400);
+    // Lädt die Seite nach, während das Blatt (schmaler als 900 px) gezeichnet ist, bleibt es trotzdem die PC-Fassung.
+    // Beide Seiten gehen dieselben Schritte: Der Browser rundet Schriftbreiten nach dem Drucken neu, das verschiebt die Glocke bei manchen Schrift-Einstellungen um 1 px (SCHRIFT=full), auch ohne die Handy-Dateien.
+    const imDruck = (await Promise.all([neu, alt].map(async (p) => { await p.emulateMedia({ media: "print" }); await p.setViewportSize({ width: 794, height: 1100 }); await ruhe(p); const n = await p.evaluate(() => { zeichne(); return document.querySelectorAll(".h-leiste,.h-zeile").length; }); await p.setViewportSize({ width: w, height: 800 }); await p.emulateMedia({ media: "screen" }); await ruhe(p, 400); return n; })))[0];
+    pruefe("P2", `Ausdruck am PC gleich, danach dieselbe Seite (${w})`, soll(a.length > 20000 && a === b, "das Blatt ist anders", [a.length, b.length]), gleich(imDruck, 0, "Handy-Teile auf dem Blatt"), soll(vorher === await seiteJetzt(), "nach dem Drucken steht etwas anderes da als vorher"), await vergleicheSeiten(neu, alt, "nach dem Drucken"));
     await ende(neu, "P2"); await alt.context().close();
   }
 });
