@@ -257,6 +257,7 @@
   .h-zwei{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;color:var(--muted);font-size:15px;line-height:1.38;}
   .h-zwei>span:first-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .h-hinweis{margin-left:auto;} /* passt er nicht neben den Namen, rückt er in die nächste Zeile, abgeschnitten wird nichts */ .h-hinweis.rot{color:var(--rot);font-weight:600;} .h-hinweis.gelb{color:var(--gelb);font-weight:600;}
+  @media (max-width:380px){.h-hinweis{font-size:14px;}} /* schmale Handys: so groß wie der rechte Text auf „Heute“, dann passt „Reaktivierung prüfen“ auch mit breiter gerundeter Schrift neben „ohne Fahrlehrer“ */
   .h-zwei-knoepfe{display:flex;flex-wrap:wrap;gap:8px;} .h-zwei-knoepfe:empty{display:none;}
   .h-zwei-knoepfe .knopf{flex:1 1 40%;width:auto;padding:6px 12px;}
   .h-leer .knopf{min-height:48px;margin-top:16px;padding:0 20px;border-radius:24px;font-weight:700;} .h-leer .knopf:not(.haupt){border:0;background:var(--surface-2);color:var(--txt);}
