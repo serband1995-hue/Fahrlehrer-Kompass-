@@ -42,6 +42,9 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
 .gb-chips .str-z b{margin-left:0;} .gb-chips img,.gb-chips .str-z>span{flex:0 0 auto;}
 .gb-text{margin:12px 2px 0;font-size:13px;line-height:1.45;color:var(--s2-text2,#5A5A65);}
 .gb-text p{margin:0 0 5px;} .gb-text .gb-zahl{font-size:14.5px;font-weight:700;color:var(--s2-tinte,#24242A);} .gb-text .gb-vor{color:var(--s2-tinte,#24242A);font-weight:600;}
+.gb-anfang{padding:13px 15px;border-radius:16px;background:var(--s2-karte,#fff);border:1px solid var(--s2-rand,#CDCDD5);margin:0 0 12px;color:var(--s2-tinte,#24242A);}
+.gb-anfang b{display:block;font-size:15.5px;font-weight:800;line-height:1.3;} .gb-anfang p{margin:3px 0 0;font-size:13.5px;line-height:1.45;color:var(--s2-text2,#5A5A65);}
+@media (orientation:landscape) and (max-height:520px){.gb-neben{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:12px;} .gb-neben .gb-anfang{margin:0;align-self:start;}}
 .gb-link{display:inline-flex;align-items:center;min-height:44px;margin:0 2px;padding:0;border:0;background:transparent;color:var(--k-akzent,#2F6B47);font-size:13.5px;font-weight:800;text-align:left;}
 .gb-statt{text-align:center;padding:34px 14px 14px;color:var(--s2-text2,#5A5A65);font-size:14.5px;line-height:1.5;} .gb-statt p{margin:0 auto 14px;max-width:34em;}
 .gb-blatt,.gb-blatt *:not(svg):not(svg *){font-family:var(--k-font-text,"Manrope",system-ui,sans-serif) !important;}
@@ -78,8 +81,7 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
   const eingetragen = (st) => "in " + anzahl(st.strecken, "Strecke", "Strecken") + " eingetragen";
   const gross = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const heute = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-  const plattform = () => SK.plattform(typeof navigator !== "undefined" ? navigator.userAgent : "");
-  function oeffne(url) { if (!url) return; if (/^geo:/.test(url)) { location.href = url; return; } try { window.open(url, "_blank", "noopener"); } catch (x) { location.href = url; } }
+  function oeffne(url) { if (!url) return; try { window.open(url, "_blank", "noopener"); } catch (x) { location.href = url; } }
 
   function datenHolen(o) {
     if (daten && daten.quelle === o.quelle && daten.filterText === o.filterText) return;
@@ -124,9 +126,10 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
     const zahl = new Map(); stellen.forEach((st) => { const k = chipVon(st.typ); zahl.set(k, (zahl.get(k) || 0) + 1); });
     if (chip && !zahl.has(chip)) chip = "";
     const arten = SK.SCHILDER.map((s) => s.k).concat(ANDERE).filter((k) => zahl.has(k));
-    const chipHTML = (k, innen) => `<button type="button" class="str-z${chip === k ? " on" : ""}" data-gbchip="${e(k)}" aria-pressed="${chip === k}">${innen}</button>`;
+    const chipHTML = (k, innen) => `<button type="button" class="str-z${chip === k ? " on" : ""}" data-gbchip="${e(k)}" aria-pressed="${chip === k}">${innen}</button>`, leer = !stellen.length;
     feld.innerHTML = `${nur(true)}
       ${stellen.length ? `<div class="str-zwecke gb-chips" role="group" aria-label="Nach Schild filtern">${chipHTML("", `Alle<b>${stellen.length}</b>`)}${arten.map((k) => chipHTML(k, `${SK.schildHTML(k, 20)}${e(k === ANDERE ? "Anderes" : nameVon(k))}<b>${zahl.get(k)}</b>`)).join("")}</div>` : ""}
+      <div${leer ? ' class="gb-neben"' : ""}>${leer ? `<div class="gb-anfang" role="note"><b>Noch keine Schilder</b><p>Öffne eine Strecke, tippe auf Bearbeiten und dann auf Schild nachtragen.</p></div>` : ""}
       <div class="gb-karte" id="gbKarte" tabindex="0" role="group" aria-label="Gebietskarte. Pfeiltasten schieben, Plus und Minus vergrößern und verkleinern, Null zeigt alles.">
         <div class="gb-nord" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 1.5 14 9.5 10 7.6 6 9.5Z" fill="currentColor"/><text x="10" y="18.6" text-anchor="middle" font-size="9" font-weight="800" fill="currentColor">N</text></svg></div>
         <div class="gb-mass" aria-hidden="true"><span></span><i></i></div>
@@ -134,7 +137,7 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
         <button type="button" class="gb-k gb-alles" data-gbk="alles" aria-label="Alles zeigen">Alles</button>
         <button type="button" class="gb-k gb-minus" data-gbk="minus" aria-label="Verkleinern"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button type="button" class="gb-k gb-plus" data-gbk="plus" aria-label="Vergrößern"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M8 2.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      </div>
+      </div></div>
       <div class="gb-text"></div>
       <button type="button" class="gb-link" data-gb="google">Diese Gegend in Google Maps</button>
       ${o.darfAufnehmen ? `<button type="button" class="str-zweit" data-gb="aufnehmen">Strecke aufnehmen</button>` : ""}`;
@@ -146,13 +149,19 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
     chipFilter(); bedienen(B);
     feld.querySelectorAll("[data-gbchip]").forEach((b) => b.addEventListener("click", () => {
       chip = b.dataset.gbchip; feld.querySelectorAll("[data-gbchip]").forEach((x) => { const an = x.dataset.gbchip === chip; x.classList.toggle("on", an); x.setAttribute("aria-pressed", String(an)); });
-      chipFilter(); if (B.a) male();
+      chipFilter(); if (B.a) { if (chip && !treffer()) aufTreffer(); else male(); }
     }));
     { const an = feld.querySelector(".gb-chips .on"); if (an && chip) an.parentNode.scrollLeft = Math.max(0, an.offsetLeft - 60); }
     messen();
     if (typeof ResizeObserver === "function") { const mein = new ResizeObserver(() => { if (!feld.isConnected || !B || B.karte !== karte) { mein.disconnect(); if (ro === mein) ro = null; return; } messen(); }); ro = mein; mein.observe(karte); }
     fokusZurueck();
   };
+  // Liegt eine passende Stelle im Bild? Sonst den Ausschnitt auf alle Treffer setzen, mindestens 1 km breit.
+  const treffer = () => B.stellen.some((st) => GK.sichtbar(B.a, { minX: st.x, maxX: st.x, minY: st.y, maxY: st.y }, B.w, B.h, 0, 0));
+  function aufTreffer() {
+    const x = B.stellen.map((st) => st.x), y = B.stellen.map((st) => st.y), rand = (l) => { const a = Math.min(...l), b = Math.max(...l), m = (a + b) / 2, h = Math.max(500, (b - a) / 2); return [m - h, m + h]; };
+    const [minX, maxX] = rand(x), [minY, maxY] = rand(y); setzen(GK.passend({ minX, maxX, minY, maxY }, B.w, B.h), true);
+  }
   function chipFilter() { B.stellen = chip ? daten.stellen.filter((st) => chipVon(st.typ) === chip) : daten.stellen; }
 
   function knoepfe(feld, cb) {
@@ -176,7 +185,7 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
     if (w < 1 || h < 1 || (w === B.w && h === B.h)) return;
     const { bau, stellen } = daten; B.w = w; B.h = h;
     const passend = GK.passend(bau.grenzen, w, h), anfang = GK.anfang(stellen, bau.grenzen, w, h);
-    B.sMin = passend.s; B.nichtAlles = anfang.s > passend.s * 1.001;
+    B.sMin = passend.s;
     let a = B.a;
     if (!a && aus && aus.filterText === B.o.filterText) {
       const [x, y] = bau.ebene.zu([aus.lat, aus.lon]), alt = GK.begrenzen({ x, y, s: aus.s }, bau.grenzen, w, h);
@@ -184,22 +193,29 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
     }
     B.a = a ? GK.begrenzen(a, bau.grenzen, w, h) : anfang;
     if (geste) gesteNeu();
-    texte(); male();
+    male();
   }
   function merken() { const p = daten.bau.ebene.von([B.a.x, B.a.y]); aus = { lat: p[0], lon: p[1], s: B.a.s, filterText: B.o.filterText }; }
 
+  // Ist gerade das ganze Gebiet im Bild? Und steht darin eine Zahl? Danach richtet sich ein Satz unter der Karte.
+  function allesDa() { const g = daten.bau.grenzen, a = B.a, x = B.w / 2 / a.s + 1 / a.s, y = B.h / 2 / a.s + 1 / a.s; return g.minX >= a.x - x && g.maxX <= a.x + x && g.minY >= a.y - y && g.maxY <= a.y + y; }
+  const zahlDa = () => B.gruppen.some((g) => g.stellen.length > 1 && !g.reihe && GK.sichtbar(B.a, { minX: g.x, maxX: g.x, minY: g.y, maxY: g.y }, B.w, B.h, 0, 0));
   function texte() {
     const { bau, stellen } = daten, o = B.o, n = o.strecken.length, t = [];
-    if (!stellen.length || (n <= 3 && !o.filterText)) t.push(["gb-vor", "Das ist erst ein kleiner Teil vom Prüfungsgebiet. Mit jeder Strecke wächst die Karte."]);
-    if (!stellen.length) t.push(["gb-vor", "Noch keine Schilder eingetragen. Öffne eine Strecke, tippe auf Bearbeiten und dann auf Schild nachtragen."]);
-    t.push(["gb-zahl", `${anzahl(n, "Strecke", "Strecken")}, ${anzahl(stellen.length, "Stelle", "Stellen")} erfasst.`]);
-    if (B.nichtAlles) t.push(["", "Tippe auf „Alles“, dann siehst du das ganze Gebiet."]);
-    if (bau.ohne) t.push(["", `Gestrichelt: Hier hat noch niemand Schilder eingetragen (${anzahl(bau.ohne, "Strecke", "Strecken")}).`]);
-    t.push(["", "Wo nichts steht, weiß die App nichts. Dort können trotzdem Schilder sein."]);
-    t.push(["", "Die Zeichen zeigen die Stelle nur ungefähr, nicht genau das Schild."]);
+    if (!stellen.length) t.push(["", `${n === 1 ? "Das ist 1 Strecke" : `Das sind ${n} Strecken`} der Fahrschule von oben, ohne Straßen.`]);
+    else {
+      if (n <= 3 && !o.filterText) t.push(["gb-vor", "Das ist erst ein kleiner Teil vom Prüfungsgebiet. Mit jeder Strecke wächst die Karte."]);
+      t.push(["gb-zahl", `${anzahl(n, "Strecke", "Strecken")}, ${anzahl(stellen.length, "Stelle", "Stellen")} erfasst.`]);
+      if (zahlDa()) t.push(["", "Eine Zahl heißt: so viele Stellen. Tippe darauf."]);
+      else if (!allesDa()) t.push(["", "Tippe auf „Alles“, dann siehst du das ganze Gebiet."]);
+      if (bau.ohne) t.push(["", `Gestrichelt: Hier hat noch niemand Schilder eingetragen (${anzahl(bau.ohne, "Strecke", "Strecken")}).`]);
+      t.push(["", "Wo nichts steht, weiß die App nichts. Dort können trotzdem Schilder sein."]);
+      t.push(["", "Die Zeichen zeigen die Stelle nur ungefähr, nicht genau das Schild."]);
+    }
     if (o.alle >= 500) t.push(["", "Gezeigt werden die 500 neuesten Strecken."]);
     if (!o.frisch) t.push(["", "Das ist der zuletzt geladene Stand."]);
-    B.feld.querySelector(".gb-text").innerHTML = t.map(([k, x]) => `<p${k ? ` class="${k}"` : ""}>${e(x)}</p>`).join("");
+    const html = t.map(([k, x]) => `<p${k ? ` class="${k}"` : ""}>${e(x)}</p>`).join("");
+    if (html !== B.text) { B.text = html; B.feld.querySelector(".gb-text").innerHTML = html; }
   }
 
   /* ---------- Zeichnen ----------
@@ -222,11 +238,11 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
     }
     const pfad = (d, farbe, breite, strich) => (d ? `<path d="${d}" stroke="${farbe}" stroke-width="${breite}"${strich ? ` stroke-dasharray="${strich}"` : ""}/>` : "");
     const LINIE = "var(--sk-linie,#2F6B47)", RAND = "var(--sk-linie-rand,#fff)";
-    B.karte.querySelector(".gb-inhalt").innerHTML = `<g class="gb-linien" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g opacity=".8">${pfad(voll + punkt, RAND, 4)}${pfad(voll, LINIE, 2)}${pfad(punkt, LINIE, 2, "1 5")}</g>${pfad(wVoll + wPunkt, RAND, 7)}${pfad(wVoll, LINIE, 4)}${pfad(wPunkt, LINIE, 4, "1 7")}</g><g class="gb-zeichen">${B.gruppen.map(zeichen).join("")}</g>`;
+    B.karte.querySelector(".gb-inhalt").innerHTML = `<g class="gb-linien" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g opacity=".8">${pfad(voll + punkt, RAND, 4)}${pfad(voll, LINIE, 2)}${pfad(punkt, LINIE, 2.5, "3 5")}</g>${pfad(wVoll + wPunkt, RAND, 7)}${pfad(wVoll, LINIE, 4)}${pfad(wPunkt, LINIE, 4, "4 8")}</g><g class="gb-zeichen">${B.gruppen.map(zeichen).join("")}</g>`;
     lage();
     const m = GK.massstab(a.s, 90), mass = B.karte.querySelector(".gb-mass"); mass.firstElementChild.textContent = m.text; mass.lastElementChild.style.width = Math.round(m.px) + "px";
     B.karte.querySelector(".gb-plus").disabled = a.s >= S_MAX - 1e-6; B.karte.querySelector(".gb-minus").disabled = a.s <= B.sMin * (1 + 1e-6);
-    merken();
+    merken(); texte();
     if (altMerk) { const neu = zeichenZu(altMerk); (neu || B.karte).focus({ preventScroll: true }); }
   }
   const schildAn = (typ, x, y, g) => (SK.schild(typ) ? `<use href="#gb-${typ}" x="${r1(x - g / 2)}" y="${r1(y - g / 2)}" width="${g}" height="${g}"/>`
@@ -392,10 +408,10 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
     const m = merkmal(st);
     const bl = blatt(`<div class="gb-kopf">${SK.schildHTML(st.typ, 46)}<div><h2>${e(nameVon(st.typ))}</h2><p>${gross(eingetragen(st))}</p>${gleich && tage[0] ? `<p>${e(bisText(tage[0]))}</p>` : ""}</div></div>
       ${st.eintraege.map((x) => `<div class="gb-zeile"><span><b>${e(x.name || "Strecke")}</b>${bau && !gleich && x.bis ? `<small>${e(bisText(x.bis))}</small>` : ""}${x.notiz ? `<small>${e(x.notiz)}</small>` : ""}</span><button type="button" class="gb-zur" data-gbstr="${e(x.sid)}" aria-label="Strecke ${e(x.name)} öffnen">Strecke ›</button></div>`).join("")}
-      <button type="button" class="gb-ansehen">In der Karte ansehen</button>`, () => { waehlen(null); if (tastatur) zurueckZu(m); }, tastatur);
+      <button type="button" class="gb-ansehen">In Google Maps ansehen</button>`, () => { waehlen(null); if (tastatur) zurueckZu(m); }, tastatur);
     waehlen(m); if (!bl) return;
     bl.querySelectorAll("[data-gbstr]").forEach((b) => b.addEventListener("click", bewusst(() => zurStrecke(b.dataset.gbstr))));
-    bl.querySelector(".gb-ansehen").addEventListener("click", bewusst(() => { const x = st.eintraege[0]; oeffne(SK.stelleUrl(x.lat, x.lon, plattform(), nameVon(st.typ))); }));
+    bl.querySelector(".gb-ansehen").addEventListener("click", bewusst(() => { const x = st.eintraege[0]; oeffne(SK.stelleUrl(x.lat, x.lon, "sonst")); }));
   }
   function blattAuswahl(liste, tastatur) {
     const m = merkmal(liste[0]);
@@ -405,8 +421,10 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
   }
   function blattLinien(linien) {
     const n = linien.length, zu = (id) => B.o.strecken.find((s) => s && s.id === id) || {};
-    const bl = blatt(`<div class="gb-kopf"><div><h2>${n === 1 ? "Strecke" : n + " Strecken liegen hier"}</h2></div></div>
-      ${linien.map((l) => { const s = zu(l.id), k = daten.bau.marken.filter((m) => m.sid === l.id).length; return `<button type="button" class="gb-zeile" data-gbstr="${e(l.id)}"><span><b>${e(l.name || "Strecke")}</b><small>${SK.kmText(s.laenge_m)}, ${k ? anzahl(k, "Schild", "Schilder") : "Noch nicht erfasst"}</small></span><i aria-hidden="true">›</i></button>`; }).join("")}`, () => waehlen(null));
+    const wie = (l) => { const k = daten.bau.marken.filter((m) => m.sid === l.id).length; return `${SK.kmText(zu(l.id).laenge_m)}, ${k ? anzahl(k, "Schild", "Schilder") : "Noch keine Schilder"}`; };
+    const zeile = (l, oben, unten) => `<button type="button" class="gb-zeile" data-gbstr="${e(l.id)}"><span><b>${e(oben)}</b>${unten ? `<small>${e(unten)}</small>` : ""}</span><i aria-hidden="true">›</i></button>`;
+    const bl = blatt(n === 1 ? `<div class="gb-kopf"><div><h2>${e(linien[0].name || "Strecke")}</h2><p>${e(wie(linien[0]))}</p></div></div>${zeile(linien[0], "Strecke öffnen")}`
+      : `<div class="gb-kopf"><div><h2>${n} Strecken liegen hier</h2></div></div>${linien.map((l) => zeile(l, l.name || "Strecke", wie(l))).join("")}`, () => waehlen(null));
     waehlen({ art: "linie", ids: linien.map((l) => l.id) });
     if (bl) bl.querySelectorAll("[data-gbstr]").forEach((b) => b.addEventListener("click", bewusst(() => zurStrecke(b.dataset.gbstr))));
   }

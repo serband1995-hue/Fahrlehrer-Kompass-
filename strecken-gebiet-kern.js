@@ -17,7 +17,8 @@
   const RAD = Math.PI / 180, ERDE = 6371008.8;
   const S_MAX = 1.5;                  // Pixel je Meter: weiter wird nicht vergrößert
   const RICHTUNG_WEG_MAX = 40;        // Marke weiter von der Linie: Richtung unklar
-  const VORBEI_M = 20;                // so nah zählt eine Vorbeifahrt
+  const VORBEI_M = 20;                // so viel weiter weg als die nächste Stelle zählt noch als Vorbeifahrt
+  const GENAU_M = 2;                  // so genau liegt ein nachgetragenes Schild auf seinem Meter (Runden: unter 1,5 m)
   const ANFAHRT_M = 30, ANFAHRT_MIN = 10;
   const WINKEL_MAX = 60;
   const RADIUS = 35, RADIUS_TYP = { kreisverkehr: 50, zebrastreifen: 20 };
@@ -85,7 +86,7 @@
           typ: String(m.typ || ""), x, y, lat: m.lat, lon: m.lon,
           notiz: typeof m.notiz === "string" ? m.notiz : "", bis: typeof m.bis === "string" ? m.bis : "",
           sid: st.id, name: linie.name, richtung: null,
-          m: zahl(m.m) ? m.m : 0, nr, // nur für die feste Reihenfolge und die Kennung einer Stelle
+          m: zahl(m.m) ? m.m : null, nr, // nur für die feste Reihenfolge und die Kennung einer Stelle
         };
         marke.richtung = GK.richtung(linie, marke);
         marken.push(marke);
@@ -120,8 +121,26 @@
     return (Math.atan2(dx, dy) / RAD + 360) % 360;
   }
 
+  const meter = new WeakMap();
+  const meterVon = (linie) => { let sk = meter.get(linie); if (!sk) meter.set(linie, (sk = SK.kumuliert(linie.punkte))); return sk; };
+  /* Ein nachgetragenes Schild kennt seinen Ast: m stimmt auf den Meter. Antwort: Meter in der Ebene (wie c) oder null.
+     Ein während der Fahrt gemerktes Schild liegt neben der Linie, und sein m gehört zum nächsten Linienpunkt, vielleicht zu dem der
+     Rückfahrt. Liegt m auf einem Linienpunkt, zählt es deshalb nur, wenn das Schild genau auf diesem Punkt sitzt. */
+  function eigenerAst(linie, marke) {
+    if (!zahl(marke.m) || !gradOk(marke.lat, marke.lon) || !Array.isArray(linie.punkte)) return null;
+    const p = linie.punkte, hier = [marke.lat, marke.lon], sk = meterVon(linie); // m zählt wie SK, nicht wie die Ebene
+    let lo = 0, hi = sk.length - 1;
+    while (hi - lo > 1) { const mi = (lo + hi) >> 1; if (sk[mi] <= marke.m) lo = mi; else hi = mi; }
+    if (marke.m < -1 || marke.m > sk[hi] + 1) return null;
+    for (const i of [lo, hi]) if (Math.abs(sk[i] - marke.m) <= 1) return SK.runden(p[i][0]) === SK.runden(hier[0]) && SK.runden(p[i][1]) === SK.runden(hier[1]) ? linie.c[i] : null;
+    const t = (marke.m - sk[lo]) / (sk[hi] - sk[lo] || 1), ort = [p[lo][0] + t * (p[hi][0] - p[lo][0]), p[lo][1] + t * (p[hi][1] - p[lo][1])];
+    return SK.abstand(ort, hier) <= GENAU_M ? linie.c[lo] + t * (linie.c[hi] - linie.c[lo]) : null;
+  }
+
   GK.richtung = function (linie, marke) {
     if (!linie || !marke || !Array.isArray(linie.xy) || linie.xy.length < 2) return null;
+    const ast = eigenerAst(linie, marke);
+    if (ast != null) { const r = anfahrt(linie, ast); return r == null ? null : Math.round(r) % 360; }
     const { xy, c } = linie, px = marke.x, py = marke.y;
     // Ein Durchgang je Schild über die ganze Linie: nur Zahlen ablegen (T = Lage im Teilstück, D = Abstand², S = Meter vom Start)
     const T = [], D = [], S = [];
@@ -141,10 +160,10 @@
     if (!nah || nah.d > RICHTUNG_WEG_MAX) return null;
     const haupt = anfahrt(linie, nah.s);
     if (haupt == null) return null;
-    // Jede weitere Vorbeifahrt (örtlich nächste Stelle der Linie, höchstens 20 m weg) muss dazu passen
-    const richtungen = [haupt];
+    // Jede weitere Vorbeifahrt (örtlich nächste Stelle der Linie, höchstens 20 m weiter weg als die nächste) muss dazu passen
+    const richtungen = [haupt], weit = nah.d + VORBEI_M;
     for (let k = 0; k < T.length; k++) {
-      if (D[k] > VORBEI_M * VORBEI_M) continue;
+      if (D[k] > weit * weit) continue;
       const oertlich = (T[k] > 0 && T[k] < 1) ||
         (T[k] <= 0 && (k === 0 || T[k - 1] >= 1)) ||
         (T[k] >= 1 && k === T.length - 1);

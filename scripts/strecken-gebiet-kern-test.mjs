@@ -380,6 +380,31 @@ const bunt = (anzahl, punkte, marken) => {
   pruefe("K15 außerhalb der Liste", GK.massstab(100, 80).m === 20 && GK.massstab(0.000001, 80).m === 50000);
 }
 
+/* ===== R Richtung nachgetragener Schilder (m ist genau) ===== */
+{
+  const rund = (xy) => xy.map((p) => G(p[0], p[1]).map(SK.runden));
+  const stelleBei = (punkte, m, typ = "stopp") => { const p = GK.punktBei(punkte, m); return { typ, lat: p[0], lon: p[1], m: Math.round(m) }; };
+  const bau = (punkte, marken) => GK.bauen([{ id: "r", name: "Muster", punkte, markierungen: marken }]);
+  const hz = rund([[0, 0], [0, 600], [0, 0]]), b1 = bau(hz, [stelleBei(hz, 250), stelleBei(hz, 950)]);
+  pruefe("R1 hin und zurück durch dieselbe Straße, zwei Stopps am selben Ort: 0° und 180°, 2 Stellen", b1.marken[0].richtung === 0 && b1.marken[1].richtung === 180 && GK.stellen(b1.marken).length === 2, b1.marken);
+  const kreuz = rund([[-600, 0], [600, 0], [600, 600], [0, 600], [0, -600]]), b2 = bau(kreuz, [stelleBei(kreuz, 600), stelleBei(kreuz, 3000)]);
+  pruefe("R2 Kreuzung mit sich selbst: jeder Ast hat seine Richtung", Math.abs(b2.marken[0].richtung - 90) <= 1 && Math.abs(b2.marken[1].richtung - 180) <= 1 && GK.stellen(b2.marken).length === 2, b2.marken);
+  // Lange Strecke in einem weiten Gebiet: m zählt wie SK, nicht wie die Ebene
+  const lang = rund([[0, 0], [0, 7000], [0, 0]]), fern = { id: "f", name: "Fern", punkte: rund([[0, -60000], [900, -60000]]), markierungen: [] };
+  const b3 = GK.bauen([{ id: "r", name: "Muster", punkte: lang, markierungen: [stelleBei(lang, 13500)] }, fern]);
+  pruefe("R3 lange Strecke, weites Gebiet: Meter passen trotzdem", b3.marken[0].richtung === 180, b3.marken[0]);
+  // Während der Fahrt gemerkt: auf der Rückfahrt, 3 m neben der Linie, m aber vom Linienpunkt der Hinfahrt
+  const fahrt = rund([[0, 0], [0, 100], [0, 200], [0, 300], [4, 202], [4, 0]]), [la, lo] = G(2.8, 201).map(SK.runden), m = Math.round(SK.meterBei(fahrt, G(0, 200)));
+  const b4 = bau(fahrt, [{ typ: "stopp", lat: la, lon: lo, m }]);
+  pruefe("R4 gemerktes Schild mit m vom falschen Ast: null statt falscher Richtung", b4.marken[0].richtung === null, b4.marken[0]);
+  const b5 = bau(hz, [Object.assign(stelleBei(hz, 250), { m: 0 }), (({ m: _, ...x }) => x)(stelleBei(hz, 250))]);
+  pruefe("R5 m falsch oder fehlt: null", b5.marken.every((q) => q.richtung === null), b5.marken);
+  // Nicht genau, 30 m neben der Straße, Gegenrichtung 45 m weg
+  const neben = rund([[0, 0], [0, 400], [75, 400], [75, 0]]), [l2, o2] = G(30, 200);
+  pruefe("R6 weit neben der Linie: Vorbeifahrt bis 20 m weiter weg zählt mit, null", bau(neben, [{ typ: "stopp", lat: l2, lon: o2, m: 0 }]).marken[0].richtung === null);
+  const [l3, o3] = G(20, 200); pruefe("R6 deutlich weiter weg zählt sie nicht", bau(neben, [{ typ: "stopp", lat: l3, lon: o3, m: 0 }]).marken[0].richtung === 0);
+}
+
 /* ===== N Schild nachtragen: punktBei, meterNahe ===== */
 {
   const p = [G(0, 0), G(0, 100), G(100, 100)].map((q) => q.slice());
