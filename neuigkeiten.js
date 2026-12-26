@@ -7,7 +7,7 @@ window.KOMPASS_NEU = [
   { version: "2026.12.26.3", datum: "2026-12-26", kurz: "Neu: Alle Strecken auf einer Karte.",
     punkte: ["Reiter „Strecken“: Oben auf „Gebietskarte“ tippen. Du siehst alle Strecken der Fahrschule und die eingetragenen Schilder auf einem Bild.",
              "Tippe auf ein Schild oder eine Linie, dann siehst du, zu welcher Strecke es gehört.",
-             "Neu: Schild nachtragen. Öffne eine Strecke, tippe auf „Bearbeiten“ und dann auf „Schild nachtragen“. So kannst du Schilder auch nach der Fahrt eintragen.",
+             "Neu: Schild nachtragen. Öffne eine eigene Strecke, tippe auf „Bearbeiten“ und dann auf „Schild nachtragen“. So kannst du Schilder auch nach der Fahrt eintragen.",
              "Die Karte zeigt nur, was ihr eingetragen habt. Sie ist kein Straßenplan."] },
   { version: "2026.12.26.2", datum: "2026-12-26", kurz: "Büro-Nachrichten stören keine Streckenaufnahme mehr.",
     punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar.",

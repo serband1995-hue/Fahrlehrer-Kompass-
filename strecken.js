@@ -663,7 +663,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
       const j = partner[i], m = meine.get(i);
       if (!m) { if (j >= 0) { if (mkInhalt(neu[j]) !== mkInhalt(b)) konflikt = true; raus.add(j); } return; }
       if (mkInhalt(m) === mkInhalt(b)) return; // von mir nicht geändert: der frische Stand gilt
-      if (j < 0) { dazu.push(m); return; }
+      if (j < 0) { konflikt = true; dazu.push(m); return; } // woanders gelöscht, von mir geändert: meins bleibt, mit Hinweis
       const fb = mkFelder(b), fm = mkFelder(m), fn = mkFelder(neu[j]);
       for (const x of ["typ", "notiz", "bis"]) if (fm[x] !== fb[x]) { if (fn[x] !== fb[x] && fn[x] !== fm[x]) konflikt = true; neu[j][x] = fm[x] || undefined; }
       if (neu[j].typ === "notiz" && !notizSauber(neu[j].notiz)) neu[j].notiz = fm.notiz; // „Nur Notiz“ braucht einen Text
