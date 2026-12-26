@@ -36,7 +36,8 @@
 /* Hintergrund: leicht abgedunkelt, ohne Unschärfe (Ohne KI-Look, 17.12.2026: kein Glas-Effekt) */
 .fl-blatt::backdrop{background:rgba(20,22,30,.22);opacity:0;transition:opacity .24s cubic-bezier(.2,.8,.2,1);}
 .fl-blatt.fl-offen::backdrop{opacity:1;}
-@media (prefers-color-scheme:dark){ .fl-blatt::backdrop{background:rgba(0,0,0,.45);} }
+/* nur PC und großes Tablet, wie in buero.css: das Handy bleibt hell */
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){ .fl-blatt::backdrop{background:rgba(0,0,0,.45);} }
 /* kurz nach dem Öffnen (siehe filterleiste.js) */
 .fl-blatt.fl-sperre .fl-innen{pointer-events:none;}
 @media (prefers-reduced-motion:reduce){ .fl-blatt,.fl-blatt::backdrop{transition:none;} }

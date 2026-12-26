@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.26.1", datum: "2026-12-26", kurz: "Büro am Handy: neue helle Ansicht mit Leiste unten.",
+    punkte: ["Büro am Handy: „Heute“ ist jetzt ein Eingang. Oben steht, was überfällig ist, darunter, was heute dran ist. Tippe auf eine Aufgabe, um sie zu lesen, zu ändern oder zu erledigen.",
+             "Unten ist immer eine Leiste: Heute, Schüler, Plus, Kalender und Mehr. Das Plus legt je nach Seite einen Schüler, einen Termin oder eine Aufgabe an.",
+             "Das alte Menü heißt jetzt „Mehr“. Dort findest du alle anderen Bereiche, dazu Sperren, Wechseln, PIN ändern und Abmelden.",
+             "Das Büro ist am Handy immer hell, auch wenn dein Handy auf dunkel steht. Am PC bleibt alles wie bisher."] },
   { version: "2026.12.25.5", datum: "2026-12-25", kurz: "Urlaub vom Büro sperrt jetzt auch die Online-Buchung.",
     punkte: ["Trägt das Büro oder die Leitung Urlaub für einen Fahrlehrer ein, kann an diesen Tagen niemand mehr online buchen. Auch frei gewordene Termine werden dann nicht angeboten.",
              "Fahrlehrer: Diesen Urlaub siehst du jetzt in deinem Kalender. Antippen zeigt den Zeitraum. Ändern kann ihn nur das Büro oder die Leitung.",

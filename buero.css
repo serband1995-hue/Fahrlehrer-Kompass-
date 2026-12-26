@@ -28,7 +28,9 @@
   --kachel-r:16px; --knopf-r:999px; --ink:#24242a; --ink-auf:#fff; --sym-flaeche:rgba(47,107,71,.13); --sym-farbe:#2f6b47;
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){
+/* Dunkel nur am PC und am großen Tablet: Das Handy bleibt immer hell, auch quer (dort gut 900 px breit, aber höchstens 500 px hoch).
+   Jede Dunkel-Regel im Büro braucht genau diese Bedingung. Die weißen Handy-Farben stehen in buero-handy.css. */
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){
   :root{
     --bg:#1b1f27; --surface:#232933; --surface-2:#2b323e; --nav-schatten:rgba(0,0,0,.40);
     --line:#38414f; --line-soft:#2e3643;
@@ -103,6 +105,9 @@ a{color:var(--akzent-dark);}
 
 /* Grundaufbau */
 .app{display:grid;grid-template-columns:var(--seite) 1fr;min-height:100vh;}
+/* Handy quer mit Kamera-Aussparung (viewport-fit=cover): Inhalt nicht darunter. Am PC sind diese Werte 0. */
+.app{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);}
+.fl-innen{padding-right:env(safe-area-inset-right);}
 .seite{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px;padding:22px 16px;background:var(--surface);border-right:1px solid var(--line-soft);overflow-y:auto;}
 .marke{display:flex;align-items:center;gap:12px;padding:0 6px 6px;}
 .marke img{width:44px;height:44px;border-radius:22%;object-fit:cover;flex:0 0 auto;}
@@ -166,7 +171,7 @@ nav{display:flex;flex-direction:column;gap:12px;}
 @media (max-width:1200px){ .kopf h1{font-size:28px;} }
 .vorfuehrung{background:var(--gold-soft);color:#7a5410;border:1px solid var(--gold);padding:6px 12px;border-radius:999px;font-weight:700;font-size:14px;}
 /* hell: dunklere Schrift (Kontrast über 4,5:1), dunkel wie bisher */
-@media (prefers-color-scheme:dark){ .vorfuehrung{color:var(--gold);} }
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){ .vorfuehrung{color:var(--gold);} }
 .status{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;}
 .status .punkt{width:10px;height:10px;border-radius:50%;background:var(--faint);}
 .status.ok .punkt{background:var(--gruen);}
@@ -313,7 +318,7 @@ body.kiosk .tag-titel{font-size:30px;}
 .k-termin.gesperrt .k-name::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px;background:var(--rot);} /* Ohne KI-Look Teil 2: roter Punkt statt ⚠ (bleibt auch in schmalen Kacheln sichtbar) */
 /* P1.4a/b (W25): Überschneidung (Zeichen ⇄, Bernstein-Rand – nicht verwechselbar mit „Zahlung ausstehend“ rot ⚠) und schmale Spalten */
 :root{--kf-farbe:#9a5b00;}
-@media (prefers-color-scheme:dark){:root{--kf-farbe:#e0a030;}}
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){:root{--kf-farbe:#e0a030;}}
 .k-termin.kf-ueber{box-shadow:inset 0 0 0 2px var(--kf-farbe);}
 .k-termin .kf-zeichen{color:var(--kf-farbe);font-weight:800;margin-right:3px;}
 .k-termin.k-schmal{padding:3px 3px 3px 3px;font-size:12.5px;}
@@ -596,7 +601,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0;}
 }
   html,body{background:#fff !important;color:#111 !important;font-size:11pt;}
   .app{display:block;min-height:0;}
-  .seite,.kopf,.toast,.wer,dialog,.filterzeile,.tabs,.chips,.knopf,.textknopf,.nicht-drucken,.aktionen,th:empty,.k-suche-erg,.installieren,.wer-zeile{display:none !important;}
+  .seite,.kopf,.toast,.wer,dialog,.filterzeile,.tabs,.chips,.knopf,.textknopf,.nicht-drucken,.aktionen,th:empty,.k-suche-erg,.installieren,.wer-zeile,.h-leiste{display:none !important;}
   .textknopf.namenknopf{display:inline !important;color:#111;text-decoration:none;}
   .inhalt{padding:0 !important;max-width:none !important;}
   #ansicht select,#ansicht input[type=search],#ansicht input[type=date],#ansicht textarea{display:none !important;}
@@ -777,6 +782,7 @@ body.kiosk .rollen-streifen{display:none;}
 /* K2 Handy (bis 900 px), erster Schritt: Menü als Block zum Aufklappen, Inhalt oben, nichts breiter als der Bildschirm.
    Ab 901 px gilt nichts davon, der PC sieht aus wie vorher. */
 .menue-knopf{display:none;}
+.h-leiste{display:none;} /* Leiste unten: nur am Handy (buero-handy.css), nie am PC und nie im Druck */
 @media screen and (max-width:900px){
   .seite{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 16px;border-right:none;border-bottom:1px solid var(--line-soft);}
   .seite>*{flex:1 1 100%;min-width:0;}
@@ -1010,7 +1016,7 @@ body.kiosk .rollen-streifen{display:none;}
 .formular .zm-wahl > span,.formular .zm-wahl .leise{min-width:0;overflow-wrap:anywhere;}
 
 /* Farbwahl B: Zusatzregeln (neutrale Flächen, Grün nur als Akzent) */
-@media (prefers-color-scheme:dark){
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){
   .aufgabe-zeile .gelesen,.knopf.ergebnis-ja{color:var(--gruen);}
   .haken.blau.an,.haken.gruen.an,.haken.rot.an{color:#14181f;}
   .nav-punkt .zahl,.toast.fehler{background:#b3392b;}
@@ -1038,7 +1044,7 @@ body.kiosk .rollen-streifen{display:none;}
 }
 /* Haken hell: kräftigeres Grün, weiße Schrift mindestens 4,5:1 */
 .haken.gruen.an{background:#2c7a4f;border-color:#2c7a4f;}
-@media (prefers-color-scheme:dark){ .haken.gruen.an{background:var(--gruen);border-color:var(--gruen);} }
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){ .haken.gruen.an{background:var(--gruen);border-color:var(--gruen);} }
 /* W14: Akte – inzwischen woanders geändert (gelber Hinweis oben im Fenster) */
 .akte-konflikt{grid-column:1/-1;margin:0 0 14px;padding:12px 14px;border-radius:10px;background:var(--gelb-soft);border:1px solid var(--gelb);color:var(--txt);}
 .akte-konflikt>b{color:var(--pill-gelb, #7a5410);}
@@ -1137,11 +1143,11 @@ body.kiosk .rollen-streifen{display:none;}
 .geist-grund{position:fixed;inset:0;background:rgba(20,22,30,.4);}
 .kopf-aktionen[hidden]{display:none;}
 .tab .zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--rot);color:#fff;font-size:13px;font-weight:700;vertical-align:1px;}
-@media (prefers-color-scheme:dark){.tab .zahl{background:#b3392b;}}
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){.tab .zahl{background:#b3392b;}}
 @media (max-width:1400px){ .status:not(.ok) #statusText{max-width:7.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .status.fehler #statusText{max-width:none;font-size:13px;} }
 @media (max-width:1400px){ .status.warn.gekappt #statusText{max-width:none;} } /* W36: „nicht alles geladen“ ganz zeigen, nicht abgeschnitten */
 .status.fehler #statusText{font-weight:700;color:#a93226;} /* W23: ≥ 4,5:1 auf hellem Kopf */
-@media (prefers-color-scheme:dark){ .status.fehler #statusText{color:var(--rot);} }
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){ .status.fehler #statusText{color:var(--rot);} }
 /* W15: Reiter „Läuft bald ab“ – Knopf „Akte öffnen“ auch am PC mindestens 44 px (Regel für alle neuen Knöpfe) */
 .knopf.klein[data-baldakte],.knopf.klein[data-balderinnern]{min-height:44px;}
 /* W15 (Prüf-Team): „Läuft bald ab“ am Handy als Karten statt Tabelle – nichts abgeschnitten, Knopf erreichbar */
@@ -1229,7 +1235,7 @@ h3.es-abschnitt,.es-abschnitt{font-size:24px;margin:0 0 6px;padding:0;}
 /* die übernommenen Zahlungsdaten-Karten (buero-zahlungsmail.js) ohne eigenen Rahmen */
 .es-inhalt .karte{background:transparent;border:0;box-shadow:none;padding:0;margin:0;}
 .es-inhalt .karte h2{font-size:24px;margin:0 0 6px;}
-@media (prefers-color-scheme:dark){ .es-neu{color:var(--gold);} .es-inhalt{background:#2a313d;border-color:#4a5565;} .es-thema[aria-current="page"]{background:#2a313d;box-shadow:inset 0 0 0 1px #4a5565;} .es-wert{background:#1b1f27;} }
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){ .es-neu{color:var(--gold);} .es-inhalt{background:#2a313d;border-color:#4a5565;} .es-thema[aria-current="page"]{background:#2a313d;box-shadow:inset 0 0 0 1px #4a5565;} .es-wert{background:#1b1f27;} }
 @media (max-width:900px){
   .es{grid-template-columns:minmax(0,1fr);gap:0;}
   .es-themen{gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden;}
@@ -1281,7 +1287,7 @@ h3.es-abschnitt,.es-abschnitt{font-size:24px;margin:0 0 6px;padding:0;}
 .kopf-glocke .ik-text{display:none;} .kopf-glocke .ik-sym{display:block;}
 .knopf.klein.kopf-glocke{min-width:44px;min-height:44px;padding:0;}
 .kopf-glocke .zahl{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#946616;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;}
-@media (prefers-color-scheme:dark){.kopf-glocke .zahl{background:var(--gelb);color:#14211A;}} /* Kontrast ≥ 4,5:1 (Richter) */
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){.kopf-glocke .zahl{background:var(--gelb);color:#14211A;}} /* Kontrast ≥ 4,5:1 (Richter) */
 .kopf-glocke .zahl[hidden]{display:none;}
 .lu-gl-titel{font-size:16px;margin:14px 0 6px;}
 .lu-gl-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px;}
@@ -1353,7 +1359,7 @@ h3.es-abschnitt,.es-abschnitt{font-size:24px;margin:0 0 6px;padding:0;}
 
 /* W19 (Design): auffälliger Hinweis-Kasten für rechtliche Stolpersteine (Punkte, Belege); Tippflächen 44 px in Formularen */
 .hinweis-kasten{background:#fff4d6;border:1px solid #e0b84a;color:#4a3800;border-radius:var(--r-klein);padding:10px 14px;font-weight:600;line-height:1.45;}
-@media (prefers-color-scheme:dark){.hinweis-kasten{background:#3a3010;border-color:#8a6d1c;color:#ffe9a8;}}
+@media (prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){.hinweis-kasten{background:#3a3010;border-color:#8a6d1c;color:#ffe9a8;}}
 .punkte-dialog .wahl,.es-inhalt .formular .wahl{min-height:44px;}
 
 /* W21: Prüfungstage mit festen 55-Minuten-Fenstern (buero-pruefungstage.js) */

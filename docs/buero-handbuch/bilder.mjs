@@ -82,6 +82,8 @@ async function marken(page, liste) {
     for (const r of rects) {
       if (dlg) { r.x -= scrollX; r.y -= scrollY; }
       const pad = 4;
+      // Rahmen nie über den rechten Bildrand: Am Handy würde die Seite sonst breiter und die Leiste unten rutscht aus dem Bild
+      r.w = Math.min(r.w, document.documentElement.clientWidth - r.x - pad - 1);
       if (!r.nurNummer) {
         const box = document.createElement("div");
         box.className = "hb-marke";

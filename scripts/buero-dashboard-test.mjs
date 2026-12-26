@@ -136,9 +136,11 @@ async function meldePinAn(page, name) {
 }
 // Kennzahl-Bausteine müssen auch bei 412 px in ihrer Karte bleiben
 async function pruefeHeute412(page, id) {
-  if (id !== "heute") return;
-  const r = await page.evaluate(() => [...document.querySelectorAll(".kz-kachel, .kz-diagramme .karte")].flatMap((box) => { const b = box.getBoundingClientRect(); return [...box.querySelectorAll("*")].filter((el) => { const e = el.getBoundingClientRect(); return e.width > 0 && (e.left < b.left - 1 || e.right > b.right + 1); }).map((el) => box.className.split(" ")[0] + ": " + el.tagName + "." + String(el.className.baseVal ?? el.className)); }).slice(0, 4));
-  for (const p of r) fehler("Heute 412px ragt aus Karte: " + p);
+  if (id !== "heute" && id !== "zahlen") return; // Handy: Zeilen des Eingangs auf „Heute“, die beiden Diagramme unter „Statistik“
+  const n = await page.evaluate((heute) => document.querySelectorAll(heute ? "#ansicht .h-zeile" : ".kz-diagramme .karte").length, id === "heute");
+  if (n < (id === "heute" ? 3 : 2)) fehler(`${id} 412px: ${id === "heute" ? "Zeilen im Eingang" : "Diagramme"} fehlen (${n})`);
+  const r = await page.evaluate(() => [...document.querySelectorAll("#ansicht .h-zeile, .h-kreise a, .kz-diagramme .karte")].flatMap((box) => { const b = box.getBoundingClientRect(); return [...box.querySelectorAll("*")].filter((el) => { const e = el.getBoundingClientRect(); return e.width > 0 && (e.left < b.left - 1 || e.right > b.right + 1); }).map((el) => box.className.split(" ")[0] + ": " + el.tagName + "." + String(el.className.baseVal ?? el.className)); }).slice(0, 4));
+  for (const p of r) fehler(`${id} 412px ragt über den Rand: ` + p);
 }
 const WARTE = (page) => page.waitForTimeout(350);
 
@@ -224,29 +226,35 @@ const WARTE = (page) => page.waitForTimeout(350);
   await ctx.close();
 }
 
-// 1b) Handy: Kopfknöpfe mindestens 44 px; dunkel: Zahlen in Fristen und Warnungen Kontrast ≥ 4,5:1; 1024 px: Veränderung einzeilig
-{
-  const { page, ctx } = await oeffne({ nutzer: "bu-1", breite: 412, dunkel: true, hash: "#heute" });
+// 1b) Handy: Kopfknöpfe mindestens 44 px; dunkles Gerät: Texte und Zahlen im Eingang (samt Fristen und Warnungen) Kontrast ≥ 4,5:1; 1024 px: Veränderung einzeilig
+// Dunkel gibt es nur noch am PC: dort dieselbe Prüfung für die Zahlen in „Fristen und Warnungen“
+for (const [breite, was, ab, wahl] of [
+  [412, "Dunkles Handy", 10, "#ansicht .h-zeile .h-name, #ansicht .h-zeile .h-satz, #ansicht .h-zeile .h-rechts, #ansicht .h-zeile .h-menge, .h-gruppe, .h-gruppe span, .h-zahlen, .h-filter button, .h-leiste .h-zahl"],
+  [1366, "PC dunkel", 1, ".aufgaben .aufgabe b"]]) {
+  const { page, ctx } = await oeffne({ nutzer: "bu-1", breite, dunkel: true, hash: "#heute" });
   await page.waitForTimeout(500);
-  for (const id of ["drucken", "neuLaden", "kopfWer"]) {
+  if (breite === 412) for (const id of ["drucken", "neuLaden", "kopfWer"]) {
     const b = await page.$eval("#" + id, (el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, an: r.width > 0 }; });
     if (b.an && (b.w < 43.5 || b.h < 43.5)) fehler(`412 px: Knopf #${id} nur ${Math.round(b.w)}x${Math.round(b.h)} px`);
   }
-  const kontraste = await page.evaluate(() => {
+  const kontraste = await page.evaluate((wahl) => {
     const rgba = (c) => { const m = c.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m[3] == null ? 1 : m[3] }; };
     const misch = (f, h) => ({ r: f.r * f.a + h.r * (1 - f.a), g: f.g * f.a + h.g * (1 - f.a), b: f.b * f.a + h.b * (1 - f.a), a: 1 });
     const lum = (c) => { const k = [c.r, c.g, c.b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; };
-    return [...document.querySelectorAll(".aufgaben .aufgabe b")].map((b) => {
+    document.querySelectorAll("#ansicht details").forEach((d) => { d.open = true; });
+    return [...document.querySelectorAll(wahl)].filter((b) => b.textContent.trim() && b.checkVisibility()).map((b) => {
       let grund = { r: 35, g: 41, b: 51, a: 1 }; const kette = [];
-      for (let e = b.parentElement; e; e = e.parentElement) kette.push(getComputedStyle(e).backgroundColor);
+      for (let e = b; e; e = e.parentElement) kette.push(getComputedStyle(e).backgroundColor);
       for (const c of kette.reverse()) { const x = rgba(c); if (x.a > 0) grund = misch(x, grund); }
       const f = rgba(getComputedStyle(b).color), a = lum(f), h = lum(grund);
-      return { text: b.parentElement.textContent.trim().slice(0, 30), k: (Math.max(a, h) + 0.05) / (Math.min(a, h) + 0.05) };
+      return { text: b.textContent.trim().slice(0, 30), k: (Math.max(a, h) + 0.05) / (Math.min(a, h) + 0.05) };
     });
-  });
-  if (!kontraste.length) fehler("Keine Zahlen in Fristen und Warnungen gefunden");
-  for (const k of kontraste) if (k.k < 4.5) fehler(`Dunkel: Kontrast ${k.k.toFixed(2)} < 4,5 bei „${k.text}“`);
+  }, wahl);
+  if (kontraste.length < ab) fehler(`${was}: nur ${kontraste.length} Texte und Zahlen in Fristen und Warnungen gefunden`);
+  for (const k of kontraste) if (k.k < 4.5) fehler(`${was}: Kontrast ${k.k.toFixed(2)} < 4,5 bei „${k.text}“`);
   await ctx.close();
+}
+{
   const z = await oeffne({ nutzer: "bu-1", breite: 1024, hoehe: 800, hash: "#heute" });
   await z.page.waitForTimeout(500);
   const hoehen = await z.page.$$eval(".kz-kachel:not(.kto-kachel) .wandel", (l) => l.map((x) => x.getBoundingClientRect().height));

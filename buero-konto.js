@@ -88,7 +88,8 @@ function kontoHolen(bereich) {
       KONTO.fehlerAm = Date.now(); KONTO.fehler = typeof belegFehlerText === "function" ? belegFehlerText(res.error) : String(res.error.message || "");
       if (typeof belegFehltTabelle === "function" && belegFehltTabelle(res.error)) { KONTO.fehlt = true; KONTO.fs = fs; KONTO.daten = []; }
     } else { KONTO.fs = fs; KONTO.daten = res.data || []; KONTO.am = Date.now(); KONTO.fehler = ""; KONTO.fehlerAm = 0; KONTO.fehlt = false; }
-    if (document.body.dataset.bereich === bereich && !document.querySelector("dialog[open]") && (!da || kontoSignatur() !== vorher)) zeichne();
+    const jetzt = document.body.dataset.bereich, paar = ["heute", "mehr"]; // „Heute“ und „Mehr“ (Handy) zeigen denselben Betrag
+    if ((jetzt === bereich || (paar.includes(jetzt) && paar.includes(bereich))) && !document.querySelector("dialog[open]") && (!da || kontoSignatur() !== vorher)) zeichne();
   });
 }
 function supaAlle(fs) {
@@ -225,6 +226,15 @@ function kontoUnsicher(s) { // kurze Sätze: bei so vielen Schülern ist die Zah
   if (s.teilweise) l.push(s.teilweise + " nur " + DATEN_TAGE + " Tage gerechnet");
   if (s.angenommen) l.push(s.angenommen + " mit angenommenem Preis");
   return l.join(", ");
+}
+// Offener Betrag als kurzer Text („12.060 €“) für die Zahlenzeile am Handy, sonst "": noch nicht geladen, Fehler, zu wenige Belege oder nichts offen (nie „0 €“).
+// bereich = Seite, die nach dem Laden der Belege neu gezeichnet wird. Gleiche Regeln wie die Kachel am PC.
+function kontoKurz(bereich = "heute") {
+  if (!kontoDa()) return "";
+  kontoHolen(bereich);
+  if (kontoBelegeStand() !== "da" || !kontoAussage().ok) return "";
+  const cent = kontoGesamt().s.offenCent;
+  return cent > 0 ? cent % 100 ? kontoEuro(cent) : euro(cent / 100) : ""; // Cent nur, wenn es welche gibt
 }
 function kontoKachel() {
   if (!kontoDa()) return "";

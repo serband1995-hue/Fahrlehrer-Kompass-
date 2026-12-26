@@ -468,6 +468,8 @@ if (!NUR || NUR === "L13") for (const [n, opt] of [["PC, Büro", {}], ["Handy, B
     await ladeDaten();
   }, plus(HEUTE, -3));
   await gehe(page, "#heute");
+  // Handy: Beide Hinweise stehen unter „weitere Hinweise“, erst aufklappen
+  if (opt.breite) { await page.locator(".h-klappe:not([open]) > summary", { hasText: /weiterer? Hinweis/ }).first().click(); await warte(page, 200); }
   const ehLink = await page.locator('[data-luliste="ersthilfe"]').count(), wegLink = await page.locator('[data-luliste="ohnefahrt"]').count();
   let ehText = "", nachBezahlt = null, nachUndo = null;
   if (ehLink) {
