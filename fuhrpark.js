@@ -313,9 +313,13 @@
       ${meine.length ? `<div class="fp-karten">${meine.map(karte).join("")}</div>` : `<p class="fp-leer">Dir ist noch kein Auto zugeordnet. Das Büro trägt ein, wer welches Auto fährt.</p>`}
       ${andere.length ? `<h3 class="fp-zwischen">Andere Autos der Fahrschule</h3><ul class="fp-andere">${andere.map((a) => `<li><span><b>${esc(K.autoName(a))}</b>${um.belegung ? `<br><span class="fp-unter">${esc(um.belegung(a) || "")}</span>` : ""}</span>${statusHTML(a)}</li>`).join("")}</ul>` : ""}`;
   }
-  // Fällige Fristen als kurze Liste (Büro-Startseite „Heute“)
+  // Fällige Fristen (überfällig, heute, bald) der Autos, ohne entfernte und verkaufte, älteste zuerst: Zeilen { f: Frist, s: Stand (stufe, wort, text), a: Auto }
+  function faelligListe() {
+    return K.offeneFristen(st.fristen).map((f) => ({ f, s: K.fristStand(f, heute()), a: auto(f.fahrzeug_id) })).filter((x) => x.a && x.a.aktiv !== false && K.status(x.a) !== "verkauft" && ["rot", "gelb"].includes(x.s.stufe));
+  }
+  // Dieselben als kurze Liste (Büro-Startseite „Heute“ am PC)
   function faelligHTML(max) {
-    const offen = K.offeneFristen(st.fristen).map((f) => ({ f, s: K.fristStand(f, heute()), a: auto(f.fahrzeug_id) })).filter((x) => x.a && x.a.aktiv !== false && K.status(x.a) !== "verkauft" && ["rot", "gelb"].includes(x.s.stufe));
+    const offen = faelligListe();
     return { anzahl: offen.length, rot: offen.filter((x) => x.s.stufe === "rot").length,
       html: offen.slice(0, max || 6).map((x) => `<li class="fp-eintrag ${x.s.stufe}"><span class="fp-wann">${esc(K.datumDE(x.f.faellig_am))}</span><span class="fp-was"><b>${esc(K.autoName(x.a))}: ${esc(K.fristName(x.f))}</b><span class="fp-unter"><b class="fp-wort ${x.s.stufe === "rot" ? "rot" : "gelb"}">${esc(x.s.wort)}</b> ${esc(x.s.text)}</span></span><span class="fp-neben"><button type="button" class="fp-k" data-fp-auto="${esc(x.a.id)}" data-reiter="fristen">Öffnen</button></span></li>`).join("") };
   }
@@ -500,7 +504,7 @@
     start(umgebung) { um = umgebung; return W.FP; },
     laden, vergessen, binden,
     akteHTML, akteIn, akteZeichnen, akteZu, akteOffen: () => (akte ? akte.autoId : null),
-    zeileBuero, kartenHTML, faelligHTML, faelligZahl,
+    zeileBuero, kartenHTML, faelligListe, faelligHTML, faelligZahl,
     formHTML, formBinden, formSenden, formEintrag, formFrist,
     stand: () => st, ampel: ampelVon,
     suche: (q) => K.suche(q, alleAutos(), st.fristen, st.eintraege),

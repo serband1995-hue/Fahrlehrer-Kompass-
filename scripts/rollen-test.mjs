@@ -24,6 +24,8 @@
 //       alle Geräte, Passwort-Link, gesperrt, Nutzungsbedingungen, alte Einladung, zwei Konten nebeneinander, Rolle geändert
 //  (11) S1 (🗣 Serband 25.12.2026, „Storniert“): gelaufene Stunde mit „Ja“ löschen (R12); Büro-Seite: „Storniert“ mit Wiederherstellen für
 //       Büro, Leitung und Super-Admin, „Endgültig löschen“ nur für Leitung (auch die selbst fährt) und Super-Admin (R49)
+//  (12) Büro am Handy (25.12.2026, weiße Ansicht mit Leiste unten, R53): je Rolle Leiste, „Mehr“ mit jedem Punkt vom PC-Menü, Sperren und
+//       Wechseln nur beim Büro-Konto, Leiste hinter der PIN gesperrt, und über Leiste und Plus bis zum gespeicherten Schüler
 // Die App läuft lokal mit einer Attrappe statt Datenbank (kein Netz, erfundene Namen „Muster“).
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs        (auch in der GitHub-Prüfung)
 // Gegenprobe: ROLLEN_SEITE=/tmp/alt/index.html … (alter Stand muss bei „Leitung fährt selbst“ durchfallen)
@@ -806,8 +808,8 @@ for (const R of ROLLEN) {
     { n: "Leitung", id: "ad-1", knoepfe: true }, { n: "Super-Admin", id: "sa-1", knoepfe: true },
     { n: "Leitung fährt selbst", id: "ad-2", knoepfe: true, nurKnopf: true },
     { n: "Fahrlehrer", id: "fl-x", knoepfe: false }, { n: "Fahrlehrer ohne App", id: "fl-4", knoepfe: false }, { n: "Fahrlehrer mit alten Merkern", id: "fl-x", knoepfe: false, alt: true }];
-  async function oeffne(B) {
-    const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+  async function oeffne(B, handy) { // handy: [Breite, Höhe] mit Fingerbedienung, startet auf „Heute“; sonst PC, startet bei den Schülern
+    const ctx = await browser.newContext(handy ? { viewport: { width: handy[0], height: handy[1] }, isMobile: true, hasTouch: true } : { viewport: { width: 1366, height: 860 } });
     const page = await ctx.newPage();
     const konsole = [];
     page.on("pageerror", (e) => konsole.push(String(e)));
@@ -831,7 +833,7 @@ for (const R of ROLLEN) {
       if (alt) try { sessionStorage.setItem("kompass-weiterleitung", JSON.stringify({ nach: "app", t: Date.now() - 60000 })); localStorage.setItem("kompass-startseite", JSON.stringify({ [ses.user.id]: "eigen" })); } catch (e) {}
       d.tabellen.profiles.push({ id: "ad-2", name: "Leitung Fährt Muster", email: "ad-2@example.org", rolle: "fahrschule_admin", faehrt_selbst: true, fahrschule_id: d.tabellen.fahrschulen[0].id, aktiv: true, agb_akzeptiert_version: "1.0" });
     }, [daten, { user: { id: B.id, email: B.id + "@example.org" } }, !B.knoepfe && !!B.alt || !!B.nurKnopf]);
-    await page.goto(bBasis + "buero.html#schueler");
+    await page.goto(bBasis + "buero.html" + (handy ? "#heute" : "#schueler"));
     await warte(page, 700);
     return { ctx, page, konsole, geladen };
   }
@@ -842,6 +844,7 @@ for (const R of ROLLEN) {
     const [pName, pPin] = B.person || ["Paula Muster", "7352"];
     if (frage) { await page.click(`#werListe button:has-text("${pName}")`); await page.keyboard.type(pPin, { delay: 20 }); await warte(page, 500); }
   }
+  const menuePC = {}; // Menüpunkte am PC je Rolle
   for (const B of BUERO_ROLLEN) {
     const { ctx, page, konsole, geladen } = await oeffne(B);
     if (!B.knoepfe) {
@@ -854,6 +857,7 @@ for (const R of ROLLEN) {
       continue;
     }
     await pinWahl(page, B);
+    menuePC[B.n] = await page.$$eval("#nav .nav-punkt", (l) => l.filter((a) => a.checkVisibility()).map((a) => a.getAttribute("href"))); // Maßstab für R53
     // T5 Rechtstexte (Entwürfe): Büro › Einstellungen › Rechtliches nur für den Super-Admin
     await pruefe("R45", `[${B.n}] Büro › Einstellungen › Rechtliches: ${B.id === "sa-1" ? "sichtbar" : "nicht sichtbar"}`, async () => {
       const hash0 = await page.evaluate(() => location.hash);
@@ -1007,6 +1011,76 @@ for (const R of ROLLEN) {
       await page.evaluate(() => { location.hash = "#einstellungen?thema=darstellung"; }); await warte(page, 900);
       await pruefe("R23", `[${B.n}] Einstellungen › Darstellung: Hell/Dunkel da, keine Startseiten-Wahl, kein Weg zur App`, async () => { const t = await page.evaluate(() => document.getElementById("ansicht").textContent); return [...(/Hell oder dunkel/.test(t) ? [] : ["Thema leer: " + t.slice(0, 100)]), ...(/Startseite auf diesem Gerät|Das Büro arbeitet nur/.test(t) ? ["alter Text zur Startseite"] : []), ...(await wegeZurApp(page))]; });
     }
+    await ctx.close();
+  }
+  // R53 (25.12.2026): Büro am Handy. Jede Rolle mit echten Tipps vom Start über die Leiste bis zum gespeicherten Schüler, hoch und quer.
+  const L = (id) => `.h-leiste a[href="#${id}"]`, PLUS = ".h-leiste [data-hneu]";
+  // Was liegt an der Stelle der Leiste wirklich oben? (Mitte jedes Punkts, wie ein Finger)
+  const leisteOben = (page) => page.evaluate(() => [...document.querySelectorAll(".h-leiste > a, .h-leiste > button")].map((e) => { const r = e.getBoundingClientRect(), o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { t: (e.children[1] || e).textContent.trim(), frei: !!o && e.contains(o), h: Math.round(r.height), b: Math.round(r.width), drin: r.top >= 0 && r.bottom <= innerHeight + 1 }; }));
+  for (const B of BUERO_ROLLEN.filter((x) => !x.alt)) for (const [w, h] of B.knoepfe ? [[360, 780], [740, 360]] : [[360, 780]]) {
+    const P = `[${B.n} ${w}×${h}]`, { ctx, page, konsole } = await oeffne(B, [w, h]), buero = B.id === "bu-1";
+    if (!B.knoepfe) {
+      await page.waitForSelector("#hinweis:not([hidden])", { timeout: 6000 }).catch(() => {});
+      await pruefe("R53", `${P} Büro am Handy: „Kein Zugang“, keine Leiste zu sehen`, async () => [...((await page.textContent("#hinweisTitel")).trim() === "Kein Zugang" ? [] : ["Titel falsch"]), ...((await leisteOben(page)).some((x) => x.frei || x.h) ? ["Leiste sichtbar"] : []), ...konsole]);
+      await ctx.close(); continue;
+    }
+    const gesperrt = async () => { // PIN-Seite offen: Leiste liegt darunter und ist auch mit der Tabulator-Taste nicht erreichbar
+      await page.waitForSelector("#wer:not([hidden])", { timeout: 4000 }).catch(() => {});
+      const f = [], l = await leisteOben(page);
+      if (!(await page.isVisible("#wer"))) f.push("PIN-Seite fehlt"); if (l.some((x) => x.frei)) f.push("Leiste liegt über der PIN-Seite");
+      if (!(await page.evaluate(() => { const e = document.querySelector(".h-leiste"); return !!e && !!e.closest("[inert]"); }))) f.push("Leiste nicht gesperrt");
+      return f;
+    };
+    if (buero) await pruefe("R53", `${P} vor der PIN: Leiste gesperrt`, gesperrt);
+    await pinWahl(page, B);
+    await pruefe("R53", `${P} Leiste unten: Heute, Schüler, Plus, Kalender, Mehr, jeder Punkt frei und mindestens 44 px`, async () => {
+      const l = await leisteOben(page), f = l.filter((x) => !x.frei || !x.drin || x.h < 43.5 || x.b < 43.5).map((x) => JSON.stringify(x));
+      if (l.map((x) => x.t).join() !== "Heute,Schüler,Aufgabe,Kalender,Mehr") f.push("Punkte: " + l.map((x) => x.t).join());
+      if (await page.isVisible("#menueKnopf")) f.push("altes Menü sichtbar"); return f;
+    });
+    await pruefe("R53", `${P} „Mehr“: zusammen mit der Leiste jeder Menüpunkt vom PC, „Abmelden“${buero ? ", Sperren, Wechseln, PIN ändern" : B.id === "sa-1" ? ", Fahrschule wählen" : ""}`, async () => {
+      await page.tap(L("mehr"), { timeout: 4000 }); await warte(page, 400);
+      const r = await page.evaluate(() => ({ da: [...document.querySelectorAll("#nav .nav-punkt, .h-leiste a")].filter((a) => a.checkVisibility() && a.getAttribute("href") !== "#mehr").map((a) => a.getAttribute("href")), klein: [...document.querySelectorAll(".seite a, .seite button, .seite select")].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.id || e.textContent.trim()),
+        k: ["werSperren", "werWechseln", "werPinAendern", "abmelden"].filter((id) => document.getElementById(id).checkVisibility()).join(), wahl: document.getElementById("schulWahl").checkVisibility(), schulen: S.schulen.length, titel: document.getElementById("titel").textContent }));
+      const f = r.klein.map((x) => "unter 44 px: " + x), soll = menuePC[B.n] || [];
+      if (soll.length < 13 || r.da.slice().sort().join() !== soll.slice().sort().join()) f.push(`Punkte am Handy ${r.da.join(" ")}, am PC ${soll.join(" ")}`);
+      if (r.k !== (buero ? "werSperren,werWechseln,werPinAendern,abmelden" : "abmelden")) f.push("Knöpfe: " + r.k);
+      if (r.wahl !== (B.id === "sa-1" && r.schulen > 1)) f.push("Fahrschul-Auswahl: " + r.wahl); if (r.titel !== "Mehr") f.push("Titel: " + r.titel);
+      return f;
+    });
+    const name = "Hanno Handytest";
+    await pruefe("R53", `${P} Leiste › Schüler › Plus: Schüler anlegen, gespeichert bei der eigenen Fahrschule, steht in der Liste`, async () => {
+      const f = [], zahl = () => page.evaluate(() => window.__FAKE.tabellen.schueler.length), vorher = await zahl();
+      await page.tap(L("schueler"), { timeout: 4000 }); await warte(page, 400);
+      if ((await page.textContent("#titel")) !== "Schüler" || (await page.getAttribute(L("schueler"), "aria-current")) !== "page") f.push("nicht bei den Schülern");
+      if ((await page.textContent("[data-hneutext]")) !== "Neu") f.push("Plus heißt " + (await page.textContent("[data-hneutext]")));
+      await page.tap(PLUS, { timeout: 4000 }); await page.waitForSelector("dialog[open]", { timeout: 4000 });
+      if ((await page.textContent("dialog[open] h2")) !== "Schüler anlegen") f.push("Fenster: " + (await page.textContent("dialog[open] h2")));
+      if ((await leisteOben(page)).some((x) => x.frei)) f.push("Leiste liegt über dem Fenster");
+      await page.tap('dialog[open] input[name="name"]', { timeout: 4000 }); await page.keyboard.type(name);
+      await page.tap("dialog[open] footer button[value=ok]", { timeout: 4000 }); await page.waitForSelector("dialog[open]", { state: "detached", timeout: 5000 }).catch(() => f.push("Fenster bleibt offen")); await warte(page, 500);
+      const r = await page.evaluate((n) => ({ x: window.__FAKE.tabellen.schueler.filter((y) => y.name === n), fs: S.fsId, liste: document.getElementById("ansicht").textContent.includes(n) }), name);
+      if (r.x.length !== 1 || (await zahl()) !== vorher + 1) f.push(`gespeichert: ${r.x.length}`); else if (!r.fs || r.x[0].fahrschule_id !== r.fs) f.push("falsche Fahrschule: " + r.x[0].fahrschule_id);
+      if (!r.liste) f.push("steht nicht in der Liste"); if ((await leisteOben(page)).some((x) => !x.frei)) f.push("Leiste danach nicht frei");
+      return f;
+    });
+    await pruefe("R53", `${P} Plus im Kalender: „Termin anlegen“, auf „Heute“: „Neue Aufgabe“, die danach im Eingang steht`, async () => {
+      const f = [], plus = async (wohin, wort) => { await page.tap(L(wohin), { timeout: 4000 }); await warte(page, 500); const t = await page.textContent("[data-hneutext]"); if (t !== wort) f.push(`Plus heißt ${t}`);
+        await page.tap(PLUS, { timeout: 4000 }); await page.waitForSelector("dialog[open]", { timeout: 4000 }); return page.textContent("dialog[open] h2"); };
+      const t = await plus("kalender", "Termin"); if (t !== "Termin anlegen") f.push("Kalender öffnet: " + t);
+      await page.tap("dialog[open] header [data-schliessen]", { timeout: 4000 }); await page.waitForSelector("dialog[open]", { state: "detached", timeout: 4000 }); await warte(page, 300);
+      const a = await plus("heute", "Aufgabe"); if (a !== "Neue Aufgabe") f.push("Heute öffnet: " + a);
+      await page.fill('dialog[open] textarea[name="text"]', "Handytest Aufgabe"); await page.tap("dialog[open] footer button[value=ok]", { timeout: 4000 });
+      await page.waitForSelector("dialog[open]", { state: "detached", timeout: 5000 }).catch(() => f.push("Fenster bleibt offen")); await warte(page, 500);
+      if (!(await page.locator("#ansicht .h-zeile", { hasText: "Handytest Aufgabe" }).count())) f.push("Aufgabe fehlt im Eingang"); return f;
+    });
+    if (buero) await pruefe("R53", `${P} Schloss oben sperrt sofort, auch die Leiste; mit der PIN geht es weiter`, async () => {
+      await page.tap("#kopfWer", { timeout: 4000 }); const f = await gesperrt();
+      await pinWahl(page, B); if ((await leisteOben(page)).some((x) => !x.frei)) f.push("nach der PIN Leiste nicht frei"); return f;
+    });
+    await pruefe("R37", `${P} Büro am Handy: kein Weg zur App`, () => wegeZurApp(page));
+    await pruefe("R5", `${P} Büro am Handy: keine JS-Fehler`, () => konsole);
     await ctx.close();
   }
   bServer.close();

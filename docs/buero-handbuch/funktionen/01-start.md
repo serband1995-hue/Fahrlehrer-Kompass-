@@ -27,13 +27,14 @@ Spalten: Name auf dem Bildschirm | Fundstelle | im Handbuch erklärt | Bild
 | Abmelden und „Büro-Konto ganz abmelden“ | buero.js:5545–5557, buero.html:98–103 | ja: „Abmelden und „Büro-Konto ganz abmelden““ | 01-abmelden-buero, 01-wer-ganz-abmelden, 01-abmelden |
 | Seitenleiste (Menü) | buero.js:164–262, buero.html:84–110 | ja: „Seitenleiste (Menü)“ | 01-menue |
 | Zahlen an den Menüpunkten | buero.js:183–195, 241–262 | ja: „Zahlen an den Menüpunkten“ | 01-menue-zahlen |
-| Menü am Handy (Knopf „Menü“) | buero.html:91, buero.js:406–431 | ja: „Menü am Handy (Knopf „Menü“)“ | 01-handy-menue-zu, 01-handy-menue-offen |
+| Menü am Handy: Leiste unten und „Mehr“ | buero-handy.js (`bauen`, `platz`, `nav`, `mehrZusatz`), buero-handy.css Teil 2 | ja: „Menü am Handy: Leiste unten und „Mehr““ | 01-handy-leiste, 01-handy-mehr |
 | Fahrschul-Wahl (nur Super-Admin) | buero.js:5612–5625, 5651–5665 | ja: „Fahrschul-Wahl (nur Super-Admin)“ | 01-schulwahl |
 | Kopfzeile: Titel, Stand, Drucken, Aktualisieren | buero.html:112–125, buero.js:142–148, 368–405 | ja: „Kopfzeile: Titel, Stand, Drucken, Aktualisieren“ | 01-kopf |
 | Status „Stand“ und Fehleranzeige | buero.js:5170–5195 | ja: „Status „Stand“ und Fehleranzeige“ | 01-kopf-fehler |
 | Drucken | buero.js:5639–5675 | ja: „Drucken“ | 01-kopf-druck |
 | Glocke „Erinnerungen“ | buero-luecken.js:250–340, buero.html:81–83 | ja: „Glocke „Erinnerungen““ | 01-glocke, 01-glocke-fenster |
-| Die Seite „Heute“ | buero.js:485–568 | ja: „Die Seite „Heute““ | 01-heute-ganz, 01-heute-handy |
+| Die Seite „Heute“ | buero.js:485–568 | ja: „Die Seite „Heute““ | 01-heute-ganz |
+| „Heute“ am Handy: der Eingang | buero-handy.js (`heute`, `posten`, `kreise`, `gespraech`), buero.js `heuteWarnungen()` | ja: „„Heute“ am Handy: der Eingang“ | 01-heute-handy, 01-heute-handy-aufgabe |
 | Aufgaben: „Für mich“, „Wichtig“, „Alle offenen“ | buero.js:2121–2165, 536–557 | ja: „Aufgaben: „Für mich“, „Wichtig“, „Alle offenen““ | 01-heute-aufgaben, 01-heute-leitung, 01-heute-alle |
 | Eine Aufgabe lesen | buero.js:2156–2166 | ja: „Eine Aufgabe lesen“ | 01-heute-zeile |
 | Neue Aufgabe (+ Aufgabe) | buero.js:2167–2192 | ja: „Neue Aufgabe (+ Aufgabe)“ | 01-aufgabe-neu |

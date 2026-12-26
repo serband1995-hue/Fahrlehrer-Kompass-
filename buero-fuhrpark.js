@@ -19,7 +19,10 @@ function fpStart() {
 }
 // Mit den Büro-Daten laden (ladeDaten wartet darauf, damit die Seite nur einmal zeichnet). Fehler bleiben still: der Rest des Büros läuft weiter.
 async function fpLaden() { try { fpStart(); if (fpDa()) { await FP.laden(true); if (FP.akteOffen()) FP.akteZeichnen(); } } catch (e) { /* Zusatz */ } }
-function fpNeu() { if (["flotte", "heute"].includes(document.body.dataset.bereich)) zeichne(); }
+function fpNeu() {
+  if (["flotte", "heute", "mehr"].includes(document.body.dataset.bereich)) zeichne();
+  else if (S.geladenAm && typeof istHandy === "function" && istHandy()) zeichneNav(); // Handy: Die Zahl an „Heute“ in der Leiste zählt überfällige Autofristen mit
+}
 // Laden gescheitert (nicht: Tabellen fehlen noch) → Text für einen sichtbaren Hinweis, sonst ""
 function fpFehler() { return fpDa() && !FP.stand().fehlt ? (FP.stand().fehler || "") : ""; }
 function fpBereit() { return fpDa() && FP.stand().geladen && !FP.stand().fehlt; }
