@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.26.3", datum: "2026-12-26", kurz: "Neu: Alle Strecken auf einer Karte.",
+    punkte: ["Reiter „Strecken“: Oben auf „Gebietskarte“ tippen. Du siehst alle Strecken der Fahrschule und die eingetragenen Schilder auf einem Bild.",
+             "Tippe auf ein Schild oder eine Linie, dann siehst du, zu welcher Strecke es gehört.",
+             "Neu: Schild nachtragen. Öffne eine eigene Strecke, tippe auf „Bearbeiten“ und dann auf „Schild nachtragen“. So kannst du Schilder auch nach der Fahrt eintragen.",
+             "Die Karte zeigt nur, was ihr eingetragen habt. Sie ist kein Straßenplan."] },
   { version: "2026.12.26.2", datum: "2026-12-26", kurz: "Büro-Nachrichten stören keine Streckenaufnahme mehr.",
     punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar.",
              "Nimmst du gerade eine Strecke auf, wartet eine Nachricht vom Büro, bis du fertig bist. Danach erscheint sie von selbst."] },
