@@ -176,9 +176,10 @@ self.addEventListener("activate", (event) => {
    oder diese kleine Seite, nie index.html. */
 const BUERO_SEITE = /\/buero(\.html)?$/;
 const BUERO_OFFLINE = `<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kompass Büro</title>
-<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#f1f1f4;color:#24242a;font-family:-apple-system,"Segoe UI",Arial,sans-serif;line-height:1.5}
+<style>:root{color-scheme:only light}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#f1f1f4;color:#24242a;font-family:-apple-system,"Segoe UI",Arial,sans-serif;line-height:1.5}
 main{max-width:420px;text-align:center}h1{font-size:24px;margin:0 0 8px}p{font-size:16px;margin:0 0 20px}button{min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#2f6b47;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-@media(prefers-color-scheme:dark){body{background:#17171b;color:#f1f1f4}}</style></head>
+@media(max-width:900px),(max-height:500px) and (pointer:coarse){body{background:#fff}}
+@media(prefers-color-scheme:dark) and (min-width:901px) and (min-height:501px),(prefers-color-scheme:dark) and (min-width:901px) and (pointer:fine){:root{color-scheme:dark}body{background:#17171b;color:#f1f1f4}}</style></head>
 <body><main><h1>Keine Internetverbindung</h1><p>Das Kompass Büro braucht Internet. Bitte Verbindung prüfen und neu laden.</p><button type="button" onclick="location.reload()">Neu laden</button></main></body></html>`;
 function bueroOhneNetz(req) {
   return caches.match(req, { ignoreSearch: true }).then((da) => da ||

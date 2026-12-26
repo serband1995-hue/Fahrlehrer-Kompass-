@@ -241,7 +241,8 @@ const ICONS = {
   neuigkeiten: NAV_ICON('<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/>'), // Ohne KI-Look: Blatt mit Zeilen statt Funkel-Stern
 };
 const BEREICHE = [
-  { id: "heute", titel: "Heute", render: () => (window.BZeit ? BZeit.karte() : "") + (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderHeute(), nachher: (z) => { bindeHeute(z); if (window.BZeit) BZeit.binde(z); }, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
+  // Am Handy zeichnet buero-handy.js die Seite (Posteingang), am PC bleibt sie wie sie ist
+  { id: "heute", titel: "Heute", render: () => istHandy() ? BHandy.heute() : (window.BZeit ? BZeit.karte() : "") + (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderHeute(), nachher: (z) => { bindeHeute(z); if (window.BZeit) BZeit.binde(z); if (istHandy()) BHandy.heuteBinden(z); }, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
   { id: "kalender", titel: "Kalender", render: renderKalender, nachher: bindeKalender },
   { id: "schueler", titel: "Schüler", render: () => (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderSchueler(), nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
   // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
@@ -254,12 +255,12 @@ const BEREICHE = [
   { id: "fristen", titel: "Fristen", render: renderFristen, nachher: bindeFristen, zahl: () => zaehleFristen().handeln || "" },
   { id: "zahlungen", titel: "Zahlungen", render: () => { const r = zahlungenReiter(); return r === "verkaeufe" ? zahlungsReiter("verkaeufe") + renderVerkaeufe() : zahlungsReiter(r) + renderPreisSeite(); }, nachher: (...a) => zahlungenReiter() === "verkaeufe" ? bindeVerkaeufe(...a) : bindePreisSeite(...a), zahl: () => offeneVerkaeufe() || "" },
   { id: "fahrchecks", titel: "Fahrcheck", render: renderFahrchecks, nachher: bindeFahrchecks, zahl: () => fcOffeneAbgaben().length || "" },
-  { id: "zahlen", titel: "Statistik", render: renderZahlen, nachher: bindeZahlen },
+  { id: "zahlen", titel: "Statistik", render: () => renderZahlen() + (istHandy() && !fristenParam("liste") ? heuteDiagramme() : ""), nachher: bindeZahlen }, // Handy: die beiden Diagramme von „Heute“ stehen hier
   // W20 Teil 4 (buero-auswertung.js): Durchfallgründe und Verschiebungs-Verlauf als Unterseiten der Statistik
   { id: "fehler", titel: "Durchfallgründe", leiste: false, eltern: "zahlen", wenn: () => typeof renderFehler === "function" && typeof vwLaden === "function", render: (...a) => renderFehler(...a), nachher: (...a) => bindeFehler(...a) },
   { id: "verlauf", titel: "Verschiebungen", leiste: false, eltern: "zahlen", wenn: () => typeof renderVerlauf === "function" && typeof vwLaden === "function", render: (...a) => renderVerlauf(...a), nachher: (...a) => bindeVerlauf(...a) },
   { id: "team", titel: "Fahrlehrer & Büro", neben: true, render: renderTeam, nachher: bindeTeam },
-  { id: "flotte", titel: "Autos", neben: true, render: renderFlotte, nachher: bindeFlotte, zahl: () => fahrzeugKonflikte().length || "" },
+  { id: "flotte", titel: "Autos", neben: true, render: renderFlotte, nachher: bindeFlotte, zahl: () => fahrzeugKonflikte().length + (istHandy() ? BHandy.autoFristen() : 0) || "" },
   // Werkstatt 16 liefert buero-verwaltung.js: die drei Punkte erscheinen nur, wenn die Funktionen da sind (sonst fällt die Adresse auf Heute zurück)
   { id: "urlaub", titel: "Urlaub", leiste: false, eltern: "kalender", wenn: () => typeof renderUrlaub === "function", render: (...a) => planReiter("urlaub") + renderUrlaub(...a), nachher: (...a) => typeof bindeUrlaub === "function" && bindeUrlaub(...a) },
   { id: "schichtplan", titel: "Schichtplan", leiste: false, eltern: "kalender", wenn: () => typeof renderSchichtplan === "function", render: (...a) => planReiter("schichtplan") + renderSchichtplan(...a), nachher: (...a) => typeof bindeSchichtplan === "function" && bindeSchichtplan(...a) },
@@ -285,6 +286,8 @@ const BEREICHE = [
   // R3 T1: Rechnungen (buero-rechnungen.js), Schalter RECHNUNGEN_LIVE; nur Büro, Leitung, Super-Admin
   { id: "rechnungen", titel: "Rechnungen", leiste: false, eltern: "zahlungen", wenn: () => typeof reDa === "function" && reDa(), render: () => renderRechnungen(), nachher: (...a) => bindeRechnungen(...a) },
   { id: "belege", titel: "Belege", leiste: false, eltern: "zahlungen", wenn: () => typeof renderBelege === "function" && typeof belegDarf === "function" && belegDarf(), render: () => zahlungsReiter("belege") + renderBelege(), nachher: (...a) => bindeBelege(...a) },
+  // Handy: Das Menü selbst (.seite) ist hier die Seite, buero-handy.js zeigt es darunter. Am PC gibt es den Bereich nicht (Rückfall auf „Heute“).
+  { id: "mehr", titel: "Mehr", leiste: false, wenn: () => istHandy(), render: () => "" },
 ];
 // Reiterzeile der Seite „Zahlungen“ (auch auf #preise und #verkaeufe): EINE Zeile „Preise · Pakete · Verkäufe & Provision“.
 // „Pakete“ gibt es nur mit der Paket-Datenbank (bkDa in buero-pakete.js).
@@ -331,6 +334,7 @@ function zeichneNav() {
       else if (za) za.remove(); else if (zn) a.appendChild(zn);
     });
   } else nav.innerHTML = html;
+  if (window.BHandy) BHandy.nav(aktivId); // Leiste unten und Zusatztexte in „Mehr“
 }
 // Planung zum Kalender in einer Reihe: Wer hat Platz? · Urlaub · Schichtplan (wie die Reiter bei Zahlungen)
 function planReiter(aktiv) {
@@ -372,9 +376,10 @@ function zeichne() {
   document.title = b.titel + " – Kompass Büro";
   zeichneNav();
   kopfAktionenZeichnen(b);
+  if (window.BHandy) BHandy.kopf(b); // „Noch 10 offen“ und das Datum
   if (typeof luGlockeAuffrischen === "function") luGlockeAuffrischen(); // W16 Teil 3: Zähler der Glocke
   const ziel = $("ansicht");
-  if (!S.geladenAm) { ziel.innerHTML = `<p class="leer">Daten werden geladen …</p>`; return; }
+  if (!S.geladenAm) { ziel.innerHTML = istHandy() && S.ladeFehlerGemeldet ? `<p class="leer">Keine Verbindung. Bitte neu laden.</p>` : `<p class="leer">Daten werden geladen …</p>`; return; }
   // K2/K4 (🗣 22.11.2026): Zeichnet sich derselbe Bereich neu (Speichern, Schalter, Auffrischen), bleiben
   // aufgeklappte Listen offen und die Seite an derselben Stelle. Ein Bereichswechsel springt wie bisher (hashchange).
   // „gleich“ = derselbe Bereich mit derselben Unter-Ansicht, Fahrschule und Person (sonst gilt er als neu)
@@ -439,7 +444,7 @@ history.pushState = function (st, t, u) {
 buNeuerEintrag(); // die Startseite
 // „‹ Zurück“ nur auf Unterseiten (Bereich mit eltern) und wenn man aus einer Seite heraus (Link, nicht über die Leiste) woanders hingekommen ist; auf den Leistenpunkten sonst nie
 let buLeisteKlick = false;
-document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#nav a")) { buLeisteKlick = true; setTimeout(() => { buLeisteKlick = false; }, 150); } }, true);
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#nav a, .h-leiste a")) { buLeisteKlick = true; setTimeout(() => { buLeisteKlick = false; }, 150); } }, true);
 function buZurueckKnopf() {
   const k = $("kopfZurueck"); if (!k) return;
   const i = buVerlauf.findIndex((x) => x.nr === buNr());
@@ -469,7 +474,7 @@ window.addEventListener("hashchange", () => {
   menueOffen(false); // immer zu, auch wenn das Gerät inzwischen gedreht wurde (am PC ohne sichtbare Wirkung)
   if (ziel && ziel.klapp) { try { klappWieder($("ansicht"), ziel.klapp); } catch (e) {} }
   if (ziel && typeof ziel.y === "number") { const yy = ziel.y; window.scrollTo(0, yy); setTimeout(() => { if (window.scrollY < yy - 2) window.scrollTo(0, yy); }, 150); }
-  else if (istSchmal()) springeZumTitel(); else window.scrollTo(0, 0);
+  else if (istSchmal() && !istHandy()) springeZumTitel(); else window.scrollTo(0, 0);
   buLetzteNr = buNr(); buZurueckKnopf();
 });
 let buLetzteNr = buNr();
@@ -478,7 +483,10 @@ if ($("kopfZurueck")) $("kopfZurueck").addEventListener("click", () => { if (buV
 
 /* Handy und kleines Tablet (bis 900 px): Das Menü ist ein Block zum Aufklappen, beim Start zu.
    Nach dem Tipp auf einen Bereich klappt es zu und die Seite springt zum Titel des Bereichs. */
-function istSchmal() { return window.matchMedia("(max-width:900px)").matches; }
+function istSchmal() { return window.matchMedia("screen and (max-width:900px)").matches; } // „screen“: sonst schlägt der Wert beim Drucken am PC um
+// Neue Handy-Ansicht (buero-handy.js) an? Sonst (Datei fehlt noch im Zwischenspeicher) gilt am Handy das alte Aufklapp-Menü.
+// Beim Drucken gilt weiter, was vorher galt: Ein Nachladen im Hintergrund zeichnet sonst am Handy die PC-Fassung.
+function istHandy() { return document.documentElement.classList.contains("h-an") && (window.matchMedia("print").matches ? BHandy.an() : istSchmal()); }
 function menueOffen(an) {
   document.body.classList.toggle("menue-offen", !!an);
   if ($("menueKnopf")) $("menueKnopf").setAttribute("aria-expanded", an ? "true" : "false");
@@ -502,6 +510,7 @@ document.addEventListener("click", (e) => {
   // gleicher Bereich: es gibt kein hashchange, also hier zuklappen und zum Titel springen
   if (a.getAttribute("href") === location.hash) { menueOffen(false); springeZumTitel(); }
 });
+if (window.BHandy) BHandy.start(); // schneller Rückweg: diese Zeile auskommentieren, dann gelten wieder das alte Menü und die alte Seite „Heute“
 /* Tabellen bis 900 px: die Namensspalte (Schüler, sonst Name, sonst Fahrlehrer) bekommt eine Mindestbreite und bricht nicht mitten im Wort.
    Die Spalte wird hier einmal je Tabelle markiert; die Regeln dazu stehen in buero.css (nur bis 900 px wirksam). */
 function markiereNamensspalten() {
@@ -599,7 +608,9 @@ function kalenderwoche(iso) { // ISO-Kalenderwoche
   t.setUTCDate(t.getUTCDate() + 4 - tag);
   return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
 }
-function kennzahlenHeute() {
+/* Zahlen für „Heute“, einmal gerechnet: PC-Kacheln (heuteKacheln), Diagramme (heuteDiagramme) und die Zahlenzeile am Handy nehmen dieselben Werte.
+   aktiv, fahrHeute (UE), prDiese (heute bis Sonntag), offen (Zahlung ausstehend), dazu die Vorwoche und die Reihen für die Kurven */
+function heuteZahlen() {
   const heute = KR.todayISO(), woche0 = montagVon(heute);
   const wocheN = (i) => KR.addDaysISO(woche0, -7 * i); // i = 0 diese Woche, 1 Vorwoche, ...
   const jeTag = {}, jeWocheFahrt = {}, ue1 = (n) => Math.round(n * 10) / 10;
@@ -608,19 +619,24 @@ function kennzahlenHeute() {
   const prWoche = {}, sonntag = KR.addDaysISO(woche0, 6);
   for (const p of S.pruefungstermine) if (p.datum >= KR.addDaysISO(ab, 0) && p.status !== "abgesagt") { const m = mv(p.datum); prWoche[m] = (prWoche[m] || 0) + 1; }
   const prBis = (von, bis) => S.pruefungstermine.filter((p) => p.status !== "abgesagt" && p.datum >= von && p.datum <= bis).length; // Kachel = von heute bis Sonntag, nicht abgesagt
-  const reihe = (n, f) => Array.from({ length: n }, (_, k) => f(n - 1 - k)); // älteste zuerst, letzter Wert = jetzt
   const aktiv = aktiveSchueler().length, aktivVor = kzSchuelerAm(KR.addDaysISO(heute, -7));
   const fahrHeute = ue1(jeTag[heute] || 0), fahrVor = ue1(jeTag[KR.addDaysISO(heute, -7)] || 0);
   const prDiese = prBis(heute, sonntag), prVor = prBis(KR.addDaysISO(heute, -7), KR.addDaysISO(sonntag, -7)); // Vorwoche: derselbe Ausschnitt (heute bis Sonntag, eine Woche früher)
   const offen = S.schueler.filter(bueroGesperrt).length;
   const neuGesperrt = S.schueler.filter((x) => bueroGesperrt(x) && zahlungSperre(x) && zahlungSperre(x).seit > KR.addDaysISO(heute, -7)).length;
+  return { heute, wocheN, ue1, aktiv, aktivVor, fahrHeute, fahrVor, prDiese, prVor, offen, neuGesperrt, jeTag, jeWocheFahrt, prWoche };
+}
+const kzReihe = (n, f) => Array.from({ length: n }, (_, k) => f(n - 1 - k)); // älteste zuerst, letzter Wert = jetzt
+function kennzahlenHeute() { const z = heuteZahlen(); return heuteKacheln(z) + heuteDiagramme(z); }
+function heuteKacheln(z) {
+  const { heute, wocheN, ue1, aktiv, aktivVor, fahrHeute, fahrVor, prDiese, prVor, offen, neuGesperrt, jeTag, prWoche } = z, reihe = kzReihe;
   const sy = {
     schueler: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3.4 2.7-5 5.5-5s5 1.6 5.5 5"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 14.2c2.4-.3 4 1.2 4.5 4.3"/>',
     fahrt: '<path d="M4 15.5V12l1.8-4.5h12.4L20 12v3.5"/><path d="M3.5 15.5h17V18h-17z"/>',
     pruefung: '<path d="M6 21V4"/><path d="M6 5h11l-2.2 3.5L17 12H6"/>',
     euro: '<path d="M17 7.5A6 6 0 1 0 17 16.5"/><path d="M5 10.5h8M5 13.5h8"/>',
   };
-  const kacheln = bdKachelReihe(
+  return bdKachelReihe(
     bdKachel({ id: "schueler", href: "#schueler", symbol: sy.schueler, name: "Aktive Schüler", hinweis: "Der Vergleich mit der Vorwoche ist eine Näherung: er rechnet aus Anlegedatum und Archiv-Datum zurück.", wert: zahlDE(aktiv), wandel: bdWandel(aktiv, aktivVor), spark: bdMini(reihe(8, (i) => kzSchuelerAm(KR.addDaysISO(heute, -7 * i))), { titel: "Aktive Schüler, letzte 8 Wochen" }) }) +
     bdKachel({ id: "fahrstunden", href: "#kalender", symbol: sy.fahrt, name: "Fahrstunden heute (UE)", hinweis: "Gefahrene und geplante Fahrstunden, in Unterrichtseinheiten (UE).", wert: zahlDE(fahrHeute, fahrHeute % 1 ? 1 : 0), wandel: bdWandel(fahrHeute, fahrVor), spark: bdMini(reihe(14, (i) => ue1(jeTag[KR.addDaysISO(heute, -i)] || 0)), { titel: "Fahrstunden (UE) je Tag, letzte 14 Tage" }) }) +
     bdKachel({ id: "pruefungen", href: "#pruefungen?ansicht=kommend", symbol: sy.pruefung, name: "Prüfungen bis Sonntag", wert: zahlDE(prDiese), wandel: bdWandel(prDiese, prVor), spark: bdMini(reihe(8, (i) => prWoche[wocheN(i)] || 0), { titel: "Prüfungen je Woche, letzte 8 Wochen" }) }) +
@@ -628,21 +644,76 @@ function kennzahlenHeute() {
     (typeof agKachel === "function" ? agKachel() : "") + // R3 T2
     (typeof kontoKachel === "function" ? kontoKachel() : "") // R2 T5: „Offen gesamt“ (Euro), eigene Rechnung, nicht dasselbe wie die Kachel davor
   );
+}
+// Kurve „Fahrstunden je Woche“ und Ring „Schüler nach Stand“ (am PC unter den Kacheln von „Heute“)
+function heuteDiagramme(z) {
+  const { wocheN, ue1, jeWocheFahrt } = z || heuteZahlen(), reihe = kzReihe;
   const wochen = reihe(KZ_WOCHEN, (i) => ue1(jeWocheFahrt[wocheN(i)] || 0));
   const beschr = reihe(KZ_WOCHEN, (i) => "KW " + String(kalenderwoche(wocheN(i))).padStart(2, "0"));
   const st = kzStandTeile();
-  const diagramme = `<div class="kz-diagramme">
+  return `<div class="kz-diagramme">
     <div class="karte"><div class="karte-kopf"><h2>Fahrstunden je Woche</h2><span class="karte-unter" title="Gefahrene und geplante Fahrstunden, in UE">gefahrene und geplante UE, letzte ${KZ_WOCHEN} Wochen</span></div>${bdKurve(wochen, { beschriftung: beschr, hinweise: beschr.map((b, i) => i === KZ_WOCHEN - 1 ? b + " (laufende Woche)" : b), titel: "Fahrstunden (UE) je Woche, letzte 12 Wochen", einheit: "UE" })}</div>
     <div class="karte"><div class="karte-kopf"><h2>Schüler nach Stand</h2></div>${bdDonut([
       { name: "Theorie offen", wert: st.theorie, href: "#schueler" }, { name: "Praxis", wert: st.praxis, href: "#schueler" },
       { name: "Praxisprüfung geplant", wert: st.pruefung, href: "#pruefungen?ansicht=kommend" }, { name: "Wartet", wert: st.warte, href: "#schueler?sicht=warte" }], { titel: "Aktive Schüler nach Stand", mitte: "Schüler" })}</div>
   </div>`;
-  return kacheln + diagramme;
+}
+/* „Fristen und Warnungen“: EINE Liste für PC und Handy, neue Warnungen hier ergänzen (dann stehen sie auf beiden).
+   Je Eintrag { html, handy }. html = Zeile am PC. handy (freiwillig) = { gruppe, titel, satz, zahl, seit }, alles reiner Text: beim Einsetzen esc() benutzen.
+     gruppe: "rot" = Überfällig, "gelb" = Heute dran, "hinweis" = weitere Hinweise. Die Farbe am PC kann eine andere sein.
+     zahl: nur, wenn die Anzahl nicht schon im Satz steht. seit: „JJJJ-MM-TT“ oder leer.
+   Ohne handy zeigt das Handy den Text aus html. Ziel und data-luliste liest es immer aus html. */
+function heuteWarnungen() {
+  const heute = KR.todayISO(), f = zaehleFristen(), liste = [];
+  const w = (html, handy) => liste.push({ html, handy: handy || null });
+  const ohneLehrer = aktiveSchueler().filter((s) => !s.fahrlehrer_id).length;
+  if (f.gesperrt) w(`<a class="aufgabe rot" href="#fristen"><b>${f.gesperrt}</b> Reaktivierung${f.gesperrt === 1 ? "" : "en"} überfällig, ${euro((f.gesperrtSumme || 0))} offen</a>`, { gruppe: "rot", titel: f.gesperrt === 1 ? "Reaktivierung" : "Reaktivierungen", satz: `${f.gesperrt} überfällig, ${euro(f.gesperrtSumme || 0)} offen`, seit: f.gesperrtSeit });
+  if (f.pruefen) w(`<a class="aufgabe gelb" href="#fristen"><b>${f.pruefen}</b> Schüler mit möglicher Reaktivierung: in ClickClickDrive prüfen</a>`, { gruppe: "hinweis", zahl: f.pruefen, titel: f.pruefen === 1 ? "Mögliche Reaktivierung" : "Mögliche Reaktivierungen", satz: "in ClickClickDrive prüfen" });
+  if (f.bald) w(`<a class="aufgabe gelb" href="#fristen"><b>${f.bald}</b> Reaktivierung${f.bald === 1 ? "" : "en"} in den nächsten ${fristWerte().reaktivierung.bald_tage} Tagen fällig</a>`, { gruppe: "hinweis", zahl: f.bald, titel: f.bald === 1 ? "Reaktivierung bald" : "Reaktivierungen bald", satz: `in den nächsten ${fristWerte().reaktivierung.bald_tage} Tagen fällig` });
+  if (f.theorie) w(`<a class="aufgabe gelb" href="#fristen?ansicht=theorie"><b>${f.theorie}</b> Theorie läuft in ${fristWerte().theorie.vorwarn_tage} Tagen ab oder ist abgelaufen</a>`, { gruppe: "hinweis", zahl: f.theorie, titel: "Theorie", satz: `läuft in ${fristWerte().theorie.vorwarn_tage} Tagen ab oder ist abgelaufen` });
+  const pz = zaehlePruefungen();
+  if (pz.ohneErgebnis) w(`<a class="aufgabe rot" href="#pruefungen?ansicht=ergebnis"><b>${pz.ohneErgebnis}</b> Prüfung${pz.ohneErgebnis === 1 ? "" : "en"} ohne Ergebnis eingetragen</a>`, { gruppe: "gelb", titel: pz.ohneErgebnis === 1 ? "Prüfung" : "Prüfungen", satz: `${pz.ohneErgebnis} ohne Ergebnis` });
+  if (pz.appNeu) w(`<a class="aufgabe gelb" href="#pruefungen?ansicht=ergebnis"><b>${pz.appNeu}</b> Prüfungsergebnis${pz.appNeu === 1 ? "" : "se"} aus der App: in die Akte übernehmen</a>`, { gruppe: "gelb", titel: pz.appNeu === 1 ? "Ergebnis aus der App" : "Ergebnisse aus der App", satz: `${pz.appNeu} in die Akte übernehmen` });
+  if (pz.offeneHaken) w(`<a class="aufgabe gelb" href="#pruefungen"><b>${pz.offeneHaken}</b> Prüfung${pz.offeneHaken === 1 ? "" : "en"} in den nächsten 14 Tagen mit offenen Haken (Entgelt, TÜV, AS-Portal)</a>`, { gruppe: "hinweis", zahl: pz.offeneHaken, titel: pz.offeneHaken === 1 ? "Prüfung mit offenen Haken" : "Prüfungen mit offenen Haken", satz: "Entgelt, TÜV oder AS-Portal fehlt" });
+  const fcOffen = fcOffeneAbgaben();
+  if (fcOffen.length) w(`<a class="aufgabe gelb" href="#fahrchecks?z=vor"><b>${fcOffen.length}</b> Fahrcheck-Abgabe${fcOffen.length === 1 ? "" : "n"} für ${esc(datumDE(fcOffen[0].von))}–${esc(datumDE(fcOffen[0].bis))} noch nicht bestätigt</a>`, { gruppe: "hinweis", zahl: fcOffen.length, titel: "Fahrcheck", satz: `${fcOffen.length === 1 ? "Abgabe" : "Abgaben"} ${datumDE(fcOffen[0].von)} bis ${datumDE(fcOffen[0].bis)} nicht bestätigt` });
+  const neuVerk = S.verkaeufe.filter((v) => v.status === "empfohlen").length;
+  if (neuVerk) w(`<a class="aufgabe" href="#verkaeufe"><b>${neuVerk}</b> neue Empfehlung${neuVerk === 1 ? "" : "en"} (Akademie/Simulator): Zugang ausgeben, Zahlung eintragen</a>`, { gruppe: "hinweis", zahl: neuVerk, titel: neuVerk === 1 ? "Neue Empfehlung" : "Neue Empfehlungen", satz: "Zugang ausgeben, Zahlung eintragen" });
+  const ungelesen = S.notizen.filter((n) => !n.erledigt_am && !S.gelesen.some((g) => g.notiz_id === n.id) && aktiveSchueler().some((x) => x.id === n.schueler_id));
+  if (ungelesen.length) w(`<a class="aufgabe gelb" href="#schueler?notiz=ungelesen"><b>${ungelesen.length}</b> Notiz${ungelesen.length === 1 ? "" : "en"} an Fahrlehrer noch nicht gelesen</a>`, { gruppe: "hinweis", zahl: ungelesen.length, titel: ungelesen.length === 1 ? "Notiz an Fahrlehrer" : "Notizen an Fahrlehrer", satz: "noch nicht gelesen" });
+  const beiGesperrten = aktiveSchueler().filter((x) => x.fahrlehrer_id && (S.lehrer.find((l) => l.id === x.fahrlehrer_id) || {}).aktiv === false).length;
+  if (beiGesperrten) w(`<a class="aufgabe rot" href="#schueler"><b>${beiGesperrten}</b> Schüler ${beiGesperrten === 1 ? "gehört" : "gehören"} zu einem gesperrten Fahrlehrer: neu zuweisen (Bereich „Auslastung“ zeigt, wer Platz hat)</a>`, { gruppe: "gelb", titel: "Gesperrter Fahrlehrer", satz: `${beiGesperrten} Schüler neu zuweisen` });
+  if (ohneLehrer) w(`<a class="aufgabe rot" href="#schueler?lehrer=ohne"><b>${ohneLehrer}</b> ${ohneLehrer === 1 ? "Schüler hat" : "Schüler haben"} noch keinen Fahrlehrer</a>`, { gruppe: "gelb", titel: "Ohne Fahrlehrer", satz: `${ohneLehrer} Schüler` });
+  if (f.antragAb) w(`<a class="aufgabe rot" href="#fristen?ansicht=antrag"><b>${f.antragAb}</b> ${f.antragAb === 1 ? "Führerscheinantrag" : "Führerscheinanträge"} abgelaufen: neu stellen</a>`, { gruppe: "rot", titel: f.antragAb === 1 ? "Führerscheinantrag" : "Führerscheinanträge", satz: `${f.antragAb} abgelaufen, neu stellen`, seit: f.antragAbSeit });
+  if (f.antragBald) w(`<a class="aufgabe gelb" href="#fristen?ansicht=antrag"><b>${f.antragBald}</b> ${f.antragBald === 1 ? "Führerscheinantrag läuft" : "Führerscheinanträge laufen"} in den nächsten ${fristWerte().antrag.bald_tage} Tagen ab</a>`, { gruppe: "hinweis", zahl: f.antragBald, titel: f.antragBald === 1 ? "Führerscheinantrag" : "Führerscheinanträge", satz: `${f.antragBald === 1 ? "läuft" : "laufen"} in den nächsten ${fristWerte().antrag.bald_tage} Tagen ab` });
+  if (f.fristAb) w(`<a class="aufgabe rot" href="#fristen?ansicht=antrag"><b>${f.fristAb}</b> ${f.fristAb === 1 ? "Schüler hat" : "Schüler haben"} die Theorie-Frist der Behörde überschritten</a>`, { gruppe: "rot", titel: "Theorie-Frist der Behörde", satz: `${f.fristAb} Schüler ${f.fristAb === 1 ? "hat" : "haben"} sie überschritten` });
+  if (f.fristBald) w(`<a class="aufgabe gelb" href="#fristen?ansicht=antrag"><b>${f.fristBald}</b> Theorie-Frist${f.fristBald === 1 ? " läuft" : "en laufen"} in ${fristWerte().behoerde.bald_tage} Tagen ab</a>`, { gruppe: "hinweis", zahl: f.fristBald, titel: "Theorie-Frist der Behörde", satz: `läuft in ${fristWerte().behoerde.bald_tage} Tagen ab` });
+  if (f.umPruefen) w(`<a class="aufgabe gelb" href="#fristen?ansicht=umschreiber"><b>${f.umPruefen}</b> Umschreiber: Land oder „Wohnsitz seit“ prüfen (sonst keine 6-Monats-Warnung)</a>`, { gruppe: "hinweis", zahl: f.umPruefen, titel: "Umschreiber", satz: "Land oder „Wohnsitz seit“ prüfen" });
+  if (f.umAb) w(`<a class="aufgabe rot" href="#fristen?ansicht=umschreiber"><b>${f.umAb}</b> Umschreiber: ausländischer Führerschein gilt nicht mehr (darf nicht selbst fahren)</a>`, { gruppe: "rot", titel: "Umschreiber", satz: `${f.umAb} ${f.umAb === 1 ? "darf" : "dürfen"} nicht mehr selbst fahren` });
+  if (f.umBald) w(`<a class="aufgabe gelb" href="#fristen?ansicht=umschreiber"><b>${f.umBald}</b> Umschreiber: ausländischer Führerschein gilt nur noch bis zu ${fristWerte().umschreiber.bald_tage} Tage</a>`, { gruppe: "hinweis", zahl: f.umBald, titel: "Umschreiber", satz: `Führerschein gilt nur noch bis zu ${fristWerte().umschreiber.bald_tage} Tage` });
+  // Fristen der Fahrlehrer (eigener Führerschein, Schlüsselzahl 95, Fortbildung): eine Zeile je Fahrlehrer
+  for (const l of S.lehrer.filter((y) => y.aktiv !== false)) {
+    const fr = KR.fahrlehrerFristen(l, heute).filter((x) => x.stufe !== "ok"); if (!fr.length) continue;
+    const weg = fr.filter((x) => x.stufe === "abgelaufen");
+    w(`<a class="aufgabe ${weg.length ? "rot" : "gelb"}" href="#team"><span class="fl-name">${esc(l.name || l.email)}</span>: ${fr.map((x) => `${esc(x.titel)} ${x.stufe === "abgelaufen" ? "abgelaufen seit" : "läuft ab am"} ${esc(datumDE(x.bis))}`).join(", ")}</a>`,
+      { gruppe: weg.length ? "rot" : "hinweis", titel: l.name || l.email, satz: fr.map((x) => x.titel + (x.stufe === "abgelaufen" ? " abgelaufen" : " bis " + datumDE(x.bis))).join(", "), seit: weg.map((x) => x.bis).sort()[0] });
+  }
+  const lcZeile = lcAbgleichZeile(); if (lcZeile) w(lcZeile, lcZeile.startsWith('<a class="aufgabe rot"') ? { gruppe: "rot", titel: "Buchungskalender", satz: "Termine kommen gerade nicht an" }
+    : { gruppe: "gelb", titel: "Buchungskalender", satz: `${Number(S.lcAbgleich.abweichungen)} ${Number(S.lcAbgleich.abweichungen) === 1 ? "Termin passt" : "Termine passen"} nicht zum Kompass` });
+  if (f.ohneDatum) w(`<a class="aufgabe" href="#fristen?ansicht=ohne"><b>${f.ohneDatum}</b> Schüler ohne Vertragsdatum</a>`, { gruppe: "hinweis", zahl: f.ohneDatum, titel: "Vertragsdatum fehlt", satz: "in der Akte eintragen" });
+  if (typeof luHeuteHinweise === "function") for (const z of luHeuteHinweise()) w(z); // W16 Teil 3: Erste Hilfe unbezahlt, lange ohne Fahrstunde
+  return liste;
+}
+// „Von dir an andere vergeben, noch offen“ und „Kürzlich erledigt, 7 Tage“ (PC und Handy)
+function aufgabenVonMir() { return S.sitzung ? sortiereAufgaben(offeneAufgabenAlle().filter((a) => a.von_person_id === S.sitzung.id && (a.fuer_profil_id || (a.fuer_person_id && a.fuer_person_id !== S.sitzung.id)))) : []; }
+function aufgabenKuerzlich(alleZeigen) {
+  const grenze7 = KR.addDaysISO(KR.todayISO(), -7), sichtbar = aufgabeSichtbar();
+  return S.aufgaben.filter((a) => a.erledigt_am && String(a.erledigt_am).slice(0, 10) >= grenze7 && sichtbar(a)
+    && (alleZeigen || !S.sitzung || (!a.fuer_person_id && !a.fuer_profil_id) || a.fuer_person_id === S.sitzung.id || a.von_person_id === S.sitzung.id))
+    .sort((a, b) => String(b.erledigt_am).localeCompare(String(a.erledigt_am))).slice(0, 15);
 }
 function renderHeute() {
   const heute = KR.todayISO();
-  const anzahlAktiv = aktiveSchueler().length;
-  const ohneLehrer = aktiveSchueler().filter((s) => !s.fahrlehrer_id).length;
   const termineHeute = S.termine
     .filter((t) => t.datum === heute && t.art !== "block")
     .sort((a, b) => String(a.von || "").localeCompare(String(b.von || "")));
@@ -656,51 +727,15 @@ function renderHeute() {
   const liste = `<div class="karte"><div class="karte-kopf"><h2>Termine heute, ${esc(datumDE(heute))}</h2></div>
     ${termineHeute.length ? `<table class="tabelle"><thead><tr><th>Zeit</th><th>Fahrlehrer</th><th>Schüler</th><th>Art</th><th>Fahrzeug</th></tr></thead><tbody>${zeilen}</tbody></table>`
       : `<p class="leer">Heute stehen keine Termine im Kalender.</p>`}</div>`;
-  const f = zaehleFristen();
-  const aufgaben = [];
-  if (f.gesperrt) aufgaben.push(`<a class="aufgabe rot" href="#fristen"><b>${f.gesperrt}</b> Reaktivierung${f.gesperrt === 1 ? "" : "en"} überfällig, ${euro((f.gesperrtSumme || 0))} offen</a>`);
-  if (f.pruefen) aufgaben.push(`<a class="aufgabe gelb" href="#fristen"><b>${f.pruefen}</b> Schüler mit möglicher Reaktivierung: in ClickClickDrive prüfen</a>`);
-  if (f.bald) aufgaben.push(`<a class="aufgabe gelb" href="#fristen"><b>${f.bald}</b> Reaktivierung${f.bald === 1 ? "" : "en"} in den nächsten ${fristWerte().reaktivierung.bald_tage} Tagen fällig</a>`);
-  if (f.theorie) aufgaben.push(`<a class="aufgabe gelb" href="#fristen?ansicht=theorie"><b>${f.theorie}</b> Theorie läuft in ${fristWerte().theorie.vorwarn_tage} Tagen ab oder ist abgelaufen</a>`);
-  const pz = zaehlePruefungen();
-  if (pz.ohneErgebnis) aufgaben.push(`<a class="aufgabe rot" href="#pruefungen?ansicht=ergebnis"><b>${pz.ohneErgebnis}</b> Prüfung${pz.ohneErgebnis === 1 ? "" : "en"} ohne Ergebnis eingetragen</a>`);
-  if (pz.appNeu) aufgaben.push(`<a class="aufgabe gelb" href="#pruefungen?ansicht=ergebnis"><b>${pz.appNeu}</b> Prüfungsergebnis${pz.appNeu === 1 ? "" : "se"} aus der App: in die Akte übernehmen</a>`);
-  if (pz.offeneHaken) aufgaben.push(`<a class="aufgabe gelb" href="#pruefungen"><b>${pz.offeneHaken}</b> Prüfung${pz.offeneHaken === 1 ? "" : "en"} in den nächsten 14 Tagen mit offenen Haken (Entgelt, TÜV, AS-Portal)</a>`);
-  const fcOffen = fcOffeneAbgaben();
-  if (fcOffen.length) aufgaben.push(`<a class="aufgabe gelb" href="#fahrchecks?z=vor"><b>${fcOffen.length}</b> Fahrcheck-Abgabe${fcOffen.length === 1 ? "" : "n"} für ${esc(datumDE(fcOffen[0].von))}–${esc(datumDE(fcOffen[0].bis))} noch nicht bestätigt</a>`);
-  const neuVerk = S.verkaeufe.filter((v) => v.status === "empfohlen").length;
-  if (neuVerk) aufgaben.push(`<a class="aufgabe" href="#verkaeufe"><b>${neuVerk}</b> neue Empfehlung${neuVerk === 1 ? "" : "en"} (Akademie/Simulator): Zugang ausgeben, Zahlung eintragen</a>`);
-  const ungelesen = S.notizen.filter((n) => !n.erledigt_am && !S.gelesen.some((g) => g.notiz_id === n.id) && aktiveSchueler().some((x) => x.id === n.schueler_id));
-  if (ungelesen.length) aufgaben.push(`<a class="aufgabe gelb" href="#schueler?notiz=ungelesen"><b>${ungelesen.length}</b> Notiz${ungelesen.length === 1 ? "" : "en"} an Fahrlehrer noch nicht gelesen</a>`);
-  const beiGesperrten = aktiveSchueler().filter((x) => x.fahrlehrer_id && (S.lehrer.find((l) => l.id === x.fahrlehrer_id) || {}).aktiv === false).length;
-  if (beiGesperrten) aufgaben.push(`<a class="aufgabe rot" href="#schueler"><b>${beiGesperrten}</b> Schüler ${beiGesperrten === 1 ? "gehört" : "gehören"} zu einem gesperrten Fahrlehrer: neu zuweisen (Bereich „Auslastung“ zeigt, wer Platz hat)</a>`);
-  if (ohneLehrer) aufgaben.push(`<a class="aufgabe rot" href="#schueler?lehrer=ohne"><b>${ohneLehrer}</b> ${ohneLehrer === 1 ? "Schüler hat" : "Schüler haben"} noch keinen Fahrlehrer</a>`);
-  if (f.antragAb) aufgaben.push(`<a class="aufgabe rot" href="#fristen?ansicht=antrag"><b>${f.antragAb}</b> ${f.antragAb === 1 ? "Führerscheinantrag" : "Führerscheinanträge"} abgelaufen: neu stellen</a>`);
-  if (f.antragBald) aufgaben.push(`<a class="aufgabe gelb" href="#fristen?ansicht=antrag"><b>${f.antragBald}</b> ${f.antragBald === 1 ? "Führerscheinantrag läuft" : "Führerscheinanträge laufen"} in den nächsten ${fristWerte().antrag.bald_tage} Tagen ab</a>`);
-  if (f.fristAb) aufgaben.push(`<a class="aufgabe rot" href="#fristen?ansicht=antrag"><b>${f.fristAb}</b> ${f.fristAb === 1 ? "Schüler hat" : "Schüler haben"} die Theorie-Frist der Behörde überschritten</a>`);
-  if (f.fristBald) aufgaben.push(`<a class="aufgabe gelb" href="#fristen?ansicht=antrag"><b>${f.fristBald}</b> Theorie-Frist${f.fristBald === 1 ? " läuft" : "en laufen"} in ${fristWerte().behoerde.bald_tage} Tagen ab</a>`);
-  if (f.umPruefen) aufgaben.push(`<a class="aufgabe gelb" href="#fristen?ansicht=umschreiber"><b>${f.umPruefen}</b> Umschreiber: Land oder „Wohnsitz seit“ prüfen (sonst keine 6-Monats-Warnung)</a>`);
-  if (f.umAb) aufgaben.push(`<a class="aufgabe rot" href="#fristen?ansicht=umschreiber"><b>${f.umAb}</b> Umschreiber: ausländischer Führerschein gilt nicht mehr (darf nicht selbst fahren)</a>`);
-  if (f.umBald) aufgaben.push(`<a class="aufgabe gelb" href="#fristen?ansicht=umschreiber"><b>${f.umBald}</b> Umschreiber: ausländischer Führerschein gilt nur noch bis zu ${fristWerte().umschreiber.bald_tage} Tage</a>`);
-  // Fristen der Fahrlehrer (eigener Führerschein, Schlüsselzahl 95, Fortbildung): eine Zeile je Fahrlehrer
-  for (const l of S.lehrer.filter((y) => y.aktiv !== false)) {
-    const fr = KR.fahrlehrerFristen(l, heute).filter((x) => x.stufe !== "ok"); if (!fr.length) continue;
-    aufgaben.push(`<a class="aufgabe ${fr.some((x) => x.stufe === "abgelaufen") ? "rot" : "gelb"}" href="#team"><span class="fl-name">${esc(l.name || l.email)}</span>: ${fr.map((x) => `${esc(x.titel)} ${x.stufe === "abgelaufen" ? "abgelaufen seit" : "läuft ab am"} ${esc(datumDE(x.bis))}`).join(", ")}</a>`);
-  }
-  const lcZeile = lcAbgleichZeile(); if (lcZeile) aufgaben.push(lcZeile);
-  if (f.ohneDatum) aufgaben.push(`<a class="aufgabe" href="#fristen?ansicht=ohne"><b>${f.ohneDatum}</b> Schüler ohne Vertragsdatum</a>`);
   // 1) Für dich: Aufgaben an mich (oder an alle), Überfälliges und Dringendes zuerst
   const alleZeigen = fristenParam("alle") === "1";
   const fuer = alleZeigen ? sortiereAufgaben(offeneAufgabenAlle()) : fuerMich();
   // Aufgaben mit späterem Datum erscheinen erst an dem Tag (alle sieht man unter „Alle offenen“)
   const zeigen = fuer.filter((a) => alleZeigen || aufgabeStufe(a) !== "spaeter" || !a.faellig_am);
   const spaeter = fuer.length - zeigen.length;
-  const vonMir = S.sitzung ? sortiereAufgaben(offeneAufgabenAlle().filter((a) => a.von_person_id === S.sitzung.id && (a.fuer_profil_id || (a.fuer_person_id && a.fuer_person_id !== S.sitzung.id)))) : [];
+  const vonMir = aufgabenVonMir();
   const hallo = S.sitzung ? `Hallo ${esc(S.sitzung.name)}` : "Aufgaben";
-  const grenze7 = KR.addDaysISO(heute, -7), sichtbar = aufgabeSichtbar();
-  const kuerzlich = S.aufgaben.filter((a) => a.erledigt_am && String(a.erledigt_am).slice(0, 10) >= grenze7 && sichtbar(a)
-    && (alleZeigen || !S.sitzung || (!a.fuer_person_id && !a.fuer_profil_id) || a.fuer_person_id === S.sitzung.id || a.von_person_id === S.sitzung.id))
-    .sort((a, b) => String(b.erledigt_am).localeCompare(String(a.erledigt_am))).slice(0, 15);
+  const kuerzlich = aufgabenKuerzlich(alleZeigen);
   const fuerKarte = `<div class="karte fuer-dich"><div class="karte-kopf"><h2>${hallo}${S.sitzung ? " – für dich" : ""} (${zeigen.length})</h2>
       <div class="knopfreihe"><div class="tabs klein" role="tablist"><a class="tab" href="#heute"${alleZeigen ? "" : ' aria-current="page"'}>${S.sitzung ? "Für mich" : "Wichtig"}</a><a class="tab" href="#heute?alle=1"${alleZeigen ? ' aria-current="page"' : ""}>Alle offenen</a></div>
       <button class="knopf haupt" id="agNeu" type="button">+ Aufgabe</button></div></div>
@@ -711,7 +746,7 @@ function renderHeute() {
       <div class="notiz-aktion"><button type="button" class="knopf klein" data-hagoeffnen="${esc(a.id)}">Wieder öffnen</button></div></li>`).join("")}</ul></details>` : ""}
     ${vonMir.length ? `<details class="von-mir"><summary>Von dir an andere vergeben, noch offen (${vonMir.length})</summary><ul class="notizliste">${vonMir.map((a) => aufgabeZeile(a, true)).join("")}</ul></details>` : ""}
     <p class="leise klein legende"><span class="leg-teil"><span class="punkt-rot"></span> rot = überfällig oder dringend</span><span class="leg-teil"><span class="punkt-orange"></span> orange = heute fällig</span><span class="leg-teil"><span class="punkt-grau"></span> grau = später</span></p></div>`;
-  if (typeof luHeuteHinweise === "function") aufgaben.push(...luHeuteHinweise()); // W16 Teil 3: Erste Hilfe unbezahlt, lange ohne Fahrstunde
+  const aufgaben = heuteWarnungen().map((x) => x.html);
   const todo = `<div class="karte"><div class="karte-kopf"><h2>Fristen und Warnungen</h2></div>${aufgaben.length ? `<div class="aufgaben">${aufgaben.join("")}</div>` : `<p class="leer">Gerade ist nichts offen.</p>`}</div>`;
   return kennzahlenHeute() + fuerKarte + todo + (typeof fpHeuteHTML === "function" ? fpHeuteHTML() : "") + liste; // W44: fällige Fristen der Autos
 }
@@ -891,16 +926,17 @@ function wartendeSchueler() { return aktiveSchueler().filter((x) => wartetArt(x)
 function ohneVertragsdatum(s, r) { return r.stufe === "ohne_datum" || (r.stufe === "entfaellt" && !!s && s.reakt_status !== "befreit" && !KR.reaktFaellig(s)); }
 function zaehleFristen() {
   const heute = KR.todayISO();
-  const z = { gesperrt: 0, pruefen: 0, bald: 0, theorie: 0, ohneDatum: 0, handeln: 0, antragAb: 0, antragBald: 0, fristAb: 0, fristBald: 0, umAb: 0, umBald: 0, umPruefen: 0 };
+  const z = { gesperrt: 0, pruefen: 0, bald: 0, theorie: 0, ohneDatum: 0, handeln: 0, antragAb: 0, antragBald: 0, fristAb: 0, fristBald: 0, umAb: 0, umBald: 0, umPruefen: 0, gesperrtSeit: "", antragAbSeit: "" };
+  const frueher = (alt, neu) => !neu || (alt && alt <= neu) ? alt : neu; // ältestes Datum für „seit“
   for (const s of aktiveSchueler()) {
     const r = KR.reaktInfo(s, heute), t = KR.theorieInfo(s, heute);
-    if (r.stufe === "gesperrt") { z.gesperrt++; z.gesperrtSumme = (z.gesperrtSumme || 0) + reaktBetrag(s); }
+    if (r.stufe === "gesperrt") { z.gesperrt++; z.gesperrtSumme = (z.gesperrtSumme || 0) + reaktBetrag(s); z.gesperrtSeit = frueher(z.gesperrtSeit, r.faellig); }
     else if (r.stufe === "pruefen_faellig") z.pruefen++;
     else if (r.stufe === "bald") z.bald++;
     if (ohneVertragsdatum(s, r)) z.ohneDatum++;
     if (t.stufe === "abgelaufen" || t.stufe === "bald" || t.stufe === "demnaechst") z.theorie++;
     const a = KR.antragInfo(s, heute);
-    if (a.stufe === "abgelaufen") z.antragAb++;
+    if (a.stufe === "abgelaufen") { z.antragAb++; z.antragAbSeit = frueher(z.antragAbSeit, a.ablauf); }
     else if (a.stufe === "bald") z.antragBald++;
     const tf = KR.theorieFristInfo(s, heute), u = KR.umschreibInfo(s, heute);
     if (tf.stufe === "abgelaufen") z.fristAb++; else if (tf.stufe === "bald") z.fristBald++;
@@ -2594,7 +2630,7 @@ function akteEntwurfRetten() {
 }
 document.addEventListener("click", (e) => {
   if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !akteEntwurfText()) return;
-  const a = e.target.closest && e.target.closest("#kopfZurueck, #nav a, #ansicht a[href^='#']");
+  const a = e.target.closest && e.target.closest("#kopfZurueck, #nav a, .h-leiste a, #ansicht a[href^='#']");
   if (!a) return;
   const h = a.getAttribute("href");
   if (h === "#" || (h && h === location.hash)) return;
@@ -6032,7 +6068,7 @@ function geistMachen(dlg) {
     });
     kopie.querySelectorAll("[id],[name],[for],[autofocus]").forEach((e) => { e.removeAttribute("id"); e.removeAttribute("name"); e.removeAttribute("for"); e.removeAttribute("autofocus"); });
     const grund = document.createElement("div"); grund.className = "geist-grund";
-    const box = document.createElement("div"); box.className = "dialog geist"; box.innerHTML = kopie.innerHTML;
+    const box = document.createElement("div"); box.className = "dialog geist" + (dlg.classList.contains("h-gespraech") ? " h-gespraech" : ""); box.innerHTML = kopie.innerHTML;
     box.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;max-height:none;`;
     root.append(grund, box);
     document.body.appendChild(host);
@@ -6209,6 +6245,7 @@ async function ladeDaten() {
     S.notizen = (notizen && !notizen.error && notizen.data) || [];   // Notizen sind Zusatz: Fehler ignorieren
     S.gelesen = (gelesen && !gelesen.error && gelesen.data) || [];
     const agAlle = (aufgaben && !aufgaben.error && aufgaben.data) || [];   // Aufgaben sind Zusatz: Fehler ignorieren
+    S.aufgabenFehler = !aufgaben || !!aufgaben.error;   // dann darf am Handy nicht „Alles erledigt“ dastehen
     S.aufgaben = agAlle.filter((a) => !a.geloescht_am);
     S.aufgabenKorb = agAlle.filter((a) => a.geloescht_am);   // R3 T2: Papierkorb
     // fehlen die Spalten (alte Datenbank): false; ein anderer Ladefehler behält den letzten Stand
@@ -6258,7 +6295,7 @@ async function ladeDaten() {
     $("status").title = hm ? "Neu laden hat nicht geklappt (keine Verbindung?). Angezeigt wird der Stand von " + hm + " Uhr. Es wird alle 2 Minuten erneut versucht." : "Daten konnten nicht geladen werden (keine Verbindung?).";
     if (!S.ladeFehlerGemeldet) {
       S.ladeFehlerGemeldet = true;
-      toast(hm ? "Daten nicht aktuell: Neu laden hat nicht geklappt. Du siehst den Stand von " + hm + " Uhr. Bitte Internet prüfen – es wird alle 2 Minuten erneut versucht." : "Daten konnten nicht geladen werden. Bitte Internet prüfen und „Aktualisieren“ drücken.", true);
+      toast(hm ? "Daten nicht aktuell: Neu laden hat nicht geklappt. Du siehst den Stand von " + hm + " Uhr. Bitte Internet prüfen – es wird alle 2 Minuten erneut versucht." : "Daten konnten nicht geladen werden. Bitte Internet prüfen und " + (istHandy() ? "oben auf den runden Pfeil tippen." : "„Aktualisieren“ drücken."), true);
     }
     zeichne();
   }

@@ -1,0 +1,732 @@
+// Büro am Handy („Posteingang“, buero-handy.js und buero-handy.css): weiß, Leiste unten, „Heute“ als Eingang, „Mehr“ als Seite.
+// Alles mit erfundenen Daten aus buero-vorfuehrung.js, kein Netz (der Browser erreicht nur diesen Rechner).
+//
+// P  Der PC ab 901 px bleibt gleich, auch beim Drucken        A  Aufgaben: Erledigt, Zurückholen, Bearbeiten, Löschen, Fehler, Plus
+// F  Farben: am Handy immer hell und gut lesbar               Z  Zustände: leer, ohne Netz, erstes Laden, nicht alles geladen
+// R  Je Rolle: jeder Bereich erreichbar, Sperren, Wechseln    V  Zurück-Taste, angefangener Text, Drehen
+// E  Eingang: jede PC-Warnung, Zahlen, Filter, Termine        L  Platz: letzter Knopf frei, 44 px, kein seitliches Scrollen, Druck
+// M  Gemischte alte und neue Dateien: das ganze Menü muss immer erreichbar sein
+// D  Doppeltipp: Der zweite schnelle Tipp trifft nie etwas anderes als der erste, Blättern, Zurück und Tastatur bleiben schnell
+//
+// Aufruf:      NODE_PATH=$(npm root -g) node scripts/buero-handy-test.mjs        Einzeln: NUR=E1,Z2 oder NUR=E
+// Gegenprobe:  KOMPASS_ROOT=/pfad/anderer/stand      Bilder: BILDER=/ordner      Gleichzeitig: SPUREN=3
+// Schrift wie auf anderen Rechnern gerundet: SCHRIFT=full (oder none, slight, medium)
+// Einmalig beim Umbau:  VORHER=<commit>  vergleicht den PC (HTML und alle berechneten Stile) mit diesem Stand (Fall P3)
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const HIER = join(fileURLToPath(new URL(".", import.meta.url)), "..");
+const ROOT = process.env.KOMPASS_ROOT || HIER;
+const { bauDaten, vorfuehrZusatz } = require(join(HIER, "buero-vorfuehrung.js"));
+const NUR = (process.env.NUR || "").split(",").filter(Boolean);
+const SPUREN = Number(process.env.SPUREN) || 3;
+const BILDER = process.env.BILDER || "";
+// Letzter Stand ohne Handy-Ansicht (v221): von hier kommen die „alten Dateien“ in M
+const ALT = process.env.ALT_STAND || "2966a9a1e0b477f32239030825019515b82fe2a7";
+const UHR = "2026-12-02T09:30:00+01:00", HEUTE = UHR.slice(0, 10); // Mittwochvormittag
+const lies = (datei) => readFile(join(ROOT, datei), "utf8");
+const ausGit = (stand, datei) => execFileSync("git", ["-C", HIER, "show", `${stand}:${datei}`], { maxBuffer: 64 * 1024 * 1024 }); // fehlt der Stand, ist das ein Fehler (nie still überspringen)
+
+/* ---------- Server, Browser, Ergebnis ---------- */
+const TYPEN = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
+const zuMachen = [];
+// ersatz: { "buero.js": Inhalt } = andere Fassung, null = Datei fehlt. stand: alle Dateien aus diesem Commit
+async function starteServer(ersatz = {}, stand = "") {
+  const sv = createServer(async (anfrage, antwort) => {
+    try {
+      const pfad = normalize(decodeURIComponent(anfrage.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "").replace(/^\//, "");
+      if (pfad in ersatz && ersatz[pfad] === null) throw new Error("fehlt");
+      const inhalt = pfad in ersatz ? ersatz[pfad] : stand ? ausGit(stand, pfad) : await readFile(join(ROOT, pfad));
+      antwort.writeHead(200, { "Content-Type": TYPEN[extname(pfad)] || "application/octet-stream", "Cache-Control": stand ? "max-age=600" : "no-store" }); antwort.end(inhalt);
+    } catch { antwort.writeHead(404); antwort.end(); }
+  });
+  await new Promise((ok) => sv.listen(0, "127.0.0.1", ok));
+  zuMachen.push(() => sv.close());
+  return `http://127.0.0.1:${sv.address().port}/`;
+}
+const basis = await starteServer();
+const browser = await chromium.launch(Object.assign({ args: [...(process.env.SCHRIFT ? ["--font-render-hinting=" + process.env.SCHRIFT] : []), "--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"] }, process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}));
+
+let okZahl = 0, fehlerZahl = 0;
+// Eine Prüfung. probleme: leer, null oder Liste aus soll(...) = in Ordnung
+function pruefe(id, text, ...probleme) {
+  const p = probleme.flat().filter(Boolean);
+  if (!p.length) { okZahl++; console.log(`ok  ${id} ${text}`); } else { fehlerZahl++; console.log(`FEHLER  ${id} ${text}: ${p.slice(0, 6).join(" | ")}${p.length > 6 ? ` | und ${p.length - 6} weitere` : ""}`); }
+}
+const kurz = (x) => (typeof x === "string" ? x : JSON.stringify(x) || String(x)).replace(/\s+/g, " ").slice(0, 400);
+const soll = (gut, text, ist) => (gut ? null : text + (ist === undefined ? "" : ", ist: " + kurz(ist)));
+const gleich = (ist, erwartet, text) => soll(JSON.stringify(ist) === JSON.stringify(erwartet), `${text}, erwartet: ${kurz(erwartet)}`, ist);
+const FAELLE = [];
+const fall = (id, fn) => { if (!NUR.length || NUR.includes(id) || NUR.includes(id[0])) FAELLE.push({ id, fn }); };
+
+/* ---------- Eine Büro-Seite öffnen ---------- */
+const KONTO = { leitung: "ad-1", fahrend: "ad-2", buero: "bu-1", super: "sa-1" }; // fahrend = Leitung, die selbst fährt
+const WARTEN = 12000;
+/* o.rolle, o.w, o.h, o.hash; o.dunkel (Gerät steht auf dunkel, Vorgabe ja); o.daten(tabellen) ändert die Beispieldaten;
+   o.vorher läuft im Browser vor allen Dateien; o.fest hält die Uhr an; o.laden = false wartet nicht auf die Daten; o.halt = Tabellen, deren Antwort ausbleibt, bis der Test window.__halt = [] setzt */
+const HALT = `;(() => { const neu = window.supabase.createClient; window.supabase.createClient = (...a) => { const s = neu(...a), P = Object.getPrototypeOf(s.from("x")), alt = P.then;
+  P.then = function (ok, nein) { const los = async () => { while (window.__halt.includes(this.name)) await new Promise((r) => setTimeout(r, 50)); }; return window.__halt.includes(this.name) ? los().then(() => new Promise((a, b) => alt.call(this, a, b))).then(ok, nein) : alt.call(this, ok, nein); }; return s; }; })();`;
+async function seite(o = {}) {
+  const { w = 412, h = 915, rolle = "leitung", hash = "heute", dunkel = true, url = basis } = o, tipp = o.tipp ?? w <= 915;
+  const d = bauDaten(HEUTE), alleProfile = d.tabellen.profiles;
+  vorfuehrZusatz(d.tabellen, HEUTE);
+  d.tabellen.profiles.push(...alleProfile.filter((p) => p.id === "sa-1"));
+  if (rolle === "fahrend") d.tabellen.profiles.push({ id: "ad-2", name: "Frieda Leitung", email: "ad-2@example.org", rolle: "fahrschule_admin", faehrt_selbst: true, fahrschule_id: d.FS, aktiv: true, agb_akzeptiert_version: "1.0" });
+  if (o.daten) o.daten(d.tabellen);
+  const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: tipp, hasTouch: tipp, colorScheme: dunkel ? "dark" : "light", locale: "de-DE", timezoneId: "Europe/Berlin", serviceWorkers: "block", reducedMotion: "reduce" });
+  const p = await c.newPage(); p.setDefaultTimeout(WARTEN);
+  p.konsole = []; p.uhrSteht = !!o.fest;
+  p.on("pageerror", (e) => p.konsole.push(String(e)));
+  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_FAILED/.test(m.text())) p.konsole.push(m.text().slice(0, 200)); });
+  await p.route("**/*", (r) => (r.request().url().startsWith(url) ? r.continue() : r.abort()));
+  await p.route("**/vendor/supabase-js-*.js", async (r) => r.fulfill({ contentType: "text/javascript", body: await lies("buero-vorfuehrung.js") + (o.halt ? `;window.__halt = ${JSON.stringify(o.halt)}` + HALT : "") }));
+  await p.addInitScript(([tabellen, konten, session]) => { let weg = false; try { weg = sessionStorage.getItem("test-abgemeldet") === "1"; } catch (e) { /* kein Speicher */ } window.__FAKE = { tabellen, konten, session: weg ? null : session }; }, [d.tabellen, d.konten, o.ohneKonto ? null : { user: { id: KONTO[rolle], email: KONTO[rolle] + "@example.org" } }]);
+  if (o.vorher) await p.addInitScript(o.vorher);
+  if (o.fest) await p.clock.setFixedTime(new Date(UHR)); else { await p.clock.install({ time: new Date(o.uhr || UHR).getTime() }); await p.clock.resume(); }
+  await p.goto(url + "buero.html#" + hash);
+  if (o.laden === false) return p;
+  if (rolle === "buero") await anmelden(p, "Paula Muster", "7352");
+  await bis(p, () => S.geladenAm && !document.getElementById("app").hidden && !/lade/.test(document.getElementById("statusText").textContent), "Daten geladen");
+  // Fenster beim Start („Neue Aufgaben“) schließen
+  await p.waitForTimeout(350);
+  const start = p.locator("dialog[data-festhalten][open] footer .haupt"); if (await start.count()) { await start.click(); await bis(p, () => !document.querySelector("dialog[open]"), "Start-Fenster zu"); }
+  await ruhe(p);
+  return p;
+}
+async function bis(p, fn, was, arg) { try { await p.waitForFunction(fn, arg, { timeout: WARTEN, polling: 50 }); } catch (e) { throw new Error("gewartet auf: " + was + " (" + String(e).split("\n")[0].slice(0, 120) + ")"); } }
+const ruhe = (p, ms = 260) => p.waitForTimeout(ms); // Verlauf (history.back) und Zeichnen laufen kurz nach
+async function anmelden(p, name, pin) {
+  await p.locator("#werListe button", { hasText: name }).click(); await bis(p, () => !document.getElementById("werPin").hidden, "PIN-Feld"); await ruhe(p, 450); // in den ersten 0,4 Sekunden zählt kein Tipp (Schutz vor dem Doppelklick)
+  if (p.uhrSteht) await p.keyboard.type(pin, { delay: 20 }); else for (const z of pin) await p.click(`#pinFeld [data-ziffer="${z}"]`);
+  await bis(p, () => document.getElementById("wer").hidden, "PIN angenommen"); await ruhe(p);
+}
+const tipp = async (p, wo, n = 0) => { await p.locator(wo).nth(n).click(); await ruhe(p); };
+const gehe = async (p, hash) => { await p.evaluate((x) => { location.hash = "#" + x; }, hash); await ruhe(p); };
+const zurueck = async (p) => { await p.goBack(); await ruhe(p, 420); };
+const leiste = (p, id) => tipp(p, `.h-leiste [data-hpunkt="${id}"]`);
+const drehe = async (p, w, h) => { await p.setViewportSize({ width: w, height: h }); await ruhe(p, 350); };
+const text = async (p, wo = "#ansicht") => (await p.locator(wo).first().innerText()).replace(/\s+/g, " ");
+const bild = async (p, name) => { if (BILDER) await p.screenshot({ path: join(BILDER, name + ".png") }); };
+const ende = async (p, id) => { if (p.konsole.length) pruefe(id, "keine Fehler in der Konsole", p.konsole); await p.context().close(); };
+// Was gerade zu sehen ist
+const stand = (p) => p.evaluate(() => ({ hash: location.hash, bereich: document.body.dataset.bereich, titel: document.getElementById("titel").textContent, y: Math.round(scrollY),
+  zurueckKnopf: !document.getElementById("kopfZurueck").hidden, fenster: document.querySelectorAll("dialog[open]").length, leiste: document.querySelectorAll(".h-leiste").length,
+  aktiv: ((document.querySelector(".h-leiste [aria-current]") || {}).dataset || {}).hpunkt || "", offen: [...document.querySelectorAll("#ansicht details[open]>summary")].map((x) => x.textContent.replace(/\d+/g, "")) }));
+const aufgabeDb = (p, id) => p.evaluate((x) => window.__FAKE.tabellen.schueler_aufgaben.find((a) => a.id === x) || null, id); // was wirklich gespeichert ist
+
+/* ================= P: PC bleibt gleich ================= */
+// Alles, was eine Seite ausmacht: HTML und die berechneten Stile jedes Teils samt ::before, ::after und Fenster-Hintergrund
+const pcAbzug = () => {
+  const stile = []; const nimm = (e, teil) => {
+    const s = getComputedStyle(e, teil); if (teil && teil !== "::backdrop" && ["none", "normal"].includes(s.content)) return;
+    let t = ""; for (const k of s) if (!k.startsWith("--")) { const v = s.getPropertyValue(k); if (!/url\(/.test(v)) t += k + ":" + v + ";"; }
+    stile.push([(teil || "") + e.tagName + "." + (e.getAttribute("class") || "") + "#" + e.id, t]);
+  };
+  for (const e of document.querySelectorAll("body,body *")) { if (/SCRIPT|STYLE/.test(e.tagName)) continue; nimm(e); nimm(e, "::before"); nimm(e, "::after"); if (e.tagName === "DIALOG") nimm(e, "::backdrop"); }
+  return { html: document.body.innerHTML, stile };
+};
+function vergleiche(a, b, wo) {
+  const aus = [];
+  if (a.html !== b.html) { let i = 0; while (a.html[i] === b.html[i]) i++; aus.push(`${wo}: HTML anders bei „${a.html.slice(Math.max(0, i - 40), i + 80)}“ und „${b.html.slice(Math.max(0, i - 40), i + 80)}“`); }
+  if (a.stile.length !== b.stile.length) aus.push(`${wo}: ${a.stile.length} statt ${b.stile.length} Teile`);
+  else a.stile.forEach(([name, s], i) => { if (s !== b.stile[i][1]) { const y = b.stile[i][1].split(";"); aus.push(`${wo} ${name}: ${s.split(";").filter((v, k) => v !== y[k]).slice(0, 2).join(", ")}`); } });
+  return aus;
+}
+// Beide Seiten im selben Augenblick vergleichen; ist noch etwas in Bewegung (Schrift lädt, Spalten werden markiert), kurz warten
+async function vergleicheSeiten(neu, alt, wo) {
+  let aus; for (let i = 0; i < 6; i++) { aus = vergleiche(...await Promise.all([neu.evaluate(pcAbzug), alt.evaluate(pcAbzug)]), wo); if (!aus.length) break; await ruhe(neu, 300); }
+  return aus;
+}
+const PC_LAGEN = [{ w: 1366, h: 860, rolle: "leitung", dunkel: true }, { w: 1180, h: 820, rolle: "buero", dunkel: false }, { w: 901, h: 700, rolle: "super", dunkel: true }, { w: 1366, h: 450, rolle: "leitung", dunkel: true }]; // die letzte: flaches Fenster am PC
+async function pcVergleich(id, titel, andereUrl) {
+  for (const l of PC_LAGEN) {
+    const [neu, alt] = await Promise.all([seite({ ...l, tipp: false, fest: true }), seite({ ...l, tipp: false, fest: true, url: andereUrl })]), probleme = [];
+    for (const s of ["heute", "schueler", "zahlen", "kalender", "akte?id=s3"]) {
+      await Promise.all([gehe(neu, s), gehe(alt, s)]);
+      probleme.push(...await vergleicheSeiten(neu, alt, s));
+    }
+    await gehe(neu, "mehr");
+    const ist = await neu.evaluate(() => ({ leiste: document.querySelectorAll(".h-leiste,.h-suche,.h-zusatz,.h-zeile").length, titel: document.getElementById("titel").textContent, grund: getComputedStyle(document.body).backgroundColor }));
+    pruefe(id, `${titel} (${l.w} x ${l.h}, ${l.rolle}, ${l.dunkel ? "dunkel" : "hell"})`, probleme, gleich(ist, { leiste: 0, titel: "Heute", grund: l.dunkel ? "rgb(27, 31, 39)" : "rgb(241, 241, 244)" }, "keine Teile vom Handy, #mehr zeigt „Heute“, Grundfarbe"));
+    await ende(neu, id); await alt.context().close();
+  }
+}
+fall("P1", async () => { // die beiden neuen Dateien ändern am PC nichts
+  await pcVergleich("P1", "PC gleich mit und ohne die Handy-Dateien", await starteServer({ "buero-handy.js": null, "buero-handy.css": null }));
+});
+fall("P2", async () => { // Drucken am PC: gleiches Blatt, danach gleiche Seite (beim Drucken wird die Seite schmaler als 900 px)
+  const blatt = async (p) => (await p.pdf({ format: "A4" })).toString("latin1").replace(/\/(CreationDate|ModDate) ?\([^)]*\)/g, "");
+  const ohne = await starteServer({ "buero-handy.js": null, "buero-handy.css": null });
+  for (const w of [901, 1366]) {
+    const [neu, alt] = await Promise.all([seite({ w, h: 800, fest: true }), seite({ w, h: 800, fest: true, url: ohne })]);
+    const seiteJetzt = () => neu.evaluate(() => [".seite", ".kopf", "#ansicht"].map((x) => document.querySelector(x).innerHTML).join("")); // ohne den Druck-Kopf, der bleibt gefüllt
+    const vorher = await seiteJetzt(), a = await blatt(neu), b = await blatt(alt); await ruhe(neu, 400);
+    // Lädt die Seite nach, während das Blatt (schmaler als 900 px) gezeichnet ist, bleibt es trotzdem die PC-Fassung.
+    // Beide Seiten gehen dieselben Schritte: Der Browser rundet Schriftbreiten nach dem Drucken neu, das verschiebt die Glocke bei manchen Schrift-Einstellungen um 1 px (SCHRIFT=full), auch ohne die Handy-Dateien.
+    const imDruck = (await Promise.all([neu, alt].map(async (p) => { await p.emulateMedia({ media: "print" }); await p.setViewportSize({ width: 794, height: 1100 }); await ruhe(p); const n = await p.evaluate(() => { zeichne(); return document.querySelectorAll(".h-leiste,.h-zeile").length; }); await p.setViewportSize({ width: w, height: 800 }); await p.emulateMedia({ media: "screen" }); await ruhe(p, 400); return n; })))[0];
+    pruefe("P2", `Ausdruck am PC gleich, danach dieselbe Seite (${w})`, soll(a.length > 20000 && a === b, "das Blatt ist anders", [a.length, b.length]), gleich(imDruck, 0, "Handy-Teile auf dem Blatt"), soll(vorher === await seiteJetzt(), "nach dem Drucken steht etwas anderes da als vorher"), await vergleicheSeiten(neu, alt, "nach dem Drucken"));
+    await ende(neu, "P2"); await alt.context().close();
+  }
+});
+if (process.env.VORHER) fall("P3", async () => pcVergleich("P3", "PC gleich wie im Stand " + process.env.VORHER, await starteServer({}, process.env.VORHER)));
+
+/* ================= F: Farben ================= */
+// Sucht im obersten Fenster (sonst auf der Seite): dunkle Flächen, zu blasse Schrift, seitliches Scrollen
+const farbSuche = () => {
+  const zahl = (c) => { const f = c.match(/color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?/); if (f) return [f[1] * 255, f[2] * 255, f[3] * 255, f[4] === undefined ? 1 : +f[4]]; const a = (c.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number); return [a[0], a[1], a[2], a[3] === undefined ? 1 : a[3]]; };
+  const ueber = (o, u) => [0, 1, 2].map((i) => o[i] * o[3] + u[i] * (1 - o[3])).concat(1);
+  const hell = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const kontrast = (a, b) => { const x = hell(a), y = hell(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const grund = (e) => { const lagen = []; for (let x = e; x; x = x.parentElement) { const c = zahl(getComputedStyle(x).backgroundColor); lagen.push(c); if (c[3] === 1) break; } return lagen.reverse().reduce((g, c) => ueber(c, g), [255, 255, 255, 1]); };
+  const deckung = (e) => { let o = 1; for (let x = e; x; x = x.parentElement) o *= +getComputedStyle(x).opacity; return o; };
+  const wurzel = [...document.querySelectorAll("dialog[open]")].pop() || document.body, aus = new Set();
+  if (hell(zahl(getComputedStyle(document.body).backgroundColor)) < 0.99) aus.add("Grund nicht weiß " + getComputedStyle(document.body).backgroundColor);
+  if (document.documentElement.scrollWidth > innerWidth) aus.add("seitlich " + (document.documentElement.scrollWidth - innerWidth) + " px zu breit");
+  for (const e of [wurzel, ...wurzel.querySelectorAll("*")]) {
+    if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || e.matches(".haken:not(.an),.hb-balken")) continue; // leerer Haken (Zeichen absichtlich unsichtbar), farbiger Balken im Diagramm
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e), name = e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + "." + (e.getAttribute("class") || ""); if (r.width < 2 || r.height < 2) continue;
+    const g = grund(e), knopf = e.closest("button,a,.zahl,.h-bild,[aria-pressed],[aria-current]");
+    if (!knopf && r.width * r.height > 4000 && zahl(s.backgroundColor)[3] > 0.5 && hell(g) < 0.35) aus.add(`dunkle Fläche ${name} ${s.backgroundColor}`);
+    const eigen = [...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim()) || (e.tagName === "INPUT" && e.value && !/checkbox|radio/.test(e.type));
+    if (!eigen || e.closest("[aria-hidden=true],:disabled") && !e.closest(".h-mitte,.h-rechts,.h-kreis,.h-ring") || !parseFloat(s.fontSize)) continue;
+    const f = zahl(s.color); f[3] *= deckung(e); const k = kontrast(ueber(f, g), g);
+    if (k < 4.5) aus.add(`Kontrast ${k.toFixed(2)} ${name} „${(e.value || e.textContent).trim().slice(0, 25)}“`);
+  }
+  return [...aus];
+};
+const SEITEN = ["heute", "heute?f=aufgaben", "heute?f=termine", "mehr", "kalender", "kalender?ansicht=woche", "kalender?ansicht=monat", "kalender?ansicht=jahr", "schueler", "anmeldungen", "aufgaben", "akte?id=s3", "akte?id=s3&reiter=notizen", "akte?id=s3&reiter=konto",
+  "akte?id=s3&reiter=nachweis", "akte?id=s3&reiter=vertrag", "pruefungen", "fristen", "zahlungen", "fahrchecks", "zahlen", "zahlen?liste=praxis", "fehler", "verlauf", "team", "flotte", "urlaub", "schichtplan", "angebote", "arbeitszeit", "backups", "strecken", "neuigkeiten",
+  "einstellungen", "einstellungen?thema=vorlagen", "einstellungen?thema=vertrag", "einstellungen?thema=team", "einstellungen?thema=darstellung", "auslastung", "preise", "verkaeufe", "konto", "belege"];
+fall("F1", async () => { // Wächter: jede Dunkel-Regel, die das Büro lädt, gilt nur am PC
+  const PC = /\(prefers-color-scheme: ?dark\) and \(min-width:901px\) and \(min-height:501px\), ?\(prefers-color-scheme: ?dark\) and \(min-width:901px\) and \(pointer:fine\)/g;
+  const html = await lies("buero.html"), dateien = [...html.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))"/g)].map((x) => x[1]).filter((x) => !x.startsWith("vendor/")), falsch = [];
+  const offline = ((await lies("sw.js")).match(/BUERO_OFFLINE = `([\s\S]*?)`;/) || [])[1] || "";
+  for (const [name, inhalt] of [["buero.html", html], ["Offline-Seite in sw.js", offline], ...await Promise.all(dateien.map(async (d) => [d, await lies(d)]))])
+    for (const z of inhalt.replace(PC, "").matchAll(/prefers-color-scheme/g)) falsch.push(`${name}: ${inhalt.replace(PC, "").slice(Math.max(0, z.index - 40), z.index + 40)}`);
+  pruefe("F1", `keine Dunkel-Regel ohne die PC-Bedingung (${dateien.length} Dateien)`, soll(dateien.length > 40 && offline.length > 500, "Dateien nicht gefunden", dateien.length), falsch);
+});
+for (const [id, w, h, rolle] of [["F2", 412, 915, "leitung"], ["F3", 915, 412, "leitung"], ["F4", 360, 740, "buero"]]) fall(id, async () => { // jede Seite bei dunklem Gerät; quer (915) steht der PC-Aufbau, aber hell
+  const p = await seite({ w, h, rolle }), funde = {}, dunkel = {};
+  for (const s of SEITEN) {
+    await gehe(p, s); await p.evaluate(() => document.querySelectorAll("#ansicht details").forEach((d) => { d.open = true; }));
+    // quer steht der alte PC-Aufbau: dort zählen Grund und dunkle Flächen, die Schriftfarben sind die vom PC in hell
+    for (const f of await p.evaluate(farbSuche)) (w > 900 && /^(Kontrast|seitlich)/.test(f) ? dunkel : funde)[f] = s;
+  }
+  pruefe(id, `${SEITEN.length} Seiten hell und lesbar bei dunklem Gerät (${w} x ${h})`, Object.entries(funde).map(([f, s]) => `#${s}: ${f}`)); await ende(p, id);
+});
+const FENSTER = { "Neuer Schüler": "schuelerDialog(null)", "Schüler": "schuelerDialog('s3')", "Aufgabe": "aufgabeDialog()", "Termin": "terminDialog(S.termine[0].id)", "Frist": "fristenDialog('s3')", "Prüfung": "ergebnisDialog(S.pruefungstermine[0].id)",
+  "Zahlung ausstehend": "zahlungAusstehendDialog('s3')", "Auto": "fahrzeugDialog(null)", "Person": "personDialog(S.personen[0].id)", "Vertrag": "BVertrag.vertragDialog('s3')", "Beleg": "belegDialog('s3')", "Nachweis": "nachweisDialog('s3')", "Urlaub": "urlaubDialog()",
+  "Glocke": "document.getElementById('glocke').click()", "Gespräch": "document.querySelector('[data-hgespraech]').click()", "Frage": "bestaetige('Eingaben verwerfen?', 'Der Text ist noch nicht gespeichert.', 'Ja, verwerfen', 'Weiter bearbeiten', true)" };
+fall("F5", async () => {
+  const p = await seite(), funde = [];
+  for (const [name, ruf] of Object.entries(FENSTER)) {
+    await gehe(p, "heute"); const auf = await p.evaluate((x) => { try { eval(x); return ""; } catch (e) { return String(e); } }, ruf); await ruhe(p, 300);
+    if (auf || (await stand(p)).fenster !== 1) funde.push(`${name}: geht nicht auf ${auf}`);
+    funde.push(...(await p.evaluate(farbSuche)).filter((f) => !/^Grund/.test(f)).map((f) => name + ": " + f)); await bild(p, "fenster_" + name);
+    await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close())); await ruhe(p, 350);
+  }
+  pruefe("F5", `${Object.keys(FENSTER).length} Fenster hell und lesbar`, funde); await ende(p, "F5");
+});
+fall("F6", async () => { // vor der Anmeldung: noch bevor buero-handy.js umschaltet
+  const offline = (await lies("sw.js")).match(/BUERO_OFFLINE = `([\s\S]*?)`;/)[1], VOR = {
+    "Anmeldung": { ohneKonto: true, da: "#login" }, "Wer bedient": { rolle: "buero", da: "#werNamen" }, "PIN": { rolle: "buero", da: "#pinFeld", dann: () => document.querySelector("#werListe button").click() },
+    "Nutzungsbedingungen": { daten: (t) => { t.profiles.find((x) => x.id === "ad-1").agb_akzeptiert_version = null; }, da: "#agbText" }, "Gesperrt": { daten: (t) => { t.profiles.find((x) => x.id === "ad-1").aktiv = false; }, da: "#hinweis" }, "Offline-Seite": { offline: true, da: "h1" } };
+  for (const [name, v] of Object.entries(VOR)) {
+    const funde = [];
+    for (const [w, h] of [[412, 915], [915, 412]]) {
+      const p = await seite({ ...v, w, h, laden: false });
+      if (v.offline) await p.setContent(offline); await p.waitForSelector(v.dann ? "#werNamen" : v.da, { state: "visible" }); if (v.dann) { await ruhe(p); await p.evaluate(v.dann); await p.waitForSelector(v.da, { state: "visible" }); } await ruhe(p, 200);
+      funde.push(...(await p.evaluate(farbSuche)).map((f) => `${w}: ${f}`)); await bild(p, `vor_${name}_${w}`); await p.context().close();
+    }
+    pruefe("F6", name + " hell und lesbar, hochkant und quer", funde);
+  }
+});
+fall("F7", async () => { // Hausregeln „Ohne KI-Look“ für die neuen Teile
+  const css = (await lies("buero-handy.css")).replace(/\/\*[\s\S]*?\*\//g, ""), js = await lies("buero-handy.js"), p = await seite({ rolle: "buero" });
+  const sichtbar = []; for (const s of ["heute", "heute?f=aufgaben", "heute?f=termine", "mehr"]) { await gehe(p, s); await p.evaluate(() => document.querySelectorAll("#ansicht details").forEach((d) => { d.open = true; })); sichtbar.push(await p.evaluate(() => [...document.querySelectorAll(".h-leiste,#ansicht,.seite,.kopf")].map((e) => e.innerText).join("\n"))); }
+  const t = sichtbar.join("\n"), zeichen = t.match(/ · |[→←↑↓↗»›✓✔✕★●]|\p{Extended_Pictographic}/gu);
+  pruefe("F7", "keine Schatten, Verläufe, Großbuchstaben-Etiketten, Pfeile, Zeichen-Symbole", soll(!/box-shadow:(?!none)|text-shadow|drop-shadow|linear-gradient(?!\(180deg,var\(--line-soft\))|radial-gradient|text-transform:uppercase|backdrop-filter/.test(css), "Regel in buero-handy.css"), soll(!/\p{Emoji_Presentation}/u.test(js), "Emoji in buero-handy.js"), soll(!zeichen, "Zeichen auf der Seite", zeichen)); await ende(p, "F7");
+});
+
+/* ================= R: Rollen ================= */
+const NAV = () => ({ soll: BEREICHE.filter((b) => b.leiste !== false && (!b.wenn || b.wenn())).map((b) => b.id).sort(), da: [...document.querySelectorAll("#nav a,.h-leiste a")].filter((a) => a.checkVisibility()).map((a) => a.getAttribute("href").slice(1)).filter((x) => x !== "mehr").sort() });
+const SICHTBAR = (ids) => Object.fromEntries(ids.map((i) => [i, document.getElementById(i).checkVisibility()]));
+for (const [id, rolle, erwartet] of [["R1", "leitung", { kopfWer: false, werSperren: false, werWechseln: false, werPinAendern: false, schulWahl: false }], ["R2", "fahrend", { kopfWer: false, werSperren: false, werWechseln: false, werPinAendern: false, schulWahl: false }],
+  ["R3", "buero", { kopfWer: true, werSperren: true, werWechseln: true, werPinAendern: true, schulWahl: false }], ["R4", "super", { kopfWer: false, werSperren: false, werWechseln: false, werPinAendern: false, schulWahl: true }]]) fall(id, async () => {
+  const p = await seite({ rolle }), pc = await seite({ rolle, w: 1366, h: 860 }), amPc = (await pc.evaluate(NAV)).da; await pc.context().close();
+  await leiste(p, "mehr"); await bild(p, "mehr_" + rolle);
+  const n = await p.evaluate(NAV);
+  pruefe(id, `${rolle}: alle ${amPc.length} Bereiche vom PC über Leiste oder „Mehr“`, soll(amPc.length >= 12, "zu wenige Bereiche", amPc), gleich(n.da, amPc, "Bereiche"), gleich(n.soll, amPc, "Liste BEREICHE"));
+  const ids = ["abmelden", "glocke", "neuLaden", ...Object.keys(erwartet)], da = await p.evaluate(SICHTBAR, ids);
+  const doppelt = await p.evaluate(() => { const l = [...document.querySelectorAll("[id]")].map((e) => e.id); return l.filter((x, i) => l.indexOf(x) !== i); });
+  pruefe(id, `${rolle}: Abmelden, Glocke, Neu laden und die eigenen Knöpfe`, gleich(da, { abmelden: true, glocke: true, neuLaden: true, ...erwartet }, "sichtbar"), gleich(doppelt, [], "keine doppelte Kennung"));
+  const wege = [];
+  for (const b of n.da.filter((x) => !["heute", "schueler", "kalender"].includes(x))) {
+    await p.click(`#nav a[href="#${b}"]`); await ruhe(p, 160); const s = await stand(p); if (s.bereich !== b || s.zurueckKnopf || s.aktiv !== "mehr") wege.push(b + " " + kurz(s));
+    await p.goBack(); await ruhe(p, 200); if ((await stand(p)).bereich !== "mehr") wege.push("von " + b + " nicht zurück zu „Mehr“");
+  }
+  pruefe(id, `${rolle}: Mehr, Bereich, Zurück-Taste, Mehr`, wege);
+  await tipp(p, "#glocke"); const g = (await stand(p)).fenster; await zurueck(p); await p.evaluate(() => sessionStorage.setItem("test-abgemeldet", "1")); await tipp(p, "#abmelden"); await p.waitForSelector("#login", { state: "visible" }); // Abmelden lädt die Seite neu
+  pruefe(id, `${rolle}: Glocke öffnet, Abmelden führt zur Anmeldung ohne Leiste`, gleich(g, 1, "Fenster der Glocke"), soll(await p.evaluate(() => document.getElementById("login").checkVisibility() && ![...document.querySelectorAll(".h-leiste")].some((x) => x.checkVisibility())), "Anmeldung nicht frei zu sehen")); await ende(p, id);
+});
+fall("R5", async () => { // PIN-Sperre deckt die Leiste ab, danach arbeitet eine andere Person
+  const p = await seite({ rolle: "buero", daten: (t) => t.schueler_aufgaben.push({ ...t.schueler_aufgaben[0], id: "nur-mia", schueler_id: null, text: "Nur für Mia", fuer_person_id: "bp-1", faellig_am: null, erstellt_am: "2026-11-20T08:00:00Z" }) });
+  const mia = () => p.locator('[data-hgespraech="nur-mia"]').count(), vorher = await mia(), zuerst = await text(p, "#rollenStreifen");
+  await tipp(p, "#kopfWer");
+  const zu = await p.evaluate(() => { const l = document.querySelector(".h-leiste"), r = l.getBoundingClientRect(), zu = l.closest("[inert]"); if (zu) zu.inert = false; const oben = document.elementFromPoint(r.left + r.width / 10, r.top + r.height / 2); if (zu) zu.inert = true; /* was wirklich obenauf liegt */ return { inert: !!zu, abgedeckt: !!(oben && oben.closest("#wer")) }; });
+  await p.keyboard.press("Tab"); const fokus = await p.evaluate(() => !!document.activeElement.closest("#wer"));
+  pruefe("R5", "Sperren: Leiste ist abgedeckt und nicht bedienbar", gleich({ ...zu, fokus }, { inert: true, abgedeckt: true, fokus: true }, "gesperrt"));
+  await anmelden(p, "Mia Muster", "5917"); await bis(p, () => S.sitzung && S.sitzung.name === "Mia Muster", "Mia angemeldet"); await ruhe(p, 500);
+  const dlg = p.locator("dialog[data-festhalten][open] footer .haupt"); if (await dlg.count()) { await dlg.click(); await ruhe(p); }
+  pruefe("R5", "Nach dem Wechsel: Eingang der neuen Person", soll(/Paula/.test(zuerst) && /Mia/.test(await text(p, "#rollenStreifen")), "Name im Streifen", zuerst), gleich([vorher, await mia()], [0, 1], "Aufgabe nur für Mia"));
+  await leiste(p, "mehr"); await tipp(p, "#werWechseln"); const w = await p.isVisible("#werListe"); await p.click("#werZu"); await tipp(p, "#werPinAendern");
+  pruefe("R5", "Wechseln und PIN ändern aus „Mehr“", soll(w, "Namensliste fehlt"), soll(/PIN/.test(await text(p, "#pinTitel")), "PIN-Fenster fehlt")); await ende(p, "R5");
+});
+fall("R6", async () => { // Super-Admin wechselt die Fahrschule
+  const p = await seite({ rolle: "super" }), eins = await text(p, ".h-schule");
+  await leiste(p, "mehr"); await p.selectOption("#schulWahl", { index: 1 }); await bis(p, () => !/lade/.test(document.getElementById("statusText").textContent), "neu geladen"); await ruhe(p, 500); await leiste(p, "heute"); const zwei = await text(p, ".h-schule");
+  pruefe("R6", "Fahrschule wechseln, Name steht auf „Heute“", soll(eins && zwei && eins !== zwei, "Name", [eins, zwei]), gleich(await p.evaluate(() => S.fs.name), zwei, "gewählte Fahrschule")); await ende(p, "R6");
+});
+
+/* ================= E: Eingang ================= */
+// Vergleicht den Eingang mit der PC-Fassung derselben Daten. Liefert Probleme und die Ziele aller Warnungen
+const eingangPruefen = () => {
+  const aus = [], f = (t) => aus.push(t), pc = document.createElement("template"); pc.innerHTML = renderHeute(); // PC-Text aus denselben Daten
+  const hier = document.getElementById("ansicht"), ziel = (a) => a.getAttribute("href") + (a.dataset.luliste ? " " + a.dataset.luliste : "");
+  const pcWarn = [...pc.content.querySelectorAll(".aufgaben>a")], hWarn = [...hier.querySelectorAll("a.h-zeile")].filter((a) => !["#anmeldungen", "#flotte"].includes(a.getAttribute("href")));
+  if (JSON.stringify(pcWarn.map(ziel).sort()) !== JSON.stringify(hWarn.map(ziel).sort())) f("Ziele am PC " + pcWarn.map(ziel).sort() + " am Handy " + hWarn.map(ziel).sort());
+  const gruppen = [...hier.querySelectorAll(".h-gruppe")].filter((g) => !/Termin/.test(g.textContent)).map((g) => { const rest = g.nextElementSibling.nextElementSibling; const zeilen = [...g.nextElementSibling.children, ...(rest && rest.matches(".h-rest") ? rest.querySelectorAll(".h-zeile") : [])]; return { rot: g.classList.contains("rot"), zahl: +g.querySelector("span").textContent, zeilen, sofort: g.nextElementSibling.children.length }; });
+  for (const g of gruppen) { if (g.zahl !== g.zeilen.length) f(`Gruppe sagt ${g.zahl}, zeigt ${g.zeilen.length}`); if (g.sofort > 8) f("mehr als 8 Zeilen offen"); }
+  const n = gruppen.reduce((s, g) => s + g.zahl, 0), titel = document.getElementById("titel").textContent, leiste = document.querySelector('[data-hpunkt="heute"] .h-zahl').textContent, rot = gruppen.filter((g) => g.rot).reduce((s, g) => s + g.zahl, 0);
+  if (titel !== (n ? `Noch ${n} offen` : "Alles erledigt")) f(`Titel „${titel}“ bei ${n} Zeilen`);
+  if (leiste !== (rot ? String(rot) : "")) f(`Leiste ${leiste} bei ${rot} roten Zeilen`);
+  // Rote PC-Warnung nie versteckt unter „weitere Hinweise“; ihre Zahl steht auch am Handy
+  const hinweise = [...hier.querySelectorAll(".h-klappe a.h-zeile")].map(ziel);
+  for (const a of pcWarn) {
+    const z = a.querySelector("b"), kandidaten = hWarn.filter((x) => ziel(x) === ziel(a));
+    if (z && !kandidaten.some((x) => new RegExp("(^|\\D)" + z.textContent + "(\\D|$)").test(x.textContent))) f("Zahl fehlt: " + a.textContent);
+    if (a.classList.contains("rot") && kandidaten.length === 1 && hinweise.includes(ziel(a))) f("Rot steht unter Hinweise: " + a.textContent);
+  }
+  // Aufgaben (auch die dringenden) und Autofristen vollständig
+  const ids = (w) => [...w.querySelectorAll("[data-hagerledigt]")].map((b) => b.dataset.hagerledigt).sort();
+  const pcFuer = pc.content.querySelector(".fuer-dich"); pcFuer.querySelectorAll("details").forEach((d) => d.remove()); // ohne „Kürzlich erledigt“ und „Von dir an andere“
+  if (JSON.stringify(ids(pcFuer)) !== JSON.stringify(ids(hier))) f("Aufgaben am PC " + ids(pcFuer) + " am Handy " + ids(hier));
+  if (FP.faelligListe().length !== hier.querySelectorAll("[data-fp-auto]").length) f("Autofristen " + FP.faelligListe().length + " / " + hier.querySelectorAll("[data-fp-auto]").length);
+  if (/undefined|null|NaN|\[object/.test(hier.innerText)) f("Text: " + hier.innerText.match(/.{0,30}(undefined|null|NaN|\[object).{0,30}/)[0]);
+  return { aus, ziele: [...new Set(pcWarn.map((a) => (a.classList.contains("rot") ? "rot " : "") + ziel(a)))], n };
+};
+fall("E1", async () => {
+  for (const rolle of ["leitung", "buero", "super"]) { const p = await seite({ rolle }), e = await p.evaluate(eingangPruefen); await bild(p, "heute_" + rolle); pruefe("E1", `${rolle}: jede PC-Warnung und Aufgabe steht im Eingang, Titel und Leiste zählen richtig (${e.n})`, soll(e.n > 5, "zu wenig Beispieldaten", e.n), e.aus); await ende(p, "E1"); }
+});
+fall("E2", async () => { // 60 gewürfelte Datenlagen (fester Startwert): alle Arten von Warnungen kommen vor
+  const p = await seite({ rolle: "buero" });
+  const wurf = `(() => { let r = 7; const w = () => (r = (r * 16807) % 2147483647) / 2147483647, eins = (l) => l[Math.floor(w() * l.length)], tag = (von, bis) => KR.addDaysISO("${HEUTE}", Math.floor(von + w() * (bis - von)));
+    const pruefen = ${eingangPruefen}, aus = [], ziele = new Set(), alleTermine = S.termine.slice(); let am = Date.now();
+    for (let i = 0; i < 60; i++) {
+      const viel = i % 3 === 0 ? 0.5 : 0.06; // mal viele Fälle, mal nur einzelne (Einzahl-Texte)
+      for (const s of S.schueler) { s.vertrag_am = w() < viel ? eins([null, tag(-800, -300)]) : tag(-60, 0); s.reakt_status = eins(["bezahlt", "pruefen", "befreit"]); s.reakt_bezahlt_bis = !s.vertrag_am ? null : w() < viel ? tag(-60, 40) : tag(100, 300); s.antrag_am = w() < viel ? tag(-420, -300) : tag(-60, 0); s.theorie_frist_bis = w() < viel ? tag(-40, 40) : null;
+        s.theorie_bestanden_am = null; s.theorie_abgeschlossen_am = w() < viel ? tag(-760, -300) : null; s.fahrlehrer_id = w() < viel / 2 ? null : eins(S.lehrer).id; s.ausbildungsart = w() < viel ? "umschreibung" : "ersterwerb"; s.auslands_fs = [{ land: eins(["Türkei", "Indien", "Quatsch"]) }]; s.wohnsitz_de_seit = w() < .8 ? tag(-240, -100) : null; }
+      for (const l of S.lehrer) { l.aktiv = w() > viel / 3; l.fuehrerschein_bis = w() < viel ? tag(-40, 40) : null; l.sz95_bis = w() < viel ? tag(-40, 40) : null; }
+      for (const x of S.pruefungstermine) { x.datum = tag(-20, 20); x.status = eins(["geplant", "geplant", "bestanden", "abgesagt"]); }
+      const ruht = i % 2 ? S.schueler.slice(0, 1 + i % 3).map((s) => s.id) : []; S.termine = alleTermine.filter((t) => !ruht.includes(t.schueler_id) || t.datum < tag(-40, -39)); // wer lange nicht gefahren ist
+      for (const v of S.verkaeufe) v.status = eins(["empfohlen", "bezahlt"]);
+      for (const n of S.notizen) n.erledigt_am = w() < .7 ? tag(-5, 0) : null;
+      for (const t of S.termine) if (t.art === "ersthilfe" || w() < .004) { t.art = eins(["ersthilfe", "fahrstunde"]); t.kurs_bezahlt = w() < .5; }
+      for (const a of S.aufgaben) { a.faellig_am = w() < .7 ? tag(-6, 6) : null; a.heute = w() < .1; a.dringend = w() < .2; a.erledigt_am = w() < .4 ? tag(-6, 0) + "T08:00:00Z" : null; a.fuer_person_id = eins([null, null, "bp-1", "bp-3"]); }
+      for (const f of FP.stand().fristen) { f.faellig_am = eins([tag(-30, 0), "${HEUTE}", tag(1, 120)]); f.erledigt_am = null; }
+      S.lcAbgleich = eins([null, { lauf_am: new Date(am).toISOString(), abweichungen: eins([0, 1, 4]), zahlen: { zu_viel: 2 } }, { lauf_am: "2026-12-01T08:00:00Z", abweichungen: 0 }]);
+      if (location.hash !== "#heute") throw new Error(location.hash); wartIndex = null; zeichne(); const e = pruefen(); e.ziele.forEach((z) => ziele.add(z)); e.aus.forEach((x) => aus.push("Lage " + i + ": " + x));
+    } return { aus, ziele: [...ziele].sort() }; })()`;
+  const e = await p.evaluate(wurf);
+  const alle = ["#fahrchecks?z=vor", "#fristen", "#fristen?ansicht=antrag", "#fristen?ansicht=ohne", "#fristen?ansicht=theorie", "#fristen?ansicht=umschreiber", "#heute ersthilfe", "#heute ohnefahrt", "#kalender", "#pruefungen", "#schueler?notiz=ungelesen", "#team", "#verkaeufe", "rot #fristen", "rot #fristen?ansicht=antrag", "rot #fristen?ansicht=umschreiber", "rot #kalender", "rot #pruefungen?ansicht=ergebnis", "rot #schueler", "rot #schueler?lehrer=ohne", "rot #team"];
+  pruefe("E2", `60 gewürfelte Datenlagen: PC und Eingang sagen dasselbe`, e.aus); pruefe("E2", `dabei kamen alle ${alle.length} Arten von Warnungen vor`, alle.filter((x) => !e.ziele.includes(x)).map((x) => "nie dabei: " + x)); await ende(p, "E2");
+});
+fall("E3", async () => { // Daten mit HTML und eine künftige Warnung ohne Handy-Angabe
+  const BOESE = `<img src=x onerror="window.__xss=1">"'&`, p = await seite({ daten: (t) => {
+    for (const s of t.schueler) { s.name = BOESE + " " + s.name; s.klasse = `<i>`; s.telefon = `<b>1"`; } for (const l of t.profiles) if (l.id.startsWith("fl")) { l.name = BOESE + l.id; l.fuehrerschein_bis = "2026-11-01"; }
+    for (const a of t.schueler_aufgaben) { a.text = BOESE + a.id; a.notiz = BOESE; a.bearbeiter = BOESE; } for (const b of t.buero_personen) b.name = BOESE + b.id; for (const x of t.kalender_termine) x.fahrzeug = BOESE; for (const f of t.fahrschule_fahrzeuge) f.name = BOESE;
+  } });
+  const alt = await p.evaluate(eingangPruefen);
+  await p.evaluate(() => { const vorher = heuteWarnungen; window.heuteWarnungen = () => vorher().concat({ html: '<a class="aufgabe rot" href="#team"><b>3</b> neue Sorte &amp; &lt;i&gt;Text&lt;/i&gt;</a>', handy: null }, { html: '<a class="aufgabe" href="#verkaeufe?neu=1"><b>2</b> neue ruhige Sorte</a>', handy: null }); zeichne(); });
+  const neu = await p.evaluate(eingangPruefen), rot = await p.evaluate(() => { const z = [...document.querySelectorAll("a.h-zeile")].find((x) => /neue Sorte/.test(x.textContent)); return z && { text: z.querySelector(".h-satz").textContent, hinweis: !!z.closest(".h-klappe") }; });
+  pruefe("E3", "künftige Warnung ohne Handy-Angabe steht mit vollem Text da, Rot unter Überfällig", neu.aus, gleich(neu.n, alt.n + 1, "zählt mit"), gleich(rot, { text: "3 neue Sorte & <i>Text</i>", hinweis: false }, "Zeile"));
+  for (const s of ["heute?f=aufgaben", "heute?f=termine", "mehr", "heute"]) await gehe(p, s); await p.evaluate(() => document.querySelector("[data-hgespraech]").click()); await ruhe(p, 400);
+  pruefe("E3", "Namen und Texte mit HTML bleiben Text", soll(!(await p.evaluate(() => window.__xss || document.querySelectorAll("#ansicht img,dialog img,.seite .h-zusatz img,#ansicht i").length)), "HTML aus Daten wurde ausgeführt"), soll((await text(p, "dialog.h-gespraech")).includes("<img src=x"), "Text fehlt")); await ende(p, "E3");
+});
+const VIELE = (t) => { for (let i = 0; i < 30; i++) t.schueler_aufgaben.push({ ...t.schueler_aufgaben[4], id: "viel-" + i, text: "Aufgabe Nummer " + i, faellig_am: i < 20 ? "2026-11-2" + (i % 10) : null }); };
+fall("E4", async () => { // viele Zeilen und die vier Filter
+  const p = await seite({ rolle: "buero", daten: VIELE });
+  const e = await p.evaluate(eingangPruefen), rest = p.locator(".h-rest").first(); const vorher = await p.locator('[data-hgespraech^="viel-"]:visible').count(); await rest.locator("summary").click(); await p.evaluate(() => zeichne()); await ruhe(p);
+  pruefe("E4", "über 8 Zeilen: „Alle N zeigen“, die Titelzahl zählt alle, bleibt beim Neuzeichnen offen", e.aus, soll(e.n > 35, "Anzahl", e.n), soll(vorher <= 16 && await p.locator('[data-hgespraech^="viel-"]:visible').count() > vorher, "klappt nicht auf"));
+  const zeigt = () => p.evaluate(() => ({ hash: location.hash, gewaehlt: document.querySelector('.h-filter [aria-pressed="true"]').dataset.hfilter, warnungen: !!document.querySelector("a.h-zeile,[data-fp-auto]"), aufgaben: !!document.querySelector("[data-hgespraech]"), termine: document.querySelectorAll("[data-htermin]").length > 3, ohneEile: /Ohne Eile/.test(document.getElementById("ansicht").textContent), kreise: !!document.querySelector(".h-kreise"), titel: document.getElementById("titel").textContent }));
+  const t = "Noch " + e.n + " offen", soller = { eilig: { warnungen: true, aufgaben: true, termine: false, ohneEile: false, kreise: false }, aufgaben: { warnungen: false, aufgaben: true, termine: false, ohneEile: true, kreise: false }, termine: { warnungen: false, aufgaben: false, termine: true, ohneEile: false, kreise: false }, alles: { warnungen: true, aufgaben: true, termine: false, ohneEile: true, kreise: true } };
+  const laenge = await p.evaluate(() => history.length), falsch = [];
+  for (const [f, s] of Object.entries(soller)) { await tipp(p, `[data-hfilter="${f}"]`); falsch.push(gleich(await zeigt(), { hash: f === "alles" ? "#heute" : "#heute?f=" + f, gewaehlt: f, ...s, titel: t }, f)); }
+  pruefe("E4", "Filter zeigen nur ihren Teil und stehen in der Adresse, ohne Schritte im Verlauf", falsch, gleich(await p.evaluate(() => history.length), laenge, "Verlauf"));
+  await gehe(p, "heute?alle=1"); const a = await text(p);
+  pruefe("E4", "„Aufgaben“ zeigt auch später fällige, an andere vergebene und den Weg zu allen", gleich(await p.getAttribute('[data-hfilter="aufgaben"]', "aria-pressed"), "true", "?alle=1"), ["Später", "Alle offenen Aufgaben", "Kürzlich erledigt"].map((x) => soll(a.includes(x), x + " fehlt")), gleich(await p.getAttribute(".h-fuss a", "href"), "#aufgaben?f=alle", "Ziel")); await ende(p, "E4");
+});
+const TERMIN = (id, fl, von, bis, mehr) => ({ id, fahrschule_id: "fs-test-1", fahrlehrer_id: fl, schueler_id: "s1", datum: HEUTE, von, bis, art: "fahrstunde", status: "geplant", geloescht: false, ...mehr });
+const kreise = (p) => p.evaluate(() => [...document.querySelectorAll(".h-kreise a")].map((a) => { const k = a.cloneNode(true); k.querySelector(".h-ring b").remove(); return k.textContent.replace(/\s+/g, " ").trim(); })); // ohne die Anfangsbuchstaben
+fall("E5", async () => { // es ist 9:30 Uhr
+  const p = await seite({ daten: (t) => { t.kalender_termine = [TERMIN("ohneEnde", "fl-1", "09:00", null), TERMIN("kurz", "fl-2", "09:00", "10:00"), TERMIN("lang", "fl-2", "09:15", "11:30", { schueler_id: "s2" }), TERMIN("ausgefallen", "fl-3", "09:00", "11:00", { payload: { status: "abgebrochen" } }),
+    TERMIN("ohneZeit", "fl-3", null, null, { schueler_id: null, art: "theorie" }), TERMIN("nacht", "fl-3", "23:00", "00:30"), TERMIN("block", "fl-4", "08:00", "12:00", { art: "block" }), TERMIN("vorbei", "fl-1", "08:00", "08:45"), TERMIN("abgesagt", "fl-4", "13:00", "14:00", { status: "abgesagt" })]; } });
+  const k = await kreise(p);
+  pruefe("E5", "Kreise: ohne Ende, zwei zugleich, ausgefallen, blockiert, frei bis", gleich(k.slice(0, 4), ["läuft Anton mit Lena", "bis 11:30 Berta mit Jonas, bis 11:30 Uhr", "Cem kein Termin bis 23:00", "Dario heute keine Termine"], "Kreise"));
+  await tipp(p, '[data-hfilter="termine"]'); const g = await p.evaluate(() => [...document.querySelectorAll(".h-gruppe")].map((h) => h.textContent + ": " + [...h.nextElementSibling.querySelectorAll("[data-htermin]")].map((b) => b.dataset.htermin)));
+  pruefe("E5", "Termine: ohne Uhrzeit zuerst, dann läuft, kommt, vorbei; ausgefallen mit Vermerk", gleich(g, ["Ohne Uhrzeit 1: ohneZeit", "Läuft gerade 3: ohneEnde,kurz,lang", "Kommt noch 2: abgesagt,nacht", "Schon vorbei 2: vorbei,ausgefallen"], "Gruppen"), soll(/abgebrochen/.test(await text(p, '[data-htermin="ausgefallen"]')), "Vermerk fehlt")); await bild(p, "termine");
+  await tipp(p, '[data-htermin="nacht"]'); const f = await stand(p); await zurueck(p); await leiste(p, "heute"); await tipp(p, ".h-kreise a", 1);
+  pruefe("E5", "Tipp auf Termin öffnet ihn, Tipp auf Kreis den Kalender dieser Person", gleich(f.fenster, 1, "Fenster"), soll(/^#kalender\?.*lehrer=fl-2/.test((await stand(p)).hash), "Adresse", (await stand(p)).hash));
+  // Eine Stunde später, das Handy war aus: die Uhrzeiten stimmen wieder, sobald die Seite zu sehen ist
+  await leiste(p, "heute"); await p.clock.setSystemTime(new Date("2026-12-02T11:45:00+01:00")); await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await ruhe(p);
+  pruefe("E5", "nach einer Pause wieder die richtige Uhrzeit", soll(!(await kreise(p)).some((x) => /11:30|läuft/.test(x)), "alte Zeit", await kreise(p))); await ende(p, "E5");
+});
+fall("E6", async () => { // Namen und viele Fahrlehrer
+  const p = await seite({ w: 360, h: 740, rolle: "super", daten: (t) => { const v = t.profiles.find((x) => x.id === "fl-1"); t.profiles.find((x) => x.id === "fl-2").name = "Anton Zander"; for (let i = 0; i < 8; i++) t.profiles.push({ ...v, id: "neu-" + i, name: "Maximilian-Alexander" + i + " Schmidt-Rottenburg", email: `n${i}@example.org` }); } });
+  const k = await p.evaluate(() => { const r = document.querySelector(".h-kreise"); return { n: r.children.length, namen: [...r.querySelectorAll("strong")].map((x) => x.textContent), wischbar: r.scrollWidth > r.clientWidth, breit: document.documentElement.scrollWidth - innerWidth, hoch: Math.max(...[...r.children].map((a) => a.getBoundingClientRect().height)) }; });
+  pruefe("E6", "12 Fahrlehrer: Reihe wischbar, gleiche Vornamen mit Buchstabe, lange Namen gekürzt, Super-Admin ohne Termin fehlt", gleich([k.n, k.wischbar, k.breit], [12, true, 0], "Reihe"), soll(k.namen.includes("Anton M.") && k.namen.includes("Anton Z."), "Vornamen", k.namen), soll(k.hoch < 135, "zu hoch", k.hoch)); await bild(p, "zwoelf"); await ende(p, "E6");
+  const s = await seite({ rolle: "super", daten: (t) => { t.kalender_termine = [TERMIN("sa", "sa-1", "10:00", "11:00")]; t.profiles.find((x) => x.id === "sa-1").fahrschule_id = "fs-test-1"; } }), n = await s.locator('.h-kreise a[href*="sa-1"]').count(); await ende(s, "E6");
+  const f = await seite({ rolle: "fahrend", daten: (t) => { t.kalender_termine = [TERMIN("fr", "ad-2", "09:00", "10:00")]; } }), fr = await f.locator('.h-kreise a[href*="ad-2"]').count(); await ende(f, "E6");
+  const o = await seite({ daten: (t) => { t.kalender_termine = [TERMIN("b", "fl-1", "08:00", "12:00", { art: "block" })]; } }), ohne = await o.locator(".h-kreise").count(); await ende(o, "E6");
+  pruefe("E6", "Super-Admin nur mit Termin, fahrende Leitung ist dabei, ohne Termine keine Reihe", gleich([n, fr, ohne], [1, 1, 0], "Kreise"));
+});
+fall("E7", async () => { // Autofristen und Zahlen
+  const p = await seite({ daten: (t) => { t.schueler_pakete.find((x) => x.schueler_id === "s1").gesamt_cent += 50; } }); await p.evaluate((h) => { const an = S.fahrzeuge.map((a) => a.id), f = FP.stand().fristen.filter((x) => an.includes(x.fahrzeug_id) && !x.erledigt_am); f[0].faellig_am = KR.addDaysISO(h, -3); f[1].faellig_am = h; f[2].faellig_am = KR.addDaysISO(h, 9); zeichne(); }, HEUTE);
+  const wo = await p.evaluate(() => { const aus = {}; for (const x of FP.faelligListe()) { const z = [...document.querySelectorAll(`[data-fp-auto="${x.a.id}"]`)].find((b) => b.textContent.includes(FPK.fristName(x.f).replace(/ \(.*/, ""))); let g = z && z.closest(".h-klappe") ? "Hinweise" : z && z.closest(".h-liste").previousElementSibling.textContent.replace(/ \d+$/, ""); aus[x.f.faellig_am] = g; } return aus; });
+  pruefe("E7", "Autofristen: überfällig, heute, später stehen in der richtigen Gruppe", soll(/^Überfällig/.test(wo["2026-11-29"]) && wo[HEUTE] === "Heute dran" && wo["2026-12-11"] === "Hinweise", "Gruppen", wo));
+  await tipp(p, ".h-gruppe.rot + .h-liste [data-fp-auto]"); const f = await stand(p), reiter = await p.evaluate(() => /Fristen/.test((document.querySelector('dialog[open] [aria-selected="true"], dialog[open] [aria-current="page"], dialog[open] [aria-pressed="true"]') || {}).textContent || "")); await zurueck(p);
+  pruefe("E7", "Tipp öffnet die Fristen dieses Autos", gleich([f.fenster, reiter], [1, true], "Fenster"));
+  const z = await p.evaluate(() => { const t = document.createElement("template"); t.innerHTML = kennzahlenHeute(); return { pc: Object.fromEntries([...t.content.querySelectorAll(".kz-kachel")].map((k) => [k.querySelector(".kz-name").textContent.trim(), k.querySelector(".kz-zahl").textContent.trim().replace(",00", "")])), handy: document.querySelector(".h-zahlen").innerText }; });
+  const wert = (n) => (Object.entries(z.pc).find(([k]) => k.startsWith(n)) || [])[1];
+  pruefe("E7", "Zahlenzeile nennt dieselben Zahlen wie die PC-Kacheln", [["Aktive Schüler", "aktive Schüler"], ["Fahrstunden heute", "UE heute"], ["Prüfungen bis", "Prüfung"], ["Zahlung", "Zahlung"], ["Offene Beträge", "offene Beträge"]].map(([pc, h]) => soll(wert(pc) && new RegExp("(^|, )" + wert(pc).replace(/\s/g, "\\s").replace(/[.]/g, "\\.") + "\\s" + h).test(z.handy), pc, z)), soll(/,50\s€$/.test(wert("Offene Beträge")), "Betrag mit Cent fehlt in den Beispieldaten", z.pc), soll(!/(^| )0 (€|Prüf|Zahl)/.test(z.handy), "leere Angabe", z.handy));
+  const dia = () => p.evaluate(() => document.querySelectorAll("#ansicht .kz-diagramme").length), h = await dia(); await gehe(p, "zahlen"); const s = await dia();
+  pruefe("E7", "die beiden Diagramme stehen am Handy unter „Statistik“ statt auf „Heute“", gleich([h, s], [0, 1], "Diagramme")); await ende(p, "E7");
+});
+fall("E8", async () => { // „Mehr“: der Satz erklärt die Zahl daneben, gleiche Zahlen wie das PC-Menü (nur bei Autos zählen am Handy die fälligen Fristen mit)
+  const p = await seite(), pc = await seite({ w: 1366, h: 860 }), zahlen = (x) => x.evaluate(() => Object.fromEntries([...document.querySelectorAll("#nav a")].map((a) => [a.getAttribute("href"), (a.querySelector(".zahl") || {}).textContent || ""]))); await leiste(p, "mehr"); await ruhe(p, 400);
+  const satz = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#nav a")].map((a) => [a.getAttribute("href").slice(1), [...a.querySelectorAll(".h-zusatz")].map((x) => x.textContent)])));
+  const f = await p.evaluate(() => ({ p: zaehlePruefungen(), v: offeneVerkaeufe(), k: kontoKurz("mehr"), fa: FP.faelligListe().length })), zahlenPc = await zahlen(pc);
+  pruefe("E8", "Sätze in „Mehr“ passen zu den Zahlen", gleich(await zahlen(p), { ...zahlenPc, "#flotte": String(Number(zahlenPc["#flotte"]) + f.fa) }, "Zahlen wie am PC, bei Autos dazu die fälligen Fristen"), Object.entries(satz).map(([k, l]) => soll(l.length < 2, k + " doppelt", l)), soll((satz.pruefungen[0] || "").includes(f.p.ohneErgebnis + " ohne Ergebnis"), "Prüfungen", satz.pruefungen), soll(f.v && f.k && satz.zahlungen[0].startsWith(f.v + " neue") && satz.zahlungen[0].endsWith(f.k + " offen"), "Zahlungen", satz.zahlungen), soll(satz.flotte[0].includes(f.fa + " Fristen fällig"), "Autos", satz.flotte));
+  await ende(p, "E8"); await pc.context().close();
+});
+
+fall("E9", async () => { // Die Autofristen kommen manchmal erst nach dem ersten Zeichnen: Die Zahl an „Heute“ stimmt trotzdem auf jeder Seite
+  for (const hash of ["kalender", "schueler"]) {
+    const p = await seite({ hash }); await ruhe(p, 900);
+    const zahl = () => p.evaluate(() => document.querySelector('[data-hpunkt="heute"] .h-zahl').textContent), hier = await zahl(); // vor dem Wechsel der Seite
+    await leiste(p, "heute"); const da = await p.evaluate(() => ({ rot: document.querySelectorAll("#ansicht .h-rechts.rot").length, autos: FP.faelligListe().filter((x) => x.s.stufe === "rot").length }));
+    pruefe("E9", `Start auf #${hash}: Zahl an „Heute“ enthält die Autofristen`, soll(da.autos > 0, "keine überfällige Autofrist in den Beispieldaten", da), gleich(hier, String(da.rot), "Zahl in der Leiste"), gleich(await zahl(), hier, "Zahl nach dem Öffnen von „Heute“")); await ende(p, "E9");
+  }
+});
+
+/* ================= A: Aufgaben ================= */
+const DIALOG = "dialog.h-gespraech";
+fall("A1", async () => {
+  const p = await seite({ rolle: "buero" }), anzahl = () => p.locator("#ansicht [data-hgespraech]").count(), n = await anzahl();
+  await tipp(p, '[data-hagerledigt="va-1"]'); await ruhe(p); const weg = await anzahl(), db = await aufgabeDb(p, "va-1"), hinweis = await p.evaluate(() => { const t = document.querySelector("body>.toast-undo").getBoundingClientRect(), l = document.querySelector(".h-leiste").getBoundingClientRect(); return t.bottom <= l.top && t.height >= 44; });
+  await tipp(p, "[data-undo]"); await ruhe(p);
+  pruefe("A1", "Haken: erledigt gespeichert, Hinweis über der Leiste, Rückgängig holt sie zurück", gleich([weg, !!db.erledigt_am, hinweis], [n - 1, true, true], "Haken"), gleich([await anzahl(), (await aufgabeDb(p, "va-1")).erledigt_am], [n, null], "Rückgängig"));
+  await tipp(p, '[data-hagerledigt="va-1"]'); await ruhe(p); await p.locator(".h-klappe>summary", { hasText: "Kürzlich erledigt" }).click(); await tipp(p, '[data-hagoeffnen="va-1"]'); await ruhe(p);
+  pruefe("A1", "Zurückholen aus „Kürzlich erledigt“", gleich([await anzahl(), (await aufgabeDb(p, "va-1")).erledigt_am], [n, null], "wieder offen")); await ende(p, "A1");
+});
+fall("A2", async () => {
+  const p = await seite({ rolle: "buero", hash: "mehr", daten: (t) => { Object.assign(t.schueler_aufgaben[0], { notiz: "Bitte nach 14 Uhr" }); t.kalender_termine = t.kalender_termine.filter((x) => x.schueler_id !== "s3").concat(TERMIN("extra", "fl-2", "15:00", "16:30", { schueler_id: "s3" })); } }), anzahl = () => p.locator("#ansicht [data-hgespraech]").count(), auf = () => tipp(p, '[data-hgespraech="va-1"]'); await leiste(p, "heute"); const n = await anzahl();
+  await auf(); const t = await text(p, DIALOG), g = await p.evaluate(() => { const d = document.querySelector("dialog.h-gespraech"), r = d.getBoundingClientRect(); return { breit: r.width === innerWidth, hoch: Math.abs(r.height - innerHeight) < 2, tel: (d.querySelector('a[href^="tel:"]') || {}).href }; }); await bild(p, "gespraech");
+  pruefe("A2", "Gespräch: Text, Notiz, wer an wen, Frist, Termin heute, Telefon, ganzer Bildschirm", ["Zurückrufen wegen Termin", "Bitte nach 14 Uhr", "Mia Muster", "an alle", "berfällig seit 30.11.", "15:00 bis 16:30 Uhr", "Akte öffnen", "Erledigt", "Bearbeiten", "Aufgabe löschen"].map((x) => soll(t.includes(x), x + " fehlt", t)), gleich(g, { breit: true, hoch: true, tel: "tel:01700000003" }, "Fenster"));
+  await tipp(p, DIALOG + " footer .haupt"); await ruhe(p, 400); const fertig = [(await stand(p)).fenster, await anzahl(), !!(await aufgabeDb(p, "va-1")).erledigt_am]; await tipp(p, "[data-undo]"); await ruhe(p);
+  pruefe("A2", "Erledigt im Gespräch schließt und speichert, Rückgängig geht", gleich(fertig, [0, n - 1, true], "Erledigt"), gleich([await anzahl(), (await stand(p)).bereich], [n, "heute"], "danach"));
+  await auf(); await p.locator(DIALOG + " footer button", { hasText: "Bearbeiten" }).click(); await ruhe(p); const zwei = (await stand(p)).fenster; await zurueck(p); const eins = (await stand(p)).fenster;
+  await p.locator(DIALOG + " footer button", { hasText: "Bearbeiten" }).click(); await ruhe(p); await p.locator("dialog[open]").last().locator("textarea[name=text]").fill("Neuer Text"); await p.locator("dialog[open]").last().locator("footer .haupt").click(); await ruhe(p, 600);
+  pruefe("A2", "Bearbeiten liegt über dem Gespräch, Zurück schließt nur das oberste, Speichern schließt beide", gleich([zwei, eins, (await stand(p)).fenster, (await aufgabeDb(p, "va-1")).text], [2, 1, 0, "Neuer Text"], "Fenster"), soll((await text(p)).includes("Neuer Text"), "Zeile zeigt den alten Text"));
+  await auf(); await tipp(p, ".h-weg"); await ruhe(p, 500); const w = [(await stand(p)).fenster, await anzahl()]; await tipp(p, "[data-undo]"); await ruhe(p);
+  pruefe("A2", "Löschen im Gespräch mit Rückgängig", gleich(w, [0, n - 1], "gelöscht"), gleich([await anzahl(), (await aufgabeDb(p, "va-1")).geloescht_am ?? null], [n, null], "zurück"));
+  await leiste(p, "schueler"); await zurueck(p); const v1 = await stand(p); await zurueck(p); const v2 = await stand(p);
+  pruefe("A2", "danach ist der Verlauf sauber: Schüler, Heute, Mehr ohne leeren Schritt", gleich([v1.bereich, v1.fenster, v2.bereich, v2.fenster], ["heute", 0, "mehr", 0], "Verlauf")); await ende(p, "A2");
+});
+fall("A3", async () => { // Speichern misslungen: nichts verschwindet
+  const p = await seite({ rolle: "buero" }), anzahl = () => p.locator("#ansicht [data-hgespraech]").count(), n = await anzahl(), stoerung = (an) => p.evaluate((x) => { window.__FAKE.fehler = x ? { schueler_aufgaben: "Failed to fetch" } : null; }, an);
+  await stoerung(true); await tipp(p, '[data-hagerledigt="va-1"]');
+  pruefe("A3", "Haken ohne Netz: Zeile bleibt, Hinweis, Haken wieder antippbar", gleich([await anzahl(), await p.locator('[data-hagerledigt="va-1"]').isEnabled(), await p.locator("body>.toast-undo").count()], [n, true, 0], "Zeile"), soll(/[Nn]icht gespeichert/.test(await p.textContent("#toast")), "Hinweis fehlt", await p.textContent("#toast")));
+  await tipp(p, '[data-hgespraech="va-1"]'); await tipp(p, DIALOG + " footer .haupt"); const e = (await stand(p)).fenster; await tipp(p, ".h-weg"); const l = [(await stand(p)).fenster, await p.locator(".h-weg").isEnabled()]; await stoerung(false); await tipp(p, DIALOG + " footer .haupt"); await ruhe(p, 400);
+  pruefe("A3", "Gespräch ohne Netz: bleibt offen, danach geht „Erledigt“", gleich([e, l, (await stand(p)).fenster, !!(await aufgabeDb(p, "va-1")).erledigt_am], [1, [1, true], 0, true], "Gespräch")); await ende(p, "A3");
+});
+fall("A4", async () => { // Plus: je Seite das richtige Fenster, je Rolle bis zum gespeicherten Schüler
+  for (const rolle of ["leitung", "buero"]) {
+    const p = await seite({ rolle }), titel = async () => { await tipp(p, "[data-hneu]"); const t = await text(p, "dialog[open] h2"); await zurueck(p); return t; }, wort = () => text(p, "[data-hneutext]"), ist = [];
+    for (const s of ["heute", "schueler", "kalender", "fristen", "akte?id=s3"]) { await gehe(p, s); ist.push([await wort(), await titel()]); }
+    pruefe("A4", `${rolle}: Plus heißt und öffnet je Seite das Richtige`, soll(ist[0][0] === "Aufgabe" && /Aufgabe/.test(ist[0][1]) && ist[1][0] === "Neu" && /Schüler/.test(ist[1][1]) && ist[2][0] === "Termin" && /Termin/.test(ist[2][1]) && /Aufgabe/.test(ist[3].join()) && /Aufgabe/.test(ist[4].join()), "Plus", ist));
+    await tipp(p, "[data-hneu]"); await p.fill("dialog[open] textarea[name=text]", "Aus der Akte"); await p.click("dialog[open] footer .haupt"); await ruhe(p, 500); const a = await p.evaluate(() => (window.__FAKE.tabellen.schueler_aufgaben.find((x) => x.text === "Aus der Akte") || {}).schueler_id);
+    await leiste(p, "schueler"); await tipp(p, "[data-hneu]"); await p.fill("dialog[open] [name=name]", "Neu Vom Handy"); const lehrer = p.locator("dialog[open] select[name=fahrlehrer_id]"); if (await lehrer.count()) await lehrer.selectOption("fl-1").catch(() => {}); await p.click("dialog[open] footer .haupt"); await ruhe(p, 800);
+    pruefe("A4", `${rolle}: Aufgabe aus der Akte gehört zum Schüler, neuer Schüler ist gespeichert`, gleich(a, "s3", "Aufgabe"), soll(await p.evaluate(() => window.__FAKE.tabellen.schueler.some((x) => x.name === "Neu Vom Handy")), "Schüler fehlt", await p.evaluate(() => (document.querySelector("dialog[open]") || document.getElementById("toast")).innerText))); await ende(p, "A4");
+  }
+});
+fall("A5", async () => { // Lupe
+  const p = await seite(); await tipp(p, ".h-suche"); const s = await p.evaluate(() => [document.body.dataset.bereich, document.activeElement.id]); await p.keyboard.type("Jonas"); await ruhe(p, 500);
+  pruefe("A5", "Lupe führt zu den Schülern, der Cursor steht in der Suche", gleich(s, ["schueler", "sSuche"], "Cursor"), soll(/Jonas/.test(await text(p)) && !/Lena Beispiel/.test(await text(p)), "Suche")); await leiste(p, "kalender"); await leiste(p, "schueler");
+  pruefe("A5", "über die Leiste springt der Cursor nicht in die Suche", soll((await p.evaluate(() => document.activeElement.id)) !== "sSuche", "Cursor steht drin")); await ende(p, "A5");
+});
+
+fall("A6", async () => { // Kurz nach Mitternacht (in der Datenbank steht Weltzeit, also noch der Vortag)
+  const p = await seite({ daten: (t) => { const a = { ...t.schueler_aufgaben[0], schueler_id: null, fuer_person_id: null, faellig_am: null, heute: false, dringend: false, erledigt_am: null, erstellt_am: "2026-12-01T23:20:00Z" }; t.schueler_aufgaben.push({ ...a, id: "nachts", text: "Nachts angelegt" }, { ...a, id: "fertig", text: "Nachts erledigt", erledigt_am: "2026-12-01T23:30:00Z" }, { ...a, id: "tag", text: "Nur Datum", faellig_am: "2026-12-01" }); } });
+  const z = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#ansicht div.h-zeile")].map((x) => [x.textContent.match(/Nachts angelegt|Nachts erledigt|Nur Datum|$/)[0], (x.textContent.match(/(vom|am|seit) \d\d\.\d\d\./) || [])[0]])));
+  pruefe("A6", "Um 00:20 Uhr angelegt oder erledigt: Datum in Ortszeit, reines Datum bleibt", gleich([z["Nachts angelegt"], z["Nachts erledigt"], z["Nur Datum"]], ["vom 02.12.", "am 02.12.", "seit 01.12."], "Datum")); await ende(p, "A6");
+});
+
+/* ================= D: Doppeltipp ================= */
+const doppel = async (p, k, ms = 160) => { await p.touchscreen.tap(k.x, k.y); await ruhe(p, ms); await p.touchscreen.tap(k.x, k.y); await ruhe(p, 1000); };
+const mitte = async (p, wo) => { const r = await p.locator(wo).first().boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+const anmeldungenDa = async (p) => { await bis(p, () => BAnmeldung._stand.da === true && !BAnmeldung._stand.laeuft, "Anmeldungen da"); await ruhe(p); }; // sie kommen etwa eine Sekunde nach den übrigen Daten, erst dann ist der Stand vollständig
+const dbZahl = (p) => p.evaluate(() => { const a = window.__FAKE.tabellen.schueler_aufgaben; return [a.filter((x) => x.erledigt_am).length, a.filter((x) => x.geloescht_am).length]; }); // erledigt, gelöscht
+fall("D1", async () => { // Die Zeile steht genau dort, wo im Gespräch „Aufgabe löschen“ liegt
+  for (const [w, h, ms] of [[412, 915, 120], [360, 740, 280]]) {
+    const p = await seite({ w, h, daten: VIELE }), vorher = await dbZahl(p), zeile = await p.evaluate(() => [...document.querySelectorAll('[data-hgespraech^="viel-"]')].filter((x) => x.checkVisibility() && x.getBoundingClientRect().top > innerHeight).map((x) => `[data-hgespraech="${x.dataset.hgespraech}"]`)[0]);
+    await tipp(p, zeile); const k = await mitte(p, ".h-weg"); await zurueck(p);
+    const drunter = await p.evaluate(([z, k]) => { const r = document.querySelector(z).getBoundingClientRect(); scrollBy(0, r.top + r.height / 2 - k.y); return document.elementFromPoint(k.x, k.y).matches(z); }, [zeile, k]); await ruhe(p);
+    await doppel(p, k, ms); const nach = await dbZahl(p), offen = (await stand(p)).fenster; await p.touchscreen.tap(k.x, k.y); await ruhe(p, 500);
+    pruefe("D1", `Doppeltipp auf eine Zeile öffnet nur das Gespräch, ein späterer Tipp auf „Aufgabe löschen“ löscht (${w}, ${ms} ms)`, soll(drunter, "die Zeile liegt nicht unter dem Knopf"), gleich([nach, offen], [vorher, 1], "nach dem Doppeltipp"), gleich([await dbZahl(p), (await stand(p)).fenster], [[vorher[0], vorher[1] + 1], 0], "nach dem einzelnen Tipp")); await ende(p, "D1");
+  }
+});
+fall("D2", async () => {
+  const p = await seite({ daten: VIELE }), [n] = await dbZahl(p), k = await mitte(p, "[data-hagerledigt]"), alle = await p.locator("#ansicht [data-hgespraech]").count();
+  await doppel(p, k, 200); const eins = (await dbZahl(p))[0]; await p.touchscreen.tap(k.x, k.y); await ruhe(p, 500); const zwei = (await dbZahl(p))[0];
+  pruefe("D2", "Doppeltipp auf den Haken erledigt genau eine Aufgabe, ein späterer Tipp die nächste", gleich([eins, zwei], [n + 1, n + 2], "erledigt"), gleich(await p.locator("#ansicht [data-hgespraech]").count(), alle - 2, "Zeilen")); await ende(p, "D2");
+});
+fall("D3", async () => { // Unter „Erledigt“ liegt die Leiste
+  for (const [w, h] of [[360, 740], [412, 915]]) {
+    const p = await seite({ w, h }), [n] = await dbZahl(p); await tipp(p, "[data-hgespraech]"); await doppel(p, await mitte(p, DIALOG + " footer .haupt"));
+    const s = await stand(p); pruefe("D3", `Doppeltipp auf „Erledigt“ im Gespräch: eine Aufgabe erledigt, man bleibt auf „Heute“ (${w})`, gleich([s.bereich, s.fenster, (await dbZahl(p))[0]], ["heute", 0, n + 1], "danach")); await ende(p, "D3");
+  }
+});
+fall("D4", async () => { // „Bearbeiten“ liegt über dem Gespräch: Unter „Abbrechen“ liegt je nach Größe und Text „Aufgabe löschen“ oder „Erledigt“
+  for (const [w, h, unten] of [[412, 915, ".h-weg"], [740, 360, "footer .haupt"]]) {
+    const p = await seite({ w, h }), vorher = await dbZahl(p); await tipp(p, "[data-hgespraech]"); await p.locator(DIALOG + " footer button", { hasText: "Bearbeiten" }).click(); await ruhe(p); const k = await mitte(p, "dialog[open]:not(.h-gespraech) footer [data-schliessen]");
+    // Den Text so lang machen, dass der Knopf darunter genau auf dieser Höhe liegt (quer liegt „Erledigt“ von selbst da)
+    const da = await p.evaluate(([k, unten]) => { const g = document.querySelector("dialog.h-gespraech"), b = g.querySelector(unten), r = b.getBoundingClientRect(); if (unten === ".h-weg") b.style.marginTop = parseFloat(getComputedStyle(b).marginTop) + k.y - r.top - r.height / 2 + "px"; const s = b.getBoundingClientRect(); return [s.left < k.x && k.x < s.right, s.top < k.y && k.y < s.bottom]; }, [k, unten]);
+    await doppel(p, k, 180); pruefe("D4", `„Abbrechen“ in „Bearbeiten“ doppelt: nichts gelöscht, nichts erledigt, das Gespräch bleibt offen (${w})`, gleich(da, [true, true], "Knopf unter dem zweiten Tipp"), gleich([await dbZahl(p), (await stand(p)).fenster], [vorher, 1], "danach")); await ende(p, "D4");
+  }
+});
+fall("D5", async () => { // Dasselbe schnell nacheinander zählt weiter
+  const p = await seite({ hash: "kalender?tag=2026-12-07" }), k = await mitte(p, '#ansicht [aria-label="Weiter"]'); for (let i = 0; i < 4; i++) { await p.touchscreen.tap(k.x, k.y); await ruhe(p, 150); } await ruhe(p, 400);
+  pruefe("D5", "Kalender: viermal schnell „Weiter“ blättert vier Tage", soll(/tag=2026-12-11/.test((await stand(p)).hash), "Tag", (await stand(p)).hash));
+  await leiste(p, "heute"); await gehe(p, "fristen"); await gehe(p, "akte?id=s3"); await ruhe(p, 800); await doppel(p, await mitte(p, "#kopfZurueck"), 250);
+  pruefe("D5", "zweimal schnell „Zurück“ geht zwei Seiten zurück", gleich((await stand(p)).bereich, "heute", "Seite"));
+  const [n] = await dbZahl(p), h = await mitte(p, "[data-hagerledigt]"); await p.touchscreen.tap(h.x, h.y); await ruhe(p, 150); await p.locator("[data-hagerledigt]").first().focus(); await p.keyboard.press("Enter"); await ruhe(p, 150); await p.locator("[data-hagerledigt]").first().focus(); await p.keyboard.press("Enter"); await ruhe(p, 500);
+  pruefe("D5", "Tastatur: Enter auf dem nächsten Haken zählt sofort", gleich((await dbZahl(p))[0], n + 3, "erledigt")); await ende(p, "D5");
+});
+
+fall("D6", async () => { // Zügiges Abhaken an derselben Stelle: Die nächste Zeile rückt unter den Finger, jeder Tipp zählt
+  const p = await seite({ daten: VIELE }); await anmeldungenDa(p); const [n] = await dbZahl(p), k = await mitte(p, "[data-hagerledigt]"); await p.evaluate(() => { window.__FAKE.verzoegerung = 60; });
+  for (let i = 0; i < 5; i++) { const t = Date.now(); await p.touchscreen.tap(k.x, k.y); await ruhe(p, Math.max(0, 650 - (Date.now() - t))); } await ruhe(p, 400);
+  pruefe("D6", "fünf Haken im Takt von 0,65 Sekunden: fünf Aufgaben erledigt", gleich((await dbZahl(p))[0], n + 5, "erledigt")); await ende(p, "D6");
+});
+fall("D7", async () => { // Seite „Aufgaben“: auch dort rückt die nächste Zeile nach
+  for (const [wo, i] of [["[data-hagerledigt]", 0], ["[data-hagweg]", 1]]) {
+    const p = await seite({ hash: "aufgaben?f=alle", daten: VIELE }), vorher = await dbZahl(p); await p.locator(wo).first().scrollIntoViewIfNeeded(); await ruhe(p); await doppel(p, await mitte(p, wo), 220); await ruhe(p, 300);
+    const nach = await dbZahl(p); pruefe("D7", `Seite „Aufgaben“, Doppeltipp auf ${i ? "„Löschen“" : "„Erledigt“"}: genau eine`, gleich(nach[i] - vorher[i], 1, "Anzahl")); await ende(p, "D7");
+  }
+});
+fall("D9", async () => { // Die Zeitgrenze selbst: Ein Fenster legt sich genau über den ersten Knopf. Verglichen mit dem Abstand, den der Browser gemessen hat (der Test wartet nie ganz genau)
+  const p = await seite({ hash: "mehr" }), falsch = [], gezaehlt = [];
+  await p.evaluate(() => {
+    const d = document.createElement("dialog"), a = document.createElement("button"), b = document.createElement("button"); d.id = "d9"; d.style.cssText = "inset:0;width:100%;height:100%;max-width:none;max-height:none"; b.style.cssText = "width:100%;height:100%"; d.append(b); a.style.cssText = "position:fixed;inset:0;z-index:99"; document.body.append(a, d);
+    document.addEventListener("pointerup", (e) => { window.zeiten.push(e.timeStamp); }, true); a.onclick = () => d.showModal(); b.onclick = () => { window.zwei++; };
+  });
+  for (const ms of [200, 380, 560, 800]) {
+    await p.evaluate(() => { window.zeiten = []; window.zwei = 0; }); await p.touchscreen.tap(200, 400); await ruhe(p, ms); await p.touchscreen.tap(200, 400); await ruhe(p, 100);
+    const [n, abstand] = await p.evaluate(() => { document.getElementById("d9").close(); return [window.zwei, Math.round(window.zeiten[1] - window.zeiten[0])]; }); gezaehlt.push(n);
+    if (Math.abs(abstand - 500) > 25 && n !== (abstand > 500 ? 1 : 0)) falsch.push(`${abstand} ms: ${n}`); await ruhe(p, 900);
+  }
+  pruefe("D9", "neues Fenster unter dem Finger: bis 0,5 Sekunden zählt der zweite Tipp nicht, danach schon", gleich(falsch, [], "falsch"), gleich([gezaehlt[0], gezaehlt[3]], [0, 1], "0,2 und 0,8 Sekunden")); await ende(p, "D9");
+});
+fall("D8", async () => { // Langsames Netz: Der zweite Tipp kommt erst, wenn die Liste gerade nachgerückt ist
+  const p = await seite({ daten: VIELE }), [n] = await dbZahl(p), k = await mitte(p, "[data-hagerledigt]"), alle = await p.locator("#ansicht [data-hgespraech]").count(); await p.evaluate(() => { window.__FAKE.verzoegerung = 900; });
+  await p.touchscreen.tap(k.x, k.y); await bis(p, (x) => document.querySelectorAll("#ansicht [data-hgespraech]").length < x, "Zeile weg", alle); await p.touchscreen.tap(k.x, k.y); await ruhe(p, 1300);
+  pruefe("D8", "langsames Netz, zweiter Tipp gleich nach dem Neuzeichnen: genau eine Aufgabe erledigt", gleich((await dbZahl(p))[0], n + 1, "erledigt")); await ende(p, "D8");
+});
+
+/* ================= Z: Zustände ================= */
+const NICHTS = (t) => { // nirgends etwas offen
+  for (const x of ["schueler_aufgaben", "kalender_termine", "pruefungstermine", "fahrzeug_fristen", "fahrschule_empfehlungen", "schueler_notizen", "fc_abgaben", "zahlungsbelege"]) t[x] = [];
+  t.schueler = t.schueler.filter((x) => x.fahrlehrer_id).slice(0, 3); for (const x of t.schueler) Object.assign(x, { vertrag_am: "2026-11-20", reakt_status: "bezahlt", reakt_bezahlt_bis: "2027-11-20", antrag_am: "2026-11-20", theorie_abgeschlossen_am: null, theorie_bestanden_am: null, theorie_frist_bis: null, zahlung_gesperrt_seit: null });
+  for (const l of t.profiles) for (const k of Object.keys(l)) if (/_bis$/.test(k)) l[k] = null;
+};
+const neuLaden = async (p, fehler) => { await p.evaluate((f) => { window.__FAKE.fehler = f; ladeDaten(); }, fehler); await ruhe(p, 150); await bis(p, () => !/lade/.test(document.getElementById("statusText").textContent), "neu geladen"); await ruhe(p, 200); };
+fall("Z1", async () => {
+  const p = await seite({ daten: NICHTS }); await anmeldungenDa(p); const t = await text(p); await bild(p, "leer");
+  pruefe("Z1", "nichts offen: „Alles erledigt“, leerer Eingang, keine leeren Reihen, kein „0 €“", gleich((await stand(p)).titel, "Alles erledigt", "Titel"), ["Der Eingang ist leer", "Heute stehen keine Termine im Kalender"].map((x) => soll(t.includes(x), x + " fehlt", t)), soll(!/0 €|0 Prüf|0 Zahl/.test(t) && !(await p.locator(".h-kreise,.h-gruppe,.h-leiste .h-zahl:not([hidden])").count()), "leere Teile", t));
+  const ist = []; for (const f of ["eilig", "aufgaben", "termine"]) { await tipp(p, `[data-hfilter="${f}"]`); ist.push(await text(p)); }
+  pruefe("Z1", "eigener Satz je Filter", ["Nichts Eiliges mehr", "Aufgaben geschafft", "Heute stehen keine Termine im Kalender"].map((x, i) => soll(ist[i].includes(x), x + " fehlt", ist[i]))); await ende(p, "Z1");
+});
+fall("Z2", async () => { // nie „Alles erledigt“ bei altem oder unvollständigem Stand
+  const p = await seite({ daten: NICHTS }), falsch = async (was) => { const t = (await stand(p)).titel, a = await text(p); return [gleich(t, "Heute", was + ", Titel"), soll(!/Eingang ist leer|erledigt|geschafft|Nichts Eiliges/.test(a) && /Stand von 09:3\d Uhr/.test(a) && /neu laden/.test(a), was + ", Text", a)]; };
+  await anmeldungenDa(p); pruefe("Z2", "zuerst alles da: „Alles erledigt“", gleich((await stand(p)).titel, "Alles erledigt", "Titel"));
+  await neuLaden(p, { fahrschulen: "Failed to fetch" });
+  pruefe("Z2", "ohne Netz: Stand mit Uhrzeit statt „Alles erledigt“, Status rot", await falsch("ohne Netz"), soll(/Nicht aktuell, Stand 09:3/.test(await text(p, "#statusText")), "Status"), soll(await p.locator("#status.fehler").isVisible(), "rot"));
+  await tipp(p, '[data-hfilter="eilig"]'); pruefe("Z2", "ohne Netz auch unter „Eilig“", await falsch("Eilig")); await tipp(p, '[data-hfilter="alles"]');
+  await neuLaden(p, null); pruefe("Z2", "wieder Netz: „Alles erledigt“", gleich((await stand(p)).titel, "Alles erledigt", "Titel"));
+  await p.evaluate(() => { S.gekappt = ["Notizen"]; zeichne(); }); pruefe("Z2", "nicht alles geladen", await falsch("gekappt")); await p.evaluate(() => { S.gekappt = []; });
+  await neuLaden(p, { schueler_aufgaben: "Failed to fetch" }); pruefe("Z2", "nur die Aufgaben nicht geladen", await falsch("Aufgaben")); p.konsole = p.konsole.filter((x) => !/Failed to fetch/.test(x)); await ende(p, "Z2");
+  const v = await seite({ rolle: "buero" }), n = (await stand(v)).titel; await neuLaden(v, { fahrschulen: "Failed to fetch" }); pruefe("Z2", "ohne Netz mit offenen Zeilen: alter Stand bleibt stehen", gleich((await stand(v)).titel, n, "Titel"), soll(await v.locator("[data-hgespraech]").count() > 2, "Zeilen weg")); await v.context().close();
+});
+const hinweis = (p) => p.evaluate(() => { const t = document.getElementById("toast"); return t.checkVisibility() && t.classList.contains("zeigen") ? t.textContent : ""; });
+fall("Z3", async () => { // Start: lädt noch, oder das erste Laden misslingt
+  const p = await seite({ laden: false, vorher: () => { window.__FAKE.verzoegerung = 1500; } }); await bis(p, () => document.querySelector(".h-leiste") && !document.getElementById("app").hidden, "Büro sichtbar"); const s = await stand(p), t = await text(p);
+  pruefe("Z3", "beim Laden: „Heute“ und „Daten werden geladen“", gleich(s.titel, "Heute", "Titel"), soll(/Daten werden geladen/.test(t), "Text", t)); await tipp(p, "[data-hneu]"); pruefe("Z3", "Plus öffnet vor dem Laden nichts und sagt warum", gleich((await stand(p)).fenster, 0, "Fenster"), soll(await hinweis(p) === "Einen Moment, die Daten werden noch geladen.", "Hinweis fehlt", await hinweis(p))); await ende(p, "Z3");
+  const q = await seite({ laden: false, vorher: () => { window.__FAKE.fehler = { schueler: "Failed to fetch" }; } }); await bis(q, () => /keine Verbindung/.test(document.getElementById("statusText").textContent), "Fehler gemeldet"); await ruhe(q); const a = await text(q); await tipp(q, "[data-hneu]"); pruefe("Z3", "Plus ohne Verbindung sagt warum", gleich([(await stand(q)).fenster, await hinweis(q)], [0, "Keine Verbindung. Bitte erst neu laden."], "Hinweis")); await leiste(q, "mehr");
+  pruefe("Z3", "erstes Laden misslungen: „Keine Verbindung. Bitte neu laden.“, „Mehr“ geht trotzdem", soll(/Keine Verbindung\. Bitte neu laden\./.test(a), "Text", a), soll((await q.evaluate(NAV)).da.length >= 12, "Menü")); await q.context().close();
+});
+fall("Z4", async () => {
+  const p = await seite({ daten: NICHTS }); await p.evaluate(() => { FP.stand().fehler = "x"; FP.stand().geladen = false; zeichne(); });
+  pruefe("Z4", "Autofristen nicht geladen: eigene Zeile, nicht „Alles erledigt“", gleich((await stand(p)).titel, "Noch 1 offen", "Titel"), soll(/Fristen konnten nicht geladen werden/.test(await text(p, 'a.h-zeile[href="#flotte"]')), "Zeile")); await ende(p, "Z4");
+});
+
+const eingang = async (p) => { await ruhe(p); return [(await stand(p)).titel, (await text(p, "#ansicht .h-leer h2").catch(() => ""))]; }, FERTIG = ["Alles erledigt", "Der Eingang ist leer"];
+fall("Z5", async () => { // „Alles erledigt“ erst, wenn auch die Anmeldungen und die Autofristen da und von heute sind
+  const p = await seite({ daten: NICHTS, halt: ["anmeldungen"] }); await ruhe(p, 1500); const lang = await eingang(p); await p.evaluate(() => { window.__halt = []; }); await anmeldungenDa(p); const da = await eingang(p);
+  pruefe("Z5", "Anmeldungen laden noch: „Einen Moment“, danach „Alles erledigt“", gleich([lang, da], [["Heute", "Einen Moment"], FERTIG], "Eingang")); await ende(p, "Z5");
+  const q = await seite({ daten: NICHTS, vorher: () => { window.__FAKE.fehler = { anmeldungen: "Failed to fetch" }; } }); await bis(q, () => BAnmeldung._stand.fehler, "Fehler bei den Anmeldungen"); await q.evaluate(() => zeichne()); const f = await eingang(q), satz = await text(q);
+  await q.evaluate(() => { window.__FAKE.fehler = null; }); await q.clock.fastForward(125000); await anmeldungenDa(q);
+  pruefe("Z5", "Anmeldungen mit Fehler: „nicht alles geladen“, nach dem nächsten Versuch „Alles erledigt“", gleich([f, await eingang(q)], [["Heute", "Nichts offen"], FERTIG], "Eingang"), soll(/nicht alles geladen\. Bitte neu laden/.test(satz), "Satz", satz)); await q.context().close();
+  const a = await seite({ hash: "mehr", daten: NICHTS, halt: ["fahrzeug_fristen"] }); await anmeldungenDa(a); await leiste(a, "heute"); const ohne = await eingang(a); await a.evaluate(() => { window.__halt = []; }); await bis(a, () => FP.stand().geladen, "Autofristen da"); await ruhe(a, 300);
+  pruefe("Z5", "Autofristen laden noch: „Einen Moment“, danach „Alles erledigt“", gleich([ohne, await eingang(a)], [["Heute", "Einen Moment"], FERTIG], "Eingang"));
+  // Ein offenes Fenster hält das Neuzeichnen auf: nach dem Schließen stimmt der Eingang trotzdem
+  const g = await seite({ daten: NICHTS, halt: ["anmeldungen"] }); await tipp(g, "[data-hneu]"); const auf = (await stand(g)).fenster; await g.evaluate(() => { window.__halt = []; }); await anmeldungenDa(g); await ruhe(g, 1200); await zurueck(g); await ruhe(g, 1500);
+  pruefe("Z5", "Anmeldungen kommen bei offenem Fenster: nach dem Schließen „Alles erledigt“", gleich([auf, await eingang(g)], [1, FERTIG], "Fenster, Eingang")); await ende(g, "Z5");
+  const k = await seite({ daten: NICHTS, vorher: () => { window.__FAKE.fehler = { fahrzeug_fristen: "Failed to fetch" }; } }); await anmeldungenDa(k); await tipp(k, '[data-hfilter="aufgaben"]');
+  pruefe("Z5", "Autofristen gescheitert: Filter „Aufgaben“ bleibt nicht bei „Einen Moment“", soll(/Aufgaben geschafft/.test(await text(k)), "Text", await text(k))); await k.context().close();
+  // Das Handy war über Nacht aus, das Netz hängt noch
+  await a.evaluate(() => { window.__FAKE.verzoegerung = 1500; }); await a.clock.setSystemTime(new Date("2026-12-03T07:00:00+01:00")); await a.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); const frueh = await eingang(a);
+  await a.evaluate(() => { window.__FAKE.verzoegerung = 0; ladeDaten(); }); await bis(a, () => KR.dateISO(S.geladenAm) === "2026-12-03" && !/lade/.test(document.getElementById("statusText").textContent), "neu geladen"); await anmeldungenDa(a); await ruhe(a, 2300); // die Anmeldungen kommen etwa eine Sekunde später
+  pruefe("Z5", "Stand von gestern: nicht „Alles erledigt“, nach dem Laden wieder", gleich([frueh, await eingang(a)], [["Heute", "Einen Moment"], FERTIG], "Eingang")); await ende(a, "Z5");
+});
+fall("Z6", async () => { // Start auf einer Seite ohne Lupe, die Daten sind noch nicht da (Leitung: auch keine Glocke)
+  for (const [w, hash] of [[360, "schueler"], [412, "schueler"], [412, "team"]]) {
+    const p = await seite({ w, hash, laden: false, vorher: () => { window.__FAKE.verzoegerung = 1500; } }), mass = () => p.evaluate(() => { const t = document.getElementById("titel"), r = document.createRange(); r.selectNodeContents(t); return [t.textContent, new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, S.geladenAm ? 1 : 0]; });
+    await bis(p, () => document.querySelector(".h-leiste") && !document.getElementById("app").hidden && document.getElementById("titel").textContent, "Büro sichtbar"); const vor = await mass(); await bis(p, () => S.geladenAm && !/lade/.test(document.getElementById("statusText").textContent), "Daten geladen"); await ruhe(p, 300);
+    const wort = { schueler: "Schüler", team: "Fahrlehrer & Büro" }[hash]; pruefe("Z6", `Titel „${wort}“ steht beim Laden in einer Zeile (${w})`, gleich([vor, await mass()], [[wort, 1, 0], [wort, 1, 1]], "Titel, Zeilen, geladen")); await ende(p, "Z6");
+  }
+});
+
+/* ================= V: Zurück und Drehen ================= */
+fall("V1", async () => {
+  const p = await seite(), id = "V1"; await p.locator(".h-klappe>summary", { hasText: "Hinweis" }).click(); const ziel = p.locator('.h-klappe a.h-zeile[href="#fristen?ansicht=antrag"]').first(); await ziel.scrollIntoViewIfNeeded(); await ruhe(p, 750); /* länger als der Doppeltipp-Schutz: Die Zeile steht nach dem Rollen da, wo eben getippt wurde */ const vorher = await stand(p);
+  await ziel.click(); await ruhe(p); const dort = await stand(p); await zurueck(p); const da = await stand(p);
+  pruefe(id, "Eingang, Warnung, Zurück: gleiche Stelle, gleiche Listen offen", gleich([dort.bereich, dort.zurueckKnopf, dort.y, dort.aktiv], ["fristen", true, 0, "mehr"], "Liste"), soll(vorher.y > 100 && Math.abs(da.y - vorher.y) < 3 && da.bereich === "heute", "Stelle", [vorher.y, da.y]), gleich(da.offen, vorher.offen, "offene Listen"));
+  await leiste(p, "heute"); await leiste(p, "kalender"); await leiste(p, "schueler"); const l = await stand(p); await zurueck(p); const k = await stand(p);
+  pruefe(id, "Leiste: Zurück-Taste führt zur vorigen Seite, kein Knopf „Zurück“ im Kopf", gleich([l.zurueckKnopf, l.aktiv, k.bereich, k.zurueckKnopf], [false, "schueler", "kalender", false], "Leiste"));
+  await leiste(p, "heute"); await tipp(p, '[data-hfilter="eilig"]'); await tipp(p, '[data-hfilter="termine"]'); await zurueck(p); const raus = await stand(p); await p.goForward(); await ruhe(p, 420); const vor = await stand(p); await p.evaluate(() => scrollTo(0, 300)); await leiste(p, "heute"); const oben = await stand(p);
+  pruefe(id, "Filter: Zurück verlässt „Heute“, Vor bringt den Filter wieder, Tipp auf „Heute“ zeigt wieder alles von oben", gleich([raus.bereich, vor.hash, oben.hash, oben.y], ["kalender", "#heute?f=termine", "#heute", 0], "Filter"));
+  await tipp(p, "[data-hgespraech]"); const auf = (await stand(p)).fenster; await zurueck(p); const zu = await stand(p); pruefe(id, "Zurück schließt nur das Gespräch", gleich([auf, zu.fenster, zu.bereich], [1, 0, "heute"], "Gespräch"));
+  await p.evaluate(() => scrollTo(0, 150)); await tipp(p, '[data-hgespraech="va-3"]'); const y = (await stand(p)).y; await tipp(p, "[data-hakte]"); await bis(p, () => document.body.dataset.bereich === "akte", "Akte offen"); await ruhe(p, 400); const akte = await stand(p); await zurueck(p); const z = await stand(p);
+  pruefe(id, "Akte aus dem Gespräch: ein Zurück führt an die alte Stelle im Eingang", gleich([akte.fenster, akte.zurueckKnopf, akte.aktiv], [0, true, "schueler"], "Akte"), soll(/id=s13/.test(akte.hash), "falsche Akte", akte.hash), gleich([z.bereich, z.fenster], ["heute", 0], "zurück"), soll(y > 50 && Math.abs(z.y - y) < 3, "Stelle", [y, z.y])); await ende(p, id);
+});
+fall("V2", async () => { // angefangener Text in der Akte
+  const p = await seite({ hash: "akte?id=s3&reiter=notizen" }), id = "V2", neuGezeichnet = [];
+  for (const s of ["einstellungen?thema=fahrschule", "schueler", "kalender", "pruefungen", "akte?id=s3&reiter=notizen"]) { // dieselben Felder wie vorher, nicht neue
+    await gehe(p, s); await ruhe(p, 200); await p.evaluate(() => { window.__feld = document.querySelector("#ansicht input,#ansicht textarea,#ansicht button"); }); await drehe(p, 915, 412); await drehe(p, 412, 915); if (!(await p.evaluate(() => window.__feld && window.__feld.isConnected))) neuGezeichnet.push(s);
+  }
+  pruefe(id, "Drehen zeichnet Seiten mit Eingaben nicht neu", neuGezeichnet); const wert = () => p.inputValue("#nzText"), frage = p.locator("dialog[open]"); await p.fill("#nzText", "angefangen");
+  const gefragt = []; for (const b of ["heute", "schueler", "kalender", "mehr"]) { await leiste(p, b); gefragt.push(await frage.count() === 1 && /verwerfen/.test(await frage.innerText())); await frage.locator("button", { hasText: "Weiter bearbeiten" }).click(); await ruhe(p, 350); if (await wert() !== "angefangen") gefragt.push("Text weg nach " + b); }
+  pruefe(id, "Leiste fragt erst nach, der Text bleibt", gleich(gefragt, [true, true, true, true], "Rückfrage"));
+  await drehe(p, 915, 412); const quer = await p.evaluate(() => [document.querySelectorAll(".h-leiste").length, !!document.querySelector(".marke #glocke"), document.getElementById("app").firstElementChild.className]), t1 = await wert(); await drehe(p, 412, 915); const t2 = await wert(), hoch = await p.evaluate(() => [document.querySelectorAll(".h-leiste").length, !!document.querySelector(".kopf-rechts #glocke")]);
+  pruefe(id, "Drehen: Text bleibt, quer steht der PC-Aufbau ohne Leiste, hochkant wieder die Leiste", gleich([t1, t2], ["angefangen", "angefangen"], "Text"), gleich([quer, hoch], [[0, true, "seite"], [1, true]], "Aufbau"));
+  await leiste(p, "mehr"); await frage.locator("button", { hasText: "Ja, verwerfen" }).click(); await ruhe(p, 500); pruefe(id, "Verwerfen führt weiter", gleich((await stand(p)).bereich, "mehr", "Seite")); await ende(p, id);
+});
+fall("V3", async () => { // Drehen und Fenster ziehen
+  for (const [a, b] of [[[412, 915], [915, 412]], [[820, 1180], [1180, 820]]]) {
+    const p = await seite({ w: a[0], h: a[1], rolle: "buero" }), id = "V3", dazu = `${a[0]} und ${b[0]}`; await leiste(p, "mehr"); await drehe(p, ...b);
+    const breit = await p.evaluate(() => ({ titel: document.getElementById("titel").textContent, reste: document.querySelectorAll(".h-zusatz,.h-leiste,.h-suche,[data-tag],[data-kurz]").length, kacheln: document.querySelectorAll(".kz-kachel").length > 3, knopf: document.getElementById("installieren").textContent })); await drehe(p, ...a); const s = await stand(p);
+    pruefe(id, `„Mehr“ drehen: breit steht „Heute“ wie am PC, zurück wieder „Mehr“ (${dazu})`, gleich(breit, { titel: "Heute", reste: 0, kacheln: true, knopf: "Als App auf diesem PC installieren" }, "breit"), gleich([s.bereich, s.leiste], ["mehr", 1], "zurück"));
+    await leiste(p, "heute"); await tipp(p, "[data-hneu]"); await p.fill("dialog[open] textarea[name=text]", "halb fertig"); await drehe(p, ...b); const t1 = await p.inputValue("dialog[open] textarea[name=text]"); await drehe(p, ...a); const t2 = await p.inputValue("dialog[open] textarea[name=text]");
+    pruefe(id, `offenes Fenster mit Text übersteht das Drehen (${dazu})`, gleich([t1, t2], ["halb fertig", "halb fertig"], "Text")); await p.click("dialog[open] [data-schliessen]"); await ruhe(p); await p.locator("dialog[open]").last().locator("button", { hasText: /verwerfen/ }).click(); await ruhe(p, 500);
+    await tipp(p, '[data-hgespraech="va-1"]'); await drehe(p, ...b); const g = await p.evaluate(() => { const d = document.querySelector("dialog.h-gespraech[open]"), k = d.querySelector("footer .haupt").getBoundingClientRect(); return d.getBoundingClientRect().width === innerWidth && k.bottom <= innerHeight && k.height >= 44; }); await tipp(p, DIALOG + " footer .haupt"); await ruhe(p, 500);
+    pruefe(id, `Gespräch bleibt beim Drehen ganz bedienbar (${dazu})`, soll(g, "Fenster passt nicht"), soll((await aufgabeDb(p, "va-1")).erledigt_am, "Erledigt geht nicht")); await ende(p, id);
+  }
+});
+
+fall("V4", async () => { // Die Lupe steht nur auf „Heute“ und „Mehr“, auch gleich nach dem Drehen
+  for (const [breit, hoch] of [[[915, 412], [412, 915]], [[1024, 768], [768, 1024]]]) {
+    const p = await seite({ w: breit[0], h: breit[1], tipp: true, hash: "schueler" }), ist = {}, lupe = () => p.evaluate(() => { const l = document.querySelector(".h-suche"); return !!l && l.checkVisibility(); });
+    for (const s of ["schueler", "akte?id=s3", "heute"]) { await drehe(p, ...breit); await gehe(p, s); await drehe(p, ...hoch); ist[s] = await lupe(); }
+    pruefe("V4", `Lupe nach dem Drehen (${breit[0]} auf ${hoch[0]})`, gleich(ist, { schueler: false, "akte?id=s3": false, heute: true }, "sichtbar")); await ende(p, "V4");
+  }
+});
+
+/* ================= L: Platz, Druck, Großansicht ================= */
+const platzSuche = async () => {
+  const aus = [], sichtbar = (l) => [...document.querySelectorAll(l)].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 4), name = (e) => (e.id || e.className || e.textContent).toString().trim().slice(0, 40);
+  if (document.documentElement.scrollWidth > innerWidth) aus.push(`${document.documentElement.scrollWidth - innerWidth} px zu breit`);
+  for (const e of sichtbar(".kopf button,.kopf a,.h-leiste a,.h-leiste button,.h-filter button,a.h-zeile,button.h-zeile,summary.h-zeile,.h-oeffner,.h-haken,.h-holen,.h-rest summary,.h-fuss .knopf,.h-kreise a,body[data-bereich=mehr] .seite button,body[data-bereich=mehr] .seite a,body[data-bereich=mehr] .seite select")) { const r = e.getBoundingClientRect(); if (r.width < 43.5 || r.height < 43.5) aus.push(`zu klein: ${name(e)} ${Math.round(r.width)} x ${Math.round(r.height)}`); }
+  const h1 = document.getElementById("titel"); if (h1.scrollWidth > h1.clientWidth + 1) aus.push("Titel abgeschnitten");
+  scrollTo(0, 1e7); await new Promise((ok) => setTimeout(ok, 40));
+  const oben = document.querySelector(".h-leiste").getBoundingClientRect().top, letzter = sichtbar("#ansicht button,#ansicht a,#ansicht input,#ansicht select,.seite button,.seite a").filter((e) => !e.closest(".kalender,table")).sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+  if (letzter && letzter.getBoundingClientRect().bottom > oben) aus.push(`Leiste verdeckt ${name(letzter)}`);
+  scrollTo(0, 0); return aus;
+};
+for (const [id, w, h, rolle] of [["L1", 360, 740, "buero"], ["L2", 412, 915, "super"], ["L3", 740, 360, "buero"], ["L4", 820, 1180, "leitung"]]) fall(id, async () => {
+  const p = await seite({ w, h, rolle }), funde = {}; // BILDER: jede Seite als Bild
+  for (const s of SEITEN) { await gehe(p, s); await bild(p, `s_${w}_${s.replace(/\W+/g, "_")}`); for (const f of await p.evaluate(platzSuche)) funde[f] = (funde[f] || []).concat(s); }
+  pruefe(id, `${SEITEN.length} Seiten bei ${w} x ${h}: nichts verdeckt, 44 px, nicht zu breit`, Object.entries(funde).map(([f, s]) => `${f} (${s.slice(0, 3).join(", ")}${s.length > 3 ? " und mehr" : ""})`));
+  await gehe(p, "heute"); const hin = await p.evaluate(async () => { toast("Gespeichert, ein etwas längerer Hinweis zum Prüfen der Höhe"); toastUndo("Aufgabe erledigt", () => {}); await new Promise((ok) => setTimeout(ok, 400)); const l = document.querySelector(".h-leiste").getBoundingClientRect().top; return [...document.querySelectorAll("body>.toast")].filter((t) => t.checkVisibility() && t.textContent.trim()).map((t) => Math.round(l - t.getBoundingClientRect().bottom)); });
+  pruefe(id, `Hinweise stehen über der Leiste (${w} x ${h})`, soll(hin.length === 2 && hin.every((x) => x >= 0), "Abstand", hin)); await ende(p, id);
+});
+fall("L5", async () => {
+  const p = await seite(), sicht = () => p.evaluate(() => [...document.querySelectorAll(".h-leiste")].filter((x) => x.checkVisibility()).length);
+  await p.emulateMedia({ media: "print" }); await ruhe(p, 350); await p.evaluate(() => zeichne()); /* wie beim Nachladen im Hintergrund */ const druck = [await sicht(), ...await p.evaluate(() => [".h-zeile", ".h-haken"].map((x) => document.querySelector(x).checkVisibility()))], blatt = await text(p); await p.emulateMedia({ media: "screen" }); await ruhe(p, 350);
+  pruefe("L5", "Ausdruck vom Handy: Zeilen ja, Leiste und Knöpfe nein, danach alles wieder da", gleich([druck, await sicht(), (await stand(p)).bereich], [[0, true, false], 1, "heute"], "Druck"), soll(!/\d\dbis/.test(blatt) && /11:00 bis 11:45/.test(blatt), "Uhrzeiten kleben zusammen", blatt));
+  await gehe(p, "pruefungen?gross=1"); pruefe("L5", "Großansicht der Prüfungstafel ohne Leiste", gleich([await p.evaluate(() => document.body.classList.contains("kiosk")), await sicht()], [true, 0], "Großansicht")); await ende(p, "L5");
+});
+fall("L6", async () => { // Zeiterfassung eingeschaltet
+  const p = await seite({ rolle: "buero", daten: (t) => { t.arbeitszeit_einstellungen = [{ fahrschule_id: "fs-test-1", aktiv: true }]; } }), karte = p.locator("#ansicht .zeit-karte"), da = await karte.count(); await tipp(p, '[data-bzeit="beginn"]'); await ruhe(p, 400);
+  pruefe("L6", "Arbeitszeit: Karte im Eingang stempelt", gleich(da, 1, "Karte"), soll(/Im Dienst seit 09:3/.test(await karte.innerText()) && await p.evaluate(() => window.__FAKE.tabellen.arbeitszeiten.length === 1), "Stempel")); await leiste(p, "mehr"); await tipp(p, '#nav a[href="#arbeitszeit"]');
+  pruefe("L6", "Arbeitszeit steht auch in „Mehr“", gleich((await stand(p)).bereich, "arbeitszeit", "Bereich")); await ende(p, "L6");
+});
+
+fall("L7", async () => { // PIN-Feld: beim Anmelden und bei „PIN ändern“ (dort heißt die Taste „Abbrechen“)
+  for (const [w, h] of [[360, 740], [412, 915]]) {
+    const p = await seite({ w, h, rolle: "buero" }), passt = () => p.evaluate(() => { const k = document.querySelector(".wer-karte").getBoundingClientRect(), t = document.getElementById("pinZurueck"), r = document.createRange(), aus = []; r.selectNodeContents(t); const wort = r.getBoundingClientRect(), taste = t.getBoundingClientRect();
+      if (document.getElementById("wer").scrollWidth > innerWidth) aus.push("Fläche " + document.getElementById("wer").scrollWidth + " px breit"); if (Math.abs(k.left - (innerWidth - k.right)) > 1) aus.push("Rand links " + k.left + ", rechts " + (innerWidth - k.right));
+      if (wort.left < taste.left || wort.right > taste.right) aus.push(`„${t.textContent}“ ragt aus der Taste`); for (const b of document.querySelectorAll("#pinFeld button")) { const x = b.getBoundingClientRect(); if (x.width < 44 || x.height < 44) aus.push("Taste zu klein " + b.textContent); } return aus.concat(t.textContent === "Abbrechen" ? [] : ["Wort " + t.textContent]); });
+    await leiste(p, "mehr"); await tipp(p, "#werPinAendern"); const aendern = await passt(); await tipp(p, "#pinZurueck"); await tipp(p, "#kopfWer"); await p.locator("#werListe button", { hasText: "Paula Muster" }).click(); await p.waitForSelector("#pinFeld", { state: "visible" }); await ruhe(p, 200);
+    pruefe("L7", `PIN-Karte passt, die Wörter bleiben in ihrer Taste (${w})`, aendern.map((x) => "PIN ändern: " + x), (await passt()).filter((x) => !/^Wort/.test(x)).map((x) => "Anmelden: " + x)); await ende(p, "L7");
+  }
+});
+
+/* ================= M: gemischte Dateien nach einem Update ================= */
+const altDatei = (n) => ausGit(ALT, n);
+const MISCHUNG = {
+  "alte buero.js": () => ({ "buero.js": altDatei("buero.js") }), "alte buero.css": () => ({ "buero.css": altDatei("buero.css") }), "alte buero.html": () => ({ "buero.html": altDatei("buero.html") }),
+  "ohne buero-handy.js": () => ({ "buero-handy.js": null }), "ohne buero-handy.css": () => ({ "buero-handy.css": null }), "alte buero-konto.js, fuhrpark.js, buero-fuhrpark.js": () => ({ "buero-konto.js": altDatei("buero-konto.js"), "fuhrpark.js": altDatei("fuhrpark.js"), "buero-fuhrpark.js": altDatei("buero-fuhrpark.js") }),
+  "schneller Rückweg (BHandy.start auskommentiert)": async () => { const j = await lies("buero.js"), z = "if (window.BHandy) BHandy.start();"; if (!j.includes(z)) throw new Error("Zeile für den schnellen Rückweg fehlt in buero.js"); return { "buero.js": j.replace(z, "// " + z) }; },
+};
+Object.entries(MISCHUNG).forEach(([name, ersatz], i) => fall("M" + (i + 1), async () => {
+  const id = "M" + (i + 1), url = await starteServer(await ersatz());
+  for (const rolle of ["buero", "super"]) {
+    const p = await seite({ rolle, url }), neu = await p.evaluate(() => typeof istHandy === "function" && istHandy());
+    if (neu) await leiste(p, "mehr"); else await tipp(p, "#menueKnopf"); await bild(p, `misch_${id}_${rolle}`);
+    const n = await p.evaluate(NAV), s = await p.evaluate(SICHTBAR, ["abmelden", "glocke", rolle === "buero" ? "werSperren" : "schulWahl"]), l = await p.evaluate(() => [...document.querySelectorAll(".h-leiste")].filter((x) => x.checkVisibility()).length);
+    const heller = await p.evaluate(() => getComputedStyle(document.body).backgroundColor); await p.click('#nav a[href="#fristen"]'); await ruhe(p);
+    pruefe(id, `${name}, ${rolle}: ganzes Menü erreichbar (${neu ? "neue Ansicht" : "altes Menü"})`, soll(n.soll.length >= 12, "Bereiche", n.soll), gleich(n.da, n.soll, "Menü"), soll(Object.values(s).every(Boolean), "Knöpfe", s), gleich(l, neu ? 1 : 0, "Leiste"), soll((await stand(p)).bereich === "fristen", "Tipp im Menü geht nicht"), /Rückweg|buero-handy\.js/.test(name) ? gleich(heller, "rgb(255, 255, 255)", "bleibt weiß") : null);
+    if (name === "alte buero.css") { const funde = []; for (const s of ["einstellungen?thema=darstellung", "fristen"]) { await gehe(p, s); funde.push(...(await p.evaluate(farbSuche)).map((f) => `#${s}: ${f}`)); } pruefe(id, `${name}, ${rolle}: hell und lesbar trotz dunklem Gerät`, funde); }
+    await ende(p, id);
+  }
+}));
+
+/* ---------- Lauf: mehrere Spuren nebeneinander, langsame Fälle zuerst ---------- */
+if (!FAELLE.length) { console.log("Kein Fall passt zu NUR=" + NUR); process.exit(1); }
+const start = Date.now(), dauer = [], LANGSAM = ["P1", "P3", "R3", "R1", "R2", "R4", "V3", "F3", "F2", "F4"];
+FAELLE.sort((a, b) => (LANGSAM.includes(b.id) ? 1 : 0) - (LANGSAM.includes(a.id) ? 1 : 0));
+await Promise.all(Array.from({ length: SPUREN }, async () => {
+  let f; while ((f = FAELLE.shift())) {
+    const t = Date.now(); try { await f.fn(); } catch (e) { pruefe(f.id, "Ablauf", "Test-Ausnahme: " + String((e && e.stack) || e).split("\n").slice(0, 3).join(" ")); } dauer.push([f.id, Math.round((Date.now() - t) / 1000)]);
+  }
+}));
+await browser.close(); zuMachen.forEach((x) => x());
+console.log(`\n${okZahl} in Ordnung, ${fehlerZahl} Fehler, ${Math.round((Date.now() - start) / 1000)} Sekunden (am längsten: ${dauer.sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x.join(" ")).join(", ")})`);
+process.exit(fehlerZahl ? 1 : 0);

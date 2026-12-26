@@ -4,14 +4,19 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.12.26.2", datum: "2026-12-26", kurz: "Neu: Alle Strecken auf einer Karte.",
+  { version: "2026.12.26.3", datum: "2026-12-26", kurz: "Neu: Alle Strecken auf einer Karte.",
     punkte: ["Reiter „Strecken“: Oben auf „Gebietskarte“ tippen. Du siehst alle Strecken der Fahrschule und die eingetragenen Schilder auf einem Bild.",
              "Tippe auf ein Schild oder eine Linie, dann siehst du, zu welcher Strecke es gehört.",
              "Neu: Schild nachtragen. Öffne eine Strecke, tippe auf „Bearbeiten“ und dann auf „Schild nachtragen“. So kannst du Schilder auch nach der Fahrt eintragen.",
              "Die Karte zeigt nur, was ihr eingetragen habt. Sie ist kein Straßenplan."] },
-  { version: "2026.12.26.1", datum: "2026-12-26", kurz: "Büro-Nachrichten stören keine Streckenaufnahme mehr.",
+  { version: "2026.12.26.2", datum: "2026-12-26", kurz: "Büro-Nachrichten stören keine Streckenaufnahme mehr.",
     punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar.",
              "Nimmst du gerade eine Strecke auf, wartet eine Nachricht vom Büro, bis du fertig bist. Danach erscheint sie von selbst."] },
+  { version: "2026.12.26.1", datum: "2026-12-26", kurz: "Büro am Handy: neue helle Ansicht mit Leiste unten.",
+    punkte: ["Büro am Handy: „Heute“ ist jetzt ein Eingang. Oben steht, was überfällig ist, darunter, was heute dran ist. Tippe auf eine Aufgabe, um sie zu lesen, zu ändern oder zu erledigen.",
+             "Unten ist immer eine Leiste: Heute, Schüler, Plus, Kalender und Mehr. Das Plus legt je nach Seite einen Schüler, einen Termin oder eine Aufgabe an.",
+             "Das alte Menü heißt jetzt „Mehr“. Dort findest du alle anderen Bereiche, dazu Sperren, Wechseln, PIN ändern und Abmelden.",
+             "Das Büro ist am Handy immer hell, auch wenn dein Handy auf dunkel steht. Am PC bleibt alles wie bisher."] },
   { version: "2026.12.25.5", datum: "2026-12-25", kurz: "Urlaub vom Büro sperrt jetzt auch die Online-Buchung.",
     punkte: ["Trägt das Büro oder die Leitung Urlaub für einen Fahrlehrer ein, kann an diesen Tagen niemand mehr online buchen. Auch frei gewordene Termine werden dann nicht angeboten.",
              "Fahrlehrer: Diesen Urlaub siehst du jetzt in deinem Kalender. Antippen zeigt den Zeitraum. Ändern kann ihn nur das Büro oder die Leitung.",

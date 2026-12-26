@@ -22,6 +22,9 @@ cache_neu=$(grep -oP 'const CACHE_VERSION\s*=\s*"\K[^"]+' sw.js | head -1)
 app_alt=$(git show "$BASIS:index.html" 2>/dev/null | grep -oP 'const APP_VERSION\s*=\s*"\K[^"]+' | head -1)
 cache_alt=$(git show "$BASIS:sw.js" 2>/dev/null | grep -oP 'const CACHE_VERSION\s*=\s*"\K[^"]+' | head -1)
 
+# Nicht lesbar ist ein Fehler, kein Hinweis: Bei GitHub werden alte Dateien erst bei Bedarf geholt, ein kurzer Netz-Aussetzer ließe sonst eine vergessene Nummer durch.
+[ -n "$app_alt" ] && [ -n "$cache_alt" ] || { echo "FEHLER: Version auf $BASIS nicht lesbar (Netz? Lauf wiederholen)."; fehler=1; }
+
 echo "APP_VERSION    : ${app_alt:-?} -> ${app_neu:-?}"
 echo "CACHE_VERSION  : ${cache_alt:-?} -> ${cache_neu:-?}"
 
@@ -34,7 +37,6 @@ if [ -n "$geaendert" ]; then
   # Höher, nicht nur anders (W13, 24.11.2026): eine zurückgehende Nummer (z. B. nach dem Einmischen von main) ist ein Fehler.
   # sort -V vergleicht 2026.11.24.10 > 2026.11.24.9 und kompass-v110 > kompass-v109 richtig.
   hoeher() { [ -z "$1" ] || { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$2" ]; }; }
-  [ -n "$app_alt" ] && [ -n "$cache_alt" ] || echo "HINWEIS: Version auf $BASIS nicht lesbar, Vergleich „höher“ übersprungen."
   hoeher "$app_alt" "$app_neu" || { echo "FEHLER: APP_VERSION nicht erhöht ($app_neu ist nicht höher als $app_alt auf main)."; fehler=1; }
   hoeher "$cache_alt" "$cache_neu" || { echo "FEHLER: CACHE_VERSION nicht erhöht ($cache_neu ist nicht höher als $cache_alt auf main)."; fehler=1; }
   # K11 (22.11.2026): Jedes Update steht im Zeitstrahl „Neuigkeiten“ – oberster Eintrag in neuigkeiten.js = APP_VERSION.

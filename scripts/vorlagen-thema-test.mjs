@@ -305,9 +305,10 @@ try {
     await ctx.close();
   }
 
-  // V10 dunkel
-  {
-    const { page, ctx, konsole } = await oeffne({ dunkel: true, breite: 412, hoehe: 800, hash: "#einstellungen" });
+  // V10 dunkel eingestelltes Gerät: am PC dunkel, am Handy immer hell (weiße Handy-Ansicht)
+  for (const [breite, hoehe] of [[1366, 860], [412, 800]]) {
+    const pc = breite > 900;
+    const { page, ctx, konsole } = await oeffne({ dunkel: true, breite, hoehe, hash: "#einstellungen" });
     await page.click('.es-thema[data-es-thema="vorlagen"]'); await warte(page, 300);
     await oeffneArt(page, "pruefung");
     await page.fill(feld("pruefung", "text"), "Bitte {Quatsch}");
@@ -317,8 +318,10 @@ try {
       const cs = getComputedStyle(ta), ms = getComputedStyle(mail), ws = getComputedStyle(w);
       return { ta: [hell(cs.backgroundColor), hell(cs.color)], mail: [hell(ms.backgroundColor), hell(ms.color)], warn: hell(ws.color), karte: hell(getComputedStyle(card).backgroundColor), auto: hell(getComputedStyle(document.querySelector(".esv-auto")).color) };
     });
-    pruefe("V10", "dunkel: Feld und Vorschau dunkel mit hellem Text, Hinweis lesbar, graue Zeile hell genug", r.ta[0] < 80 && r.ta[1] > 170 && r.mail[0] < 80 && r.mail[1] > 170 && r.warn > 170 && r.auto > 120 ? null : JSON.stringify(r));
-    pruefe("V12h", "keine Konsolenfehler", konsole.length ? konsole : null);
+    const dunkelOk = r.ta[0] < 80 && r.ta[1] > 170 && r.mail[0] < 80 && r.mail[1] > 170 && r.warn > 170 && r.auto > 120;
+    const hellOk = r.ta[0] > 250 && r.ta[1] < 85 && r.mail[0] > 230 && r.mail[1] < 85 && r.warn < 85 && r.auto < 135 && r.karte > 250;
+    pruefe(pc ? "V10" : "V10b", pc ? "PC dunkel: Feld und Vorschau dunkel mit hellem Text, Hinweis lesbar, graue Zeile hell genug" : "Handy bei dunklem Gerät: Kasten und Feld weiß, Vorschau hell, Text, Hinweis und graue Zeile dunkel genug", (pc ? dunkelOk : hellOk) ? null : JSON.stringify(r));
+    pruefe(pc ? "V12h" : "V12i", "keine Konsolenfehler", konsole.length ? konsole : null);
     await ctx.close();
   }
 

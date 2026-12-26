@@ -100,8 +100,8 @@ const teil2 = [
   // ---- Menü ----
   { id: "01-menue", geraet: "pc", marken: [{ sel: '.nav-punkt[href="#heute"]', nr: 1 }, { sel: '.nav-punkt[href="#schueler"] .zahl', nr: 2 }, { sel: ".nav-neben", nr: 3 }, { sel: "#abmelden", nr: 4 }], ausschnitt: { sel: "aside.seite", rand: 6 } },
   { id: "01-menue-zahlen", geraet: "pc", marken: [{ sel: '.nav-punkt[href="#heute"] .zahl', nr: 1 }, { sel: '.nav-punkt[href="#schueler"] .zahl', nr: 2 }, { sel: '.nav-punkt[href="#pruefungen"] .zahl', nr: 3 }, { sel: '.nav-punkt[href="#fristen"] .zahl', nr: 4 }], ausschnitt: { sel: ".nav-haupt", rand: 8 } },
-  { id: "01-handy-menue-zu", geraet: "handy", marken: [{ sel: "#menueKnopf", nr: 1 }] },
-  { id: "01-handy-menue-offen", geraet: "handy", vorher: async (page, h) => { await h.klick("#menueKnopf"); await h.warte(500); }, marken: [{ sel: "#menueKnopf", nr: 1 }, { sel: '.nav-punkt[href="#kalender"]', nr: 2 }] },
+  { id: "01-handy-leiste", geraet: "handy", rolle: "buero", pin: true, marken: [{ sel: ".h-leiste", nr: 1 }, { sel: "[data-hneu]", nr: 2 }, { sel: '.h-leiste [href="#mehr"]', nr: 3 }] },
+  { id: "01-handy-mehr", geraet: "handy", rolle: "buero", pin: true, vorher: async (page, h) => { await h.klick('.h-leiste [href="#mehr"]'); }, marken: [{ sel: "#nav .nav-haupt", nr: 1 }, { sel: ".wer-knoepfe", nr: 2 }] },
   { id: "01-schulwahl", geraet: "pc", vorher: async (page, h) => {
       await page.evaluate(() => { S.schulen = [{ id: "fs-test-1", name: "Vorführ-Fahrschule", aktiv: true }, { id: "fs-test-2", name: "Zweite Testschule", aktiv: true }]; document.getElementById("schulWahl").innerHTML = S.schulen.map((x) => `<option value="${x.id}">${x.name}</option>`).join(""); document.getElementById("schulWahlWrap").hidden = false; }); await h.warte(200); },
     marken: [{ sel: "#schulWahl", nr: 1 }], ausschnitt: { sel: "aside.seite", rand: 6 } },
@@ -159,7 +159,10 @@ const teil3 = [
   { id: "01-heute-notizwarnung", geraet: "pc", marken: [{ sel: ".aufgaben a.aufgabe:has-text('Notiz')", nr: 1 }], ausschnitt: { sel: ".aufgaben a.aufgabe:has-text('Notiz')", rand: 30 } },
   { id: "01-heute-termine", geraet: "pc", marken: [{ sel: ".karte:has-text('Termine heute') h2", nr: 1 }, { sel: ".karte:has-text('Termine heute') table", nr: 2 }], ausschnitt: { sel: ".karte:has-text('Termine heute')", rand: 14, maxHoehe: 1200 } },
   { id: "01-heute-kacheln", geraet: "pc", marken: [{ sel: ".kacheln .kachel >> nth=0", nr: 1 }, { sel: ".kacheln .kachel >> nth=1", nr: 2 }, { sel: ".kacheln .kachel >> nth=2", nr: 3 }, { sel: ".kacheln .kachel >> nth=3", nr: 4 }], ausschnitt: { sel: ".kacheln", rand: 18 } },
-  { id: "01-heute-handy", geraet: "handy", rolle: "buero", pin: true, ganzeSeite: false },
+  { id: "01-heute-handy", geraet: "handy", rolle: "buero", pin: true, ganzeSeite: false,
+    marken: [{ sel: "#titel", nr: 1 }, { sel: ".h-filter button", nr: 2 }, { sel: ".h-kreise", nr: 3 }, { sel: ".h-gruppe", nr: 4 }] },
+  { id: "01-heute-handy-aufgabe", geraet: "handy", rolle: "buero", pin: true, vorher: async (page, h) => { await h.klick(".h-zeile:has(.h-haken) .h-oeffner"); await h.warte(400); },
+    marken: [{ sel: ".h-wege a", nr: 1 }, { sel: "[data-hakte]", nr: 2 }, { sel: ".h-gespraech footer .knopf:not(.haupt)", nr: 3 }, { sel: ".h-gespraech footer .haupt", nr: 4 }] },
   // ---- Neuigkeiten ----
   { id: "01-neuigkeiten", geraet: "pc", url: "#neuigkeiten", marken: [{ sel: ".nz-e >> nth=0 >> .nz-kopf", nr: 1 }, { sel: ".nz-e >> nth=0 >> .nz-titel", nr: 2 }, { sel: ".nz-e >> nth=0 >> .nz-p", nr: 3 }, { sel: ".nz-e >> nth=0 >> .nz-ver", nr: 4 }], ausschnitt: { sel: ".nz-e >> nth=0", rand: 22 } },
   { id: "01-neuigkeiten-seite", geraet: "pc", url: "#neuigkeiten", marken: [{ sel: '.nav-punkt[href="#neuigkeiten"]', nr: 1 }] },
