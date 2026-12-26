@@ -1076,8 +1076,8 @@ for (const R of ROLLEN) {
       await tippe("#akteBearb"); await page.fill('dialog[open] input[name="vertrag_am"]', ""); await tippe("dialog[open] footer button[value=ok]"); if (await page.locator("dialog[open]").count()) f.push("Fenster bleibt offen");
       soll(await page.evaluate((i) => window.__FAKE.tabellen.schueler.find((x) => x.id === i).vertrag_am, id), null, "Vertragsdatum gespeichert");
       await page.goBack(); await warte(page, 700); soll([await page.inputValue("#sSuche"), await zeilen(page)], ["hanno hand", er("Vertragsdatum fehlt")], "Zurück zur Suche");
-      await tippe(L("schueler")); soll(await page.inputValue("#sSuche"), "", "Leiste leert die Suche"); const alle = await zeilen(page);
-      await tippe('[data-hsl="hinweis"]'); const mit = await zeilen(page); soll(mit, alle.filter((z) => z.hinweis), "„Mit Hinweis“"); soll(mit.filter((z) => z.id === id), er("Vertragsdatum fehlt"), "unter „Mit Hinweis“"); soll(await page.textContent("#titel"), `${mit.length} Schüler`, "Titel bei „Mit Hinweis“"); if (mit.length >= alle.length) f.push("„Mit Hinweis“ filtert nichts");
+      await tippe(L("schueler")); soll(await page.inputValue("#sSuche"), "", "Leiste leert die Suche"); const alle = await zeilen(page), farben = await page.evaluate(() => [...document.querySelectorAll("#sListe a.h-kontakt .h-kreis")].map((k) => (k.className.match(/rot|gelb/) || ["grau"])[0]));
+      await tippe('[data-hsl="hinweis"]'); const mit = await zeilen(page); soll(mit, ["rot", "gelb", "grau"].flatMap((f) => alle.filter((z, i) => z.hinweis && farben[i] === f)), "„Mit Hinweis“: erst rot, dann gelb, dann grau, darin nach Namen"); soll(mit.filter((z) => z.id === id), er("Vertragsdatum fehlt"), "unter „Mit Hinweis“"); soll(await page.textContent("#titel"), `${mit.length} Schüler`, "Titel bei „Mit Hinweis“"); if (mit.length >= alle.length) f.push("„Mit Hinweis“ filtert nichts");
       await tippe(zeile); soll(await inAkte(), ["#akte?id=" + id, 1, true], "Tipp auf die Zeile unter „Mit Hinweis“"); return f;
     });
     await pruefe("R53", `${P} Plus im Kalender: „Termin anlegen“, auf „Heute“: „Neue Aufgabe“, die danach im Eingang steht`, async () => {

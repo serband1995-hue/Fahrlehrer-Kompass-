@@ -4,11 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.12.26.3", datum: "2026-12-26", kurz: "Büro am Handy: neue Schüler-Liste mit Hinweisen.",
-    punkte: ["Büro am Handy: Die Schüler stehen jetzt als klare Liste da. Rechts siehst du, was bei jemandem dringend ist, zum Beispiel „Antrag abgelaufen“. Ein Tipp öffnet die Akte.",
-             "Oben suchst du nach Name oder Telefon. „Mit Hinweis“ zeigt nur Schüler, bei denen etwas zu tun ist. Der runde Knopf daneben filtert nach Warteliste, Archiv, Fahrlehrer, Klasse und Notizen.",
+  { version: "2026.12.26.4", datum: "2026-12-26", kurz: "Büro am Handy: neue Schüler-Liste mit Hinweisen.",
+    punkte: ["Büro am Handy: Die Schüler stehen jetzt als klare Liste da. Rechts siehst du, was bei jemandem dringend ist, zum Beispiel „Antrag abgelaufen“. Ein Tipp öffnet die Akte, dort steht der Hinweis noch einmal oben.",
+             "Oben suchst du nach Name oder Telefon. „Mit Hinweis“ zeigt nur Schüler, bei denen etwas zu tun ist, das Dringende zuerst. Der runde Knopf daneben filtert nach Warteliste, Archiv, Fahrlehrer, Klasse und Notizen.",
              "Die Knöpfe aus der alten Liste stehen am Handy in der Akte, auch „B197-Testfahrt heute abgegeben“. Einen neuen Schüler legst du mit dem Plus unten an.",
-             "„Rückgängig“ verdeckt am Handy keine Knöpfe mehr und nennt den Schüler. In den Einstellungen gibt es nur noch einen Pfeil zurück. Am PC bleibt alles wie bisher."] },
+             "„Rückgängig“ nennt am Handy den Schüler und steht in Fenstern über den Knöpfen, nicht mehr darauf. In den Einstellungen gibt es nur noch einen Pfeil, er führt dorthin zurück, wo du herkamst.",
+             "Büro am Handy und am PC: Wird der Platz gesperrt, verschwindet „Rückgängig“ sofort. Was du davor gemacht hast, bleibt so, eine wartende Mail geht gleich raus. Sonst bleibt am PC alles wie bisher."] },
   { version: "2026.12.26.2", datum: "2026-12-26", kurz: "Büro-Nachrichten stören keine Streckenaufnahme mehr.",
     punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar.",
              "Nimmst du gerade eine Strecke auf, wartet eine Nachricht vom Büro, bis du fertig bist. Danach erscheint sie von selbst."] },

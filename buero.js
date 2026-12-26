@@ -70,7 +70,7 @@ function nurBueroArt(art) { return NUR_BUERO_ARTEN.includes(art); }
 function bueroFetch(url, opts) {
   const o = Object.assign({}, opts || {});
   let tok = S.sitzung && S.sitzung.token;
-  if (String(url).includes("/rpc/buero_sitzung_beenden")) { try { tok = sessionStorage.getItem("buero-abmelden") || tok; } catch (e) { /* egal */ } }
+  if (String(url).includes("/rpc/buero_sitzung_beenden")) tok = S.endet; // nie der Schlüssel der Person, die inzwischen arbeitet
   if (tok && String(url).includes("/rest/v1/")) { const h = new Headers(o.headers || {}); h.set("x-buero-sitzung", tok); o.headers = h; }
   return fetch(url, o);
 }
@@ -111,7 +111,7 @@ const supa = window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageK
 const S = {
   user: null, profil: null, fsId: null, fs: null, schulen: [],
   lehrer: [], team: [], schueler: [], termine: [], pruefungen: [], pruefungstermine: [], pruefungstage: [], ptFehlt: false, fcAbgaben: [], verkaeufe: [], provisionen: [], fahrzeuge: [], pakete: [],
-  geladenAm: null, ladeNr: 0, wer: "", notizen: [], gelesen: [], aufgaben: [], personen: [], sitzung: null, theorie: []
+  geladenAm: null, ladeNr: 0, wer: "", notizen: [], gelesen: [], aufgaben: [], personen: [], sitzung: null, endet: null, theorie: []
 };
 
 /* ---------- Hilfen ---------- */
@@ -150,8 +150,9 @@ function toast(text, fehler = false) {
    toastUndo(text, rueckgaengig, { ms, nachAblauf }): zeigt den Hinweis mit dem Knopf „Rückgängig“.
    - Knopf: rueckgaengig() läuft, nachAblauf() läuft NICHT.
    - Zeit um (Standard 6 s, einstellbar), neuer Rückgängig-Hinweis oder Seite wird verlassen: nachAblauf() läuft (z. B. die Absage-Mail).
+   - PIN-Fenster geht auf (Sperren, Leerlauf, Wechseln): zählt wie „Zeit um“, über der Sperre steht nie ein „Rückgängig“.
    Der Hinweis hängt im obersten offenen Fenster (sonst läge er unter dem Fenster) und zieht beim Schließen um. */
-const UNDO = { offen: null };
+const UNDO = { offen: null, laeuft: null }; // laeuft = nachAblauf(), das gerade arbeitet (z. B. eine Mail)
 // W11 S3: wie lange der Hinweis steht (Einstellung rueckgaengig.sekunden, 4–30, Vorgabe 6); ohne KE 6 s
 function undoMs() { try { return (window.KE && KE.zahl ? KE.zahl("rueckgaengig.sekunden", "sekunden", 6, 4, 30) : 6) * 1000; } catch (e) { return 6000; } }
 // W45: mehr als 5 Termine auf einmal → mindestens 15 s zum Rückgängigmachen (gleiche Regel wie in der App)
@@ -160,8 +161,8 @@ function undoPlatzieren() {
   const u = UNDO.offen;
   if (!u) return;
   const ziel = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
-  // Gespräch am Handy: als eigene Zeile über den Knöpfen, dort verdeckt der Hinweis nichts
-  const fuss = ziel.classList.contains("h-gespraech") ? ziel.querySelector("footer") : null;
+  // Fenster am Handy: als eigene Zeile über den Knöpfen, dort verdeckt der Hinweis nichts (ohne Fenster hängt er am body)
+  const fuss = ziel !== document.body && (istHandy() || ziel.classList.contains("h-gespraech")) ? ziel.querySelector("form>footer") : null;
   if (fuss) fuss.before(u.el); else if (u.el.parentNode !== ziel) ziel.appendChild(u.el);
 }
 function undoAblaufen(ev) {
@@ -171,8 +172,19 @@ function undoAblaufen(ev) {
   UNDO.offen = null;
   clearTimeout(u.timer);
   u.el.remove();
-  if (u.nachAblauf) { try { const r = u.nachAblauf(keepalive); if (r && r.catch) r.catch(() => {}); } catch (e) { /* Zusatz, die Änderung selbst ist gespeichert */ } }
+  if (u.nachAblauf) {
+    try {
+      const alle = UNDO.laeuft = Promise.allSettled([UNDO.laeuft, u.nachAblauf(keepalive)]).then(() => { if (UNDO.laeuft === alle) UNDO.laeuft = null; });
+    } catch (e) { /* Zusatz, die Änderung selbst ist gespeichert */ }
+  }
 }
+// Das PIN-Fenster geht auf: Hinweise mit Knöpfen (und Schülernamen) sind weg, Wartendes läuft sofort los, genau einmal
+function undoVorSperre() {
+  undoAblaufen();
+  if (typeof zmKarteZu === "function") zmKarteZu();
+}
+// Mails tragen den Sitzungsschlüssel der Person, die sie ausgelöst hat: Die Sitzung endet in der Datenbank erst, wenn sie durch sind (höchstens 10 Sekunden)
+function undoFertig(ms) { return UNDO.laeuft ? Promise.race([UNDO.laeuft, new Promise((ok) => setTimeout(ok, ms || 10000))]) : null; }
 function toastUndo(text, rueckgaengig, optionen) {
   if (window.KMELD) text = KMELD.inText(text); // W33
   const o = optionen || {};
@@ -183,14 +195,15 @@ function toastUndo(text, rueckgaengig, optionen) {
   el.setAttribute("role", "status");
   el.innerHTML = `<span class="toast-text"></span><button type="button" class="toast-knopf" data-undo>Rückgängig</button>`;
   el.querySelector(".toast-text").textContent = text;
-  const u = UNDO.offen = { el, ids: o.ids || null, nachAblauf: o.nachAblauf || null, timer: setTimeout(undoAblaufen, o.ms || undoMs()) };
+  const gesperrt = !$("wer").hidden; // inzwischen gesperrt, das Speichern kam erst danach zurück: nicht mehr anbieten
+  const u = UNDO.offen = { el, ids: o.ids || null, nachAblauf: o.nachAblauf || null, timer: setTimeout(undoAblaufen, gesperrt ? 0 : o.ms || undoMs()) };
   el.querySelector("[data-undo]").addEventListener("click", async (e) => {
     if (UNDO.offen !== u) return;
     e.target.disabled = true;
     UNDO.offen = null; clearTimeout(u.timer); el.remove();
     try { await rueckgaengig(); } catch (err) { toast("Rückgängig ging nicht: " + (err && err.message ? dbFehlerText(err) : "Fehler"), true); }
   });
-  undoPlatzieren();
+  if (!gesperrt) undoPlatzieren();
   return u;
 }
 window.addEventListener("pagehide", undoAblaufen); // die Absage-Mail wird dabei mit keepalive versucht, sonst holt sie der nächste Start nach
@@ -2277,6 +2290,7 @@ function schuelerZahlen() { const warte = wartendeSchueler().length, da = aktive
 /* Der eine Hinweis je Schüler (Handy-Liste): das Dringendste zuerst, der erste Treffer gilt. Liefert { stufe: "rot" | "gelb" | "", text } oder null.
    Hier wird nichts gerechnet: gleiche Stufen und Regeln wie heuteWarnungen(), zaehleFristen() und zaehlePruefungen(). Eine neue Warnung zu einem Schüler hier ergänzen.
    Nicht dabei, weil es schon woanders steht: „ohne Fahrlehrer“ (zweite Zeile und eigener Filter), Erste Hilfe und lange ohne Fahrstunde (eigenes Fenster auf „Heute“).
+   Die Zeile hat keine Spaltenüberschrift: Der Text muss selbst sagen, worum es geht („Reaktivierung bald“, nicht „bald fällig“).
    Texte kurz halten: Bei 360 px muss daneben der Name des Fahrlehrers passen. d = hinweisDaten(), für eine ganze Liste nur einmal holen. */
 function hinweisDaten() {
   const d = { heute: KR.todayISO(), aufgabe: {}, pruefung: {}, gelesen: new Set(S.gelesen.map((g) => g.notiz_id)), notizen: {}, gesperrt: new Set(S.lehrer.filter((l) => l.aktiv === false).map((l) => l.id)) };
@@ -2298,10 +2312,10 @@ function schuelerHinweis(x, d = hinweisDaten()) {
   const r = KR.reaktInfo(x, heute), t = KR.theorieInfo(x, heute).stufe, a = KR.antragInfo(x, heute).stufe, f = KR.theorieFristInfo(x, heute).stufe, u = KR.umschreibInfo(x, heute).stufe;
   const ag = d.aufgabe[x.id], pr = d.pruefung[x.id], nz = d.notizen[x.id] || [];
   if (zahlungSperre(x)) return h("rot", "Zahlung ausstehend");
-  if (r.stufe === "gesperrt") return h("rot", REAKT_TEXT.gesperrt[1]);
+  if (r.stufe === "gesperrt") return h("rot", "Reaktivierung fällig"); // „überfällig“ passt bei 360 px nicht neben „ohne Fahrlehrer“
   if (f === "abgelaufen") return h("rot", "Theorie-Frist vorbei");
   if (a === "abgelaufen") return h("rot", "Antrag abgelaufen");
-  if (u === "abgelaufen") return h("rot", UMSCHREIB_TEXT.abgelaufen[1]);
+  if (u === "abgelaufen") return h("rot", "Führerschein abgelaufen");
   if (t === "abgelaufen") return h("rot", "Theorie abgelaufen");
   if (ag === 0 || ag === 1) return h("rot", ag ? "Aufgabe dringend" : "Aufgabe überfällig");
   if (nz.some((n) => n.art === "stopp")) return h("rot", "Stopp-Notiz");
@@ -2309,13 +2323,13 @@ function schuelerHinweis(x, d = hinweisDaten()) {
   if (x.fahrlehrer_id && d.gesperrt.has(x.fahrlehrer_id)) return h("gelb", "Fahrlehrer gesperrt");
   if (ag === 2) return h("gelb", "Aufgabe heute");
   if (r.stufe === "pruefen_faellig") return h("gelb", "Reaktivierung prüfen");
-  if (r.stufe === "bald") return h("gelb", REAKT_TEXT.bald[1]);
+  if (r.stufe === "bald") return h("gelb", "Reaktivierung bald");
   if (f === "bald") return h("gelb", "Theorie-Frist bald");
   if (a === "bald") return h("gelb", "Antrag läuft ab");
   if (u === "bald") return h("gelb", "Führerschein läuft ab");
   if (u === "land_pruefen" || u === "ohne_datum") return h("gelb", UMSCHREIB_TEXT[u][1]);
   if (t === "bald" || t === "demnaechst") return h("gelb", "Theorie läuft ab");
-  if (pr === 2) return h("gelb", "Haken offen");
+  if (pr === 2) return h("gelb", "Prüfung vorbereiten");
   if (nz.some((n) => !d.gelesen.has(n.id))) return h("gelb", "Notiz ungelesen");
   return ohneVertragsdatum(x, r) ? h("", REAKT_TEXT.ohne_datum[1]) : null;
 }
@@ -2453,8 +2467,10 @@ function akteStatus(x) {
   if (!istAktiv(x)) l.push(["", "Im Archiv seit " + datumDE(x.inaktiv_seit)]);
   else { const w = wartetArt(x); l.push(w ? ["gelb", WARTE_TEXT[w]] : ["gruen", "Aktiv"]); }
   if (istAktiv(x) && !x.fahrlehrer_id) l.push(["rot", "Ohne Fahrlehrer"]);
-  if (istAktiv(x) && bueroGesperrt(x)) l.push(["rot", "Zahlung ausstehend"]);
+  const h = istHandy() ? schuelerHinweis(x) : null; // Handy: derselbe Hinweis wie in der Schülerliste, er nennt bei der Reaktivierung den Grund der Sperre
+  if (istAktiv(x) && bueroGesperrt(x) && (!h || zahlungSperre(x))) l.push(["rot", "Zahlung ausstehend"]);
   else if (!istAktiv(x) && zahlungSperre(x)) l.push(["rot", "Zahlung offen"]);
+  if (h && !l.some(([, t]) => t === h.text)) l.push([h.stufe, h.text]);
   return `<ul class="akte-status" aria-label="Status">${l.map(([f, t]) => `<li>${aktePunkt(f, t)}</li>`).join("")}</ul>`;
 }
 function akteKopf(x, reiter) {
@@ -6318,6 +6334,7 @@ async function ladeDaten() {
     S.provisionen = pruefe(prov, "Provisionen") || [];
     S.team = pruefe(team, "Team") || [];
     S.notizen = (notizen && !notizen.error && notizen.data) || [];   // Notizen sind Zusatz: Fehler ignorieren
+    S.notizenFehler = !notizen || !!notizen.error;   // dann darf am Handy nicht „Kein Hinweis offen“ oder „Alles erledigt“ dastehen
     S.gelesen = (gelesen && !gelesen.error && gelesen.data) || [];
     const agAlle = (aufgaben && !aufgaben.error && aufgaben.data) || [];   // Aufgaben sind Zusatz: Fehler ignorieren
     S.aufgabenFehler = !aufgaben || !!aufgaben.error;   // dann darf am Handy nicht „Alles erledigt“ dastehen
@@ -6437,18 +6454,33 @@ function vergissSitzung() {
 }
 // Sitzung in der Datenbank beenden (Sperren, Wechsel, Leerlauf, Abmelden)
 // Zuerst sperren, dann der Datenbank Bescheid geben (auch wenn die Leitung langsam ist, ist der Platz sofort zu)
+const ENDEN = new Set(); // Schlüssel, deren Ende noch auf eine Mail wartet
+let endeLaeuft = Promise.resolve();
 async function beendeSitzung() {
   const alt = S.sitzung;
   vergissSitzung();
-  if (alt && alt.token) {
-    try { sessionStorage.setItem("buero-abmelden", alt.token); } catch (e) { /* egal */ }
-    return supa.rpc("buero_sitzung_beenden").catch(() => { /* läuft spätestens nach 12 Stunden ab */ })
-      .finally(() => { try { sessionStorage.removeItem("buero-abmelden"); } catch (e) { /* egal */ } });
-  }
+  if (!alt || !alt.token) return;
+  ENDEN.add(alt.token);
+  const mail = undoFertig(); if (mail) await mail; // eine Mail von eben läuft noch mit dieser Sitzung
+  return beendeSchluessel(alt.token);
+}
+// Jeder Schlüssel genau einmal und einer nach dem anderen: bueroFetch schickt den mit, der in S.endet steht
+function beendeSchluessel(token) {
+  if (ENDEN.delete(token)) endeLaeuft = endeLaeuft.then(() => { S.endet = token; return Promise.race([supa.rpc("buero_sitzung_beenden"), new Promise((ok) => setTimeout(ok, 5000))]); })
+    .catch(() => { /* läuft spätestens nach 12 Stunden ab */ }).then(() => { S.endet = null; });
+  return endeLaeuft;
+}
+// Ganz abmelden: Die Seite lädt gleich neu, danach endet nichts mehr. Eine laufende Mail bekommt nur einen kurzen Vorsprung
+async function beendeAlle() {
+  beendeSitzung();
+  await undoFertig(1500);
+  [...ENDEN].forEach(beendeSchluessel);
+  return endeLaeuft;
 }
 // PIN-Fenster zeigen/verstecken. Solange es offen ist, ist die Seite dahinter nicht bedienbar (auch nicht per Tab)
 // und ohne Anmeldung stark verwischt (Schülerdaten, viele minderjährig).
 function werZeigen(an) {
+  if (an) undoVorSperre();
   $("wer").hidden = !an;
   $("app").inert = !!an;
   $("wer").classList.toggle("ohne-sitzung", !S.sitzung);
@@ -6564,7 +6596,6 @@ async function pinFertig(pin) {
       return;
     }
     // anmelden oder erste PIN festlegen (die Datenbank speichert sie beim ersten Mal)
-    const alt = S.sitzung;
     const { data, error } = await supa.rpc("buero_pin_anmelden", { p_person: PIN.person.id, p_pin: pin, p_erste: PIN.modus === "festlegen2" });
     if (error) throw error;
     pinBeschaeftigt(false);
@@ -6589,9 +6620,9 @@ async function pinFertig(pin) {
       pinWackeln("Anmelden ging nicht. Bitte die Seite neu laden.");
       return;
     }
-    // Die alte Sitzung dieses Tabs beenden, bevor die neue gilt – auch bei derselben Person (W20: bis zu 5 Sitzungen je Person;
-    // eine liegengebliebene würde sonst 12 Stunden einen Platz belegen). S.sitzung ist hier noch die alte → richtiger Schlüssel.
-    if (alt) { try { await supa.rpc("buero_sitzung_beenden"); } catch (e) { /* egal */ } }
+    // Die alte Sitzung dieses Tabs beenden, auch bei derselben Person (W20: bis zu 5 Sitzungen je Person; eine liegengebliebene
+    // würde sonst 12 Stunden einen Platz belegen). Im Hintergrund: Wartet eine Mail, arbeitet die neue Person trotzdem sofort.
+    if (S.sitzung) beendeSitzung();
     setzeSitzung(data);
     if (data.erste_pin) { PIN.person.hat_pin = true; toast("Deine PIN ist gespeichert ✓ Ab jetzt meldest du dich damit an."); }
     if (data.pin_neu_noetig) { PIN.abbrechbar = false; zeigePin("aendern1"); return; }
@@ -6670,8 +6701,10 @@ $("pinFeld").addEventListener("click", (e) => { const b = e.target.closest("[dat
 $("pinLoeschen").addEventListener("click", () => { if (PIN.beschaeftigt) return; PIN.eingabe = PIN.eingabe.slice(0, -1); zeichnePunkte(); });
 $("pinZurueck").addEventListener("click", pinZurueck);
 $("werWechseln").addEventListener("click", () => zeigeWer(true));
-$("werSperren").addEventListener("click", () => { beendeSitzung(); zeigeWer(); });
-$("kopfWer").addEventListener("click", () => { beendeSitzung(); zeigeWer(); });
+// Sperren und Leerlauf: zuerst Wartendes auslösen (noch als diese Person), dann die Sitzung beenden
+function sperren() { undoVorSperre(); beendeSitzung(); zeigeWer(); }
+$("werSperren").addEventListener("click", sperren);
+$("kopfWer").addEventListener("click", sperren);
 $("werPinAendern").addEventListener("click", () => { if (!S.sitzung) return; PIN.person = { id: S.sitzung.id, name: S.sitzung.name }; PIN.abbrechbar = true; zeigePin("aendern1"); });
 $("werZu").addEventListener("click", () => { werZeigen(false); letzteAktion = Date.now(); });
 document.addEventListener("keydown", (e) => {
@@ -6693,7 +6726,7 @@ for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () =>
 }, { passive: true });
 setInterval(async () => {
   // Auch wenn „Wechseln“ oder „PIN ändern“ offen geblieben ist: nach 20 Minuten ohne Klick ist die Sitzung zu Ende
-  if (werNoetig() && S.sitzung && ($("wer").hidden || PIN.abbrechbar) && Date.now() - letzteAktion > WER_LEERLAUF_MS) { beendeSitzung(); zeigeWer(); }
+  if (werNoetig() && S.sitzung && ($("wer").hidden || PIN.abbrechbar) && Date.now() - letzteAktion > WER_LEERLAUF_MS) sperren();
 }, 30000);
 
 /* ---------- Anmeldung ---------- */
@@ -6746,7 +6779,7 @@ async function abmelden() {
   if (window.KE) KE.leeren(); // W11: Einstellungen dieser Fahrschule nicht auf dem Gerät lassen
   if (KR.setzeFristen) KR.setzeFristen(null); // W15 PR 3: Fristen wieder Standard
   // Erst die PIN-Sitzung auf dem Server beenden (höchstens 3 s warten), dann lokal abmelden: sonst ginge der Aufruf ohne Anmeldung raus.
-  try { await Promise.race([beendeSitzung(), new Promise((r) => setTimeout(r, 3000))]); } catch (e) { /* egal */ }
+  try { await Promise.race([beendeAlle(), new Promise((r) => setTimeout(r, 3000))]); } catch (e) { /* egal */ }
   await bueroSitzungBeenden();
   location.hash = "";
   location.reload();
@@ -6874,6 +6907,7 @@ function fuelleDruckKopf() {
   if (b.id === "kalender" && S.geladenAm) teile.push(...kFilterStand(kAnsicht()).beschr); // W42: aktive Kalender-Filter (Fahrlehrer, Autos, Terminarten)
   document.querySelectorAll("#ansicht .filterzeile input[type=search], #ansicht .karte-kopf input[type=search]").forEach((i) => { if (i.value.trim()) teile.push("Suche: „" + i.value.trim() + "“"); });
   document.querySelectorAll("#ansicht .filterzeile input[type=date]:not(#kDatum)").forEach((i) => { if (i.value) teile.push((i.closest("label") ? i.closest("label").textContent.trim().split(/\s+/)[0] + " " : "") + datumDE(i.value)); });
+  if (window.BHandy && BHandy.schuelerDruck) teile.push(...BHandy.schuelerDruck()); // Schülerliste am Handy: Die Filterzeile selbst wird nicht gedruckt
   const jetzt = new Date().toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
   const unter = `gedruckt am ${jetzt}${S.werAnzeige || (S.profil && S.profil.name) ? " von " + (S.werAnzeige || S.profil.name) : ""}${teile.length ? " · " + teile.join(" · ") : ""}`;
   const logo = window.DRUCK ? DRUCK.logoUrl(S.fs && S.fs.slug) : "";

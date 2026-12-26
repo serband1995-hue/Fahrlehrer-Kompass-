@@ -98,6 +98,10 @@
   /* Einstellungen: Im Thema gibt es nur den Pfeil neben dem Themennamen (buero-einstellungen.js), er fragt wie die Zurück-Taste */
   .h-an body[data-bereich="einstellungen"][data-es-ansicht="thema"] #kopfZurueck{display:none;}
 
+  /* Akte: Die Knöpfe aus der Tabelle vom PC stehen am Handy nur hier, also groß genug für den Finger. Ebenso Telefon und E-Mail */
+  .h-an body[data-bereich="akte"] #ansicht .knopf.klein{min-height:44px;}
+  .h-an .akte-dl a[href^="tel:"],.h-an .akte-dl a[href^="mailto:"]{display:inline-flex;align-items:center;min-width:44px;min-height:44px;overflow-wrap:anywhere;}
+
   /* Leiste unten: unter PIN-Fenster (60) und Hinweisen (50) */
   .h-an .h-leiste{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;position:fixed;z-index:45;left:0;right:0;bottom:0;height:var(--h-leiste);background:var(--surface);border-top:1px solid var(--line-soft);
     padding:5px max(4px,env(safe-area-inset-right),calc((100% - 640px)/2)) calc(8px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left),calc((100% - 640px)/2));}
@@ -114,9 +118,12 @@
   /* Hinweise unten rücken über die Leiste; in Fenstern und oben stehende (Zahlungsmail) bleiben */
   .h-an body>.toast{bottom:calc(var(--h-leiste) + 12px);}
   .h-an body>.toast.toast-undo:not(.zm-toast){bottom:calc(var(--h-leiste) + 68px);}
+  .h-an body>.toast.toast-undo:not(.zm-karte){flex-wrap:nowrap;padding:12px 16px;text-align:left;} /* Text neben dem Knopf: so bleibt der Hinweis flach */
+  /* In Fenstern: eigene Zeile über den Knöpfen (undoPlatzieren in buero.js), verdeckt nichts. „sticky“ zählt nur, wo das ganze Fenster rollt (Vertrag am flachen Handy) */
+  .h-an dialog form>.toast.toast-undo{position:sticky;left:auto;bottom:8px;transform:none;flex:none;flex-wrap:nowrap;gap:10px;max-width:calc(100% - 24px);margin:8px auto 10px;padding:8px 12px 8px 16px;text-align:left;}
   /* Steht unten „Rückgängig“, kommt jede andere Meldung nach oben: beide ganz lesbar, auch bei zwei Zeilen */
   .h-an body:has(>.toast-undo:not(.zm-toast))>.toast:not(.toast-undo){bottom:auto;top:calc(12px + env(safe-area-inset-top));}
-  .h-an .toast-undo .toast-knopf{min-height:44px;}
+  .h-an .toast-undo .toast-knopf{min-height:44px;} .h-an .toast-undo [data-undo]{flex:none;}
 
   /* Das alte Aufklapp-Menü ist jetzt die Seite „Mehr“ */
   .h-an .menue-knopf,.h-an body:not([data-bereich="mehr"]) .seite{display:none !important;}
@@ -246,11 +253,12 @@
   .h-erklaert{margin:6px 0;color:var(--muted);font-size:15px;line-height:1.4;}
   .h-erklaert:empty{display:none;}
   .h-kontakt{grid-template-columns:48px minmax(0,1fr);align-items:center;min-height:66px;padding-block:8px;}
+  .h-schueler .h-zeile{scroll-margin-top:190px;} /* mit der Tastatur rückwärts: Die gewählte Zeile bleibt unter der klebenden Suche sichtbar */
   .h-zwei{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;color:var(--muted);font-size:15px;line-height:1.38;}
   .h-zwei>span:first-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .h-hinweis{margin-left:auto;} /* passt er nicht neben den Namen, rückt er in die nächste Zeile, abgeschnitten wird nichts */ .h-hinweis.rot{color:var(--rot);font-weight:600;} .h-hinweis.gelb{color:var(--gelb);font-weight:600;}
   .h-zwei-knoepfe{display:flex;flex-wrap:wrap;gap:8px;} .h-zwei-knoepfe:empty{display:none;}
-  .h-zwei-knoepfe .knopf{flex:1 1 40%;width:auto;padding:0 12px;}
+  .h-zwei-knoepfe .knopf{flex:1 1 40%;width:auto;padding:6px 12px;}
   .h-leer .knopf{min-height:48px;margin-top:16px;padding:0 20px;border-radius:24px;font-weight:700;} .h-leer .knopf:not(.haupt){border:0;background:var(--surface-2);color:var(--txt);}
   #btfOhneHin .knopf{min-height:44px;} #btfOhne{margin-top:16px;scroll-margin-top:200px;}
 }
@@ -264,7 +272,7 @@
   .h-an .h-leiste{padding-top:0;padding-bottom:env(safe-area-inset-bottom);}
   .h-an .h-leiste a,.h-an .h-leiste button{flex-direction:row;justify-content:center;gap:6px;min-height:48px;}
   .h-an .h-bild{width:44px;height:30px;}
-  .h-klebt{position:static;} #btfOhne{scroll-margin-top:8px;}
+  .h-klebt{position:static;} #btfOhne,.h-schueler .h-zeile{scroll-margin-top:8px;}
 }
 
 /* ---------- 3. Gespräch zu einer Aufgabe: Büro-Fenster in voller Größe ---------- */

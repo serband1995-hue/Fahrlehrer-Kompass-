@@ -326,7 +326,7 @@
         if (location.hash === hash) { zeichne(); Z.frei = false; return; }
         if (weg === "back" || weg === "forward") {
           if (weg === "back") history.back(); else history.forward();
-          setTimeout(() => { if (Z.frei) { Z.frei = false; history.replaceState(null, "", hash); zeichne(); } }, 400); // kam kein Sprung an
+          setTimeout(() => { if (Z.frei) { Z.frei = false; if (location.hash !== hash) { history.replaceState(null, "", hash); zeichne(); } } }, 400); // kam kein Sprung an (auf einer anderen Seite ist er an der Adresse zu erkennen)
         } else if (weg === "ersatz") { history.replaceState(null, "", hash); zeichne(); Z.frei = false; }
         else location.hash = hash;
       };
@@ -379,7 +379,7 @@
     return `<div class="es" data-ansicht="${imThema ? "thema" : "liste"}">
       <nav class="es-themen" aria-label="Themen">${listeHTML(T, aktiv.id)}</nav>
       <section class="es-inhalt" aria-label="${esc(aktiv.titel)}">
-        <div class="es-kopfzeile"><a class="es-zurueck" href="${themaHash("")}" data-es-thema="" aria-label="Zurück zu allen Themen">${zurueckPfeil}</a><h2 class="es-titel">${esc(aktiv.titel)}</h2></div>
+        <div class="es-kopfzeile"><a class="es-zurueck" href="${themaHash("")}" data-es-thema="" aria-label="${typeof istHandy === "function" && istHandy() ? "Zurück" : "Zurück zu allen Themen"}">${zurueckPfeil}</a><h2 class="es-titel">${esc(aktiv.titel)}</h2></div>
         <div class="es-meldung" id="esMeldung" role="status" aria-live="polite" hidden></div>
         <div class="es-box" id="esBox" data-thema="${esc(aktiv.id)}"></div>
       </section>
@@ -412,9 +412,13 @@
     const a = e.target.closest && e.target.closest("a[data-es-thema]");
     if (!a || !Z.el || !Z.el.isConnected) return;
     const neu = a.dataset.esThema;
-    if (neu === "" && typeof istHandy === "function" && istHandy()) { // Handy: der einzige Pfeil im Thema. Er geht zurück wie die Zurück-Taste und fragt bei angefangener Eingabe genauso
-      const i = buVerlauf.findIndex((x) => x.nr === buNr()), davor = i > 0 ? buVerlauf[i - 1] : null;
-      if (davor && davor.hash === a.getAttribute("href")) { e.preventDefault(); history.back(); } // sonst (Thema direkt geöffnet) führt der Link zur Liste
+    if (neu === "" && typeof istHandy === "function" && istHandy()) { // Handy: der einzige Pfeil im Thema. Er geht dorthin zurück, wo man herkam: zur Liste oder zu der Seite mit dem Link (z. B. „Fristen“)
+      const i = buVerlauf.findIndex((x) => x.nr === buNr()), davor = i > 0 ? buVerlauf[i - 1] : null, liste = a.getAttribute("href"), t = themen().find((x) => x.id === Z.id), offen = !!t && !darfVerlassen(t);
+      e.preventDefault();
+      if (davor && !(offen && !/^#einstellungen/.test(davor.hash))) history.back(); // innerhalb der Einstellungen fragt die Seite selbst (renderEinstellungenSeite)
+      else if (davor) rueckfrage(t, davor.hash, "back"); // andere Seite: Manche Themen vergessen die Eingabe dort, also vorher fragen
+      else if (offen) rueckfrage(t, liste, "ersatz"); // Thema direkt geöffnet: Die Liste ersetzt es, sonst liefe man zwischen beiden im Kreis
+      else { history.replaceState(null, "", liste); zeichne(); window.scrollTo(0, 0); }
       return;
     }
     if (neu === "") { Z.listeOk = true; setTimeout(() => { Z.listeOk = false; }, 1000); return; } // „Alle Themen“: die Eingabe bleibt, es wird nicht gefragt

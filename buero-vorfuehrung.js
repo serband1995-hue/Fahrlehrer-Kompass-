@@ -393,7 +393,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = { bauDat
   const personen = () => tabelle("buero_personen");
   const meineSitzung = () => {
     let t = null;
-    try { t = sessionStorage.getItem("buero-abmelden") || (JSON.parse(sessionStorage.getItem("buero-sitzung") || "null") || {}).token; } catch (e) { /* keine */ }
+    try { t = (typeof S !== "undefined" && S.endet) || (JSON.parse(sessionStorage.getItem("buero-sitzung") || "null") || {}).token; } catch (e) { /* keine */ }
     return t && F.sitzungen[t] ? Object.assign({ token: t }, F.sitzungen[t]) : null;
   };
   const meinProfil = () => (F.tabellen.profiles || []).find((p) => F.session && p.id === F.session.user.id) || {};
