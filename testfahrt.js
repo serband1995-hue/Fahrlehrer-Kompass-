@@ -80,6 +80,9 @@
   // Ändern (Haken, Zähler, „Was war es?“, eigene Tasten) nur, wenn Server und beide Dateien es können. Zeigen hängt nie daran.
   const a3 = () => !!(TK.punktFeld && TK.zuegeText) && stand().punkte > 0;
   const punkteZeile = (x) => (TK.punktFeld ? TK.punkteSatz(x) : Array.isArray(x.f) && x.f.length ? "Einzelne Punkte gerade nicht geladen" : ""); // Katalog-Datei fehlt: sagen statt verschweigen
+  // Rechenkern noch alt, in der Fahrt stehen aber schon neuere Angaben: Er würde sie beim Senden still streichen. Dann erst neu laden, vorher nichts entscheiden
+  const NEU_LADEN = "Bitte die App schließen und neu öffnen. Deine Angaben bleiben im Handy.";
+  const kernZuAlt = (o) => !TK.zuegeText && o.eintraege.some((x) => x && (x.f || x.kz != null || (x.k === "ort" && !TK.ORTE.some((y) => y.o === x.o))));
   const zuegeZeile = (x) => (TK.zuegeText ? TK.zuegeText(x) : "");
   let standLaedt = null;
   TF.standLaden = (sofort) => {
@@ -250,7 +253,7 @@
       <section class="tf-kasten${lt && lt.art === "weg" ? " tf-achtung" : ""}" id="tfKopf"><b>${e(kopf[0])}</b>${kopf.slice(1).concat(lt ? standVom(f) : "").filter(Boolean).map((z) => `<span>${e(z)}</span>`).join("")}</section>
       ${liste.length ? `<section class="tf-kasten tf-liste">${liste.map((x, i) => `<button type="button" data-tf="${e(x.id)}"><span><b>Testfahrt ${liste.length - i}</b><span>${x.klasse !== kl ? "Klasse " + e(x.klasse) + ", " : ""}${tag(x.beginn)}, ${x.ergebnis === "reif" ? "prüfungsreif" : "noch eine Runde"}</span>${TK.ergebnisZeilen(eintraege(x)).map((z) => `<span>${e(z)}</span>`).join("")}${((l) => (l && (meine || x !== f) ? `<span>${e(l.text)}</span>` : ""))(leitung(x))}${x.wartet ? `<span class="tf-wartet">${x.fehler ? "Nicht gespeichert: " + e(x.fehler) : "Wird übertragen, sobald Internet da ist"}</span>` : ""}</span>${WEITER_BILD}</button>`).join("")}</section>` : ""}
       ${meine ? "" : !regel ? `<section class="tf-kasten"><span>Für diese Klasse gibt es die Prüfungstestfahrt noch nicht.</span></section>` : `<section class="tf-kasten tf-vor"><b>Vor dem Start</b><span>Handy in die Halterung stecken</span><span>${regel.gesamt} Minuten, davon ${regel.fahrzeit} reine Fahrzeit</span><span>Zwei Fahrstunden einplanen</span>${ortAn() ? "" : "<span>Kein Standort wird gespeichert</span>"}${s.form === "B197" ? "<span>Das ist nicht die B197-Testfahrt</span>" : ""}${ortAn() ? '<div id="tfOrtWahl"></div>' : ""}${a3() ? zeile("tfTasten", "Schnelltasten ändern") : ""}</section>`}
-      ${regel || meine ? `<div class="tf-start${!meine && ortAn() ? " eng" : ""}">${STARTBILD()}<button type="button" class="tf-voll" id="tfStart">${!meine ? "Testfahrt starten" : o.phase === "fahrt" || o.phase === "pause" ? "Testfahrt fortsetzen" : "Testfahrt auswerten"}</button></div>` : ""}
+      ${regel || meine ? `<div class="tf-start${!meine && (ortAn() || a3()) ? " eng" : ""}">${STARTBILD()}<button type="button" class="tf-voll" id="tfStart">${!meine ? "Testfahrt starten" : o.phase === "fahrt" || o.phase === "pause" ? "Testfahrt fortsetzen" : "Testfahrt auswerten"}</button></div>` : ""}
     </div>`;
     ortWahlMalen(s); const b = el("tfStart"); if (b) b.addEventListener("click", () => (meine ? TF.weiter() : TF.start(sid)));
     const ta = el("tfTasten"); if (ta) ta.addEventListener("click", () => tasten(sid));
@@ -438,7 +441,7 @@
     // Zu alt: gleich sagen, nicht erst nach den Unterschriften
     const alt = () => { if (!TK.zuAlt(o.beginn)) return false; hinweis(`${ZU_ALT} Verwerfen geht unter „${alle(l)} ansehen“.`); return true; }; alt();
     if (mitLinie) { el("tfLinie").addEventListener("click", () => linie("auswertung")); linieHolen(o.id); }
-    const gilt = () => { const x = fahrt(); if (x && x.id === o.id && x.phase === "auswertung") return !alt(); abgleich(); return false; };
+    const gilt = () => { const x = fahrt(); if (x && x.id === o.id && x.phase === "auswertung") { if (kernZuAlt(x)) { hinweis(NEU_LADEN); return false; } return !alt(); } abgleich(); return false; };
     el("tfZu").addEventListener("click", schliessen); el("tfStellen").addEventListener("click", () => { offenTeil = null; stellen(); }); el("tfWeiter").addEventListener("click", weiterfahren);
     el("tfRunde").addEventListener("click", () => { if (gilt() && (fehlt > 0 || confirm("„Noch eine Runde“ speichern? Diese Fahrt kann danach nicht mehr „Prüfungsreif“ werden."))) fertig("runde"); });
     el("tfReif").addEventListener("click", () => { if (!gilt()) return; if (fehlt > 0) hinweis(`Für „Prüfungsreif“ fehlen noch ${TK.minuten(Math.ceil(fehlt / 60) * 60)}.`); else nachweis(); });
@@ -457,7 +460,7 @@
   const leise = (t) => (t ? `<span class="tf-punkte">${e(t)}</span>` : "");
   const schwerHTML = (x, i, name) => `<div class="tf-feldz"><span>${name ? `<small>Wie schwer?</small>${trenn(TK.name(x.k))}` : "Wie schwer?"}</span><span class="tf-wahl">${[["", "leicht"], ["1", "erheblich"]].map(([w, t]) => `<button type="button" data-schwer="${i}" data-wert="${w}" aria-pressed="${!!x.e === !!w}">${t}</button>`).join("")}</span></div>`;
   // Fehlerpunkte zum Abhaken, an der Stelle und am einzelnen Eintrag
-  const punkteHTML = (liste, i, titel) => ((l) => (!l.length ? "" : `<div class="tf-plist"><h3 id="tfWas">${titel}</h3><div role="group" aria-labelledby="tfWas">${l.map((p) => `<button type="button" class="tf-punkt" role="checkbox" aria-checked="${p.an}" data-punkt="${i}" data-code="${p.c}" aria-label="${e(p.text)}, ${e(TK.name(p.k))}"><span class="tf-ring">${HAKEN_BILD}</span><span>${e(p.text)}</span><span class="tf-pz">${TK.schild(p.k)}</span></button>`).join("")}</div></div>`))(TK.punkteFuer(liste, i));
+  const punkteHTML = (liste, i, titel) => ((l) => (!l.length ? "" : `<div class="tf-plist"><h3 id="tfWas">${titel}</h3><div role="group" aria-labelledby="tfWas">${l.map((p) => `<button type="button" class="tf-punkt" role="checkbox" aria-checked="${p.an}" data-punkt="${i}" data-code="${p.c}" aria-label="${e(p.text)}, ${e(TK.name(p.k))}"><span class="tf-ring">${HAKEN_BILD}</span><span>${e(p.text)}</span>${p.k === "stop" ? "" : `<span class="tf-pz">${TK.schild(p.k)}</span>`}</button>`).join("")}</div></div>`))(TK.punkteFuer(liste, i));
   // „Hier merken“ nachträglich benennen: zuerst, was auf den üblichen Tasten fehlt
   const ZUERST = ["einparken", "umkehren", "autobahn", "gefahrbremsung", "abbiegen_links", "abbiegen_rechts"];
   const schildHTML = (x, i) => { const platz = (o) => (ZUERST.indexOf(o) + 1 || 99), l = TK.ORTE.filter((y) => y.o !== "merken").sort((a, b) => platz(a.o) - platz(b.o));
@@ -495,6 +498,11 @@
     const f = document.querySelector("#tfBlatt .tf-feld"), r = f && f.closest(".tf-roll"), k = f && f.previousElementSibling; if (!r || !k) return;
     const hoch = f.getBoundingClientRect().bottom - k.getBoundingClientRect().top > r.clientHeight; (hoch ? k : f).scrollIntoView({ block: hoch ? "start" : "nearest" });
   }
+  // Das haftende „Wie schwer?“ wächst mit jedem Bereich: Die gerade angetippte Zeile bleibt darüber sichtbar
+  function zeileFrei(b) {
+    const h = b && b.closest(".tf-feld").querySelector(".tf-schwere.haftet"), zuviel = h ? b.getBoundingClientRect().bottom - h.getBoundingClientRect().top : 0;
+    if (zuviel > 0) b.closest(".tf-roll").scrollTop += Math.ceil(zuviel);
+  }
   // Ein zweites Fenster oder die Linie hat die Liste geändert: neu zeichnen, aber nie, solange hier eine Auswahlliste offen sein kann. Aufgeklappt bleibt derselbe Eintrag, nicht dieselbe Nummer.
   let blattWartet = false;
   const auswahlOffen = () => { const a = document.activeElement; return !!a && a.tagName === "SELECT" && !!a.closest("#tfBlatt"); };
@@ -525,7 +533,7 @@
     an("weg", "click", (i) => { if (aendern(i, (li) => TK.loeschen(li, i))) { offenTeil = null; sperren(); blattMalen(); el("tfVoll").focus({ preventScroll: true }); } });
     an("ort", "click", (i) => linie("stellen", l[i].n));
     // Gewünscht ist das Gegenteil dessen, was hier gezeichnet ist, nicht dessen, was im Speicher steht
-    an("punkt", "click", (i, b) => { const c = b.dataset.code; if (aendern(i, (li) => TK.punktSetzen(li, i, c, b.getAttribute("aria-checked") !== "true"))) { if (TK.istOrt(l[i])) offenFolgen(); blattMalen(`[data-punkt="${offenTeil}"][data-code="${c}"]`); } });
+    an("punkt", "click", (i, b) => { const c = b.dataset.code; if (aendern(i, (li) => TK.punktSetzen(li, i, c, b.getAttribute("aria-checked") !== "true"))) { if (TK.istOrt(l[i])) offenFolgen(); const da = `[data-punkt="${offenTeil}"][data-code="${c}"]`; blattMalen(da); zeileFrei(k.querySelector(da)); } });
     an("zug", "click", (i, b) => { const w = Number(b.dataset.schritt); if (aendern(i, (li) => TK.zuegeSetzen(li, i, w))) { blattMalen(`[data-zug="${i}"][data-schritt="${w}"]:enabled`); if (!k.contains(document.activeElement)) k.querySelector(`[data-zug="${i}"]:enabled`).focus({ preventScroll: true }); } });
     an("schild", "change", (i, b) => { if (aendern(i, (li) => TK.schildSetzen(li, i, b.value))) blattMalen(`[data-schild="${i}"]`); });
     const f = fokus && k.querySelector(fokus); if (f) f.focus({ preventScroll: true });
@@ -563,7 +571,7 @@
   }
   function tausch() {
     const l = meineTasten(), w = tastenWahl; if (w === null || l[w] === "merken") return; ansicht = "tausch";
-    const d = voll("tf-hell tf-tausch", "Womit austauschen?"); d.innerHTML = `${kopfZurueck("Womit austauschen?")}<div class="tf-roll"><p class="tf-klein">Keine Taste frei? Tippe in der Fahrt auf „Hier merken“ und wähle danach aus, was es war.</p>
+    const d = voll("tf-hell tf-tausch", "Womit austauschen?"); d.innerHTML = `${kopfZurueck("Womit austauschen?")}<div class="tf-roll"><p class="tf-statt">Statt ${e(TK.ortName(l[w]))}</p><p class="tf-klein">Keine Taste frei? Tippe in der Fahrt auf „Hier merken“ und wähle danach aus, was es war.</p>
       <div class="tf-tkwahl" role="group" aria-label="Schilder">${TK.ORTE.filter((x) => !l.includes(x.o)).map((x) => `<button type="button" data-neu="${x.o}"><span class="tf-tkbild">${tastenBild(x.o)}</span><span class="tf-tkname">${trenn(x.name)}</span></button>`).join("")}</div></div>`;
     el("tfZu").setAttribute("aria-label", "Zurück zu den Schnelltasten"); el("tfZu").addEventListener("click", () => tasten());
     d.querySelectorAll("[data-neu]").forEach((b) => b.addEventListener("click", () => {
@@ -655,7 +663,7 @@
   }
   function nachweisZu() { if (((sig && sig.some((x) => x.hatInhalt())) || document.querySelector("#tfVoll .tf-haken :checked")) && !confirm("Zurück zur Strecke? Haken und Unterschriften sind dann weg.")) return; auswertung(); }
   async function fertig(ergebnis, mehr) {
-    const o = fahrt(); if (speichert) return; if (!o || o.phase !== "auswertung") { abgleich(); return; } if (TK.zuAlt(o.beginn)) { hinweis(ZU_ALT); return; } speichert = true; // in einem zweiten Fenster schon entschieden oder weitergefahren
+    const o = fahrt(); if (speichert) return; if (!o || o.phase !== "auswertung") { abgleich(); return; } if (TK.zuAlt(o.beginn)) { hinweis(ZU_ALT); return; } if (kernZuAlt(o)) { hinweis(NEU_LADEN); return; } speichert = true; // in einem zweiten Fenster schon entschieden oder weitergefahren
     try {
       const p = Object.assign({ id: o.id, schueler_id: o.sid, klasse: o.klasse, beginn: o.beginn, ende: o.ende, dauer_s: o.gefahren, ergebnis, eintraege: TK.sauberListe(o.eintraege, o.gefahren).slice(0, HOECHSTENS) }, mehr || {});
       const orte = o.gps && hatGps ? TG.zumSenden(o.eintraege, p.eintraege) : [];
@@ -862,12 +870,13 @@ body:not(.light) .tf-lbild:has(svg){background:#C3D6C6;border-radius:16px;}
 #tfOrte:empty{display:none;}.tf-seite .tf-textlink.rot{margin:0;color:var(--tf-rot);}
 .mitlinie .tf-strecke{min-height:116px;}#tfVoll.mitlinie:has(#tfHinweis:not([hidden])) .tf-strecke{min-height:84px;}
 /* Fehlerpunkte, Korrekturzüge */
+#tfVoll .tf-bezug select:focus-visible{outline-color:var(--tf-g);}
 .tf-punkte{display:block;font-size:13px;font-weight:500;line-height:1.4;color:var(--tf-t2);overflow-wrap:break-word;}.tf-gt .tf-nb{display:inline-block;max-width:100%;}@media (max-width:349px){.tf-blatt .tf-gk{gap:7px;}.tf-blatt .tf-st{gap:4px;}}.tf-roll{overflow-anchor:none;}.tf-roll>.tf-hinweis{position:sticky;bottom:0;z-index:2;}.tf-roll>.tf-klein{margin-left:auto;margin-right:auto;}
 @supports (overflow:clip){#tfVoll .tf-blatt{overflow:clip;}} /* sonst haftet „Wie schwer?“ nicht */
 .tf-feld>*+.tf-plist,.tf-feld>*+.tf-feldz,.tf-schwere,.tf-zug{border-top:1px solid var(--tf-r) !important;}
 .tf-plist h3{margin:0;padding:9px 0 3px;font-size:13px;font-weight:500;line-height:1.4;color:var(--tf-t2);}.tf-plist>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 24px;overflow:hidden;}
 #tfVoll .tf-punkt{display:flex;align-items:center;gap:11px;min-width:0;min-height:48px;margin-top:-1px;padding:4px 0;box-sizing:border-box;background:none;border:0;border-top:1px solid var(--tf-r);text-align:left;font-size:14.5px;font-weight:500;line-height:1.3;}#tfVoll .tf-punkt:focus-visible{outline-offset:-2px;}.tf-punkt>span:nth-child(2){flex:1;min-width:0;overflow-wrap:break-word;}
-.tf-ring{flex:none;width:22px;height:22px;box-sizing:border-box;border:1.5px solid var(--tf-t2);border-radius:11px;color:var(--tf-feld);}.tf-ring svg{width:19px;height:19px;stroke-width:2.2;visibility:hidden;}[aria-checked=true]>.tf-ring{background:var(--tf-t);border-color:var(--tf-t);}[aria-checked=true]>.tf-ring svg{visibility:visible;}.tf-pz{flex:none;width:20px;height:20px;opacity:.6;}.tf-pz svg{display:block;width:100%;height:100%;}
+.tf-ring{flex:none;width:22px;height:22px;box-sizing:border-box;border:1.5px solid var(--tf-t2);border-radius:11px;color:var(--tf-feld);}.tf-ring svg{width:19px;height:19px;stroke-width:2.2;visibility:hidden;}[aria-checked=true]>.tf-ring{background:var(--tf-t);border-color:var(--tf-t);}[aria-checked=true]>.tf-ring svg{visibility:visible;}.tf-pz{flex:none;width:23px;height:23px;color:var(--tf-t2);}.tf-pz svg{display:block;width:100%;height:100%;}
 .tf-feld .tf-satz{padding:7px 0 9px;}.tf-schwere{background:var(--tf-feld);}.tf-schwere small{display:block;font-size:12.5px;line-height:1.3;color:var(--tf-t2);}
 .tf-zug{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;padding:4px 0;text-align:center;}.tf-zug>span{font-size:14px;line-height:1.3;color:var(--tf-t2);}.tf-zug b{margin-right:2px;font-size:20px;font-weight:600;color:var(--tf-t);font-variant-numeric:tabular-nums;}.tf-feld .tf-zug p{grid-column:1/-1;padding:0 0 7px;}
 #tfVoll .tf-zug button{width:48px;height:48px;padding:5px;background:none;border:0;}.tf-zug button span{display:grid;place-items:center;height:36px;border:1.25px solid var(--tf-t2);border-radius:19px;}.tf-zug svg{width:20px;height:20px;}.tf-zug button:disabled{opacity:.35;cursor:default;}
@@ -881,7 +890,7 @@ body:not(.light) .tf-lbild:has(svg){background:#C3D6C6;border-radius:16px;}
 .tf-tkbild{flex:none;display:flex;align-items:center;justify-content:center;width:100%;height:50px;}.tf-tkbild svg{display:block;max-width:86px;height:100%;}.tf-tkname{max-width:100%;font-size:14px;font-weight:500;line-height:1.2;text-align:center;overflow-wrap:break-word;text-wrap:balance;}
 .tf-tkseite{flex:none;}.tf-tkzeile{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;min-height:48px;padding:2px;}#tfVoll .tf-tkzeile button{min-height:48px;padding:0;background:none;border:0;font-size:14.5px;font-weight:600;color:var(--tf-g);}
 .tf-tkunten{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;}#tfVoll .tf-tkunten button{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:50px;padding:4px 8px;font-size:15px;}.tf-tkunten svg{flex:none;width:18px;height:18px;}#tfTausch{grid-column:1/-1;}#tfVoll .tf-tkunten button:disabled{opacity:.38;cursor:default;}
-.tf-tkwahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(104px,auto);gap:8px;}
+.tf-statt{margin:0 0 2px;font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:break-word;}.tf-tkwahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(104px,auto);gap:8px;}
 @media (orientation:portrait) and (max-height:759px){.tf-schild[data-o=fahrstreifenwechsel] .tf-bild{width:min(84cqw,calc(100cqh - 76px),116px);}} /* drei Zeilen bei großer Schrift */
 @media (orientation:portrait) and (min-height:760px){.tf-tkfeld .tf-tkbild{height:68px;}.tf-tkfeld .tf-tkbild svg{max-width:112px;}.tf-tkfeld .tf-tkname{font-size:15px;}}
 @media (min-width:600px) and (min-height:600px){.tf-tkfeld .tf-tkbild{height:92px;}.tf-tkfeld .tf-tkbild svg{max-width:150px;}.tf-tkfeld .tf-tkname{font-size:17px;}.tf-tkwahl .tf-tkbild{height:68px;}.tf-tkwahl{grid-auto-rows:minmax(130px,auto);}}
@@ -895,7 +904,7 @@ body:not(.light) .tf-lbild:has(svg){background:#C3D6C6;border-radius:16px;}
 .tf-vor>span{padding:5px 0;border-top:1px solid var(--tf-r);}.tf-vor>b{padding-bottom:6px;}.tf-vor{padding-bottom:6px;}
 body:has(.tf-start) #view{background:#DCEADD;}body:not(.light):has(.tf-start) #view{background:#1B2620;}
 #view .tf-seite:has(.tf-start){min-height:100%;box-sizing:border-box;padding-bottom:16px;}.tf-start{flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-end;padding-top:8px;}.tf-start svg{display:block;width:100%;max-width:440px;height:auto;margin:auto auto 0;}.tf-start .tf-voll{width:100%;max-width:440px;margin:10px auto 0;}
-/* Mit „Orte merken“ ist der Kasten höher: Der Knopf haftet über der Reiterleiste, das Bild kommt nur, wo Platz ist */
+/* Mit „Orte merken“ oder „Schnelltasten ändern“ ist der Kasten höher: Der Knopf haftet über der Reiterleiste, das Bild kommt nur, wo Platz ist */
 .tf-start.eng{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:2;}.tf-start.eng::before{content:"";position:absolute;z-index:-1;inset:-6px -16px -90px;background:linear-gradient(transparent,var(--tf-wiese) 12px);pointer-events:none;}#tfOrtWahl{scroll-margin:12px 0 calc(158px + env(safe-area-inset-bottom));}@media (max-height:819px){.tf-start.eng svg{display:none;}}
 .tf-gross{box-sizing:border-box;padding:18px 20px;background:#1E7A45;color:#fff;border:2px solid #1E7A45;border-radius:12px;box-shadow:inset 0 0 0 1.5px #fff;}.tf-gross b{display:block;font-size:27px;font-weight:600;line-height:1.15;}.tf-gross span{font-size:17px;font-weight:500;overflow-wrap:anywhere;}.tf-gross.runde{background:#0B57A4;border-color:#0B57A4;}
 .tf-daten{padding:4px 16px;}.tf-daten>div{padding:9px 0;}.tf-daten>div+div{border-top:1px solid var(--tf-r);}.tf-daten span{display:block;font-size:13px;color:var(--tf-t2);}.tf-daten b{font-size:15px;overflow-wrap:anywhere;}

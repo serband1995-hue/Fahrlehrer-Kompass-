@@ -93,7 +93,9 @@
     umkehren: ["stelle_falsch", "umschauen", "korrekturzuege", "bordstein", "andere_gefaehrdet", "nicht_allein"],
     ampel: ["rotlicht", "schild_ampel", "nicht_gehalten", "haltlinie", "grundlos_gehalten", "zu_schnell", "bremsbereit", "rad_fuss"],
     gefahrbremsung: ["bremse_spaet", "bremse_schwach", "bremse_geloest", "nicht_beherrscht"],
-    // Diese drei Listen nennt die Quelle nicht: ergänzt
+    // Diese fünf Listen nennt die Quelle nicht: ergänzt
+    einbahnstrasse: ["schild_ampel", "einordnen", "spiegel", "schulterblick", "rad_fuss", "abstand_seite", "zu_schnell", "blinker"],
+    vorfahrtstrasse: ["schild_ampel", "gegenverkehr", "spiegel", "schulterblick", "rad_fuss", "einordnen", "zu_schnell", "blinker"],
     bahnuebergang: ["schild_ampel", "umschauen", "zu_schnell", "bremsbereit", "nicht_gehalten", "haltlinie"],
     tempo30: ["zu_schnell", "bremsbereit", "umschauen", "kreuzung_spaet", "vorfahrt", "rad_fuss", "schild_ampel", "abstand_seite"],
     spielstrasse: ["zu_schnell", "bremsbereit", "umschauen", "rad_fuss", "vorfahrt", "abstand_seite", "schild_ampel"],
@@ -116,7 +118,7 @@
   // Unbekannt = Fahrt aus einer neueren Fassung: nie still weglassen
   TK.punktText = (c) => (hat(TEXT, c) ? TEXT[c] : "Weiterer Punkt, bitte neu laden");
   TK.punkteVon = (x) => (x && !TK.istOrt(x) && Array.isArray(x.f) ? x.f : []);
-  TK.punkteSatz = (x) => TK.punkteVon(x).map(TK.punktText).join(", ");
+  TK.punkteSatz = (x) => TK.punkteVon(x).map(TK.punktText).join(" · ");
 
   const anStelle = (liste, ort) => liste.filter((y) => !TK.istOrt(y) && y.z === ort.n);
   // Was bei Eintrag i zur Auswahl steht: [{ c, text, k, an }]

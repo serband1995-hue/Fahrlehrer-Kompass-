@@ -107,7 +107,8 @@ console.log("K5 Auswahl");
 {
   const c = (l, i) => TK.punkteFuer(l, i).map((x) => x.c), an = (l, i) => TK.punkteFuer(l, i).filter((x) => x.an).map((x) => x.c);
   ok("K5 eigene Liste der Stelle", TK.PUNKTLISTEN.stopp, c([O(1, "stopp", 1)], 0));
-  ok("K5 ohne eigene Liste: allgemein", TK.PUNKTE_ALLGEMEIN, c([O(1, "vorfahrtstrasse", 1)], 0));
+  ok("K5 ohne eigene Liste: allgemein", [TK.PUNKTE_ALLGEMEIN, TK.PUNKTE_ALLGEMEIN], ["merken", "fahrradstrasse"].map((o) => c([O(1, o, 1)], 0)));
+  ok("K5 Einbahnstraße und Vorfahrtstraße: „Falsch eingeordnet“ und Spiegel direkt an der Stelle", [true, true], ["einbahnstrasse", "vorfahrtstrasse"].map((o) => ["einordnen", "spiegel", "schulterblick", "blinker"].every((x) => c([O(1, o, 1)], 0).includes(x))));
   ok("K5 Form einer Zeile", { c: "nicht_gehalten", text: "Nicht ganz angehalten", k: "tem", an: false }, TK.punkteFuer([O(1, "stopp", 1)], 0)[0]);
   const l = [O(1, "autobahn", 1), { s: 2, k: "beo", z: 1, f: ["ausfahrt_spaet"] }, { s: 3, k: "beo" }, O(4, "stopp", 2), { s: 5, k: "gut" }];
   ok("K5 Fehler an der Stelle: erst die Punkte der Stelle, dann der Bereich", ["schulterblick", "luecke", "ausfahrt_spaet", "schild_ampel", "spiegel", "querverkehr", "gegenverkehr", "rad_fuss", "kreuzung_spaet", "vorfahrt"], c(l, 1));
@@ -116,7 +117,7 @@ console.log("K5 Auswahl");
   ok("K5 Gut gemacht und leerer Platz: nichts", [[], []], [c(l, 4), c(l, 99)]);
   const um = TK.umhaengen(l.map((x) => (x.k === "beo" ? Object.assign({}, x, { s: 6 }) : x)), 1, 2);
   ok("K5 nach „Gehört zu“: gesetzter Punkt weiter abwählbar", [true, true, false], [um[1].z === 2, an(um, 1).includes("ausfahrt_spaet"), "f" in TK.punktSetzen(um, 1, "ausfahrt_spaet", false)[1]]);
-  ok("K5 Satz und Liste", ["Vorfahrt oder Vorrang nicht beachtet, Spiegelblick fehlt", "", "", [], "Weiterer Punkt, bitte neu laden"], [TK.punkteSatz({ k: "beo", f: ["vorfahrt", "spiegel"] }), TK.punkteSatz({ k: "beo" }), TK.punkteSatz(O(1, "stopp", 1, { f: ["vorfahrt"] })), TK.punkteVon(null), TK.punkteSatz({ k: "beo", f: ["neuer_punkt"] })]);
+  ok("K5 Satz und Liste", ["Vorfahrt oder Vorrang nicht beachtet · Spiegelblick fehlt", "", "", [], "Weiterer Punkt, bitte neu laden"], [TK.punkteSatz({ k: "beo", f: ["vorfahrt", "spiegel"] }), TK.punkteSatz({ k: "beo" }), TK.punkteSatz(O(1, "stopp", 1, { f: ["vorfahrt"] })), TK.punkteVon(null), TK.punkteSatz({ k: "beo", f: ["neuer_punkt"] })]);
   const kaputt = [7, { a: 1 }, "<img src=x onerror=alert(1)>", null, true].map((f) => [O(1, "stopp", 1), { s: 2, k: "beo", z: 1, f }]);
   ok("K5 kaputtes f (Zahl, Objekt, Text mit HTML): kein Absturz, nichts gezeigt, neuer Haken geht", kaputt.map(() => ["", false, ["querverkehr"], false]), kaputt.map((x) => [TK.punkteSatz(x[1]), TK.punkteFuer(x, 0).some((y) => y.an), TK.punktSetzen(x, 0, "querverkehr", true)[1].f, "f" in TK.sauber(x[1])]));
   const drin = [O(1, "stopp", 1), { s: 2, k: "beo", z: 1, f: ["<img src=x onerror=alert(1)>", 5, null, { toString: 1 }, ["vorfahrt"], "vorfahrt"] }];
