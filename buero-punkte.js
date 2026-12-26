@@ -34,8 +34,8 @@ function punkteFehlerText(err) {
 }
 function punkteZahl(n) { const v = Number(n || 0); return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("de-DE"); }
 
-// Knopf „Punkte“ erscheint erst, wenn die Einstellungen da sind
-window.addEventListener("ke:geladen", () => { try { if (document.body && document.body.dataset.bereich === "schueler" && typeof zeichne === "function" && S.geladenAm) zeichne(); } catch (e) { /* egal */ } });
+// Knopf „Punkte“ erscheint erst, wenn die Einstellungen da sind (am Handy steht er in der Akte)
+window.addEventListener("ke:geladen", () => { try { if (document.body && (document.body.dataset.bereich === "schueler" || (document.body.dataset.bereich === "akte" && istHandy())) && typeof zeichne === "function" && S.geladenAm) zeichne(); } catch (e) { /* egal */ } });
 
 /* ---------- Schülerkonto (Dialog) ---------- */
 async function punkteDialog(sid) {

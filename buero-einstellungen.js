@@ -412,6 +412,11 @@
     const a = e.target.closest && e.target.closest("a[data-es-thema]");
     if (!a || !Z.el || !Z.el.isConnected) return;
     const neu = a.dataset.esThema;
+    if (neu === "" && typeof istHandy === "function" && istHandy()) { // Handy: der einzige Pfeil im Thema. Er geht zurück wie die Zurück-Taste und fragt bei angefangener Eingabe genauso
+      const i = buVerlauf.findIndex((x) => x.nr === buNr()), davor = i > 0 ? buVerlauf[i - 1] : null;
+      if (davor && davor.hash === a.getAttribute("href")) { e.preventDefault(); history.back(); } // sonst (Thema direkt geöffnet) führt der Link zur Liste
+      return;
+    }
     if (neu === "") { Z.listeOk = true; setTimeout(() => { Z.listeOk = false; }, 1000); return; } // „Alle Themen“: die Eingabe bleibt, es wird nicht gefragt
     if (neu === Z.id) return; // dasselbe Thema verlässt nichts
     const alt = themen().find((t) => t.id === Z.id), hash = a.getAttribute("href");

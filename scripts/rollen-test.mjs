@@ -25,7 +25,7 @@
 //  (11) S1 (🗣 Serband 25.12.2026, „Storniert“): gelaufene Stunde mit „Ja“ löschen (R12); Büro-Seite: „Storniert“ mit Wiederherstellen für
 //       Büro, Leitung und Super-Admin, „Endgültig löschen“ nur für Leitung (auch die selbst fährt) und Super-Admin (R49)
 //  (12) Büro am Handy (25.12.2026, weiße Ansicht mit Leiste unten, R53): je Rolle Leiste, „Mehr“ mit jedem Punkt vom PC-Menü, Sperren und
-//       Wechseln nur beim Büro-Konto, Leiste hinter der PIN gesperrt, und über Leiste und Plus bis zum gespeicherten Schüler
+//       Wechseln nur beim Büro-Konto, Leiste hinter der PIN gesperrt, über Leiste und Plus bis zum gespeicherten Schüler, ihn über Suche und „Mit Hinweis“ finden und die Akte öffnen
 // Die App läuft lokal mit einer Attrappe statt Datenbank (kein Netz, erfundene Namen „Muster“).
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs        (auch in der GitHub-Prüfung)
 // Gegenprobe: ROLLEN_SEITE=/tmp/alt/index.html … (alter Stand muss bei „Leitung fährt selbst“ durchfallen)
@@ -1018,6 +1018,7 @@ for (const R of ROLLEN) {
   // Was liegt an der Stelle der Leiste wirklich oben? (Mitte jedes Punkts, wie ein Finger)
   const leisteOben = (page) => page.evaluate(() => [...document.querySelectorAll(".h-leiste > a, .h-leiste > button")].map((e) => { const r = e.getBoundingClientRect(), o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return { t: (e.children[1] || e).textContent.trim(), frei: !!o && e.contains(o), h: Math.round(r.height), b: Math.round(r.width), drin: r.top >= 0 && r.bottom <= innerHeight + 1 }; }));
+  const zeilen = (page) => page.$$eval("#sListe a.h-kontakt", (l) => l.map((a) => ({ id: a.getAttribute("href").replace("#akte?id=", ""), name: a.querySelector(".h-name").textContent, zwei: a.querySelector(".h-zwei>span").textContent, hinweis: (a.querySelector(".h-hinweis") || { textContent: "" }).textContent })));
   for (const B of BUERO_ROLLEN.filter((x) => !x.alt)) for (const [w, h] of B.knoepfe ? [[360, 780], [740, 360]] : [[360, 780]]) {
     const P = `[${B.n} ${w}×${h}]`, { ctx, page, konsole } = await oeffne(B, [w, h]), buero = B.id === "bu-1";
     if (!B.knoepfe) {
@@ -1053,17 +1054,31 @@ for (const R of ROLLEN) {
     await pruefe("R53", `${P} Leiste › Schüler › Plus: Schüler anlegen, gespeichert bei der eigenen Fahrschule, steht in der Liste`, async () => {
       const f = [], zahl = () => page.evaluate(() => window.__FAKE.tabellen.schueler.length), vorher = await zahl();
       await page.tap(L("schueler"), { timeout: 4000 }); await warte(page, 400);
-      if ((await page.textContent("#titel")) !== "Schüler" || (await page.getAttribute(L("schueler"), "aria-current")) !== "page") f.push("nicht bei den Schülern");
+      const da = await zeilen(page); if (!da.length || (await page.textContent("#titel")) !== `${da.length} Schüler` || (await page.getAttribute(L("schueler"), "aria-current")) !== "page") f.push(`nicht bei den Schülern: ${await page.textContent("#titel")}, ${da.length} Zeilen`);
       if ((await page.textContent("[data-hneutext]")) !== "Neu") f.push("Plus heißt " + (await page.textContent("[data-hneutext]")));
       await page.tap(PLUS, { timeout: 4000 }); await page.waitForSelector("dialog[open]", { timeout: 4000 });
       if ((await page.textContent("dialog[open] h2")) !== "Schüler anlegen") f.push("Fenster: " + (await page.textContent("dialog[open] h2")));
       if ((await leisteOben(page)).some((x) => x.frei)) f.push("Leiste liegt über dem Fenster");
       await page.tap('dialog[open] input[name="name"]', { timeout: 4000 }); await page.keyboard.type(name);
       await page.tap("dialog[open] footer button[value=ok]", { timeout: 4000 }); await page.waitForSelector("dialog[open]", { state: "detached", timeout: 5000 }).catch(() => f.push("Fenster bleibt offen")); await warte(page, 500);
-      const r = await page.evaluate((n) => ({ x: window.__FAKE.tabellen.schueler.filter((y) => y.name === n), fs: S.fsId, liste: document.getElementById("ansicht").textContent.includes(n) }), name);
+      const r = await page.evaluate((n) => ({ x: window.__FAKE.tabellen.schueler.filter((y) => y.name === n), fs: S.fsId }), name), nun = await zeilen(page);
       if (r.x.length !== 1 || (await zahl()) !== vorher + 1) f.push(`gespeichert: ${r.x.length}`); else if (!r.fs || r.x[0].fahrschule_id !== r.fs) f.push("falsche Fahrschule: " + r.x[0].fahrschule_id);
-      if (!r.liste) f.push("steht nicht in der Liste"); if ((await leisteOben(page)).some((x) => !x.frei)) f.push("Leiste danach nicht frei");
+      if (nun.filter((z) => z.name === name).length !== 1 || nun.length !== da.length + 1 || (await page.textContent("#titel")) !== `${nun.length} Schüler`) f.push(`steht nicht genau einmal in der Liste (${da.length}, danach ${nun.length} Zeilen, Titel ${await page.textContent("#titel")})`); if ((await leisteOben(page)).some((x) => !x.frei)) f.push("Leiste danach nicht frei");
       return f;
+    });
+    await pruefe("R53", `${P} Schüler finden: Suche öffnet die Akte, dort Vertragsdatum löschen, danach steht der Hinweis in der Liste und „Mit Hinweis“ führt auch hin`, async () => {
+      const f = [], tippe = async (wo) => { await page.tap(wo, { timeout: 4000 }); await warte(page, 700); }, soll = (ist, s, was) => { if (JSON.stringify(ist) !== JSON.stringify(s)) f.push(`${was}: ${JSON.stringify(ist)}`); };
+      const id = await page.evaluate((n) => window.__FAKE.tabellen.schueler.find((x) => x.name === n).id, name), zeile = `#sListe a.h-kontakt[href="#akte?id=${id}"]`, inAkte = () => page.evaluate(() => [location.hash, document.querySelectorAll(".akte-tabs").length, document.getElementById("app").textContent.includes("Hanno Handytest")]);
+      const er = (hinweis) => [{ id, name, zwei: "ohne Fahrlehrer", hinweis }];
+      await tippe("#sSuche"); await page.keyboard.type("hanno hand"); await warte(page, 600); soll(await zeilen(page), er(""), "Suche"); soll(await page.textContent("#titel"), "1 Schüler", "Titel bei der Suche");
+      await tippe('[data-hsl="hinweis"]'); soll(await zeilen(page), [], "ohne Hinweis trotzdem unter „Mit Hinweis“"); await tippe('[data-hsl=""]');
+      await tippe(zeile); soll(await inAkte(), ["#akte?id=" + id, 1, true], "Tipp auf die Zeile");
+      await tippe("#akteBearb"); await page.fill('dialog[open] input[name="vertrag_am"]', ""); await tippe("dialog[open] footer button[value=ok]"); if (await page.locator("dialog[open]").count()) f.push("Fenster bleibt offen");
+      soll(await page.evaluate((i) => window.__FAKE.tabellen.schueler.find((x) => x.id === i).vertrag_am, id), null, "Vertragsdatum gespeichert");
+      await page.goBack(); await warte(page, 700); soll([await page.inputValue("#sSuche"), await zeilen(page)], ["hanno hand", er("Vertragsdatum fehlt")], "Zurück zur Suche");
+      await tippe(L("schueler")); soll(await page.inputValue("#sSuche"), "", "Leiste leert die Suche"); const alle = await zeilen(page);
+      await tippe('[data-hsl="hinweis"]'); const mit = await zeilen(page); soll(mit, alle.filter((z) => z.hinweis), "„Mit Hinweis“"); soll(mit.filter((z) => z.id === id), er("Vertragsdatum fehlt"), "unter „Mit Hinweis“"); soll(await page.textContent("#titel"), `${mit.length} Schüler`, "Titel bei „Mit Hinweis“"); if (mit.length >= alle.length) f.push("„Mit Hinweis“ filtert nichts");
+      await tippe(zeile); soll(await inAkte(), ["#akte?id=" + id, 1, true], "Tipp auf die Zeile unter „Mit Hinweis“"); return f;
     });
     await pruefe("R53", `${P} Plus im Kalender: „Termin anlegen“, auf „Heute“: „Neue Aufgabe“, die danach im Eingang steht`, async () => {
       const f = [], plus = async (wohin, wort) => { await page.tap(L(wohin), { timeout: 4000 }); await warte(page, 500); const t = await page.textContent("[data-hneutext]"); if (t !== wort) f.push(`Plus heißt ${t}`);

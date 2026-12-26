@@ -4,6 +4,11 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.26.3", datum: "2026-12-26", kurz: "Büro am Handy: neue Schüler-Liste mit Hinweisen.",
+    punkte: ["Büro am Handy: Die Schüler stehen jetzt als klare Liste da. Rechts siehst du, was bei jemandem dringend ist, zum Beispiel „Antrag abgelaufen“. Ein Tipp öffnet die Akte.",
+             "Oben suchst du nach Name oder Telefon. „Mit Hinweis“ zeigt nur Schüler, bei denen etwas zu tun ist. Der runde Knopf daneben filtert nach Warteliste, Archiv, Fahrlehrer, Klasse und Notizen.",
+             "Die Knöpfe aus der alten Liste stehen am Handy in der Akte, auch „B197-Testfahrt heute abgegeben“. Einen neuen Schüler legst du mit dem Plus unten an.",
+             "„Rückgängig“ verdeckt am Handy keine Knöpfe mehr und nennt den Schüler. In den Einstellungen gibt es nur noch einen Pfeil zurück. Am PC bleibt alles wie bisher."] },
   { version: "2026.12.26.2", datum: "2026-12-26", kurz: "Büro-Nachrichten stören keine Streckenaufnahme mehr.",
     punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar.",
              "Nimmst du gerade eine Strecke auf, wartet eine Nachricht vom Büro, bis du fertig bist. Danach erscheint sie von selbst."] },

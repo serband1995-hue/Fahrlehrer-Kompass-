@@ -53,7 +53,7 @@
 }
 
 /* ---------- 2. Aufbau: nur mit „h-an“ am <html> (setzt buero-handy.js, wenn --h-da hier steht) ---------- */
-:root{--h-da:1;}
+:root{--h-da:1;--h-schueler:1;} /* --h-schueler: die Regeln für die Schülerliste stehen auch hier */
 @media screen and (max-width:900px){
   .h-an{--h-leiste:calc(70px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(var(--h-leiste) + 12px);-webkit-tap-highlight-color:transparent;}
   .h-an .app{display:block;}
@@ -95,6 +95,9 @@
   .h-an .kopf>.vorfuehrung{order:10;margin-top:10px;font-size:14px;}
   .h-an .knopf:not(.haupt):active,.h-an a.h-zeile:active,.h-an button.h-zeile:active{background-color:var(--surface-2);}
 
+  /* Einstellungen: Im Thema gibt es nur den Pfeil neben dem Themennamen (buero-einstellungen.js), er fragt wie die Zurück-Taste */
+  .h-an body[data-bereich="einstellungen"][data-es-ansicht="thema"] #kopfZurueck{display:none;}
+
   /* Leiste unten: unter PIN-Fenster (60) und Hinweisen (50) */
   .h-an .h-leiste{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;position:fixed;z-index:45;left:0;right:0;bottom:0;height:var(--h-leiste);background:var(--surface);border-top:1px solid var(--line-soft);
     padding:5px max(4px,env(safe-area-inset-right),calc((100% - 640px)/2)) calc(8px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left),calc((100% - 640px)/2));}
@@ -111,6 +114,8 @@
   /* Hinweise unten rücken über die Leiste; in Fenstern und oben stehende (Zahlungsmail) bleiben */
   .h-an body>.toast{bottom:calc(var(--h-leiste) + 12px);}
   .h-an body>.toast.toast-undo:not(.zm-toast){bottom:calc(var(--h-leiste) + 68px);}
+  /* Steht unten „Rückgängig“, kommt jede andere Meldung nach oben: beide ganz lesbar, auch bei zwei Zeilen */
+  .h-an body:has(>.toast-undo:not(.zm-toast))>.toast:not(.toast-undo){bottom:auto;top:calc(12px + env(safe-area-inset-top));}
   .h-an .toast-undo .toast-knopf{min-height:44px;}
 
   /* Das alte Aufklapp-Menü ist jetzt die Seite „Mehr“ */
@@ -219,6 +224,35 @@
   .h-leer .h-kreis{width:104px;height:104px;margin:0 auto 18px;} .h-leer .h-sym{width:56px;height:56px;}
   .h-leer h2{font-size:26px;font-weight:800;line-height:1.15;color:var(--txt);margin-bottom:6px;} .h-leer p{margin:0;}
   .h-an .kz-diagramme{margin-top:22px;}
+
+  /* „Schüler“: Suche und Filter bleiben oben stehen, darunter die Liste. „.h-klebt“ gibt es nur in dieser Ansicht (nicht über der Tabelle vom PC) */
+  .h-an .inhalt:has(.h-klebt){max-width:640px;margin:0 auto;}
+  .h-an .inhalt:has(.h-klebt) .kopf{margin-bottom:0;}
+  .h-klebt{position:sticky;top:0;z-index:3;margin:0 -16px;padding:10px 16px 8px;background:var(--bg);}
+  .h-klebt .h-filter{position:static;margin:0;padding:10px 0 0;}
+  .h-suchzeile{display:flex;gap:8px;}
+  .h-suchfeld{position:relative;flex:1 1 0;min-width:0;}
+  .h-suchfeld .h-sym{position:absolute;left:14px;top:13px;width:22px;height:22px;color:var(--muted);pointer-events:none;}
+  .h-suchfeld input{display:block;width:100%;min-height:48px;margin:0;padding:10px 12px 10px 44px;border:1.5px solid var(--feld);border-radius:24px;background:var(--surface);color:var(--txt);font:400 16px var(--f-text);}
+  .h-suchfeld input::placeholder{color:var(--muted);opacity:1;}
+  .h-suchfeld input::-webkit-search-cancel-button{filter:grayscale(1);} /* das Kreuz vom Browser ist sonst blau */
+  .h-filterknopf{position:relative;flex:0 0 48px;display:grid;place-items:center;height:48px;padding:0;border:0;border-radius:50%;background:var(--surface-2);color:var(--txt);cursor:pointer;}
+  .h-filterknopf .h-zahl{background:var(--ink);color:var(--ink-auf);}
+  .h-suchfeld input:focus-visible,.h-filterknopf:focus-visible,.h-gewaehlt button:focus-visible{outline:3px solid var(--akzent-dark);outline-offset:-1px;}
+  .h-gewaehlt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0 0 -8px;padding:8px 0 4px;font-size:15px;line-height:1.35;}
+  .h-gewaehlt[hidden]{display:none;}
+  .h-gewaehlt span{min-width:0;overflow-wrap:anywhere;}
+  .h-gewaehlt button{flex:none;min-height:44px;margin-right:-8px;padding:0 8px;border:0;background:none;color:var(--akzent-dark);font:700 15px var(--f-text);cursor:pointer;}
+  .h-erklaert{margin:6px 0;color:var(--muted);font-size:15px;line-height:1.4;}
+  .h-erklaert:empty{display:none;}
+  .h-kontakt{grid-template-columns:48px minmax(0,1fr);align-items:center;min-height:66px;padding-block:8px;}
+  .h-zwei{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;color:var(--muted);font-size:15px;line-height:1.38;}
+  .h-zwei>span:first-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .h-hinweis{margin-left:auto;} /* passt er nicht neben den Namen, rückt er in die nächste Zeile, abgeschnitten wird nichts */ .h-hinweis.rot{color:var(--rot);font-weight:600;} .h-hinweis.gelb{color:var(--gelb);font-weight:600;}
+  .h-zwei-knoepfe{display:flex;flex-wrap:wrap;gap:8px;} .h-zwei-knoepfe:empty{display:none;}
+  .h-zwei-knoepfe .knopf{flex:1 1 40%;width:auto;padding:0 12px;}
+  .h-leer .knopf{min-height:48px;margin-top:16px;padding:0 20px;border-radius:24px;font-weight:700;} .h-leer .knopf:not(.haupt){border:0;background:var(--surface-2);color:var(--txt);}
+  #btfOhneHin .knopf{min-height:44px;} #btfOhne{margin-top:16px;scroll-margin-top:200px;}
 }
 @media screen and (max-width:379px){
   .h-filter button{padding:0 11px;}
@@ -230,6 +264,7 @@
   .h-an .h-leiste{padding-top:0;padding-bottom:env(safe-area-inset-bottom);}
   .h-an .h-leiste a,.h-an .h-leiste button{flex-direction:row;justify-content:center;gap:6px;min-height:48px;}
   .h-an .h-bild{width:44px;height:30px;}
+  .h-klebt{position:static;} #btfOhne{scroll-margin-top:8px;}
 }
 
 /* ---------- 3. Gespräch zu einer Aufgabe: Büro-Fenster in voller Größe ---------- */
@@ -254,13 +289,16 @@
   .h-blase>*{display:block;} .h-blase b{font-size:14px;color:var(--akzent-dark);} .h-blase small{margin-top:3px;font-size:14px;color:var(--muted);}
   .h-blase span{white-space:pre-line;} .h-blase .h-notiz{margin-top:6px;}
   .h-gespraech .h-weg{align-self:center;min-height:44px;margin-top:16px;padding:0 16px;font-size:15px;color:var(--muted);}
+  /* „Rückgängig“ steht im Gespräch als eigene Zeile über den Knöpfen (undoPlatzieren in buero.js) und verdeckt nichts */
+  .h-gespraech form>.toast.toast-undo{position:static;transform:none;flex:none;align-self:center;max-width:calc(100% - 28px);margin:0 14px 10px;padding:8px 16px;}
+  .h-gespraech form>.toast-undo .toast-knopf{min-height:44px;}
   .h-gespraech .dialog-form footer{gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));}
   .h-gespraech footer .knopf{flex:1 1 0;min-height:48px;border:0;font-weight:700;} .h-gespraech footer .knopf:not(.haupt){background:var(--surface-2);}
   .h-gespraech footer .knopf.haupt{background:var(--gruen-voll,#2f6b47);color:var(--auf-gruen,#fff);}
 }
 /* Ausdruck vom Handy aus: nur Text, ohne Knöpfe und Kreise */
 @media print{
-  .h-filter,.h-kreise,.h-oeffner,.h-haken,.h-holen,.h-fuss,.h-kreis,.h-rest summary,.h-suche{display:none !important;}
+  .h-filter,.h-kreise,.h-oeffner,.h-haken,.h-holen,.h-fuss,.h-kreis,.h-rest summary,.h-suche,.h-klebt{display:none !important;}
   .h-zeile{display:block;width:100%;padding:4pt 0;border:0;border-bottom:.5pt solid #bbb;background:none;color:#111;font:inherit;text-align:left;text-decoration:none;}
-  .h-name,.h-satz,.h-rechts{display:block;} .h-name{font-weight:700;}
+  .h-name,.h-satz,.h-rechts,.h-zwei{display:block;} .h-hinweis::before{content:", ";} .h-name{font-weight:700;}
 }

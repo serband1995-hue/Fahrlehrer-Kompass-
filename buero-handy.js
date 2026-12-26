@@ -1,5 +1,5 @@
 /* Kompass Büro – Handy-Ansicht „Posteingang“ (bis 900 px Breite, 25.12.2026)
-   Leiste unten, „Heute“ als Eingang, Gespräch zu einer Aufgabe, „Mehr“ als Seite. Aussehen: buero-handy.css.
+   Leiste unten, „Heute“ als Eingang, Gespräch zu einer Aufgabe, Schülerliste, „Mehr“ als Seite. Aussehen: buero-handy.css.
    Lädt vor buero.js und tut beim Laden nichts. Erst buero.js schaltet mit BHandy.start() um (Klasse „h-an“ am <html>).
    Fehlt diese Datei oder die passende buero-handy.css (alter Zwischenspeicher), bleibt am Handy das alte Aufklapp-Menü.
    Hier wird nichts gerechnet und nichts gespeichert: Zahlen, Warnungen, Aufgaben und Fenster kommen aus den vorhandenen Funktionen.
@@ -20,15 +20,17 @@ window.BHandy = (() => {
     suche: sym('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/>'),
     haken: sym('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),
     holen: sym('<path d="M8 5L4 9l4 4M4 9h10.500a5 5 0 0 1 0 10H9"/>'),
+    filter: sym('<path d="M4 6h16M7 12h10M10 18h4"/>'),
     blatt: sym('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8.500h8M8 12h8M8 15.500h5"/>'),
     telefon: sym('<path d="M6.500 3.500h3l1.500 4-2 1.500a12 12 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 5.500a2 2 0 0 1 2-2z"/>'),
   };
-  let leiste = null, lupe = null, handy = false, druckt = false, zumSuchen = false, tippDavor = null, neuesBild = 0, warte = 0, anTag = "", P = null, ortSeite = null, ortGlocke = null, pcInstall = "";
+  let leiste = null, lupe = null, handy = false, druckt = false, zumSuchen = false, tippDavor = null, neuesBild = 0, warte = 0, anTag = "", P = null, ortSeite = null, ortGlocke = null, pcInstall = "", schuelerCss = false, autosWarten = { stand: null, ab: 0 };
 
   /* ---------- Umschalten Handy / PC ---------- */
   function start() {
     const html = document.documentElement;
     if (getComputedStyle(html).getPropertyValue("--h-da").trim() !== "1") return; // buero-handy.css fehlt oder ist alt
+    schuelerCss = getComputedStyle(html).getPropertyValue("--h-schueler").trim() === "1";
     html.classList.add("h-an");
     pcInstall = $("installieren").textContent;
     ortSeite = document.querySelector("#app > .seite"); ortGlocke = $("glocke").parentElement;
@@ -50,6 +52,7 @@ window.BHandy = (() => {
   // Doppeltipp: Hat der erste Tipp das Bild gewechselt (Gespräch auf oder zu, Zeile weg, andere Seite), träfe der zweite etwas ganz anderes,
   // zum Beispiel „Aufgabe löschen“, den nächsten Haken oder die Leiste. Er zählt dann nicht. Derselbe Knopf darf schnell wieder (Blättern, Zurück).
   // Gemessen wird auch ab dem Bildwechsel (langsames Netz) und nie ab einem gesperrten Tipp: Zügiges Abhaken an derselben Stelle geht weiter.
+  // Liegt das PIN-Fenster darüber, zählt ein Bildwechsel dahinter nicht: Sonst ginge die erste Ziffer verloren, die unter dem eben getippten Namen liegt.
   const bildWechsel = () => { neuesBild = new Event("x").timeStamp; }; // dieselbe Uhr wie die Tipps
   function doppeltipp(e) {
     if (!e.isTrusted || !e.detail || !istHandy()) return; // Tastatur und Vorlese-Programme bleiben frei
@@ -57,7 +60,7 @@ window.BHandy = (() => {
     const bild = [[...document.querySelectorAll("dialog[open]")].pop(), document.body.dataset.bereich, $("wer").hidden];
     if (d && ziel !== d.ziel && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 30) {
       const seit = e.timeStamp - d.zeit;
-      if ((seit < 500 && bild.some((x, i) => x !== d.bild[i])) || (neuesBild > d.zeit && e.timeStamp - neuesBild < 400 && seit < 4000)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if ((seit < 500 && bild.some((x, i) => x !== d.bild[i])) || ($("wer").hidden && neuesBild >= d.zeit && e.timeStamp - neuesBild < 250 && seit < 4000)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     }
     tippDavor = { ziel, bild, zeit: e.timeStamp, x: e.clientX, y: e.clientY };
   }
@@ -77,7 +80,8 @@ window.BHandy = (() => {
         e.preventDefault();
         if (b === "heute" && filter() !== "alles") filtern("alles");
         window.scrollTo(0, 0);
-      } else if (a.getAttribute("href") === location.hash) window.scrollTo(0, 0);
+      } else if (b === "schueler" && a.dataset.hpunkt === b && schuelerSeite()) { e.preventDefault(); slSetzen(SL_LEER); window.scrollTo(0, 0); }
+      else if (a.getAttribute("href") === location.hash) window.scrollTo(0, 0);
     });
     lupe = document.createElement("a");
     lupe.className = "knopf klein kopf-ik h-suche"; lupe.href = "#schueler"; lupe.setAttribute("aria-label", "Schüler suchen");
@@ -103,7 +107,10 @@ window.BHandy = (() => {
   function wechsel() {
     if (druckt || window.matchMedia("print").matches || !platz() || $("app").hidden) return;
     menueOffen(false);
-    if (S.geladenAm && ["heute", "mehr", "zahlen"].includes(document.body.dataset.bereich)) zeichne(); else zeichneNav();
+    const b = document.body.dataset.bereich, cursor = b === "schueler" && document.activeElement === $("sSuche") ? $("sSuche").selectionStart : null;
+    if (b === "schueler" && schuelerSeite()) slAdresse(); // Schülerliste: Suche und Filter stehen in der Adresse, beim Neuzeichnen geht nichts verloren
+    if (S.geladenAm && (["heute", "mehr", "zahlen"].includes(b) || (b === "schueler" && schuelerDa()))) zeichne(); else zeichneNav();
+    if (cursor != null) { const su = $("sSuche"); su.focus({ preventScroll: true }); su.setSelectionRange(cursor, cursor); }
   }
 
   /* ---------- Leiste, Kopf, „Mehr“ ---------- */
@@ -147,13 +154,19 @@ window.BHandy = (() => {
   // Stand ist frisch und vollständig? Nur dann darf „Alles erledigt“ dastehen
   function sicher() { return !luecke() && !laedtNoch(); }
   const anStand = () => window.BAnmeldung && BAnmeldung.sichtbar() && BAnmeldung._stand ? BAnmeldung._stand : null; // null = gibt es hier nicht
-  function luecke() { const an = anStand(); return !!(S.ladeFehlerGemeldet || S.aufgabenFehler || (S.gekappt || []).length || (an && (an.fehler || (an.laeuft && Date.now() - an.am > 30000)))); } // nach 30 Sekunden ohne Antwort nicht mehr „wird geladen“
+  function luecke() { const an = anStand(); return !!(S.ladeFehlerGemeldet || S.aufgabenFehler || (S.gekappt || []).length || (an && (an.fehler || (an.laeuft && Date.now() - an.am > 30000))) || autosHaengen()); } // nach 30 Sekunden ohne Antwort nicht mehr „wird geladen“
+  // Autofristen: FP merkt sich keinen Beginn. Es zählt der Stand der Büro-Daten, bei dem sie zum ersten Mal fehlten (das Nachladen alle 2 Minuten fängt nicht neu an)
+  const autosFehlen = () => { const fp = typeof fpDa === "function" && fpDa() ? FP.stand() : null; return fp && !fp.geladen && !fp.fehlt && !fp.fehler ? fp : null; }; // ein Fehler der Autos ist eine eigene Zeile
+  function autosHaengen() {
+    const fp = autosFehlen(); if (!fp || !S.geladenAm) return false;
+    if (autosWarten.stand !== fp) autosWarten = { stand: fp, ab: S.geladenAm.getTime() };
+    return Date.now() - autosWarten.ab > 30000;
+  }
   // Anmeldungen und Autofristen kommen kurz nach den übrigen Daten. Ein Stand von gestern zählt auch nicht (Handy war über Nacht aus)
   function laedtNoch() {
-    const an = anStand(), fp = typeof fpDa === "function" && fpDa() ? FP.stand() : null;
-    const heute = KR.todayISO();
+    const an = anStand(), heute = KR.todayISO();
     if (an && !an.laeuft && KR.dateISO(new Date(an.am)) === heute) anTag = heute; // Anmeldungen von heute waren schon einmal da
-    return KR.dateISO(S.geladenAm) !== heute || !!(an && !(an.da === true && an.fs === S.fsId && anTag === heute)) || !!(fp && !fp.geladen && !fp.fehlt && !fp.fehler); // ein Fehler der Autos ist eine eigene Zeile
+    return KR.dateISO(S.geladenAm) !== heute || !!(an && !(an.da === true && an.fs === S.fsId && anTag === heute)) || !!autosFehlen();
   }
   // Fehlt noch etwas, „Heute“ neu zeichnen, sobald es da ist (buero-anmeldung.js lässt das bei offenem Fenster aus)
   function nachsehen() {
@@ -206,7 +219,7 @@ window.BHandy = (() => {
       p[g].push({ html: warnZeile({ gruppe: g, titel: FPK.autoName(x.a), satz: FPK.fristName(x.f).replace(/ \([^()]*\)$/, "") + (g === "rot" ? " überfällig" : g === "gelb" ? " fällig" : ""), wann: heute ? "heute" : x.s.text, bild: ICONS.flotte, attr: `data-fp-auto="${esc(x.a.id)}" data-reiter="fristen"` }) });
     }
     const neue = window.BAnmeldung ? Number(BAnmeldung.zaehler()) || 0 : 0;
-    if (neue) p.gelb.push({ html: warnZeile({ gruppe: "gelb", titel: neue === 1 ? "Neue Anmeldung" : "Neue Anmeldungen", satz: `${neue} online angemeldet`, bild: ICONS.anmeldungen, attr: `href="#anmeldungen"` }) });
+    if (neue) p.gelb.push({ html: anmeldungZeile(neue) });
     for (const w of heuteWarnungen()) {
       const t = document.createElement("template"); t.innerHTML = w.html;
       const el = t.content.firstElementChild, ziel = el.getAttribute("href") || "#heute", lu = el.dataset.luliste, h = w.handy;
@@ -232,7 +245,8 @@ window.BHandy = (() => {
     const v = vorname(l), nach = String(l.name || "").trim().split(/\s+/).slice(1).filter((x) => !x.startsWith("(")).pop();
     return v + (nach && S.lehrer.some((x) => x.id !== l.id && x.aktiv !== false && vorname(x) === v) ? " " + nach[0] + "." : "");
   }
-  function beiLehrer(id) { const l = S.lehrer.find((x) => x.id === id), n = l ? lehrerKurz(l) : lehrerName(id); return n === "ohne Fahrlehrer" ? n : "bei " + n; }
+  function lehrerText(id) { const l = S.lehrer.find((x) => x.id === id); return l ? lehrerKurz(l) : lehrerName(id); }
+  function beiLehrer(id) { const n = lehrerText(id); return n === "ohne Fahrlehrer" ? n : "bei " + n; }
   function ueText(n) { return zahlDE(n, n % 1 ? 1 : 0); }
   const uhr = (t) => String(t || "").slice(0, 5);
   function schuelerVon(id) { return id ? S.schueler.find((x) => x.id === id) : null; }
@@ -261,6 +275,7 @@ window.BHandy = (() => {
     const inhalt = `${kreis(null, o.bild, o.gruppe)}<span class="h-mitte">${o.titel ? `<span class="h-name">${esc(o.titel)}</span><span class="h-satz">${esc(o.satz)}</span>` : `<span class="h-satz voll">${esc(o.satz)}</span>`}</span><span class="h-rechts ${o.gruppe}">${o.wann ? esc(o.wann) : o.zahl != null ? `<span class="h-menge">${esc(o.zahl)}</span>` : ""}</span>`;
     return o.attr.startsWith("href") ? `<a class="h-zeile" ${o.attr}>${inhalt}</a>` : `<button type="button" class="h-zeile" ${o.attr}>${inhalt}</button>`;
   }
+  const anmeldungZeile = (n) => warnZeile({ gruppe: "gelb", titel: n === 1 ? "Neue Anmeldung" : "Neue Anmeldungen", satz: `${n} online angemeldet`, bild: ICONS.anmeldungen, attr: `href="#anmeldungen"` });
   function aufgabeZeileHandy(a, farbe, mitGelesen) {
     const x = schuelerVon(a.schueler_id), name = a.schueler_id ? schuelerName(a.schueler_id) || "Schüler" : "", wann = wannText(a);
     const an = anWen(a) + (mitGelesen && a.fuer_person_id ? a.gelesen_am ? ", gelesen" : ", noch nicht gelesen" : "");
@@ -396,6 +411,124 @@ window.BHandy = (() => {
     ziel.querySelectorAll("[data-htermin]").forEach((b) => b.addEventListener("click", () => { if (!document.querySelector("dialog[open]")) terminDialog(b.dataset.htermin); }));
   }
 
+  /* ---------- Seite „Schüler“ ----------
+     Auswahl, Hinweis und Suche rechnet buero.js (schuelerWahl, schuelerFiltern, schuelerHinweis), dieselben wie für die Tabelle am PC.
+     Suchfeld und Filter-Knöpfe werden einmal gezeichnet und bleiben stehen, danach wechselt nur der Inhalt von #sListe: Der Cursor geht nie verloren. */
+  const SL_LEER = { suche: "", sicht: "", klasse: "", lehrer: "", notiz: "", hinweis: "" };
+  const SL_NOTIZ = [["", "Alle"], ["offen", "Mit offener Notiz"], ["ungelesen", "Notiz nicht gelesen"], ["theorie", "Theorie nicht vollständig"]];
+  let slBlatt = null, slTippt = 0; // slBlatt: Wahl im offenen Filter-Blatt (kommt erst beim Schließen in die Adresse, sonst ginge der Verlauf durcheinander)
+  const schuelerDa = () => schuelerCss && typeof schuelerFiltern === "function"; // Dateien passen zusammen (kurz nach einem Update liegt manchmal noch eine alte im Browser)
+  const schuelerSeite = () => document.querySelector("#ansicht>.h-klebt");
+  function schueler() {
+    const knopf = (id, t) => `<button type="button" data-hsl="${id}" aria-pressed="false">${t}</button>`;
+    return `<div class="h-klebt"><div class="h-suchzeile"><label class="h-suchfeld">${SYM.suche}<input type="search" id="sSuche" placeholder="Name oder Telefon" aria-label="Schüler suchen, nach Name, Telefon, Kunden- oder Bewerbernummer" value="${esc(fristenParam("suche"))}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+        ${window.Filterleiste ? `<button type="button" class="h-filterknopf" id="sFilter" aria-haspopup="dialog" aria-expanded="false">${SYM.filter}<span class="h-zahl" hidden></span></button>` : ""}</div>
+      <div class="h-filter" role="group" aria-label="Schüler filtern">${knopf("", "Alle")}${knopf("hinweis", "Mit Hinweis")}${knopf("ohne", "Ohne Fahrlehrer")}</div>
+      <p class="h-gewaehlt" hidden><span></span><button type="button" data-hslweg>Zurücksetzen</button></p></div><p class="h-vorlesen" role="status" id="sStand"></p><div id="sListe"></div>`;
+  }
+  function schuelerBinden(ziel) {
+    const su = ziel.querySelector("#sSuche");
+    clearTimeout(slTippt); slTippt = 0;
+    const spaeter = () => { clearTimeout(slTippt); slTippt = setTimeout(() => { slTippt = 0; if (!su.isConnected || document.body.dataset.bereich !== "schueler") return; if (document.querySelector("dialog[open]")) { spaeter(); return; } slAdresse(); slNachOben(); slMalen(); }, 200); };
+    su.addEventListener("input", spaeter);
+    su.addEventListener("blur", () => { if (su.isConnected && document.body.dataset.bereich === "schueler") slAdresse(); }); // Tipp auf eine Zeile gleich nach dem Schreiben: Zurück führt zur Suche
+    su.addEventListener("keydown", (e) => { if (e.key === "Enter") su.blur(); }); // Tastatur zu, die Liste ist frei
+    ziel.querySelectorAll("[data-hsl]").forEach((b) => b.addEventListener("click", () => slSetzen({ hinweis: b.dataset.hsl === "hinweis" ? "1" : "", ...(b.dataset.hsl === "ohne" ? { lehrer: "ohne" } : schuelerWahl().lehrer === "ohne" ? { lehrer: "" } : {}) })));
+    ziel.querySelector("[data-hslweg]").addEventListener("click", () => { slSetzen({ sicht: "", klasse: "", lehrer: "", notiz: "" }); const k = $("sFilter"); if (k) k.focus({ preventScroll: true }); });
+    const fk = ziel.querySelector("#sFilter"); if (fk) fk.addEventListener("click", slFilterBlatt);
+    slMalen();
+  }
+  // zeichne() in buero.js fragt hier zuerst: Steht die Seite schon da, nur die Liste neu füllen
+  function schuelerNeu(ziel) { if (!ziel.querySelector(":scope>.h-klebt")) return false; slMalen(); return true; }
+  // Adresse ersetzen statt neuer Seite: Zurück verlässt die Schüler, statt durch die Filter zu blättern
+  function slAdresse(werte) {
+    const su = $("sSuche"), w = { ...(su && !slBlatt ? { suche: su.value.trim() } : {}), ...werte };
+    const neu = linkMit("schueler", w); if (neu !== location.hash && !slBlatt) history.replaceState(null, "", neu);
+  }
+  function slSetzen(werte) {
+    clearTimeout(slTippt); slTippt = 0;
+    if ("suche" in werte) $("sSuche").value = werte.suche;
+    slAdresse(werte); slNachOben(); slMalen(); bildWechsel();
+  }
+  function slNachOben() { const oben = $("ansicht").getBoundingClientRect().top + window.scrollY; if (window.scrollY > oben) window.scrollTo(0, oben); }
+  const slLehrer = (id) => id === "ohne" ? "ohne Fahrlehrer" : S.lehrer.some((l) => l.id === id) ? lehrerText(id) : "unbekannter Fahrlehrer";
+  function slGewaehlt(w) { // was aus dem Blatt gerade gilt, als Worte
+    const t = [{ warte: "Warteliste", inaktiv: "Archiv", alle: "alle Listen" }[w.sicht], w.klasse && "Klasse " + w.klasse, w.lehrer && slLehrer(w.lehrer), w.notiz && SL_NOTIZ.find((x) => x[0] === w.notiz)[1].replace("Mit ", "mit ")].filter(Boolean);
+    if (t.length) t[0] = t[0][0].toUpperCase() + t[0].slice(1);
+    return t;
+  }
+  function slMalen() {
+    const ziel = $("sListe"), su = $("sSuche"), w = schuelerWahl(slBlatt), liste = schuelerFiltern(w), n = liste.length, d = hinweisDaten(), wahl = slGewaehlt(w);
+    if (!slTippt && !slBlatt && su.value.trim() !== fristenParam("suche").trim()) su.value = fristenParam("suche"); // andere Adresse (Link, Zurück)
+    slCsvListe = { liste, sicht: w.sicht }; // „Liste als CSV“ nimmt genau das, was zu sehen ist
+    const titel = !n && S.ladeFehlerGemeldet ? "Schüler" : w.sicht === "inaktiv" ? `${zahlDE(n)} im Archiv` : w.sicht === "warte" ? `${zahlDE(n)} auf der Warteliste` : `${zahlDE(n)} Schüler`;
+    $("titel").textContent = titel; if ($("sStand").textContent !== titel) $("sStand").textContent = titel;
+    const ohne = w.lehrer === "ohne", an = { "": !w.hinweis && !ohne, hinweis: w.hinweis, ohne };
+    document.querySelectorAll("[data-hsl]").forEach((b) => b.setAttribute("aria-pressed", String(an[b.dataset.hsl])));
+    const fk = $("sFilter"), zeile = document.querySelector(".h-gewaehlt");
+    if (fk) { const z = fk.querySelector(".h-zahl"); z.textContent = wahl.length || ""; z.hidden = !wahl.length; fk.setAttribute("aria-label", "Filter" + (wahl.length ? `, ${wahl.length} aktiv` : "")); }
+    zeile.hidden = !wahl.length; zeile.firstElementChild.textContent = wahl.join(", ");
+    const neue = !w.suche && !w.hinweis && !wahl.length && window.BAnmeldung ? Number(BAnmeldung.zaehler()) || 0 : 0; // nur über der ganzen Liste, sonst stünde sie zwischen den Treffern
+    const satz = { warte: "Sie warten auf die Theorie oder die Praxisprüfung und zählen nicht in der Auslastung.", inaktiv: "Bestanden oder nicht mehr dabei. Fristen und Auslastung zählen sie nicht mit." }[w.sicht] || "";
+    const zeilen = (neue ? anmeldungZeile(neue) : "") + liste.map((x) => schuelerZeile(x, schuelerHinweis(x, d), w.suche)).join("");
+    ziel.innerHTML = `<div class="h-schueler"><p class="h-erklaert" data-zahl-schueler>${n ? satz : ""}</p>${zeilen ? `<div class="h-liste">${zeilen}</div>` : ""}${n ? "" : slLeer(w, wahl)}${slWoanders(w)}</div>
+      <p class="h-fuss h-zwei-knoepfe">${typeof BExport !== "undefined" && n ? '<button type="button" class="knopf" id="sCsv">Liste als CSV</button>' : ""}${typeof BImport !== "undefined" && BImport.darfImport() ? '<button type="button" class="knopf" id="sImport">CSV importieren</button>' : ""}</p>`;
+    const bei = (wo, fn) => ziel.querySelectorAll(wo).forEach((b) => b.addEventListener("click", () => fn(b)));
+    bei("#sCsv", () => schuelerCsv()); bei("#sImport", () => BImport.importDialog()); bei("[data-hslneu]", () => neu());
+    bei("[data-hslalles]", () => slSetzen(SL_LEER)); bei("[data-hslsicht]", (b) => slSetzen({ sicht: b.dataset.hslsicht }));
+    if (window.BTF && (w.sicht === "inaktiv" || (w.sicht === "alle" && w.suche))) BTF.ohneAkte(ziel.querySelector(".h-schueler"), { suche: w.suche, nurTreffer: w.sicht === "alle" }); // Nachweise ohne Akte, wie am PC
+  }
+  function schuelerZeile(x, h, suche) {
+    const wo = suche ? schuelerTreffer(x, suche) : "", fl = x.fahrlehrer_id ? lehrerText(x.fahrlehrer_id) : "ohne Fahrlehrer";
+    const zwei = { kundennummer: kundennummerAnzeige(x), telefon: x.telefon, bewerbernummer: "Bewerbernr. " + x.bewerbernummer }[wo] || fl, kl = klasseVon(x);
+    return `<a class="h-zeile h-kontakt" href="${akteLink(x.id)}" aria-label="${esc([x.name, kl && "Klasse " + kl, zwei, h && h.text].filter(Boolean).join(", "))}">${kreis(x, "", h ? h.stufe : "")}<span class="h-mitte"><span class="h-name">${esc(x.name || "Ohne Namen")}</span><span class="h-zwei"><span>${esc(zwei)}</span>${h ? `<span class="h-hinweis ${h.stufe}">${esc(h.text)}</span>` : ""}</span></span></a>`;
+  }
+  function slLeer(w, wahl) {
+    const knopf = (attr, t, haupt) => `<p><button type="button" class="knopf${haupt ? " haupt" : ""}" ${attr}>${t}</button></p>`, nur = !w.suche && !w.hinweis && !w.klasse && !w.lehrer && !w.notiz, leerHTML = (h, p, k) => `<div class="h-leer"><h2>${h}</h2><p>${p}</p>${k}</div>`;
+    if (S.ladeFehlerGemeldet) return leerHTML("Nichts gefunden", `Gerade ohne Verbindung, das ist der Stand von ${S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr. Bitte neu laden.`, nur ? "" : knopf("data-hslalles", "Filter zurücksetzen"));
+    if (nur && w.sicht === "inaktiv") return leerHTML("Das Archiv ist leer", "Hier stehen Schüler, die bestanden haben oder nicht mehr dabei sind.", knopf("data-hslalles", "Aktive Schüler zeigen"));
+    if (nur && w.sicht === "warte") return leerHTML("Die Warteliste ist leer", "Gerade wartet niemand auf die Theorie oder die Praxisprüfung.", knopf("data-hslalles", "Aktive Schüler zeigen"));
+    if (nur) return leerHTML(S.schueler.length ? "Keine aktiven Schüler" : "Noch keine Schüler", "Lege den ersten Schüler an, dann steht er hier.", knopf("data-hslneu", "Schüler anlegen", true));
+    if (w.suche) return leerHTML("Niemand gefunden", `Zu „${esc(w.suche)}“ passt ${wahl.length || w.hinweis ? "mit diesen Filtern " : ""}kein Schüler.`, knopf("data-hslalles", wahl.length || w.hinweis ? "Suche und Filter zurücksetzen" : "Suche löschen"));
+    // „Alles gut“ nur, wenn es auch für die Warteliste stimmt (die Zahl an „Schüler“ zählt Wartende mit) und die Aufgaben geladen sind
+    const nurHinweis = w.hinweis && !wahl.length, nurOhne = w.lehrer === "ohne" && wahl.length === 1 && !w.hinweis;
+    if ((nurHinweis || nurOhne) && w.sicht === "aktiv" && schuelerFiltern({ ...w, sicht: "warte" }).length) return leerHTML("Bei den Aktiven niemand", "Auf der Warteliste schon.", knopf("data-hslalles", "Alle Schüler zeigen"));
+    if (nurHinweis && (S.aufgabenFehler || (S.gekappt || []).length)) return leerHTML("Kein Hinweis gefunden", "Es ist aber nicht alles geladen. Bitte neu laden.", knopf("data-hslalles", "Alle Schüler zeigen"));
+    if (nurHinweis) return leerHTML("Kein Hinweis offen", "Bei keinem Schüler ist gerade etwas zu tun.", knopf("data-hslalles", "Alle Schüler zeigen"));
+    if (nurOhne) return leerHTML("Alle versorgt", "Jeder Schüler hat einen Fahrlehrer.", knopf("data-hslalles", "Alle Schüler zeigen"));
+    return leerHTML("Niemand gefunden", "Zu diesen Filtern passt kein Schüler.", knopf("data-hslalles", "Filter zurücksetzen"));
+  }
+  // Unter der Liste der Aktiven: Dieselbe Suche oder derselbe Filter trifft auch auf der Warteliste oder (nur bei einer Suche) im Archiv jemanden.
+  // Sonst passen die Zahlen nicht zu „Heute“, dort zählen Wartende mit.
+  function slWoanders(w) {
+    if (w.sicht !== "aktiv" || !(w.suche || w.hinweis || w.klasse || w.lehrer || w.notiz)) return "";
+    const t = [["warte", "auf der Warteliste"], ["inaktiv", "im Archiv"]].map(([sicht, wo]) => { const n = sicht === "inaktiv" && !w.suche ? 0 : schuelerFiltern({ ...w, sicht }).length; return n ? `<button type="button" class="knopf" data-hslsicht="${sicht}">${n} ${wo} zeigen</button>` : ""; }).join("");
+    return t ? `<p class="h-fuss h-zwei-knoepfe">${t}</p>` : "";
+  }
+  function slFilterBlatt() {
+    if (!window.Filterleiste || document.querySelector("dialog[open]")) return;
+    clearTimeout(slTippt); slTippt = 0; slAdresse(); // angefangene Suche jetzt übernehmen, sonst ersetzt sie später den Eintrag des Blatts
+    slBlatt = {}; slMalen();
+    const beimOeffnen = location.hash;
+    Filterleiste.oeffnen({ titel: "Filter", fokus: () => $("sFilter"),
+      abschnitte: () => {
+        const w = schuelerWahl(slBlatt), z = schuelerZahlen(), eine = (id, titel, liste, da, sucheAb) => ({ id, titel, mehrfach: false, sucheAb, gewaehlt: [da], eintraege: liste.map(([wert, text, zahl]) => ({ wert, text, zusatz: zahl == null ? "" : String(zahl) })) });
+        return [eine("sicht", "Liste", [["", "Aktiv", z.aktiv], ["warte", "Warteliste", z.warte], ["inaktiv", "Archiv", z.inaktiv], ["alle", "Alle", S.schueler.length]], w.sicht === "aktiv" ? "" : w.sicht, 99),
+          eine("lehrer", "Fahrlehrer", [["", "Alle"], ["ohne", "Ohne Fahrlehrer"], ...S.lehrer.map((l) => [l.id, l.name || l.email])], w.lehrer, 12),
+          eine("klasse", "Klasse", [["", "Alle"], ...KLASSEN.filter(([k]) => k === w.klasse || S.schueler.some((x) => klasseVon(x) === k)).map(([k, t]) => [k, t.replace("Schaltk", "Schalt\u00adk")])], w.klasse, 99),
+          eine("notiz", "Notizen und Theorie", SL_NOTIZ, w.notiz, 99)];
+      },
+      aenderung: (id, werte) => { slBlatt = { ...slBlatt, [id]: werte[0] || "" }; slZeigen(); },
+      zuruecksetzen: () => { slBlatt = { sicht: "", lehrer: "", klasse: "", notiz: "" }; slZeigen(); },
+      zu: (grund) => {
+        const e = slBlatt || {}; slBlatt = null;
+        // Von außen geschlossen, und die Adresse ist inzwischen eine andere (Link, Seitenwechsel): Die neue Adresse gilt
+        if ((grund === "fremd" && location.hash !== beimOeffnen) || aktuellerBereich().id !== "schueler" || !Object.keys(e).length) { if (schuelerSeite()) slMalen(); return; }
+        if (schuelerSeite()) slSetzen(e); else setzeFilter("schueler", e); // inzwischen gedreht: Es steht die Tabelle vom PC da
+      } });
+  }
+  function slZeigen() { if (schuelerSeite()) { slNachOben(); slMalen(); } }
+
   /* ---------- Gespräch zu einer Aufgabe (ein Büro-Fenster in voller Größe) ---------- */
   function fakten(x) { // höchstens zwei: nächste Prüfung, Termin heute
     const h = KR.todayISO(), l = [], bei = (id) => " " + beiLehrer(id);
@@ -421,7 +554,7 @@ window.BHandy = (() => {
         <p class="h-tag ${farbe}">${esc(frist[0].toUpperCase() + frist.slice(1))}</p>
         <button type="button" class="textknopf h-weg">Aufgabe löschen</button></div>`,
       () => erledigeAufgabe(id, zeichne), "Erledigt");
-    dlg.classList.add("h-gespraech");
+    dlg.classList.add("h-gespraech"); undoPlatzieren(); // ein „Rückgängig“ von eben bekommt hier eine eigene Zeile
     const h = dlg.querySelector("header"), titel = h.querySelector("h2"), wer = document.createElement("div");
     const zu = h.querySelector("[data-schliessen]"); zu.setAttribute("aria-label", "Zurück");
     wer.className = "h-wer"; titel.replaceWith(wer);
@@ -442,5 +575,5 @@ window.BHandy = (() => {
       dlg.close();
     });
   }
-  return { start, an: () => handy, autoFristen: () => fristenAutos().length, nav, kopf, heute, heuteBinden };
+  return { start, an: () => handy, autoFristen: () => fristenAutos().length, nav, kopf, heute, heuteBinden, schuelerDa, schueler, schuelerBinden, schuelerNeu };
 })();

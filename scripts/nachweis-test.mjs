@@ -220,18 +220,27 @@ async function loeschFenster(page, antwort, grund) {
   await ctx.close();
 }
 
-// ---------- 1b. Knopf „Nachweis“ direkt in der Schülerliste (🗣 18.12.2026) ----------
+// ---------- 1b. Knopf „Nachweis“ direkt in der Schülerliste (🗣 18.12.2026); am Handy: Zeile antippen, „Ausbildungsnachweis“ steht oben in der Akte ----------
 for (const breite of [1280, 1024, 412]) {
   const sid = testSchueler();
   const { page, ctx, konsole } = await oeffne({ breite, hoehe: breite > 500 ? 800 : 915 });
-  const knopf = page.locator(`[data-snachweis="${sid}"]`);
-  pruef(await knopf.count() === 1, breite + " px: Knopf „Nachweis“ fehlt in der Zeile");
+  const handy = breite <= 900;
+  if (handy) {
+    const zeile = page.locator(`#sListe a.h-kontakt[href="#akte?id=${sid}"]`);
+    pruef(await zeile.count() === 1, breite + " px: Schüler steht nicht genau einmal in der Liste");
+    pruef(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), breite + " px: Liste wischt seitlich");
+    if (FOTOS) await page.screenshot({ path: join(FOTOS, `liste-${breite}.png`), fullPage: false });
+    await zeile.click(); await page.waitForTimeout(700);
+  }
+  const knopf = page.locator(handy ? `.akte-aktionen a[data-akte-reiter="nachweis"][href*="id=${sid}&"]` : `[data-snachweis="${sid}"]`);
+  pruef(await knopf.count() === 1, breite + " px: Knopf „Nachweis“ fehlt " + (handy ? "oben in der Akte" : "in der Zeile"));
   if (await knopf.count()) {
     await knopf.scrollIntoViewIfNeeded();
     const r = await knopf.evaluate((k) => { const b = k.getBoundingClientRect(); const z = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { sichtbar: b.width > 0 && b.height > 0, frei: z === k || k.contains(z), h: Math.round(b.height), seite: document.documentElement.scrollWidth, fenster: innerWidth }; });
     pruef(r.sichtbar && r.frei, breite + " px: Knopf „Nachweis“ verdeckt oder unsichtbar " + JSON.stringify(r));
     pruef(r.seite <= r.fenster, breite + " px: Seite wischt seitlich " + JSON.stringify(r));
-    if (FOTOS && breite !== 1024) await page.screenshot({ path: join(FOTOS, `liste-${breite}.png`), fullPage: false });
+    if (handy) pruef(r.h >= 44, breite + " px: Knopf „Nachweis“ nur " + r.h + " px hoch");
+    if (FOTOS && breite === 1280) await page.screenshot({ path: join(FOTOS, `liste-${breite}.png`), fullPage: false });
     await knopf.click();
     await page.waitForSelector("#akteNachweis .nw-kacheln", { timeout: 5000 }).catch(() => null);
     pruef(await page.locator("#akteNachweis .nw-kacheln").count() > 0, breite + " px: Knopf „Nachweis“ öffnet den Nachweis nicht (jetzt als Reiter der Akte)");
@@ -246,8 +255,8 @@ for (const breite of [1280, 1024, 412]) {
 {
   const sid = testSchueler();
   const { page, ctx, konsole } = await oeffne({ breite: 360, hoehe: 780 });
-  const knopf = page.locator(`[data-sbearb="${sid}"]`);
-  await knopf.scrollIntoViewIfNeeded(); await knopf.click();
+  const zeile = page.locator(`#sListe a.h-kontakt[href="#akte?id=${sid}"]`);
+  await zeile.scrollIntoViewIfNeeded(); await zeile.click(); await page.waitForTimeout(700); await page.click("#akteBearb"); // am Handy steht „Bearbeiten“ in der Akte
   await page.waitForSelector("#nwOeffnen"); await page.click("#nwOeffnen");
   await page.waitForSelector(".nw-kacheln");
   const r = await page.evaluate(() => { const d = [...document.querySelectorAll("dialog[open]")].pop(); const i = d.querySelector(".dialog-inhalt"); const rand = i.getBoundingClientRect().right; const zu = [...d.querySelectorAll("*")].filter((e) => e.offsetParent && e.getBoundingClientRect().right > rand + 1).slice(0, 3).map((e) => e.tagName + "." + e.className + " „" + e.textContent.trim().slice(0, 20) + "“");
