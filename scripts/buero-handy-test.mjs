@@ -531,6 +531,19 @@ fall("D7", async () => { // Seite „Aufgaben“: auch dort rückt die nächste 
     const nach = await dbZahl(p); pruefe("D7", `Seite „Aufgaben“, Doppeltipp auf ${i ? "„Löschen“" : "„Erledigt“"}: genau eine`, gleich(nach[i] - vorher[i], 1, "Anzahl")); await ende(p, "D7");
   }
 });
+fall("D9", async () => { // Die Zeitgrenze selbst: Ein Fenster legt sich genau über den ersten Knopf. Verglichen mit dem Abstand, den der Browser gemessen hat (der Test wartet nie ganz genau)
+  const p = await seite({ hash: "mehr" }), falsch = [], gezaehlt = [];
+  await p.evaluate(() => {
+    const d = document.createElement("dialog"), a = document.createElement("button"), b = document.createElement("button"); d.id = "d9"; d.style.cssText = "inset:0;width:100%;height:100%;max-width:none;max-height:none"; b.style.cssText = "width:100%;height:100%"; d.append(b); a.style.cssText = "position:fixed;inset:0;z-index:99"; document.body.append(a, d);
+    document.addEventListener("pointerup", (e) => { window.zeiten.push(e.timeStamp); }, true); a.onclick = () => d.showModal(); b.onclick = () => { window.zwei++; };
+  });
+  for (const ms of [200, 380, 560, 800]) {
+    await p.evaluate(() => { window.zeiten = []; window.zwei = 0; }); await p.touchscreen.tap(200, 400); await ruhe(p, ms); await p.touchscreen.tap(200, 400); await ruhe(p, 100);
+    const [n, abstand] = await p.evaluate(() => { document.getElementById("d9").close(); return [window.zwei, Math.round(window.zeiten[1] - window.zeiten[0])]; }); gezaehlt.push(n);
+    if (Math.abs(abstand - 500) > 25 && n !== (abstand > 500 ? 1 : 0)) falsch.push(`${abstand} ms: ${n}`); await ruhe(p, 900);
+  }
+  pruefe("D9", "neues Fenster unter dem Finger: bis 0,5 Sekunden zählt der zweite Tipp nicht, danach schon", gleich(falsch, [], "falsch"), gleich([gezaehlt[0], gezaehlt[3]], [0, 1], "0,2 und 0,8 Sekunden")); await ende(p, "D9");
+});
 fall("D8", async () => { // Langsames Netz: Der zweite Tipp kommt erst, wenn die Liste gerade nachgerückt ist
   const p = await seite({ daten: VIELE }), [n] = await dbZahl(p), k = await mitte(p, "[data-hagerledigt]"), alle = await p.locator("#ansicht [data-hgespraech]").count(); await p.evaluate(() => { window.__FAKE.verzoegerung = 900; });
   await p.touchscreen.tap(k.x, k.y); await bis(p, (x) => document.querySelectorAll("#ansicht [data-hgespraech]").length < x, "Zeile weg", alle); await p.touchscreen.tap(k.x, k.y); await ruhe(p, 1300);

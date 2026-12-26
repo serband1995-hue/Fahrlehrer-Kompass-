@@ -57,7 +57,7 @@ window.BHandy = (() => {
     const bild = [[...document.querySelectorAll("dialog[open]")].pop(), document.body.dataset.bereich, $("wer").hidden];
     if (d && ziel !== d.ziel && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 30) {
       const seit = e.timeStamp - d.zeit;
-      if ((seit < 700 && bild.some((x, i) => x !== d.bild[i])) || (neuesBild > d.zeit && e.timeStamp - neuesBild < 400 && seit < 4000)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if ((seit < 500 && bild.some((x, i) => x !== d.bild[i])) || (neuesBild > d.zeit && e.timeStamp - neuesBild < 400 && seit < 4000)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     }
     tippDavor = { ziel, bild, zeit: e.timeStamp, x: e.clientX, y: e.clientY };
   }
