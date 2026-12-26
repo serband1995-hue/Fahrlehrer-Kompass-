@@ -564,5 +564,5 @@ create policy "Pruefungsreife Bestaetigung lesen" on public.pruefungsreife_besta
 --   Frist nur in pruefungs_testfahrt_ort_tage() (30 Tage ab Fahrtende), täglich 03:53 gelöscht, nicht in der Sicherung (w24_ausgenommen).
 --   Nur intern: pruefungs_testfahrt_ort_tage, _ort_darf, _ort_schueler_da, _ort_bis, _orte_aufraeumen. pruefungs_testfahrt_stand liefert zusätzlich ort_tage und fuer_alle, Rechte wie vorher. Keine neuen Trigger.
 
--- T6 (Migration 20261225_t6_01, aus der Datei nachgetragen, noch NICHT live): Fehlerpunkte, Korrekturzüge und vier neue Situationen in den Einträgen der Prüfungstestfahrt.
+-- T6 (Migration 20261225_t6_01, live seit 26.12.2026): Fehlerpunkte, Korrekturzüge und vier neue Situationen in den Einträgen der Prüfungstestfahrt.
 --   Nur pruefungs_testfahrt_speichern und pruefungs_testfahrt_stand (liefert zusätzlich punkte) neu gefasst, Rechte wie vorher (nur authenticated, anon nichts). Keine Tabelle, keine Zugriffsregel, keine Trigger.

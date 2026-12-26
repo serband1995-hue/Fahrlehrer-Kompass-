@@ -69,6 +69,8 @@ const CORE_FILES = [
   "./pruefer-wissen.js",
   "./strecken-kern.js",   // W35: Strecken per GPS (Rechnen)
   "./strecken.js",        // W35: Strecken-Bildschirme
+  "./strecken-gebiet-kern.js", // Gebietskarte (Rechnen)
+  "./strecken-gebiet.js", // Gebietskarte (Bildschirm)
   "./kompass-unterschrift.js",
   "./testfahrt-kern.js",  // Prüfungstestfahrt: läuft auch ohne Internet
   "./testfahrt-katalog.js",

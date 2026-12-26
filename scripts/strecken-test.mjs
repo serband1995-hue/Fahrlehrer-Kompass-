@@ -186,10 +186,10 @@ await page.click("#ssOk"); await page.waitForTimeout(300);
 // Zweck, Schilder wählen
 await page.click('[data-sszweck="fahrstreifenwechsel"]'); await page.waitForTimeout(150);
 for (const [i, typ] of [[0, "ampel"], [1, "baustelle"]]) {
-  await page.click(`[data-ssmk="${i}"]`); await page.waitForTimeout(350);
+  await page.click(`[data-ssmk="${i}"]`); await page.waitForTimeout(420);
   await page.click(`[data-swk="${typ}"]`); await page.waitForTimeout(250);
   if (typ === "baustelle") { await page.fill("#swBis", "2027-02-28"); await page.fill("#swNotiz", "Engstelle, nur eine Spur"); }
-  await page.click("#swOk"); await page.waitForTimeout(300);
+  await page.click("#swOk"); await page.waitForTimeout(420); // 350 ms Doppeltipp-Sperre
 }
 // W45c: Schieber beginnt bei 150 m (Mindest-Kürzen), Hinweis steht da; Anfang auf 200 m
 pruefe("B13a W45c: Schieber Anfang/Ende ab 150 m, Standard 150 m, Hinweis zur Abholadresse", await page.evaluate(() => { const v = document.getElementById("ssVon"), b = document.getElementById("ssBis");
@@ -271,8 +271,8 @@ await fahre(40, 70, 6); // W45c: Ende wird 150 m gekürzt, die Stellen liegen da
 await page.click("#saFertig"); await page.waitForTimeout(500);
 pruefe("B33 nach Fertig keine GPS-Messung mehr", await page.evaluate(() => window.__watch.an === window.__watch.aus), await page.evaluate(() => window.__watch));
 pruefe("B34 zwei Stellen am selben Ort: zwei eigene Zeilen", await page.evaluate(() => [...document.querySelectorAll("[data-ssmk]")].map((b) => b.dataset.ssmk).sort().join() === "0,1"));
-await page.evaluate(() => { document.querySelector('[data-ssmk="1"]').click(); }); await page.waitForTimeout(300);
-await page.click('[data-swk="stopp"]'); await page.waitForTimeout(200); await page.click("#swOk"); await page.waitForTimeout(300);
+await page.evaluate(() => { document.querySelector('[data-ssmk="1"]').click(); }); await page.waitForTimeout(420);
+await page.click('[data-swk="stopp"]'); await page.waitForTimeout(200); await page.click("#swOk"); await page.waitForTimeout(420); // 350 ms Doppeltipp-Sperre
 pruefe("B35 Schild für die zweite Stelle kommt dort an", await page.evaluate(() => { const e = STR._entwurf(); return e.merk[1].typ === "stopp" && !e.merk[0].typ; }));
 // Prüf-Team Daten: Stelle mit ✕ entfernen, dann Absturz → Schilder bleiben an der richtigen Stelle
 await page.evaluate(() => { window.confirm = () => true; document.querySelector('[data-ssweg="0"]').click(); }); await page.waitForTimeout(500);
