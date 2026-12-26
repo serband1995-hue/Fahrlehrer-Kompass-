@@ -234,7 +234,7 @@ function kontoKurz(bereich = "heute") {
   kontoHolen(bereich);
   if (kontoBelegeStand() !== "da" || !kontoAussage().ok) return "";
   const cent = kontoGesamt().s.offenCent;
-  return cent >= 50 ? euro(cent / 100) : ""; // unter 50 Cent stünde gerundet „0 €“ da
+  return cent > 0 ? cent % 100 ? kontoEuro(cent) : euro(cent / 100) : ""; // Cent nur, wenn es welche gibt
 }
 function kontoKachel() {
   if (!kontoDa()) return "";

@@ -23,7 +23,7 @@ window.BHandy = (() => {
     blatt: sym('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8.500h8M8 12h8M8 15.500h5"/>'),
     telefon: sym('<path d="M6.500 3.500h3l1.500 4-2 1.500a12 12 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 5.500a2 2 0 0 1 2-2z"/>'),
   };
-  let leiste = null, lupe = null, handy = false, druckt = false, zumSuchen = false, P = null, ortSeite = null, ortGlocke = null, pcInstall = "";
+  let leiste = null, lupe = null, handy = false, druckt = false, zumSuchen = false, tippDavor = null, neuesBild = 0, warte = 0, anTag = "", P = null, ortSeite = null, ortGlocke = null, pcInstall = "";
 
   /* ---------- Umschalten Handy / PC ---------- */
   function start() {
@@ -33,6 +33,8 @@ window.BHandy = (() => {
     pcInstall = $("installieren").textContent;
     ortSeite = document.querySelector("#app > .seite"); ortGlocke = $("glocke").parentElement;
     bauen(); platz();
+    window.addEventListener("click", doppeltipp, true);
+    document.addEventListener("close", bildWechsel, true); // ein Fenster ging zu
     window.matchMedia("screen and (max-width:900px)").addEventListener("change", wechsel);
     window.addEventListener("beforeprint", () => { druckt = true; });
     window.addEventListener("afterprint", () => { druckt = false; setTimeout(wechsel, 0); });
@@ -45,10 +47,24 @@ window.BHandy = (() => {
       if (!document.hidden && istHandy() && S.geladenAm && document.body.dataset.bereich === "heute" && !document.querySelector("dialog[open]")) zeichne();
     });
   }
+  // Doppeltipp: Hat der erste Tipp das Bild gewechselt (Gespräch auf oder zu, Zeile weg, andere Seite), träfe der zweite etwas ganz anderes,
+  // zum Beispiel „Aufgabe löschen“, den nächsten Haken oder die Leiste. Er zählt dann nicht. Derselbe Knopf darf schnell wieder (Blättern, Zurück).
+  // Gemessen wird auch ab dem Bildwechsel (langsames Netz) und nie ab einem gesperrten Tipp: Zügiges Abhaken an derselben Stelle geht weiter.
+  const bildWechsel = () => { neuesBild = new Event("x").timeStamp; }; // dieselbe Uhr wie die Tipps
+  function doppeltipp(e) {
+    if (!e.isTrusted || !e.detail || !istHandy()) return; // Tastatur und Vorlese-Programme bleiben frei
+    const ziel = e.target.closest("a,button,summary") || e.target, d = tippDavor;
+    const bild = [[...document.querySelectorAll("dialog[open]")].pop(), document.body.dataset.bereich, $("wer").hidden];
+    if (d && ziel !== d.ziel && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 30) {
+      const seit = e.timeStamp - d.zeit;
+      if ((seit < 700 && bild.some((x, i) => x !== d.bild[i])) || (neuesBild > d.zeit && e.timeStamp - neuesBild < 400 && seit < 4000)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    }
+    tippDavor = { ziel, bild, zeit: e.timeStamp, x: e.clientX, y: e.clientY };
+  }
   function bauen() {
     leiste = document.createElement("nav");
     leiste.className = "h-leiste"; leiste.setAttribute("aria-label", "Hauptbereiche");
-    const punkt = (id, bild, text) => `<a href="#${id}" data-hpunkt="${id}"><span class="h-bild">${bild}<span class="h-zahl" hidden></span></span><span>${text}</span><span class="h-vorlesen"></span></a>`;
+    const punkt = (id, bild, text) => `<a href="#${id}" data-hpunkt="${id}"><span class="h-bild" aria-hidden="true">${bild}<span class="h-zahl" hidden></span></span><span>${text}</span><span class="h-vorlesen"></span></a>`;
     leiste.innerHTML = punkt("heute", SYM.eingang, "Heute") + punkt("schueler", SYM.leute, "Schüler")
       + `<button type="button" data-hneu><span class="h-bild">${SYM.plus}</span><span data-hneutext>Aufgabe</span></button>`
       + punkt("kalender", SYM.kalender, "Kalender") + punkt("mehr", SYM.mehr, "Mehr");
@@ -92,7 +108,8 @@ window.BHandy = (() => {
 
   /* ---------- Leiste, Kopf, „Mehr“ ---------- */
   function neu() { // Plus: je nach Seite Schüler, Termin oder Aufgabe
-    if (!S.geladenAm || document.querySelector("dialog[open]")) return;
+    if (document.querySelector("dialog[open]")) return;
+    if (!S.geladenAm) { toast(S.ladeFehlerGemeldet ? "Keine Verbindung. Bitte erst neu laden." : "Einen Moment, die Daten werden noch geladen."); return; }
     const b = document.body.dataset.bereich;
     if (b === "schueler") schuelerDialog(null);
     else if (b === "kalender") terminDialog(null, kNeuTerminVorgabe());
@@ -113,20 +130,40 @@ window.BHandy = (() => {
     const text = b === "schueler" ? ["Neu", "Neuer Schüler"] : b === "kalender" ? ["Termin", "Neuer Termin"] : ["Aufgabe", "Neue Aufgabe"];
     leiste.querySelector("[data-hneutext]").textContent = text[0];
     leiste.querySelector("[data-hneu]").setAttribute("aria-label", text[1]);
+    lupe.hidden = !["heute", "mehr"].includes(b); // hier und nicht in kopf(): läuft auch nach dem Drehen
     if (b === "mehr") mehrZusatz();
   }
   function kopf(b) { // am Anfang jeder Seite, nach nav()
     if (!istHandy()) return;
+    if (b.id === "aufgaben") bildWechsel(); // auch dort rückt nach dem Erledigen die nächste Zeile nach
+    if (b.id === "heute" && S.geladenAm) nachsehen();
     const st = $("status");
     if (b.id === "heute") st.dataset.tag = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }) + ","; else st.removeAttribute("data-tag");
-    lupe.hidden = !["heute", "mehr"].includes(b.id);
     if (b.id === "heute" && P) {
       const n = P.rot.length + P.gelb.length + P.ohne.length;
       $("titel").textContent = n ? `Noch ${n} offen` : sicher() ? "Alles erledigt" : "Heute";
     }
   }
   // Stand ist frisch und vollständig? Nur dann darf „Alles erledigt“ dastehen
-  function sicher() { return !S.ladeFehlerGemeldet && !S.aufgabenFehler && !(S.gekappt || []).length; }
+  function sicher() { return !luecke() && !laedtNoch(); }
+  const anStand = () => window.BAnmeldung && BAnmeldung.sichtbar() && BAnmeldung._stand ? BAnmeldung._stand : null; // null = gibt es hier nicht
+  function luecke() { const an = anStand(); return !!(S.ladeFehlerGemeldet || S.aufgabenFehler || (S.gekappt || []).length || (an && (an.fehler || (an.laeuft && Date.now() - an.am > 30000)))); } // nach 30 Sekunden ohne Antwort nicht mehr „wird geladen“
+  // Anmeldungen und Autofristen kommen kurz nach den übrigen Daten. Ein Stand von gestern zählt auch nicht (Handy war über Nacht aus)
+  function laedtNoch() {
+    const an = anStand(), fp = typeof fpDa === "function" && fpDa() ? FP.stand() : null;
+    const heute = KR.todayISO();
+    if (an && !an.laeuft && KR.dateISO(new Date(an.am)) === heute) anTag = heute; // Anmeldungen von heute waren schon einmal da
+    return KR.dateISO(S.geladenAm) !== heute || !!(an && !(an.da === true && an.fs === S.fsId && anTag === heute)) || !!(fp && !fp.geladen && !fp.fehlt && !fp.fehler); // ein Fehler der Autos ist eine eigene Zeile
+  }
+  // Fehlt noch etwas, „Heute“ neu zeichnen, sobald es da ist (buero-anmeldung.js lässt das bei offenem Fenster aus)
+  function nachsehen() {
+    clearTimeout(warte); if (luecke() || !laedtNoch()) return;
+    const schau = () => {
+      if (!istHandy() || document.body.dataset.bereich !== "heute") return;
+      if (document.querySelector("dialog[open]") || (laedtNoch() && !luecke())) warte = setTimeout(schau, 1000); else zeichne();
+    };
+    warte = setTimeout(schau, 1000);
+  }
   const mz = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
   // Zweite Zeile unter den Punkten von „Mehr“. Regel: Der Satz erklärt die Zahl rechts daneben.
   function mehrZusatz() {
@@ -187,7 +224,7 @@ window.BHandy = (() => {
 
   /* ---------- Kleine Texte ---------- */
   const jahr = () => KR.todayISO().slice(0, 4);
-  function kurzDatum(iso) { const d = String(iso || "").slice(0, 10); return d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4) === jahr() ? "" : d.slice(2, 4)}` : ""; }
+  function kurzDatum(iso) { const s = String(iso || ""), z = s.length > 10 ? new Date(s) : null, d = z && !isNaN(z) ? KR.dateISO(z) : s.slice(0, 10); return d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4) === jahr() ? "" : d.slice(2, 4)}` : ""; }
   function kuerzel(name) { return String(name).split(/[\s@.-]+/).filter(Boolean).map((w) => [...w][0]).slice(0, 2).join("").toUpperCase(); }
   function vorname(l) { return String(l.name || l.email || "").trim().split(/[\s@]/)[0]; }
   // Vorname; bei gleichen Vornamen mit Anfangsbuchstabe des Nachnamens („Anton M.“)
@@ -317,7 +354,8 @@ window.BHandy = (() => {
     const rot = nurA(p.rot), gelb = nurA(p.gelb), ohne = f === "eilig" ? [] : nurA(p.ohne);
     if (!rot.length && !gelb.length && !ohne.length) {
       const stand = S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-      h += !sicher() ? `<div class="h-leer"><h2>Nichts offen</h2><p>Das ist der Stand von ${stand} Uhr${S.ladeFehlerGemeldet ? ", gerade ohne Verbindung" : ", es ist nicht alles geladen"}. Bitte neu laden.</p></div>`
+      h += !luecke() && laedtNoch() ? `<div class="h-leer"><h2>Einen Moment</h2><p>Es wird noch geladen.</p></div>`
+        : !sicher() ? `<div class="h-leer"><h2>Nichts offen</h2><p>Das ist der Stand von ${stand} Uhr${S.ladeFehlerGemeldet ? ", gerade ohne Verbindung" : ", es ist nicht alles geladen"}. Bitte neu laden.</p></div>`
         : f === "eilig" ? leer("Nichts Eiliges mehr", "Den Rest findest du unter „Alles“.") : f === "aufgaben" ? leer("Aufgaben geschafft", "Warnungen findest du unter „Alles“.") : leer("Der Eingang ist leer", "Alle Aufgaben und Warnungen von heute sind erledigt.");
     }
     const dringend = rot.some((e) => e.a && e.a.dringend && !(e.a.faellig_am && e.a.faellig_am < KR.todayISO()));
@@ -352,6 +390,7 @@ window.BHandy = (() => {
   // Unter „Termine“ stehen immer alle Zeilen da
   function gruppeGanz(titel, zeilen) { return zeilen.length ? `<h2 class="h-gruppe">${titel} <span>${zeilen.length}</span></h2><div class="h-liste">${zeilen.join("")}</div>` : ""; }
   function heuteBinden(ziel) { // Erledigt und Zurückholen bindet bindeHeute() (buero.js)
+    bildWechsel();
     ziel.querySelectorAll("[data-hfilter]").forEach((b) => b.addEventListener("click", () => filtern(b.dataset.hfilter)));
     ziel.querySelectorAll("[data-hgespraech]").forEach((b) => b.addEventListener("click", () => gespraech(b.dataset.hgespraech)));
     ziel.querySelectorAll("[data-htermin]").forEach((b) => b.addEventListener("click", () => { if (!document.querySelector("dialog[open]")) terminDialog(b.dataset.htermin); }));
@@ -403,5 +442,5 @@ window.BHandy = (() => {
       dlg.close();
     });
   }
-  return { start, an: () => handy, nav, kopf, heute, heuteBinden };
+  return { start, an: () => handy, autoFristen: () => fristenAutos().length, nav, kopf, heute, heuteBinden };
 })();

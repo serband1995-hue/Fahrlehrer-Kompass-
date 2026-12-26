@@ -260,7 +260,7 @@ const BEREICHE = [
   { id: "fehler", titel: "Durchfallgründe", leiste: false, eltern: "zahlen", wenn: () => typeof renderFehler === "function" && typeof vwLaden === "function", render: (...a) => renderFehler(...a), nachher: (...a) => bindeFehler(...a) },
   { id: "verlauf", titel: "Verschiebungen", leiste: false, eltern: "zahlen", wenn: () => typeof renderVerlauf === "function" && typeof vwLaden === "function", render: (...a) => renderVerlauf(...a), nachher: (...a) => bindeVerlauf(...a) },
   { id: "team", titel: "Fahrlehrer & Büro", neben: true, render: renderTeam, nachher: bindeTeam },
-  { id: "flotte", titel: "Autos", neben: true, render: renderFlotte, nachher: bindeFlotte, zahl: () => fahrzeugKonflikte().length || "" },
+  { id: "flotte", titel: "Autos", neben: true, render: renderFlotte, nachher: bindeFlotte, zahl: () => fahrzeugKonflikte().length + (istHandy() ? BHandy.autoFristen() : 0) || "" },
   // Werkstatt 16 liefert buero-verwaltung.js: die drei Punkte erscheinen nur, wenn die Funktionen da sind (sonst fällt die Adresse auf Heute zurück)
   { id: "urlaub", titel: "Urlaub", leiste: false, eltern: "kalender", wenn: () => typeof renderUrlaub === "function", render: (...a) => planReiter("urlaub") + renderUrlaub(...a), nachher: (...a) => typeof bindeUrlaub === "function" && bindeUrlaub(...a) },
   { id: "schichtplan", titel: "Schichtplan", leiste: false, eltern: "kalender", wenn: () => typeof renderSchichtplan === "function", render: (...a) => planReiter("schichtplan") + renderSchichtplan(...a), nachher: (...a) => typeof bindeSchichtplan === "function" && bindeSchichtplan(...a) },
@@ -6295,7 +6295,7 @@ async function ladeDaten() {
     $("status").title = hm ? "Neu laden hat nicht geklappt (keine Verbindung?). Angezeigt wird der Stand von " + hm + " Uhr. Es wird alle 2 Minuten erneut versucht." : "Daten konnten nicht geladen werden (keine Verbindung?).";
     if (!S.ladeFehlerGemeldet) {
       S.ladeFehlerGemeldet = true;
-      toast(hm ? "Daten nicht aktuell: Neu laden hat nicht geklappt. Du siehst den Stand von " + hm + " Uhr. Bitte Internet prüfen – es wird alle 2 Minuten erneut versucht." : "Daten konnten nicht geladen werden. Bitte Internet prüfen und „Aktualisieren“ drücken.", true);
+      toast(hm ? "Daten nicht aktuell: Neu laden hat nicht geklappt. Du siehst den Stand von " + hm + " Uhr. Bitte Internet prüfen – es wird alle 2 Minuten erneut versucht." : "Daten konnten nicht geladen werden. Bitte Internet prüfen und " + (istHandy() ? "oben auf den runden Pfeil tippen." : "„Aktualisieren“ drücken."), true);
     }
     zeichne();
   }

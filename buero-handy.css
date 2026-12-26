@@ -16,7 +16,14 @@
     --rot-voll:#b5412f; --auf-rot:#ffffff; --gelb-voll:#f0b35a; --auf-gelb:#2d1c02;
     --gruen-voll:#2f6b47; --auf-gruen:#ffffff; --gruen-zart:#dcebe0;
     --schatten-auf:none;
+    /* Gleiche Werte wie der helle Teil von buero.css: Kurz nach einem Update liegt auf dunklen Handys manchmal noch die alte buero.css mit ihren Dunkel-Farben */
+    --akzent:#2f6b47; --akzent-dark:#2f6b47; --akzent-soft:rgba(36,36,42,.05); --fokus:#2f6b47;
+    --orange-soft:rgba(226,132,48,.16); --gold:#b8873a; --gold-soft:rgba(184,135,58,.14); --rot-soft:rgba(192,80,63,.12); --gelb-soft:rgba(207,154,62,.16);
+    --gruen:#3f9a62; --gruen-soft:rgba(76,175,114,.14); --blau:#1d62b0; --blau-soft:rgba(47,125,209,.12); --pill-gruen:#24693f;
+    --diagramm:#2e8550; --sym-flaeche:rgba(47,107,71,.13); --sym-farbe:#2f6b47;
   }
+  .es-inhalt{background:var(--surface);border-color:var(--line);} .es-wert{background:var(--surface);} .es-thema[aria-current="page"]{background:var(--surface);}
+  .kopf-glocke .zahl{background:#946616;color:#fff;} .hinweis-kasten{background:#fff4d6;border-color:#e0b84a;color:#4a3800;}
 
   /* Flächen, die auf dem grauen PC-Grund stehen und auf Weiß verschwinden würden */
   .hb-spur,.stand-spur,.soll-ist,.b197-feld,#notizBlock,.j-tag,.bk-posten,.fp-eintrag,.esv-mail{background:var(--surface-2);}
@@ -64,7 +71,7 @@
   .h-an .kopf-rechts{display:contents;}
   .h-an .kopf::before{content:"";order:5;flex:0 0 100%;height:0;}
   .h-an .kopf::after{content:"";order:8;flex:0 0 100%;height:0;}
-  .h-an .kopf-links{order:1;flex:1 1 0;min-width:0;gap:2px;min-height:46px;}
+  .h-an .kopf-links{order:1;flex:1 1 60px;min-width:0;gap:2px;min-height:46px;}
   .h-an .kopf h1{flex:1 1 0;min-width:0;font-size:clamp(24px,7.3vw,30px);font-weight:800;line-height:1.1;overflow-wrap:break-word;hyphens:auto;}
   .h-an .knopf.klein.kopf-zurueck{width:44px;min-width:44px;padding:0;margin-left:-14px;border:0;background:none;font-size:0;}
   .h-an .kopf-zurueck::before{content:"";width:11px;height:11px;margin-left:5px;border:solid currentColor;border-width:0 0 2.4px 2.4px;transform:rotate(45deg);}
@@ -140,6 +147,9 @@
   .h-an .seite-fuss .nutzer{padding:0 0 10px;}
   .h-an .seite .wer-zeile:not([hidden])~.seite-fuss .nutzer{display:none;}
   .h-an .seite-fuss #abmelden,.h-an .seite .installieren{width:100%;margin:0 0 10px;}
+
+  /* PIN-Feld: Karte passt bei 360 px, „Abbrechen“ bleibt in seiner Taste */
+  .h-an .wer-karte{padding:24px 20px;} .h-an .pin-feld{grid-template-columns:repeat(3,minmax(0,80px));} .h-an .pin-feld .pin-leise{padding:0;font-size:14px;}
 
   /* „Heute“ */
   .h-an body[data-bereich="heute"] .inhalt{max-width:640px;margin:0 auto;}
@@ -243,7 +253,7 @@
   .h-blase{align-self:flex-start;max-width:86%;padding:10px 14px 9px;border-radius:18px 18px 18px 5px;background:var(--surface-2);font-size:16px;line-height:1.4;overflow-wrap:anywhere;}
   .h-blase>*{display:block;} .h-blase b{font-size:14px;color:var(--akzent-dark);} .h-blase small{margin-top:3px;font-size:14px;color:var(--muted);}
   .h-blase span{white-space:pre-line;} .h-blase .h-notiz{margin-top:6px;}
-  .h-gespraech .h-weg{align-self:center;min-height:44px;margin-top:auto;padding:0 16px;font-size:15px;color:var(--muted);}
+  .h-gespraech .h-weg{align-self:center;min-height:44px;margin-top:16px;padding:0 16px;font-size:15px;color:var(--muted);}
   .h-gespraech .dialog-form footer{gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));}
   .h-gespraech footer .knopf{flex:1 1 0;min-height:48px;border:0;font-weight:700;} .h-gespraech footer .knopf:not(.haupt){background:var(--surface-2);}
   .h-gespraech footer .knopf.haupt{background:var(--gruen-voll,#2f6b47);color:var(--auf-gruen,#fff);}
