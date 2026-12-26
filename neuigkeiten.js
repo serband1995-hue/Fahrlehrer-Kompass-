@@ -4,8 +4,13 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
-  { version: "2026.12.25.5", datum: "2026-12-25", kurz: "Kleine Verbesserungen im Hintergrund.",
+  { version: "2026.12.26.1", datum: "2026-12-26", kurz: "Kleine Verbesserungen im Hintergrund.",
     punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar. Für dich ändert sich nichts."] },
+  { version: "2026.12.25.5", datum: "2026-12-25", kurz: "Urlaub vom Büro sperrt jetzt auch die Online-Buchung.",
+    punkte: ["Trägt das Büro oder die Leitung Urlaub für einen Fahrlehrer ein, kann an diesen Tagen niemand mehr online buchen. Auch frei gewordene Termine werden dann nicht angeboten.",
+             "Fahrlehrer: Diesen Urlaub siehst du jetzt in deinem Kalender. Antippen zeigt den Zeitraum. Ändern kann ihn nur das Büro oder die Leitung.",
+             "Schon vereinbarte Stunden im Urlaub bleiben stehen und bekommen ein Warnzeichen.",
+             "Ein ganzer gesperrter Tag wird in der Tagesansicht wieder richtig angezeigt."] },
   { version: "2026.12.25.4", datum: "2026-12-25", kurz: "Kleine Verbesserungen im Hintergrund.",
     punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar. Für dich ändert sich nichts."] },
   { version: "2026.12.25.3", datum: "2026-12-25", kurz: "Büro und App sind getrennt: Büro meldet sich einmal neu an.",

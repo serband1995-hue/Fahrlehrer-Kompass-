@@ -334,6 +334,19 @@ async function autoBelegung(autoId: string | null, fahrlehrerId: string, von: st
 
 // Bestätigte Online-Buchungen DIESES Fahrlehrers belegen die Zeit, auch wenn die App sie noch nicht in den Kalender übernommen hat
 // (Überlappung zählt, nicht nur gleiche Anfangszeit). Kommt zu den Zeiten aus extra dazu. Lesefehler → nichts als frei zeigen.
+// Urlaub, den das Büro oder die Leitung einträgt (fahrschule_urlaub, ganze Tage von–bis). Ohne Fahrlehrer-ID (andere Person) sperrt er niemanden.
+// Gilt nur in der Fahrschule, in der der Fahrlehrer gerade ist. Nicht lesbar = Fehler, damit nie ein Urlaubstag als frei gilt.
+async function bueroUrlaub(fahrlehrerId: string, von: string, bis: string): Promise<{ von: string; bis: string }[]> {
+  const { data, error } = await svc().from("fahrschule_urlaub").select("von, bis, fahrschule_id").eq("fahrlehrer_id", fahrlehrerId).lte("von", bis).gte("bis", von);
+  if (error) throw new Error("Urlaub nicht lesbar");
+  if (!data || !data.length) return [];
+  const { data: prof, error: pe } = await svc().from("profiles").select("fahrschule_id").eq("id", fahrlehrerId).maybeSingle();
+  if (pe) throw new Error("Fahrschule nicht lesbar");
+  return data.filter((u: any) => prof?.fahrschule_id && u.fahrschule_id === prof.fahrschule_id)
+    .map((u: any) => ({ von: String(u.von).slice(0, 10), bis: String(u.bis).slice(0, 10) }));
+}
+const tagPlus = (tag: string, n: number) => new Date(Date.parse(tag + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+const GANZER_TAG = { von: 0, bis: 24 * 60 };
 async function mitBuchungen(fahrlehrerId: string, von: string, bis: string, extra: AutoBelegung | null): Promise<AutoBelegung> {
   const { data, error } = await svc().from("public_bookings").select("datum, von, bis").eq("fahrlehrer_id", fahrlehrerId).eq("status", "bestaetigt").gte("datum", von).lte("datum", bis);
   if (error) throw new Error("Buchungen nicht lesbar");
@@ -342,6 +355,10 @@ async function mitBuchungen(fahrlehrerId: string, von: string, bis: string, extr
   for (const b of data || []) {
     const tag = String(b.datum).slice(0, 10), v = String(b.von || "").slice(0, 5).padStart(5, "0"), e = String(b.bis || "").slice(0, 5).padStart(5, "0"); // „9:00“ ist in der Tabelle erlaubt
     if (gueltigeZeit(v) && gueltigeZeit(e)) (out[tag] = out[tag] || []).push({ von: hm2min(v), bis: hm2min(e) });
+  }
+  for (const u of await bueroUrlaub(fahrlehrerId, von, bis)) {
+    const ende = u.bis < bis ? u.bis : bis;
+    for (let tag = u.von > von ? u.von : von; tag <= ende; tag = tagPlus(tag, 1)) (out[tag] = out[tag] || []).push({ ...GANZER_TAG });
   }
   return out;
 }
@@ -528,6 +545,7 @@ async function belegtAm(lehrer: any, datum: string, ausser: string | null = null
   }
   const { data: bu, error: be } = await supa.from("public_bookings").select("von, bis, status").eq("fahrlehrer_id", lehrer.id).eq("datum", datum).eq("status", "bestaetigt");
   if (be) throw new Error("Buchungen nicht lesbar");
+  if ((await bueroUrlaub(lehrer.id, datum, datum)).length) belegt = belegt.concat([{ ...GANZER_TAG }]);
   return belegt.concat(belegtAusBuchungen(bu || []));
 }
 
@@ -746,7 +764,10 @@ async function angebotAnlegen(req: Request): Promise<Response> {
   const regeln = await ladeRegeln(lehrer.id);
   const belegt = await belegtAm(lehrer, datum, null); // die Zeit muss im Kalender wirklich frei sein (ein wiederhergestellter Termin blockiert)
   const g = angebotsGrund(regeln, datum, von, bis, berlinZeitpunkt(datum, von), Date.now(), todayISO(), belegt);
-  if (g) return json({ error: g.text, code: g.code }, 409);
+  if (g) {
+    const urlaub = g.code === "belegt" && (await bueroUrlaub(lehrer.id, datum, datum)).length > 0; // den Grund nennen: im Büro-Kalender sieht die Zeit sonst frei aus
+    return json({ error: urlaub ? "Der Fahrlehrer hat an diesem Tag Urlaub." : g.text, code: g.code }, 409);
+  }
   let sq = supa.from("schueler").select("id, name, email, telefon, fahrschule_id, fahrlehrer_id, inaktiv_seit, zahlung_gesperrt_seit").in("id", [...new Set(schueler_ids as string[])]).eq("fahrschule_id", lehrer.fahrschule_id);
   if (!["buero", "fahrschule_admin", "super_admin"].includes(caller.rolle)) sq = sq.eq("fahrlehrer_id", caller.id); // nur Büro, Leitung, Super-Admin dürfen fremde Schüler anschreiben
   const { data: sch, error: sErr } = await sq;

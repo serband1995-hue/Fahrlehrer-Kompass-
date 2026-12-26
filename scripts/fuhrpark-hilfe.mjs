@@ -42,7 +42,7 @@ export async function starteFuhrparkApp(page, { basis, fake, bauDaten, heute, nu
     const jetzt = new Date(), hm = (min) => { const d = new Date(jetzt.getTime() + min * 60000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
     const heute = jetzt.getFullYear() + "-" + String(jetzt.getMonth() + 1).padStart(2, "0") + "-" + String(jetzt.getDate()).padStart(2, "0");
     const rpc = (name) => name === "fs_kollegen" ? [{ id: "fl-2", name: "Berta Muster" }]
-      : name === "fs_fahrzeug_belegung" ? [{ id: "x1", datum: heute, von: "00:00", bis: "23:59", art: "fahrstunde", fahrzeug: "Golf Schalter 2", fahrzeug_id: "fz-2", fahrlehrer_id: "fl-2", fahrlehrer_name: "Berta Muster", eigen: false }] : [];
+      : name === "fs_fahrzeug_belegung" ? [{ id: "x1", datum: heute, von: "00:00", bis: "24:00", art: "fahrstunde", fahrzeug: "Golf Schalter 2", fahrzeug_id: "fz-2", fahrlehrer_id: "fl-2", fahrlehrer_name: "Berta Muster", eigen: false }] : [];
     const auth = { getUser: async () => ({ data: { user }, error: null }), getSession: async () => ({ data: { session: { user, access_token: "x" } }, error: null }), signOut: async () => ({ error: null }), updateUser: async () => ({ data: { user }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) };
     const supa = { from: (t) => (ECHT.includes(t) ? fakeClient.from(t) : baue(t)), rpc: async (name) => ({ data: rpc(name), error: null }), auth, functions: { invoke: async () => ({ data: {}, error: null }) }, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {} };
     window.getSupa = () => supa;

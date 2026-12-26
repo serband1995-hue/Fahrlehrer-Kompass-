@@ -310,6 +310,10 @@ jobs:
           NODE_PATH=$(npm root -g) node scripts/w34-buero-test.mjs
           NODE_PATH=$(npm root -g) node scripts/w34-buchung-test.mjs
           NODE_PATH=$(npm root -g) node scripts/w45-buchung-test.mjs
+      - name: "Urlaub vom Büro: sperrt Gesamtansicht und eigene Ansicht des Fahrlehrers (nie gespeichert, nie als UE)"
+        run: |
+          NODE_PATH=$(npm root -g) node scripts/urlaub-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/urlaub-eigen-test.mjs
       - name: "R1 Terminregeln je Fahrschule: Buchungs-Server (Attrappe), Buchungsseite, Büro-Einstellung"
         run: |
           NODE_PATH=$(npm root -g) node scripts/terminregeln-test.mjs

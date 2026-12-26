@@ -266,6 +266,32 @@ await rufe("action=send_reminders", null, { "x-cron-secret": CRON });
 fehlerTab = null;
 ok("Kalender nicht lesbar → lieber Erinnerung senden (keine Stunde ohne Erinnerung)", ["abgebrochen@test.invalid", "geloescht@test.invalid", "solo-weg@test.invalid"], mails.map((m) => m.an).sort());
 
+// ---- Urlaub vom Büro (25.12.2026): fahrschule_urlaub sperrt die Online-Buchung (alle Wege: Monat, Tag, Buchen, Auto-Link) ----
+neuStart(); fehlerTab = null; mails = [];
+const plusTage = (d, n2) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n2); return x.toISOString().slice(0, 10); };
+const urlaub = (o = {}) => ({ id: "u1", fahrschule_id: FS, fahrlehrer_id: PA, mitarbeiter_name: "Pat Muster", von: TAG, bis: TAG, ...o });
+const tageFrei = async (q = "&lehrer=patrick", m = TAG.slice(0, 7)) => (await rufe(`action=availability&typ=schalt&month=${m}${q}`)).data.days;
+const buche = (von = "08:00", bis = "09:30") => rufe("action=book&lehrer=patrick", { typ: "schalt", subtyp: "uebung", date: TAG, von, bis, name: "Max Muster", email: "max@test.invalid" });
+ok("Urlaub: ohne Eintrag ist der Tag frei (Gegenprobe)", [ALLE, true], [await slots("&lehrer=patrick"), (await tageFrei())[TAG]]);
+T.fahrschule_urlaub = [urlaub({ von: plusTage(TAG, -3), bis: plusTage(TAG, 2) })];
+ok("Urlaub über mehrere Tage: keine Zeiten an einem Tag mittendrin", [], await slots("&lehrer=patrick"));
+{ const frei = {}; for (const m of new Set([-3, 0, 2, 7].map((i) => plusTage(TAG, i).slice(0, 7)))) Object.assign(frei, await tageFrei("&lehrer=patrick", m));
+  ok("Urlaub: Monat zeigt keinen Urlaubstag als frei (erster Tag, Mitte, letzter Tag), Woche danach wieder frei", [undefined, undefined, undefined, true], [-3, 0, 2, 7].map((i) => frei[plusTage(TAG, i)])); }
+{ const r = await buche(); ok("Urlaub: Buchen wird abgelehnt, nichts gespeichert, keine Mail", [409, 0, 0], [r.status, T.public_bookings.length, mails.length]); }
+ok("Urlaub: Buchungslink je Auto ebenso", [], await slots("&lehrer=patrick&auto=" + Q2));
+ok("Urlaub von Patrick sperrt den Kollegen nicht", ALLE, await slots("&lehrer=rami"));
+T.fahrschule_urlaub = [urlaub({ von: plusTage(TAG, -3), bis: plusTage(TAG, -1) }), urlaub({ id: "u2", von: plusTage(TAG, 1), bis: plusTage(TAG, 4) })];
+ok("Urlaub endet am Vortag und beginnt am Folgetag: der Tag dazwischen ist frei", ALLE, await slots("&lehrer=patrick"));
+T.fahrschule_urlaub = [urlaub({ fahrlehrer_id: null })];
+ok("Urlaub ohne Fahrlehrer-ID (andere Person) sperrt niemanden", ALLE, await slots("&lehrer=patrick"));
+T.fahrschule_urlaub = [urlaub({ fahrschule_id: FS2 })];
+ok("Urlaub aus einer früheren Fahrschule sperrt nicht", ALLE, await slots("&lehrer=patrick"));
+T.fahrschule_urlaub = [urlaub()]; T.public_bookings.push({ id: "schon", fahrlehrer_id: PA, status: "bestaetigt", datum: TAG, von: "08:00", bis: "09:30", schueler_name: "Alt", merged_lesson_id: null });
+await slots("&lehrer=patrick"); ok("Bereits gebuchte Stunde im Urlaub bleibt unverändert", "bestaetigt", T.public_bookings[0].status);
+T.public_bookings.length = 0; T.fahrschule_urlaub = []; fehlerTab = "fahrschule_urlaub";
+{ const s = await rufe("action=slots&typ=schalt&lehrer=patrick&date=" + TAG), b = await buche(); ok("Urlaub nicht lesbar → nichts als frei zeigen, nichts buchen", [500, 500, 0], [s.status, b.status, T.public_bookings.length]); }
+fehlerTab = null;
+
 console.warn = warn;
 console.log(bad ? `\nW45-Buchungs-Test: ${bad} von ${n} abweichend` : `\nW45-Buchungs-Test: alle ${n} ok`);
 process.exit(bad ? 1 : 0);
