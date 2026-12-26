@@ -7,6 +7,7 @@
 -- Solange pruefungs_testfahrt_fuer_alle() aus ist: nur Super-Admin. Der Schalter bleibt unberührt.
 -- Gelöscht wird dreifach: täglich um 03:53, bei jedem Speichern, und Lesen zeigt Abgelaufenes nie. Schüler gelöscht oder gewechselt: sofort unsichtbar, spätestens in der Nacht gelöscht.
 -- Bewusst ohne Auslöser auf schueler und ohne Zugriffsregel: An die Tabelle kommt niemand direkt, nur über die Funktionen unten („RLS ohne Policy“ ist gewollt).
+-- Wird t1_01, t4_01 oder t5_01 noch einmal eingespielt: danach IMMER auch 20261225_t6_01 (nach t4_01 allein lehnt der Server Fahrten mit Fehlerpunkten ab, obwohl die App sie anbietet).
 begin;
 set local lock_timeout = '5s'; -- lieber abbrechen und noch einmal, als alle warten lassen
 do $$ begin

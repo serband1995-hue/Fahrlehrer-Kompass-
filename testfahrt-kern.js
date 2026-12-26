@@ -47,7 +47,7 @@
   TK.standZeichen = (stand, erheblich) => SVG(STAND(stand, erheblich));
 
   /* Stellen: Verkehrssituationen. Echte Schilder aus dem Katalog (schilder/kat), fehlende selbst gezeichnet.
-     Was kein Schild ist (abbiegen, Fahrstreifen, merken), steht auf einer weißen Karte mit dünnem Rand. Codes nur erweitern, nie umbenennen. */
+     Was kein Schild ist (abbiegen, umkehren, bremsen, Fahrstreifen, merken), steht auf einer weißen Karte mit dünnem Rand. Codes nur erweitern, nie umbenennen. */
   const FOTO = (datei, b, h) => `<image href="schilder/kat/${datei}.webp" x="${-b / 2}" y="${-h / 2}" width="${b}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
   const DREIECK = (innen) => `<path d="M0-45 49 40H-49Z" fill="#111" stroke="#111" stroke-width="10" stroke-linejoin="round"/><path d="M0-45 49 40H-49Z" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><path d="M0-44 48 39.5H-48Z" fill="#C4161C" stroke="#C4161C" stroke-width="4" stroke-linejoin="round"/><path d="M0-23 30 29H-30Z" fill="#fff"/>${innen}`;
   const KARTE = (innen) => `<rect x="-45" y="-45" width="90" height="90" rx="18" fill="#fff" stroke="#353D49" stroke-width="2.5"/><g fill="none" stroke="#24242A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${innen}</g>`;
@@ -70,6 +70,10 @@
     ["abbiegen_links", "Links abbiegen", KARTE('<path d="M16 27V0Q16-12 4-12H-18M-8-23-19-12-8-1"/>')],
     ["fahrstreifenwechsel", "Fahrstreifenwechsel", KARTE('<path d="M0-28V28" stroke-width="3" stroke-dasharray="8 8"/><path d="M19 27V18C19 2-17 2-17-14V-24M-26-16-17-26-8-16"/>')],
     ["einparken", "Einparken", '<rect x="-47" y="-47" width="94" height="94" rx="9" fill="#fff" stroke="#111" stroke-width="1"/><rect x="-43" y="-43" width="86" height="86" rx="6" fill="#0E84C9"/><path d="M-15 27V-27H4C17-27 24-20 24-10S17 8 4 8H-15" fill="none" stroke="#fff" stroke-width="12"/>'],
+    ["abbiegen_rechts", "Rechts abbiegen", KARTE('<path d="M-16 27V0Q-16-12-4-12H18M8-23 19-12 8-1"/>')],
+    ["autobahn", "Autobahn", FOTO("z330p1", 100, 100), "z330p1"],
+    ["umkehren", "Umkehren", KARTE('<path d="M16 27V-6A15 15 0 0 0-14-6V17M-25 7-14 18-3 7"/>')],
+    ["gefahrbremsung", "Gefahrbremsung", KARTE('<circle r="17"/><path d="M0-9V-.5M0 9V9.1M-23-19A30 30 0 0 0-23 19M23-19A30 30 0 0 1 23 19"/>')],
   ];
   const ORT_BILD = Object.fromEntries(ORTE.map((x) => [x[0], x[2]])), ORT_NAME = Object.fromEntries(ORTE.map((x) => [x[0], x[1]]));
   TK.ORTE = ORTE.map(([o, name, inhalt, datei]) => Object.assign({ o, name }, datei ? { bild: `schilder/kat/${datei}.webp` } : { svg: SVG(inhalt) }));
@@ -135,14 +139,41 @@
     else { const ziel = stellenVon(neu).get(n); if (ziel && ziel.s <= x.s) neu[i] = Object.assign({}, x, { z: n }); }
     return neu;
   };
+  /* Korrekturzüge beim Einparken: nur eine Zahl, sie ändert nie Stand, Zahlen oder Entscheidung. Steht hier und nicht im Katalog, damit sie nie von testfahrt-katalog.js abhängt. */
+  TK.ZUEGE_MAX = 20;
+  TK.hatZuege = (x) => TK.istOrt(x) && x.o === "einparken"; // hier gibt es den Zähler
+  const istZug = (n) => Number.isInteger(n) && n >= 0 && n <= TK.ZUEGE_MAX;
+  TK.zuegeText = (x) => (TK.hatZuege(x) && istZug(x.kz) ? x.kz + (x.kz === 1 ? " Korrekturzug" : " Korrekturzüge") : "");
+  // + von „nicht gezählt“ auf 1; − von 1 auf 0, von 0 auf „nicht gezählt“
+  TK.zuegeSetzen = (liste, i, schritt) => {
+    const neu = (liste || []).slice(), x = neu[i]; if (!TK.hatZuege(x)) return neu;
+    const n = istZug(x.kz) ? x.kz + schritt : schritt > 0 ? 1 : -1, y = Object.assign({}, x); delete y.kz; if (n >= 0) y.kz = Math.min(n, TK.ZUEGE_MAX); neu[i] = y; return neu;
+  };
+  const istSchild = (o) => typeof o === "string" && Object.prototype.hasOwnProperty.call(ORT_NAME, o);
+  // Eigene Schnelltasten, wenn sie gültig sind, sonst die sechs üblichen
+  TK.tasten = (l) => (Array.isArray(l) && l.length === 6 && new Set(l).size === 6 && l.includes("merken") && l.every((o) => istSchild(o)) ? l.slice() : TK.TASTEN.slice());
+  // „Was war es?“: nur eine als „Hier merken“ getippte Stelle bekommt nachträglich ein Schild, auch wieder zurück. Geändert wird nur o. kz bleibt im Handy liegen (Vertippen kostet nichts), gezeigt und gesendet wird es nur bei „Einparken“.
+  TK.benennbar = (x) => TK.istOrt(x) && (x.o === "merken" || x.gemerkt === true);
+  TK.schildSetzen = (liste, i, o) => {
+    const neu = (liste || []).slice(), x = neu[i]; if (!TK.benennbar(x) || !istSchild(o)) return neu;
+    neu[i] = Object.assign({}, x, { o, gemerkt: true }); return neu;
+  };
+
+  // Fehlerpunkte zum Senden: nur Texte in der Form eines Codes, keiner doppelt, keiner aus einem anderen Bereich.
+  // Einen Code, den diese Fassung nicht kennt (oder ohne Katalog-Datei nicht kennen kann), behalten: nichts fällt still weg, der Server lehnt Unbekanntes sichtbar ab.
+  const sauberePunkte = (x) => [...new Set(Array.isArray(x.f) ? x.f : [])].filter((c) => {
+    if (typeof c !== "string" || !/^[a-z_]{3,40}$/.test(c)) return false;
+    const feld = TK.punktFeld ? TK.punktFeld(c) : null; return !feld || feld === x.k;
+  });
   // Zum Senden: nur erlaubte Felder, genau wie der Server sie prüft. null = Eintrag ist unbrauchbar.
   TK.sauber = (x, max) => {
     if (!Number.isFinite(max)) max = 14400;
     if (!x || (x.k !== "ort" && !NAME[x.k])) return null;
     const y = { s: Math.max(0, Math.min(Math.floor(Number(x.s) || 0), Math.floor(max))), k: x.k };
-    if (TK.istOrt(x)) return istNr(x.n) && Object.prototype.hasOwnProperty.call(ORT_NAME, x.o) ? Object.assign(y, { o: x.o, n: x.n }) : null;
+    if (TK.istOrt(x)) return istNr(x.n) && Object.prototype.hasOwnProperty.call(ORT_NAME, x.o) ? Object.assign(y, { o: x.o, n: x.n }, TK.hatZuege(x) && istZug(x.kz) ? { kz: x.kz } : null) : null;
     if (x.e && TK.istFehler(x.k)) y.e = true;
     if (istNr(x.z)) y.z = x.z;
+    if (x.k !== "gut") { const f = sauberePunkte(x); if (f.length) y.f = f; }
     return y;
   };
   TK.sauberListe = (liste, max) => {

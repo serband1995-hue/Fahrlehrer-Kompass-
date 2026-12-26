@@ -4,6 +4,9 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.26.2", datum: "2026-12-26", kurz: "Büro-Nachrichten stören keine Streckenaufnahme mehr.",
+    punkte: ["Die Prüfungstestfahrt wird weiter vorbereitet und ist noch nicht sichtbar.",
+             "Nimmst du gerade eine Strecke auf, wartet eine Nachricht vom Büro, bis du fertig bist. Danach erscheint sie von selbst."] },
   { version: "2026.12.26.1", datum: "2026-12-26", kurz: "Büro am Handy: neue helle Ansicht mit Leiste unten.",
     punkte: ["Büro am Handy: „Heute“ ist jetzt ein Eingang. Oben steht, was überfällig ist, darunter, was heute dran ist. Tippe auf eine Aufgabe, um sie zu lesen, zu ändern oder zu erledigen.",
              "Unten ist immer eine Leiste: Heute, Schüler, Plus, Kalender und Mehr. Das Plus legt je nach Seite einen Schüler, einen Termin oder eine Aufgabe an.",

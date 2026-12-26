@@ -1,6 +1,7 @@
 // W36: Kaltstart ohne Netz. Die App war einmal online (Daten im Gerät, Service Worker hat alles zwischengespeichert),
 // dann wird sie ohne Internet neu geöffnet. Kundennummer und Anschrift kommen nur vom Server und fehlen dann.
 // Erwartet: kein JS-Fehler, kein leerer Bildschirm, Schülerliste und Akte gehen, Akte-Druck ohne Kundennummer/Anschrift-Zeilen.
+// L1 (Prüfungstestfahrt A3): Der Server hat online „punkte: 1“ gemeldet. Nach dem Kaltstart ohne Netz gibt es die Fehlerlisten, den Zähler und die eigenen Tasten trotzdem.
 // Echter Browser, Attrappe statt Datenbank (buero-vorfuehrung.js), erfundene Namen. Es wird nichts verschickt.
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/kaltstart-offline-test.mjs
 import { createRequire } from "node:module";
@@ -53,6 +54,9 @@ await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
 await ctx.addInitScript((d) => {
   if (sessionStorage.getItem("__ohneNetz") === "1") window.__OHNE_NETZ = true;
   window.__FAKE = { tabellen: JSON.parse(d.tabellen), konten: d.konten, session: { user: { id: "fl-1", email: "anton@example.org" } } };
+  // Prüfungstestfahrt: der Server kann Fehlerpunkte (punkte: 1); gesendete Fahrten landen in __TF_GESENDET
+  window.__TF_GESENDET = [];
+  window.__FAKE.rpcs = { pruefungs_testfahrt_stand: () => ({ an: true, regeln: { B: { gesamt: 50, fahrzeit: 25 } }, jahre: 5, punkte: 1 }), pruefungsreife_stand: () => [], pruefungs_testfahrt_speichern: (a) => { window.__TF_GESENDET.push(a.p); return { ok: true, id: a.p.id, neu: true }; } };
 }, { tabellen: JSON.stringify(daten.tabellen), konten: daten.konten });
 
 // ---------- 1. Online: anmelden, Daten holen, Service Worker füllt den Zwischenspeicher ----------
@@ -64,6 +68,10 @@ pruefe("K1 Service Worker aktiv", sw);
 await page.waitForFunction(async () => { const k = await caches.keys(); for (const n of k) { const c = await caches.open(n); if (await c.match("./index.html") || await c.match("index.html")) return true; } return false; }, null, { timeout: 20000 }).catch(() => {});
 const online = await page.evaluate(() => { const s = DB.students.find((x) => x.id === "s4"); return { n: DB.students.length, kn: typeof _kundenNrInfo === "function" && s ? (_kundenNrInfo("s4") || {}).text : null }; });
 pruefe("K2 online: Schüler da, Kundennummer K-00042 sichtbar", online.n > 3 && online.kn === "K-00042", JSON.stringify(online));
+// Wie im Alltag: Der Stand kommt beim Öffnen der App oder der Akte von selbst, der Test fragt ihn nicht eigens ab
+await page.evaluate(() => routeDetail("s4"));
+await page.waitForFunction(() => { try { return JSON.parse(localStorage.getItem("kompass-testfahrt-liste-v1")).punkte === 1; } catch (e) { return false; } }, null, { timeout: 8000 }).catch(() => {});
+pruefe("L1 online: der Stand „punkte: 1“ liegt im Handy", await page.evaluate(() => (JSON.parse(localStorage.getItem("kompass-testfahrt-liste-v1") || "{}")).punkte === 1));
 await page.evaluate(() => { try { save(); } catch (e) {} });
 await warte(page, 600);
 
@@ -101,6 +109,30 @@ const druck = await page.evaluate(() => {
   DRUCK.fenster = alt; return html;
 });
 pruefe("K7 Akte-Druck offline: geht, ohne Kundennummer/Straße/PLZ-Zeilen", druck.length > 500 && !/FEHLER|Kundennummer|Straße:|PLZ und Ort|undefined/.test(druck), druck.slice(0, 160));
+// ---------- L1: Prüfungstestfahrt nach dem Kaltstart ohne Netz ----------
+const tipp = async (s) => { await warte(page, 600); await page.click(s, { timeout: 6000 }); await warte(page, 100); }; // 600 ms: die Sperre gegen Doppeltipps bleibt an wie in echt
+const codes = () => page.evaluate(() => [...document.querySelectorAll("#tfVoll [data-punkt]")].map((b) => b.dataset.code));
+try {
+  const lage = await page.evaluate(() => ({ katalog: !!(window.TK && TK.punktFeld), an: !!(window.TF && TF.an()), ohneNetz: !!window.__OHNE_NETZ }));
+  pruefe("L1a Katalog-Datei kommt aus dem Zwischenspeicher, die App weiß noch, dass der Server es kann", lage.katalog && lage.an && lage.ohneNetz, JSON.stringify(lage));
+  await page.evaluate(() => { localStorage.setItem("kompass-testfahrt-tasten-v1", JSON.stringify({ "fl-1": ["umkehren", "stopp", "merken", "autobahn", "ampel", "gefahrbremsung"] })); routeTestfahrt("s4"); });
+  pruefe("L1b Eingang zu den Schnelltasten ist da", await page.isVisible("#tfTasten"));
+  await tipp("#tfStart");
+  const tasten = await page.evaluate(() => [...document.querySelectorAll("#tfVoll [data-o]")].map((b) => b.dataset.o + (b.querySelector("svg") ? "" : " ohne Bild")).join());
+  pruefe("L1c Fahrt startet ohne Netz mit den eigenen Tasten", tasten === "umkehren,stopp,merken,autobahn,ampel,gefahrbremsung", tasten);
+  const bild = await page.evaluate(async () => { const i = document.querySelector('#tfVoll [data-o="autobahn"] image'); const r = await fetch(i.getAttribute("href")).catch(() => null); return !!r && r.ok; });
+  pruefe("L1d Autobahnschild kommt aus dem Zwischenspeicher", bild);
+  await tipp('#tfVoll [data-o="stopp"]'); await tipp('#tfVoll [data-o="merken"]'); await tipp("#tfPause"); await tipp("#tfEnde"); await tipp("#tfStellen");
+  await tipp('#tfVoll [data-auf="0"]'); const stopp = await codes(), soll = await page.evaluate(() => [TK.PUNKTLISTEN.stopp, TK.PUNKTLISTEN.einparken]);
+  pruefe("L1e Fehlerliste zum STOP-Schild ist da", stopp.length > 0 && stopp.join() === soll[0].join(), stopp.join());
+  await tipp('#tfVoll [data-punkt="0"][data-code="haltlinie"]');
+  const i = await page.evaluate(() => JSON.parse(localStorage.getItem("kompass-testfahrt-v1")).eintraege.findIndex((x) => x.o === "merken"));
+  await tipp(`#tfVoll [data-auf="${i}"]`); await page.selectOption(`#tfVoll [data-schild="${i}"]`, "einparken"); await warte(page, 100); const park = await codes(); await tipp(`#tfVoll [data-zug="${i}"][data-schritt="1"]`);
+  pruefe("L1f „Hier merken“ wird Einparken: Liste und Zähler", park.join() === soll[1].join() && /1 Korrekturzug/.test(await page.evaluate(() => document.querySelector("#tfVoll .tf-zug").textContent)), park.join());
+  await tipp("#tfZu"); await tipp("#tfRunde"); await warte(page, 400);
+  const w = await page.evaluate(() => ((JSON.parse(localStorage.getItem("kompass-testfahrt-offen-v1") || "{}").liste || [])[0] || { p: {} }).p.eintraege || []);
+  pruefe("L1g entschieden ohne Netz: die Fahrt wartet mit Punkt und Zahl", w.some((x) => x.k === "pos" && (x.f || []).join() === "haltlinie" && x.z === 1) && w.some((x) => x.o === "einparken" && x.kz === 1) && !w.some((x) => "neu" in x || "gemerkt" in x), JSON.stringify(w));
+} catch (e) { pruefe("L1 Prüfungstestfahrt nach dem Kaltstart: Ablauf bis zum Ende", false, String(e).slice(0, 300)); }
 pruefe("K8 keine JS-Fehler beim Kaltstart ohne Netz", fehler.length === 0, fehler.join(" | ").slice(0, 400));
 
 // ---------- 3. Netz wieder da: Kundennummer kommt zurück ----------
@@ -110,6 +142,9 @@ await page.evaluate(() => sessionStorage.removeItem("__ohneNetz"));
 await page.reload({ waitUntil: "load", timeout: 20000 });
 await page.waitForFunction(() => typeof _kundenNrInfo === "function" && (_kundenNrInfo("s4") || {}).text === "K-00042", null, { timeout: 15000 }).catch(() => {});
 pruefe("K9 wieder online: Kundennummer wieder da", await page.evaluate(() => typeof _kundenNrInfo === "function" && (_kundenNrInfo("s4") || {}).text === "K-00042"));
+await page.waitForFunction(() => window.__TF_GESENDET.length > 0, null, { timeout: 10000 }).catch(() => {});
+const an = await page.evaluate(() => ({ g: window.__TF_GESENDET.map((p) => p.eintraege), offen: localStorage.getItem("kompass-testfahrt-offen-v1") }));
+pruefe("L1h wieder online: die Fahrt geht von selbst raus, mit Punkt und Zahl, genau einmal", an.g.length === 1 && !an.offen && an.g[0].some((x) => (x.f || []).join() === "haltlinie") && an.g[0].some((x) => x.kz === 1), JSON.stringify(an).slice(0, 300));
 await ctx.close();
 
 console.log(`\nKaltstart-offline-Test: ${ok} ok, ${schlecht} Fehler`);

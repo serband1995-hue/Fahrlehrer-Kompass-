@@ -5,13 +5,14 @@
    - Läuft ohne Internet: Fahrt und fertige Ergebnisse liegen im Handy, bis der Server sie bestätigt.
    - Orte (Teil A2) nur, wenn der Server sie kann (ort_tage) und der Fahrlehrer „Orte merken“ für diese Fahrt einschaltet. Zum Server gehen nur die Orte der Stellen, getrennt vom Nachweis.
      Die gefahrene Linie bleibt im Handy und ist nach der Entscheidung weg. Rechnen: testfahrt-gps-kern.js, GPS und Speicher der Linie: testfahrt-gps.js.
-   - Datenbank: supabase/migrations/20261224_t1_01_pruefungstestfahrt.sql, Stellen 20261225_t4_01, Orte 20261225_t5_01. Rechnen und Schilder: testfahrt-kern.js.
+   - Fehlerpunkte, Korrekturzüge und eigene Schnelltasten (Teil A3) nur, wenn der Server sie kann (punkte). Was schon in einer Fahrt steht, bleibt immer lesbar. Texte und Listen: testfahrt-katalog.js.
+   - Datenbank: supabase/migrations/20261224_t1_01_pruefungstestfahrt.sql, Stellen 20261225_t4_01, Orte 20261225_t5_01, Fehlerpunkte 20261225_t6_01. Rechnen und Schilder: testfahrt-kern.js.
    Nicht zu verwechseln mit der B197-Testfahrt. */
 (function () {
   "use strict";
   if (typeof TK === "undefined" || !TK.zuAlt) return; // auch mit einem älteren Rechenkern aus dem Zwischenspeicher lieber gar nichts als eine halbe Fahrt; nach dem nächsten Öffnen ist alles da
   const TF = (window.TF = {});
-  const K_FAHRT = "kompass-testfahrt-v1", K_OFFEN = "kompass-testfahrt-offen-v1", K_LISTE = "kompass-testfahrt-liste-v1", K_ORTE = "kompass-testfahrt-orte-v1";
+  const K_FAHRT = "kompass-testfahrt-v1", K_OFFEN = "kompass-testfahrt-offen-v1", K_LISTE = "kompass-testfahrt-liste-v1", K_ORTE = "kompass-testfahrt-orte-v1", K_TASTEN = "kompass-testfahrt-tasten-v1";
   const FELDER = "id,schueler_id,schueler_name,fahrlehrer_id,fahrlehrer_name,klasse,beginn,ende,dauer_s,soll_min,fahrzeit_min,eintraege,ergebnis,fahrten,gespeichert_am";
   const e = (s) => esc(s), el = (id) => document.getElementById(id);
   const uid = () => (typeof _authUser !== "undefined" && _authUser ? _authUser.id : null);
@@ -69,13 +70,20 @@
   }
 
   /* ---------- Stand vom Server: darf ich, welche Dauer gilt, welche Fahrten gibt es ---------- */
-  let st = null; // { an, regeln, je: { sid: [Fahrten] }, zeit, ortTage (null = noch nie vom Server gehört) }
-  const stand = () => { if (!st || st.uid !== uid()) st = Object.assign({ an: false, regeln: null, je: {}, zeit: 0, ortTage: null }, lies(K_LISTE) || {}, { uid: uid(), zeit: 0 }); return st; };
+  let st = null; // { an, regeln, je: { sid: [Fahrten] }, zeit, ortTage (null = noch nie vom Server gehört), punkte (0 = der Server kennt keine Fehlerpunkte) }
+  const stand = () => { if (!st || st.uid !== uid()) st = Object.assign({ an: false, regeln: null, je: {}, zeit: 0, ortTage: null, punkte: 0 }, lies(K_LISTE) || {}, { uid: uid(), zeit: 0 }); return st; };
   function standMerken() { // höchstens 60 Schüler, neueste zuerst; voll: lieber keinen als einen alten Stand
     const s = stand(), k = Object.keys(s.je); while (k.length > 60) delete s.je[k.shift()];
-    if (!schreib(K_LISTE, { an: s.an, regeln: s.regeln, jahre: s.jahre, ortTage: s.ortTage, fuerAlle: s.fuerAlle, je: s.je })) weg(K_LISTE);
+    if (!schreib(K_LISTE, { an: s.an, regeln: s.regeln, jahre: s.jahre, ortTage: s.ortTage, punkte: s.punkte, fuerAlle: s.fuerAlle, je: s.je })) weg(K_LISTE);
   }
   TF.an = () => !!(uid() && prof() && !agg() && stand().an);
+  // Ändern (Haken, Zähler, „Was war es?“, eigene Tasten) nur, wenn Server und beide Dateien es können. Zeigen hängt nie daran.
+  const a3 = () => !!(TK.punktFeld && TK.zuegeText) && stand().punkte > 0;
+  const punkteZeile = (x) => (TK.punktFeld ? TK.punkteSatz(x) : Array.isArray(x.f) && x.f.length ? "Einzelne Punkte gerade nicht geladen" : ""); // Katalog-Datei fehlt: sagen statt verschweigen
+  // Rechenkern noch alt, in der Fahrt stehen aber schon neuere Angaben: Er würde sie beim Senden still streichen. Dann erst neu laden, vorher nichts entscheiden
+  const NEU_LADEN = "Bitte die App schließen und neu öffnen. Deine Angaben bleiben im Handy.";
+  const kernZuAlt = (o) => !TK.zuegeText && o.eintraege.some((x) => x && (x.f || x.kz != null || (x.k === "ort" && !TK.ORTE.some((y) => y.o === x.o))));
+  const zuegeZeile = (x) => (TK.zuegeText ? TK.zuegeText(x) : "");
   let standLaedt = null;
   TF.standLaden = (sofort) => {
     const s = stand(), sb = supa(), u = uid(); orteAufraeumen();
@@ -86,9 +94,9 @@
       try {
         const r = await sb.rpc("pruefungs_testfahrt_stand");
         if (uid() !== u) return false;
-        if (r.error) { if (["PGRST202", "42883"].includes(String(r.error.code))) { s.an = false; s.ortTage = 0; s.zeit = Date.now(); standMerken(); } return false; }
+        if (r.error) { if (["PGRST202", "42883"].includes(String(r.error.code))) { s.an = false; s.ortTage = s.punkte = 0; s.zeit = Date.now(); standMerken(); } return false; }
         s.an = !!(r.data && r.data.an); s.regeln = (r.data && r.data.regeln) || null; s.jahre = (r.data && Number(r.data.jahre)) || 0;
-        s.ortTage = Math.max(0, (r.data && Number(r.data.ort_tage)) || 0); s.fuerAlle = !!(r.data && r.data.fuer_alle); s.zeit = Date.now(); standMerken(); orteAufraeumen(); return true;
+        s.ortTage = Math.max(0, (r.data && Number(r.data.ort_tage)) || 0); s.punkte = Math.max(0, (r.data && Number(r.data.punkte)) || 0); s.fuerAlle = !!(r.data && r.data.fuer_alle); s.zeit = Date.now(); standMerken(); orteAufraeumen(); return true;
       } catch (x) { return false; }
     })();
     standLaedt = lauf; return lauf.then((r) => { if (standLaedt === lauf) standLaedt = null; return r; });
@@ -244,10 +252,11 @@
       <h1 class="tf-name">${e(s.name)}</h1>
       <section class="tf-kasten${lt && lt.art === "weg" ? " tf-achtung" : ""}" id="tfKopf"><b>${e(kopf[0])}</b>${kopf.slice(1).concat(lt ? standVom(f) : "").filter(Boolean).map((z) => `<span>${e(z)}</span>`).join("")}</section>
       ${liste.length ? `<section class="tf-kasten tf-liste">${liste.map((x, i) => `<button type="button" data-tf="${e(x.id)}"><span><b>Testfahrt ${liste.length - i}</b><span>${x.klasse !== kl ? "Klasse " + e(x.klasse) + ", " : ""}${tag(x.beginn)}, ${x.ergebnis === "reif" ? "prüfungsreif" : "noch eine Runde"}</span>${TK.ergebnisZeilen(eintraege(x)).map((z) => `<span>${e(z)}</span>`).join("")}${((l) => (l && (meine || x !== f) ? `<span>${e(l.text)}</span>` : ""))(leitung(x))}${x.wartet ? `<span class="tf-wartet">${x.fehler ? "Nicht gespeichert: " + e(x.fehler) : "Wird übertragen, sobald Internet da ist"}</span>` : ""}</span>${WEITER_BILD}</button>`).join("")}</section>` : ""}
-      ${meine ? "" : !regel ? `<section class="tf-kasten"><span>Für diese Klasse gibt es die Prüfungstestfahrt noch nicht.</span></section>` : `<section class="tf-kasten tf-vor"><b>Vor dem Start</b><span>Handy in die Halterung stecken</span><span>${regel.gesamt} Minuten, davon ${regel.fahrzeit} reine Fahrzeit</span><span>Zwei Fahrstunden einplanen</span>${ortAn() ? "" : "<span>Kein Standort wird gespeichert</span>"}${s.form === "B197" ? "<span>Das ist nicht die B197-Testfahrt</span>" : ""}${ortAn() ? '<div id="tfOrtWahl"></div>' : ""}</section>`}
-      ${regel || meine ? `<div class="tf-start${!meine && ortAn() ? " eng" : ""}">${STARTBILD()}<button type="button" class="tf-voll" id="tfStart">${!meine ? "Testfahrt starten" : o.phase === "fahrt" || o.phase === "pause" ? "Testfahrt fortsetzen" : "Testfahrt auswerten"}</button></div>` : ""}
+      ${meine ? "" : !regel ? `<section class="tf-kasten"><span>Für diese Klasse gibt es die Prüfungstestfahrt noch nicht.</span></section>` : `<section class="tf-kasten tf-vor"><b>Vor dem Start</b><span>Handy in die Halterung stecken</span><span>${regel.gesamt} Minuten, davon ${regel.fahrzeit} reine Fahrzeit</span><span>Zwei Fahrstunden einplanen</span>${ortAn() ? "" : "<span>Kein Standort wird gespeichert</span>"}${s.form === "B197" ? "<span>Das ist nicht die B197-Testfahrt</span>" : ""}${ortAn() ? '<div id="tfOrtWahl"></div>' : ""}${a3() ? zeile("tfTasten", "Schnelltasten ändern") : ""}</section>`}
+      ${regel || meine ? `<div class="tf-start${!meine && (ortAn() || a3()) ? " eng" : ""}">${STARTBILD()}<button type="button" class="tf-voll" id="tfStart">${!meine ? "Testfahrt starten" : o.phase === "fahrt" || o.phase === "pause" ? "Testfahrt fortsetzen" : "Testfahrt auswerten"}</button></div>` : ""}
     </div>`;
     ortWahlMalen(s); const b = el("tfStart"); if (b) b.addEventListener("click", () => (meine ? TF.weiter() : TF.start(sid)));
+    const ta = el("tfTasten"); if (ta) ta.addEventListener("click", () => tasten(sid));
     view.querySelectorAll("[data-tf]").forEach((x) => x.addEventListener("click", () => routeTestfahrtAnsehen(x.dataset.tf)));
     if (!ohneLaden) TF.standLaden().then(() => TF.listeLaden(sid)).then((neu) => { if (neu || veraltet.has(sid)) auffrischen(); TF.senden(); });
   };
@@ -287,7 +296,7 @@
   const strich = (innen, box = 24) => `<svg class="tf-li" viewBox="0 0 ${box} ${box}" aria-hidden="true" focusable="false">${innen}</svg>`;
   const X_BILD = strich('<path d="M6 6 18 18M18 6 6 18"/>'), ZURUECK_BILD = strich('<path d="M14.5 5.5 8 12 14.5 18.5"/>'), WEITER_BILD = strich('<path d="M9.5 5.5 16 12 9.5 18.5"/>'), AUF_BILD = strich('<path d="M6 9.5 12 15.5 18 9.5"/>'), HAKEN_BILD = strich('<path d="M5 12.7 10 17.5 19.5 7"/>');
   // Weiche Trennstellen: nur bei großer Schrift oder schmalem Handy sichtbar
-  const TRENN = { Beobachtung: "Beob&shy;achtung", Verständigung: "Verstän&shy;digung", Bedienung: "Bedie&shy;nung", "Einbahnstraße": "Einbahn&shy;straße", Fahrstreifenwechsel: "Fahrstreifen&shy;wechsel", Bahnübergang: "Bahn&shy;übergang", Vorfahrtstraße: "Vorfahrt&shy;straße" };
+  const TRENN = { Beobachtung: "Beob&shy;achtung", Verständigung: "Verstän&shy;digung", Bedienung: "Bedie&shy;nung", "Einbahnstraße": "Einbahn&shy;straße", Fahrstreifenwechsel: "Fahr&shy;streifen&shy;wechsel", Bahnübergang: "Bahn&shy;übergang", Vorfahrtstraße: "Vorfahrt&shy;straße", Gefahrbremsung: "Gefahr&shy;bremsung", Fahrradstraße: "Fahrrad&shy;straße", Zebrastreifen: "Zebra&shy;streifen", Kreisverkehr: "Kreis&shy;verkehr", Spielstraße: "Spiel&shy;straße", Einparken: "Ein&shy;parken" };
   const trenn = (n) => TRENN[n] || e(n);
   // Flache Schilder: nur ihr Ausschnitt, damit sie größer stehen können
   const BREIT = ["anlieger_frei", "einbahnstrasse"], tastenBild = (o) => { const b = TK.bild({ k: "ort", o }); return BREIT.includes(o) ? b.replace('viewBox="-54 -54 108 108"', 'viewBox="-54 -31 108 62"') : b; };
@@ -301,20 +310,20 @@
     const o = fahrt(); if (o) { if (o.sid !== sid) toast(`Die Testfahrt mit ${vorname(o.name)} ist noch nicht entschieden.`); TF.weiter(); return; }
     const jetzt = Date.now(), id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
     const gps = ortAn() && ortWahl; ortWahl = false; linieDa = null; geraet.raeumen(gps ? id : null);
-    if (!merke({ id, sid, gps, name: s.name, umschreiber: !!s.umschreiber, klasse: kl, soll: { gesamt: soll.gesamt, fahrzeit: soll.fahrzeit }, phase: "fahrt", beginn: new Date(jetzt).toISOString(), ende: null, seit: jetzt, gefahren: 0, zuletzt: jetzt, eintraege: [] })) { toast(VOLL + ". Bitte erst Platz schaffen."); return; }
+    if (!merke({ id, sid, gps, name: s.name, umschreiber: !!s.umschreiber, klasse: kl, soll: { gesamt: soll.gesamt, fahrzeit: soll.fahrzeit }, tasten: a3() ? meineTasten() : TK.TASTEN.slice(), phase: "fahrt", beginn: new Date(jetzt).toISOString(), ende: null, seit: jetzt, gefahren: 0, zuletzt: jetzt, eintraege: [] })) { toast(VOLL + ". Bitte erst Platz schaffen."); return; }
     TF.weiter();
   };
   TF.weiter = () => { const o = fahrt(); if (!o || agg()) return; if (o.phase === "fahrt") fahrtMalen(); else if (o.phase === "pause") pauseMalen(); else auswertung(); };
   // Was ein zweites Fenster ändert, gilt auch hier: Pause, Ende, Entscheidung, gelöschte Stelle
   function abgleich() {
-    if (!TF.offen() || ansicht === "frage") return; const o = fahrt();
+    if (!TF.offen() || ["frage", "tasten", "tausch"].includes(ansicht)) return; const o = fahrt(); // die Schnelltasten gehören zu keiner Fahrt
     if (!o) { stopp(); linieWeg(); schliessen(); return; }
     if (ansicht === "fahrt" && o.id !== gezeigt) { TF.weiter(); return; } // dort schon die nächste Fahrt begonnen
     const soll = ansicht === "fahrt" || ansicht === "pause" ? ansicht : "auswertung";
     if ((o.phase === "fahrt" || o.phase === "pause" ? o.phase : "auswertung") !== soll) { TF.weiter(); return; }
-    if (ansicht === "fahrt") zahlen(); else if (ansicht === "auswertung") auswertung(); else if (ansicht === "stellen") blattMalen(); else if (ansicht === "linie") linieHolen(o.id);
+    if (ansicht === "fahrt") zahlen(); else if (ansicht === "auswertung") auswertung(); else if (ansicht === "stellen") blattNeu(); else if (ansicht === "linie") linieHolen(o.id); else if (ansicht === "nachweis") nachweisAlt(o);
   }
-  window.addEventListener("storage", (ev) => { if (ev.key === K_FAHRT || ev.key === null) abgleich(); });
+  window.addEventListener("storage", (ev) => { if (ev.key === K_FAHRT || ev.key === null) abgleich(); if (ansicht === "tasten" && ev.key === K_TASTEN) tastenMalen(); });
   function ausfallFragen() {
     const o = fahrt(), s = o ? TK.ausfall(o, Date.now()) : 0; if (!s || o.phase !== "fahrt") return false;
     if (s > TK.DAUER_MAX) { if (!merke(TK.nachAusfall(o, Date.now(), false))) return false; stopp(); auswertung(); hinweis("Die App war lange zu. Gezählt ist nur die Zeit bis dahin."); return true; }
@@ -330,7 +339,7 @@
     const o = fahrt(); ansicht = "fahrt"; gezeigt = o.id; linieDa = null; if (o.gps) geraet.start(o.id); // jedes Öffnen beginnt einen neuen Abschnitt
     const d = voll("tf-dunkel tf-fahrt", "Prüfungstestfahrt läuft");
     d.innerHTML = `${fahrtKopf(o, `<div class="tf-uhr"><b id="tfUhr" role="timer"></b><span id="tfVon"></span></div><button type="button" class="tf-pauseknopf" id="tfPause" aria-label="Pause"><svg class="tf-li" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20.5" opacity=".62"/><path d="M18 15.5V28.5M26 15.5V28.5" stroke-width="2.2"/></svg></button>`, o.gps)}
-      <div class="tf-zonen"><div class="tf-rand" role="group" aria-label="Stellen">${TK.TASTEN.map((k) => `<button type="button" class="tf-schild${BREIT.includes(k) ? " breit" : ""}" data-o="${k}"><span class="tf-steht"><span class="tf-bild">${tastenBild(k)}<i class="tf-zahl2" hidden></i></span><span class="tf-tafel"><span>${trenn(TK.ortName(k))}</span></span></span></button>`).join("")}</div>
+      <div class="tf-zonen"><div class="tf-rand" role="group" aria-label="Stellen">${(TK.tasten ? TK.tasten(o.tasten) : TK.TASTEN).map((k) => `<button type="button" class="tf-schild${BREIT.includes(k) ? " breit" : ""}" data-o="${k}"><span class="tf-steht"><span class="tf-bild">${tastenBild(k)}<i class="tf-zahl2" hidden></i></span><span class="tf-tafel"><span>${trenn(TK.ortName(k))}</span></span></span></button>`).join("")}</div>
       <div class="tf-bahn" role="group" aria-label="Bewertungen">${TK.FELDER.filter((x) => x[0] !== "stop").map(([k, n]) => `<button type="button" class="tf-wert" data-k="${k}"><span class="tf-kreis">${TK.schild(k)}<i class="tf-zahl2" hidden></i></span><span class="tf-wort">${trenn(n)}</span></button>`).join("")}</div></div>
       <div class="tf-unten"><div class="tf-leiste"><span class="tf-letztbild" id="tfLetztBild"></span><span class="tf-letzt" id="tfLetzt" role="status"></span><button type="button" class="tf-schwer" id="tfSchwer" aria-pressed="false"><span>${HAKEN_BILD}Erheblich</span></button><button type="button" class="tf-rueck" id="tfZurueck" aria-label="Letzten Eintrag löschen">${strich('<path d="M9 5 4.5 9.5 9 14M5 9.5H14.5a5 5 0 0 1 0 10H9"/>')}</button></div>
       <button type="button" class="tf-eingriff" data-k="stop">${TK.schild("stop")}<span>Eingriff</span><i class="tf-zahl2" hidden></i></button></div>`;
@@ -432,7 +441,7 @@
     // Zu alt: gleich sagen, nicht erst nach den Unterschriften
     const alt = () => { if (!TK.zuAlt(o.beginn)) return false; hinweis(`${ZU_ALT} Verwerfen geht unter „${alle(l)} ansehen“.`); return true; }; alt();
     if (mitLinie) { el("tfLinie").addEventListener("click", () => linie("auswertung")); linieHolen(o.id); }
-    const gilt = () => { const x = fahrt(); if (x && x.id === o.id && x.phase === "auswertung") return !alt(); abgleich(); return false; };
+    const gilt = () => { const x = fahrt(); if (x && x.id === o.id && x.phase === "auswertung") { if (kernZuAlt(x)) { hinweis(NEU_LADEN); return false; } return !alt(); } abgleich(); return false; };
     el("tfZu").addEventListener("click", schliessen); el("tfStellen").addEventListener("click", () => { offenTeil = null; stellen(); }); el("tfWeiter").addEventListener("click", weiterfahren);
     el("tfRunde").addEventListener("click", () => { if (gilt() && (fehlt > 0 || confirm("„Noch eine Runde“ speichern? Diese Fahrt kann danach nicht mehr „Prüfungsreif“ werden."))) fertig("runde"); });
     el("tfReif").addEventListener("click", () => { if (!gilt()) return; if (fehlt > 0) hinweis(`Für „Prüfungsreif“ fehlen noch ${TK.minuten(Math.ceil(fehlt / 60) * 60)}.`); else nachweis(); });
@@ -444,45 +453,131 @@
   function schliessen() { const o = fahrt(); zu(); if (o && schueler(o.sid)) routeTestfahrt(o.sid); else routeDashboard(); }
 
   /* ---------- Alle Stellen: ein Blatt, die Straße läuft links mit. Auch in der gespeicherten Fahrt, dort nur zum Lesen ---------- */
-  let offenTeil = null; // Nummer des aufgeklappten Eintrags in der Liste
+  let offenTeil = null, offenX = null; // Nummer des aufgeklappten Eintrags in der Liste und der Eintrag selbst, wie zuletzt gezeichnet
   const minute = (x) => "Minute " + (Math.floor(x.s / 60) + 1);
   const gradHTML = (x) => `<small${x.e && grad(x) ? ' class="tf-ernst"' : ""}>${grad(x)}</small>`;
   const mitOrt = (x) => !!(x.g && x.g.p);
+  const leise = (t) => (t ? `<span class="tf-punkte">${e(t)}</span>` : "");
+  const schwerHTML = (x, i, name) => `<div class="tf-feldz"><span>${name ? `<small>Wie schwer?</small>${trenn(TK.name(x.k))}` : "Wie schwer?"}</span><span class="tf-wahl">${[["", "leicht"], ["1", "erheblich"]].map(([w, t]) => `<button type="button" data-schwer="${i}" data-wert="${w}" aria-pressed="${!!x.e === !!w}">${t}</button>`).join("")}</span></div>`;
+  // Fehlerpunkte zum Abhaken, an der Stelle und am einzelnen Eintrag
+  const punkteHTML = (liste, i, titel) => ((l) => (!l.length ? "" : `<div class="tf-plist"><h3 id="tfWas">${titel}</h3><div role="group" aria-labelledby="tfWas">${l.map((p) => `<button type="button" class="tf-punkt" role="checkbox" aria-checked="${p.an}" data-punkt="${i}" data-code="${p.c}" aria-label="${e(p.text)}, ${e(TK.name(p.k))}"><span class="tf-ring">${HAKEN_BILD}</span><span>${e(p.text)}</span>${p.k === "stop" ? "" : `<span class="tf-pz">${TK.schild(p.k)}</span>`}</button>`).join("")}</div></div>`))(TK.punkteFuer(liste, i));
+  // „Hier merken“ nachträglich benennen: zuerst, was auf den üblichen Tasten fehlt
+  const ZUERST = ["einparken", "umkehren", "autobahn", "gefahrbremsung", "abbiegen_links", "abbiegen_rechts"];
+  const schildHTML = (x, i) => { const platz = (o) => (ZUERST.indexOf(o) + 1 || 99), l = TK.ORTE.filter((y) => y.o !== "merken").sort((a, b) => platz(a.o) - platz(b.o));
+    return `<label class="tf-feldz"><span>Was war es?</span><span class="tf-bezug"><select data-schild="${i}"><option value="merken">noch nicht gewählt</option>${l.map((y) => `<option value="${y.o}"${y.o === x.o ? " selected" : ""}>${e(y.name)}</option>`).join("")}</select>${AUF_BILD}</span></label>`; };
+  const zugHTML = (x, i) => { const t = TK.zuegeText(x), knopf = (schritt, name, bild, aus) => `<button type="button" data-zug="${i}" data-schritt="${schritt}" aria-label="${name}"${aus ? " disabled" : ""}><span>${bild}</span></button>`;
+    return `<div class="tf-zug" role="group" aria-label="Korrekturzüge">${knopf(-1, "Ein Korrekturzug weniger", strich('<path d="M6 12H18"/>'), !t)}<span aria-live="polite">${t ? `<b>${x.kz}</b> ${e(t.replace(/^\d+ /, ""))}` : "Korrekturzüge nicht gezählt"}</span>${knopf(1, "Ein Korrekturzug mehr", strich('<path d="M6 12H18M12 6V18"/>'), t && x.kz >= TK.ZUEGE_MAX)}${t ? "" : "<p>Kein Korrekturzug? Tippe einmal Plus und einmal Minus.</p>"}</div>`; };
+  // Aufgeklappte Stelle: was war es, was war hier, wie schwer, Korrekturzüge
+  const stelleHTML = (liste, x, i, teile) => { const schwer = teile.filter((t) => TK.istFehler(t.x.k) && TK.punkteVon(t.x).length);
+    return `${TK.benennbar(x) ? schildHTML(x, i) : ""}${punkteHTML(liste, i, "Was war hier?")}<p class="tf-satz">Ein Haken zählt als leichter Fehler. Wie schwer er war, stellst du darunter ein.</p>${schwer.length ? `<div class="tf-schwere${schwer.length < 3 ? " haftet" : ""}">${schwer.map((t) => schwerHTML(t.x, t.i, true)).join("")}</div>` : ""}${TK.hatZuege(x) ? zugHTML(x, i) : ""}`; };
   function blattHTML(liste, lesen, gps) {
-    const orte = liste.filter(TK.istOrt).sort((a, b) => a.s - b.s);
+    const orte = liste.filter(TK.istOrt).sort((a, b) => a.s - b.s), mehr = !lesen && a3();
     const kopf = (i, klasse, innen) => (lesen ? `<div class="${klasse}">${innen}</div>` : `<button type="button" class="${klasse}" data-auf="${i}" aria-expanded="${offenTeil === i}">${innen}${AUF_BILD}</button>`);
-    const feld = (x, i, hat) => {
+    const feld = (x, i, teile) => {
       if (lesen || offenTeil !== i) return ""; const n = e(TK.titel(x)), ziele = orte.filter((y) => y.s <= x.s), jetzt = ziele.some((y) => y.n === x.z) ? x.z : 0;
-      return `<div class="tf-feld">${TK.istFehler(x.k) ? `<div class="tf-feldz"><span>Wie schwer?</span><span class="tf-wahl">${[["", "leicht"], ["1", "erheblich"]].map(([w, t]) => `<button type="button" data-schwer="${i}" data-wert="${w}" aria-pressed="${!!x.e === !!w}">${t}</button>`).join("")}</span></div>` : ""}
+      return `<div class="tf-feld">${TK.istFehler(x.k) ? schwerHTML(x, i) : ""}${!mehr ? "" : TK.istOrt(x) ? stelleHTML(liste, x, i, teile) : punkteHTML(liste, i, x.k === "stop" ? "Wie hast du eingegriffen?" : "Was genau?")}
         ${TK.istOrt(x) ? (!gps ? "" : mitOrt(x) ? `<button type="button" class="tf-feldz weiter" data-ort="${i}"><span>Ort auf der Linie zeigen</span>${WEITER_BILD}</button>` : `<div class="tf-feldz leise">Ohne Ort</div>`) : `<label class="tf-feldz"><span>Gehört zu</span><span class="tf-bezug"><select data-bezug="${i}"><option value="">keiner Stelle</option>${ziele.map((y) => `<option value="${y.n}"${y.n === jetzt ? " selected" : ""}>${e(TK.titel(y))}, Min. ${Math.floor(y.s / 60) + 1}</option>`).join("")}</select>${AUF_BILD}</span></label>`}
-        <button type="button" class="tf-feldz rot" data-weg="${i}">${n} löschen</button>${hat ? `<p>Die Bewertungen bleiben, dann ohne Stelle.</p>` : ""}</div>`;
+        <button type="button" class="tf-feldz rot" data-weg="${i}">${n} löschen</button>${teile && teile.length ? `<p>Die Bewertungen bleiben, dann ohne Stelle.</p>` : ""}</div>`;
     };
     return `<section class="tf-blatt${lesen ? " nurlesen" : ""}">${TK.gruppen(liste).map((g) => {
-      if (!g.ort) { const { x, i } = g.teile[0]; return `<div class="tf-gruppe">${kopf(i, "tf-gk", `<span class="tf-gb klein">${TK.schild(x.k)}</span><span class="tf-gt"><b>${trenn(TK.name(x.k))}</b><span>${minute(x)}${orte.length ? ", ohne Stelle" : ""}</span></span>${gradHTML(x)}`)}${feld(x, i)}</div>`; }
+      if (!g.ort) { const { x, i } = g.teile[0]; return `<div class="tf-gruppe">${kopf(i, "tf-gk", `<span class="tf-gb klein">${TK.schild(x.k)}</span><span class="tf-gt"><b>${trenn(TK.name(x.k))}</b><span>${minute(x)}${orte.length ? ", ohne Stelle" : ""}</span>${leise(punkteZeile(x))}</span>${gradHTML(x)}`)}${feld(x, i)}</div>`; }
       const st = TK.standOrt(liste, g.ort.n);
-      return `<div class="tf-gruppe">${kopf(g.i, "tf-gk", `<span class="tf-gb">${TK.bild(g.ort)}</span><span class="tf-gt"><b>${trenn(TK.titel(g.ort))}</b><span>${minute(g.ort)}</span></span><span class="tf-st">${TK.standZeichen(st, hatSchwer(g.teile))}<span>${STAND[st]}</span></span>${lesen ? `<span class="tf-kplatz" data-platz="${g.ort.n}" hidden></span>` : ""}`)}${feld(g.ort, g.i, g.teile.length)}
-        ${g.teile.map(({ x, i }) => kopf(i, "tf-teil", `<span class="tf-ki">${TK.schild(x.k)}</span><span>${trenn(TK.name(x.k))}</span>${gradHTML(x)}`) + feld(x, i)).join("")}</div>`;
+      return `<div class="tf-gruppe">${kopf(g.i, "tf-gk", `<span class="tf-gb">${TK.bild(g.ort)}</span><span class="tf-gt"><b>${trenn(TK.titel(g.ort))}</b><span>${minute(g.ort)}${((t) => (t ? `, <span class="tf-nb">${t.replace("Korrekturzü", "Korrektur&shy;zü")}</span>` : ""))(zuegeZeile(g.ort))}</span></span><span class="tf-st">${TK.standZeichen(st, hatSchwer(g.teile))}<span>${STAND[st]}</span></span>${lesen ? `<span class="tf-kplatz" data-platz="${g.ort.n}" hidden></span>` : ""}`)}${feld(g.ort, g.i, g.teile)}
+        ${g.teile.map(({ x, i }) => kopf(i, "tf-teil", `<span class="tf-ki">${TK.schild(x.k)}</span><span>${trenn(TK.name(x.k))}${leise(punkteZeile(x))}</span>${gradHTML(x)}`) + feld(x, i)).join("")}</div>`;
     }).join("")}</section>`;
   }
   function stellen() {
     const o = fahrt(); if (!o) { zu(); routeDashboard(); return; } if (o.phase !== "auswertung") { TF.weiter(); return; } ansicht = "stellen"; const d = voll("tf-gruen", "Alle Stellen");
-    d.innerHTML = `${kopfZurueck("Alle Stellen")}<div class="tf-roll"><div id="tfBlatt"></div><p class="tf-hinweis" id="tfHinweis" role="status" hidden></p><div class="tf-ende"><button type="button" id="tfWeiter">Weiterfahren</button><button type="button" class="rot" id="tfVerwerfen">Testfahrt verwerfen</button></div></div>`;
+    d.innerHTML = `${kopfZurueck("Alle Stellen")}<div class="tf-roll"><p class="tf-klein" id="tfBlattSatz" hidden></p><div id="tfBlatt"></div><p class="tf-hinweis" id="tfHinweis" role="status" hidden></p><div class="tf-ende"><button type="button" id="tfWeiter">Weiterfahren</button><button type="button" class="rot" id="tfVerwerfen">Testfahrt verwerfen</button></div></div>`;
     el("tfZu").addEventListener("click", auswertung); el("tfWeiter").addEventListener("click", weiterfahren);
     el("tfVerwerfen").addEventListener("click", () => { if (!confirm("Diese Testfahrt wirklich verwerfen? Sie ist dann weg.")) return; const x = fahrt(); if (x && x.id === o.id) { weg(K_FAHRT); linieWeg(); } zu(); if (schueler(o.sid)) routeTestfahrt(o.sid); else routeDashboard(); });
     blattMalen();
   }
+  // Die aufgeklappte Stelle zeigen. Ist sie höher als der Platz, steht ihr Name oben, damit man immer weiß, worum es geht
+  function feldZeigen() {
+    const f = document.querySelector("#tfBlatt .tf-feld"), r = f && f.closest(".tf-roll"), k = f && f.previousElementSibling; if (!r || !k) return;
+    const hoch = f.getBoundingClientRect().bottom - k.getBoundingClientRect().top > r.clientHeight; (hoch ? k : f).scrollIntoView({ block: hoch ? "start" : "nearest" });
+  }
+  // Das haftende „Wie schwer?“ wächst mit jedem Bereich: Die gerade angetippte Zeile bleibt darüber sichtbar
+  function zeileFrei(b) {
+    const h = b && b.closest(".tf-feld").querySelector(".tf-schwere.haftet"), zuviel = h ? b.getBoundingClientRect().bottom - h.getBoundingClientRect().top : 0;
+    if (zuviel > 0) b.closest(".tf-roll").scrollTop += Math.ceil(zuviel);
+  }
+  // Ein zweites Fenster oder die Linie hat die Liste geändert: neu zeichnen, aber nie, solange hier eine Auswahlliste offen sein kann. Aufgeklappt bleibt derselbe Eintrag, nicht dieselbe Nummer.
+  let blattWartet = false;
+  const auswahlOffen = () => { const a = document.activeElement; return !!a && a.tagName === "SELECT" && !!a.closest("#tfBlatt"); };
+  function blattNeu() { if (auswahlOffen()) { blattWartet = true; return; } offenFolgen(); blattMalen(); }
+  document.addEventListener("focusout", () => { if (blattWartet) setTimeout(() => { if (blattWartet && ansicht === "stellen") blattNeu(); }, 300); }); // erst nach dem Tipp, der die Auswahl verlassen hat
+  const kennung = (x) => JSON.stringify([Number(x.s) || 0, x.k, x.o, x.n, x.z, !!x.e, x.f, x.kz]);
+  function offenFolgen() {
+    const o = fahrt(), l = o ? eintraege(o) : [], x = offenX; if (offenTeil === null || !x) { offenTeil = null; return; }
+    const alle2 = l.map((y, i) => [y, i]).filter(([y]) => (TK.istOrt(x) ? TK.istOrt(y) && y.n === x.n : y.k === x.k && y.s === x.s)), genau = alle2.filter(([y]) => kennung(y) === kennung(x)), t = alle2.length === 1 ? alle2 : genau;
+    offenTeil = t.length === 1 ? t[0][1] : null;
+  }
   function blattMalen(fokus) {
-    const k = el("tfBlatt"), o = fahrt(); if (!k) return; if (!o || o.phase !== "auswertung") { stellen(); return; }
-    const l = eintraege(o), titel = document.querySelector("#tfVoll .tf-titel h2"); if (titel) titel.textContent = alle(l); k.innerHTML = l.length ? blattHTML(l, false, !!o.gps && hatGps) : `<section class="tf-kasten"><span>Nichts eingetragen.</span></section>`;
-    // Immer mit dem Stand im Speicher rechnen; in einem zweiten Fenster schon entschieden: nicht wieder anlegen
-    const aendern = (i, tun) => { const x = fahrt(), alt = l[i], y = x && x.eintraege[i]; if (!x || x.id !== o.id || x.phase !== "auswertung") { stellen(); return false; } if (!y || y.k !== alt.k || Number(y.s) !== alt.s) { offenTeil = null; blattMalen(); return false; } x.eintraege = tun(x.eintraege, y); if (!merke(x)) hinweis(VOLL + "."); return true; };
+    const k = el("tfBlatt"), o = fahrt(); if (!k) return; blattWartet = false; if (!o || o.phase !== "auswertung") { stellen(); return; }
+    const l = eintraege(o), titel = document.querySelector("#tfVoll .tf-titel h2"), rolle = k.closest(".tf-roll"), oben = rolle.scrollTop; if (titel) titel.textContent = alle(l);
+    const satz = el("tfBlattSatz"); satz.hidden = !l.length || !a3(); satz.textContent = `Tippe ${l.some(TK.istOrt) ? "eine Stelle" : "einen Eintrag"} an und hake ab, was war.`;
+    offenX = offenTeil === null ? null : l[offenTeil] || null; k.innerHTML = l.length ? blattHTML(l, false, !!o.gps && hatGps) : `<section class="tf-kasten"><span>Nichts eingetragen.</span></section>`; rolle.scrollTop = oben; // die Liste springt beim Abhaken nicht
+    // Immer mit dem Stand im Speicher rechnen; in einem zweiten Fenster schon entschieden: nicht wieder anlegen. Steht dort inzwischen etwas anderes: nichts ändern, neu zeichnen
+    const aendern = (i, tun) => {
+      const x = fahrt(), alt = l[i], y = x && x.eintraege[i]; if (!x || x.id !== o.id || x.phase !== "auswertung") { stellen(); return false; }
+      if (!y || kennung(y) !== kennung(alt)) { offenFolgen(); blattMalen(); return false; }
+      const neu = tun(x.eintraege, y); if (neu.length > HOECHSTENS && neu.length > x.eintraege.length) { hinweis(`Mehr als ${HOECHSTENS} Einträge gehen nicht.`); return false; }
+      x.eintraege = neu; if (merke(x)) hinweis(""); else hinweis(VOLL + "."); return true;
+    };
     const an = (attr, art, tun) => k.querySelectorAll(`[data-${attr}]`).forEach((b) => b.addEventListener(art, () => tun(+b.dataset[attr], b)));
-    an("auf", "click", (i) => { offenTeil = offenTeil === i ? null : i; blattMalen(`[data-auf="${i}"]`); const f = k.querySelector(".tf-feld"); if (f) f.scrollIntoView({ block: "nearest" }); });
+    an("auf", "click", (i) => { offenTeil = offenTeil === i ? null : i; blattMalen(`[data-auf="${i}"]`); feldZeigen(); });
     an("schwer", "click", (i, b) => { if (aendern(i, (li, y) => { if (b.dataset.wert) y.e = true; else delete y.e; return li; })) blattMalen(`[data-schwer="${i}"][data-wert="${b.dataset.wert}"]`); });
-    an("bezug", "change", (i, b) => { if (aendern(i, (li) => TK.umhaengen(li, i, b.value ? Number(b.value) : null))) { blattMalen(`[data-bezug="${i}"]`); const f = k.querySelector(".tf-feld"); if (f) f.scrollIntoView({ block: "nearest" }); } });
+    an("bezug", "change", (i, b) => { if (aendern(i, (li) => TK.umhaengen(li, i, b.value ? Number(b.value) : null))) { blattMalen(`[data-bezug="${i}"]`); feldZeigen(); } });
     an("weg", "click", (i) => { if (aendern(i, (li) => TK.loeschen(li, i))) { offenTeil = null; sperren(); blattMalen(); el("tfVoll").focus({ preventScroll: true }); } });
     an("ort", "click", (i) => linie("stellen", l[i].n));
+    // Gewünscht ist das Gegenteil dessen, was hier gezeichnet ist, nicht dessen, was im Speicher steht
+    an("punkt", "click", (i, b) => { const c = b.dataset.code; if (aendern(i, (li) => TK.punktSetzen(li, i, c, b.getAttribute("aria-checked") !== "true"))) { if (TK.istOrt(l[i])) offenFolgen(); const da = `[data-punkt="${offenTeil}"][data-code="${c}"]`; blattMalen(da); zeileFrei(k.querySelector(da)); } });
+    an("zug", "click", (i, b) => { const w = Number(b.dataset.schritt); if (aendern(i, (li) => TK.zuegeSetzen(li, i, w))) { blattMalen(`[data-zug="${i}"][data-schritt="${w}"]:enabled`); if (!k.contains(document.activeElement)) k.querySelector(`[data-zug="${i}"]:enabled`).focus({ preventScroll: true }); } });
+    an("schild", "change", (i, b) => { if (aendern(i, (li) => TK.schildSetzen(li, i, b.value))) blattMalen(`[data-schild="${i}"]`); });
     const f = fokus && k.querySelector(fokus); if (f) f.focus({ preventScroll: true });
+  }
+
+  /* ---------- Schnelltasten: welche sechs Schilder in der nächsten Fahrt stehen. Liegt im Handy, je Konto, ohne Schülerdaten; bleibt beim Abmelden ---------- */
+  let tastenSid = null, tastenWahl = null, tastenOben = 0; // Schüler, von dem man kam; gewählter Platz (0 bis 5); Rollstand dort
+  const tastenAlle = () => { const o = roh(K_TASTEN); return o && !Array.isArray(o) ? o : {}; };
+  const meineTasten = () => { try { return TK.tasten(tastenAlle()[uid()]); } catch (x) { return TK.TASTEN.slice(); } }; // Kaputtes stört nie eine Fahrt
+  function tastenMerken(l) { // null = wie am Anfang
+    const o = tastenAlle(); if (l) o[uid()] = l; else delete o[uid()];
+    try { localStorage.setItem(K_TASTEN, JSON.stringify(o)); hinweis(""); return true; } catch (x) { hinweis(VOLL + "."); return false; }
+  }
+  function tasten(sid) {
+    if (sid) { tastenSid = sid; tastenWahl = null; tastenOben = view.scrollTop; } ansicht = "tasten";
+    const d = voll("tf-hell tf-tasten", "Schnelltasten"); d.innerHTML = `${kopfZurueck("Schnelltasten")}<p class="tf-nurvor" id="tfPlatz" role="status"></p><div class="tf-tk" id="tfTk"></div><p class="tf-hinweis" id="tfHinweis" role="status" hidden></p>`;
+    el("tfZu").setAttribute("aria-label", "Zurück"); el("tfZu").addEventListener("click", tastenZu); tastenMalen(sid ? "" : "wahl");
+  }
+  function tastenZu() { const sid = tastenSid; zu(); TF.seite(sid, true); view.scrollTop = tastenOben; const b = el("tfTasten"); if (b) b.focus({ preventScroll: true }); }
+  // Nur der Inhalt: ohne Tippsperre, damit schnelles Verschieben jeden Tipp zählt
+  function tastenMalen(fokus) {
+    const k = el("tfTk"); if (!k) return; const l = meineTasten(), w = tastenWahl, o = w === null ? null : l[w], fest = o === "merken";
+    k.innerHTML = `<p class="tf-klein tf-tksatz">Tippe auf eine Taste. Dann kannst du sie verschieben oder austauschen.</p>
+      <div class="tf-tkfeld" role="group" aria-label="Die sechs Schnelltasten">${l.map((c, i) => `<button type="button" data-taste="${i}" aria-pressed="${i === w}" aria-label="${e(TK.ortName(c))}, Platz ${i + 1} von 6"><i>${i + 1}</i><span class="tf-tkbild">${tastenBild(c)}</span><span class="tf-tkname">${trenn(TK.ortName(c))}</span></button>`).join("")}</div>
+      <div class="tf-tkseite"><div class="tf-tkzeile"><span class="tf-klein">${fest ? "Hier merken bleibt immer dabei." : "Gilt ab der nächsten Fahrt."}</span>${l.join() === TK.TASTEN.join() ? "" : '<button type="button" id="tfTastenAnfang">Wie am Anfang</button>'}</div>
+      <div class="tf-tkunten"><button type="button" class="tf-leer" id="tfVor6"${w ? "" : " disabled"}>${ZURUECK_BILD}<span>Nach vorn</span></button><button type="button" class="tf-leer" id="tfNach6"${w === null || w === 5 ? " disabled" : ""}><span>Nach hinten</span>${WEITER_BILD}</button><button type="button" class="tf-leer" id="tfTausch"${w === null || fest ? " disabled" : ""}>Austauschen</button></div></div>`;
+    const sagen = () => { const i = tastenWahl; el("tfPlatz").textContent = i === null ? "" : `${TK.ortName(meineTasten()[i])}, Platz ${i + 1} von 6`; };
+    // In einem zweiten Fenster geändert: erst neu zeichnen
+    const gilt = () => { if (meineTasten().join() === l.join()) return true; tastenWahl = null; tastenMalen("wahl"); return false; };
+    k.querySelectorAll("[data-taste]").forEach((b) => b.addEventListener("click", () => { if (!gilt()) return; tastenWahl = Number(b.dataset.taste); tastenMalen("wahl"); sagen(); }));
+    const schieben = (id, um) => el(id).addEventListener("click", () => { if (!gilt()) return; const n = l.slice(); [n[w], n[w + um]] = [n[w + um], n[w]]; if (tastenMerken(n)) { tastenWahl = w + um; tastenMalen("#" + id); sagen(); } }); schieben("tfVor6", -1); schieben("tfNach6", 1);
+    el("tfTausch").addEventListener("click", () => { if (gilt()) tausch(); });
+    const a = el("tfTastenAnfang"); if (a) a.addEventListener("click", () => { if (tastenMerken(null)) { tastenWahl = null; tastenMalen("wahl"); el("tfPlatz").textContent = "Wie am Anfang"; } });
+    if (!fokus) return; const f = fokus !== "wahl" && k.querySelector(fokus + ":enabled"); (f || k.querySelector('[data-taste][aria-pressed="true"]') || el("tfVoll")).focus({ preventScroll: true });
+  }
+  function tausch() {
+    const l = meineTasten(), w = tastenWahl; if (w === null || l[w] === "merken") return; ansicht = "tausch";
+    const d = voll("tf-hell tf-tausch", "Womit austauschen?"); d.innerHTML = `${kopfZurueck("Womit austauschen?")}<div class="tf-roll"><p class="tf-statt">Statt ${e(TK.ortName(l[w]))}</p><p class="tf-klein">Keine Taste frei? Tippe in der Fahrt auf „Hier merken“ und wähle danach aus, was es war.</p>
+      <div class="tf-tkwahl" role="group" aria-label="Schilder">${TK.ORTE.filter((x) => !l.includes(x.o)).map((x) => `<button type="button" data-neu="${x.o}"><span class="tf-tkbild">${tastenBild(x.o)}</span><span class="tf-tkname">${trenn(x.name)}</span></button>`).join("")}</div></div>`;
+    el("tfZu").setAttribute("aria-label", "Zurück zu den Schnelltasten"); el("tfZu").addEventListener("click", () => tasten());
+    d.querySelectorAll("[data-neu]").forEach((b) => b.addEventListener("click", () => {
+      const n = meineTasten(), gleich = n.join() === l.join(); n[w] = b.dataset.neu; if (!gleich) tastenWahl = null;
+      tasten(); if (gleich && tastenMerken(n)) { tastenMalen("wahl"); el("tfPlatz").textContent = `${TK.ortName(n[w])}, Platz ${w + 1} von 6`; }
+    }));
   }
 
   /* ---------- Gefahrene Linie: nur im Handy, nur bis zur Entscheidung ---------- */
@@ -492,7 +587,7 @@
     const p = await geraet.laden(id), o = fahrt(); if (!o || o.id !== id || o.phase !== "auswertung") return;
     linieDa = { id, punkte: p, stuecke: TG.linie(p) }; let neu = false;
     if (!speichert) { const l = TG.auffrischen(o.eintraege, p); neu = l.some((x, i) => x !== o.eintraege[i]); if (neu) { o.eintraege = l; merke(o); } }
-    if (ansicht === "linie") linieMalen(); else if (neu && ansicht === "stellen") blattMalen();
+    if (ansicht === "linie") linieMalen(); else if (neu && ansicht === "stellen") blattNeu();
   }
   function linie(von, n) {
     const o = fahrt(); if (!o || o.phase !== "auswertung" || !o.gps || !hatGps) { abgleich(); return; }
@@ -503,7 +598,7 @@
     el("tfLinieBild").addEventListener("click", (ev) => { const c = ev.target.closest("[data-stelle]"); if (c) { linieWahl = Number(c.dataset.stelle); linieMalen(); } });
     linieMalen(); if (!linieDa || linieDa.id !== o.id) linieHolen(o.id);
   }
-  function linieZu() { if (linieVon !== "stellen") { auswertung(); return; } stellen(); const f = document.querySelector("#tfBlatt .tf-feld"); if (f) f.scrollIntoView({ block: "center" }); }
+  function linieZu() { if (linieVon !== "stellen") { auswertung(); return; } stellen(); feldZeigen(); }
   function linieMalen(fokus) {
     const o = fahrt(), feld = el("tfOrtFeld"); if (!feld) return; if (!o || o.phase !== "auswertung") { abgleich(); return; }
     const l = eintraege(o), orte = l.filter(TK.istOrt).sort((a, b) => a.s - b.s), da = linieDa && linieDa.id === o.id ? linieDa : null, was = !!da && (da.stuecke.length > 0 || orte.some(mitOrt));
@@ -542,11 +637,15 @@
   const gruenKopf = (name, kl, reif) => `<div class="tf-gross${reif ? "" : " runde"}"><b>${reif ? "Prüfungsreif" : "Noch eine Runde"}</b><span>${e(name)}, Klasse ${e(kl)}</span></div>`;
   const zeilen = (l) => `<section class="tf-kasten tf-daten">${l.filter((x) => x[1]).map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("")}</section>`;
   const ich = () => (prof() && String(prof().name || "").trim()) || "Fahrlehrer";
+  // Was gespeichert würde. Ändert es sich, während hier unterschrieben wird, gelten die Unterschriften nicht mehr
+  let nachweisVon = ""; const nachweisStand = (o) => o.id + JSON.stringify(TK.sauberListe(o.eintraege, o.gefahren));
+  function nachweisAlt(o) { if (nachweisStand(o) === nachweisVon) return false; auswertung(); hinweis("Die Fahrt wurde geändert. Bitte noch einmal ansehen und neu unterschreiben."); return true; }
   function nachweis() {
-    const o = fahrt(); if (!o) return; ansicht = "nachweis"; const z = TK.zaehlen(o.eintraege), d = voll("tf-hell", "Nachweis der Prüfungsreife"), achtung = [z.erheblich && (z.erheblich === 1 ? "einen erheblichen Fehler" : z.erheblich + " erhebliche Fehler"), z.stop && (z.stop === 1 ? "einen Eingriff" : z.stop + " Eingriffe")].filter(Boolean).join(" und ");
+    const o = fahrt(); if (!o) return; ansicht = "nachweis"; nachweisVon = nachweisStand(o); const z = TK.zaehlen(o.eintraege), d = voll("tf-hell", "Nachweis der Prüfungsreife"), achtung = [z.erheblich && (z.erheblich === 1 ? "einen erheblichen Fehler" : z.erheblich + " erhebliche Fehler"), z.stop && (z.stop === 1 ? "einen Eingriff" : z.stop + " Eingriffe")].filter(Boolean).join(" und ");
     d.innerHTML = `${kopfZurueck("Nachweis")}<div class="tf-roll">${gruenKopf(o.name, o.klasse, true)}
       ${achtung ? `<section class="tf-kasten tf-achtung"><b>In dieser Fahrt gab es ${achtung}.</b><span>Du entscheidest, ob ${e(vorname(o.name))} trotzdem bereit ist.</span></section>` : ""}
-      ${zeilen([["Testfahrt", TK.wann(o.beginn, o.ende)], ["Gefahren", TK.minuten(o.gefahren)], ["Ergebnis", e(TK.ergebnisText(eintraege(o)))], ["Fahrlehrer", e(ich())]])}
+      ${zeilen([["Testfahrt", TK.wann(o.beginn, o.ende)], ["Gefahren", TK.minuten(o.gefahren)], ["Ergebnis", e(TK.ergebnisText(eintraege(o)))], ["Fahrlehrer", e(ich())]])}${TK.sauberListe(o.eintraege, o.gefahren).some((x) => x.f || "kz" in x) ? `
+      <p class="tf-klein">Die Einzelheiten stehen unter „${alle(o.eintraege)}“.</p>` : ""}
       <section class="tf-kasten"><label class="tf-haken"><input type="checkbox" id="tfFz"><span>Mindestens ${o.soll.fahrzeit} Minuten waren reine Fahrzeit, ohne Übungen im Stand</span></label>
       ${o.umschreiber ? "" : `<label class="tf-haken"><input type="checkbox" id="tfPf"><span>Überland, Autobahn und Nacht sind gefahren<small>${e(pflichtText(o))}</small></span></label>`}</section>
       ${[["Fahrlehrer", "L"], ["Schüler", "S"]].map(([n, k]) => `<section class="tf-kasten tf-sig"><div><b>Unterschrift ${n}</b><button type="button" data-leer="${k}" hidden>Nochmal</button></div><span class="tf-hier">Hier unterschreiben</span><canvas id="tfSig${k}" aria-label="Unterschrift ${n}, hier mit dem Finger unterschreiben"></canvas></section>`).join("")}
@@ -556,6 +655,7 @@
     d.querySelectorAll("[data-leer]").forEach((b) => b.addEventListener("click", () => (b.dataset.leer === "L" ? L : S).leeren()));
     el("tfZu").addEventListener("click", nachweisZu);
     el("tfSpeichern").addEventListener("click", () => {
+      const jetzt = fahrt(); if (jetzt && jetzt.phase === "auswertung" && nachweisAlt(jetzt)) return;
       const pf = el("tfPf"), a = { dauer_s: o.gefahren, soll: o.soll, fahrzeit_ok: el("tfFz").checked, fahrten: o.umschreiber ? "entfaellt" : pf.checked ? "ja" : null, sigL: L.hatInhalt(), sigS: S.hatInhalt() }, f = TK.fehlt(a);
       if (f.length) { hinweis("Es fehlt noch: " + f.join(", ")); return; }
       fertig("reif", { fahrzeit_ok: true, fahrten: a.fahrten, unterschrift_lehrer: L.jpeg(), unterschrift_schueler: S.jpeg() });
@@ -563,7 +663,7 @@
   }
   function nachweisZu() { if (((sig && sig.some((x) => x.hatInhalt())) || document.querySelector("#tfVoll .tf-haken :checked")) && !confirm("Zurück zur Strecke? Haken und Unterschriften sind dann weg.")) return; auswertung(); }
   async function fertig(ergebnis, mehr) {
-    const o = fahrt(); if (speichert) return; if (!o || o.phase !== "auswertung") { abgleich(); return; } if (TK.zuAlt(o.beginn)) { hinweis(ZU_ALT); return; } speichert = true; // in einem zweiten Fenster schon entschieden oder weitergefahren
+    const o = fahrt(); if (speichert) return; if (!o || o.phase !== "auswertung") { abgleich(); return; } if (TK.zuAlt(o.beginn)) { hinweis(ZU_ALT); return; } if (kernZuAlt(o)) { hinweis(NEU_LADEN); return; } speichert = true; // in einem zweiten Fenster schon entschieden oder weitergefahren
     try {
       const p = Object.assign({ id: o.id, schueler_id: o.sid, klasse: o.klasse, beginn: o.beginn, ende: o.ende, dauer_s: o.gefahren, ergebnis, eintraege: TK.sauberListe(o.eintraege, o.gefahren).slice(0, HOECHSTENS) }, mehr || {});
       const orte = o.gps && hatGps ? TG.zumSenden(o.eintraege, p.eintraege) : [];
@@ -659,7 +759,7 @@
   /* ---------- Zurück-Taste (true = erledigt) ---------- */
   TF.zurueck = () => {
     if (!TF.offen()) return false;
-    if (ansicht === "fahrt") zahlen("Zum Beenden erst auf Pause tippen"); else if (ansicht === "pause") schliessen(); else if (ansicht === "stellen") auswertung(); else if (ansicht === "nachweis") nachweisZu(); else if (ansicht === "linie") linieZu(); else if (ansicht === "auswertung") schliessen();
+    if (ansicht === "fahrt") zahlen("Zum Beenden erst auf Pause tippen"); else if (ansicht === "pause") schliessen(); else if (ansicht === "stellen") auswertung(); else if (ansicht === "nachweis") nachweisZu(); else if (ansicht === "linie") linieZu(); else if (ansicht === "tausch") tasten(); else if (ansicht === "tasten") tastenZu(); else if (ansicht === "auswertung") schliessen();
     return true; // Frage nach dem Ausfall: muss beantwortet werden
   };
 
@@ -698,7 +798,7 @@ body:not(.light) .tf-seite,body:not(.light) #tfVoll:not(.tf-dunkel){--tf-k:#2630
 .tf-steht::after{content:"";position:absolute;bottom:0;left:50%;width:26px;height:1px;margin-left:-13px;background:rgba(255,255,255,.28);}
 .tf-bild{position:relative;flex:none;width:min(80cqw,calc(100cqh - 54px),108px);aspect-ratio:1;display:block;}.tf-bild svg{display:block;width:100%;height:100%;}.breit .tf-bild{display:flex;align-items:center;}.breit .tf-bild svg{flex:none;width:116%;height:auto;margin:0 -8%;}
 .tf-tafel{position:relative;flex:none;letter-spacing:-.01em;display:flex;align-items:center;justify-content:center;max-width:100%;min-height:36px;margin-top:4px;padding:1px 0 2px;box-sizing:border-box;background:var(--tf-rand);font-size:14.5px;font-weight:500;line-height:1.14;text-align:center;text-wrap:balance;transition:color .14s;}.tf-tafel>span{min-width:0;}
-.tf-tafel::after{content:"";position:absolute;left:50%;bottom:-3px;width:44px;height:2px;margin-left:-22px;border-radius:1px;background:transparent;transition:background .14s;}
+.tf-tafel::after{content:"";position:absolute;left:50%;bottom:-3px;width:min(44px,100%);height:2px;transform:translateX(-50%);border-radius:1px;background:transparent;transition:background .14s;}
 .dran .tf-tafel{color:#FFD100;}.dran .tf-tafel::after{background:#FFD100;}
 .tf-zahl2{position:absolute;top:-3px;right:-5px;min-width:21px;height:21px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#fff;color:#24242A;font-size:12.5px;font-weight:600;font-style:normal;line-height:21px;text-align:center;font-variant-numeric:tabular-nums;}
 .tf-wert{display:flex;align-items:center;gap:7px;min-width:0;min-height:0;padding:0 2px 0 8px;background:none;border:0;text-align:left;font-size:14.5px;font-weight:500;letter-spacing:-.01em;line-height:1.2;transition:background .12s;}.tf-wert+.tf-wert{border-top:1px solid rgba(255,255,255,.13);}
@@ -769,7 +869,33 @@ body:not(.light) .tf-lbild:has(svg){background:#C3D6C6;border-radius:16px;}
 #tfVoll button.tf-feldz.weiter{color:var(--tf-g);}.tf-feldz.weiter svg{width:18px;height:18px;}.tf-feldz.leise{color:var(--tf-t2);}
 #tfOrte:empty{display:none;}.tf-seite .tf-textlink.rot{margin:0;color:var(--tf-rot);}
 .mitlinie .tf-strecke{min-height:116px;}#tfVoll.mitlinie:has(#tfHinweis:not([hidden])) .tf-strecke{min-height:84px;}
+/* Fehlerpunkte, Korrekturzüge */
+#tfVoll .tf-bezug select:focus-visible{outline-color:var(--tf-g);}
+.tf-punkte{display:block;font-size:13px;font-weight:500;line-height:1.4;color:var(--tf-t2);overflow-wrap:break-word;}.tf-gt .tf-nb{display:inline-block;max-width:100%;}@media (max-width:349px){.tf-blatt .tf-gk{gap:7px;}.tf-blatt .tf-st{gap:4px;}}.tf-roll{overflow-anchor:none;}.tf-roll>.tf-hinweis{position:sticky;bottom:0;z-index:2;}.tf-roll>.tf-klein{margin-left:auto;margin-right:auto;}
+@supports (overflow:clip){#tfVoll .tf-blatt{overflow:clip;}} /* sonst haftet „Wie schwer?“ nicht */
+.tf-feld>*+.tf-plist,.tf-feld>*+.tf-feldz,.tf-schwere,.tf-zug{border-top:1px solid var(--tf-r) !important;}
+.tf-plist h3{margin:0;padding:9px 0 3px;font-size:13px;font-weight:500;line-height:1.4;color:var(--tf-t2);}.tf-plist>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 24px;overflow:hidden;}
+#tfVoll .tf-punkt{display:flex;align-items:center;gap:11px;min-width:0;min-height:48px;margin-top:-1px;padding:4px 0;box-sizing:border-box;background:none;border:0;border-top:1px solid var(--tf-r);text-align:left;font-size:14.5px;font-weight:500;line-height:1.3;}#tfVoll .tf-punkt:focus-visible{outline-offset:-2px;}.tf-punkt>span:nth-child(2){flex:1;min-width:0;overflow-wrap:break-word;}
+.tf-ring{flex:none;width:22px;height:22px;box-sizing:border-box;border:1.5px solid var(--tf-t2);border-radius:11px;color:var(--tf-feld);}.tf-ring svg{width:19px;height:19px;stroke-width:2.2;visibility:hidden;}[aria-checked=true]>.tf-ring{background:var(--tf-t);border-color:var(--tf-t);}[aria-checked=true]>.tf-ring svg{visibility:visible;}.tf-pz{flex:none;width:23px;height:23px;color:var(--tf-t2);}.tf-pz svg{display:block;width:100%;height:100%;}
+.tf-feld .tf-satz{padding:7px 0 9px;}.tf-schwere{background:var(--tf-feld);}.tf-schwere small{display:block;font-size:12.5px;line-height:1.3;color:var(--tf-t2);}
+.tf-zug{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;padding:4px 0;text-align:center;}.tf-zug>span{font-size:14px;line-height:1.3;color:var(--tf-t2);}.tf-zug b{margin-right:2px;font-size:20px;font-weight:600;color:var(--tf-t);font-variant-numeric:tabular-nums;}.tf-feld .tf-zug p{grid-column:1/-1;padding:0 0 7px;}
+#tfVoll .tf-zug button{width:48px;height:48px;padding:5px;background:none;border:0;}.tf-zug button span{display:grid;place-items:center;height:36px;border:1.25px solid var(--tf-t2);border-radius:19px;}.tf-zug svg{width:20px;height:20px;}.tf-zug button:disabled{opacity:.35;cursor:default;}
+@media (orientation:portrait) and (min-height:600px){.tf-schwere.haftet{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:1;}}
+/* Schnelltasten */
+.tf-nurvor{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);}
+.tf-tk{flex:1;min-height:0;box-sizing:border-box;width:100%;max-width:652px;margin:0 auto;overflow-y:auto;display:flex;flex-direction:column;padding:2px 16px calc(14px + env(safe-area-inset-bottom));}.tf-tasten>.tf-hinweis{margin:0 16px 12px;}
+.tf-tksatz{flex:none;padding:0 2px 10px;}.tf-tkfeld{flex:1 0 auto;display:grid;grid-template:repeat(3,minmax(92px,1fr))/repeat(2,minmax(0,1fr));gap:8px;max-height:560px;}
+#tfVoll .tf-tkfeld button,#tfVoll .tf-tkwahl button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;padding:8px 6px;box-sizing:border-box;background:var(--tf-k);border:1px solid var(--tf-r);border-radius:14px;}
+#tfVoll .tf-tkfeld button[aria-pressed=true]{border-color:var(--tf-g);box-shadow:inset 0 0 0 .75px var(--tf-g);}.tf-tkfeld i{position:absolute;top:6px;left:10px;font-size:13px;font-style:normal;font-weight:500;line-height:1.3;color:var(--tf-t2);font-variant-numeric:tabular-nums;}
+.tf-tkbild{flex:none;display:flex;align-items:center;justify-content:center;width:100%;height:50px;}.tf-tkbild svg{display:block;max-width:86px;height:100%;}.tf-tkname{max-width:100%;font-size:14px;font-weight:500;line-height:1.2;text-align:center;overflow-wrap:break-word;text-wrap:balance;}
+.tf-tkseite{flex:none;}.tf-tkzeile{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;min-height:48px;padding:2px;}#tfVoll .tf-tkzeile button{min-height:48px;padding:0;background:none;border:0;font-size:14.5px;font-weight:600;color:var(--tf-g);}
+.tf-tkunten{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;}#tfVoll .tf-tkunten button{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:50px;padding:4px 8px;font-size:15px;}.tf-tkunten svg{flex:none;width:18px;height:18px;}#tfTausch{grid-column:1/-1;}#tfVoll .tf-tkunten button:disabled{opacity:.38;cursor:default;}
+.tf-statt{margin:0 0 2px;font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:break-word;}.tf-tkwahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(104px,auto);gap:8px;}
+@media (orientation:portrait) and (max-height:759px){.tf-schild[data-o=fahrstreifenwechsel] .tf-bild{width:min(84cqw,calc(100cqh - 76px),116px);}} /* drei Zeilen bei großer Schrift */
+@media (orientation:portrait) and (min-height:760px){.tf-tkfeld .tf-tkbild{height:68px;}.tf-tkfeld .tf-tkbild svg{max-width:112px;}.tf-tkfeld .tf-tkname{font-size:15px;}}
+@media (min-width:600px) and (min-height:600px){.tf-tkfeld .tf-tkbild{height:92px;}.tf-tkfeld .tf-tkbild svg{max-width:150px;}.tf-tkfeld .tf-tkname{font-size:17px;}.tf-tkwahl .tf-tkbild{height:68px;}.tf-tkwahl{grid-auto-rows:minmax(130px,auto);}}
 /* Startseite, Nachweis, Ansehen */
+.tf-seite .tf-wegzeile{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin-bottom:-6px;padding:0;background:none;border:0;border-top:1px solid var(--tf-r);text-align:left;font-size:15px;font-weight:600;color:var(--tf-g);}
 .tf-name{margin:4px 0 0;font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.25;overflow-wrap:anywhere;}
 .tf-kasten{box-sizing:border-box;padding:13px 16px;background:var(--tf-k);border-radius:16px;font-size:15px;line-height:1.5;}.tf-kasten>b,.tf-kasten>span{display:block;overflow-wrap:anywhere;}.tf-kasten b{font-weight:600;}.tf-kasten>b{font-size:16px;}.tf-kasten>b~span{color:var(--tf-t2);}
 #tfLeitung:empty{display:none;}.tf-liste{padding:2px 12px 2px 16px;}.tf-seite .tf-liste button{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:10px 0;background:none;border:0;text-align:left;font-size:15px;font-weight:500;line-height:1.4;}.tf-seite .tf-liste button+button{border-top:1px solid var(--tf-r);}
@@ -778,7 +904,7 @@ body:not(.light) .tf-lbild:has(svg){background:#C3D6C6;border-radius:16px;}
 .tf-vor>span{padding:5px 0;border-top:1px solid var(--tf-r);}.tf-vor>b{padding-bottom:6px;}.tf-vor{padding-bottom:6px;}
 body:has(.tf-start) #view{background:#DCEADD;}body:not(.light):has(.tf-start) #view{background:#1B2620;}
 #view .tf-seite:has(.tf-start){min-height:100%;box-sizing:border-box;padding-bottom:16px;}.tf-start{flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-end;padding-top:8px;}.tf-start svg{display:block;width:100%;max-width:440px;height:auto;margin:auto auto 0;}.tf-start .tf-voll{width:100%;max-width:440px;margin:10px auto 0;}
-/* Mit „Orte merken“ ist der Kasten höher: Der Knopf haftet über der Reiterleiste, das Bild kommt nur, wo Platz ist */
+/* Mit „Orte merken“ oder „Schnelltasten ändern“ ist der Kasten höher: Der Knopf haftet über der Reiterleiste, das Bild kommt nur, wo Platz ist */
 .tf-start.eng{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:2;}.tf-start.eng::before{content:"";position:absolute;z-index:-1;inset:-6px -16px -90px;background:linear-gradient(transparent,var(--tf-wiese) 12px);pointer-events:none;}#tfOrtWahl{scroll-margin:12px 0 calc(158px + env(safe-area-inset-bottom));}@media (max-height:819px){.tf-start.eng svg{display:none;}}
 .tf-gross{box-sizing:border-box;padding:18px 20px;background:#1E7A45;color:#fff;border:2px solid #1E7A45;border-radius:12px;box-shadow:inset 0 0 0 1.5px #fff;}.tf-gross b{display:block;font-size:27px;font-weight:600;line-height:1.15;}.tf-gross span{font-size:17px;font-weight:500;overflow-wrap:anywhere;}.tf-gross.runde{background:#0B57A4;border-color:#0B57A4;}
 .tf-daten{padding:4px 16px;}.tf-daten>div{padding:9px 0;}.tf-daten>div+div{border-top:1px solid var(--tf-r);}.tf-daten span{display:block;font-size:13px;color:var(--tf-t2);}.tf-daten b{font-size:15px;overflow-wrap:anywhere;}
@@ -800,11 +926,14 @@ body:has(.tf-start) #view{background:#DCEADD;}body:not(.light):has(.tf-start) #v
 @media (orientation:landscape) and (max-height:560px){
   #tfVoll{--tf-teil:50%;}.tf-kopf{min-height:50px;padding:calc(1px + env(safe-area-inset-top)) 0 0;}.tf-wer b{display:inline;font-size:15px;}.tf-wer span{display:inline;margin-left:8px;}.tf-wer{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.tf-uhr{display:flex;align-items:baseline;gap:8px;}.tf-uhr b{font-size:21px;}
   .tf-rand{grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));padding:5px 4px 2px;}.tf-bahn{grid-template:repeat(3,minmax(0,1fr))/minmax(0,1fr) minmax(0,1.05fr);grid-auto-flow:column;}.tf-wert{font-size:14px;gap:6px;padding:0 2px 0 8px;}.tf-wert:nth-child(4){border-top:0;}
-  .tf-tafel{min-height:30px;margin-top:2px;font-size:14px;line-height:1.05;}.tf-bild{width:min(72cqw,calc(100cqh - 44px),120px);}.breit .tf-steht::before{top:18%;}.breit .tf-bild svg{width:128%;margin:0 -14%;}
+  .tf-tafel{min-height:30px;margin-top:2px;font-size:14px;line-height:1.05;}.tf-bild{width:min(72cqw,calc(100cqh - 44px),120px);}.tf-schild[data-o=fahrstreifenwechsel] .tf-bild{width:min(72cqw,max(36px,calc(100cqh - 63px)),120px);}.breit .tf-steht::before{top:18%;}.breit .tf-bild svg{width:128%;margin:0 -14%;}
   .tf-fahrt .tf-unten{flex-direction:row;align-items:center;padding:4px 12px calc(8px + env(safe-area-inset-bottom)) 14px;}.tf-fahrt .tf-leiste{flex:0 0 calc(50% - 14px);min-width:0;box-sizing:border-box;padding-right:12px;}.tf-letztbild{flex-basis:32px;width:32px;height:32px;margin-right:8px;}.tf-schwer span{padding:6px 9px;}#tfVoll .tf-rueck{margin-left:4px;}#tfVoll .tf-eingriff{flex:1;margin-left:14px;}
   .tf-wer:has(#tfGps){display:flex;align-items:baseline;}.tf-wer:has(#tfGps) b{flex:0 1 auto;min-width:0;}.tf-wer:has(#tfGps)>span{flex:none;}
   .tf-liniensicht:not([hidden]){display:grid !important;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr);}.tf-liniensicht .tf-titel{grid-area:1/1/2/2;padding:calc(2px + env(safe-area-inset-top)) 8px 0 18px;}.tf-liniensicht .tf-lbild{grid-area:2/1/4/2;margin:0 0 12px 16px;}.tf-lbild:has(p){grid-column-end:3 !important;margin-right:16px !important;}.tf-liniensicht .tf-lsatz{grid-area:3/2/4/3;padding:8px 16px 10px 18px;line-height:1.35;}.tf-liniensicht .tf-ortfeld{grid-area:1/2/3/3;align-self:start;margin:calc(10px + env(safe-area-inset-top)) 16px 0 14px;}
   #tfVoll.mitlinie{grid-template-rows:auto minmax(min-content,1fr) auto auto auto;}.mitlinie .tf-wege{display:contents;}.mitlinie .tf-wegzeile{width:auto !important;margin:0 18px 0 16px;}.mitlinie #tfStellen{grid-area:3/2/4/3;border-top:0 !important;}.mitlinie #tfWeiter{grid-area:4/2/5/3;}.mitlinie #tfLinie{grid-area:5/1/6/2;align-self:end;margin:0 8px calc(10px + env(safe-area-inset-bottom)) 18px;}.mitlinie .tf-strecke{padding-bottom:4px !important;}.mitlinie .tf-fuss{grid-area:5/2/6/3 !important;}
+  #tfVoll.tf-tasten:not([hidden]){display:grid;grid-template:auto minmax(min-content,1fr) auto auto auto/minmax(0,1fr) 210px;gap:0 14px;padding-right:16px;overflow-y:auto;}.tf-tasten .tf-titel{grid-area:1/1/2/2;margin:0;padding:calc(2px + env(safe-area-inset-top)) 8px 0 18px;}.tf-tasten>.tf-hinweis{grid-area:5/1/6/3;margin-right:0;}
+  .tf-tk{display:contents;}.tf-tkfeld{grid-area:2/1/5/2;grid-template:repeat(2,minmax(92px,1fr))/repeat(3,minmax(0,1fr));margin:2px 0 calc(12px + env(safe-area-inset-bottom)) 16px;}.tf-tksatz{grid-area:1/2/3/3;padding:calc(14px + env(safe-area-inset-top)) 0 4px;}.tf-tkseite{grid-area:3/2/5/3;align-self:end;}.tf-tkzeile{display:block;min-height:0;padding:2px 0 6px;}.tf-tkzeile span{display:block;}.tf-tksatz:has(~* .tf-tkzeile button){display:none;} /* schon einmal geändert: der Platz gehört „Wie am Anfang“ */
+  .tf-tkunten{grid-template-columns:1fr;padding-bottom:calc(12px + env(safe-area-inset-bottom));}.tf-tkwahl{grid-template-columns:repeat(5,minmax(0,1fr));}
   .tf-ruhe{padding-left:26px;}.tf-ruhe h2{font-size:23px;}.tf-ruhe b,.tf-ruhe span+span{margin-top:8px;}.tf-pause .tf-unten{flex-direction:row-reverse;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));}.tf-pause .tf-unten button{flex:1;}
   #tfVoll.tf-auswertung{display:grid;grid-template:auto minmax(min-content,1fr) auto auto/minmax(0,1fr) minmax(0,1fr);overflow-y:auto;}.tf-auswertung .tf-aus{display:contents;}.tf-auswertung .tf-titel{grid-area:1/1/2/2;align-self:start;padding:calc(4px + env(safe-area-inset-top)) 4px 0 18px;}
   .tf-auswertung .tf-strecke{grid-area:2/1/5/2;min-height:170px;padding:0 0 12px 14px;}body:not(.light) .tf-auswertung .tf-strecke{margin:4px 0 14px 16px;padding:6px 8px;}.tf-auswertung .tf-zahlen{grid-area:1/2/3/3;align-self:start;margin:calc(10px + env(safe-area-inset-top)) 16px 0 14px;padding:7px 2px;}.tf-zwei{padding-bottom:4px;}.tf-stand4{padding-top:7px;}.tf-saetze{margin-top:6px;padding-top:5px;font-size:13px;line-height:1.35;}

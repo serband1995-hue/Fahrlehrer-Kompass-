@@ -4,6 +4,7 @@
 -- Neu in den Einträgen: {s, k: "ort", o: <Schild>, n: <Nummer 1 bis 300, in der Fahrt eindeutig>}; alle anderen dürfen z: <Nummer> haben (die Stelle liegt nicht später).
 -- Alte Einträge (nur s, k, e) bleiben gültig. Der Schalter pruefungs_testfahrt_fuer_alle() bleibt unberührt.
 -- Wird 20261224_t1_01 noch einmal eingespielt: danach auch diese Datei (sonst lehnt der Server Fahrten mit Stellen ab).
+-- Wird t1_01, t4_01 oder t5_01 noch einmal eingespielt: danach IMMER auch 20261225_t6_01 (nach t4_01 allein lehnt der Server Fahrten mit Fehlerpunkten ab, obwohl die App sie anbietet).
 begin;
 do $$ begin
   if to_regclass('public.pruefungs_testfahrten') is null then raise exception 'T4: zuerst 20261224_t1_01 einspielen'; end if;
