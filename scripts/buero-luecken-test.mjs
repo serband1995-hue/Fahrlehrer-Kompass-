@@ -356,7 +356,8 @@ if (!NUR || NUR === "L10") for (const [n, opt] of [["PC, Büro", {}], ["Handy, L
   const { page, ctx, konsole, dialoge } = await oeffne(Object.assign({ hash: "#kalender" }, opt));
   // gleich nach dem Laden sichtbar (ohne eigenes Neuzeichnen: die Datei muss vor dem ersten Zeichnen geladen sein)
   await pruefe("L10", `${P} Glocke nach dem Laden im Kopf sichtbar`, async () => (await page.isVisible("#glocke") ? null : "Glocke versteckt"));
-  const erwartet = await page.evaluate(async (md) => {
+  const erwartet = await page.evaluate(async () => {
+    const md = KR.todayISO().slice(5); // „heute“ der Seite, nicht vom Start des Tests: sonst rot, wenn der Lauf über Mitternacht geht
     // in der Attrappe ändern und neu laden (sonst überschreibt das nächste Laden die Änderung)
     const z = window.__FAKE.tabellen.schueler.find((y) => y.id === "s3");
     z.ausbildung = Object.assign({}, z.ausbildung, { geburtsdatum: "2008-" + md }); z.telefon = "0170 0000003"; z.inaktiv_seit = null; // wie die App: in ausbildung (jsonb)
@@ -365,7 +366,7 @@ if (!NUR || NUR === "L10") for (const [n, opt] of [["PC, Büro", {}], ["Handy, L
     const aktiv = (id) => S.schueler.some((x) => x.id === id && !x.inaktiv_seit);
     const t = S.termine.filter((y) => y.datum === morgen && !y.geloescht && y.schueler_id && aktiv(y.schueler_id) && ["fahrstunde", "sonder", "nacht", "schalt", "pruefung"].includes(y.art)).length;
     return { t };
-  }, HEUTE.slice(5));
+  });
   await warte(page, 300);
   const zahl = await page.textContent("#glockeZahl").catch(() => "");
   await page.click("#glocke"); await warte(page, 400);
