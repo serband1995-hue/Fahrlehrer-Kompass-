@@ -160,7 +160,9 @@ function undoPlatzieren() {
   const u = UNDO.offen;
   if (!u) return;
   const ziel = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
-  if (u.el.parentNode !== ziel) ziel.appendChild(u.el);
+  // Gespräch am Handy: als eigene Zeile über den Knöpfen, dort verdeckt der Hinweis nichts
+  const fuss = ziel.classList.contains("h-gespraech") ? ziel.querySelector("footer") : null;
+  if (fuss) fuss.before(u.el); else if (u.el.parentNode !== ziel) ziel.appendChild(u.el);
 }
 function undoAblaufen(ev) {
   const keepalive = !!(ev && ev.type === "pagehide");
@@ -244,7 +246,7 @@ const BEREICHE = [
   // Am Handy zeichnet buero-handy.js die Seite (Posteingang), am PC bleibt sie wie sie ist
   { id: "heute", titel: "Heute", render: () => istHandy() ? BHandy.heute() : (window.BZeit ? BZeit.karte() : "") + (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderHeute(), nachher: (z) => { bindeHeute(z); if (window.BZeit) BZeit.binde(z); if (istHandy()) BHandy.heuteBinden(z); }, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
   { id: "kalender", titel: "Kalender", render: renderKalender, nachher: bindeKalender },
-  { id: "schueler", titel: "Schüler", render: () => (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderSchueler(), nachher: bindeSchueler, zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
+  { id: "schueler", titel: "Schüler", render: () => slHandy() ? BHandy.schueler() : (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderSchueler(), nachher: (z) => slHandy() ? BHandy.schuelerBinden(z) : bindeSchueler(z), zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
   // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
   // R2 T2: Online-Anmeldung (buero-anmeldung.js): neue Anmeldungen ansehen, ändern, ablehnen, in die Schülerliste übernehmen
   { id: "anmeldungen", titel: "Anmeldungen", leiste: false, eltern: "schueler", wenn: () => !!window.BAnmeldung && BAnmeldung.sichtbar(), render: (...a) => BAnmeldung.render(...a), nachher: (...a) => BAnmeldung.binde(...a) },
@@ -389,6 +391,8 @@ function zeichne() {
   // Schüler-Akte: Steht dort ein angefangener Text (oder der Cursor in einem Feld), baut das Neuladen die Seite nicht neu auf; sie wird nachgeholt (focusout, Fenster zu)
   if (b.id === "akte" && gleich && akteEntwurfOffen(ziel)) { akteNachholen = true; return; }
   akteNachholen = false;
+  // Schüler am Handy: Steht die Seite schon da, wird nur die Liste neu gefüllt (das Suchfeld bleibt samt Cursor und Tastatur stehen)
+  if (b.id === "schueler" && slHandy() && BHandy.schuelerNeu(ziel)) { ziel.dataset.kontext = kontext; ziel.dataset.seite = b.id + "|" + location.hash; return; }
   const klapp = gleich ? klappZustand(ziel) : null, y = window.scrollY;
   ziel.innerHTML = b.render ? b.render() : renderBald(b);
   ziel.dataset.kontext = kontext;
@@ -487,6 +491,8 @@ function istSchmal() { return window.matchMedia("screen and (max-width:900px)").
 // Neue Handy-Ansicht (buero-handy.js) an? Sonst (Datei fehlt noch im Zwischenspeicher) gilt am Handy das alte Aufklapp-Menü.
 // Beim Drucken gilt weiter, was vorher galt: Ein Nachladen im Hintergrund zeichnet sonst am Handy die PC-Fassung.
 function istHandy() { return document.documentElement.classList.contains("h-an") && (window.matchMedia("print").matches ? BHandy.an() : istSchmal()); }
+// Schülerliste am Handy: nur, wenn buero-handy.js und buero-handy.css beide neu genug sind. Sonst steht dort weiter die Tabelle vom PC
+function slHandy() { return istHandy() && typeof BHandy.schuelerDa === "function" && BHandy.schuelerDa(); }
 function menueOffen(an) {
   document.body.classList.toggle("menue-offen", !!an);
   if ($("menueKnopf")) $("menueKnopf").setAttribute("aria-expanded", an ? "true" : "false");
@@ -2240,23 +2246,82 @@ function standHTML(a, x) {
 function paketName(id) { const p = S.pakete.find((x) => x.id === id); return p ? p.name : ""; }
 function neueSchuelerId() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 let slCsvListe = { liste: [], sicht: "aktiv" }; // R1 T4: die gerade gezeigte Liste (mit Filtern) für „Als CSV“
-function renderSchueler() {
-  const lehrerFilter = fristenParam("lehrer");
-  const suche = (fristenParam("suche") || "").trim().toLowerCase();
-  const sicht = ["inaktiv", "warte", "alle"].includes(fristenParam("sicht")) ? fristenParam("sicht") : "aktiv";
-  const klasseF = fristenParam("klasse");
-  const nWarte = wartendeSchueler().length, nAktiv = aktiveSchueler().length - nWarte, nInaktiv = S.schueler.length - aktiveSchueler().length;
+/* Eine Auswahl für zwei Ansichten: die Tabelle am PC (renderSchueler) und die Zeilen am Handy (buero-handy.js).
+   schuelerWahl(): was in der Adresse steht. w (freiwillig) geht vor, das ist am Handy die Wahl im offenen Filter-Blatt.
+   schuelerFiltern(): die passenden Schüler, nach Namen sortiert. „hinweis“ gibt es nur am Handy, der PC beachtet es nicht. */
+function schuelerWahl(w) {
+  const p = (n) => (w && n in w ? w[n] : fristenParam(n)) || "";
+  return { lehrer: p("lehrer"), suche: p("suche").trim().toLowerCase(), sicht: ["inaktiv", "warte", "alle"].includes(p("sicht")) ? p("sicht") : "aktiv", klasse: p("klasse"),
+    notiz: ["offen", "ungelesen", "theorie"].includes(p("notiz")) ? p("notiz") : "", hinweis: p("hinweis") === "1" };
+}
+function schuelerFiltern({ lehrer, suche, sicht, klasse, notiz, hinweis }) {
   let liste = S.schueler.filter((x) => sicht === "alle" || (sicht === "inaktiv" ? !istAktiv(x) : sicht === "warte" ? !!wartetArt(x) : istAktiv(x) && !wartetArt(x)));
-  if (klasseF) liste = liste.filter((x) => klasseVon(x) === klasseF);
-  const notizF = ["offen", "ungelesen"].includes(fristenParam("notiz")) ? fristenParam("notiz") : "";
-  if (fristenParam("notiz") === "theorie") liste = liste.filter(theorieOffen);
-  else if (notizF) liste = liste.filter((x) => { const o = offeneNotizen(x.id); return notizF === "offen" ? o.length > 0 : o.some((n) => !S.gelesen.some((g) => g.notiz_id === n.id)); });
-  if (lehrerFilter === "ohne") liste = liste.filter((x) => !x.fahrlehrer_id);
-  else if (lehrerFilter) liste = liste.filter((x) => x.fahrlehrer_id === lehrerFilter);
-  const sucheKn = suche.replace(/^k[-\s]?/, "").replace(/^0+(?=\d)/, "");
-  if (suche) liste = liste.filter((x) => (x.name || "").toLowerCase().includes(suche) || (/^\d+$/.test(sucheKn) && x.kundennummer && (String(x.kundennummer) === sucheKn || kundennummerAnzeige(x).toLowerCase().includes(suche))) || (x.telefon || "").replace(/\s/g, "").includes(suche.replace(/\s/g, ""))
-    || (x.bewerbernummer || "").toLowerCase().replace(/\s/g, "").includes(suche.replace(/\s/g, "")));
-  liste.sort((a, b) => String(a.name).localeCompare(String(b.name), "de"));
+  if (klasse) liste = liste.filter((x) => klasseVon(x) === klasse);
+  if (notiz === "theorie") liste = liste.filter(theorieOffen);
+  else if (notiz) liste = liste.filter((x) => { const o = offeneNotizen(x.id); return notiz === "offen" ? o.length > 0 : o.some((n) => !S.gelesen.some((g) => g.notiz_id === n.id)); });
+  if (lehrer === "ohne") liste = liste.filter((x) => !x.fahrlehrer_id);
+  else if (lehrer) liste = liste.filter((x) => x.fahrlehrer_id === lehrer);
+  if (suche) liste = liste.filter((x) => schuelerTreffer(x, suche));
+  if (hinweis) { const d = hinweisDaten(); liste = liste.filter((x) => schuelerHinweis(x, d)); }
+  return liste.sort((a, b) => String(a.name).localeCompare(String(b.name), "de"));
+}
+// Wo die Suche etwas findet: "name", "kundennummer", "telefon", "bewerbernummer" oder "" (suche klein geschrieben, ohne Rand)
+function schuelerTreffer(x, suche) {
+  const kn = suche.replace(/^k[-\s]?/, "").replace(/^0+(?=\d)/, ""), eng = suche.replace(/\s/g, "");
+  return (x.name || "").toLowerCase().includes(suche) ? "name"
+    : /^\d+$/.test(kn) && x.kundennummer && (String(x.kundennummer) === kn || kundennummerAnzeige(x).toLowerCase().includes(suche)) ? "kundennummer"
+    : (x.telefon || "").replace(/\s/g, "").includes(eng) ? "telefon"
+    : (x.bewerbernummer || "").toLowerCase().replace(/\s/g, "").includes(eng) ? "bewerbernummer" : "";
+}
+function schuelerZahlen() { const warte = wartendeSchueler().length, da = aktiveSchueler().length; return { aktiv: da - warte, warte, inaktiv: S.schueler.length - da }; }
+/* Der eine Hinweis je Schüler (Handy-Liste): das Dringendste zuerst, der erste Treffer gilt. Liefert { stufe: "rot" | "gelb" | "", text } oder null.
+   Hier wird nichts gerechnet: gleiche Stufen und Regeln wie heuteWarnungen(), zaehleFristen() und zaehlePruefungen(). Eine neue Warnung zu einem Schüler hier ergänzen.
+   Nicht dabei, weil es schon woanders steht: „ohne Fahrlehrer“ (zweite Zeile und eigener Filter), Erste Hilfe und lange ohne Fahrstunde (eigenes Fenster auf „Heute“).
+   Texte kurz halten: Bei 360 px muss daneben der Name des Fahrlehrers passen. d = hinweisDaten(), für eine ganze Liste nur einmal holen. */
+function hinweisDaten() {
+  const d = { heute: KR.todayISO(), aufgabe: {}, pruefung: {}, gelesen: new Set(S.gelesen.map((g) => g.notiz_id)), notizen: {}, gesperrt: new Set(S.lehrer.filter((l) => l.aktiv === false).map((l) => l.id)) };
+  const bis14 = KR.addDaysISO(d.heute, 14), merke = (wo, id, rang) => { if (id && !(wo[id] <= rang)) wo[id] = rang; };
+  for (const a of fuerMich()) { // 0 überfällig, 1 dringend, 2 heute. Aufgaben für andere Personen zählen nicht, wie auf „Heute“
+    const st = aufgabeStufe(a), ueber = (a.faellig_am && a.faellig_am < d.heute) || (typeof agUeberfaellig === "function" && agUeberfaellig(a));
+    if (st !== "spaeter") merke(d.aufgabe, a.schueler_id, st === "heute" ? 2 : ueber ? 0 : 1);
+  }
+  for (const p of S.pruefungstermine) { // 0 Ergebnis fehlt, 1 Ergebnis aus der App, 2 offene Haken
+    if (ergAppOffen(p)) merke(d.pruefung, p.schueler_id, 1);
+    if (p.status === "geplant" && (p.datum < d.heute || (p.datum <= bis14 && HAKEN.some(([k]) => !p[k])))) merke(d.pruefung, p.schueler_id, p.datum < d.heute ? 0 : 2);
+  }
+  for (const n of S.notizen) if (!n.erledigt_am) (d.notizen[n.schueler_id] = d.notizen[n.schueler_id] || []).push(n);
+  return d;
+}
+function schuelerHinweis(x, d = hinweisDaten()) {
+  const h = (stufe, text) => ({ stufe, text }), heute = d.heute;
+  if (!istAktiv(x)) return zahlungSperre(x) ? h("rot", "Zahlung offen") : null; // Archiv: alles andere ist vorbei
+  const r = KR.reaktInfo(x, heute), t = KR.theorieInfo(x, heute).stufe, a = KR.antragInfo(x, heute).stufe, f = KR.theorieFristInfo(x, heute).stufe, u = KR.umschreibInfo(x, heute).stufe;
+  const ag = d.aufgabe[x.id], pr = d.pruefung[x.id], nz = d.notizen[x.id] || [];
+  if (zahlungSperre(x)) return h("rot", "Zahlung ausstehend");
+  if (r.stufe === "gesperrt") return h("rot", REAKT_TEXT.gesperrt[1]);
+  if (f === "abgelaufen") return h("rot", "Theorie-Frist vorbei");
+  if (a === "abgelaufen") return h("rot", "Antrag abgelaufen");
+  if (u === "abgelaufen") return h("rot", UMSCHREIB_TEXT.abgelaufen[1]);
+  if (t === "abgelaufen") return h("rot", "Theorie abgelaufen");
+  if (ag === 0 || ag === 1) return h("rot", ag ? "Aufgabe dringend" : "Aufgabe überfällig");
+  if (nz.some((n) => n.art === "stopp")) return h("rot", "Stopp-Notiz");
+  if (pr === 0 || pr === 1) return h("gelb", pr ? "Ergebnis übernehmen" : "Ergebnis fehlt");
+  if (x.fahrlehrer_id && d.gesperrt.has(x.fahrlehrer_id)) return h("gelb", "Fahrlehrer gesperrt");
+  if (ag === 2) return h("gelb", "Aufgabe heute");
+  if (r.stufe === "pruefen_faellig") return h("gelb", "Reaktivierung prüfen");
+  if (r.stufe === "bald") return h("gelb", REAKT_TEXT.bald[1]);
+  if (f === "bald") return h("gelb", "Theorie-Frist bald");
+  if (a === "bald") return h("gelb", "Antrag läuft ab");
+  if (u === "bald") return h("gelb", "Führerschein läuft ab");
+  if (u === "land_pruefen" || u === "ohne_datum") return h("gelb", UMSCHREIB_TEXT[u][1]);
+  if (t === "bald" || t === "demnaechst") return h("gelb", "Theorie läuft ab");
+  if (pr === 2) return h("gelb", "Haken offen");
+  if (nz.some((n) => !d.gelesen.has(n.id))) return h("gelb", "Notiz ungelesen");
+  return ohneVertragsdatum(x, r) ? h("", REAKT_TEXT.ohne_datum[1]) : null;
+}
+function renderSchueler() {
+  const w = schuelerWahl(), { lehrer: lehrerFilter, sicht, klasse: klasseF, notiz: notizF } = w, n = schuelerZahlen();
+  const liste = schuelerFiltern(Object.assign({}, w, { hinweis: false }));
   const heute = KR.todayISO();
   const naechster = {};
   for (const t of S.termine) if (t.datum >= heute && t.schueler_id && (!naechster[t.schueler_id] || t.datum < naechster[t.schueler_id])) naechster[t.schueler_id] = t.datum;
@@ -2279,14 +2344,14 @@ function renderSchueler() {
   }).join("");
   const lehrerOpt = `<option value="">Alle Fahrlehrer</option><option value="ohne"${lehrerFilter === "ohne" ? " selected" : ""}>Ohne Fahrlehrer</option>` +
     S.lehrer.map((l) => `<option value="${esc(l.id)}"${l.id === lehrerFilter ? " selected" : ""}>${esc(l.name || l.email)}</option>`).join("");
-  const sichtTabs = [["aktiv", `Aktiv (${nAktiv})`], ["warte", `Warteliste (${nWarte})`], ["inaktiv", `Archiv (${nInaktiv})`], ["alle", "Alle"]]
-    .map(([id, n]) => `<a class="tab" href="${linkMit("schueler", { sicht: id === "aktiv" ? "" : id })}"${id === sicht ? ' aria-current="page"' : ""}>${esc(n)}</a>`).join("");
+  const sichtTabs = [["aktiv", `Aktiv (${n.aktiv})`], ["warte", `Warteliste (${n.warte})`], ["inaktiv", `Archiv (${n.inaktiv})`], ["alle", "Alle"]]
+    .map(([id, t]) => `<a class="tab" href="${linkMit("schueler", { sicht: id === "aktiv" ? "" : id })}"${id === sicht ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("");
   const klassenFilter = `<select class="suche" id="sKlasse" aria-label="Klasse filtern"><option value="">Alle Klassen</option>${KLASSEN.map(([k, n]) => `<option value="${k}"${k === klasseF ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
   slCsvListe = { liste, sicht };
   return `<div class="karte schueler-karte">
     <div class="sl-oben"><div class="tabs">${sichtTabs}</div><div class="sl-knoepfe">${typeof BImport !== "undefined" && BImport.darfImport() ? '<button class="knopf" id="sImport" type="button">CSV importieren</button>' : ""}${typeof BExport !== "undefined" ? '<button class="knopf" id="sCsv" type="button">Als CSV</button>' : ""}<button class="knopf haupt" id="sNeu" type="button">+ Schüler anlegen</button></div></div>
     <div class="karte-kopf">
-      <div class="knopfreihe">${klassenFilter}<select class="suche" id="sNotiz" aria-label="Notizen filtern"><option value="">Alle Notizen</option><option value="offen"${notizF === "offen" ? " selected" : ""}>Mit offener Notiz</option><option value="ungelesen"${notizF === "ungelesen" ? " selected" : ""}>Notiz noch nicht gelesen</option><option value="theorie"${fristenParam("notiz") === "theorie" ? " selected" : ""}>Theorie noch nicht vollständig</option></select><select class="suche" id="sLehrer" aria-label="Fahrlehrer filtern">${lehrerOpt}</select>
+      <div class="knopfreihe">${klassenFilter}<select class="suche" id="sNotiz" aria-label="Notizen filtern"><option value="">Alle Notizen</option><option value="offen"${notizF === "offen" ? " selected" : ""}>Mit offener Notiz</option><option value="ungelesen"${notizF === "ungelesen" ? " selected" : ""}>Notiz noch nicht gelesen</option><option value="theorie"${notizF === "theorie" ? " selected" : ""}>Theorie noch nicht vollständig</option></select><select class="suche" id="sLehrer" aria-label="Fahrlehrer filtern">${lehrerOpt}</select>
         <input type="search" class="suche" id="sSuche" placeholder="Name, Telefon, Bewerber-/Kundennr." value="${esc(fristenParam("suche"))}" aria-label="Schüler suchen"></div>
     </div>
     <p class="leise klein" data-zahl-schueler>${liste.length} Schüler${sicht === "inaktiv" ? " (Archiv: bestanden oder nicht mehr dabei; überall ausgeblendet, zählen nicht bei Fristen, Reaktivierung und Auslastung)" : ""}${sicht === "warte" ? " (warten auf Theorie oder Praxisprüfung; zählen nicht in der Auslastung. Wer auf die Praxisprüfung wartet, ist wieder aktiv, sobald eine neue Fahrstunde oder ein Prüfungstermin im Kalender steht. Die Pause „wartet auf Theorie“ hebt der Fahrlehrer in seiner App auf. Prüfungstermine, die ein Fahrlehrer nur in seiner App einträgt, sieht das Büro erst, wenn sie im Kalender stehen.)" : ""}</p>
@@ -2338,6 +2403,12 @@ function schuelerCsv() {
     .filter((_, i) => [mitKn, true, true, true, true, mitAdr, mitAdr, mitAdr, true, true, true, true, true, true][i]));
   BExport.herunterladen("schueler-" + (sicht === "alle" ? "alle" : sicht), BExport.csvText(kopf, zeilen));
 }
+function bindeTestfahrt(ziel) { // Schülerliste und (am Handy) Akte
+  ziel.querySelectorAll("[data-testfahrt]").forEach((b) => b.addEventListener("click", async () => {
+    b.disabled = true;
+    if (!(await speichereSchueler(b.dataset.testfahrt, { b197_testfahrt_am: KR.todayISO() }, "Testfahrt als abgegeben eingetragen ✓"))) b.disabled = false;
+  }));
+}
 function bindeSchueler(ziel) {
   ziel.querySelector("#sNeu").addEventListener("click", () => schuelerDialog(null));
   { const sicht = fristenParam("sicht"), suche = fristenParam("suche"); if (window.BTF && (sicht === "inaktiv" || (sicht === "alle" && suche))) BTF.ohneAkte(ziel.querySelector(".schueler-karte"), { suche, nurTreffer: sicht === "alle" }); } // Prüfungstestfahrt, Teil 3: Nachweise ohne Akte
@@ -2346,10 +2417,7 @@ function bindeSchueler(ziel) {
   ziel.querySelector("#sLehrer").addEventListener("change", (e) => setzeFilter("schueler", { lehrer: e.target.value }));
   ziel.querySelector("#sNotiz").addEventListener("change", (e) => setzeFilter("schueler", { notiz: e.target.value }));
   ziel.querySelector("#sKlasse").addEventListener("change", (e) => setzeFilter("schueler", { klasse: e.target.value }));
-  ziel.querySelectorAll("[data-testfahrt]").forEach((b) => b.addEventListener("click", async () => {
-    b.disabled = true;
-    if (!(await speichereSchueler(b.dataset.testfahrt, { b197_testfahrt_am: KR.todayISO() }, "Testfahrt als abgegeben eingetragen ✓"))) b.disabled = false;
-  }));
+  bindeTestfahrt(ziel);
   const su = ziel.querySelector("#sSuche");
   let t = null;
   su.addEventListener("input", () => {
@@ -2456,7 +2524,7 @@ function akteZahlPanel(x) {
       ${akteZahlStand(x)}
       ${aktePaketKurz(x) ? `<h4>Paket</h4>${aktePaketKurz(x)}` : ""}
       ${belege}
-      <div class="knopfreihe akte-zahl-knoepfe">${darf && typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}<a class="knopf" href="${akteLink(x.id, "zahlungen")}" data-akte-reiter="zahlungen">Alle Zahlungen</a></div>
+      <div class="knopfreihe akte-zahl-knoepfe">${darf && typeof belegDialog === "function" ? `<button type="button" class="knopf" data-akte-beleg>Beleg erstellen</button>` : ""}${istHandy() && typeof punkteAn === "function" && punkteDarf() && punkteAn() ? `<button type="button" class="knopf" data-spunkte="${esc(x.id)}">Punkte</button>` : ""}<a class="knopf" href="${akteLink(x.id, "zahlungen")}" data-akte-reiter="zahlungen">Alle Zahlungen</a></div>
     </aside>`;
 }
 // Ausbildungsstand: die Kennzahlen des Ausbildungsnachweises als Kacheln (aus dem gemerkten Stand, sonst ruhig „lädt …“), dazu was noch offen ist
@@ -2503,14 +2571,17 @@ function akteUebersicht(x) {
     ["Fahrlehrer", x.fahrlehrer_id ? lehrerName(x.fahrlehrer_id) : '<span class="marke-pill rot">ohne Fahrlehrer</span>', !x.fahrlehrer_id],
     ["Paket", paket ? paket.name : x.paket_id ? paketName(x.paket_id) : ""], ["Vertrag am", datumDE(x.vertrag_am), false, true], ["Beginn der Ausbildung", datumDE(a.beginn)],
     ["Status", !istAktiv(x) ? "Im Archiv seit " + datumDE(x.inaktiv_seit) : "Aktiv"],
+    istHandy() && FARBTYP[a.profil] && ["Farbprofil", FARBTYP[a.profil][0]],
     klasseVon(x) === "B197" && ["B197-Testfahrt", x.b197_testfahrt_am ? "abgegeben am " + datumDE(x.b197_testfahrt_am) : "offen"],
     ["Theorie-Frist bis (Behörde)", datumDE(x.theorie_frist_bis), false, true], ["Sehhilfe", sh == null ? "" : sh ? "ja" : "nein"], ["Vorbesitz", vb.join(", ")],
     istUmschreiber(x) && ["Wohnsitz in Deutschland seit", datumDE(x.wohnsitz_de_seit)], istUmschreiber(x) && ["Ausländischer Führerschein", afs]]);
+  // Am Handy hat die Schülerliste keine Knöpfe: „Testfahrt“ steht dann hier, „Punkte“ bei den Zahlungen
+  const testfahrt = istHandy() && x.klasse === "B197" && !x.b197_testfahrt_am && istAktiv(x) ? `<div class="knopfreihe akte-serie"><button type="button" class="knopf" data-testfahrt="${esc(id)}">B197-Testfahrt heute abgegeben</button></div>` : "";
   const ak = `<section class="karte akte-karte akte-akademie" id="akteAk">${akademieZugangHTML()}<div hidden><input name="name" value="${esc(x.name || "")}"><input name="telefon" value="${esc(x.telefon || "")}"><input name="email" value="${esc(x.email || "")}"><input name="klasse" value="${esc(klasseVon(x) || "")}"></div></section>`;
   return `<div class="akte-zwei">
       <div class="akte-haupt">
         <section class="karte akte-karte"><h3>Persönliche Angaben</h3>${persoenlich}</section>
-        <section class="karte akte-karte"><h3>Vertrag und Ausbildung</h3>${vertrag}${turbo ? `<div class="knopfreihe akte-serie"><button type="button" class="knopf klein" data-akte-serie>Serientermine anlegen</button><span class="leise klein">Mehrere Termine auf einmal</span></div>` : ""}</section>
+        <section class="karte akte-karte"><h3>Vertrag und Ausbildung</h3>${vertrag}${testfahrt}${turbo ? `<div class="knopfreihe akte-serie"><button type="button" class="knopf klein" data-akte-serie>Serientermine anlegen</button><span class="leise klein">Mehrere Termine auf einmal</span></div>` : ""}</section>
         ${akteStandKarte(x)}
         ${ak}
       </div>
@@ -2591,6 +2662,8 @@ function bindeAkte(ziel) {
   { const nav = ziel.querySelector(".akte-tabs"), akt = nav && nav.querySelector('[aria-current="page"]'); if (akt) nav.scrollLeft = Math.max(0, akt.offsetLeft - (nav.clientWidth - akt.offsetWidth) / 2); } // Handy: aktiven Reiter in die Mitte der Leiste
   const b = ziel.querySelector("#akteBearb"); if (b) b.addEventListener("click", () => { vorFenster(); schuelerDialog(id); });
   ziel.querySelectorAll("[data-akte-serie]").forEach((k) => k.addEventListener("click", () => luSerienDialog(id)));
+  bindeTestfahrt(ziel);
+  ziel.querySelectorAll("[data-spunkte]").forEach((k) => k.addEventListener("click", () => punkteDialog(id)));
   if (ziel.querySelector("#akteAk")) bindeAkademieZugang(ziel.querySelector("#akteAk"), x);
   const zb = ziel.querySelector("#zahlBlock"); if (zb) bindeZahlBlock(ziel, id);
   ziel.querySelectorAll("[data-akte-beleg]").forEach((k) => k.addEventListener("click", () => { vorFenster(); belegDialog(id); }));
@@ -2915,12 +2988,14 @@ async function aendereAufgabe(id, werte, hinweis) {
   return true;
 }
 // Aufgabe erledigen mit 6 Sekunden „Rückgängig“ (stellt auch „heute“ wieder her)
+// Am Handy steht „Rückgängig“ auch noch im nächsten Gespräch: Dann sagt der Name, welche Aufgabe gemeint ist
+function aufgabeWessen(a) { const n = istHandy() && a ? schuelerName(a.schueler_id) : ""; return n ? n + ": " : ""; }
 async function erledigeAufgabe(id, nachher) {
   const a = S.aufgaben.find((x) => x.id === id);
   const warHeute = !!(a && a.heute);
   if (!(await aendereAufgabe(id, { erledigt_am: new Date().toISOString(), erledigt_von: S.user.id, heute: false }))) return false;
   nachher();
-  toastUndo("Aufgabe erledigt ✓", async () => {
+  toastUndo(aufgabeWessen(a) + "Aufgabe erledigt ✓", async () => {
     if (await aendereAufgabe(id, { erledigt_am: null, erledigt_von: null, heute: warHeute }, "Aufgabe ist wieder offen")) nachher();
   });
   return true;
@@ -2932,14 +3007,14 @@ async function loescheAufgabe(id, nachher) {
   if (typeof agInKorb === "function" && (agAn() || "geloescht_am" in a)) { // R3 T2: in den Papierkorb (7 Tage) statt sofort weg
     if (!(await agInKorb(id))) return false;
     nachher();
-    toastUndo("Aufgabe gelöscht", async () => { if (await agWiederherstellen(id)) nachher(); });
+    toastUndo(aufgabeWessen(a) + "Aufgabe gelöscht", async () => { if (await agWiederherstellen(id)) nachher(); });
     return true;
   }
   const res = await supa.from("schueler_aufgaben").delete().eq("id", id).select("id");
   if (res.error || !res.data || !res.data.length) { toast("Nicht gelöscht: " + (res.error ? dbFehlerText(res.error) : "keine Berechtigung"), true); return false; }
   S.aufgaben = S.aufgaben.filter((x) => x.id !== id);
   nachher();
-  toastUndo("Aufgabe gelöscht", async () => {
+  toastUndo(aufgabeWessen(a) + "Aufgabe gelöscht", async () => {
     const r = await supa.from("schueler_aufgaben").insert(zeileFuerInsert(a)).select("*");
     if (r.error || !r.data || !r.data.length) { toast("Rückgängig ging nicht: " + (r.error ? dbFehlerText(r.error) : "keine Berechtigung"), true); return; }
     S.aufgaben.unshift(r.data[0]);

@@ -35,8 +35,8 @@ Abschnitt = Überschrift in `kapitel/02-schueler.html`. ❓ = nicht sicher aus d
 | Knopf „Punkte“ (nur wenn Punktesystem an) | B:1931, P:21 | „Knöpfe in der Liste“, „Punkte“ | 02-punkte-knopf |
 | Knopf „Bearbeiten“ (öffnet die Akte) | B:1996 | „Seite im Überblick“ | 02-liste-zeile |
 | Drucken (Kopf mit Fahrschule, Datum, Person, Filter; quer ab 7 Spalten) | B:5638–5674 | „Die Schüler-Liste drucken“ | 02-druck-knopf, 02-druck-liste |
-| Daten-Export (Datei) | – | Nur als Hinweis („gibt es auf dieser Seite nicht“) | – |
-| Handy-Ansicht der Liste | – | „Schüler anlegen auf dem Handy“ | 02-liste-handy |
+| Daten-Export (Datei), Knopf „Als CSV“ | buero.js `schuelerCsv()` | „Die Seite „Schüler“ im Überblick“ (Gut zu wissen) | – |
+| Handy-Ansicht der Liste (Suche, Filter-Blatt, „Mit Hinweis“, ein Hinweis je Zeile) | buero-handy.js (`schueler`, `slMalen`, `slFilterBlatt`), buero.js `schuelerFiltern()`, `schuelerHinweis()` | „Die Schüler-Liste am Handy“ | 02-liste-handy, 02-liste-handy-filter |
 
 ## „+ Schüler anlegen“ (B:2645 schuelerDialog(null))
 

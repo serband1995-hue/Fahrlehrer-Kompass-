@@ -158,9 +158,9 @@ try {
       await hp.evaluate((x) => { location.hash = "#" + x; }, h); await hp.waitForTimeout(600);
       if ((await leiste()) !== 1) f.push("am Bildschirm keine Leiste");
       await hp.evaluate(() => fuelleDruckKopf()); await hp.emulateMedia({ media: "print" });
-      const r = await hp.evaluate(() => ({ da: [".h-leiste", ".seite", "header.kopf", "#glocke", ".h-suche", ".h-filter", ".toast"].filter((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length)), kopf: document.getElementById("druckKopf").innerText }));
+      const r = await hp.evaluate(() => ({ da: [".h-leiste", ".seite", "header.kopf", "#glocke", ".h-suche", ".h-filter", ".h-klebt", "#sCsv", ".toast"].filter((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length)), kopf: document.getElementById("druckKopf").innerText, namen: [...document.querySelectorAll("#sListe a.h-kontakt .h-name")].filter((e) => e.getClientRects().length).length, schueler: S.schueler.filter((x) => istAktiv(x)).length - wartendeSchueler().length }));
       const info = pdfInfo(await hp.pdf({ preferCSSPageSize: true, printBackground: true })); await hp.emulateMedia({ media: "screen" }); await hp.waitForTimeout(100);
-      if (r.da.length) f.push("im Druck sichtbar: " + r.da.join(" ")); if (!r.kopf.includes(FS_NAME)) f.push("Fahrschulname fehlt");
+      if (r.da.length) f.push("im Druck sichtbar: " + r.da.join(" ")); if (h === "schueler" && (!r.namen || r.namen !== r.schueler)) f.push(`${r.namen} statt ${r.schueler} Namen auf dem Papier`); if (!r.kopf.includes(FS_NAME)) f.push("Fahrschulname fehlt");
       if (!info.a4 || info.quer !== quer) f.push(`Format ${info.breite}x${info.hoehe}`); if ((await leiste()) !== 1) f.push("Leiste danach weg");
       return f.concat(hk);
     });

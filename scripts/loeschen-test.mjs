@@ -445,7 +445,7 @@ await A.ctx.close();
     // Schüler mit den meisten vergangenen Fahrstunden (wie nachweis-test)
     const sid = await b.evaluate((tag) => { const z = {}; for (const t of window.__FAKE.tabellen.kalender_termine) if (!t.geloescht && t.schueler_id && t.datum < tag && t.art !== "block") z[t.schueler_id] = (z[t.schueler_id] || 0) + 1; return Object.entries(z).sort((a, c) => c[1] - a[1])[0][0]; }, tag);
     await b.evaluate(() => { location.hash = "schueler"; }); await warte(b, 400);
-    await b.click(`[data-sbearb="${sid}"]`); await b.waitForSelector("#nwOeffnen", { timeout: 5000 });
+    await b.click(`#sListe a.h-kontakt[href="#akte?id=${sid}"]`, { timeout: 5000 }); await warte(b, 700); await b.click("#akteBearb", { timeout: 5000 }); await b.waitForSelector("#nwOeffnen", { timeout: 5000 }); // Handy: Zeile, Akte, „Bearbeiten“
     await b.click("#nwOeffnen"); await b.waitForSelector(".nw-kacheln", { timeout: 5000 });
     const top = b.locator("dialog[open]").last();
     // nicht unterschriebene, gelaufene Stunde

@@ -335,14 +335,15 @@ try {
     pruefe("EB1", "Zurück-Taste mit Eingabe: Rückfrage, dahinter das Formular (nicht die Liste)", /Änderungen verwerfen\?/.test(await frage(page)) && st.ansicht === "thema" && st.inhalt && !st.liste ? null : JSON.stringify(st));
     await fortfahren(page);
     pruefe("EB2", "„Weiter bearbeiten“: Formular sichtbar, Eingabe erhalten, Adresse beim Thema", (await page.inputValue("#dr")) === "abc" && (await page.evaluate(() => location.hash)) === "#einstellungen?thema=dreck" ? null : await page.evaluate(() => location.hash));
-    await page.click(".es-zurueck"); await warte(page, 400);
-    pruefe("EC1", "„Zurück“-Pfeil zur Liste: keine Rückfrage, Liste sichtbar", (await page.locator("dialog[open]").count()) === 0 && (await page.evaluate(() => !!document.querySelector(".es-themen").offsetParent)) ? null : await frage(page));
-    await page.click('.es-thema[data-es-thema="dreck"]'); await warte(page, 400);
-    pruefe("EC2", "Tipp aus der Liste auf das Thema mit Eingabe: keine Rückfrage, Eingabe noch da", (await page.locator("dialog[open]").count()) === 0 && (await page.inputValue("#dr")) === "abc" ? null : await frage(page));
-    await page.click(".es-zurueck"); await warte(page, 300);
-    await page.click('.es-thema[data-es-thema="team"]'); await warte(page, 400);
-    pruefe("EC3", "Tipp auf ein anderes Thema: Rückfrage", /Änderungen verwerfen\?/.test(await frage(page)) ? null : "keine");
+    // Seit der Handy-Ansicht (Teil 2) ist das der einzige Pfeil: Er geht zurück wie die Zurück-Taste und fragt genauso
+    await page.click(".es-zurueck"); await warte(page, 500);
+    pruefe("EC1", "Pfeil im Thema mit Eingabe: Rückfrage wie bei der Zurück-Taste", /Änderungen verwerfen\?/.test(await frage(page)) ? null : "keine");
     await fortfahren(page);
+    pruefe("EC2", "„Weiter bearbeiten“: Thema und Eingabe noch da", (await page.inputValue("#dr")) === "abc" && (await page.evaluate(() => location.hash)) === "#einstellungen?thema=dreck" ? null : await page.evaluate(() => location.hash));
+    await page.goBack(); await warte(page, 500);
+    pruefe("EC2b", "Zurück-Taste fragt nach dem Pfeil weiter", /Änderungen verwerfen\?/.test(await frage(page)) ? null : "keine");
+    await fortfahren(page); await page.click(".es-zurueck"); await warte(page, 500); await page.click('dialog[open] button:has-text("Ja, verwerfen")'); await warte(page, 800);
+    pruefe("EC3", "Pfeil und „Ja, verwerfen“: Themenliste sichtbar, kein Fenster mehr offen", (await page.locator("dialog[open]").count()) === 0 && (await page.evaluate(() => !!document.querySelector(".es-themen").offsetParent && location.hash === "#einstellungen")) ? null : await page.evaluate(() => location.hash));
     pruefe("E12k", "keine Konsolenfehler", konsole.length ? konsole : null);
     await ctx.close();
   }
