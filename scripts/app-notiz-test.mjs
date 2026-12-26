@@ -56,6 +56,30 @@ const gel = await page.evaluate(() => ({ up: window.__upserts.flat().map((r) => 
 if (gel.up.join() !== "n1,n2" || !gel.n) fehler("„Gelesen“ nicht eingetragen " + JSON.stringify(gel));
 await page.evaluate(() => zeigeBueroNotizPopup());
 if (await page.isVisible("#bueroNotizPopup")) fehler("Popup erscheint erneut, obwohl gelesen");
+// Während einer offenen Testfahrt oder Streckenaufnahme wartet das Fenster (es läge mit Schülernamen über der laufenden Fahrt) und kommt danach von selbst.
+for (const ding of ["TF", "STR"]) {
+  const waehrend = await page.evaluate((d) => {
+    window.__altOffen = window[d].offen; window[d].offen = () => true; // tut so, als sei die Fahrt-Schicht offen
+    _notizWartezeit = 150; _bueroNotizen.s1.forEach((n) => { n.gelesen = false; });
+    zeigeBueroNotizPopup(); return !!document.getElementById("bueroNotizPopup");
+  }, ding);
+  if (waehrend) fehler(ding + " offen: Popup legt sich über die Fahrt");
+  await page.waitForTimeout(500);
+  if (await page.$("#bueroNotizPopup")) fehler(ding + " offen: Popup kommt nach der Wartezeit trotzdem");
+  await page.evaluate((d) => { window[d].offen = window.__altOffen; }, ding);
+  await page.waitForTimeout(500);
+  if (!(await page.isVisible("#bueroNotizPopup"))) fehler(ding + " geschlossen: Popup kommt nicht von selbst nach");
+  if ((await page.$$("#bueroNotizPopup")).length > 1) fehler(ding + ": Popup doppelt");
+  await page.evaluate(() => { document.getElementById("bueroNotizPopup")?.remove(); _bueroNotizen.s1.forEach((n) => { n.gelesen = true; }); });
+}
+// In der Wartezeit abgemeldet: nichts mehr zeigen
+await page.evaluate(() => {
+  const alt = TF.offen; TF.offen = () => true; _bueroNotizen.s1.forEach((n) => { n.gelesen = false; }); zeigeBueroNotizPopup();
+  window.__ich = _authUser; _authUser = null; TF.offen = alt;
+});
+await page.waitForTimeout(500);
+if (await page.$("#bueroNotizPopup")) fehler("Abgemeldet: Popup mit Schülernamen erscheint trotzdem");
+await page.evaluate(() => { _authUser = window.__ich; _bueroNotizen.s1.forEach((n) => { n.gelesen = true; }); });
 const hint = await page.evaluate(() => fristenHinweisHTML("s1"));
 if (!/STOPP vom Büro/.test(hint) || !/Bitte Telefonnummer prüfen/.test(hint) || /<b>bitte<\/b>/.test(hint)) fehler("Hinweis in der Akte falsch: " + hint.slice(0, 200));
 // Antrag

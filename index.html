@@ -6411,7 +6411,11 @@ async function pullBueroNotizen(supa, ids){
   _bueroNotizen=map;
   zeigeBueroNotizPopup();
 }
+let _notizWarten = null, _notizWartezeit = 5000;
 function zeigeBueroNotizPopup(){
+  clearTimeout(_notizWarten); if(!_authUser) return;
+  // Läuft eine Testfahrt oder eine Streckenaufnahme, wartet das Fenster: Es läge sonst mit Schülernamen über der Fahrt.
+  if((typeof TF!=="undefined"&&TF.offen&&TF.offen())||(typeof STR!=="undefined"&&STR.offen&&STR.offen())){ _notizWarten=setTimeout(zeigeBueroNotizPopup,_notizWartezeit); return; }
   if(document.getElementById("bueroNotizPopup")||Date.now()<_notizSpaeterBis) return;
   const offen=[];
   Object.keys(_bueroNotizen).forEach(sid=>_bueroNotizen[sid].forEach(n=>{ if(!n.gelesen) offen.push(n); }));
