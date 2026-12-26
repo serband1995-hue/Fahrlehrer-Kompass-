@@ -16,6 +16,7 @@
   const CACHE = "kompass-strecken-v1";
   let st = { aktiv: false, fehlt: false, uid: null, fs: null, liste: [], zeit: 0, laedt: false };
   let filter = { q: "", zweck: "" };
+  let ansicht = "liste"; // "liste" | "karte" (Gebietskarte, strecken-gebiet.js); nach App-Start und Abmelden immer die Liste
   const ich = () => (typeof _authUser !== "undefined" && _authUser ? _authUser : null);
   const prof = () => (typeof _authProfile !== "undefined" && _authProfile ? _authProfile : null);
   const supa = () => { try { return typeof getSupa === "function" ? getSupa() : null; } catch (e) { return null; } };
@@ -59,6 +60,9 @@ body:not(.light) .str-hinweis{background:rgba(207,154,62,.16);color:#f1d29a;}
 .str-hinweis .btn-row{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;}
 .str-hinweis button{min-height:44px;padding:0 14px;border-radius:12px;font-weight:800;font-size:14px;border:1px solid currentColor;background:transparent;color:inherit;}
 .str-hinweis button.voll{background:var(--k-gelb-text,#7A4508);color:#fff;border-color:transparent;}
+/* Umschalter Liste | Gebietskarte */
+.str2 .str-ansicht{margin-bottom:14px;}
+.str-vorlesen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 /* Detail */
 .str-d-meta{font-size:14px;color:var(--s2-text2,#5A5A65);font-weight:600;margin:4px 0 10px;}
 .str-d-titel{font-family:var(--k-font-titel,Georgia,serif);font-size:28px;font-weight:700;line-height:1.15;margin:4px 0 0;letter-spacing:-.01em;overflow-wrap:anywhere;}
@@ -153,6 +157,27 @@ body:not(.light) .ss-fuss{background:var(--bg,#1b1f27);}
 .ss-verwerfen{flex:0 0 auto;padding:0 18px;background:transparent;border:1px solid var(--s2-rand);color:var(--s2-tinte);}
 .ss-speichern{flex:1;border:0;background:var(--k-akzent,#2F6B47);color:#fff;}
 .ss-dsgvo{font-size:12.5px;color:var(--s2-text2);margin:16px 2px 0;line-height:1.45;}
+/* Schild nachtragen (große Linie, Marker, Schieber) */
+.ss-nachtragen{margin:0 0 10px;} .ss-nachtragen:disabled{opacity:.55;}
+.sn-rumpf{flex:1;min-height:0;display:flex;flex-direction:column;}
+.sn-feld{flex:1 1 auto;min-height:0;position:relative;margin:2px 16px 0;border-radius:18px;background:var(--str-bild-grund,#EEF2EC);box-shadow:inset 0 0 0 1px var(--s2-rand);overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer;}
+body:not(.light) .sn-feld{--str-bild-grund:#2b323e;}
+.sn-feld svg{position:absolute;inset:0;width:100%;height:100%;display:block;}
+.sn-bedien{flex:0 0 auto;padding:12px 16px 2px;}
+.sn-wo{display:flex;align-items:baseline;justify-content:space-between;gap:10px;} .sn-wo b{font-size:17px;font-weight:800;} .sn-wo span{font-size:12.5px;font-weight:600;color:var(--s2-text2);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.sn-schieber{display:block;width:100%;height:44px;margin:2px 0 0;background:transparent;-webkit-appearance:none;appearance:none;}
+.sn-schieber::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--s2-rand);}
+.sn-schieber::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:#2F7DD1;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);}
+.sn-schieber::-moz-range-track{height:6px;border-radius:3px;background:var(--s2-rand);}
+.sn-schieber::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#2F7DD1;border:3px solid #fff;}
+.sn-schritt{display:grid;grid-template-columns:1fr 1fr;gap:10px;} .sn-schritt button{min-height:44px;border-radius:13px;border:1px solid var(--s2-rand);background:var(--s2-karte);color:var(--s2-tinte);font-size:14px;font-weight:700;}
+.sn-maps{display:block;width:100%;min-height:44px;margin-top:2px;padding:0;border:0;background:transparent;color:var(--k-akzent,#2F6B47);font-size:13.5px;font-weight:800;}
+body:not(.light) .sn-maps{color:var(--mint-ok,#7fcf9a);}
+.sn-fuss{padding-top:10px;} .sn-fuss .ss-speichern:disabled{opacity:.55;}
+@media (orientation:landscape) and (max-height:520px){
+  .sn-rumpf{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);} .sn-feld{margin:0 0 8px 16px;} .sn-bedien{padding:0 16px;overflow-y:auto;} .sn-wo{flex-wrap:wrap;gap:0 10px;}
+  .sn-fuss{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));} .sn-fuss button{min-height:46px;}
+}
 /* Schild-Auswahl (Fenster) */
 .sw-raster{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
 .sw-s{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:96px;padding:10px 4px 8px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font-size:12.5px;font-weight:700;text-align:center;line-height:1.2;}
@@ -175,7 +200,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   function cacheSchreiben() { try { const j = JSON.stringify({ uid: st.uid, fs: st.fs, liste: st.liste });
       // Höchstens ~300 KB: der Platz im Handy-Speicher gehört vor allem den Schülerdaten
       if (j.length > 300000) { localStorage.removeItem(CACHE); return; } localStorage.setItem(CACHE, j); } catch (x) { try { localStorage.removeItem(CACHE); } catch (y) {} /* voll: lieber keinen als einen alten Stand */ } }
-  STR.vergessen = function () { st = { aktiv: false, fehlt: false, uid: null, fs: null, liste: [], zeit: 0, laedt: false }; try { localStorage.removeItem(CACHE); } catch (x) {} };
+  STR.vergessen = function () { ansicht = "liste"; filter = { q: "", zweck: "" }; try { if (window.GB) window.GB.vergessen(); } catch (x) {} st = { aktiv: false, fehlt: false, uid: null, fs: null, liste: [], zeit: 0, laedt: false }; try { localStorage.removeItem(CACHE); } catch (x) {} };
   STR.laden = async function (sofort) {
     const u = ich(), p = prof(), s = supa();
     if (!u || !p || !p.fahrschule_id) return false;
@@ -249,11 +274,16 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     try { $("#tbTitle").textContent = "Strecken"; } catch (x) {}
     const p = prof();
     // Aufnehmen nur in der eigenen Ansicht mit Fahrschule (Gesamtansicht und Super-Admin ohne Fahrschule: nur ansehen)
-    if (typeof setFab === "function") setFab(!(typeof _fsAgg !== "undefined" && _fsAgg) && p && p.fahrschule_id && !st.fehlt ? "strecke" : false);
+    // Gebietskarte: nur mit Fahrschule, vorhandener Tabelle und beiden Dateien (halb geladenes Update: Liste wie immer)
+    const mitGebiet = !!(p && p.fahrschule_id && !st.fehlt && gebietDa());
+    if (!mitGebiet) ansicht = "liste";
+    if (typeof setFab === "function") setFab(ansicht === "liste" && darfAufnehmen() ? "strecke" : false);
     const alle = st.liste || [];
     const zaehl = {}; alle.forEach((s) => (s.zwecke || []).forEach((k) => { zaehl[k] = (zaehl[k] || 0) + 1; }));
     const zwecke = SK.ZWECKE.filter((z) => zaehl[z.k]).concat(Object.keys(zaehl).filter((k) => !SK.ZWECKE.some((z) => z.k === k)).map((k) => ({ k, t: k })));
     if (filter.zweck && !zaehl[filter.zweck]) filter.zweck = "";
+    gezeichnet = standJetzt();
+    if (ansicht === "karte") { gebietSeite(vw); return; }
     const treffer = SK.filtern(alle, filter.q, filter.zweck);
     let rumpf;
     if (!p || !p.fahrschule_id) rumpf = `<p class="str-leer">Strecken gibt es je Fahrschule. Bitte mit einem Konto einer Fahrschule öffnen.</p>`;
@@ -261,13 +291,14 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     else if (!alle.length) rumpf = `<p class="str-leer">Noch keine Strecken.<br>Tippe auf <b>Strecke aufnehmen</b> und fahre eine Runde. Alle Fahrlehrer der Fahrschule sehen sie danach.</p>`;
     else if (!treffer.length) rumpf = `<p class="str-leer">Keine Strecke passt zu dieser Suche.</p>`;
     else rumpf = treffer.map(karteHTML).join("");
-    vw.innerHTML = `<div class="view-inner view-wide fade-up str2 schueler2">
+    vw.innerHTML = `<div class="view-inner view-wide fade-up str2 schueler2">${mitGebiet ? umschalterHTML() : ""}
       <div class="sl-kopf"><h1 class="sl-titel">Strecken</h1><span class="sl-zahl">${alle.length} ${alle.length === 1 ? "Strecke" : "Strecken"}</span></div>
       ${unfertigHTML()}
       ${alle.length ? `<div class="search-wrap" style="margin:0 0 12px;"><span class="search-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><input id="strSuche" type="search" placeholder="Strecke suchen …" autocomplete="off" value="${e(filter.q)}"></div>
       <div class="str-zwecke" role="group" aria-label="Nach Zweck filtern"><button class="str-z${filter.zweck ? "" : " on"}" data-zweck="" aria-pressed="${!filter.zweck}">Alle<b>${alle.length}</b></button>${zwecke.map((z) => `<button class="str-z${filter.zweck === z.k ? " on" : ""}" data-zweck="${e(z.k)}" aria-pressed="${filter.zweck === z.k}">${e(z.t)}<b>${zaehl[z.k]}</b></button>`).join("")}</div>` : ""}
       <div id="strListe">${rumpf}</div>
       <div style="height:150px" aria-hidden="true"></div></div>`;
+    umschalterBinden(vw);
     vw.querySelectorAll("[data-str]").forEach((b) => b.addEventListener("click", () => routeStreckeDetail(b.dataset.str)));
     vw.querySelectorAll("[data-zweck]").forEach((b) => b.addEventListener("click", () => { filter.zweck = b.dataset.zweck; STR.liste(); }));
     const q = document.getElementById("strSuche");
@@ -281,11 +312,70 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     Promise.all([unfertigPruefen(), STR.laden(false)]).then(() => {
       const jetzt = JSON.stringify([unfertig && unfertig.meta, st.liste.length, st.zeit, st.fehlt]);
       if (jetzt !== vorher && document.getElementById("strListe") && !document.getElementById("strSuche")?.matches(":focus")) STR.liste();
+      else if (document.getElementById("strGebiet")) gebietNachLaden(); // inzwischen auf die Gebietskarte gewechselt
     });
   };
 
+  /* ---------- Gebietskarte (Anschluss an strecken-gebiet.js) ---------- */
+  let gezeichnet = "", gebietLaedt = false, nochmalLaeuft = false;
+  const gebietDa = () => !!(window.GK && window.GB && typeof window.GB.zeichnen === "function");
+  const standJetzt = () => JSON.stringify([st.liste.length, st.zeit, st.fehlt]);
+  const darfAufnehmen = () => { const p = prof(); return !(typeof _fsAgg !== "undefined" && _fsAgg) && !!(p && p.fahrschule_id) && !st.fehlt; };
+  function umschalterHTML() {
+    const k = (a, t) => `<button type="button" class="seg-i${ansicht === a ? " on" : ""}" role="tab" aria-selected="${ansicht === a}" data-ansicht="${a}">${t}</button>`;
+    return `<div class="seg str-ansicht" role="tablist" aria-label="Ansicht">${k("liste", "Liste")}${k("karte", "Gebietskarte")}</div>`;
+  }
+  function umschalterBinden(vw) {
+    vw.querySelectorAll("[data-ansicht]").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.ansicht === ansicht) return;
+      ansicht = b.dataset.ansicht; STR.liste();
+      const neu = vw.querySelector(`[data-ansicht="${ansicht}"]`); if (neu) neu.focus({ preventScroll: true });
+    }));
+    try { _titelDoppeltPruefen(); } catch (x) {} // „Strecken“ steht in der Kopfzeile, sobald die große Überschrift fehlt
+  }
+  function gebietSeite(vw) {
+    vw.innerHTML = `<div class="view-inner view-wide str2 schueler2">${umschalterHTML()}
+      <h1 class="str-vorlesen">Gebietskarte der Strecken</h1>
+      <div id="strGebiet"></div></div>`;
+    umschalterBinden(vw);
+    gebietZeichnen(st.laedt || !st.zeit); // ohne frischen Stand wird unten gleich geladen
+    STR.laden(false).then(gebietNachLaden, gebietNachLaden);
+  }
+  function gebietZeichnen(laedt) {
+    const feld = document.getElementById("strGebiet"); if (!feld || !gebietDa()) return;
+    gebietLaedt = laedt;
+    const alle = st.liste || [], such = String(filter.q || "").trim();
+    window.GB.zeichnen(feld, { strecken: SK.filtern(alle, filter.q, filter.zweck), quelle: st.liste, alle: alle.length,
+      filterText: [filter.zweck ? SK.zweckText(filter.zweck) : "", such ? `Suche „${such}“` : ""].filter(Boolean).join(", "),
+      frisch: st.zeit > 0, laedt, darfAufnehmen: darfAufnehmen() }, {
+      alleZeigen: () => { filter = { q: "", zweck: "" }; STR.liste(); },
+      aufnehmen: () => { STR.ausFahrstunde = false; STR.aufnahme(); },
+      laden: nochmalLaden,
+      oeffnen: (id) => routeStreckeDetail(id),
+    });
+  }
+  // Läuft schon ein Laden, kehrt STR.laden sofort zurück. Dann warten, höchstens 15 s. Geklappt hat es nur, wenn st.zeit > 0 ist.
+  async function ladenAbwarten() { for (let i = 0; i < 75 && st.laedt; i++) await new Promise((ok) => setTimeout(ok, 200)); }
+  async function gebietNachLaden() { await ladenAbwarten(); if (!nochmalLaeuft) gebietNeu(); }
+  function gebietNeu() {
+    if (!document.getElementById("strGebiet") || !gebietDa()) return;
+    window.GB.danach(() => { // liegt ein Finger auf der Karte, erst nach dem Loslassen
+      if (!document.getElementById("strGebiet")) return;
+      if (standJetzt() !== gezeichnet) STR.liste();
+      else if (gebietLaedt) gebietZeichnen(false); // nichts bekommen: nur das Feld neu, sonst lädt es endlos
+    });
+  }
+  async function nochmalLaden() {
+    if (nochmalLaeuft) return; nochmalLaeuft = true;
+    try { gebietZeichnen(true); if (st.laedt) await ladenAbwarten(); else await STR.laden(true); } finally { nochmalLaeuft = false; }
+    if (!document.getElementById("strGebiet")) return;
+    gebietNeu();
+    if (!st.zeit && !st.fehlt) meldung("Gerade kein Internet.");
+  }
+
   /* ---------- Detail ---------- */
   const MAPS_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>';
+  const oeffne = (url) => { if (!url) return; try { window.open(url, "_blank", "noopener"); } catch (x) { location.href = url; } };
   STR.detail = function (id) {
     const vw = v(); if (!vw) return;
     const s = (st.liste || []).find((x) => x.id === id);
@@ -307,7 +397,6 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         return `<div class="str-mk"><span class="str-mk-nr">${i + 1}</span><span class="str-mk-bild">${SK.schildHTML(m.typ, 36)}</span><span class="str-mk-t"><b>${e(sc ? sc.t : "Markierung")}</b>${zus.map((t) => `<span>${e(t)}</span>`).join("")}</span><button class="str-mk-karte" data-mkkarte="${i}" aria-label="Markierung ${i + 1} in der Karte zeigen">Karte ›</button></div>`; }).join("")}` : ""}
       ${darf ? `<div class="str-fuss"><button id="strBearb">Bearbeiten</button><button class="rot" id="strLoeschen">Löschen</button></div>` : ""}
       <div style="height:24px"></div></div>`;
-    const oeffne = (url) => { if (!url) return; try { window.open(url, "_blank", "noopener"); } catch (x) { location.href = url; } };
     document.getElementById("strMaps").addEventListener("click", () => oeffne(SK.googleMapsUrl(s.punkte, 8)));
     document.getElementById("strAndere").addEventListener("click", () => { const u = SK.andereKarteUrl(s.punkte, pf); if (/^geo:/.test(u)) location.href = u; else oeffne(u); });
     vw.querySelectorAll("[data-mkkarte]").forEach((b) => b.addEventListener("click", () => { const m = mk[+b.dataset.mkkarte], sc = SK.schild(m.typ); const u = SK.stelleUrl(m.lat, m.lon, pf, sc ? sc.t : "Markierung"); if (/^geo:/.test(u)) location.href = u; else oeffne(u); }));
@@ -494,17 +583,27 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   STR._entwurf = () => E;
   function formMerken() { if (!E || E.id) return; IDB.meta({ phase: "speichern", dauer: A.dauerVorher, uid: ich() && ich().id, form: { neuId: E.neuId, name: E.name, zwecke: E.zwecke, vonM: E.vonM, bisM: E.bisM, merk: E.merk.map((m) => ({ typ: m.typ, notiz: m.notiz, bis: m.bis })) } }).catch(() => {}); }
   function speichernOeffnen(entwurf) {
-    E = entwurf;
+    E = entwurf; N = null;
+    if (E.id) E.vorher = bearbStand(); // zum Nachfragen vor dem Verwerfen
     // Feste Kennung für die neue Strecke: geht die Antwort im Funkloch verloren, entsteht beim zweiten Speichern keine Doppelte
     if (!E.id && !E.neuId) E.neuId = neueId();
     if (!E.id) formMerken();
     speichernZeichnen();
   }
   STR._speichernOeffnen = speichernOeffnen;
+  const bearbStand = () => JSON.stringify([E.name, E.zwecke, E.merk]);
+  const verwerfenOk = () => bearbStand() === E.vorher || confirm("Deine Änderungen sind noch nicht gespeichert. Verwerfen?");
+  /* Meter einer Stelle beim Bearbeiten: Liegt der gemerkte Wert m wirklich auf dieser Stelle der Linie, gilt er. SK.meterBei kennt
+     nur die gespeicherten Linienpunkte (auf geraden Stücken weit auseinander) und bei Schleifen nicht den richtigen Ast. */
+  function genauM(m) {
+    if (!window.GK || !window.GK.punktBei || !E.fest || typeof m.m !== "number" || !isFinite(m.m)) return null;
+    const p = window.GK.punktBei(E.punkte, m.m); return p && SK.abstand(p, [m.lat, m.lon]) <= 5 ? m.m : null;
+  }
+  const meterVon = (m) => { const g = genauM(m); return g == null ? SK.meterBei(E.punkte, [m.lat, m.lon]) : g; };
   function vorschau() {
     // _i = Platz in E.merk (zwei Stellen am selben Ort sind trotzdem zwei Zeilen)
     const mitI = E.merk.map((m, i) => Object.assign({}, m, { _i: i }));
-    if (E.fest) return { punkte: E.punkte, markierungen: mitI.map((m) => Object.assign(m, { m: SK.meterBei(E.punkte, [m.lat, m.lon]) })).sort((a, b) => a.m - b.m), laenge_m: Math.round(SK.laenge(E.punkte)), weg: 0 };
+    if (E.fest) return { punkte: E.punkte, markierungen: mitI.map((m) => Object.assign(m, { m: meterVon(m) })).sort((a, b) => a.m - b.m), laenge_m: Math.round(SK.laenge(E.punkte)), weg: 0 };
     const k = SK.kuerzen(E.punkte, mitI, SK.kuerzWert(E.vonM), SK.kuerzWert(E.bisM)); // W45c: mindestens 150 m an jedem Ende
     return { punkte: k.punkte, markierungen: k.markierungen.map((m) => Object.assign(m, { m: SK.meterBei(k.punkte, [m.lat, m.lon]) })).sort((a, b) => a.m - b.m), laenge_m: Math.round(SK.laenge(k.punkte)), weg: k.weg };
   }
@@ -529,6 +628,7 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         <p class="ss-dsgvo${zuKurz ? " ss-zukurz" : ""}" style="margin-top:6px;${zuKurz ? "background:#FFF3C4;color:#5C4400;border-radius:10px;padding:10px 12px;font-weight:700;" : ""}" id="ssKurzHinweis" role="${zuKurz ? "alert" : "note"}">${zuKurz ? `Zu kurz zum Speichern: mindestens ${SK.meterText(minGes)} nötig, diese Strecke hat ${SK.meterText(ges)}. Anfang und Ende werden je ${kurzMin} m gekürzt (Schutz der Abholadresse).` : SK.langGenug(E.punkte, E.vonM, E.bisM) ? `Anfang und Ende werden immer mindestens ${kurzMin} m gekürzt. So sieht niemand, wo der Schüler abgeholt wurde.` : `Die Strecke ist zu kurz zum Speichern: Anfang und Ende werden je ${kurzMin} m gekürzt (Schutz der Abholadresse).`}</p>
         ${vs.weg ? `<p class="ss-dsgvo" style="margin-top:8px;">${vs.weg} ${vs.weg === 1 ? "Markierung fällt" : "Markierungen fallen"} durch das Kürzen weg.</p>` : ""}` : ""}
         <span class="ss-lab">Gemerkte Stellen, Schild wählen</span>
+        ${nachtragenDa() ? `<button type="button" class="str-zweit ss-nachtragen" id="ssNachtragen"${E.merk.length >= SK.MARKIERUNGEN_MAX ? " disabled" : ""}>Schild nachtragen</button>${E.merk.length >= SK.MARKIERUNGEN_MAX ? `<p class="ss-dsgvo" style="margin:0 2px 10px;">${VOLL_TEXT}</p>` : ""}` : ""}
         ${E.merk.length ? vs.markierungen.map((m) => { const i = m._i; const sc = SK.schild(m.typ); const zus = [SK.meterText(m.m || 0) + " nach dem Start", m.bis ? "bis " + SK.datumText(m.bis) : "", m.notiz || ""].filter(Boolean);
           return `<div class="ss-mk"><span class="str-mk-nr" style="--sk-mk:var(--s2-on)">${vs.markierungen.indexOf(m) + 1}</span><button class="ss-mk-wahl" data-ssmk="${i}">${SK.schildHTML(m.typ, 40)}<span>${sc ? `<b>${e(sc.t)}</b>` : `<b class="leer">Schild wählen ›</b>`}${zus.map((t) => `<span>${e(t)}</span>`).join("")}</span></button><button class="ss-mk-weg" data-ssweg="${i}" aria-label="Stelle ${vs.markierungen.indexOf(m) + 1} entfernen">✕</button></div>`; }).join("")
           : `<p class="ss-dsgvo" style="margin-top:0;">Keine Stelle gemerkt. Du kannst die Strecke trotzdem speichern.</p>`}
@@ -545,13 +645,14 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     d.querySelectorAll("[data-ssweg]").forEach((b) => b.addEventListener("click", () => { if (!confirm("Diese Stelle entfernen?")) return; E.merk.splice(+b.dataset.ssweg, 1);
       // Prüf-Team Daten: auch im Handy-Speicher entfernen, sonst sitzen nach einem Neustart die Schilder an falschen Stellen
       if (!E.id) IDB.merkErsetzen(E.merk).then(formMerken, formMerken); speichernZeichnen(); }));
+    const na = document.getElementById("ssNachtragen"); if (na) na.addEventListener("click", () => { if (laedtHoch) return; N = { m: 0 }; nachtragZeichnen(); });
     document.getElementById("ssZu").addEventListener("click", () => STR.zurueck());
     document.getElementById("ssWeg").addEventListener("click", verwerfen);
     document.getElementById("ssOk").addEventListener("click", hochladen);
   }
   let fmT = null; function formMerkenSpaeter() { clearTimeout(fmT); fmT = setTimeout(formMerken, 400); }
   async function verwerfen() {
-    if (E && E.id) { vollZu(); E = null; return; }
+    if (E && E.id) { if (!verwerfenOk()) return; vollZu(); E = null; N = null; return; }
     if (!confirm("Diese Aufnahme wirklich verwerfen? Sie ist dann weg.")) return;
     try { await IDB.leeren(); } catch (x) {}
     E = null; unfertig = null; vollZu(); danach(null);
@@ -560,15 +661,74 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
   STR.zurueck = function () {
     if (!STR.offen()) return false;
     if (A.laeuft) { meldung("Zum Beenden auf „Fertig“ tippen"); return true; }
-    if (E && E.id) { vollZu(); E = null; return true; }
+    if (N) { nachtragZu(); return true; } // zuerst „Schild nachtragen“; gesetzte Schilder bleiben im Entwurf
+    if (E && E.id) { if (verwerfenOk()) { vollZu(); E = null; } return true; }
     if (confirm("Ohne Speichern schließen? Die Aufnahme bleibt im Handy und kann im Reiter „Strecken“ gespeichert werden.")) { vollZu(); E = null; routeStrecken(); }
     return true;
   };
-  function schildWahl(i) {
-    const m = E.merk[i]; if (!m) return;
+  /* ---------- Schild nachtragen (nur beim Bearbeiten; gespeichert wird erst mit „Speichern“) ---------- */
+  let N = null; // { m: Meter nach dem Start, ges, pk, zu, von }
+  const VOLL_TEXT = `Mehr als ${SK.MARKIERUNGEN_MAX} Stellen gehen bei einer Strecke nicht.`;
+  const nachtragenDa = () => !!(E && E.id && E.fest && window.GK && window.GK.punktBei && window.GK.meterNahe);
+  function nachtragZu() { N = null; if (snRo) { snRo.disconnect(); snRo = null; } speichernZeichnen(); }
+  let snRo = null;
+  function nachtragZeichnen() {
+    const d = voll(); d.hidden = false; d.classList.remove("sa-dunkel");
+    N.ges = SK.laenge(E.punkte); N.m = Math.max(0, Math.min(N.ges, N.m));
+    const vollB = E.merk.length >= SK.MARKIERUNGEN_MAX;
+    d.innerHTML = `<div class="sa-kopf"><button class="sa-x" id="snZu" aria-label="Zurück zum Bearbeiten">‹</button><div class="sa-titel">Schild nachtragen</div><span class="sa-gps" style="border:0;background:transparent;" id="snZahl">${E.merk.length} ${E.merk.length === 1 ? "Schild" : "Schilder"}</span></div>
+      <div class="sn-rumpf"><div class="sn-feld" id="snFeld"></div>
+      <div class="sn-bedien">
+        <div class="sn-wo"><b id="snWo" role="status"></b><span id="snGenau"></span></div>
+        <input type="range" class="sn-schieber" id="snSchieber" min="0" max="${Math.ceil(N.ges)}" step="1" value="${Math.round(N.m)}" aria-label="Stelle auf der Strecke">
+        <div class="sn-schritt"><button type="button" data-sn="-10">10 m zurück</button><button type="button" data-sn="10">10 m vor</button></div>
+        <button type="button" class="sn-maps" id="snMaps">Hier in Google Maps ansehen</button>
+        ${vollB ? `<p class="ss-dsgvo" style="margin:0 0 6px;">${VOLL_TEXT}</p>` : ""}
+      </div></div>
+      <div class="ss-fuss sn-fuss"><button class="ss-verwerfen" id="snFertig">Fertig</button><button class="ss-speichern" id="snWahl"${vollB ? " disabled" : ""}>Schild wählen</button></div>`;
+    const feld = document.getElementById("snFeld"), sch = document.getElementById("snSchieber");
+    const auf = (m) => { N.m = Math.max(0, Math.min(N.ges, m)); sch.value = String(m >= N.ges ? sch.max : Math.round(N.m)); nachtragStelle(); };
+    sch.addEventListener("input", () => { N.m = Math.min(N.ges, +sch.value); nachtragStelle(); });
+    d.querySelectorAll("[data-sn]").forEach((b) => b.addEventListener("click", () => auf(N.m + Number(b.dataset.sn))));
+    feld.addEventListener("click", (ev) => { if (!N.von) return; const r = feld.getBoundingClientRect(); const m = window.GK.meterNahe(E.punkte, N.von(ev.clientX - r.left, ev.clientY - r.top)); if (m != null) auf(m); });
+    document.getElementById("snMaps").addEventListener("click", () => { const p = window.GK.punktBei(E.punkte, N.m); oeffne(SK.stelleUrl(p[0], p[1], "sonst")); });
+    document.getElementById("snZu").addEventListener("click", () => STR.zurueck());
+    document.getElementById("snFertig").addEventListener("click", () => STR.zurueck());
+    document.getElementById("snWahl").addEventListener("click", () => { const p = window.GK.punktBei(E.punkte, N.m); schildWahl(-1, { lat: p[0], lon: p[1], typ: "", m: Math.round(N.m) }); });
+    if (snRo) snRo.disconnect();
+    snRo = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (!feld.isConnected || !N) { if (snRo) snRo.disconnect(); snRo = null; return; } nachtragLinie(feld); }) : null;
+    if (snRo) snRo.observe(feld);
+    nachtragLinie(feld);
+  }
+  // Große Linie in echten Pixeln; fertige Schilder darauf
+  function nachtragLinie(feld) {
+    const w = feld.clientWidth, h = feld.clientHeight; if (w < 60 || h < 60) return;
+    const zu = SK.projektion(E.punkte, w, h, 30), a = E.punkte[0], q0 = zu(a), q1 = zu([a[0] + 0.01, a[1] + 0.01]);
+    N.zu = zu; N.von = (x, y) => [a[0] + (y - q0[1]) / (q1[1] - q0[1]) * 0.01, a[1] + (x - q0[0]) / (q1[0] - q0[0]) * 0.01];
+    N.c = SK.kumuliert(E.punkte);
+    const voll_ = SK.pfadD(E.punkte, zu), s = q0, z = zu(E.punkte[E.punkte.length - 1]);
+    const schild = (m) => { const [x, y] = zu([m.lat, m.lon]), sc = SK.schild(m.typ); if (!sc) return ""; const o = `x="${(x - 10).toFixed(1)}" y="${(y - 10).toFixed(1)}" width="20" height="20"`;
+      return `<g class="sn-schild"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="#fff" stroke="#C4C4CC"/>${sc.bild ? `<image href="${e(sc.bild)}" ${o}/>` : sc.svg.replace("<svg ", `<svg ${o} `)}</g>`; };
+    const ende = (p, t, f, tf) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="8" fill="${f}" stroke="#fff" stroke-width="2"/><text x="${p[0].toFixed(1)}" y="${(p[1] + 3.3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="${tf}">${t}</text>`;
+    feld.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Linie der Strecke mit ${E.merk.length} ${E.merk.length === 1 ? "Schild" : "Schildern"}"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${voll_}" stroke="var(--sk-linie-rand,#fff)" stroke-width="7"/><path d="${voll_}" stroke="var(--sk-linie)" stroke-width="3.5" opacity=".38"/><path id="snWeg" stroke="var(--sk-linie)" stroke-width="3.5"/></g>
+      ${ende(z, "Z", "var(--sk-ziel)", "var(--sk-ziel-t,#fff)")}${ende(s, "S", "var(--sk-start,#4caf72)", "#fff")}${E.merk.map(schild).join("")}
+      <g id="snMarker"><circle r="17" fill="#2F7DD1" opacity=".2"/><circle r="8" fill="#2F7DD1" stroke="#fff" stroke-width="3"/></g></svg>`;
+    nachtragStelle();
+  }
+  function nachtragStelle() {
+    if (!N) return; const p = window.GK.punktBei(E.punkte, N.m), wo = SK.meterText(N.m) + " nach dem Start";
+    document.getElementById("snWo").textContent = wo; document.getElementById("snGenau").textContent = `${Math.round(N.m).toLocaleString("de-DE")} m von ${Math.round(N.ges).toLocaleString("de-DE")} m`;
+    document.getElementById("snSchieber").setAttribute("aria-valuetext", wo);
+    const mk = document.getElementById("snMarker"); if (!mk || !N.zu) return;
+    const q = N.zu(p); mk.setAttribute("transform", `translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})`);
+    // Der schon gefahrene Teil ist kräftig: So sieht man bei Schleifen und Kreuzungen, welcher Ast gemeint ist
+    document.getElementById("snWeg").setAttribute("d", SK.pfadD(E.punkte.filter((_, i) => N.c[i] < N.m).concat([p]), N.zu));
+  }
+  function schildWahl(i, neu) {
+    const m = neu || E.merk[i]; if (!m) return;
     let wahl = m.typ || "", notiz = m.notiz || "", bis = m.bis || "";
     const zeichne = () => {
-      const sc = SK.schild(wahl);
+      const sc = SK.schild(wahl), sh = document.getElementById("sheet"), y = wahl && sh && sh.classList.contains("open") ? sh.scrollTop : 0;
       openSheet(`<div class="sheet-h">Welches Schild?</div>
         <div class="sw-blatt"><div class="sw-raster">${SK.SCHILDER.map((s) => `<button class="sw-s${wahl === s.k ? " on" : ""}" data-swk="${s.k}" aria-pressed="${wahl === s.k}">${SK.schildHTML(s.k, 46)}<span>${e(s.t)}</span></button>`).join("")}</div>
         <div class="sw-zusatz">${sc && sc.bis ? `<label class="ss-lab" for="swBis" style="margin-top:6px;">Gilt bis (Baustelle)</label><input type="date" id="swBis" value="${e(bis)}">` : ""}
@@ -576,7 +736,8 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
           <p class="ss-dsgvo" id="swNotizHinweis" style="margin:0 0 6px;">Keine Namen und keine Adressen eintragen – alle Fahrlehrer der Fahrschule sehen die Notiz.</p>
           <textarea id="swNotiz" maxlength="${SK.NOTIZ_MAX}" placeholder="z. B. Schild schlecht zu sehen" aria-describedby="swNotizHinweis">${e(notiz)}</textarea><div class="sw-rest" id="swRest">${notiz.length}/${SK.NOTIZ_MAX}</div>
 </div>
-        </div><div class="btn-row sheet-knoepfe sw-blatt"><button class="btn btn-ghost" id="swAbbr">Abbrechen</button><button class="btn btn-primary" id="swOk">Übernehmen</button></div>`);
+        </div><div class="btn-row sheet-knoepfe sw-blatt"><button class="btn btn-ghost" id="swAbbr">Abbrechen</button><button class="btn btn-primary" id="swOk">Übernehmen</button></div>`, { neu: true }); // kein Stapel: Zurück zeigte sonst ein anderes Schild an, als übernommen wird
+      if (y && sh) sh.scrollTop = y;
       document.querySelectorAll("[data-swk]").forEach((b) => b.addEventListener("click", () => { notiz = document.getElementById("swNotiz").value; const bi = document.getElementById("swBis"); if (bi) bis = bi.value; wahl = b.dataset.swk; zeichne(); }));
       const nz = document.getElementById("swNotiz"); nz.addEventListener("input", () => { document.getElementById("swRest").textContent = nz.value.length + "/" + SK.NOTIZ_MAX; });
       document.getElementById("swAbbr").addEventListener("click", () => closeSheet());
@@ -585,12 +746,14 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
         if (!wahl) { meldung("Bitte ein Schild antippen"); return; }
         if (wahl === "notiz" && !notiz) { meldung("Bitte eine Notiz eingeben"); return; }
         m.typ = wahl; m.notiz = notiz || undefined; m.bis = SK.schild(wahl).bis && bis ? bis : undefined;
-        closeSheet(); formMerken(); speichernZeichnen();
+        if (neu && E.merk.length < SK.MARKIERUNGEN_MAX) E.merk.push(m);
+        closeSheet(); formMerken(); if (N) nachtragZeichnen(); else speichernZeichnen();
       });
     };
     zeichne();
   }
   let laedtHoch = false;
+  const NICHT_GESPEICHERT = "Deine Änderungen sind noch nicht gespeichert. Lass die Seite offen und tippe später nochmal auf Speichern.";
   // Nach Speichern/Verwerfen: aus dem Fahrstunden-Modus gestartet → zurück zur laufenden Fahrstunde, sonst Strecke bzw. Liste
   function danach(id) {
     const ausFs = STR.ausFahrstunde; STR.ausFahrstunde = false;
@@ -603,47 +766,55 @@ body:not(.light) .sw-s.on{background:#2f3846;border-color:var(--mint-ok,#7fcf9a)
     const h = [...Array(32)].map(() => Math.floor(Math.random() * 16).toString(16)).join("");
     return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
   }
+  // Meter genau statt vom nächsten Linienpunkt (siehe genauM); alles andere bleibt, wie SK.zumSpeichern es liefert
+  function mitGenauM(liste) {
+    const offen = E.merk.map((m) => ({ m, g: genauM(m), lat: SK.runden(m.lat), lon: SK.runden(m.lon) }));
+    liste.forEach((r) => { const i = offen.findIndex((o) => o.lat === r.lat && o.lon === r.lon && o.m.typ === r.typ && String(o.m.notiz || "").trim() === (r.notiz || "")); if (i < 0) return; const o = offen.splice(i, 1)[0]; if (o.g != null) r.m = Math.round(o.g); });
+    return liste.sort((a, b) => a.m - b.m);
+  }
   async function hochladen() {
     if (laedtHoch) return;
     E.name = (document.getElementById("ssName") || {}).value || E.name;
     if (vorschau().markierungen.some((m) => !SK.schild(m.typ))) { meldung("Bitte für jede gemerkte Stelle ein Schild wählen (oder die Stelle mit ✕ entfernen)."); return; }
     if (!E.fest && !SK.langGenug(E.punkte, E.vonM, E.bisM)) { meldung(`Die Strecke ist zu kurz: Anfang und Ende werden je ${SK.KUERZEN_MIN} m gekürzt.`); return; }
     const fertigS = E.fest
-      ? { punkte: E.punkte, markierungen: SK.zumSpeichern(E.punkte, E.merk, { toleranz: 0, ohneKuerzen: true }).markierungen, laenge_m: Math.round(SK.laenge(E.punkte)) }
+      ? { punkte: E.punkte, markierungen: mitGenauM(SK.zumSpeichern(E.punkte, E.merk, { toleranz: 0, ohneKuerzen: true }).markierungen), laenge_m: Math.round(SK.laenge(E.punkte)) }
       : SK.zumSpeichern(E.punkte, E.merk, { vonM: E.vonM, bisM: E.bisM });
     const zeile = { name: String(E.name || "").trim(), zwecke: E.zwecke.slice(), punkte: fertigS.punkte, markierungen: fertigS.markierungen, laenge_m: fertigS.laenge_m };
     // W45c: der Server kürzt nach, was hier fehlt (mindestens 150 m). Er muss wissen, wie viel schon gekürzt ist.
     const gekuerzt = E.fest ? null : { gekuerzt_anfang_m: Math.min(20000, fertigS.vonM), gekuerzt_ende_m: Math.min(20000, fertigS.bisM) }; // Prüfregel der Datenbank: 0–20000
     const f = SK.pruefen(zeile); if (f) { meldung(f); return; }
     const p = prof(), sb = supa();
-    if (!p || !p.fahrschule_id || !sb) { meldung("Ohne Anmeldung oder Netz geht Speichern nicht. Die Aufnahme bleibt im Handy."); return; }
+    if (!p || !p.fahrschule_id || !sb) { meldung("Ohne Anmeldung oder Netz geht Speichern nicht. " + (E.id ? NICHT_GESPEICHERT : "Die Aufnahme bleibt im Handy.")); return; }
+    const X = E; // schließt jemand während des Speicherns das Vollbild, ist E schon leer
     laedtHoch = true; const knopf = document.getElementById("ssOk"); if (knopf) { knopf.disabled = true; knopf.textContent = "Speichert …"; }
     try {
-      const neueZeile = (mit) => Object.assign({ id: E.neuId, fahrschule_id: p.fahrschule_id, verfasser_id: ich().id }, zeile, mit && gekuerzt ? gekuerzt : {});
-      let r = E.id ? await sb.from("fs_strecken").update(zeile).eq("id", E.id).select("*") : await sb.from("fs_strecken").insert(neueZeile(true)).select("*");
+      const neueZeile = (mit) => Object.assign({ id: X.neuId, fahrschule_id: p.fahrschule_id, verfasser_id: ich().id }, zeile, mit && gekuerzt ? gekuerzt : {});
+      let r = X.id ? await sb.from("fs_strecken").update(zeile).eq("id", X.id).select("*") : await sb.from("fs_strecken").insert(neueZeile(true)).select("*");
       // Datenbank ohne die neuen Spalten (Migration w45c_01 noch nicht eingespielt): ohne sie speichern (die Linie ist hier schon gekürzt)
-      if (!E.id && r.error && spalteFehlt(r.error)) r = await sb.from("fs_strecken").insert(neueZeile(false)).select("*");
+      if (!X.id && r.error && spalteFehlt(r.error)) r = await sb.from("fs_strecken").insert(neueZeile(false)).select("*");
       // Schon da (erstes Speichern kam an, nur die Antwort ging verloren): die gespeicherte Strecke holen
-      if (r.error && r.error.code === "23505" && !E.id) r = await sb.from("fs_strecken").select("*").eq("id", E.neuId);
+      if (r.error && r.error.code === "23505" && !X.id) r = await sb.from("fs_strecken").select("*").eq("id", X.neuId);
       if (r.error) throw r.error;
       const neu = Array.isArray(r.data) ? r.data[0] : r.data;
-      if (!neu && E.id) {
+      if (!neu && X.id) {
         // Änderung ohne Treffer: gelöscht (dann Liste neu laden) oder keine Berechtigung
-        const da = await sb.from("fs_strecken").select("id").eq("id", E.id).limit(1);
+        const da = await sb.from("fs_strecken").select("id").eq("id", X.id).limit(1);
         if (!da.error && (!da.data || !da.data.length)) {
-          st.liste = st.liste.filter((x) => x.id !== E.id); cacheSchreiben(); E = null; vollZu();
+          st.liste = st.liste.filter((x) => x.id !== X.id); cacheSchreiben(); if (E && E !== X) return; E = null; vollZu();
           meldung("Diese Strecke gibt es nicht mehr."); STR.laden(true).then(() => { try { routeStrecken(); } catch (y) {} }); routeStrecken(); return;
         }
         meldung("Ändern ging nicht (keine Berechtigung)."); return;
       }
       if (!neu) throw new Error("keine Zeile");
       st.liste = [neu].concat(st.liste.filter((x) => x.id !== neu.id)); cacheSchreiben();
-      if (!E.id) { try { await IDB.leeren(); } catch (x) {} unfertig = null; }
-      const warBearb = !!E.id; E = null; vollZu();
+      if (!X.id) { try { await IDB.leeren(); } catch (x) {} unfertig = null; }
+      const warBearb = !!X.id, nochOffen = E === X; if (nochOffen) { E = null; N = null; vollZu(); }
       meldung(warBearb ? "Strecke geändert ✓" : "Strecke gespeichert ✓ – alle Kollegen sehen sie");
-      danach(neu.id);
+      if (nochOffen) danach(neu.id);
     } catch (x) {
       const t = (x && x.message) || "";
+      if (X.id) { meldung((/fetch|network|netz/i.test(t) ? "Kein Netz. " : "Speichern ging nicht. ") + NICHT_GESPEICHERT); return; } // beim Bearbeiten liegt nichts im Handy
       meldung(fehltTabelle(x) ? "Strecken sind noch nicht eingerichtet. Die Aufnahme bleibt im Handy." : /fetch|network|netz/i.test(t) ? "Kein Netz. Die Aufnahme bleibt im Handy – später nochmal speichern." : "Speichern ging nicht. Die Aufnahme bleibt im Handy.");
     } finally { laedtHoch = false; const k2 = document.getElementById("ssOk"); if (k2) { k2.disabled = false; k2.textContent = "Speichern"; } }
   }

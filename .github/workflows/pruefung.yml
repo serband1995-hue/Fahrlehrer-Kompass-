@@ -141,6 +141,10 @@ jobs:
           NODE_PATH=$(npm root -g) node scripts/anmeldung-buero-test.mjs
       - name: "Strecken per GPS (W35: Aufnahme mit simulierten Positionen, Speichern, Maps-Link, Rechte)"
         run: NODE_PATH=$(npm root -g) node scripts/strecken-test.mjs && NODE_PATH=$(npm root -g) node scripts/app-notiz-test.mjs
+      - name: "Gebietskarte und Schild nachtragen (Rechnen und Bildschirm)"
+        run: |
+          node scripts/strecken-gebiet-kern-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/strecken-gebiet-test.mjs
       - name: "Verkauf ohne Provision (Büro, keine Provision ans Büro)"
         run: NODE_PATH=$(npm root -g) node scripts/verkauf-test.mjs
       - name: "Zugang-Test (Fahrlehrer bearbeiten und löschen, Rechte je Rolle)"
