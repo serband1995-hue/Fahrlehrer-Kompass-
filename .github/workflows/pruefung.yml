@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # release-check.sh vergleicht mit origin/main
+          filter: blob:none   # nur die Dateien laden, die gebraucht werden (die Handbuch-PDFs machen die Geschichte sehr groß)
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -356,6 +357,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # zurueck-app-buero-test mischt die Dateien von vor der Trennung (v219) mit den heutigen
+          filter: blob:none   # nur die Dateien laden, die gebraucht werden (die Handbuch-PDFs machen die Geschichte sehr groß)
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -365,6 +367,8 @@ jobs:
           npx -y playwright@1.63.0 install --with-deps chromium
       - name: "Büro-Test (alle Bereiche, Rollen, Kalender, Schüler, Fristen, Handy-Größen)"
         run: NODE_PATH=$(npm root -g) node scripts/buero-test.mjs
+      - name: "Büro-Startseite: Kennzahlen, Diagramme, Handy-Eingang (Werte, Kontrast, nichts ragt heraus)"
+        run: NODE_PATH=$(npm root -g) node scripts/buero-dashboard-test.mjs
       - name: "CSV-Import und CSV-Export im Büro (Datei lesen, Vorschau, Dubletten, Rückgängig, Rollen, Export-Dateien)"
         run: NODE_PATH=$(npm root -g) node scripts/csv-import-test.mjs
       - name: "W42 Büro-Kalender: Filterleiste und Filter-Blatt (Kopfhöhe, eine Zeile, Öffnen/Schließen, gleiche Termine, hell/dunkel, Handy/Tablet/PC)"
@@ -391,6 +395,26 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/zurueck-app-buero-test.mjs
       - name: "v220: Büro mit eigener Anmeldung (Abmelden je Seite, Passwort-Link, Nutzungsbedingungen, Umzug der alten Anmeldung)"
         run: NODE_PATH=$(npm root -g) node scripts/trennung-buero-test.mjs
+
+  buero-handy:
+    # Eigener Job (läuft parallel): der Büro-Job ist schon lang. Lokal gut 2 Minuten, dazu die Einrichtung des Browsers; die Grenze lässt reichlich Luft für langsame Rechner.
+    name: Büro am Handy (Browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # der Test mischt die Dateien von vor der Handy-Ansicht (v221) mit den heutigen
+          filter: blob:none   # nur die Dateien laden, die gebraucht werden (die Handbuch-PDFs machen die Geschichte sehr groß)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright mit Chromium
+        run: |
+          npm install -g playwright@1.63.0
+          npx -y playwright@1.63.0 install --with-deps chromium
+      - name: "Büro am Handy: PC unverändert, immer hell, jede Rolle und Warnung, Aufgaben, Zurück-Taste, Drehen, alte und neue Dateien gemischt"
+        run: NODE_PATH=$(npm root -g) node scripts/buero-handy-test.mjs
 
   verkehrstafel:
     # W39 (02.12.2026): eigener Job mit Luft, weil Büro- und Rollen-Job schon nah an ihrer Grenze sind. Lokal etwa 2 Minuten.

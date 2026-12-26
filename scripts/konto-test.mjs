@@ -275,6 +275,10 @@ async function seitlich(page, name) {
       const raus = await page.evaluate(() => [...document.querySelectorAll(".kto-kachel .kz-zahl, .kto-b, .kto-betrag")].filter((e) => { const r = e.getBoundingClientRect(), k = (e.closest(".kz-kachel, .karte") || document.body).getBoundingClientRect(); return r.width > 0 && (r.right > k.right + 1 || r.right > innerWidth + 1); }).map((e) => e.textContent.trim()));
       pruefe(`Großer Betrag ${hash} ${breite}x${hoehe}: bleibt in der Kachel`, raus.length === 0, raus.join(","));
       if (hash === "#heute" && breite === 1366) { const z = await page.$eval('.kz-kachel[data-kz="konto"] .kz-zahl', (e) => e.textContent); pruefe("Großer Betrag sichtbar in der Heute-Kachel", /123\.456\.789/.test(z) || /\d{3}\.\d{3}/.test(z), z); }
+      if (hash === "#heute" && breite === 740) { // am Handy gibt es keine Kachel, der Betrag steht in der Zahlenzeile
+        const z = await page.evaluate(() => { const e = document.querySelector(".h-zahlen"); return e ? { text: e.textContent, raus: e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1, kacheln: document.querySelectorAll(".kto-kachel").length } : { text: "keine Zahlenzeile", raus: true }; });
+        pruefe("Großer Betrag sichtbar in der Zahlenzeile am Handy, nichts ragt heraus", /\d{3}\.\d{3}\.\d{3}(,\d\d)?\s€ offene Beträge/.test(z.text) && !z.raus && z.kacheln === 0, JSON.stringify(z));
+      }
       await foto(page, `gross-${hash.replace(/\W/g, "")}-${breite}`);
       await ctx.close();
     }

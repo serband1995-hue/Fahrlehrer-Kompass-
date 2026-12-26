@@ -170,7 +170,7 @@ for (const [n, w, h, person] of [["PC, Büro ohne Verwalten-Recht", 1366, 860, [
   });
   // V12 (W24) Ansehen, Vorschau, Zurückholen nur mit Code; ohne Leitungs-Recht nur Vorschau
   const inhalt = { liste: /15\.?\d* Einträge|18 Einträge/.test(await page.textContent("#ansicht")) && /4 Bereiche/.test(await page.textContent("#ansicht")) && /47 KB/.test(await page.textContent("#ansicht")) };
-  await page.click("[data-vwbackupsieh]"); await warte(page, 300);
+  await page.click("[data-vwbackupsieh]"); await warte(page, 650); // länger als der Doppeltipp-Schutz am Handy: „Weiter“ liegt genau unter dem ersten Tipp
   inhalt.bereiche = /Schüler \(auch gelöschte\)/.test(await page.textContent("dialog[open]")) && /Handy-Stände/.test(await page.textContent("dialog[open]"));
   await page.click("dialog[open] footer button[value=ok]"); await warte(page, 400);
   inhalt.nurLeitung = /nur die Leitung/.test(await page.textContent("dialog[open]")) && !(await page.locator("dialog[open] input[name=code]").count());
@@ -270,7 +270,7 @@ for (const [n, w, h, person] of [["PC, Büro ohne Verwalten-Recht", 1366, 860, [
   const { page, ctx, konsole } = await oeffne({ breite: 360, hoehe: 780 });
   await gehe(page, "#schichtplan");
   const letzter = await page.evaluate(() => vwSchichtZeitraum().bis);
-  await page.click(`[data-vwschichtneu="${letzter}"]`); await warte(page, 300);
+  await page.click(`[data-vwschichtneu="${letzter}"]`); await warte(page, 650); // länger als der Doppeltipp-Schutz am Handy: „Speichern“ liegt genau unter dem ersten Tipp
   await page.click("dialog[open] footer button[value=ok]"); await warte(page, 800);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await warte(page, 300);
   const vorher = await page.evaluate(() => window.scrollY);

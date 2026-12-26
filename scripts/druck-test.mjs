@@ -1,6 +1,7 @@
 // W26 Teil 5: Einheitliches Druckbild (kompass-druck.js) in Büro und App. Erfundene Daten (Nachname „Muster“), nichts verlässt den Browser.
 // Prüft je Druckstelle: A4 (hoch/quer wie gewollt), Kopf mit Fahrschulname, keine Knöpfe/Navigation im Druck, nichts breiter als die Seite,
 // keine leeren Platzhalter („undefined“, „null“, „NaN“), Tabellen mit wiederholtem Kopf bei mehreren Seiten, Bildschirm-Ansicht unverändert.
+// Handy-Ansicht des Büros: Leiste unten nie auf Papier, am PC auch nicht nach dem Drucken (Papier ist schmaler als 900 px).
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/druck-test.mjs        (Option: DRUCK_AUS=/ordner  → schreibt die PDFs dorthin)
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -122,13 +123,15 @@ try {
     const dom = await page.evaluate(() => {
       const sichtbar = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length > 0).length;
       return { kopf: document.getElementById("druckKopf").innerText, quer: document.documentElement.classList.contains("druck-quer"),
-        menue: sichtbar(".seite") + sichtbar("header.kopf") + sichtbar("#drucken") + sichtbar(".toast") + sichtbar("dialog[open]") + sichtbar(".tabs"),
+        menue: sichtbar(".seite") + sichtbar("header.kopf") + sichtbar("#drucken") + sichtbar(".toast") + sichtbar("dialog[open]") + sichtbar(".tabs") + sichtbar(".h-leiste"),
+        leiste: document.querySelectorAll(".h-leiste").length,
         logo: !!document.querySelector("#druckKopf img.dlogo") };
     });
     const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
     if (AUS) await writeFile(join(AUS, "buero-" + h + ".pdf"), pdf);
-    await page.emulateMedia({ media: "screen" });
-    return { vorher, nach, sichtVorher, sichtNach, dom, info: pdfInfo(pdf) };
+    await page.emulateMedia({ media: "screen" }); await page.waitForTimeout(100);
+    const danach = await page.evaluate(() => { const r = document.getElementById("ansicht").getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), document.documentElement.scrollWidth, document.querySelectorAll(".h-leiste, .h-zeile").length].join(); });
+    return { vorher, nach, danach, sichtVorher, sichtNach, dom, info: pdfInfo(pdf) };
   };
   for (const [h, quer, seiten] of [["schueler", false, 3], ["kalender", true, 1], ["zahlen", false, 2], ["heute", false, 1], ["fristen", false, 2]]) {
     const r = await liste(h, quer);
@@ -143,8 +146,25 @@ try {
       if (/undefined|\bnull\b|NaN/.test(r.dom.kopf)) f.push("Platzhalter im Kopf");
       if (r.sichtVorher !== "none" || r.sichtNach !== "none") f.push("Druckkopf am Bildschirm sichtbar");
       if (r.vorher.join() !== r.nach.join()) f.push(`Bildschirm-Ansicht verändert: ${r.vorher} → ${r.nach}`);
+      if (r.dom.leiste || r.danach !== r.vorher.join() + ",0") f.push(`PC zeigt Teile der Handy-Ansicht oder ist nach dem Drucken anders: ${r.vorher} → ${r.danach}`);
       return f;
     });
+  }
+  // Vom Handy gedruckt: Leiste unten, „Mehr“, Plus, Filter und Kopf kommen nie auf Papier, danach steht die Handy-Ansicht wieder da
+  {
+    const { page: hp, ctx: hctx, konsole: hk } = await oeffne("bu-1", "#heute", 412);
+    for (const [h, quer] of [["heute", false], ["mehr", false], ["schueler", false], ["kalender", true], ["zahlen", false]]) await pruefe("H-" + h, `Büro am Handy #${h}: A4 ${quer ? "quer" : "hoch"}, Kopf mit Fahrschule, ohne Leiste, Menü und Knöpfe, Handy-Ansicht danach wieder da`, async () => {
+      const f = [], leiste = () => hp.evaluate(() => [...document.querySelectorAll(".h-leiste")].filter((e) => e.getClientRects().length).length);
+      await hp.evaluate((x) => { location.hash = "#" + x; }, h); await hp.waitForTimeout(600);
+      if ((await leiste()) !== 1) f.push("am Bildschirm keine Leiste");
+      await hp.evaluate(() => fuelleDruckKopf()); await hp.emulateMedia({ media: "print" });
+      const r = await hp.evaluate(() => ({ da: [".h-leiste", ".seite", "header.kopf", "#glocke", ".h-suche", ".h-filter", ".toast"].filter((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length)), kopf: document.getElementById("druckKopf").innerText }));
+      const info = pdfInfo(await hp.pdf({ preferCSSPageSize: true, printBackground: true })); await hp.emulateMedia({ media: "screen" }); await hp.waitForTimeout(100);
+      if (r.da.length) f.push("im Druck sichtbar: " + r.da.join(" ")); if (!r.kopf.includes(FS_NAME)) f.push("Fahrschulname fehlt");
+      if (!info.a4 || info.quer !== quer) f.push(`Format ${info.breite}x${info.hoehe}`); if ((await leiste()) !== 1) f.push("Leiste danach weg");
+      return f.concat(hk);
+    });
+    await hctx.close();
   }
   // Schülerliste: auch die Seitenränder gehören dazu (Seite x von y steht im PDF-Fuß; hier: mehr als eine Seite wird nicht abgeschnitten)
 

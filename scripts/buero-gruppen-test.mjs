@@ -378,11 +378,11 @@ for (const [b, h, nutzer, ganz] of [[1366, 768, "bu-1", true], [1280, 720, "ad-1
 // ---- Handy ----
 {
   const { page, ctx, konsole } = await oeffne({ hash: "#flotte", breite: 375, hoehe: 740 });
-  await page.click("#menueKnopf"); await warte(page, 200);
-  const m = await page.$$eval("#nav .nav-punkt", (l) => l.filter((a) => a.offsetParent).map((a) => Math.round(a.getBoundingClientRect().height)));
-  pruefe("G4a", "Handy: Menü auf, 13 Punkte, alle ≥ 44 px", m.length === 13 && m.every((h) => h >= 44) ? null : JSON.stringify(m));
+  await page.click('.h-leiste [href="#mehr"]'); await warte(page, 400);
+  const m = await page.$$eval('#nav .nav-punkt, .h-leiste a:not([href="#mehr"])', (l) => l.filter((a) => a.checkVisibility()).map((a) => Math.round(a.getBoundingClientRect().height)));
+  pruefe("G4a", "Handy: „Mehr“ und Leiste, zusammen 13 Punkte, alle ≥ 44 px", m.length === 13 && m.every((h) => h >= 44) ? null : JSON.stringify(m));
   await page.click('.nav-punkt[href="#pruefungen"]'); await warte(page, 400);
-  pruefe("G4b", "Handy: Seite wechseln schließt das Menü", !(await page.evaluate(() => document.body.classList.contains("menue-offen"))) && /Prüfungen/.test(await page.textContent("#menueKnopf")) ? null : "Menü offen");
+  pruefe("G4b", "Handy: Seite wechseln schließt „Mehr“", !(await page.locator("#nav").isVisible()) && /Prüfungen/.test(await page.textContent("#titel")) ? null : "„Mehr“ noch offen");
   pruefe("G4c", "Handy: nichts wischt seitlich", (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)) ? null : "seitlich wischbar");
   pruefe("G4k", "keine Konsolenfehler", konsole);
   await ctx.close();
@@ -451,9 +451,8 @@ for (const [b, h, nutzer, ganz] of [[1366, 768, "bu-1", true], [1280, 720, "ad-1
 }
 {
   const { page, ctx } = await oeffne({ hash: "#flotte", breite: 740, hoehe: 360 });
-  await page.click("#menueKnopf"); await warte(page, 400);
-  const sicht = await page.evaluate(() => { const r = document.querySelector('.nav-punkt[aria-current="page"]').getBoundingClientRect(); return { t: r.top, b: r.bottom, h: innerHeight }; });
-  pruefe("Q1", "Quer 740x360: aktiver Menüpunkt ist beim Öffnen sichtbar", sicht.t >= 0 && sicht.b <= sicht.h ? null : JSON.stringify(sicht));
+  const sicht = await page.evaluate(() => { const r = document.querySelector('.h-leiste [aria-current="page"]').getBoundingClientRect(); return { t: r.top, b: r.bottom, h: innerHeight }; });
+  pruefe("Q1", "Quer 740x360: aktiver Punkt der Leiste ist sichtbar", sicht.t >= 0 && sicht.b <= sicht.h ? null : JSON.stringify(sicht));
   await ctx.close();
 }
 await browser.close(); server.close();

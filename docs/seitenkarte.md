@@ -58,14 +58,17 @@ Android-Zurück (popstate, Zeile 17162) arbeitet in dieser Reihenfolge ab [Code]
 | Fahrcheck-Menü `openFCMenu`, Ergebnis-Ablauf `openResultFlow` | [❓] meine Aufrufe öffneten kein Fenster (falsche Parameter, kein Fund im Code) | [❓] nicht gemessen |
 | restliche ca. 45 Fenster (z. B. Unterschrift-Pad, Tafel-Fenster, Film-Liste, Band/Objekt-Eigenschaften der Verkehrstafel, Prämien) | | [❓] nicht einzeln geöffnet |
 
-### 1b. buero.html + buero.js (Büro am PC)
+### 1b. buero.html + buero.js (Büro am PC, am Handy zusätzlich buero-handy.js)
 
-Seitenleiste `#nav` mit 11 Bereichen (`BEREICHE`, buero.js Zeile 138), Navigation über `#bereich?filter` im Adresszeilen-Teil (Hash). Auf ≤900 px klappt `#menueKnopf` die Leiste auf. Dialoge: `<dialog>` mit eigenem Verlaufseintrag (`verlaufPush`, Zeile 3586), `popstate` Zeile 3645. Gemessen in der Vorführung `buero.html?vorfuehrung` (erfundene Daten, offline).
+Seitenleiste `#nav` mit 11 Bereichen (`BEREICHE`, buero.js Zeile 138), Navigation über `#bereich?filter` im Adresszeilen-Teil (Hash). Bis 900 px Breite (seit 26.12.2026, `buero-handy.js` und `buero-handy.css`): Leiste unten `.h-leiste` mit Heute, Schüler, Plus, Kalender, Mehr. Das alte Aufklapp-Menü `.seite` ist dort die Seite `#mehr`; `#menueKnopf` gibt es nur noch als Rückfall, wenn die beiden Handy-Dateien fehlen oder alt sind. Dialoge: `<dialog>` mit eigenem Verlaufseintrag (`verlaufPush`, Zeile 3586), `popstate` Zeile 3645. Gemessen in der Vorführung `buero.html?vorfuehrung` (erfundene Daten, offline).
 
 | Seite / Fenster | Öffnen | Schließen / Zurück | Zurück-Knopf | Android/Browser-Zurück | Befund |
 |---|---|---|---|---|---|
 | Anmeldung `#login` | ohne Sitzung | Anmelden; "Passwort vergessen?" bleibt im Büro (seit v220 kein Weg zur App) | nein | verlässt Seite | [gemessen] Überlauf 397 > 360 px (F8) |
 | Heute, Prüfungstafel, Fahrchecks, Fristen, Kalender, Auslastung, Schüler, Verkäufe, Zahlen, Fahrlehrer & Zugänge, Fahrzeuge | Seitenleiste, Zahlenkacheln, Links `#bereich` | andere Seite wählen | kein Weg zur App (seit v220) | Hash-Verlauf: Zurück geht Bereich für Bereich (Schüler > Kalender > Prüfungstafel) | [gemessen] alle 11: kein Überlauf, keine Konsolenfehler, alle mit Inhalt, 4 Größen |
+| Handy: „Heute“ als Eingang (`BHandy.heute`), Filter `#heute?f=eilig`, `aufgaben`, `termine` | Leiste unten | anderer Punkt der Leiste; Filter ersetzen die Adresse, kein eigener Schritt im Verlauf | nein | Zurück verlässt „Heute“, blättert nicht durch die Filter | [gemessen] `scripts/buero-handy-test.mjs`: 360, 412, 740 quer, 820 px |
+| Handy: „Mehr“ `#mehr` (am PC Rückfall auf „Heute“) | Leiste unten | Bereich wählen | nein | aus einem Bereich zurück zu „Mehr“ | [gemessen] jeder Menüpunkt vom PC über Leiste oder „Mehr“ erreichbar, je Rolle (`rollen-test` R53) |
+| Handy: Gespräch zu einer Aufgabe (`.h-gespraech`, Fenster in voller Größe) | Aufgabe im Eingang | Pfeil oben links, „Erledigt“, „Löschen“ | ja, oben links | schließt nur das Gespräch; nach „Akte öffnen“ führt ein Zurück an dieselbe Stelle im Eingang | [gemessen] `scripts/buero-handy-test.mjs` |
 | Wer-bedient-Fenster `#wer` (PIN) | Start gemeinsames Konto, nach 20 Min. Leerlauf | PIN / "Abbrechen" | nein | [❓] | [❓] in der Vorführung nicht sichtbar |
 | Dialoge (`oeffneDialog`, z. B. "Schüler anlegen") | Knöpfe wie `#sNeu`, `[data-sbearb]` | ✕, Abbrechen, Esc, Android-Zurück | ✕ (`[data-schliessen]`) | schließt nur das Fenster, bleibt auf `#schueler` | [gemessen] ✕ / Esc / Zurück schließen, Seite bleibt (bei 1366 und 360 px) |
 | Hinweis-Seite `#hinweis` (gesperrt, kein Zugang, keine Verbindung), Fenster `#neuPasswort` und `#agb` (seit v220) | je nach Konto oder Link aus der Mail | Knöpfe, immer mit "Abmelden" oder "Neu laden" | [❓] | [❓] | [❓] |

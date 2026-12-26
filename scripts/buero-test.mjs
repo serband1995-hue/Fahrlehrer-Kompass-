@@ -33,7 +33,7 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 let probleme = 0;
 function fehler(text) { probleme++; console.log("FEHLER:", text); }
 
-async function oeffne({ nutzer, breite = 1366, hoehe = 860, hash = "", dunkel = false, vorbereiten, wer = "Paula Muster", uhr }) {
+async function oeffne({ nutzer, breite = 1366, hoehe = 860, hash = "", dunkel = false, vorbereiten, wer = "Paula Muster", uhr, altesMenue = false }) {
   const daten = bauDaten(HEUTE);
   const session = nutzer ? { user: { id: nutzer, email: nutzer + "@example.org" } } : null;
   const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: dunkel ? "dark" : "light" });
@@ -42,6 +42,7 @@ async function oeffne({ nutzer, breite = 1366, hoehe = 860, hash = "", dunkel = 
   page.on("console", (m) => { if (m.type() === "error" && !/\/logos\/[^/]+\.png/.test((m.location() || {}).url || "")) konsole.push(m.text()); }); // W26: fehlendes Logo (Datei fehlt) ist gewollt: Quittung und Ausdrucke lassen es dann weg
   page.on("pageerror", (e) => konsole.push(String(e)));
   await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake }));
+  if (altesMenue) await page.route("**/buero-handy.js*", (r) => r.fulfill({ contentType: "text/javascript", body: "" })); // wie mit altem Zwischenspeicher: das Aufklapp-Menü muss weiter gehen
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
   await page.addInitScript(([d, s, v]) => {
     window.__FAKE = { tabellen: d.tabellen, konten: d.konten, session: s };
@@ -2200,27 +2201,34 @@ async function k2Kontrast(page, sel) {
     const { page, ctx, konsole } = modus.startsWith("vorf") ? await oeffneVorfuehrung({ breite: w, hoehe: h, dunkel: modus === "vorf-dunkel" })
       : await oeffne({ nutzer: modus, breite: w, hoehe: h, hash: "#heute", wer: modus === "bu-1" ? "Paula Muster" : null });
     if (modus.startsWith("vorf")) { const k = await k2Kontrast(page, "#vorfuehrung"); if (k < 4.5) fehler(`K2 ${name}: Vorführ-Hinweis Kontrast nur ${k.toFixed(2)}:1`); }
-    // Start: Inhalt (Seitentitel) höchstens etwa 200 px unter dem oberen Rand (Hochformat), Menü zu, „Drucken“ weg
-    const start = await page.evaluate(() => ({ top: document.getElementById("titel").getBoundingClientRect().top, offen: document.body.classList.contains("menue-offen"), drucken: !!document.getElementById("drucken").offsetParent, menue: !!document.getElementById("menueKnopf").offsetParent }));
+    // Start: Inhalt (Seitentitel) höchstens etwa 200 px unter dem oberen Rand (Hochformat), Leiste unten da, altes Menü und „Drucken“ weg
+    const start = await page.evaluate(() => ({ top: document.getElementById("titel").getBoundingClientRect().top, offen: document.body.classList.contains("menue-offen"), drucken: !!document.getElementById("drucken").offsetParent, menue: !!document.getElementById("menueKnopf").offsetParent, seite: !!document.querySelector(".seite").offsetParent, leiste: [...document.querySelectorAll(".h-leiste a, .h-leiste button")].filter((e) => e.checkVisibility() && e.getBoundingClientRect().bottom <= innerHeight + 1).length, aktiv: [...document.querySelectorAll(".h-leiste [aria-current=page]")].map((e) => e.getAttribute("href")).join(), zahl: (/^Noch (\d+) offen$/.exec(document.getElementById("titel").textContent) || [])[1], zeilen: [...document.querySelectorAll("#ansicht .h-gruppe")].filter((e) => !/Nächste/.test(e.textContent)).reduce((s, e) => s + +e.querySelector("span").textContent, 0) }));
     if (h > w && start.top > 200) fehler(`K2 ${name}: Inhalt beginnt erst bei ${Math.round(start.top)} px`);
     if (start.offen) fehler(`K2 ${name}: Menü ist beim Start offen`);
-    if (!start.menue) fehler(`K2 ${name}: Knopf „Menü“ fehlt`);
+    if (start.menue || start.seite) fehler(`K2 ${name}: das alte Menü ist noch sichtbar`);
+    if (start.leiste !== 5) fehler(`K2 ${name}: Leiste unten hat ${start.leiste} statt 5 Punkte`);
+    if (start.aktiv !== "#heute") fehler(`K2 ${name}: Leiste markiert ${start.aktiv} statt Heute`);
+    if (!start.zahl || +start.zahl !== start.zeilen) fehler(`K2 ${name}: Titel nennt ${start.zahl}, es sind ${start.zeilen} Zeilen`);
     if (start.drucken) fehler(`K2 ${name}: „Drucken“ ist sichtbar`);
-    if (!/Menü: Heute/.test(await page.textContent("#menueKnopf"))) fehler(`K2 ${name}: Menü-Knopf nennt den Bereich nicht`);
-    // Tippflächen mindestens 44 px (Menü offen: Menüpunkte und Gruppen; Kopf-Knöpfe)
-    await page.click("#menueKnopf"); await page.waitForTimeout(100);
-    const klein = await page.evaluate(() => [...document.querySelectorAll(".nav-punkt, .kopf .knopf, #menueKnopf")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent.trim().slice(0, 20)));
+    // Tippflächen mindestens 44 px (Seite „Mehr“: Menüpunkte und Knöpfe; Kopf-Knöpfe; Leiste)
+    await page.click('.h-leiste [href="#mehr"]'); await page.waitForTimeout(300);
+    await k2TitelImBild(page, name + " #mehr", "Mehr");
+    const klein = await page.evaluate(() => [...document.querySelectorAll(".nav-punkt, .kopf .knopf, .seite .knopf, .h-leiste a, .h-leiste button")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent.trim().slice(0, 20)));
     if (klein.length) fehler(`K2 ${name}: Tippflächen unter 44 px: ${klein.join(", ")}`);
-    await k2Breite(page, name + " Menü offen");
-    const bereiche = await page.$$eval(".nav-punkt", (l) => l.map((a) => [a.getAttribute("href"), a.textContent.replace(/\d+$/, "").trim()]));
+    await k2Breite(page, name + " Mehr");
+    // 3 Punkte in der Leiste und 10 in „Mehr“, zusammen genau die 13 vom PC
+    const bereiche = await page.$$eval(".h-leiste a, .nav-punkt", (l) => l.filter((a) => a.checkVisibility() && a.getAttribute("href") !== "#mehr").map((a) => [a.getAttribute("href"), (a.querySelector(".nav-text") || a.children[1]).textContent.trim(), !!a.closest(".h-leiste")]));
+    if (bereiche.filter((b) => b[2]).length !== 3 || new Set(bereiche.map((b) => b[0])).size !== bereiche.length) fehler(`K2 ${name}: Leiste und „Mehr“ nicht 3 + 10: ${bereiche.map((b) => b[0]).join(" ")}`);
     // 12 von Werkstatt 11 + Urlaub, Schichtplan, Backups (W16 Teil 2, auch für das Büro)
     if (bereiche.length !== 13) fehler(`K2 ${name}: ${bereiche.length} statt 13 Menüpunkte`);
-    for (const [href, titel] of bereiche) {
-      if (!(await page.evaluate(() => document.body.classList.contains("menue-offen")))) await page.click("#menueKnopf");
-      await page.click(`.nav-punkt[href="${href}"]`); await page.waitForTimeout(300);
-      const zu = await page.evaluate(() => !document.body.classList.contains("menue-offen"));
-      if (!zu) fehler(`K2 ${name} ${href}: Menü bleibt nach dem Tipp offen`);
-      await k2TitelImBild(page, `${name} ${href}`, titel);
+    for (const [href, titel, inLeiste] of bereiche) {
+      if (inLeiste) await page.click(`.h-leiste [href="${href}"]`);
+      else { await page.click('.h-leiste [href="#mehr"]'); await page.waitForTimeout(150); await page.click(`.nav-punkt[href="${href}"]`); }
+      await page.waitForTimeout(300);
+      const zu = await page.evaluate(() => ({ zu: !document.querySelector(".seite").offsetParent, aktiv: [...document.querySelectorAll(".h-leiste [aria-current=page]")].map((e) => e.getAttribute("href")).join() }));
+      if (!zu.zu) fehler(`K2 ${name} ${href}: „Mehr“ bleibt nach dem Tipp offen`);
+      if (zu.aktiv !== (inLeiste ? href : "#mehr")) fehler(`K2 ${name} ${href}: Leiste markiert ${zu.aktiv}`);
+      await k2TitelImBild(page, `${name} ${href}`, href === "#heute" ? `Noch ${start.zahl} offen` : titel);
       await k2Breite(page, `${name} ${href}`);
       if (href === "#schueler") {
         const z = await page.evaluate(() => [...document.querySelectorAll(".schuelertab tbody td.namenspalte")].map((td) => { const b = td.querySelector("b"); return { w: td.getBoundingClientRect().width, zeilen: b ? b.getClientRects().length : 0, hoch: b ? b.getBoundingClientRect().height : 0, n: b ? b.textContent : "" }; }));
@@ -2258,9 +2266,20 @@ async function k2Kontrast(page, sel) {
     if (konsole.length) fehler(`K2 ${name}: Konsole: ${konsole.join(" | ")}`);
     await ctx.close();
   }
-  // Escape klappt das offene Menü zu, der Bereich bleibt
+  // Ohne buero-handy.js (alter Zwischenspeicher) gilt das alte Aufklapp-Menü: alle Punkte erreichbar, Escape klappt es zu, der Bereich bleibt
   {
-    const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", breite: 412, hoehe: 915, hash: "#heute" });
+    const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", breite: 412, hoehe: 915, hash: "#heute", altesMenue: true });
+    if (!/Menü: Heute/.test(await page.textContent("#menueKnopf"))) fehler("K2 altes Menü: Menü-Knopf nennt den Bereich nicht");
+    await page.click("#menueKnopf"); await page.waitForTimeout(100);
+    const punkte = await page.evaluate(() => [...document.querySelectorAll(".nav-punkt")].filter((a) => a.offsetParent).length);
+    if (punkte !== 13) fehler(`K2 altes Menü: ${punkte} statt 13 Punkte`);
+    const klein = await page.evaluate(() => [...document.querySelectorAll(".nav-punkt, .kopf .knopf, #menueKnopf")].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent.trim().slice(0, 20)));
+    if (klein.length) fehler(`K2 altes Menü: Tippflächen unter 44 px: ${klein.join(", ")}`);
+    await k2Breite(page, "altes Menü offen");
+    await page.click('.nav-punkt[href="#pruefungen"]'); await page.waitForTimeout(300);
+    if (await page.evaluate(() => document.body.classList.contains("menue-offen"))) fehler("K2 altes Menü: bleibt nach dem Tipp offen");
+    await k2TitelImBild(page, "altes Menü #pruefungen", "Prüfungen");
+    await page.click("#menueKnopf"); await page.waitForTimeout(100); await page.click('.nav-punkt[href="#heute"]'); await page.waitForTimeout(300);
     await page.click("#menueKnopf"); await page.waitForTimeout(100);
     await page.keyboard.press("Escape"); await page.waitForTimeout(100);
     const r = await page.evaluate(() => ({ offen: document.body.classList.contains("menue-offen"), aria: document.getElementById("menueKnopf").getAttribute("aria-expanded"), fokus: document.activeElement && document.activeElement.id, hash: location.hash }));
@@ -2270,9 +2289,24 @@ async function k2Kontrast(page, sel) {
     if (konsole.length) fehler("K2 Escape: Konsole: " + konsole.join(" | "));
     await ctx.close();
   }
-  // Tablet: Menü offen, quer drehen (über 900 px), Bereich wechseln, zurückdrehen → Menü ist zu
+  // Tablet: „Mehr“ offen, quer drehen (über 900 px, PC-Ansicht ohne Leiste), Bereich wechseln, zurückdrehen → neuer Bereich, Leiste da, „Mehr“ zu
   {
     const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", breite: 768, hoehe: 1024, hash: "#heute" });
+    await page.click('.h-leiste [href="#mehr"]'); await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 1024, height: 768 }); await page.waitForTimeout(300);
+    const q = await page.evaluate(() => ({ leiste: document.querySelectorAll(".h-leiste, .h-suche, .h-zusatz").length, titel: document.getElementById("titel").textContent, nav: [...document.querySelectorAll(".nav-punkt")].filter((a) => a.offsetParent).length, glocke: !!document.querySelector(".marke #glocke") }));
+    if (q.leiste || q.titel !== "Heute" || q.nav !== 13 || !q.glocke) fehler("K2 Drehen: quer nicht die PC-Ansicht: " + JSON.stringify(q));
+    await page.click('.nav-punkt[href="#schueler"]'); await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 768, height: 1024 }); await page.waitForTimeout(300);
+    const r = await page.evaluate(() => ({ seite: !!document.querySelector(".seite").offsetParent, leiste: document.querySelectorAll(".h-leiste").length, titel: document.getElementById("titel").textContent }));
+    if (r.seite || r.leiste !== 1) fehler("K2 Drehen: „Mehr“ bleibt offen oder Leiste fehlt: " + JSON.stringify(r));
+    if (r.titel !== "Schüler") fehler("K2 Drehen: Bereich nicht gewechselt (" + r.titel + ")");
+    if (konsole.length) fehler("K2 Drehen: Konsole: " + konsole.join(" | "));
+    await ctx.close();
+  }
+  // dasselbe mit dem alten Menü
+  {
+    const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", breite: 768, hoehe: 1024, hash: "#heute", altesMenue: true });
     await page.click("#menueKnopf"); await page.waitForTimeout(100);
     await page.setViewportSize({ width: 1024, height: 768 }); await page.waitForTimeout(150);
     await page.click('.nav-punkt[href="#schueler"]'); await page.waitForTimeout(300);
