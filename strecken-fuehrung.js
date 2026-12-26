@@ -64,7 +64,7 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
 .sf-x svg{width:18px;height:18px;}
 .sf-name{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sf-gps{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--sf-leise);white-space:nowrap;}
-.sf-gps i{width:9px;height:9px;border-radius:50%;background:#2e9d52;} .sf-gps.schwach i{border-radius:2px;background:#e0a020;transform:rotate(45deg);} .sf-gps.kein i{background:transparent;border:2px solid #e0705f;}
+.sf-gps i{width:9px;height:9px;border-radius:50%;background:#2e9d52;} .sf-gps.schwach i{border-radius:2px;background:#e0a020;transform:rotate(45deg);} .sf-gps.kein i{background:transparent;border:2px solid #e0a020;} .sf-gps.kein.rot i{border-color:#e0705f;}
 .sf-streifen{flex:0 0 auto;font-size:13px;line-height:1.35;color:var(--sf-leise);padding:0 16px 6px;}
 .sf-rumpf{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 /* Startseite und Danach */
@@ -72,6 +72,7 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
 .sf-titel{font-size:19px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;}
 .sf-meta{font-size:14px;color:var(--sf-leise);margin-top:3px !important;}
 .sf-bild{margin:12px 0 0;border-radius:16px;background:var(--sf-feld);overflow:hidden;line-height:0;} .sf-bild svg{width:100%;height:auto;display:block;}
+.sf-bau{display:flex;gap:9px;font-size:14px;line-height:1.4;margin-top:7px !important;} .sf-bau svg{flex:0 0 18px;width:18px;height:18px;margin-top:1px;}
 .sf-frage-t{font-size:15px;font-weight:600;margin:18px 0 8px !important;}
 .sf-wahl{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
 .sf-wahl button{min-height:50px;border-radius:14px;border:1px solid var(--sf-rand);background:var(--sf-karte);padding:4px 8px;}
@@ -82,8 +83,8 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
 .sf-schieber::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-12px;border-radius:50%;background:var(--sf-linie);border:3px solid var(--sf-karte);box-shadow:0 1px 4px rgba(0,0,0,.3);}
 .sf-schieber::-moz-range-track{height:4px;border-radius:2px;background:var(--sf-rand);}
 .sf-schieber::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--sf-linie);border:3px solid var(--sf-karte);}
-.sf-zweit{display:block;width:100%;min-height:48px;margin-top:12px;padding:6px 12px;border-radius:14px;border:1px solid var(--sf-rand);background:var(--sf-karte);}
-.sf-klein{font-size:13px;line-height:1.45;color:var(--sf-leise);margin-top:6px !important;}
+#sfVoll .sf-link{display:block;min-height:44px;margin-top:8px;padding:4px 0;border:0;background:transparent;color:var(--sf-linie);text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;}
+.sf-klein{font-size:13px;line-height:1.45;color:var(--sf-leise);margin-top:6px !important;} .sf-link + .sf-klein{margin-top:0 !important;}
 .sf-schalter{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;margin-top:14px;padding:4px 0;border:0;background:transparent;text-align:left;}
 .sf-schalter span{flex:1;min-width:0;}
 .sf-schalter i{flex:0 0 46px;height:28px;border-radius:14px;border:1px solid var(--sf-leise);position:relative;} .sf-schalter i::after{content:"";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--sf-leise);}
@@ -102,16 +103,21 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
 .sf-gross{display:block;font-size:22px;font-weight:700;line-height:1.22;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
 .sf-klar{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.35;color:var(--sf-leise);margin-top:3px !important;overflow-wrap:anywhere;}
 .sf-knoepfe{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px;padding:0 0 10px;}
-.sf-knoepfe p{flex:1 1 100%;font-size:15px;font-weight:600;}
+/* Schmaler Balken vor der großen Zeile: gelb = nicht wie geplant, rot nur ohne Erlaubnis */
+.sf-lage.gelb>div,.sf-lage.rot>div{border-left:3px solid #e0a020;padding-left:12px;} .sf-lage.rot>div{border-left-color:#e0705f;}
 .sf-knoepfe button{flex:1 1 92px;min-height:56px;border-radius:15px;border:1px solid var(--sf-linie);background:var(--sf-karte);padding:6px 10px;} .sf-knoepfe .breit{flex-basis:100%;}
 .sf-karte{flex:1 1 220px;min-height:150px;position:relative;border-radius:18px;background:var(--sf-feld);overflow:hidden;pointer-events:none;}
 .sf-karte svg.sf-netz{position:absolute;inset:0;width:100%;height:100%;display:block;}
 .sf-dreh{transition:transform .6s ease;} .sf-gleit{transition:transform .95s linear;} .sf-schnell .sf-gleit{transition:none;}
-.sf-mass{position:absolute;right:12px;bottom:9px;text-align:center;font-size:12px;line-height:1.3;color:var(--sf-leise);} .sf-mass i{display:block;height:5px;margin:0 auto;border:1px solid var(--sf-leise);border-top:0;}
-.sf-rest{flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:10px 2px;} .sf-rest b{font-size:16px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.sf-balken{flex:1;height:3px;border-radius:2px;background:var(--sf-rand);overflow:hidden;} .sf-balken i{display:block;height:100%;width:100%;background:var(--sf-linie);transform-origin:0 0;}
-.sf-unten{flex:0 0 auto;text-align:center;}
+.sf-mass{position:absolute;right:6px;bottom:5px;padding:4px 7px 3px;border-radius:9px;background:var(--sf-feld);text-align:center;font-size:12px;line-height:1.3;color:var(--sf-leise);} .sf-mass i{display:block;height:5px;margin:0 auto;border:1px solid var(--sf-leise);border-top:0;}
+.sf-rest{flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:10px 2px;} .sf-rest b{font-size:21px;line-height:1.2;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.sf-balken{flex:1;height:5px;border-radius:3px;background:var(--sf-rand);overflow:hidden;} .sf-balken i{display:block;height:100%;width:100%;background:var(--sf-linie);transform-origin:0 0;}
+.sf-unten{flex:0 0 auto;text-align:center;position:sticky;bottom:0;z-index:1;padding-top:2px;background:#1b1f27;} /* klebt unten: bei großer Schrift rollt der Rest darunter, der Knopf bleibt ganz */
 #sfVoll .sf-merken{width:100%;min-height:72px;border:0;border-radius:20px;background:var(--sf-akzent);color:#fff;font-size:21px;}
+#sfVoll .sf-merken.leer{background:transparent;border:1px solid var(--sf-rand);color:var(--sf-leise);}
+#sfVoll .sf-merken.nein{background:rgba(224,160,32,.14);border:1px solid #e0a020;color:#f0c04a;}
+.sf-merken svg{width:22px;height:22px;vertical-align:-4px;margin-right:9px;stroke-width:2.2;} .sf-merken *{pointer-events:none;}
+.sf-hoer{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .sf-merken:active{opacity:.85;} .sf-unten .sf-klein{font-size:12.5px;}
 .sf-spiel{display:grid;grid-template-columns:1fr 1fr;gap:8px;} .sf-spiel button{min-height:50px;border-radius:14px;border:1px solid var(--sf-rand);background:var(--sf-karte);padding:4px 8px;} .sf-spiel .sf-schieber{grid-column:1/-1;}
 .sf-nachfrage{position:absolute;left:0;right:0;bottom:0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));background:var(--sf-karte);border-top:1px solid var(--sf-rand);border-radius:20px 20px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.35);}
@@ -123,6 +129,11 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
   .sf-lage{grid-row:1;min-height:72px;} .sf-knoepfe{grid-row:2;} .sf-rest{grid-row:4;} .sf-unten{grid-row:5;}
   .sf-fuss{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));} .sf-fuss button{min-height:48px;}
 }
+@media (orientation:landscape) and (max-height:520px){
+  .sf-seite.sf-zwei{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:22px;max-width:980px;} .sf-zwei .sf-frage-t{margin-top:4px !important;} .sf-zwei .sf-bild{margin-top:8px;} .sf-zwei .sf-bild svg{max-height:110px;}
+}
+/* Knöpfe zur Wahl im Stand: Auf niedrigen Bildern geht „Hier merken“ solange weg, wenn man dort ohnehin nichts merken kann */
+@media (max-height:600px){ .sf-wahl-da .sf-unten .sf-klein,.sf-wahl-da.sf-merkt-nicht .sf-unten{display:none;} }
 @media (prefers-reduced-motion:reduce){ .sf-dreh,.sf-gleit{transition:none;} }
 `;
     document.head.appendChild(s);
@@ -130,7 +141,7 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
   const IC_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
   const IC_HANDY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.6h2"/></svg>';
   const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const IC_BAU = ic('<path d="M12 4l9 16H3zM12 10v4.6M12 17.4v.1"/>'), IC_LINIE = ic('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>'), IC_ORT = ic('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>');
+  const IC_BAU = ic('<path d="M12 4l9 16H3zM12 10v4.6M12 17.4v.1"/>'), IC_HAKEN = ic('<path d="M5 12.8l4.6 4.6L19 7.6"/>'), IC_LINIE = ic('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>'), IC_ORT = ic('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>');
   SF.PFEIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 17.5-7-4-7 4z"/></svg>';
 
   /* ---------- Zustand und Vollbild ---------- */
@@ -140,9 +151,10 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
   const dahinter = (aus) => ["#view", "#tabbar", "#fab", ".topbar"].forEach((i) => { const x = document.querySelector(i); if (x) x.inert = aus; });
   // Fliegt irgendwo eine Ausnahme: alles aus. Der Fehlertext kommt nicht in die Konsole, er könnte eine Position enthalten.
   const sicher = (fn) => (...a) => { try { return fn(...a); } catch (x) { alleAus(); weg(); nachholen(); console.warn("Nachfahren: unerwarteter Fehler, beendet."); meldung("Das Nachfahren ist unerwartet zu Ende. Bitte neu starten."); return undefined; } };
-  let gesperrt = null; // Der zweite Tipp eines Doppeltipps löst auf dem neuen Bild nichts aus
-  const schirmNeu = () => { clearTimeout(gesperrt); gesperrt = setTimeout(() => { gesperrt = null; }, 350); };
-  document.addEventListener("click", (ev) => { if (ev.detail && gesperrt && ev.target.closest && ev.target.closest("#sfVoll")) { ev.preventDefault(); ev.stopPropagation(); } }, true);
+  // Der zweite Tipp eines Doppeltipps löst auf dem neuen Bild nichts aus, nach dem Schließen auch nicht auf der Seite dahinter (ueberall)
+  let gesperrt = null, ueberall = false;
+  const schirmNeu = (alles) => { clearTimeout(gesperrt); ueberall = alles === true; gesperrt = setTimeout(() => { gesperrt = null; ueberall = false; }, 350); };
+  document.addEventListener("click", (ev) => { if (ev.detail && gesperrt && (ueberall || (ev.target.closest && ev.target.closest("#sfVoll")))) { ev.preventDefault(); ev.stopPropagation(); } }, true);
   function voll(dunkel, html) {
     let d = el("sfVoll");
     if (!d) { d = document.createElement("div"); d.id = "sfVoll"; d.hidden = true; d.tabIndex = -1; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", "Strecke nachfahren"); document.body.appendChild(d); }
@@ -151,9 +163,9 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
   }
   function weg() { if (F && F.ro) F.ro.disconnect(); if (F) { clearInterval(F.takt); clearInterval(F.spiel); clearTimeout(F.hinweisT); } F = null; const d = el("sfVoll"); if (d && !d.hidden) { d.hidden = true; d.innerHTML = ""; dahinter(false); } }
   // Was während der Fahrt gewartet hat, kommt jetzt. Jede Stelle prüft selbst, ob es etwas zu zeigen gibt.
-  function nachholen() { ["_toastNachholen", "zeigeBueroNotizPopup", "_tabHinweis"].forEach((n) => { try { if (typeof window[n] === "function") window[n](); } catch (x) {} }); }
+  function nachholen() { ["zeigeBueroNotizPopup", "_toastNachholen", "_tabHinweis"].forEach((n) => { try { if (typeof window[n] === "function") window[n](); } catch (x) {} }); }
   function schliessen(ohneNachholen) {
-    if (!F) return; const id = F.s.id, neu = SF.gemerkt(id).length !== F.gemerktVorher; alleAus(); weg();
+    if (!F) return; const id = F.s.id, neu = SF.gemerkt(id).length !== F.gemerktVorher; alleAus(); weg(); schirmNeu(true);
     // Das Detail dahinter kennt die neuen Stellen noch nicht
     if (neu && el("strNachfahren")) { const vw = el("view"), y = vw.scrollTop; window.STR.detail(id); vw.scrollTop = y; }
     const k = el("strNachfahren"); if (k) k.focus({ preventScroll: true });
@@ -181,8 +193,9 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
 
   /* ---------- Startseite ---------- */
   const heute = () => { const d = new Date(SF._uhr()); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-  const nachText = (m) => "nach " + weit(m);
-  const weit = (m) => { const r = Math.round(m / 10) * 10; return r < 1000 ? r + " m" : SK.kmText(m); };
+  // „bei km 0,2“ ist eine Stelle, „in 200 m“ eine Entfernung. Sind zwei Stellen gerundet gleich, stehen beide mit zwei Nachkommastellen da
+  const kmZahl = (m, n) => (m / 1000).toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n });
+  const beiKm = (liste) => { const t = liste.map((m) => kmZahl(m, 1)); return (new Set(t).size < t.length ? liste.map((m) => kmZahl(m, 2)) : t).map((x) => "bei km " + x); };
   function startBild() {
     const w = 340, h = 150, zu = SK.projektion(F.l.p, w, h, 20), d = SK.pfadD(F.l.p, zu), n = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1), z = zu(F.l.p[F.l.p.length - 1]);
     return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Form der Strecke mit deinem Einstieg"><path d="${d}" fill="none" stroke="var(--sf-linie)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
@@ -192,28 +205,29 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
     F.art = "start"; F.m0 = F.unterwegs ? F.ab : 0; if (F.ro) { F.ro.disconnect(); F.ro = null; }
     const n = F.mk.length, tag = heute(), alt = document.querySelector("#sfVoll .sf-rumpf"), y = alt && alt.dataset.start ? alt.scrollTop : 0;
     const bau = F.mk.map((k, i) => ({ k, s: F.stellen.find((x) => x.i === i) })).filter((x) => x.s && x.k.typ === "baustelle" && !(x.k.bis && x.k.bis < tag));
+    const bauKm = beiKm(bau.map((x) => x.s.m)), hier = beiKm([F.ab])[0];
     const d = voll(false, `<div class="sf-kopf"><button class="sf-x" id="sfX" aria-label="Schließen">${IC_X}</button><div class="sf-name">Nachfahren</div></div>
-      <div class="sf-rumpf" data-start="1"><div class="sf-seite">
-        <h2 class="sf-titel" style="margin:0;">${e(F.s.name)}</h2><p class="sf-meta">${SK.kmText(F.l.laenge)}, ${n ? n + (n === 1 ? " Schild" : " Schilder") : "noch keine Schilder"}</p>
-        <div class="sf-bild" id="sfBild">${startBild()}</div>
+      <div class="sf-rumpf" data-start="1"><div class="sf-seite sf-zwei"><div>
+        <h2 class="sf-titel" style="margin:0;">${e(F.s.name)}</h2><p class="sf-meta">${SK.kmText(F.l.laenge)}, ${n ? n + (n === 1 ? " Markierung" : " Markierungen") : "noch keine Markierungen"}</p>
+        ${bau.map((x, i) => `<p class="sf-bau">${IC_BAU}<span>Baustelle ${fest(bauKm[i])}${x.k.bis ? `, eingetragen bis ${e(SK.datumText(x.k.bis))}` : " eingetragen"}</span></p>`).join("")}
+        <div class="sf-bild" id="sfBild">${startBild()}</div></div><div>
         ${F.maxAb >= 100 ? `<p class="sf-frage-t" id="sfWo">Wo steigst du ein?</p>
         <div class="sf-wahl" role="group" aria-labelledby="sfWo"><button data-sfein="0" aria-pressed="${!F.unterwegs}">Am Anfang</button><button data-sfein="1" aria-pressed="${F.unterwegs}">Unterwegs</button></div>
-        ${F.unterwegs ? `<p class="sf-ab" id="sfAb">${nachText(F.ab)}</p><input type="range" class="sf-schieber" id="sfSchieber" min="0" max="${F.maxAb}" step="10" value="${F.ab}" aria-label="Einstieg auf der Strecke" aria-valuetext="${nachText(F.ab)}">` : ""}` : ""}
-        <button class="sf-zweit" id="sfHin">Zum Einstieg mit Google Maps</button>
+        ${F.unterwegs ? `<p class="sf-ab" id="sfAb">${hier}</p><input type="range" class="sf-schieber" id="sfSchieber" min="0" max="${F.maxAb}" step="10" value="${F.ab}" aria-label="Einstieg auf der Strecke" aria-valuetext="${hier}">` : ""}` : ""}
+        <button class="sf-link" id="sfHin">Zum Einstieg mit Google Maps</button>
         <p class="sf-klein">Die Linie kann etwas nach dem echten Start beginnen.</p>
         ${n ? `<button class="sf-schalter" id="sfSchilder" role="switch" aria-checked="${F.schilder}" aria-describedby="sfSchKlein"><span>Schilder und Hinweise zeigen</span><i></i></button>
         <p class="sf-klein" id="sfSchKlein" style="margin-top:0 !important;">Aus lassen, wenn der Schüler selbst erkennen soll, was kommt.</p>` : ""}
         <div class="sf-hinweise">
-          ${bau.map((x) => `<p>${IC_BAU}Baustelle eingetragen, ${nachText(x.s.m)}${x.k.bis ? `, bis ${e(SK.datumText(x.k.bis))}` : ""}.</p>`).join("")}
           <p>${IC_HANDY}Handy in die Halterung. Unterwegs tippt nur der Beifahrer. Fährst du allein, tippe nur im Stand.</p>
           <p>${IC_LINIE}Die App kennt nur diese Linie, keine Straßen und keine Sperrungen. Schilder und Verkehr gehen immer vor.</p>
           <p>${IC_ORT}Dein Standort bleibt im Handy und wird nicht gespeichert.</p></div>
-      </div></div>
+      </div></div></div>
       <div class="sf-fuss"><button class="sf-still" id="sfVorschau">Vorschau</button><button class="sf-voll" id="sfLos">Losfahren</button></div>`);
     d.querySelector(".sf-rumpf").scrollTop = y;
     el("sfX").addEventListener("click", () => schliessen());
     d.querySelectorAll("[data-sfein]").forEach((b) => b.addEventListener("click", sicher(() => { const u = b.dataset.sfein === "1"; if (u === F.unterwegs) return; F.unterwegs = u; startZeichnen(); document.querySelector(`#sfVoll [data-sfein="${u ? 1 : 0}"]`).focus({ preventScroll: true }); })));
-    const sch = el("sfSchieber"); if (sch) sch.addEventListener("input", sicher(() => { F.ab = F.m0 = +sch.value; const t = nachText(F.ab); el("sfAb").textContent = t; sch.setAttribute("aria-valuetext", t); el("sfBild").innerHTML = startBild(); }));
+    const sch = el("sfSchieber"); if (sch) sch.addEventListener("input", sicher(() => { F.ab = F.m0 = +sch.value; const t = beiKm([F.ab])[0]; el("sfAb").textContent = t; sch.setAttribute("aria-valuetext", t); el("sfBild").innerHTML = startBild(); }));
     el("sfHin").addEventListener("click", sicher(() => oeffne(FK.zumStart(F.l, F.m0))));
     const s = el("sfSchilder"); if (s) s.addEventListener("click", () => { F.schilder = !F.schilder; s.setAttribute("aria-checked", String(F.schilder)); });
     el("sfVorschau").addEventListener("click", sicher(vorschau)); el("sfLos").addEventListener("click", sicher(losfahren));
@@ -221,7 +235,7 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
 
   /* ---------- Fahrt ---------- */
   const jetzt = () => (F.art === "vorschau" ? F.vt : SF._uhr());
-  function neueFahrt(art, m) { Object.assign(F, { art, z: FK.neu(m), m0: m, liste: [], gut: null, letzte: 0, seit: 0, acc: null, accT: 0, pos: null, verboten: false, wunsch: null, frage: null, hinweis: "", pause: false, vorher: 0, warAuf: false, sicht: null, wach: null, wachFehler: false, watch: null, knoepfe: [], gemalt: {} }); }
+  function neueFahrt(art, m) { Object.assign(F, { art, z: FK.neu(m), m0: m, liste: [], gut: null, letzte: 0, seit: 0, acc: null, accT: 0, pos: null, verboten: false, wunsch: null, frage: null, hinweis: "", merkText: "", merkArt: "", pause: false, vorher: 0, warAuf: false, sicht: null, wach: null, wachFehler: false, watch: null, knoepfe: [], gemalt: {} }); }
   function losfahren() {
     if (!("geolocation" in navigator)) { el("sfLos").disabled = true; el("sfLos").textContent = "Kein Standort"; return; }
     neueFahrt("fahrt", F.m0); F.seit = SF._uhr(); fahrtZeichnen(); schirmNeu(); gpsAn(); wachHalten();
@@ -271,6 +285,8 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
   const passende = () => FK.einstiege(F.l, F.pos).filter((m) => F.z.kurs == null || Math.abs(dreh(F.z.kurs, FK.kurs(F.l, m, 20, 20))) <= 110);
   const stand = () => F.art === "fahrt" && FK.stand(F.liste, jetzt());
   const ohneGps = () => F.verboten || F.gut == null || jetzt() - F.gut >= STILL_MS;
+  // Notausgang ohne Nachfrage: Standort verboten oder wirklich seit 15 s keine gute Messung. Nach der Rückkehr in die App zählt die Zeit ab da
+  const langeOhneGps = () => F.verboten || jetzt() - (F.gut == null ? F.seit : F.gut) >= STILL_MS;
   function regeln() {
     if (F.z.modus === "ziel" && stand()) { ende(); return; }
     if (F.frage && (ohneGps() || FK.rollt(F.liste, jetzt())) && jetzt() >= F.frage.bis) F.frage = null;
@@ -282,7 +298,7 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
     if (F.art === "ende") { schliessen(); return; }
     if (F.art === "vorschau") { clearInterval(F.spiel); F.spiel = null; startZeichnen(); schirmNeu(); return; }
     if (F.frage) { F.frage = null; zeigen(); schirmNeu(); return; }
-    if (ohneGps() || F.z.modus === "ziel") { ende(); return; }
+    if (langeOhneGps() || F.z.modus === "ziel") { ende(); return; }
     if (stand()) F.frage = { bis: 0 };
     else if (F.wunsch == null) F.wunsch = jetzt();
     else if (jetzt() - F.wunsch >= NOTAUSGANG_MS) { F.wunsch = null; F.frage = { bis: jetzt() + NOTAUSGANG_MS }; } // Notausgang: Der Stand wird bei schlechtem GPS manchmal nie erkannt
@@ -292,44 +308,42 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
   SF.zurueck = function () { if (!SF.offen()) return false; if (!gesperrt) sicher(beenden)(); return true; };
   function einsteigen(m) { if (F.warAuf) F.vorher += Math.max(0, F.z.m - F.m0); Object.assign(F, { z: FK.neu(m), m0: m, pause: false, warAuf: false, sicht: null }); zeigen(); schirmNeu(); }
 
+  const kannMerken = () => { const t = SF._uhr(), z = F.z; return z.modus === "auf" && t - z.t <= 3000 && t >= z.t; };
+  // Die Antwort steht 2,6 s am Knopf selbst, bei „Nicht gemerkt“ der Grund oben. Jeder neue Tipp zählt auch in dieser Zeit
   function merken() {
-    const t = SF._uhr(), z = F.z, da = SF.gemerkt(F.s.id), nein = (text) => { zittern([40, 70, 40, 70, 40]); hinweis(text); };
-    if (z.modus !== "auf" || t - z.t > 3000 || t < z.t) { nein("Nicht gemerkt. Das geht nur auf der Strecke."); return; }
-    const m = Math.round(z.m); if (da.includes(m) || (F.merkM != null && Math.abs(m - F.merkM) < 15 && Math.abs(t - F.merkT) < 2500 && da.includes(F.merkM))) { hinweis(`Schon gemerkt (${da.length})`); return; }
+    const t = SF._uhr(), z = F.z, da = SF.gemerkt(F.s.id), nein = (grund) => { zittern([40, 70, 40, 70, 40]); antwort("nein", "Nicht gemerkt", grund); };
+    if (!kannMerken()) { nein("Das geht nur mit GPS und auf der Strecke."); return; }
+    const m = Math.round(z.m); if (da.includes(m) || (F.merkM != null && Math.abs(m - F.merkM) < 15 && Math.abs(t - F.merkT) < 2500 && da.includes(F.merkM))) { antwort("ja", `Schon gemerkt (${da.length})`); return; }
     if (F.mk.length + da.length >= SK.MARKIERUNGEN_MAX) { nein(`Mehr als ${SK.MARKIERUNGEN_MAX} Stellen gehen nicht.`); return; }
-    if (!merkSchreiben(F.s.id, da.concat(m))) { nein("Nicht gemerkt. Der Speicher im Handy ist voll."); return; }
-    F.merkM = m; F.merkT = t; zittern(40); hinweis(`Gemerkt (${da.length + 1})`);
+    if (!merkSchreiben(F.s.id, da.concat(m))) { nein("Der Speicher im Handy ist voll."); return; }
+    F.merkM = m; F.merkT = t; zittern(40); antwort("ja", `Gemerkt (${da.length + 1})`);
   }
-  function hinweis(t) { clearTimeout(F.hinweisT); F.hinweis = t; const dies = F; F.hinweisT = setTimeout(sicher(() => { if (F !== dies) return; F.hinweis = ""; if (F.art === "fahrt") zeigen(); }), 2600); zeigen(); }
+  function antwort(art, text, grund) { clearTimeout(F.hinweisT); const setzen = (a, x, g) => Object.assign(F, { merkArt: a, merkText: x, hinweis: g }); setzen(art, text, grund || ""); const dies = F; F.hinweisT = setTimeout(sicher(() => { if (F !== dies) return; setzen("", "", ""); if (F.art === "fahrt") zeigen(); }), 2600); zeigen(); }
 
   /* ---------- Was steht da? Eine Zeile groß, eine leise, Knöpfe nur im gemessenen Stand ---------- */
   const entf = (m) => { if (m >= 1000) return SK.kmText(m); const r = m < 200 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50; return r < 1000 ? r + " m" : SK.kmText(r); };
-  // Mehrere Stellen zur Wahl: gleiche Zeilen beim Einsteigen und nach einer langen Pause
-  function auswahl(meter, titel) {
-    const eins = meter.length === 1, t = meter.map(nachText), doppelt = new Set(t).size < t.length;
-    const text = (m, i) => (doppelt ? "nach " + (m / 1000).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " km" : t[i]);
-    return { titel: meter.length > 1 ? titel : "", k: meter.map((m, i) => ({ t: eins ? "Hier einsteigen, " + text(m, i) : text(m, i), sprich: "Hier einsteigen, " + text(m, i), breit: eins, tun: () => einsteigen(m) })) };
-  }
+  // Stellen zur Wahl: gleiche Knöpfe beim Einsteigen und nach einer langen Pause. Die Frage dazu ist die große Zeile
+  const auswahl = (meter, frage) => beiKm(meter).map((t, i) => ({ t: meter.length === 1 ? "Ja, " + t : t, sprich: `${frage} ${meter.length === 1 ? "Ja, " : ""}${t}`, breit: meter.length === 1, tun: () => einsteigen(meter[i]) }));
   function lage() {
-    const z = F.z, l = F.l, aus = (g, k, mehr) => Object.assign({ g, k: k || "", titel: "", knoepfe: [] }, mehr);
+    const z = F.z, l = F.l, aus = (g, k, mehr) => Object.assign({ g, k: k || "", warn: "", knoepfe: [] }, mehr);
     if (z.modus === "ziel") return aus("Geschafft", "Die Linie endet hier.");
-    if (F.verboten) return aus("Standort nicht erlaubt", "Bitte in den Handy-Einstellungen erlauben.");
-    if (ohneGps()) return jetzt() - (F.gut == null ? F.seit : F.gut) >= KEIN_GPS_MS ? aus("Kein GPS", "Ist der Standort am Handy an?") : aus("Position wird gesucht", "Die Anzeige wartet.");
+    if (F.verboten) return aus("Standort nicht erlaubt", "Bitte in den Handy-Einstellungen erlauben.", { warn: "rot" });
+    if (ohneGps()) return jetzt() - (F.gut == null ? F.seit : F.gut) >= KEIN_GPS_MS ? aus("Kein GPS", "Ist der Standort am Handy an?", { warn: "gelb" }) : aus("Position wird gesucht", "Die Anzeige wartet.");
     const st = stand(), google = (t, m) => ({ t, breit: true, tun: () => oeffne(FK.zumStart(l, m)) });
     if (z.modus === "suche") {
       const d = FK.luftlinie(l, F.m0, F.pos), nah = d != null && d <= 300, a = nah ? aus("Gleich geht es los", "Fahr auf der Linie in Pfeilrichtung.") : aus("Fahr zum Einstieg", "Luftlinie " + entf(d));
-      if (!st) return a;
-      const w = auswahl(FK.einstiege(l, F.pos).filter((m) => Math.abs(m - F.m0) > 300), "Hier einsteigen");
-      a.titel = w.titel; a.knoepfe = w.k.concat(nah ? [] : [google("Mit Google Maps", F.m0)]); return a;
+      if (!st || nah) return a; // Schon am gewählten Einstieg: nichts anderes anbieten, auch wenn die Linie hier später noch einmal vorbeikommt
+      const w = auswahl(FK.einstiege(l, F.pos).filter((m) => Math.abs(m - F.m0) > 300), "Hier einsteigen?");
+      return w.length ? aus("Hier einsteigen?", "Luftlinie " + entf(d) + " zum gewählten Einstieg", { knoepfe: w.concat(google("Mit Google Maps", F.m0)) }) : Object.assign(a, { knoepfe: [google("Mit Google Maps", F.m0)] });
     }
     let a;
-    if (z.modus === "neben") a = z.gegen ? aus("Andere Richtung als die Strecke", "Fahr in Ruhe weiter. Dreh nur um, wo es erlaubt ist.") : aus("Neben der Strecke", "Fahr in Ruhe weiter. Auf der Linie geht es weiter.");
+    if (z.modus === "neben") a = z.gegen ? aus("Andere Richtung als die Strecke", "Fahr in Ruhe weiter. Dreh nur um, wo es erlaubt ist.", { warn: "gelb" }) : aus("Neben der Strecke", "Fahr in Ruhe weiter. Auf der Linie geht es weiter.", { warn: "gelb" });
     else {
       const n = F.art === "vorschau" || F.schilder ? FK.naechsteStelle(F.stellen, F.mk, z.m, heute()) : null;
       if (!n) a = aus("Auf der Strecke");
       else { const k = F.mk[n.i], sc = SK.schild(k.typ), name = k.typ === "notiz" ? "Notiz" : sc ? sc.t : "Markierung"; a = aus(name + (n.in_m < 30 ? " gleich" : " in " + entf(n.in_m)), k.notiz || "", { schild: k.typ, zahl: true }); }
     }
-    if (st && F.pause) { const p = passende(); if (p.length > 1) { const w = auswahl(p, "Wo bist du?"); a.titel = w.titel; a.knoepfe = w.k; return a; } }
+    if (st && F.pause) { const p = passende(); if (p.length > 1) return aus("Wo bist du?", a.g, { knoepfe: auswahl(p, "Wo bist du?") }); }
     if (st && z.modus === "neben") a.knoepfe = [google("Zurück zur Strecke mit Google Maps", Math.min(l.laenge, z.m + 500))];
     return a;
   }
@@ -341,12 +355,12 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
     const d = voll(true, `<div class="sf-kopf"><button class="sf-x" id="sfX" aria-label="${vs ? "Vorschau schließen" : "Nachfahren beenden"}">${IC_X}</button><div class="sf-name">${e(F.s.name)}</div>${vs ? "" : '<span class="sf-gps kein" id="sfGps"></span>'}</div>
       ${vs ? '<p class="sf-streifen">Vorschau, kein GPS</p>' : '<p class="sf-streifen" id="sfWach" role="status" hidden>Der Bildschirm geht vielleicht aus. Dann wartet das Nachfahren.</p>'}
       <div class="sf-fahrt">
-        <div class="sf-lage"><span class="sf-schild" id="sfSchild" hidden></span><div><b class="sf-gross" id="sfGross" role="status"></b><p class="sf-klar" id="sfLeise" role="status"></p></div></div>
+        <div class="sf-lage" id="sfLage"><span class="sf-schild" id="sfSchild" hidden></span><div><b class="sf-gross" id="sfGross" role="status"></b><p class="sf-klar" id="sfLeise" role="status"></p></div></div>
         <div class="sf-knoepfe" id="sfKnoepfe" hidden></div>
         <div class="sf-karte" id="sfKarte" aria-hidden="true"></div>
         <div class="sf-rest"><div class="sf-balken"><i id="sfBalken"></i></div><b id="sfRest"></b></div>
         ${vs ? `<div class="sf-unten sf-spiel"><input type="range" class="sf-schieber" id="sfSpielOrt" min="0" max="${Math.max(0, F.maxAb)}" step="1" value="0" aria-label="Stelle in der Vorschau"><button id="sfPause"></button><button id="sfTempo"></button></div>`
-          : F.darfMerken ? '<div class="sf-unten"><button class="sf-merken" id="sfMerken">Hier merken</button><p class="sf-klein">Für den Beifahrer. Schild später im Stand wählen.</p></div>' : ""}
+          : F.darfMerken ? '<div class="sf-unten"><button class="sf-merken leer" id="sfMerken">Hier merken</button><span class="sf-hoer" id="sfHoer" role="status"></span><p class="sf-klein">Für den Beifahrer. Schild später im Stand wählen.</p></div>' : ""}
       </div>
       <div class="sf-nachfrage" id="sfFrage" role="alertdialog" aria-labelledby="sfFrageT" hidden><p id="sfFrageT">Nachfahren beenden?</p><div><button class="sf-voll" id="sfWeiter">Weiterfahren</button><button class="sf-still" id="sfEnde">Beenden</button></div></div>`);
     F.gemalt = {}; F.sicht = null;
@@ -364,20 +378,22 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
     d.classList.toggle("sf-schnell", vs && F.mal > 1); zeigen();
   }
   // „110 m“ bleibt in einer Zeile
-  const fest = (t) => t.replace(/(\d) (k?m)\b/g, "$1\u00a0$2");
+  const fest = (t) => t.replace(/(\d) (k?m)\b/g, "$1\u00a0$2").replace(/\bkm (\d)/g, "km\u00a0$1");
   function zeigen() {
     if (!F || !F.z || !el("sfGross")) return;
     const a = lage(), z = F.z, l = F.l, vs = F.art === "vorschau"; F.knoepfe = a.knoepfe;
     el("sfGross").setAttribute("aria-live", a.zahl ? "off" : "polite"); setze("sfGross", fest(a.g), true);
     setze("sfLeise", F.hinweis || (F.wunsch != null ? "Endet, sobald du stehst." : fest(a.k)), true);
     setze("sfSchild", a.schild ? SK.schildHTML(a.schild, 40) : ""); el("sfSchild").hidden = !a.schild;
-    setze("sfKnoepfe", (a.titel ? `<p>${e(a.titel)}</p>` : "") + a.knoepfe.map((k, i) => `<button data-sfk="${i}"${k.breit ? ' class="breit"' : ""}${k.sprich ? ` aria-label="${e(k.sprich)}"` : ""}>${e(fest(k.t))}</button>`).join("")); el("sfKnoepfe").hidden = !a.knoepfe.length;
+    setze("sfKnoepfe", a.knoepfe.map((k, i) => `<button data-sfk="${i}"${k.breit ? ' class="breit"' : ""}${k.sprich ? ` aria-label="${e(k.sprich)}"` : ""}>${e(fest(k.t))}</button>`).join("")); el("sfKnoepfe").hidden = !a.knoepfe.length;
+    el("sfLage").className = "sf-lage " + a.warn; const V = el("sfVoll").classList, kann = !vs && kannMerken(), mk = el("sfMerken"); V.toggle("sf-wahl-da", a.knoepfe.length > 0); V.toggle("sf-merkt-nicht", !kann);
+    if (mk) { mk.className = "sf-merken " + (F.merkArt || (kann ? "" : "leer")); setze("sfMerken", F.merkArt ? (F.merkArt === "ja" ? IC_HAKEN : "") + e(F.merkText) : "Hier merken"); setze("sfHoer", F.merkText, true); }
     const m = z.modus === "ziel" ? l.laenge : z.m, rest = l.laenge - m; el("sfBalken").style.transform = `scaleX(${(m / l.laenge).toFixed(4)})`; setze("sfRest", z.modus === "ziel" ? "Ende der Linie" : "noch " + entf(rest), true);
     if (vs) {
       setze("sfPause", F.fertig ? "Nochmal" : F.spiel ? "Pause" : "Weiter", true); setze("sfTempo", F.mal === 1 ? "Tempo 1x" : "Tempo 10x", true);
       if (!F.zieht) el("sfSpielOrt").value = String(Math.round(m)); el("sfVoll").classList.toggle("sf-schnell", F.mal > 1);
     } else {
-      const stufe = SK.gpsStufe(F.acc, F.acc == null ? Infinity : SF._uhr() - F.accT); el("sfGps").className = "sf-gps " + stufe; setze("sfGps", `<i></i>${stufe === "gut" ? "GPS gut" : stufe === "schwach" ? "GPS schwach" : "Kein GPS"}`);
+      const stufe = SK.gpsStufe(F.acc, F.acc == null ? Infinity : SF._uhr() - F.accT); el("sfGps").className = "sf-gps " + stufe + (F.verboten ? " rot" : ""); setze("sfGps", `<i></i>${stufe === "gut" ? "GPS gut" : stufe === "schwach" ? "GPS schwach" : "Kein GPS"}`);
       const f = el("sfFrage"), auf = !!F.frage; if (f.hidden === auf) { f.hidden = !auf; if (auf) el("sfWeiter").focus({ preventScroll: true }); else if (document.activeElement === document.body) el("sfVoll").focus({ preventScroll: true }); }
       wachZeigen();
     }
@@ -424,8 +440,9 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
     el("sfDreh").style.transform = `${px(w / 2, y)} rotate(${(-s.kurs).toFixed(1)}deg) scale(${f.toFixed(5)})`; el("sfWelt").style.transform = px(-mitte[0], mitte[1]);
     el("sfAlles").setAttribute("stroke-width", (3 / f).toFixed(2)); const vor = el("sfVor"); vor.setAttribute("stroke-width", (5 / f).toFixed(2));
     vor.setAttribute("d", d([FK.xy(l, ab.m)].concat(l.xy.filter((_, i) => l.c[i] > ab.m && l.c[i] < bis), [FK.xy(l, bis)])));
-    // Kleine Winkel an festen Stellen der Linie zeigen die Richtung
-    const schritt = voraus / 4, pfeile = []; for (let m = Math.ceil((ab.m + schritt * 0.4) / schritt) * schritt; m < Math.min(bis, l.laenge - 5) && pfeile.length < 6; m += schritt) { const p = FK.xy(l, m); pfeile.push(`<path d="M-5 3L0-3L5 3" transform="translate(${p[0].toFixed(1)} ${(-p[1]).toFixed(1)}) rotate(${FK.kurs(l, m).toFixed(0)}) scale(${(1 / f).toFixed(3)})"/>`); }
+    // Kleine Winkel an festen Stellen der Linie zeigen die Richtung. An Ecken (15 m, auf der Übersicht 14 Bildpunkte) stünden sie schief: weglassen
+    const r = Math.max(15, 14 / f), ecke = (m) => Math.abs(dreh(FK.kurs(l, m, r * 1.3, 0), FK.kurs(l, m, 0, r * 1.3))) > 15;
+    const schritt = voraus / 4, pfeile = []; for (let m = Math.ceil((ab.m + schritt * 0.4) / schritt) * schritt; m < Math.min(bis, l.laenge - 5) && pfeile.length < 6; m += schritt) { if (ecke(m)) continue; const p = FK.xy(l, m); pfeile.push(`<path d="M-5 3L0-3L5 3" transform="translate(${p[0].toFixed(1)} ${(-p[1]).toFixed(1)}) rotate(${FK.kurs(l, m).toFixed(0)}) scale(${(1 / f).toFixed(3)})"/>`); }
     setze("sfPfeile", pfeile.join(""));
     const tor = el("sfTor"); tor.style.display = z.modus === "suche" ? "" : "none"; tor.style.transform = px(ab.xy[0], -ab.xy[1]);
     const zeig = F.art === "vorschau" || F.schilder, tag = heute(), da = new Set();
@@ -455,7 +472,7 @@ body:not(.light) #sfVoll{background:var(--bg,#1b1f27);--sf-karte:var(--surface,#
     const weg_ = F.vorher + (F.warAuf ? Math.max(0, (fertig ? l.laenge : z.m) - F.m0) : 0);
     F.art = "ende"; if (F.ro) { F.ro.disconnect(); F.ro = null; } clearTimeout(F.hinweisT);
     voll(true, `<div class="sf-kopf"><button class="sf-x" id="sfX" aria-label="Schließen">${IC_X}</button><div class="sf-name">${e(F.s.name)}</div></div>
-      <div class="sf-rumpf"><div class="sf-seite" style="padding-top:22px;"><b class="sf-gross" id="sfGross" role="status">${fertig ? "Geschafft" : "Beendet"}</b><p class="sf-klar">${SK.kmText(Math.min(l.laenge, weg_)).replace(" km", "")} von ${SK.kmText(l.laenge)}</p>
+      <div class="sf-rumpf"><div class="sf-seite" style="padding-top:22px;"><b class="sf-gross" id="sfGross" role="status">${fertig ? "Geschafft" : "Beendet"}</b><p class="sf-klar">${SK.kmText(Math.min(l.laenge, weg_)).replace(" km", "")} von ${SK.kmText(l.laenge)} gefahren</p>
         ${n ? `<p class="sf-danach">${n === 1 ? "1 Stelle gemerkt. Wähle jetzt im Stand das Schild." : n + " Stellen gemerkt. Wähle jetzt im Stand die Schilder."}</p>` : ""}</div></div>
       <div class="sf-fuss">${n ? '<button class="sf-still" id="sfSpaeter">Später</button><button class="sf-voll" id="sfWaehlen">Schilder wählen</button>' : '<button class="sf-voll" id="sfSpaeter">Fertig</button>'}</div>`);
     el("sfX").addEventListener("click", () => schliessen()); el("sfSpaeter").addEventListener("click", () => schliessen());

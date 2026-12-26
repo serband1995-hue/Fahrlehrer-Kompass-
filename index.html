@@ -9830,14 +9830,28 @@ function countUp(el,target,suffix){ el.textContent=Math.round(target)+(suffix||"
 // W45: Läuft gerade ein Rückgängig-Hinweis, kommt eine normale Meldung in ein zweites Feld darüber – sie darf das Rückgängig
 // nicht wegnehmen (vorher: Knopf weg, Absage-Mail ging sofort raus, obwohl „Rückgängig“ noch angeboten war).
 function _undoLaeuft(){ const t=$("#toast"); return !!(t&&t.classList.contains("undo")&&t.classList.contains("show")&&t._undos&&t._undos.length); }
-// Beim Nachfahren einer Strecke legt sich keine Meldung über die Fahrt: Die letzte kommt nach dem Beenden (SF ruft _toastNachholen)
-let _toastWartet={undo:[],text:null,uid:null};
-function _toastMerken(){ const u=_authUser?_authUser.id:null; if(_toastWartet.uid!==u)_toastWartet={undo:[],text:null,uid:u}; return _toastWartet; } // nie die Meldung eines anderen Kontos
-function _toastNachholen(){ if(!_authUser)return; const w=_toastMerken(); _toastWartet={undo:[],text:null,uid:null}; w.undo.forEach(a=>toastUndo(...a)); if(w.text!=null)toast(w.text); }
-function toast(m){if(window.SF&&SF.offen()){ _toastMerken().text=m; return; } if(window.KMELD)m=KMELD.inText(m);
+// Beim Nachfahren einer Strecke legt sich keine Meldung über die Fahrt: Alle warten und kommen nach dem Beenden nacheinander
+// (SF ruft _toastNachholen), erst wenn die Büro-Nachricht zu ist. Beginnt dabei eine neue Fahrt, wartet der Rest wieder.
+const _TOAST_MAX=8; var _toastWartet={undo:[],texte:[],uid:null}, _toastTakt=null, _toastGerade=null;
+function _toastMerken(){ const u=_authUser?_authUser.id:null; if(_toastWartet.uid!==u){ _toastWartet={undo:[],texte:[],uid:u}; _toastGerade=null; } return _toastWartet; } // nie die Meldung eines anderen Kontos
+// Zu viele: nur reine Bestätigungen („Kopiert ✓“) fallen weg, nie etwas vom Büro, ein Konflikt oder ein Fehler
+function _toastText(m){ const l=_toastMerken().texte; m=String(m); if(l.includes(m))return; l.push(m); if(l.length>_TOAST_MAX){ const i=l.findIndex(x=>/✓/.test(x)&&!/büro|fahrschul|konflikt|fehl|nicht|kein|ander|geändert|gelöscht|storn|abgesagt/i.test(x)); if(i>=0)l.splice(i,1); } }
+function _toastDauer(m){ return Math.min(6000,Math.max(1900,String(m).length*65)); }
+// Eine andere Meldung oder die Büro-Nachricht kommt dazwischen: Die gerade nachgeholte kommt danach noch einmal
+function _toastZurueck(){ if(!_toastGerade)return; const w=_toastMerken(), g=_toastGerade; _toastGerade=null; if(g&&Date.now()<g.bis)w.texte.unshift(g.text); }
+function _toastNachholen(){
+  clearTimeout(_toastTakt); if(!_authUser||(window.SF&&SF.offen()))return; const w=_toastMerken(), t=$("#toast"), zeigt=x=>!!(x&&x.classList.contains("show"));
+  if(document.getElementById("bueroNotizPopup"))_toastZurueck();
+  else {
+    if(w.undo.length&&!zeigt(t)){ const a=w.undo.shift(); toastUndo(...a); while(!a[3]&&w.undo.length&&!w.undo[0][3])toastUndo(...w.undo.shift()); }
+    if(w.texte.length&&!zeigt(_undoLaeuft()?$("#toastNeben"):t)){ const text=w.texte.shift(); _toastGerade=null; toast(text); _toastGerade={text,bis:Date.now()+_toastDauer(text)-300}; }
+  }
+  if(w.undo.length||w.texte.length||_toastGerade&&Date.now()<_toastGerade.bis)_toastTakt=setTimeout(_toastNachholen,300);
+}
+function toast(m){if(window.SF&&SF.offen()){ _toastText(m); return; } _toastZurueck(); if(window.KMELD)m=KMELD.inText(m);
   if(_undoLaeuft()){ let n=$("#toastNeben"); if(!n){ n=document.createElement("div"); n.id="toastNeben"; n.className="toast neben"; n.setAttribute("role","status"); document.body.appendChild(n); }
-    n.textContent=m; n.classList.add("show"); clearTimeout(n._t); n._t=setTimeout(()=>n.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65))); return; }
-  const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
+    n.textContent=m; n.classList.add("show"); clearTimeout(n._t); n._t=setTimeout(()=>n.classList.remove("show"),_toastDauer(m)); return; }
+  const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),_toastDauer(m));}
 /* Undo-Toast: zeigt kurz eine Aktion + "Rückgängig"-Link (ca. 5s). onUndo wird bei Klick ausgeführt. */
 // Lädt den aktuellen Stand als Backup-Datei herunter (zusatz landet im Dateinamen).
 function _backupHerunterladen(zusatz){
@@ -9967,7 +9981,7 @@ function theorieBestandenSetzen(s,an,leise){
   }catch(e){}
   if(an){ delete s.wartelisteRaus; if(!s.theoryPassed)s.theoryPassed=new Date().toISOString(); if(!(s.hist||[]).some(h=>h.typ==="theorie"||h.type==="theorie"))logHist(s,"theorie","Theorieprüfung bestanden"); if(stand(s)>=90&&!s.ready&&!s.passed){ s.ready=s.theoryPassed; if(!leise)toast("Theorie bestanden – auf die Praxis-Warteliste gesetzt"); } else if(stand(s)<90&&!s.ready&&!s.passed){ if(!leise)toast("Theorie bestanden – erst ab 90 % kommt er auf die Warteliste"); } if(s.theorieWait)s.theorieWaitBis=new Date().toISOString(); delete s.theorieWait; } else { if(s.ready&&s.ready===s.theoryPassed&&!s.pruefungsreifManuell)delete s.ready; delete s.theoryPassed; delete s.theorieWaitBis; }
 }
-function toastUndo(msg,onUndo,ms,knopf){ if(window.SF&&SF.offen()){ _toastMerken().undo.push([msg,onUndo,ms,knopf]); return; } if(window.KMELD)msg=KMELD.inText(msg); // W33. knopf: eigene Beschriftung (nur wenn nicht mit einem früheren Hinweis zusammengefasst)
+function toastUndo(msg,onUndo,ms,knopf){ if(window.SF&&SF.offen()){ _toastMerken().undo.push([msg,onUndo,ms,knopf]); return; } _toastZurueck(); if(window.KMELD)msg=KMELD.inText(msg); // W33. knopf: eigene Beschriftung (nur wenn nicht mit einem früheren Hinweis zusammengefasst)
   const t=$("#toast"); ms=ms||_undoMs(); t.classList.remove("t-ok","t-info","t-fehler");
   // Läuft noch ein Rückgängig: zusammenfassen, ein Tipp macht beides rückgängig (neueste zuerst)
   // Hinweise mit eigenem Knopf (z. B. „Meine nehmen“) nie zusammenfassen: ein Tipp darf nur das tun, was dort steht
