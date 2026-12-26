@@ -129,7 +129,7 @@ body:not(.light) .gb-nur button,body:not(.light) .gb-link{color:var(--mint-ok,#7
     const chipHTML = (k, innen) => `<button type="button" class="str-z${chip === k ? " on" : ""}" data-gbchip="${e(k)}" aria-pressed="${chip === k}">${innen}</button>`, leer = !stellen.length;
     feld.innerHTML = `${nur(true)}
       ${stellen.length ? `<div class="str-zwecke gb-chips" role="group" aria-label="Nach Schild filtern">${chipHTML("", `Alle<b>${stellen.length}</b>`)}${arten.map((k) => chipHTML(k, `${SK.schildHTML(k, 20)}${e(k === ANDERE ? "Anderes" : nameVon(k))}<b>${zahl.get(k)}</b>`)).join("")}</div>` : ""}
-      <div${leer ? ' class="gb-neben"' : ""}>${leer ? `<div class="gb-anfang" role="note"><b>Noch keine Schilder</b><p>Öffne eine Strecke, tippe auf Bearbeiten und dann auf Schild nachtragen.</p></div>` : ""}
+      <div${leer ? ' class="gb-neben"' : ""}>${leer ? `<div class="gb-anfang" role="note"><b>Noch keine Schilder</b><p>Öffne eine eigene Strecke, tippe auf Bearbeiten und dann auf Schild nachtragen.</p></div>` : ""}
       <div class="gb-karte" id="gbKarte" tabindex="0" role="group" aria-label="Gebietskarte. Pfeiltasten schieben, Plus und Minus vergrößern und verkleinern, Null zeigt alles.">
         <div class="gb-nord" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 1.5 14 9.5 10 7.6 6 9.5Z" fill="currentColor"/><text x="10" y="18.6" text-anchor="middle" font-size="9" font-weight="800" fill="currentColor">N</text></svg></div>
         <div class="gb-mass" aria-hidden="true"><span></span><i></i></div>
