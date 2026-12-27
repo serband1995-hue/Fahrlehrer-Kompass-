@@ -150,6 +150,8 @@ jobs:
         run: |
           node scripts/strecken-fuehrung-kern-test.mjs
           NODE_PATH=$(npm root -g) node scripts/strecken-fuehrung-test.mjs
+      - name: "Fahrstunden-Modus und „Nach der Stunde“"
+        run: NODE_PATH=$(npm root -g) node scripts/fahrstunde-test.mjs
       - name: "Verkauf ohne Provision (Büro, keine Provision ans Büro)"
         run: NODE_PATH=$(npm root -g) node scripts/verkauf-test.mjs
       - name: "Zugang-Test (Fahrlehrer bearbeiten und löschen, Rechte je Rolle)"
