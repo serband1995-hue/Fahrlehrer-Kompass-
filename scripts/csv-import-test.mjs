@@ -784,12 +784,19 @@ const zerlegt = (b) => { const t = b.toString("utf8"); return { bom: t.charCodeA
   await pruefe("X2", "[Export] keine JS-Fehler", () => konsole);
   await ctx.close();
 }
-// Handy 412 und dunkel: Knöpfe passen in die Zeile, nichts wischt seitlich
+// Handy 412 und dunkel: Knöpfe passen in die Zeile, nichts wischt seitlich. Am Handy stehen Import und CSV unter der Liste, „Schüler anlegen“ ist das Plus in der Leiste
 for (const [n, breite, dunkel] of [["412 hell", 412, false], ["1366 dunkel", 1366, true]]) {
   const { page, ctx } = await oeffne({ nutzer: "bu-1", breite, hoehe: 860, dunkel });
   await pruefe("L1", `Layout ${n}: Knöpfe in der Schülerliste sichtbar, kein seitliches Wischen`, async () => {
-    const r = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, b: innerWidth, k: ["sImport", "sCsv", "sNeu"].map((i) => { const e = document.getElementById(i); const q = e && e.getBoundingClientRect(); return q ? Math.round(q.right) : -1; }) }));
-    return r.w <= r.b + 1 && r.k.every((x) => x > 0 && x <= r.b + 1) ? null : JSON.stringify(r);
+    const handy = breite <= 900, drei = ["#sImport", "#sCsv", handy ? ".h-leiste [data-hneu]" : "#sNeu"];
+    const r = await page.evaluate((drei) => ({ w: document.documentElement.scrollWidth, b: innerWidth, k: drei.map((i) => { const e = document.querySelector(i); const q = e && e.getBoundingClientRect(); return q ? Math.round(q.right) : -1; }) }), drei);
+    if (!(r.w <= r.b + 1 && r.k.every((x) => x > 0 && x <= r.b + 1))) return JSON.stringify(r);
+    if (!handy) return null;
+    const f = []; await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await warte(page, 200);
+    for (const [i, h] of await page.evaluate((drei) => drei.map((i) => { const e = document.querySelector(i), q = e.getBoundingClientRect(), o = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return [i, o && e.contains(o) ? Math.round(q.height) : 0]; }), drei)) if (h < 44) f.push(`${i} ${h ? "nur " + h + " px hoch" : "am Ende der Liste verdeckt"}`);
+    await page.click("#sImport"); await page.waitForSelector("dialog[open] #impDatei", { timeout: 4000 }).catch(() => f.push("Import öffnet nicht")); await page.keyboard.press("Escape"); await page.waitForSelector("dialog[open]", { state: "detached", timeout: 4000 }); await warte(page, 700);
+    await page.click(drei[2]); await page.waitForSelector("dialog[open] h2", { timeout: 4000 }); const t = await page.textContent("dialog[open] h2"); if (t !== "Schüler anlegen") f.push("Plus öffnet: " + t);
+    await page.keyboard.press("Escape"); await page.waitForSelector("dialog[open]", { state: "detached", timeout: 4000 }); return f;
   });
   if (FOTOS) {
     await page.screenshot({ path: join(FOTOS, `liste-${breite}${dunkel ? "-dunkel" : ""}.png`) });
