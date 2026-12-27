@@ -423,6 +423,19 @@ for (const R of ROLLEN) {
         const s = DB.students.find((x) => x.name === "Rollen Muster"); if (!s) return "Schüler fehlt"; const titel = document.getElementById("tbTitle").textContent; routeDetail(s.id); await new Promise((o) => setTimeout(o, 400));
         const k = document.getElementById("tfKarte"), da = !!k && !k.hidden && k.getBoundingClientRect().height >= 44; if (/Schüler/.test(titel)) routeHome(); return da === soll ? null : `sichtbar: ${da}`;
       }, R.prof.rolle === "super_admin"));
+      // Lernstand (Stufe D): solange der Schalter aus ist, nur beim Super-Admin. Für alle anderen bleiben Akte, Fokus und Nachricht genau wie bisher.
+      if (R.eigen) await pruefe("R48b", `${P} Lernstand der Testfahrt: ${R.prof.rolle === "super_admin" ? "erreichbar" : "nirgends zu sehen, Fokus und Nachricht wie bisher"}`, () => page.evaluate(async (soll) => {
+        const s = DB.students.find((x) => x.name === "Rollen Muster"); if (!s) return "Schüler fehlt"; const f = [], titel = () => document.getElementById("tbTitle").textContent, vorher = titel(), pause = () => new Promise((o) => setTimeout(o, 300)), alt = s.next;
+        try {
+          routeTestfahrtStand(s.id); await pause(); if (soll) return titel() === "Lernstand" && document.querySelector(".tls-seite") ? null : "Seite fehlt: " + titel();
+          if (titel() !== "Schülerdatei") f.push("Seite „" + titel() + "“ statt der Akte"); if (document.querySelector(".tls-seite,.tls-kurz,#tfLernstand,#fokusWeg")) f.push("Teile des Lernstands sichtbar");
+          if (TLS.kurz(s.id) !== "") f.push("Zeile „Üben“ hat Text"); if ("nextLs" in s) f.push("Merker am Schüler");
+          // Ein älterer Fokus: gleiche Anzeige, kein neuer Knopf, steht weiter in der Nachricht
+          s.next = "Muster-Fokus"; routeDetail(s.id); await pause(); if (!/Muster-Fokus/.test(document.querySelector(".akte-blick").innerText) || document.getElementById("fokusWeg")) f.push("Akte mit älterem Fokus verändert");
+          const id = stufenFor(s)[0].items[0].id, kopie = JSON.parse(JSON.stringify(s)); kopie.plan.ampeln[id] = "gruen"; kopie.plan.ampelnZeit = { [id]: new Date().toISOString() }; if (!/Muster-Fokus/.test(stundenProtokollText(kopie, todayISO()) || "")) f.push("Nachricht ohne den älteren Fokus");
+          return f.length ? f.join("; ") : null;
+        } finally { if (alt === undefined) delete s.next; else s.next = alt; if (/Schüler/.test(vorher)) routeHome(); }
+      }, R.prof.rolle === "super_admin"));
     }
     // K3 (22.11.2026): Menüpunkt „Buchungs-QR fürs Auto“ nur mit eigenem Buchungslink und nur in der eigenen Ansicht
     // R30 (W34, 🗣 Serband 29.11.2026): Kalender-Filter mit allen Autos und Fahrlehrern; fremde Termine nur Zeit/Auto/Fahrlehrer

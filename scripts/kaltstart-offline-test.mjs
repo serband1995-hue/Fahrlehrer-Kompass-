@@ -2,6 +2,7 @@
 // dann wird sie ohne Internet neu geöffnet. Kundennummer und Anschrift kommen nur vom Server und fehlen dann.
 // Erwartet: kein JS-Fehler, kein leerer Bildschirm, Schülerliste und Akte gehen, Akte-Druck ohne Kundennummer/Anschrift-Zeilen.
 // L1 (Prüfungstestfahrt A3): Der Server hat online „punkte: 1“ gemeldet. Nach dem Kaltstart ohne Netz gibt es die Fehlerlisten, den Zähler und die eigenen Tasten trotzdem.
+// D18 (Stufe D): Der Lernstand geht nach dem Kaltstart ohne Netz, mit dem Stand aus dem Handy; „Als nächsten Fokus nehmen“ auch.
 // Echter Browser, Attrappe statt Datenbank (buero-vorfuehrung.js), erfundene Namen. Es wird nichts verschickt.
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/kaltstart-offline-test.mjs
 import { createRequire } from "node:module";
@@ -43,6 +44,10 @@ daten.tabellen.snapshots = [{ user_id: "fl-1", data: null, updated_at: new Date(
 const s4 = daten.tabellen.schueler.find((s) => s.id === "s4");
 Object.assign(s4, { kundennummer: 42, strasse: "Musterweg 1", plz: "12345", ort: "Musterstadt" });
 daten.tabellen.schueler.forEach((s) => { if (!("kundennummer" in s)) Object.assign(s, { kundennummer: null, strasse: null, plz: null, ort: null }); });
+
+// Lernstand: eine erfundene Testfahrt, die online geladen wurde
+daten.tabellen.pruefungs_testfahrten = [{ id: "tf-muster-1", schueler_id: "s4", schueler_name: "Elias Muster", fahrlehrer_id: "fl-1", fahrlehrer_name: "Anton Muster", klasse: "B", beginn: "2026-12-20T12:00:00.000Z", ende: "2026-12-20T12:51:00.000Z", dauer_s: 3060, soll_min: 50, fahrzeit_min: 25, ergebnis: "runde", fahrten: null, gespeichert_am: "2026-12-20T12:52:00.000Z",
+  eintraege: [{ s: 60, k: "ort", o: "zebrastreifen", n: 1 }, { s: 65, k: "stop", z: 1 }, { s: 120, k: "ort", o: "ampel", n: 2 }, { s: 125, k: "beo", z: 2, f: ["schulterblick"] }] }];
 
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, timezoneId: "Europe/Berlin", locale: "de-DE", serviceWorkers: "allow" });
 const page = await ctx.newPage();
@@ -109,6 +114,15 @@ const druck = await page.evaluate(() => {
   DRUCK.fenster = alt; return html;
 });
 pruefe("K7 Akte-Druck offline: geht, ohne Kundennummer/Straße/PLZ-Zeilen", druck.length > 500 && !/FEHLER|Kundennummer|Straße:|PLZ und Ort|undefined/.test(druck), druck.slice(0, 160));
+// ---------- D18: Lernstand nach dem Kaltstart ohne Netz ----------
+try {
+  await page.evaluate(() => routeDetail("s4")); await warte(page, 600); await page.tap("#tfKarte button"); await warte(page, 600); await page.tap("#tfLernstand"); await warte(page, 900);
+  const t = await page.evaluate(() => document.querySelector("#view").innerText.replace(/\s+/g, " "));
+  pruefe("D18a Lernstand ohne Netz: Seite da, „Stand aus dem Handy“, Vorschläge mit Grund", /Stand aus dem Handy/.test(t) && /Zebrastreifen Eingriff am 20\.12\. Ampel Fehler am 20\.12\. Schulterblick fehlt/.test(t), t.slice(0, 300));
+  await page.tap("#tlsNehmen"); await warte(page, 300);
+  pruefe("D18b Übernehmen geht ohne Netz und liegt im Gerät", await page.evaluate(() => { const s = JSON.parse(localStorage.getItem(STORE_KEY)).students.find((x) => x.id === "s4"); return s.next === "Zebrastreifen und Ampel" && /Steht in der Akte/.test(document.querySelector("#view").innerText); }));
+  await page.tap("#tlsWeg"); await warte(page, 300); pruefe("D18c Entfernen auch", await page.evaluate(() => !DB.students.find((x) => x.id === "s4").next));
+} catch (e) { pruefe("D18 Lernstand nach dem Kaltstart", false, String(e).slice(0, 300)); }
 // ---------- L1: Prüfungstestfahrt nach dem Kaltstart ohne Netz ----------
 const tipp = async (s) => { await warte(page, 600); await page.click(s, { timeout: 6000 }); await warte(page, 100); }; // 600 ms: die Sperre gegen Doppeltipps bleibt an wie in echt
 const codes = () => page.evaluate(() => [...document.querySelectorAll("#tfVoll [data-punkt]")].map((b) => b.dataset.code));

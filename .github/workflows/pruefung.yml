@@ -221,6 +221,10 @@ jobs:
           node scripts/testfahrt-katalog-test.mjs
           node scripts/testfahrt-gps-kern-test.mjs
           NODE_PATH=$(npm root -g) node scripts/testfahrt-gps-test.mjs
+      - name: "Prüfungstestfahrt: Lernstand (rechnen, Fokus in der Akte, passende Strecke, Größen)"
+        run: |
+          node scripts/testfahrt-lernstand-kern-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/testfahrt-lernstand-test.mjs
       - name: "Prüfungstestfahrt: App gegen die echten Datenbank-Funktionen (Fehlerpunkte, Korrekturzüge, alte Fahrten, Rückweg)"
         run: |
           npm i --silent --no-save --prefix /tmp/w15-pg @electric-sql/pglite@0.2.17

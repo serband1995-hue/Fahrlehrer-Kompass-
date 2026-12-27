@@ -39,7 +39,7 @@
   const merke = (o) => schreib(K_FAHRT, o) || (weg(K_LISTE), schreib(K_FAHRT, o));
   TF.laeuft = (sid) => { const o = fahrt(); return !!o && (!sid || o.sid === sid); };
   // Abmelden: was noch nicht beim Server ist, ginge verloren
-  TF.vergessen = () => { stopp(); zu(); const l = orteOffen().filter((x) => x.weg); [K_FAHRT, K_OFFEN, K_LISTE, K_ORTE].forEach(weg); if (l.length) orteSchreiben(l); /* zugesagtes Löschen holt die nächste Anmeldung nach; darin steht nur die Kennung der Fahrt */ st = null; linieWeg(); };
+  TF.vergessen = () => { stopp(); zu(); const l = orteOffen().filter((x) => x.weg); [K_FAHRT, K_OFFEN, K_LISTE, K_ORTE].forEach(weg); if (l.length) orteSchreiben(l); /* zugesagtes Löschen holt die nächste Anmeldung nach; darin steht nur die Kennung der Fahrt */ st = null; linieWeg(); if (window.TLS) TLS.vergessen(); };
   TF.vorAbmelden = async (ms) => {
     if (offen().length || orteOffen().length) { try { await Promise.race([TF.senden(true), new Promise((r) => setTimeout(r, ms == null ? 4000 : ms))]); } catch (x) {} }
     return !!(offen().length || fahrt()); // nach wartenden Orten wird nicht gefragt
@@ -102,6 +102,8 @@
     standLaedt = lauf; return lauf.then((r) => { if (standLaedt === lauf) standLaedt = null; return r; });
   };
   const veraltet = new Set(); // Schüler, deren letztes Laden scheiterte: Dann steht dabei, von wann der Stand der Leitung ist
+  const nichtNeu = new Set(); // Schüler, deren Fahrten zuletzt gar nicht kamen (für den Lernstand)
+  TF.nichtNeu = (sid) => nichtNeu.has(sid);
   TF.listeLaden = async (sid) => {
     const s = stand(), sb = supa(), u = uid(); if (!u || !TF.an()) return false; let ok = false;
     if (sb) try {
@@ -112,11 +114,11 @@
         // Stand der Leitung an die Fahrt hängen. Nur sein Teil fehlt: den bekannten behalten. Gibt es die Funktion noch nicht: nichts wissen, nichts zeigen.
         const alt = new Map((s.je[sid] || []).map((f) => [f.id, f.leitung])), fehlt = l.error && ["PGRST202", "42883"].includes(String(l.error.code)), da = !l.error && Array.isArray(l.data), jetzt = new Date().toISOString();
         const neu = r.data.map((f) => { const x = da && l.data.find((y) => y.testfahrt_id === f.id), g = x ? { stand: x.stand, am: x.am, grund: x.grund, laufend: x.laufend !== false, geladen: jetzt } : da || fehlt ? null : alt.get(f.id); return g ? Object.assign({}, f, { leitung: g }) : f; });
-        delete s.je[sid]; s.je[sid] = neu; standMerken(); ok = da || !!fehlt;
+        delete s.je[sid]; s.je[sid] = neu; standMerken(); nichtNeu.delete(sid); ok = da || !!fehlt;
         if (ok) veraltet.delete(sid); else veraltet.add(sid); return true;
       }
     } catch (x) {}
-    if (uid() === u) veraltet.add(sid); return false;
+    if (uid() === u) { veraltet.add(sid); nichtNeu.add(sid); } return false;
   };
   // Was die Leitung zu dieser Fahrt gesagt hat, für alle Stellen gleich. null = nichts zu sagen oder nicht bekannt
   function leitung(f) {
@@ -144,6 +146,7 @@
     return wartet.map((x) => Object.assign(alsZeile(x), { wartet: true, fehler: x.klaert && TK.zuAlt(x.p.beginn) ? ZU_ALT : x.fehler || "" }))
       .concat(da).sort((a, b) => String(b.beginn).localeCompare(String(a.beginn)));
   }
+  TF.fahrten = (sid) => fahrten(sid).slice(); // für den Lernstand: nur lesen
   const finde = (id) => { for (const sid of new Set(Object.keys(stand().je).concat(offen().map((x) => x.p.schueler_id)))) { const f = fahrten(sid).find((x) => x.id === id); if (f) return f; } return null; };
 
   /* ---------- Senden: erst im Handy, dann zum Server; dort zählt die Kennung nur einmal ---------- */
@@ -197,7 +200,7 @@
   function auffrischen() {
     const s = document.querySelector("#view .tf-seite[data-sid]"); if (s && !TF.offen()) { const y = view.scrollTop; TF.seite(s.dataset.sid, true); view.scrollTop = y; }
     const l = el("tfLeitung"), f = l && finde(l.dataset.tf); if (f) { l.innerHTML = leitungHTML(f); const lt = leitung(f); if (lt && ["weg", "alt"].includes(lt.art)) l.parentElement.prepend(l); } // offene Ansicht einer Fahrt: zählt sie nicht mehr, nach oben über das Schild
-    TF.karte(); TF.heute();
+    TF.karte(); TF.heute(); if (window.TLS) TLS.auffrischen();
   }
   window.addEventListener("online", () => TF.senden());
   window.addEventListener("load", () => setTimeout(() => TF.standLaden().then(() => { TF.senden(); TF.karte(); TF.heute(); }), 7000));
@@ -212,8 +215,8 @@
   }
   function karteMalen(k) {
     k.hidden = !TF.an(); if (k.hidden) { k.innerHTML = ""; return; }
-    const o = fahrt(), dran = o && o.sid === k.dataset.sid ? o : null, f = letzte(k.dataset.sid), l = f && !dran && leitung(f);
-    k.innerHTML = `<button class="tf-karte${l && l.art === "weg" ? " tf-achtung" : dran ? " tf-jetzt" : ""}" type="button"><span class="tf-karte-bild">${TK.schild("bed")}</span><span class="tf-karte-t"><b>Prüfungstestfahrt</b><span>${e(status(k.dataset.sid))}${dran && dran.phase === "pause" ? ", tippen zum Weiterfahren" : ""}</span></span>${WEITER_BILD}</button>`;
+    const o = fahrt(), dran = o && o.sid === k.dataset.sid ? o : null, f = letzte(k.dataset.sid), l = f && !dran && leitung(f), ueben = window.TLS && f && !dran && f.ergebnis !== "reif" ? TLS.kurz(k.dataset.sid) : "";
+    k.innerHTML = `<button class="tf-karte${l && l.art === "weg" ? " tf-achtung" : dran ? " tf-jetzt" : ""}" type="button"><span class="tf-karte-bild">${TK.schild("bed")}</span><span class="tf-karte-t"><b>Prüfungstestfahrt</b><span>${e(status(k.dataset.sid))}${dran && dran.phase === "pause" ? ", tippen zum Weiterfahren" : ""}</span>${ueben ? `<span class="tls-kurz">${e(ueben)}</span>` : ""}</span>${WEITER_BILD}</button>`;
     k.firstElementChild.addEventListener("click", () => routeTestfahrt(k.dataset.sid));
   }
   TF.karte = () => {
@@ -251,11 +254,13 @@
     view.innerHTML = `<div class="view-inner tf-seite fade-up" data-sid="${e(sid)}">
       <h1 class="tf-name">${e(s.name)}</h1>
       <section class="tf-kasten${lt && lt.art === "weg" ? " tf-achtung" : ""}" id="tfKopf"><b>${e(kopf[0])}</b>${kopf.slice(1).concat(lt ? standVom(f) : "").filter(Boolean).map((z) => `<span>${e(z)}</span>`).join("")}</section>
+      ${window.TLS && typeof routeTestfahrtStand === "function" && TLS.hat(sid) ? `<section class="tf-kasten tf-einzeln">${zeile("tfLernstand", "Lernstand")}</section>` : ""}
       ${liste.length ? `<section class="tf-kasten tf-liste">${liste.map((x, i) => `<button type="button" data-tf="${e(x.id)}"><span><b>Testfahrt ${liste.length - i}</b><span>${x.klasse !== kl ? "Klasse " + e(x.klasse) + ", " : ""}${tag(x.beginn)}, ${x.ergebnis === "reif" ? "prüfungsreif" : "noch eine Runde"}</span>${TK.ergebnisZeilen(eintraege(x)).map((z) => `<span>${e(z)}</span>`).join("")}${((l) => (l && (meine || x !== f) ? `<span>${e(l.text)}</span>` : ""))(leitung(x))}${x.wartet ? `<span class="tf-wartet">${x.fehler ? "Nicht gespeichert: " + e(x.fehler) : "Wird übertragen, sobald Internet da ist"}</span>` : ""}</span>${WEITER_BILD}</button>`).join("")}</section>` : ""}
       ${meine ? "" : !regel ? `<section class="tf-kasten"><span>Für diese Klasse gibt es die Prüfungstestfahrt noch nicht.</span></section>` : `<section class="tf-kasten tf-vor"><b>Vor dem Start</b><span>Handy in die Halterung stecken</span><span>${regel.gesamt} Minuten, davon ${regel.fahrzeit} reine Fahrzeit</span><span>Zwei Fahrstunden einplanen</span>${ortAn() ? "" : "<span>Kein Standort wird gespeichert</span>"}${s.form === "B197" ? "<span>Das ist nicht die B197-Testfahrt</span>" : ""}${ortAn() ? '<div id="tfOrtWahl"></div>' : ""}${a3() ? zeile("tfTasten", "Schnelltasten ändern") : ""}</section>`}
       ${regel || meine ? `<div class="tf-start${!meine && (ortAn() || a3()) ? " eng" : ""}">${STARTBILD()}<button type="button" class="tf-voll" id="tfStart">${!meine ? "Testfahrt starten" : o.phase === "fahrt" || o.phase === "pause" ? "Testfahrt fortsetzen" : "Testfahrt auswerten"}</button></div>` : ""}
     </div>`;
     ortWahlMalen(s); const b = el("tfStart"); if (b) b.addEventListener("click", () => (meine ? TF.weiter() : TF.start(sid)));
+    const ls = el("tfLernstand"); if (ls) ls.addEventListener("click", () => routeTestfahrtStand(sid));
     const ta = el("tfTasten"); if (ta) ta.addEventListener("click", () => tasten(sid));
     view.querySelectorAll("[data-tf]").forEach((x) => x.addEventListener("click", () => routeTestfahrtAnsehen(x.dataset.tf)));
     if (!ohneLaden) TF.standLaden().then(() => TF.listeLaden(sid)).then((neu) => { if (neu || veraltet.has(sid)) auffrischen(); TF.senden(); });
@@ -771,7 +776,7 @@
 /* Karte in der Akte */
 .tf-karte{--tf-gut:#1E7A45;--tf-gelb:#A86A00;display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin-top:12px;padding:10px 12px 10px 14px;text-align:left;background:var(--surface);color:var(--txt);border:1px solid var(--line);border-radius:14px;}
 .tf-karte-bild{flex:0 0 40px;height:40px;}.tf-karte-bild svg{width:100%;height:100%;display:block;}.tf-karte>.tf-li{flex:0 0 20px;width:20px;height:20px;opacity:.6;}
-.tf-karte-t{flex:1;min-width:0;}.tf-karte-t b{display:block;font-size:15.5px;font-weight:600;line-height:1.35;}.tf-karte-t span{display:block;font-size:13.5px;font-weight:500;line-height:1.4;color:var(--muted);}
+.tf-karte-t{flex:1;min-width:0;overflow-wrap:anywhere;}.tf-karte-t b{display:block;font-size:15.5px;font-weight:600;line-height:1.35;}.tf-karte-t span{display:block;font-size:13.5px;font-weight:500;line-height:1.4;color:var(--muted);}
 .tf-karte.tf-jetzt{border-color:#2F6B47;}.tf-jetzt .tf-karte-t span{color:#2F6B47;font-weight:600;}body:not(.light) .tf-karte.tf-jetzt{border-color:#8FD6A8;}body:not(.light) .tf-jetzt .tf-karte-t span{color:#8FD6A8;}
 /* Farben: Seiten (Startseite, Ansehen) und Vollbild */
 .tf-seite,#tfVoll{--tf-k:#fff;--tf-r:#DCE2DD;--tf-t:#24242A;--tf-t2:#53585A;--tf-g:#2F6B47;--tf-rot:#A3161B;--tf-feld:#F2F6F2;--tf-gut:#1E7A45;--tf-gelb:#A86A00;--tf-wiese:#DCEADD;font-weight:500;color:var(--tf-t);}
@@ -896,6 +901,7 @@ body:not(.light) .tf-lbild:has(svg){background:#C3D6C6;border-radius:16px;}
 @media (min-width:600px) and (min-height:600px){.tf-tkfeld .tf-tkbild{height:92px;}.tf-tkfeld .tf-tkbild svg{max-width:150px;}.tf-tkfeld .tf-tkname{font-size:17px;}.tf-tkwahl .tf-tkbild{height:68px;}.tf-tkwahl{grid-auto-rows:minmax(130px,auto);}}
 /* Startseite, Nachweis, Ansehen */
 .tf-seite .tf-wegzeile{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin-bottom:-6px;padding:0;background:none;border:0;border-top:1px solid var(--tf-r);text-align:left;font-size:15px;font-weight:600;color:var(--tf-g);}
+.tf-seite .tf-einzeln{padding-top:2px;padding-bottom:2px;}.tf-seite .tf-einzeln .tf-wegzeile{margin:0;border-top:0;}
 .tf-name{margin:4px 0 0;font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.25;overflow-wrap:anywhere;}
 .tf-kasten{box-sizing:border-box;padding:13px 16px;background:var(--tf-k);border-radius:16px;font-size:15px;line-height:1.5;}.tf-kasten>b,.tf-kasten>span{display:block;overflow-wrap:anywhere;}.tf-kasten b{font-weight:600;}.tf-kasten>b{font-size:16px;}.tf-kasten>b~span{color:var(--tf-t2);}
 #tfLeitung:empty{display:none;}.tf-liste{padding:2px 12px 2px 16px;}.tf-seite .tf-liste button{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:10px 0;background:none;border:0;text-align:left;font-size:15px;font-weight:500;line-height:1.4;}.tf-seite .tf-liste button+button{border-top:1px solid var(--tf-r);}
