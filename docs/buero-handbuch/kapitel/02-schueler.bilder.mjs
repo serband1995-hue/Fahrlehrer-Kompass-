@@ -71,7 +71,8 @@ export default [
   { id: "02-reiter-alle", url: "#schueler?sicht=alle", hoehe: 700, ausschnitt: { sel: PK, maxHoehe: 460 }, marken: [{ sel: ".tabs a:nth-child(4)", nr: 1 }] },
   { id: "02-testfahrt", url: "#schueler?suche=Max", hoehe: 700, ausschnitt: { sel: ".schuelertab tbody tr", rand: 10 },
     marken: [{ sel: ".schuelertab tbody tr .marke-pill.gelb", nr: 1 }, { sel: "[data-testfahrt]", nr: 2 }] },
-  { id: "02-liste-handy", url: "#schueler", geraet: "handy", hoehe: 915 },
+  { id: "02-liste-handy", url: "#schueler", geraet: "handy", hoehe: 915, marken: [{ sel: ".h-suchfeld", nr: 1 }, { sel: "#sFilter", nr: 2 }, { sel: ".h-klebt .h-filter", nr: 3 }, { sel: ".h-hinweis", nr: 4 }] },
+  { id: "02-liste-handy-filter", url: "#schueler", geraet: "handy", hoehe: 915, vorher: async (p, h) => { await h.klick("#sFilter", { warte: 700 }); } },
   { id: "02-druck-liste", url: "#schueler?klasse=B78", hoehe: 900, vorher: async (p, h) => { await p.emulateMedia({ media: "print" }); await p.evaluate(() => fuelleDruckKopf()); await h.warte(300); } },
   { id: "02-druck-knopf", url: "#schueler", hoehe: 700, ausschnitt: { sel: "header, .kopf", rand: 10, maxHoehe: 160 }, marken: [{ sel: "#drucken", nr: 1 }] },
 
@@ -92,7 +93,7 @@ export default [
       await h.klick("#sNeu"); await p.fill(`${TOP} [name=name]`, "Max Muster"); await p.fill(`${TOP} [name=strasse]`, "Musterweg 1"); await p.fill(`${TOP} [name=plz]`, "12345"); await p.fill(`${TOP} [name=ort]`, "Musterstadt");
       await p.fill(`${TOP} [name=telefon]`, "0170 0000000"); await p.fill(`${TOP} [name=email]`, "max@example.org");
       await h.klick(`${TOP} footer button[value=ok]`, { warte: 900 }); await h.tippe("#sSuche", "Max Muster"); await h.warte(700); } },
-  { id: "02-neu-handy", url: "#schueler", geraet: "handy", hoehe: 915, vorher: async (p, h) => { await h.klick("#sNeu"); } },
+  { id: "02-neu-handy", url: "#schueler", geraet: "handy", hoehe: 915, vorher: async (p, h) => { await h.klick(".h-leiste [data-hneu]"); } },
   // ---------- Akte ----------
   { id: "02-akte-kundennummer", url: "#schueler", hoehe: 1800, ausschnitt: { sel: `${TOP} .dialog-inhalt`, maxHoehe: 280 }, vorher: async (p, h) => { await akte("Elias Muster")(p, h); await mk(p, [{ sel: `${TOP} [data-kundennummer]`, nr: 1 }, { sel: `${TOP} [name=name]`, nr: 2 }]); } },
   { id: "02-akte-ganz", url: "#schueler", hoehe: 1800, ausschnitt: TOP, vorher: async (p, h) => { await akte("Elias Muster")(p, h); } },
@@ -131,7 +132,7 @@ export default [
       await akte("Elias Muster")(p, h);
       await p.evaluate(() => { const z = window.__FAKE.tabellen.schueler.find((x) => x.id === "s4"); z.telefon = "0170 0000002"; });
       await p.fill(`${TOP} [name=telefon]`, "0170 0000001"); await h.klick(`${TOP} footer button[value=ok]`, { warte: 1000 }); await p.locator(`${TOP} .dialog-inhalt`).evaluate((e) => { e.scrollTop = 0; }); await mk(p, [{ sel: `${TOP} [data-aktekonflikt]`, nr: 1 }, { sel: `${TOP} [data-meinenehmen]`, nr: 2 }]); } },
-  { id: "02-akte-handy", url: "#schueler", geraet: "handy", hoehe: 915, vorher: async (p, h) => { await akte("Elias Muster")(p, h); } },
+  { id: "02-akte-handy", url: "#schueler", geraet: "handy", hoehe: 915, vorher: async (p, h) => { await h.klick('.h-kontakt:has-text("Elias Muster")', { warte: 900 }); } },
   { id: "02-akte-verlauf", url: "#schueler", hoehe: 1800, ausschnitt: TOP, vorher: async (p, h) => { await p.evaluate(() => { const t = window.__FAKE.tabellen.aenderungsprotokoll || (window.__FAKE.tabellen.aenderungsprotokoll = []); const z = (n, feld, a, b, w, tag) => t.push({ id: 900 + n, fahrschule_id: S.fsId, tabelle: "schueler", datensatz_id: "s4", feld, alt: a, neu: b, geaendert_von: "bu-1", bearbeiter: w, geaendert_am: tag + "T10:15:00Z" }); z(1, "klasse", "B", "B78", "Mia Muster", "2026-11-25"); z(2, "vertrag_am", "2025-12-20", "2025-12-27", "Noah Muster", "2026-11-27"); z(3, "bewerbernummer", null, "12345678", "Mia Muster", "2026-12-01"); fristenDialog("s4"); }); await h.warte(900); await inDlg(p, "#protokoll"); } },
 
   // ---------- Punkte ----------
