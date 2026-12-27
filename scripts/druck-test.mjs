@@ -91,6 +91,7 @@ async function oeffne(nutzer, hash, breite = 1366) {
   const konsole = [];
   page.on("console", (m) => { if (m.type() === "error" && !/\/logos\/[^/]+\.png|Failed to load resource/.test(m.text() + (m.location() || {}).url)) konsole.push(m.text()); });
   page.on("pageerror", (e) => konsole.push(String(e)));
+  await page.route((u) => !u.href.startsWith(basis) && u.protocol.startsWith("http"), (r) => r.abort()); // nichts verlässt den Rechner (Wetter im Kalender)
   await page.route("**/vendor/supabase-js-*.js", (r) => r.fulfill({ contentType: "text/javascript", body: fake }));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, body: "" }));
   const d = bauDaten(HEUTE);
@@ -158,10 +159,17 @@ try {
       await hp.evaluate((x) => { location.hash = "#" + x; }, h); await hp.waitForTimeout(600);
       if ((await leiste()) !== 1) f.push("am Bildschirm keine Leiste");
       await hp.evaluate(() => fuelleDruckKopf()); await hp.emulateMedia({ media: "print" });
-      const r = await hp.evaluate(() => ({ da: [".h-leiste", ".seite", "header.kopf", "#glocke", ".h-suche", ".h-filter", ".toast"].filter((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length)), kopf: document.getElementById("druckKopf").innerText }));
+      const r = await hp.evaluate(() => ({ da: [".h-leiste", ".seite", "header.kopf", "#glocke", ".h-suche", ".h-filter", ".h-klebt", "#sCsv", ".toast"].filter((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length)), kopf: document.getElementById("druckKopf").innerText, namen: [...document.querySelectorAll("#sListe a.h-kontakt .h-name")].filter((e) => e.getClientRects().length).length, schueler: S.schueler.filter((x) => istAktiv(x)).length - wartendeSchueler().length }));
       const info = pdfInfo(await hp.pdf({ preferCSSPageSize: true, printBackground: true })); await hp.emulateMedia({ media: "screen" }); await hp.waitForTimeout(100);
-      if (r.da.length) f.push("im Druck sichtbar: " + r.da.join(" ")); if (!r.kopf.includes(FS_NAME)) f.push("Fahrschulname fehlt");
+      if (r.da.length) f.push("im Druck sichtbar: " + r.da.join(" ")); if (h === "schueler" && (!r.namen || r.namen !== r.schueler)) f.push(`${r.namen} statt ${r.schueler} Namen auf dem Papier`); if (!r.kopf.includes(FS_NAME)) f.push("Fahrschulname fehlt");
       if (!info.a4 || info.quer !== quer) f.push(`Format ${info.breite}x${info.hoehe}`); if ((await leiste()) !== 1) f.push("Leiste danach weg");
+      return f.concat(hk);
+    });
+    // Gefilterte Schülerliste: Der Kopf nennt die Filter, sonst sähe das Blatt aus wie die ganze Liste. Ohne Filter steht nichts Zusätzliches da
+    await pruefe("H-filter", "Büro am Handy: Der Druckkopf der Schülerliste nennt Filter, „Mit Hinweis“ und Suche", async () => {
+      const f = [], kopf = async (h) => { await hp.evaluate((x) => { location.hash = "#" + x; }, h); await hp.waitForTimeout(400); await hp.evaluate(() => fuelleDruckKopf()); await hp.emulateMedia({ media: "print" }); const t = await hp.evaluate(() => document.getElementById("druckKopf").innerText.replace(/\s+/g, " ")); await hp.emulateMedia({ media: "screen" }); await hp.waitForTimeout(100); return t; };
+      for (const [h, soll] of [["schueler?sicht=alle&klasse=B&lehrer=fl-1&suche=mu", ["Alle Listen, Klasse B, Anton", "Suche: „mu“"]], ["schueler?hinweis=1&notiz=offen", ["Mit Hinweis", "Mit offener Notiz"]], ["schueler?lehrer=ohne", ["Ohne Fahrlehrer"]]]) { const t = await kopf(h); for (const s of soll) if (!t.includes(s)) f.push(`#${h}: „${s}“ fehlt, da steht: ${t.slice(-140)}`); }
+      const leer = await kopf("schueler"); if (!/ von Paula Muster$/.test(leer.trim())) f.push("ohne Filter steht ein Zusatz da: " + leer.slice(-80));
       return f.concat(hk);
     });
     await hctx.close();

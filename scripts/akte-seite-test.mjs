@@ -273,9 +273,13 @@ const sid = testSchueler();
 // ---------- 3. Breiten, hell und dunkel: nichts wischbar, nichts verdeckt ----------
 for (const dunkel of [false, true]) for (const breite of [1280, 1024, 412]) {
   const { page, ctx, konsole } = await oeffne({ breite, hoehe: breite > 500 ? 860 : 915, dunkel });
-  if (breite === 412) { // Name in der Liste gut antippbar
-    const h = await page.locator(`tr:has([data-sbearb="${sid}"]) a.name-link`).evaluate((a) => a.getBoundingClientRect().height);
-    pruef(h >= 44, "412 px: Name-Link nur " + h + " px hoch");
+  if (breite === 412) { // Handy: Die ganze Zeile öffnet die Akte, gut antippbar, eine Zeile je Schüler
+    const zeile = page.locator(`#sListe a.h-kontakt[href="#akte?id=${sid}"]`);
+    pruef(await zeile.count() === 1, "412 px: Schüler steht nicht genau einmal in der Liste");
+    const h = await zeile.evaluate((a) => a.getBoundingClientRect().height);
+    pruef(h >= 44, "412 px: Zeile in der Liste nur " + h + " px hoch");
+    await zeile.click(); await page.waitForTimeout(500);
+    pruef(await page.evaluate(() => location.hash) === "#akte?id=" + sid && await page.locator(".akte-tabs").count() === 1, "412 px: Tipp auf die Zeile öffnet die Akte nicht");
   }
   await page.evaluate((s) => { location.hash = "akte?id=" + s; }, sid); await page.waitForTimeout(500);
   for (const r of REITER) {

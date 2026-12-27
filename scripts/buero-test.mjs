@@ -2153,7 +2153,10 @@ async function k2TitelImBild(page, name, erwartet) {
 async function k2Fenster(page, name) {
   const zu = async () => { for (let i = 0; i < 3 && await page.locator("dialog[open]").count(); i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(150); if (await page.locator("dialog[open] button[value=ok]").count() && /verwerfen/i.test(await page.locator("dialog[open]").last().textContent())) await verwerfenJa(page); } };
   await page.evaluate(() => { location.hash = "#schueler"; }); await page.waitForTimeout(300);
-  await page.locator("[data-sbearb]").first().click(); await page.waitForTimeout(250);
+  await page.locator("#sListe a.h-kontakt").first().click(); await page.waitForTimeout(700); // Handy: Zeile öffnet die Akte, dort „Bearbeiten“
+  if (!(await page.evaluate(() => location.hash)).startsWith("#akte?id=")) fehler(`K2 ${name}: Zeile öffnet die Akte nicht`);
+  await k2Breite(page, name + " Akte");
+  await page.click("#akteBearb"); await page.waitForTimeout(250);
   if (!(await page.locator("dialog[open]").count())) fehler(`K2 ${name}: Schüler-Fenster geht nicht auf`);
   await k2Breite(page, name + " Schüler-Fenster");
   await page.locator("dialog[open] input[name=name]").first().fill("Geänderter Name Muster");
@@ -2177,6 +2180,33 @@ async function k2TabellenKnoepfe(page, grenze = 43.5) {
     const klein = l.filter((e) => { const b = e.getBoundingClientRect(); return b.height < g || (e.classList.contains("haken") && b.width < g); }).map((e) => (e.textContent.trim() || e.className) + " " + Math.round(e.getBoundingClientRect().height));
     return { anzahl: l.length, klein, hoehen: [...new Set(l.map((e) => (e.classList.contains("haken") ? "h" : "k") + Math.round(e.getBoundingClientRect().height)))] };
   }, grenze);
+}
+// Schülertabelle auf schmalem Bildschirm (ohne buero-handy.js, wie mit altem Zwischenspeicher): Name in einer Zeile, Knöpfe mindestens 44 px
+async function k2SchuelerTabelle(page, name) {
+  const z = await page.evaluate(() => [...document.querySelectorAll(".schuelertab tbody td.namenspalte")].map((td) => { const b = td.querySelector("b"); return { w: td.getBoundingClientRect().width, zeilen: b ? b.getClientRects().length : 0, hoch: b ? b.getBoundingClientRect().height : 0, n: b ? b.textContent : "" }; }));
+  if (!z.length) fehler(`K2 ${name}: keine Namenszellen in der Schüler-Tabelle`);
+  const schmal = z.filter((x) => x.w < 150), mehrzeilig = z.filter((x) => x.zeilen !== 1 || x.hoch > 32);
+  if (schmal.length) fehler(`K2 ${name}: Namensspalte schmaler als 150 px (${Math.round(schmal[0].w)} px)`);
+  if (mehrzeilig.length) fehler(`K2 ${name}: Name auf mehreren Zeilen: ${mehrzeilig[0].n}`);
+  const k = await k2TabellenKnoepfe(page);
+  if (!k.anzahl) fehler(`K2 ${name}: keine Knöpfe in der Schüler-Tabelle gefunden`);
+  if (k.klein.length) fehler(`K2 ${name}: Knöpfe in der Schüler-Tabelle unter 44 px: ${k.klein.slice(0, 3).join(", ")}`);
+}
+// Schülerliste am Handy: jeder aktive Schüler genau eine Zeile, Name in einer Zeile und ganz zu lesen, alles zum Antippen mindestens 44 px
+async function k2SchuelerListe(page, name) {
+  const r = await page.evaluate(() => ({ soll: aktiveSchueler().length - wartendeSchueler().length, tabelle: !!document.querySelector(".schuelertab"),
+    z: [...document.querySelectorAll("#sListe a.h-kontakt")].map((a) => { const n = a.querySelector(".h-name"), t = document.createRange(); t.selectNodeContents(n); return { n: n.textContent, ziel: a.getAttribute("href"), w: n.getBoundingClientRect().width, zeilen: new Set([...t.getClientRects()].map((q) => Math.round(q.top))).size, hoch: n.getBoundingClientRect().height, ab: n.scrollWidth > n.clientWidth + 1 }; }),
+    tipp: [...document.querySelectorAll("#ansicht a, #ansicht button, #ansicht input, #ansicht select")].filter((e) => e.checkVisibility()).map((e) => { const q = e.getBoundingClientRect(); return { t: e.id || e.textContent.trim().slice(0, 20), h: q.height, w: q.width }; }) }));
+  if (r.tabelle) fehler(`K2 ${name}: die Tabelle vom PC steht am Handy`);
+  if (!r.z.length || r.z.length !== r.soll || new Set(r.z.map((x) => x.ziel)).size !== r.soll) fehler(`K2 ${name}: ${r.z.length} Zeilen statt ${r.soll} Schüler`);
+  const schmal = r.z.filter((x) => x.w < 150), mehrzeilig = r.z.filter((x) => x.zeilen !== 1 || x.hoch > 32), ab = r.z.filter((x) => x.ab);
+  if (schmal.length) fehler(`K2 ${name}: Platz für den Namen schmaler als 150 px (${Math.round(schmal[0].w)} px)`);
+  if (mehrzeilig.length) fehler(`K2 ${name}: Name auf mehreren Zeilen: ${mehrzeilig[0].n}`);
+  if (ab.length) fehler(`K2 ${name}: Name abgeschnitten: ${ab[0].n}`);
+  if (r.tipp.length < r.soll + 6) fehler(`K2 ${name}: Suche, Filter oder CSV fehlen (${r.tipp.length} Tippflächen)`);
+  const klein = r.tipp.filter((x) => x.h < 43.5 || x.w < 43.5);
+  if (klein.length) fehler(`K2 ${name}: Schülerliste, Tippflächen unter 44 px: ${klein.slice(0, 3).map((x) => x.t + " " + Math.round(x.h)).join(", ")}`);
+  return r.soll;
 }
 // Kontrast Text zu Hintergrund (Hintergrund durch alle Ebenen zusammengesetzt)
 async function k2Kontrast(page, sel) {
@@ -2228,18 +2258,12 @@ async function k2Kontrast(page, sel) {
       const zu = await page.evaluate(() => ({ zu: !document.querySelector(".seite").offsetParent, aktiv: [...document.querySelectorAll(".h-leiste [aria-current=page]")].map((e) => e.getAttribute("href")).join() }));
       if (!zu.zu) fehler(`K2 ${name} ${href}: „Mehr“ bleibt nach dem Tipp offen`);
       if (zu.aktiv !== (inLeiste ? href : "#mehr")) fehler(`K2 ${name} ${href}: Leiste markiert ${zu.aktiv}`);
-      await k2TitelImBild(page, `${name} ${href}`, href === "#heute" ? `Noch ${start.zahl} offen` : titel);
+      const anzahl = href === "#schueler" ? await k2SchuelerListe(page, name) : 0;
+      await k2TitelImBild(page, `${name} ${href}`, href === "#heute" ? `Noch ${start.zahl} offen` : href === "#schueler" ? `${anzahl} Schüler` : titel);
       await k2Breite(page, `${name} ${href}`);
-      if (href === "#schueler") {
-        const z = await page.evaluate(() => [...document.querySelectorAll(".schuelertab tbody td.namenspalte")].map((td) => { const b = td.querySelector("b"); return { w: td.getBoundingClientRect().width, zeilen: b ? b.getClientRects().length : 0, hoch: b ? b.getBoundingClientRect().height : 0, n: b ? b.textContent : "" }; }));
-        if (!z.length) fehler(`K2 ${name}: keine Namenszellen in der Schüler-Tabelle`);
-        const schmal = z.filter((x) => x.w < 150), mehrzeilig = z.filter((x) => x.zeilen !== 1 || x.hoch > 32);
-        if (schmal.length) fehler(`K2 ${name}: Namensspalte schmaler als 150 px (${Math.round(schmal[0].w)} px)`);
-        if (mehrzeilig.length) fehler(`K2 ${name}: Name auf mehreren Zeilen: ${mehrzeilig[0].n}`);
-      }
       if (href === "#heute" && modus.startsWith("vorf")) await page.evaluate(() => window.scrollTo(0, 0));
-      // Tippflächen in Tabellen: Knöpfe und Haken mindestens 44 px
-      if (["#schueler", "#pruefungen", "#fristen", "#fahrchecks"].includes(href)) {
+      // Tippflächen in Tabellen: Knöpfe und Haken mindestens 44 px (Schüler: k2SchuelerListe)
+      if (["#pruefungen", "#fristen", "#fahrchecks"].includes(href)) {
         const k = await k2TabellenKnoepfe(page);
         if (!k.anzahl) fehler(`K2 ${name} ${href}: keine Knöpfe in Tabellen gefunden`);
         if (k.klein.length) fehler(`K2 ${name} ${href}: Knöpfe/Haken in Tabellen unter 44 px: ${k.klein.slice(0, 3).join(", ")}`);
@@ -2289,6 +2313,14 @@ async function k2Kontrast(page, sel) {
     if (konsole.length) fehler("K2 Escape: Konsole: " + konsole.join(" | "));
     await ctx.close();
   }
+  // Ohne buero-handy.js steht bei den Schülern weiter die Tabelle: in jeder Größe bedienbar
+  for (const [w, h] of GROESSEN) {
+    const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", breite: w, hoehe: h, hash: "#schueler", altesMenue: true });
+    await k2TitelImBild(page, `altes Menü ${w}×${h} #schueler`, "Schüler");
+    await k2SchuelerTabelle(page, `altes Menü ${w}×${h}`); await k2Breite(page, `altes Menü ${w}×${h} #schueler`);
+    if (konsole.length) fehler(`K2 altes Menü ${w}×${h}: Konsole: ${konsole.join(" | ")}`);
+    await ctx.close();
+  }
   // Tablet: „Mehr“ offen, quer drehen (über 900 px, PC-Ansicht ohne Leiste), Bereich wechseln, zurückdrehen → neuer Bereich, Leiste da, „Mehr“ zu
   {
     const { page, ctx, konsole } = await oeffne({ nutzer: "bu-1", breite: 768, hoehe: 1024, hash: "#heute" });
@@ -2297,10 +2329,12 @@ async function k2Kontrast(page, sel) {
     const q = await page.evaluate(() => ({ leiste: document.querySelectorAll(".h-leiste, .h-suche, .h-zusatz").length, titel: document.getElementById("titel").textContent, nav: [...document.querySelectorAll(".nav-punkt")].filter((a) => a.offsetParent).length, glocke: !!document.querySelector(".marke #glocke") }));
     if (q.leiste || q.titel !== "Heute" || q.nav !== 13 || !q.glocke) fehler("K2 Drehen: quer nicht die PC-Ansicht: " + JSON.stringify(q));
     await page.click('.nav-punkt[href="#schueler"]'); await page.waitForTimeout(300);
+    const pc = await page.evaluate(() => ({ titel: document.getElementById("titel").textContent, tabelle: document.querySelectorAll(".schuelertab tbody tr").length, zeilen: document.querySelectorAll("a.h-kontakt").length }));
+    if (pc.titel !== "Schüler" || !pc.tabelle || pc.zeilen) fehler("K2 Drehen: quer nicht die Schüler-Tabelle: " + JSON.stringify(pc));
     await page.setViewportSize({ width: 768, height: 1024 }); await page.waitForTimeout(300);
     const r = await page.evaluate(() => ({ seite: !!document.querySelector(".seite").offsetParent, leiste: document.querySelectorAll(".h-leiste").length, titel: document.getElementById("titel").textContent }));
     if (r.seite || r.leiste !== 1) fehler("K2 Drehen: „Mehr“ bleibt offen oder Leiste fehlt: " + JSON.stringify(r));
-    if (r.titel !== "Schüler") fehler("K2 Drehen: Bereich nicht gewechselt (" + r.titel + ")");
+    if (r.titel !== `${await k2SchuelerListe(page, "Drehen")} Schüler`) fehler("K2 Drehen: Bereich nicht gewechselt (" + r.titel + ")");
     if (konsole.length) fehler("K2 Drehen: Konsole: " + konsole.join(" | "));
     await ctx.close();
   }

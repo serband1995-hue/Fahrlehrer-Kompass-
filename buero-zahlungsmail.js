@@ -418,7 +418,7 @@ function zmKarteZu() { const k = document.getElementById("zmKarte"); if (k) { cl
 function zmAltenFehlerWeg() { const t = document.getElementById("toast"); if (t && t.classList.contains("fehler")) t.classList.remove("zeigen"); }
 function zmNachPruefung(p, fehlerText) {
   zmKarteZu();
-  const d = zmKarteDaten(p);
+  const d = $("wer").hidden ? zmKarteDaten(p) : null; // gesperrt: keine Karte mit Knopf über der PIN
   if (!d) return false;
   const el = document.createElement("div");
   el.id = "zmKarte"; el.className = "toast toast-undo zeigen zm-karte"; el.setAttribute("role", "status");
