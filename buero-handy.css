@@ -364,8 +364,8 @@
   .h-an .h-leiste{padding-top:0;padding-bottom:env(safe-area-inset-bottom);}
   .h-an .h-leiste a,.h-an .h-leiste button{flex-direction:row;justify-content:center;gap:6px;min-height:48px;}
   .h-an .h-bild{width:44px;height:30px;}
-  /* Kalender: nichts klebt, der Titel und der Stand teilen sich eine Zeile */
-  .kh-zeile,.kh-klebt{position:static;}
+  /* Kalender: Nur die Köpfe bleiben stehen (--kh-weg setzt khMalen), der Titel und der Stand teilen sich eine Zeile */
+  .kh-zeile{position:static;} .kh-klebt{top:calc(-1*var(--kh-weg,0px));}
   .h-kalender body[data-bereich="kalender"] .kopf::before{display:none;} .h-kalender body[data-bereich="kalender"] .kopf :is(.status,#neuLaden,.kopf-aktionen){order:1;max-width:none;}
   .kh-woche{padding-block:0;} .kh-woche button{flex-direction:row;justify-content:center;gap:5px;min-height:44px;} .kh-woche b{width:36px;height:36px;font-size:16px;}
   .kh-koepfe button{min-height:44px;padding:0;} .kh-fl{flex-direction:row;gap:4px;left:1px;right:1px;} .kh-kreis{width:32px;height:32px;font-size:14px;} .kh-name{flex:0 1 auto;min-width:0;}

@@ -4801,6 +4801,7 @@ function _tabUebernehmen() { try { localStorage.setItem(_TAB_KEY, _TAB_ID); } ca
 // Büro und reine Leitung haben in der App keinen eigenen Stand: dort weder Hinweis noch Neuladen (Prüf-Team W46).
 function _tabOhneStand() { try { return typeof _ohneEigenenStand === "function" && !!_authProfile && _ohneEigenenStand(); } catch (e) { return false; } }
 function _tabHinweis() {
+  if (window.SF && SF.offen()) return; // läge über dem Kopf mit ✕; SF ruft nach dem Beenden noch einmal hier an
   if (!_tabFremd() || _tabOhneStand() || document.getElementById("w46TabHinweis") || !document.body) return;
   const h = document.createElement("div"); h.id = "w46TabHinweis"; h.setAttribute("role", "alert");
   h.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;gap:10px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 10px 6px 14px;background:#92400e;color:#fff;font-size:13px;line-height:1.3;box-shadow:0 2px 8px rgba(0,0,0,.25);";
@@ -4816,7 +4817,7 @@ function _tabWiederDa() {
   if (document.visibilityState !== "visible") return;
   if (!_tabFremd() || _tabOhneStand()) { if (!_tabFremd()) _tabUebernehmen(); return; }
   let inArbeit = false;
-  try { const sh = document.getElementById("sheet"), a = document.activeElement; inArbeit = !!(sh && sh.classList.contains("open")) || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); } catch (e) {}
+  try { const sh = document.getElementById("sheet"), a = document.activeElement; inArbeit = !!(window.SF && SF.offen()) || !!(sh && sh.classList.contains("open")) || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); } catch (e) {}
   if (inArbeit) { _tabHinweis(); return; }
   // v220: Nicht schon vorher übernehmen. Fragt der Browser wegen ungespeicherter Änderungen nach und man bricht ab, bliebe dieses Fenster
   // sonst mit altem Stand und Schreibrecht stehen. So steht dann der Hinweis da, und es speichert nichts.
@@ -6414,8 +6415,8 @@ async function pullBueroNotizen(supa, ids){
 let _notizWarten = null, _notizWartezeit = 5000;
 function zeigeBueroNotizPopup(){
   clearTimeout(_notizWarten); if(!_authUser) return;
-  // Läuft eine Testfahrt oder eine Streckenaufnahme, wartet das Fenster: Es läge sonst mit Schülernamen über der Fahrt.
-  if((typeof TF!=="undefined"&&TF.offen&&TF.offen())||(typeof STR!=="undefined"&&STR.offen&&STR.offen())){ _notizWarten=setTimeout(zeigeBueroNotizPopup,_notizWartezeit); return; }
+  // Läuft eine Testfahrt, eine Streckenaufnahme oder das Nachfahren, wartet das Fenster: Es läge sonst mit Schülernamen über der Fahrt.
+  if((typeof TF!=="undefined"&&TF.offen&&TF.offen())||(typeof STR!=="undefined"&&STR.offen&&STR.offen())||(window.SF&&SF.offen())){ _notizWarten=setTimeout(zeigeBueroNotizPopup,_notizWartezeit); return; }
   if(document.getElementById("bueroNotizPopup")||Date.now()<_notizSpaeterBis) return;
   const offen=[];
   Object.keys(_bueroNotizen).forEach(sid=>_bueroNotizen[sid].forEach(n=>{ if(!n.gelesen) offen.push(n); }));
@@ -9087,7 +9088,7 @@ window.addEventListener("load", () => {
         const ov = document.getElementById("loginOverlay");
         const anmeldungOffen = ov && getComputedStyle(ov).display !== "none" && !ov.classList.contains("hidden");
         // auch nicht unter einem anderen Vollbild (Nutzungsbedingungen, Büro-Nachricht, Bio-Sperre) verstecken
-        const verdeckt = anmeldungOffen || ["agbGate", "bueroNotizPopup", "bioLockOverlay"].some((id) => { const x = document.getElementById(id); return x && getComputedStyle(x).display !== "none"; });
+        const verdeckt = anmeldungOffen || !!(window.SF && SF.offen()) || ["agbGate", "bueroNotizPopup", "bioLockOverlay"].some((id) => { const x = document.getElementById(id); return x && getComputedStyle(x).display !== "none"; });
         if (verdeckt) { if (n < 1800) setTimeout(() => zeige(n + 1), 1000); return; }
         toast(neu && neu.kurz ? neu.kurz : "Kompass wurde aktualisiert ✓");
         try { localStorage.setItem("serband-app-version", APP_VERSION); } catch (e) {}
@@ -9106,7 +9107,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.28.9";
+const APP_VERSION="2026.12.28.3";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss: Text und Version stehen seit v220 nur noch in nutzungsbedingungen.js (für App und Büro).
 // Fehlt die Datei (gesperrt, halb geladen), startet die App trotzdem: _agbNoetig() entscheidet dann ohne Version.
@@ -9753,6 +9754,32 @@ function autoNext(s){
   if(!stand(s)) return {text:"Noch nicht begonnen",auto:true};
   return {text:"Alles grün – Generalprobe!",auto:true};
 }
+/* Nächster Fokus aus dem Lernstand der Prüfungstestfahrt (Stufe D). nextLs hält denselben Text wie next: Nur wenn beide gleich sind, kam der
+   Fokus von dort. Ältere, von Hand gesetzte Werte bleiben so in jeder Hinsicht, wie sie sind. */
+function fokusAusLernstand(s){ return !!(s&&s.next&&s.nextLs===s.next); }
+// Schreiben oder entfernen (text leer), immer mit Rückgängig. false: nichts geändert, also auch nichts melden
+function fokusSetzen(sid,text,meldung){
+  const hol=()=>_fsAgg?null:DB.students.find(x=>x.id===sid), s=hol(), konto=_authUser&&_authUser.id; if(!s)return false;
+  if(_tabFremd()){ _tabHinweis(); return false; } // ein anderes Fenster speichert: save() täte hier nichts
+  const neu=text||"", alt={next:s.next,nextLs:s.nextLs};
+  const setze=(x,o)=>{ ["next","nextLs"].forEach(k=>{ if(o[k]===undefined)delete x[k]; else x[k]=o[k]; }); save(); _fokusNeuZeichnen(sid); _fokusRuheBis=performance.now()+600; };
+  setze(s,{next:neu,nextLs:neu||undefined});
+  toastUndo(meldung,()=>{ const x=hol(); if(!x||!_authUser||_authUser.id!==konto||(x.next||"")!==neu)return; if(_tabFremd()){ _tabHinweis(); return; } setze(x,alt); });
+  return true;
+}
+function _fokusNeuZeichnen(sid){ const l=_navStack[_navStack.length-1]; if(l&&l.name==="routeDetail"&&l.args[0]===sid){ _akteNeuZeichnen(sid); return; } if(window.TLS)TLS.auffrischen(); _fokusZeileNeu(sid); }
+// Schülerliste und „Heute“ (Rückgängig von dort aus): nur die eine Zeile tauschen. So bleiben Rollstand, Suche, Filter und offene Gruppen, wie sie sind.
+function _fokusZeileNeu(sid){
+  const s=DB.students.find(x=>x.id===sid); if(!s)return;
+  const karte=[...document.querySelectorAll("#view .s-card")].find(c=>c.dataset.id===sid), sub=karte&&karte.querySelector(".sr-sub");
+  if(sub){ let h; try{ h=_h2Hinweise().find(x=>x.sid===sid); }catch(e){} const z=_slZusatz(s,{[sid]:h}); sub.className="sr-sub "+z.k; sub.textContent=z.text; }
+  const heute=[...document.querySelectorAll("#view .h2-jetzt-mitte[data-h2akte]")].find(m=>m.dataset.h2akte===sid), f=heute&&heute.querySelector(".h2-jetzt-fokus");
+  if(f)f.textContent="Fokus: "+_fokusAnzeige(autoNext(s).text);
+}
+// Nach dem Übernehmen, Entfernen oder Rückgängig rutscht ein anderer Knopf unter den Finger: 600 ms lang zählt kein Tipp (Doppeltipp).
+// Ohne Fokus aus dem Lernstand wird das nie gesetzt.
+let _fokusRuheBis=0;
+document.addEventListener("click",e=>{ if(performance.now()<_fokusRuheBis){ e.stopImmediatePropagation(); e.preventDefault(); } },true);
 
 /* ============================================================
    HELFER
@@ -9829,10 +9856,28 @@ function countUp(el,target,suffix){ el.textContent=Math.round(target)+(suffix||"
 // W45: Läuft gerade ein Rückgängig-Hinweis, kommt eine normale Meldung in ein zweites Feld darüber – sie darf das Rückgängig
 // nicht wegnehmen (vorher: Knopf weg, Absage-Mail ging sofort raus, obwohl „Rückgängig“ noch angeboten war).
 function _undoLaeuft(){ const t=$("#toast"); return !!(t&&t.classList.contains("undo")&&t.classList.contains("show")&&t._undos&&t._undos.length); }
-function toast(m){if(window.KMELD)m=KMELD.inText(m);
+// Beim Nachfahren einer Strecke legt sich keine Meldung über die Fahrt: Alle warten und kommen nach dem Beenden nacheinander
+// (SF ruft _toastNachholen), erst wenn die Büro-Nachricht zu ist. Beginnt dabei eine neue Fahrt, wartet der Rest wieder.
+const _TOAST_MAX=8; var _toastWartet={undo:[],texte:[],uid:null}, _toastTakt=null, _toastGerade=null;
+function _toastMerken(){ const u=_authUser?_authUser.id:null; if(_toastWartet.uid!==u){ _toastWartet={undo:[],texte:[],uid:u}; _toastGerade=null; } return _toastWartet; } // nie die Meldung eines anderen Kontos
+// Zu viele: nur reine Bestätigungen („Kopiert ✓“) fallen weg, nie etwas vom Büro, ein Konflikt oder ein Fehler
+function _toastText(m){ const l=_toastMerken().texte; m=String(m); if(l.includes(m))return; l.push(m); if(l.length>_TOAST_MAX){ const i=l.findIndex(x=>/✓/.test(x)&&!/büro|fahrschul|konflikt|fehl|nicht|kein|ander|geändert|gelöscht|storn|abgesagt/i.test(x)); if(i>=0)l.splice(i,1); } }
+function _toastDauer(m){ return Math.min(6000,Math.max(1900,String(m).length*65)); }
+// Eine andere Meldung oder die Büro-Nachricht kommt dazwischen: Die gerade nachgeholte kommt danach noch einmal
+function _toastZurueck(){ if(!_toastGerade)return; const w=_toastMerken(), g=_toastGerade; _toastGerade=null; if(g&&Date.now()<g.bis)w.texte.unshift(g.text); }
+function _toastNachholen(){
+  clearTimeout(_toastTakt); if(!_authUser||(window.SF&&SF.offen()))return; const w=_toastMerken(), t=$("#toast"), zeigt=x=>!!(x&&x.classList.contains("show"));
+  if(document.getElementById("bueroNotizPopup"))_toastZurueck();
+  else {
+    if(w.undo.length&&!zeigt(t)){ const a=w.undo.shift(); toastUndo(...a); while(!a[3]&&w.undo.length&&!w.undo[0][3])toastUndo(...w.undo.shift()); }
+    if(w.texte.length&&!zeigt(_undoLaeuft()?$("#toastNeben"):t)){ const text=w.texte.shift(); _toastGerade=null; toast(text); _toastGerade={text,bis:Date.now()+_toastDauer(text)-300}; }
+  }
+  if(w.undo.length||w.texte.length||_toastGerade&&Date.now()<_toastGerade.bis)_toastTakt=setTimeout(_toastNachholen,300);
+}
+function toast(m){if(window.SF&&SF.offen()){ _toastText(m); return; } _toastZurueck(); if(window.KMELD)m=KMELD.inText(m);
   if(_undoLaeuft()){ let n=$("#toastNeben"); if(!n){ n=document.createElement("div"); n.id="toastNeben"; n.className="toast neben"; n.setAttribute("role","status"); document.body.appendChild(n); }
-    n.textContent=m; n.classList.add("show"); clearTimeout(n._t); n._t=setTimeout(()=>n.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65))); return; }
-  const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
+    n.textContent=m; n.classList.add("show"); clearTimeout(n._t); n._t=setTimeout(()=>n.classList.remove("show"),_toastDauer(m)); return; }
+  const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),_toastDauer(m));}
 /* Undo-Toast: zeigt kurz eine Aktion + "Rückgängig"-Link (ca. 5s). onUndo wird bei Klick ausgeführt. */
 // Lädt den aktuellen Stand als Backup-Datei herunter (zusatz landet im Dateinamen).
 function _backupHerunterladen(zusatz){
@@ -9962,7 +10007,7 @@ function theorieBestandenSetzen(s,an,leise){
   }catch(e){}
   if(an){ delete s.wartelisteRaus; if(!s.theoryPassed)s.theoryPassed=new Date().toISOString(); if(!(s.hist||[]).some(h=>h.typ==="theorie"||h.type==="theorie"))logHist(s,"theorie","Theorieprüfung bestanden"); if(stand(s)>=90&&!s.ready&&!s.passed){ s.ready=s.theoryPassed; if(!leise)toast("Theorie bestanden – auf die Praxis-Warteliste gesetzt"); } else if(stand(s)<90&&!s.ready&&!s.passed){ if(!leise)toast("Theorie bestanden – erst ab 90 % kommt er auf die Warteliste"); } if(s.theorieWait)s.theorieWaitBis=new Date().toISOString(); delete s.theorieWait; } else { if(s.ready&&s.ready===s.theoryPassed&&!s.pruefungsreifManuell)delete s.ready; delete s.theoryPassed; delete s.theorieWaitBis; }
 }
-function toastUndo(msg,onUndo,ms,knopf){ if(window.KMELD)msg=KMELD.inText(msg); // W33. knopf: eigene Beschriftung (nur wenn nicht mit einem früheren Hinweis zusammengefasst)
+function toastUndo(msg,onUndo,ms,knopf){ if(window.SF&&SF.offen()){ _toastMerken().undo.push([msg,onUndo,ms,knopf]); return; } _toastZurueck(); if(window.KMELD)msg=KMELD.inText(msg); // W33. knopf: eigene Beschriftung (nur wenn nicht mit einem früheren Hinweis zusammengefasst)
   const t=$("#toast"); ms=ms||_undoMs(); t.classList.remove("t-ok","t-info","t-fehler");
   // Läuft noch ein Rückgängig: zusammenfassen, ein Tipp macht beides rückgängig (neueste zuerst)
   // Hinweise mit eigenem Knopf (z. B. „Meine nehmen“) nie zusammenfassen: ein Tipp darf nur das tun, was dort steht
@@ -10184,6 +10229,7 @@ function routeStrecken(){ if(window.STR)STR.liste(); else { $("#tbTitle").textCo
 function routeStreckeDetail(id){ if(window.STR)STR.detail(id); else routeStrecken(); }
 /* Prüfungstestfahrt (testfahrt-kern.js, testfahrt.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
 function routeTestfahrt(sid){ if(window.TF)TF.seite(sid); else routeDetail(sid); }
+function routeTestfahrtStand(sid){ if(window.TLS)TLS.seite(sid); else routeTestfahrt(sid); } // Lernstand (testfahrt-lernstand.js)
 function routeTestfahrtAnsehen(id){ if(window.TF)TF.ansehen(id); else routeHome(); }
 /* W44 Fuhrpark (fuhrpark-kern.js, fuhrpark.js, fuhrpark-app.js): Seiten hier, damit Zurück und Verlauf wie bei allen Seiten gehen */
 function routeAutos(){ if(window.FPA)FPA.liste(); else { $("#tbTitle").textContent="Autos"; setFab(false); view.innerHTML=`<div class="view-inner view-read"><p class="muted-p">Autos laden … bitte die App neu öffnen.</p></div>`; } }
@@ -10767,7 +10813,7 @@ function routeDetail(id){
     ${fristenHinweisHTML(s.id)}
     <div class="lage-focus akte-blick" style="margin-top:10px;">
       <div class="lage-lab">Stand</div><div class="lage-val">${esc(standortSatz)}</div>
-      <div class="lage-lab" style="margin-top:10px;">Nächster Fokus</div><div class="lage-val">${esc(_fokusAnzeige(ns.text))}</div>
+      <div class="lage-lab" style="margin-top:10px;">Nächster Fokus</div><div class="lage-val">${esc(_fokusAnzeige(ns.text))}</div>${!_fsAgg&&fokusAusLernstand(s)?`<button type="button" id="fokusWeg" style="display:block;min-height:48px;margin:0 0 -8px;padding:0 12px 0 0;background:none;border:0;color:var(--mint-ok);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer;">Entfernen</button>`:""}
       ${letzteStunde||naechsteStunde?`<div class="akte-blick-termine" style="margin-top:10px;">
         ${letzteStundeHTML}
         ${naechsteStunde?`<div class="mini-dash-row"><span>${_li("kalender")} Nächster Termin</span><b>${isoDE(naechsteStunde.date)}, ${esc(naechsteStunde.von)} Uhr</b></div>`:""}
@@ -10836,6 +10882,7 @@ function routeDetail(id){
   if(done&&!gefeiert[s.id]){ gefeiert[s.id]=1; try{localStorage.setItem("serband-gefeiert",JSON.stringify(gefeiert));}catch(e){} setTimeout(()=>celebrate(),420); }
   if(!done&&gefeiert[s.id]){ delete gefeiert[s.id]; try{localStorage.setItem("serband-gefeiert",JSON.stringify(gefeiert));}catch(e){} }
   if(window.TF)TF.karte();
+  const fokusWeg=$("#fokusWeg"); if(fokusWeg)fokusWeg.addEventListener("click",()=>fokusSetzen(s.id,"","Aus der Akte entfernt"));
   $("#backBtn").addEventListener("click",routeHome);
   $("#editBtn").addEventListener("click",()=>routeSchuelerForm(s.id));
   const prb=$("#pruefReifBtn"); if(prb)prb.addEventListener("click",()=>{ s.pruefungsreifManuell=!s.pruefungsreifManuell; save(); _akteNeuZeichnen(id); });
@@ -20326,6 +20373,8 @@ function stundenProtokollText(s,iso){
   msg+=`\nBis dann! 🚗`;
   return msg;
 }
+// Vorerst steht ein Fokus aus dem Lernstand nicht in der Nachricht an den Schüler. Hülle statt Änderung: für alle anderen bleibt der Text genau gleich.
+{ const _protokollOhneHuelle=stundenProtokollText; stundenProtokollText=function(s,iso){ return _protokollOhneHuelle(fokusAusLernstand(s)?Object.assign({},s,{next:""}):s,iso); }; }
 function sendeStundenProtokoll(s,iso){
   const msg=stundenProtokollText(s,iso);
   if(!msg){
@@ -20641,7 +20690,7 @@ function navZurueck(){
   if(_navStack.length<2)return;
   const aktuell=_navStack.pop();
   // K10: Einträge überspringen, deren Schüler es nicht mehr gibt (gelöscht oder an einen anderen Fahrlehrer gegangen)
-  const schuelerWeg=(e)=>{ try{ return /^route(Detail|Plan|Notes|Historie|Exam|AkteTermine|AktePruefung|SchuelerForm|Bogen|Fahrstunde|Testfahrt)$/.test(e.name)&&e.args&&e.args[0]&&typeof e.args[0]==="string"&&!DB.students.some(st=>st.id===e.args[0]); }catch(err){ return false; } };
+  const schuelerWeg=(e)=>{ try{ return /^route(Detail|Plan|Notes|Historie|Exam|AkteTermine|AktePruefung|SchuelerForm|Bogen|Fahrstunde|Testfahrt|TestfahrtStand)$/.test(e.name)&&e.args&&e.args[0]&&typeof e.args[0]==="string"&&!DB.students.some(st=>st.id===e.args[0]); }catch(err){ return false; } };
   // … und Einträge der anderen Ansicht (nach dem Wechsel eigene Ansicht ↔ ganze Fahrschule zeichnen sie nichts mehr)
   const andereAnsicht=(e)=>{ try{ return e.agg!==undefined&&e.agg!==!!_fsAgg; }catch(err){ return false; } };
   while(_navStack.length>1&&(schuelerWeg(_navStack[_navStack.length-1])||andereAnsicht(_navStack[_navStack.length-1])))_navStack.pop();
@@ -20670,7 +20719,7 @@ function _navStelleZurueck(y){
 const SEITE2_ROUTEN=new Set(["routeKalender","routePruefungen","routePruefungenWoche","routeTodos","routeStats","routeNichtBesteher","routeArchive","routeSettings",
   "routeWaitlist","routeArbeitszeit","routeDetail","routePlan","routeNotes","routeHistorie","routeExam","routeAkteTermine","routeAktePruefung",
   "routePrueferListe","routePruefer","routePrueferAkte","routeFCMissing","routeFCAbgabe","routeSchuelerTexte","routePlanVorlagen","routePlanVorlageEdit","routeWetter",
-  "routeStrecken","routeStreckeDetail","routeAutos","routeAutoAkte","routeZeiterfassung","routeTestfahrt","routeTestfahrtAnsehen"]);
+  "routeStrecken","routeStreckeDetail","routeAutos","routeAutoAkte","routeZeiterfassung","routeTestfahrt","routeTestfahrtStand","routeTestfahrtAnsehen"]);
 let _seite2Zaehler=0;
 function _titelDoppeltPruefen(){
   // Steht derselbe Titel groß in der Seite, oben nur das Logo zeigen (wie auf Heute). Der Text bleibt für die Reiter-Markierung.
@@ -20758,6 +20807,7 @@ function _seite2Markieren(name){
     if(document.getElementById("bueroNotizPopup")){ sperre(); return; } // Büro-Nachricht muss bewusst bestätigt werden
     if(sh&&sh.classList.contains("open")){ sheetZurueck(); sperre(); return; } // genau eine Fenster-Ebene
     if(window.TF&&TF.zurueck()){ sperre(); return; } // Prüfungstestfahrt (Vollbild)
+    if(window.SF&&SF.zurueck()){ sperre(); return; } // Strecke nachfahren (Vollbild)
     if(window.STR&&STR.zurueck&&STR.zurueck()){ sperre(); return; } // W35: Strecken-Aufnahme/Speichern (Vollbild)
     if(ap&&ap.classList.contains("open")){ try{closeAdminPanel();}catch(e){} sperre(); return; }
     if(ff&&ff.classList.contains("open")){ try{_fsCloseFilterPanel();}catch(e){} sperre(); return; }
@@ -20802,12 +20852,16 @@ routeDashboard();
 <script src="strecken.js"></script>
 <script src="strecken-gebiet-kern.js"></script>
 <script src="strecken-gebiet.js"></script>
+<script src="strecken-fuehrung-kern.js"></script>
+<script src="strecken-fuehrung.js"></script>
 <script src="kompass-unterschrift.js"></script><!-- Unterschriftfeld (gemeinsam mit Vertrag und Büro) -->
 <script src="testfahrt-kern.js"></script><!-- Prüfungstestfahrt: Rechnen und Schilder -->
 <script src="testfahrt-katalog.js"></script><!-- Prüfungstestfahrt: Fehlerlisten -->
+<script src="testfahrt-lernstand-kern.js"></script><!-- Prüfungstestfahrt: Lernstand rechnen -->
 <script src="testfahrt-gps-kern.js"></script><!-- Prüfungstestfahrt: Rechnen mit Orten -->
 <script src="testfahrt-gps.js"></script><!-- Prüfungstestfahrt: GPS am Handy -->
 <script src="testfahrt.js"></script><!-- Prüfungstestfahrt: Bildschirme -->
+<script src="testfahrt-lernstand.js"></script><!-- Prüfungstestfahrt: Lernstand -->
 <script src="fuhrpark-kern.js"></script><!-- W44: Fuhrpark (Regeln) -->
 <script src="fuhrpark.js"></script><!-- W44: Fuhrpark (Daten und Bildschirme, gemeinsam mit dem Büro) -->
 <script src="fuhrpark-app.js"></script><!-- W44: Anschluss an die App (Menü › Autos) -->
@@ -20818,7 +20872,7 @@ routeDashboard();
 <script>
 /* Redesign v2: markiert nur den aktiven Tab anhand des Seitentitels — reine Anzeige, keine Logik. */
 (function(){
-  const map={"Strecken":"strecken","Strecke":"strecken","Heute":"heute","Start":"heute","Alle Schüler":"schueler","Fahrstunde":"heute","Nach der Stunde":"heute","Termine":"schueler","Prüfung":"schueler","Schüler":"schueler","Kalender":"kalender","Prüfungen":"pruefungen","Diese Woche":"pruefungen","Prüfer":"pruefungen","Warteliste":"schueler","Ausbildungsplan":"schueler","Notizen":"schueler","Persönlichkeitsbogen":"schueler","Persönlichkeitsprofil":"schueler","Prüfung eintragen":"schueler","Risiko-Themen":"schueler","Schülerdatei":"schueler","Testfahrt":"schueler","Testfahrt ansehen":"schueler","Historie":"schueler","Ergebnis eintragen":"schueler","Neuer Schüler":"schueler","Schüler bearbeiten":"schueler","Bestehens-Daten":"schueler"};
+  const map={"Strecken":"strecken","Strecke":"strecken","Heute":"heute","Start":"heute","Alle Schüler":"schueler","Fahrstunde":"heute","Nach der Stunde":"heute","Termine":"schueler","Prüfung":"schueler","Schüler":"schueler","Kalender":"kalender","Prüfungen":"pruefungen","Diese Woche":"pruefungen","Prüfer":"pruefungen","Warteliste":"schueler","Ausbildungsplan":"schueler","Notizen":"schueler","Persönlichkeitsbogen":"schueler","Persönlichkeitsprofil":"schueler","Prüfung eintragen":"schueler","Risiko-Themen":"schueler","Schülerdatei":"schueler","Testfahrt":"schueler","Testfahrt ansehen":"schueler","Lernstand":"schueler","Historie":"schueler","Ergebnis eintragen":"schueler","Neuer Schüler":"schueler","Schüler bearbeiten":"schueler","Bestehens-Daten":"schueler"};
   const t=document.getElementById("tbTitle"); if(!t)return;
   const paint=()=>{ try{ if(typeof _titelDoppeltPruefen==="function")_titelDoppeltPruefen(); }catch(e){} const k=map[(t.textContent||"").trim()]||"mehr"; t.classList.toggle("tb-lang",!/\s/.test((t.textContent||"").trim())&&(t.textContent||"").trim().length>13); t.classList.toggle("tb-sehrlang",!/\s/.test((t.textContent||"").trim())&&(t.textContent||"").trim().length>=19); /* langes Einzelwort: etwas kleiner statt abschneiden */ document.querySelectorAll(".tab-i").forEach(b=>b.classList.toggle("on",b.dataset.tab===k)); };
   new MutationObserver(paint).observe(t,{childList:true,characterData:true,subtree:true});

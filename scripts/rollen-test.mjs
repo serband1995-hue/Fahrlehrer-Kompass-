@@ -424,6 +424,22 @@ for (const R of ROLLEN) {
         const s = DB.students.find((x) => x.name === "Rollen Muster"); if (!s) return "Schüler fehlt"; const titel = document.getElementById("tbTitle").textContent; routeDetail(s.id); await new Promise((o) => setTimeout(o, 400));
         const k = document.getElementById("tfKarte"), da = !!k && !k.hidden && k.getBoundingClientRect().height >= 44; if (/Schüler/.test(titel)) routeHome(); return da === soll ? null : `sichtbar: ${da}`;
       }, R.prof.rolle === "super_admin"));
+      // Lernstand (Stufe D): solange der Schalter aus ist, nur beim Super-Admin. Für alle anderen bleiben Akte, Fokus und Nachricht genau wie bisher.
+      if (R.eigen) await pruefe("R48b", `${P} Lernstand der Testfahrt: ${R.prof.rolle === "super_admin" ? "erreichbar" : "nirgends zu sehen, Fokus und Nachricht wie bisher"}`, () => page.evaluate(async (soll) => {
+        const s = DB.students.find((x) => x.name === "Rollen Muster"); if (!s) return "Schüler fehlt"; const f = [], titel = () => document.getElementById("tbTitle").textContent, vorher = titel(), pause = (ms = 300) => new Promise((o) => setTimeout(o, ms)), alt = s.next;
+        try {
+          routeTestfahrtStand(s.id); await pause(); if (soll) return titel() === "Lernstand" && document.querySelector(".tls-seite") ? null : "Seite fehlt: " + titel();
+          if (titel() !== "Schülerdatei") f.push("Seite „" + titel() + "“ statt der Akte"); if (document.querySelector(".tls-seite,.tls-kurz,#tfLernstand,#fokusWeg")) f.push("Teile des Lernstands sichtbar");
+          if (TLS.kurz(s.id) !== "") f.push("Zeile „Üben“ hat Text"); if ("nextLs" in s) f.push("Merker am Schüler");
+          // Ein älterer Fokus: gleiche Anzeige, kein neuer Knopf, steht weiter in der Nachricht
+          s.next = "Muster-Fokus"; routeDetail(s.id); await pause(); if (!/Muster-Fokus/.test(document.querySelector(".akte-blick").innerText) || document.getElementById("fokusWeg")) f.push("Akte mit älterem Fokus verändert");
+          const id = stufenFor(s)[0].items[0].id, kopie = JSON.parse(JSON.stringify(s)); kopie.plan.ampeln[id] = "gruen"; kopie.plan.ampelnZeit = { [id]: new Date().toISOString() }; if (!/Muster-Fokus/.test(stundenProtokollText(kopie, todayISO()) || "")) f.push("Nachricht ohne den älteren Fokus");
+          // Ein Fokus aus dem Lernstand (Schalter ging wieder aus): „Entfernen“ bleibt da und wirkt, sonst käme er nie mehr weg
+          if (TF.an()) f.push("Schalter ist an, der Fall prüft nichts"); s.next = s.nextLs = "Muster-Lernstand"; routeDetail(s.id); await pause(); const weg = document.getElementById("fokusWeg");
+          if (!weg || weg.getBoundingClientRect().height < 47.5) f.push("Fokus aus dem Lernstand: „Entfernen“ fehlt"); else { weg.click(); await pause(650); if (DB.students.find((x) => x.id === s.id).next || /Muster-Lernstand/.test(document.querySelector(".akte-blick").innerText) || document.getElementById("fokusWeg")) f.push("„Entfernen“ wirkt nicht"); }
+          return f.length ? f.join("; ") : null;
+        } finally { delete s.nextLs; { const t = document.getElementById("toast"); clearTimeout(t._t); t._undos = null; t.className = "toast"; t.innerHTML = ""; } if (alt === undefined) delete s.next; else s.next = alt; if (/Schüler/.test(vorher)) routeHome(); }
+      }, R.prof.rolle === "super_admin"));
     }
     // K3 (22.11.2026): Menüpunkt „Buchungs-QR fürs Auto“ nur mit eigenem Buchungslink und nur in der eigenen Ansicht
     // R30 (W34, 🗣 Serband 29.11.2026): Kalender-Filter mit allen Autos und Fahrlehrern; fremde Termine nur Zeit/Auto/Fahrlehrer
@@ -554,6 +570,37 @@ for (const R of ROLLEN) {
         const f = [];
         if (kn["t-eigen"] !== sollEigen) f.push(`eigene Strecke: Knöpfe ${kn["t-eigen"]} statt ${sollEigen}`);
         if (kn["t-fremd"] !== sollFremd) f.push(`fremde Strecke: Knöpfe ${kn["t-fremd"]} statt ${sollFremd}`);
+        return f;
+      });
+      // Stufe C1 „Strecke nachfahren“: ausgeliefert nur für den Super-Admin mit Fahrschule. Nach der Freigabe (SF.FREI) dazu Fahrlehrer
+      // und Leitung, die selbst fährt. Nie: Büro, Leitung, Gesamtansicht, ohne Fahrschule. „Hier merken“ nur, wo man die Strecke bearbeiten darf.
+      const nf = await page.evaluate(async () => {
+        if (!window.SF) return { fehler: "strecken-fuehrung.js fehlt" };
+        const uid = (_authUser && _authUser.id) || "u-test", fsid = (_authProfile && _authProfile.fahrschule_id) || "fs-x", punkte = Array.from({ length: 11 }, (_, i) => [50 + i * 0.001, 8]), geo = Object.getOwnPropertyDescriptor(Navigator.prototype, "geolocation"), aus = { zuerst: SF.FREI, darf: SF.darf() };
+        const mk = (id, vf) => ({ id, fahrschule_id: fsid, name: "Testrunde " + id, zwecke: [], punkte, markierungen: [], laenge_m: 1112, verfasser_id: vf, verfasser_vorname: "X", erstellt_am: "2026-11-30" });
+        let an = 0; Object.defineProperty(Navigator.prototype, "geolocation", { configurable: true, get: () => ({ watchPosition: () => { an++; return an; }, clearWatch: () => { an--; }, getCurrentPosition: () => {} }) });
+        try {
+          STR.setzen([mk("n-eigen", uid), mk("n-fremd", "anderer-" + uid)]);
+          for (const frei of [false, true]) for (const id of ["n-eigen", "n-fremd"]) {
+            SF.FREI = frei; routeStreckeDetail(id); await new Promise((r) => setTimeout(r, 60)); const k = document.getElementById("strNachfahren"), a = { da: !!k, merken: null };
+            if (k) { k.click(); const los = document.getElementById("sfLos"); if (los) los.click(); a.offen = SF.offen(); a.gps = an; a.merken = !!document.getElementById("sfMerken"); SF.vergessen(); a.danach = an; } else a.direkt = SF.start(STR.liste_().find((s) => s.id === id));
+            aus[(frei ? "frei " : "zu ") + id] = a;
+          }
+        } catch (e) { aus.fehler = String(e); } finally { SF.vergessen(); SF.FREI = false; Object.defineProperty(Navigator.prototype, "geolocation", geo); }
+        return aus;
+      });
+      await pruefe("R30c", `${P} Strecke nachfahren: jetzt nur Super-Admin mit Fahrschule, nach der Freigabe nur wer fährt`, () => {
+        if (nf.fehler) return nf.fehler;
+        const rolle = R.prof.rolle, sup = rolle === "super_admin", mit = !st.agg && st.fs, f = [];
+        const soll = { zu: mit && sup, frei: mit && (sup || rolle === "fahrlehrer" || (rolle === "fahrschule_admin" && R.prof.faehrt_selbst === true)) };
+        if (nf.zuerst !== false) f.push("SF.FREI ist nicht false"); if (nf.darf !== soll.zu) f.push(`SF.darf ${nf.darf} statt ${soll.zu}`);
+        for (const art of ["zu", "frei"]) for (const id of ["n-eigen", "n-fremd"]) {
+          const a = nf[art + " " + id], n = `${art === "frei" ? "nach der Freigabe" : "jetzt"}, ${id}`;
+          if (a.da !== soll[art]) { f.push(`${n}: Knopf ${a.da} statt ${soll[art]}`); continue; }
+          if (!a.da) { if (a.direkt !== false) f.push(`${n}: direkter Aufruf startet`); continue; }
+          if (!a.offen || a.gps !== 1 || a.danach !== 0) f.push(`${n}: offen ${a.offen}, GPS ${a.gps}, danach ${a.danach}`);
+          if (a.merken !== (id === "n-eigen" || sup)) f.push(`${n}: „Hier merken“ ${a.merken}`);
+        }
         return f;
       });
       await page.evaluate(() => { try { routeDashboard(); } catch (e) {} }); await warte(page, 200);

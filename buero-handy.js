@@ -717,6 +717,7 @@ window.BHandy = (() => {
       if (zusammen) { const mit = (a, b) => a.addEventListener("scroll", () => { if (Math.abs(a.scrollLeft - b.scrollLeft) > .5) b.scrollLeft = a.scrollLeft; }, { passive: true }); mit(rollt, koepfe); mit(koepfe, rollt); }
       else { const g = koepfe.querySelector('[aria-pressed="true"]'); if (g) { const l = g.offsetLeft - koepfe.offsetLeft; if (l < koepfe.scrollLeft || l + g.offsetWidth > koepfe.scrollLeft + koepfe.clientWidth) koepfe.scrollLeft = l - 40; } }
     }
+    const klebt = document.querySelector(".kh-klebt"), reihe = klebt && klebt.querySelector(".kh-kopfreihe"); if (klebt) klebt.style.setProperty("--kh-weg", (reihe ? reihe.offsetTop : klebt.offsetHeight) + "px"); // flach quer: Nur die Köpfe bleiben stehen, was darüber steht, rollt weg
     khUhr(true);
     for (const wo of fokus) { const f = [...kalenderSeite().querySelectorAll(wo)].find((x) => x.checkVisibility()); if (f) { f.focus({ preventScroll: true }); break; } }
     if (window.scrollY !== y) window.scrollTo(0, y);
@@ -915,15 +916,16 @@ window.BHandy = (() => {
     document.querySelectorAll(".kh-stunde").forEach((x) => { x.classList.toggle("verdeckt", da && linien.length > 0 && Math.abs(Number(x.dataset.khmin) - j) * KH.px < 21); });
     if (gerade !== true) document.querySelectorAll("#khInhalt .k-termin").forEach((b) => { const t = S.termine.find((x) => x.id === b.dataset.termin); if (!t) return; const l = khLage(t, spanne(t)); if (!b.classList.contains(l)) { b.classList.remove("vorbei", "laeuft", "kommt"); b.classList.add(l); } });
   }
-  // Neue Seite (nicht Zurück): seitlich von vorn, bei heute zur Jetzt-Linie, in der Woche zum gewählten Tag
+  // Neue Seite (nicht Zurück): seitlich von vorn, bei heute zur Jetzt-Linie, in der Woche zum gewählten Tag, im Jahr zum gewählten Monat
   function kalenderVonVorn() {
     if (!kalenderSeite()) return;
     const r = $("khRollt"), k = $("khKoepfe"), tag = kTag(); kh.neu = false; kh.x = 0;
     if (r && kAnsicht() === "woche") { const s = r.querySelector(`.k-flaeche[data-datum="${tag}"]`); if (s) kh.x = Math.max(0, s.parentElement.offsetLeft - 28); } // der Tag davor schaut ein Stück hervor
     if (r) { r.scrollLeft = kh.x; if (k && !k.dataset.eigen) k.scrollLeft = kh.x; kh.x = r.scrollLeft; }
+    if (kAnsicht() === "jahr") { const m = document.querySelectorAll("#khInhalt .j-monat")[Number(tag.slice(5, 7)) - 1], z = $("khZeile"); if (m && $("khSuche").hidden) { const unten = m.getBoundingClientRect().bottom, frei = leiste.getBoundingClientRect().top; if (unten > frei) window.scrollTo(0, window.scrollY + m.getBoundingClientRect().top - (getComputedStyle(z).position === "sticky" ? z.offsetHeight : 0)); } }
     khZurJetztLinie();
   }
-  const khKlebtHoch = () => { const k = document.querySelector(".kh-klebt"); return k && getComputedStyle(k).position === "sticky" ? k.offsetHeight + $("khZeile").offsetHeight : 0; };
+  const khKlebtHoch = () => { const k = document.querySelector(".kh-klebt"); return k && getComputedStyle(k).position === "sticky" ? k.offsetHeight + parseFloat(getComputedStyle(k).top) : 0; };
   function khZurJetztLinie() { // rollt nur, wenn die Linie nicht schon gut zu sehen ist
     const j = document.querySelector(".kh-jetzt:not([hidden])"); if (!j || !$("khSuche").hidden) return; // eine offene Suche bleibt oben stehen
     const y = j.getBoundingClientRect().top, unten = leiste.getBoundingClientRect().top, k = khKlebtHoch();

@@ -71,12 +71,16 @@ const CORE_FILES = [
   "./strecken.js",        // W35: Strecken-Bildschirme
   "./strecken-gebiet-kern.js", // Gebietskarte (Rechnen)
   "./strecken-gebiet.js", // Gebietskarte (Bildschirm)
+  "./strecken-fuehrung-kern.js", // Strecke nachfahren (Rechnen)
+  "./strecken-fuehrung.js", // Strecke nachfahren (Bildschirm)
   "./kompass-unterschrift.js",
   "./testfahrt-kern.js",  // Prüfungstestfahrt: läuft auch ohne Internet
   "./testfahrt-katalog.js",
+  "./testfahrt-lernstand-kern.js",
   "./testfahrt-gps-kern.js",
   "./testfahrt-gps.js",
   "./testfahrt.js",
+  "./testfahrt-lernstand.js",
   "./buero-testfahrt.js",  // Prüfungstestfahrt im Büro
   "./fuhrpark-kern.js",   // W44: Fuhrpark (Regeln)
   "./fuhrpark.js",        // W44: Fuhrpark (Daten und Bildschirme)
