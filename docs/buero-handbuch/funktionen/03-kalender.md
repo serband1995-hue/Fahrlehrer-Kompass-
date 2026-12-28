@@ -38,7 +38,7 @@ Alle Funktionen aus dem Code (buero.js, buero-verwaltung.js, buero-nachweis.js).
 | 32 | Fahrzeug anlegen, ändern und entfernen | buero.js:4771-4830 (fahrzeugDialog), 4856-4900 | ja | 03-flotte-dialog, 03-flotte-umbenennen, 03-flotte-entfernen, 03-flotte-fahrzeug-im-termin |
 | 33 | Doppelbelegung von Fahrzeugen | buero.js:4690-4726, 4831-4855 (konfGesehenSetzen), 200 (Zahl am Menü) | ja | 03-flotte-konflikt, 03-flotte-gesehen |
 | 34 | Kalender drucken | buero.js:5632-5680 (fuelleDruckKopf, Drucken), buero.css:514-560 | ja | 03-druck-knopf, 03-druck-vorschau, 03-druck-woche |
-| 35 | Der Kalender am Handy | buero.js:3033-3056 (k-kurz/k-voll), buero.css | ja | 03-handy-tag, 03-handy-woche, 03-handy-monat, 03-handy-termin, 03-handy-auslastung, 03-handy-urlaub, 03-handy-schichtplan, 03-handy-flotte |
+| 35 | Der Kalender am Handy | buero-handy.js (BHandy.kalender), buero-handy.css | ja | 03-handy-tag, 03-handy-einer, 03-handy-woche, 03-handy-monat, 03-handy-mehr, 03-handy-termin, 03-handy-auslastung, 03-handy-urlaub, 03-handy-schichtplan, 03-handy-flotte |
 
 ## Einzelne Bedienelemente
 

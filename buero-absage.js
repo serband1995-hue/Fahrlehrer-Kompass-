@@ -223,6 +223,6 @@ function maMenue(knopf) {
 }
 document.addEventListener("click", (e) => {
   const k = e.target.closest("#kMehr");
-  if (k && !document.querySelector("dialog[open]")) maMenue(k);
+  if (k && !document.querySelector("dialog[open]")) { if (typeof kHandy === "function" && kHandy()) BHandy.kalenderMehr(); else maMenue(k); } // Handy: dasselbe als Blatt von unten, mit allem, was am PC daneben steht
 });
 window.addEventListener("hashchange", () => { const m = document.querySelector(".ma-menue"); if (m) m.remove(); });

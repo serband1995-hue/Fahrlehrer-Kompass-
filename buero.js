@@ -258,7 +258,7 @@ const ICONS = {
 const BEREICHE = [
   // Am Handy zeichnet buero-handy.js die Seite (Posteingang), am PC bleibt sie wie sie ist
   { id: "heute", titel: "Heute", render: () => istHandy() ? BHandy.heute() : (window.BZeit ? BZeit.karte() : "") + (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderHeute(), nachher: (z) => { bindeHeute(z); if (window.BZeit) BZeit.binde(z); if (istHandy()) BHandy.heuteBinden(z); }, zahl: () => fuerMich().filter((a) => aufgabeStufe(a) !== "spaeter" || !a.faellig_am).length || "" },
-  { id: "kalender", titel: "Kalender", render: renderKalender, nachher: bindeKalender },
+  { id: "kalender", titel: "Kalender", render: () => kHandy() ? BHandy.kalender() : renderKalender(), nachher: (z) => kHandy() ? BHandy.kalenderBinden(z) : bindeKalender(z) },
   { id: "schueler", titel: "Schüler", render: () => slHandy() ? BHandy.schueler() : (window.BAnmeldung ? BAnmeldung.hinweis() : "") + renderSchueler(), nachher: (z) => slHandy() ? BHandy.schuelerBinden(z) : bindeSchueler(z), zahl: () => aktiveSchueler().filter((x) => !x.fahrlehrer_id).length || "" },
   // 🗣 18.12.2026: Schüler-Akte als eigene Seite (Unterseite von „Schüler“, Reiter in der Seite, kein Eintrag in der Leiste)
   // R2 T2: Online-Anmeldung (buero-anmeldung.js): neue Anmeldungen ansehen, ändern, ablehnen, in die Schülerliste übernehmen
@@ -406,6 +406,7 @@ function zeichne() {
   akteNachholen = false;
   // Schüler am Handy: Steht die Seite schon da, wird nur die Liste neu gefüllt (das Suchfeld bleibt samt Cursor und Tastatur stehen)
   if (b.id === "schueler" && slHandy() && BHandy.schuelerNeu(ziel)) { ziel.dataset.kontext = kontext; ziel.dataset.seite = b.id + "|" + location.hash; return; }
+  if (b.id === "kalender" && kHandy() && BHandy.kalenderNeu(ziel)) { ziel.dataset.kontext = kontext; ziel.dataset.seite = b.id + "|" + location.hash; return; } // Kalender am Handy ebenso
   const klapp = gleich ? klappZustand(ziel) : null, y = window.scrollY;
   ziel.innerHTML = b.render ? b.render() : renderBald(b);
   ziel.dataset.kontext = kontext;
@@ -491,7 +492,7 @@ window.addEventListener("hashchange", () => {
   menueOffen(false); // immer zu, auch wenn das Gerät inzwischen gedreht wurde (am PC ohne sichtbare Wirkung)
   if (ziel && ziel.klapp) { try { klappWieder($("ansicht"), ziel.klapp); } catch (e) {} }
   if (ziel && typeof ziel.y === "number") { const yy = ziel.y; window.scrollTo(0, yy); setTimeout(() => { if (window.scrollY < yy - 2) window.scrollTo(0, yy); }, 150); }
-  else if (istSchmal() && !istHandy()) springeZumTitel(); else window.scrollTo(0, 0);
+  else if (istSchmal() && !istHandy()) springeZumTitel(); else { window.scrollTo(0, 0); if (kHandy()) BHandy.kalenderVonVorn(); } // Handy: heute gleich zur Jetzt-Linie
   buLetzteNr = buNr(); buZurueckKnopf();
 });
 let buLetzteNr = buNr();
@@ -506,6 +507,8 @@ function istSchmal() { return window.matchMedia("screen and (max-width:900px)").
 function istHandy() { return document.documentElement.classList.contains("h-an") && (window.matchMedia("print").matches ? BHandy.an() : istSchmal()); }
 // Schülerliste am Handy: nur, wenn buero-handy.js und buero-handy.css beide neu genug sind. Sonst steht dort weiter die Tabelle vom PC
 function slHandy() { return istHandy() && typeof BHandy.schuelerDa === "function" && BHandy.schuelerDa(); }
+// Kalender am Handy: ebenso. Beim Drucken steht für den Ausdruck kurz die gewohnte Kalender-Seite da
+function kHandy() { return istHandy() && typeof BHandy.kalenderDa === "function" && BHandy.kalenderDa(); }
 function menueOffen(an) {
   document.body.classList.toggle("menue-offen", !!an);
   if ($("menueKnopf")) $("menueKnopf").setAttribute("aria-expanded", an ? "true" : "false");
@@ -3697,12 +3700,16 @@ function kSpaltenBloecke(eigene) {
   const lay = !kfDa() ? new Map() : KR.spaltenLayout(eigene.filter((t) => t.art !== "block"));
   return eigene.map((t) => kTerminBlock(t, lay.get(t.id))).join("");
 }
+// Was ein Block zeigt, gleich für PC und Handy: Name, Zahlung ausstehend, Überschneidung
+function kTerminInfo(t) {
+  return { name: schuelerName(t.schueler_id) || t.interessent_name || (t.payload && t.payload.note) || ARTEN[t.art] || "",
+    gesperrt: t.schueler_id && bueroGesperrt(S.schueler.find((x) => x.id === t.schueler_id)),
+    kf: t.art !== "block" && kfIdsAmTag(t.datum).has(t.id) };
+}
 function kTerminBlock(t, sp) {
   const a = Math.max(KR.hm2min(t.von), K_START), b = Math.min(KR.hm2min(t.bis), K_ENDE);
   if (b <= a) return "";
-  const sn = schuelerName(t.schueler_id) || t.interessent_name || (t.payload && t.payload.note) || ARTEN[t.art] || "";
-  const gesperrt = t.schueler_id && bueroGesperrt(S.schueler.find((x) => x.id === t.schueler_id));
-  const kf = t.art !== "block" && kfIdsAmTag(t.datum).has(t.id);
+  const { name: sn, gesperrt, kf } = kTerminInfo(t);
   const spStil = sp && sp.spalten > 1 ? `left:calc(${(sp.spalte * 100 / sp.spalten).toFixed(3)}% + 2px);right:auto;width:calc(${(100 / sp.spalten).toFixed(3)}% - 4px);` : "";
   return `<button type="button" class="k-termin${t.art === "block" ? " block" : ""}${gesperrt ? " gesperrt" : ""}${kf ? " kf-ueber" : ""}${spStil ? " k-schmal" : ""}" data-termin="${esc(t.id)}"${gesperrt ? ' title="Zahlung ausstehend" data-zahlung-hinweis' : kf ? ' title="Überschneidung: gleicher Fahrlehrer, Schüler oder Fahrzeug zur gleichen Zeit"' : ""} style="top:${(a - K_START) * K_PX}px;height:${Math.max((b - a) * K_PX - 2, 22)}px;${spStil}--farbe:${K_FARBEN[t.art] || "#6a6a74"}">
         ${kf && spStil ? '<span class="kf-zeichen kf-ecke" aria-label="Überschneidung">⇄</span>' : ""}<span class="k-zeit">${kf && !spStil ? '<span class="kf-zeichen" aria-label="Überschneidung">⇄</span>' : ""}${esc(t.von)}${spStil ? "" : "–" + esc(t.bis)}</span><span class="k-name">${esc(sn)}</span>${gesperrt ? `<span class="k-fz k-zahlung">Zahlung ausstehend</span>` : ""}${terminAutoName(t) ? `<span class="k-fz">${esc(terminAutoName(t))}</span>` : ""}</button>`;
@@ -3960,14 +3967,21 @@ async function kLinkEinloesen() {
   } finally { kLinkLaeuft = false; }
 }
 window.addEventListener("hashchange", () => { if (kLinkVormerken()) kLinkEinloesen(); });
+// Auswahl für PC und Handy: gewählte Fahrlehrer, Termine eines Tages, Termine eines Fahrlehrers in einer Woche, Nummer der Woche
+function kLehrerListe() {
+  const gewaehlt = kGewaehlteLehrer();
+  return (gewaehlt.length ? S.lehrer.filter((l) => gewaehlt.includes(l.id)) : S.lehrer).filter((l) => l.aktiv !== false);
+}
+function kTermineAm(tag) { return S.termine.filter((t) => t.datum === tag && kArtSichtbar(t)); }
+function kTermineWoche(l, montag) { const sonntag = KR.addDaysISO(montag, 6); return S.termine.filter((t) => l && t.fahrlehrer_id === l.id && t.datum >= montag && t.datum <= sonntag && kArtSichtbar(t)); }
+function kWochenNr(montag) { const d = KR.parseISO(montag); const t = new Date(d.getTime()); t.setDate(t.getDate() + 3); const j = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - j) / 86400000 - 3 + ((j.getDay() + 6) % 7)) / 7); }
 function renderKalender() {
   const ansicht = kAnsicht(), tag = kTag();
   if (ansicht === "woche") return kalenderWoche(tag);
   if (ansicht === "monat") return kalenderMonat(tag);
   if (ansicht === "jahr") return kalenderJahr(tag);
-  const gewaehlt = kGewaehlteLehrer();
-  const lehrer = (gewaehlt.length ? S.lehrer.filter((l) => gewaehlt.includes(l.id)) : S.lehrer).filter((l) => l.aktiv !== false);
-  const termine = S.termine.filter((t) => t.datum === tag && kArtSichtbar(t));
+  const lehrer = kLehrerListe();
+  const termine = kTermineAm(tag);
   kBereichSetzen(termine);
   const hoehe = (K_ENDE - K_START) * K_PX;
   const spalten = lehrer.map((l) => {
@@ -3985,7 +3999,7 @@ function renderKalender() {
 function kalenderWoche(tag) {
   const montag = montagVon(tag), sonntag = KR.addDaysISO(montag, 6);
   const l = kWocheLehrer();
-  kBereichSetzen(S.termine.filter((t) => l && t.fahrlehrer_id === l.id && t.datum >= montag && t.datum <= sonntag && kArtSichtbar(t)));
+  kBereichSetzen(kTermineWoche(l, montag));
   const hoehe = (K_ENDE - K_START) * K_PX;
   const heute = KR.todayISO();
   const spalten = l ? Array.from({ length: 7 }, (_, i) => {
@@ -3994,8 +4008,7 @@ function kalenderWoche(tag) {
     return `<div class="k-spalte${d === heute ? " heute" : ""}"><div class="k-kopf"><span class="k-lname">${WOCHENTAGE_KURZ[i]} ${esc(datumDE(d).slice(0, 6))}</span><span class="k-anz">${eigene.filter((t) => t.art !== "block").length} Termine</span></div>
       <div class="k-flaeche" data-lehrer="${esc(l.id)}" data-datum="${esc(d)}" style="height:${hoehe}px">${kSpaltenBloecke(eigene)}</div></div>`;
   }).join("") : "";
-  const kw = (() => { const d = KR.parseISO(montag); const t = new Date(d.getTime()); t.setDate(t.getDate() + 3); const j = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - j) / 86400000 - 3 + ((j.getDay() + 6) % 7)) / 7); })();
-  const titel = `Woche ${kw}: ${datumDE(montag).slice(0, 6)}–${datumDE(sonntag)}`;
+  const titel = `Woche ${kWochenNr(montag)}: ${datumDE(montag).slice(0, 6)}–${datumDE(sonntag)}`;
   return `<div class="karte">
     ${kopfKalender("woche", tag, titel, (n) => KR.addDaysISO(tag, 7 * n))}
     <div class="kalender">${kStundenAchse()}<div class="k-spalten" style="--spalten:7">${spalten || '<p class="leer">Kein Fahrlehrer vorhanden.</p>'}</div></div>
@@ -4006,8 +4019,7 @@ function kalenderMonat(tag) {
   const j = KR.parseISO(tag).getFullYear(), m = KR.parseISO(tag).getMonth();
   const erster = KR.dateISO(new Date(j, m, 1)), letzter = KR.dateISO(new Date(j, m + 1, 0));
   const start = montagVon(erster), ende = KR.addDaysISO(montagVon(letzter), 6);
-  const gewaehlt = kGewaehlteLehrer();
-  const lehrer = (gewaehlt.length ? S.lehrer.filter((l) => gewaehlt.includes(l.id)) : S.lehrer).filter((l) => l.aktiv !== false);
+  const lehrer = kLehrerListe();
   const summen = kTageSummen(start, ende, lehrer.map((l) => l.id));
   const heute = KR.todayISO();
   const zellen = [];
@@ -4025,8 +4037,7 @@ function kalenderMonat(tag) {
 }
 function kalenderJahr(tag) {
   const j = KR.parseISO(tag).getFullYear();
-  const gewaehlt = kGewaehlteLehrer();
-  const lehrer = (gewaehlt.length ? S.lehrer.filter((l) => gewaehlt.includes(l.id)) : S.lehrer).filter((l) => l.aktiv !== false);
+  const lehrer = kLehrerListe();
   const summen = kTageSummen(`${j}-01-01`, `${j}-12-31`, lehrer.map((l) => l.id));
   const heute = KR.todayISO();
   const frueh = S.termine.reduce((a, t) => (t.datum && t.datum < a ? t.datum : a), heute);
@@ -4061,11 +4072,14 @@ function bindeKalender(ziel) {
   if (window.Filterleiste) Filterleiste.zeileBinden(ziel.querySelector("[data-fl-zeile]"), { oeffnen: kFilterOeffnen, weg: kFilterWeg, zuruecksetzen: kFilterZuruecksetzen });
   ziel.querySelectorAll("[data-termin]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); terminDialog(b.dataset.termin); }));
   ziel.querySelectorAll(".k-flaeche").forEach((f) => f.addEventListener("click", (e) => {
-    if (e.target !== f) return;
-    const y = e.clientY - f.getBoundingClientRect().top;
-    const min = Math.round((K_START + y / K_PX) / 15) * 15;
-    terminDialog(null, { fahrlehrer_id: f.dataset.lehrer, datum: f.dataset.datum || kTag(), von: KR.pad2(Math.floor(min / 60)) + ":" + KR.pad2(min % 60) });
+    if (e.target === f) kFreieStelle(f, e.clientY, K_PX);
   }));
+}
+// Tipp in eine freie Stelle: neuer Termin mit Fahrlehrer, Tag und Uhrzeit der Stelle (px = Pixel pro Minute)
+function kFreieStelle(f, clientY, px) {
+  const y = clientY - f.getBoundingClientRect().top;
+  const min = Math.round((K_START + y / px) / 15) * 15;
+  terminDialog(null, { fahrlehrer_id: f.dataset.lehrer, datum: f.dataset.datum || kTag(), von: KR.pad2(Math.floor(min / 60)) + ":" + KR.pad2(min % 60) });
 }
 // K8: Wäre das ein neuer künftiger Termin (neu, anderer Schüler, anderes Datum) für einen gesperrten Schüler? Wie die Datenbank: nur Fahrstunde, Sonder, Nacht, Schalt, Prüfung
 function umschreiberSchueler(sid) { const x = sid && S.schueler.find((y) => y.id === sid); return !!(x && istUmschreiber(x)); }

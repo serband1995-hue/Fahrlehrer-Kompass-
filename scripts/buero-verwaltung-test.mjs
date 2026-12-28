@@ -74,7 +74,9 @@ for (const [n, w, h, person] of [["PC, Büro ohne Verwalten-Recht", 1366, 860, [
   const { page, ctx, konsole } = await oeffne({ breite: w, hoehe: h, person });
   // W11: Urlaub über den Kalender-Kopf, Schichtplan als Reiter daneben, Backups unter Einstellungen (Leiste passt so auf jeden PC)
   await gehe(page, "#kalender");
-  const wege = { urlaub: await page.locator('#kopfAktionen a[href="#urlaub"]').count() };
+  const wege = {};
+  if (w <= 900) { await page.click("#kMehr"); await warte(page, 300); wege.urlaub = await page.locator('dialog[open] [data-khm="urlaub"]').count(); await page.click('dialog[open] [data-khm="urlaub"]'); await warte(page, 700); wege.offen = Number(await page.evaluate(() => location.hash === "#urlaub")); } // Handy (seit v229): unter „Mehr zum Kalender“
+  else wege.urlaub = await page.locator('#kopfAktionen a[href="#urlaub"]').count();
   await gehe(page, "#urlaub"); wege.schichtplan = await page.locator('.plan-reiter a[href="#schichtplan"]').count();
   await gehe(page, "#einstellungen?thema=backups"); wege.backups = await page.locator('#esBox a[href="#backups"]').count();
   await pruefe("V0", `${P} Wege: Kalender › Urlaub, Urlaub › Schichtplan, Einstellungen › Backups`, () => Object.values(wege).every((n) => n === 1) ? null : JSON.stringify(wege));

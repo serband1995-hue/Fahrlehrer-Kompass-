@@ -2259,7 +2259,7 @@ async function k2Kontrast(page, sel) {
       if (!zu.zu) fehler(`K2 ${name} ${href}: „Mehr“ bleibt nach dem Tipp offen`);
       if (zu.aktiv !== (inLeiste ? href : "#mehr")) fehler(`K2 ${name} ${href}: Leiste markiert ${zu.aktiv}`);
       const anzahl = href === "#schueler" ? await k2SchuelerListe(page, name) : 0;
-      await k2TitelImBild(page, `${name} ${href}`, href === "#heute" ? `Noch ${start.zahl} offen` : href === "#schueler" ? `${anzahl} Schüler` : titel);
+      await k2TitelImBild(page, `${name} ${href}`, href === "#heute" ? `Noch ${start.zahl} offen` : href === "#schueler" ? `${anzahl} Schüler` : href === "#kalender" ? new Date().toLocaleDateString("de-DE", { day: "numeric", month: "long" }) : titel); // Kalender am Handy (seit v229): der Tag steht oben
       await k2Breite(page, `${name} ${href}`);
       if (href === "#heute" && modus.startsWith("vorf")) await page.evaluate(() => window.scrollTo(0, 0));
       // Tippflächen in Tabellen: Knöpfe und Haken mindestens 44 px (Schüler: k2SchuelerListe)
@@ -2271,7 +2271,7 @@ async function k2Kontrast(page, sel) {
       // Kalender am Handy: ganzer Vorname im Spaltenkopf, in den Termin-Kacheln mindestens der Vorname des Schülers
       if (href === "#kalender" && (w === 360 || w === 412)) {
         const kal = await page.evaluate(() => {
-          const koepfe = [...document.querySelectorAll(".k-spalte .k-kopf .k-lname")].filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), ab: e.scrollWidth > e.clientWidth + 1 || /…$/.test(e.textContent.trim()) }));
+          const koepfe = [...document.querySelectorAll(".kh-koepfe .kh-name > span:first-child")].filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), ab: e.scrollWidth > e.clientWidth + 1 || /…$/.test(e.textContent.trim()) }));
           const kacheln = [...document.querySelectorAll(".k-termin .k-name")].filter((e) => e.offsetParent && e.firstChild).map((e) => {
             const txt = e.firstChild.textContent, r = document.createRange(); r.setStart(e.firstChild, 0); r.setEnd(e.firstChild, (txt.indexOf(" ") + 1 || txt.length + 1) - 1);
             return { t: txt, passt: r.getBoundingClientRect().width <= e.clientWidth + 1 };

@@ -359,11 +359,12 @@ for (const [b, h, nutzer, ganz] of [[1366, 768, "bu-1", true], [1280, 720, "ad-1
   pruefe(`F2-${b}-${nutzer}`, "keine Konsolenfehler", konsole);
   await ctx.close();
 }
-// ---- Handy 360: Kalender-Knöpfe ganz zu sehen (umbrechen statt abschneiden) ----
+// ---- Handy 360: „Wer hat Platz?“ steht im Kopf, „+ Termin“ ist das Plus unten, „Urlaub“ steht unter „Mehr zum Kalender“ (seit v229) ----
 {
   const { page, ctx, konsole } = await oeffne({ hash: "#kalender", breite: 360, hoehe: 780 });
-  const r = await page.$$eval("#kopfAktionen > *", (l) => l.map((a) => { const b = a.getBoundingClientRect(); return [a.textContent.trim(), Math.round(b.left), Math.round(b.right), Math.round(b.height)]; }));
-  pruefe("G5", "Handy 360: Wer hat Platz? · Urlaub · + Termin ganz im Bild, ≥ 44 px", r.length === 3 && r.every((x) => x[1] >= 0 && x[2] <= 360 && x[3] >= 44) ? null : JSON.stringify(r));
+  const maße = (l) => l.filter((a) => a.getClientRects().length).map((a) => { const b = a.getBoundingClientRect(); return [a.textContent.trim(), Math.round(b.left), Math.round(b.right), Math.round(b.height)]; });
+  const r = [...await page.$$eval("#kopfAktionen > *", maße), ...await page.$$eval(".h-leiste [data-hneu]", maße)]; await page.click("#kMehr"); await page.waitForTimeout(300); r.push(...await page.$$eval('dialog[open] [data-khm="urlaub"]', maße));
+  pruefe("G5", "Handy 360: Wer hat Platz?, Termin (Plus) und Urlaub (unter „Mehr“) ganz im Bild, ≥ 44 px", r.map((x) => x[0]).join() === "Wer hat Platz?,Termin,Urlaub" && r.every((x) => x[1] >= 0 && x[2] <= 360 && x[3] >= 44) ? null : JSON.stringify(r));
   pruefe("G5k", "keine Konsolenfehler", konsole);
   await ctx.close();
 }

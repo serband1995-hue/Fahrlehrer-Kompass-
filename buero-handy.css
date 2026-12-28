@@ -53,7 +53,7 @@
 }
 
 /* ---------- 2. Aufbau: nur mit „h-an“ am <html> (setzt buero-handy.js, wenn --h-da hier steht) ---------- */
-:root{--h-da:1;--h-schueler:1;} /* --h-schueler: die Regeln für die Schülerliste stehen auch hier */
+:root{--h-da:1;--h-schueler:1;--h-kalender:1;} /* --h-schueler, --h-kalender: die Regeln für die Schülerliste und den Kalender stehen auch hier */
 @media screen and (max-width:900px){
   .h-an{--h-leiste:calc(70px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(var(--h-leiste) + 12px);-webkit-tap-highlight-color:transparent;}
   .h-an .app{display:block;}
@@ -182,7 +182,7 @@
   .h-kreise.viele{display:flex;flex-direction:row;margin:0 -16px;padding:0 8px 4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;}
   .h-kreise.viele::-webkit-scrollbar{display:none;}
   .h-kreise.viele a{flex:0 0 23%;} /* der nächste schaut hervor: man sieht, dass es weitergeht */
-  .h-kreise a{display:flex;flex-direction:column;align-items:center;min-width:0;padding:4px 2px;border-radius:16px;color:var(--muted);font-size:14px;line-height:1.3;text-align:center;text-decoration:none;}
+  .h-kreise a{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;padding:4px 2px;border-radius:16px;color:var(--muted);font-size:14px;line-height:1.3;text-align:center;text-decoration:none;} /* relative: Der Vorlese-Text rollt mit der Reihe mit, sonst macht er ab fünf Fahrlehrern die ganze Seite breiter */
   .h-kreise a:active{background:var(--surface-2);}
   .h-kreise strong,.h-kreise a>span:not(.h-ring){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .h-kreise strong{color:var(--txt);font-weight:600;}
@@ -262,9 +262,100 @@
   .h-zwei-knoepfe .knopf{flex:1 1 40%;width:auto;padding:6px 12px;}
   .h-leer .knopf{min-height:48px;margin-top:16px;padding:0 20px;border-radius:24px;font-weight:700;} .h-leer .knopf:not(.haupt){border:0;background:var(--surface-2);color:var(--txt);}
   #btfOhneHin .knopf{min-height:44px;} #btfOhne{margin-top:16px;scroll-margin-top:200px;}
+
+  /* „Kalender“: nur mit „h-kalender“ am <html> (setzt buero-handy.js, wenn --h-kalender hier steht und buero.js neu genug ist). Alles Eigene heißt kh-… */
+  .h-kalender{--kh-achse:50px;--kh-luecke:4px;--kh-rand:10px;}
+  .h-kalender body[data-bereich="kalender"] .kopf{position:relative;z-index:6;margin-bottom:0;} /* „Wer hat Platz?“ ragt unten ein Stück in die nächste Zeile, die deckt ihn sonst zu */
+  .h-kalender body[data-bereich="kalender"] .kopf h1{white-space:nowrap;hyphens:none;}
+  /* „Wer hat Platz?“ steht neben dem Stand. „+ Termin“ ist das Plus unten, „Urlaub“ steht unter „Mehr zum Kalender“ */
+  .h-kalender body[data-bereich="kalender"] .kopf::after{order:9;}
+  .h-kalender body[data-bereich="kalender"] .kopf .kopf-aktionen{order:8;flex:0 0 auto;margin:-9px 0 -9px auto;padding:0;}
+  .h-kalender #kUrlaub,.h-kalender #kNeuTermin{display:none;}
+  .h-kalender .kopf #kPlatz{position:relative;z-index:0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--txt);font-size:15px;}
+  .h-kalender #kPlatz::before{content:"";position:absolute;z-index:-1;inset:4px 0;border-radius:18px;background:var(--surface-2);}
+  .h-an .kopf .kh-filterknopf{order:2;flex:0 0 46px;width:46px;height:46px;background:none;}
+  .kh-filterknopf[hidden]{display:none;}
+  .kh-filterknopf .h-zahl{top:1px;right:0;}
+
+  /* Ansichten, Pfeile und „…“ bleiben mit oben stehen: Mittags öffnet der Kalender gerollt, der Titel ist dann nicht im Bild */
+  .kh-zeile{position:sticky;top:0;z-index:5;display:flex;align-items:center;margin:0 -16px;padding:0 0 0 8px;background:var(--bg);}
+  .kh-ansichten{display:flex;flex-direction:row;gap:0;margin-right:auto;}
+  .kh-ansichten a{display:grid;place-items:center;min-width:44px;height:44px;color:var(--muted);font-size:15px;font-weight:600;text-decoration:none;}
+  .kh-ansichten span{display:grid;place-items:center;height:34px;padding:0 clamp(6px,calc((100vw - 340px)/6),14px);border-radius:17px;}
+  .kh-ansichten a[aria-current]{color:var(--txt);} .kh-ansichten a[aria-current] span{background:var(--surface-2);}
+  .kh-ik{display:grid;place-items:center;flex:0 0 44px;height:44px;padding:0;border:0;border-radius:22px;background:none;color:var(--txt);cursor:pointer;}
+  .kh-ik:active,.kh-text:active,.kh-woche button:active,.kh-koepfe button:active{background:var(--surface-2);}
+  .kh-text{flex:none;min-height:44px;padding:0 8px;border:0;border-radius:22px;background:none;color:var(--akzent-dark);font:700 15px var(--f-text);cursor:pointer;}
+  .kh-suche{display:flex;align-items:center;gap:4px;margin-right:-8px;padding:4px 0 8px;} .kh-suche[hidden]{display:none;}
+  .kh .k-suche-erg{overflow-wrap:anywhere;border:0;border-radius:18px;background:var(--surface-2);} .kh .k-suche-erg .knopf{min-height:44px;padding:0 9px;border:0;background:var(--surface);} .kh .k-sprung{gap:8px;}
+
+  /* Darunter bleiben stehen: Wochenstreifen, Fahrlehrer, aktive Filter */
+  .kh-klebt{position:sticky;top:44px;z-index:4;margin:0 -16px;background:var(--bg);border-bottom:1px solid var(--line-soft);}
+  .kh-woche{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:4px 10px 0;}
+  .kh-woche button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;min-height:60px;padding:0;border:0;border-radius:16px;background:none;color:var(--muted);font:400 14px/19px var(--f-text);cursor:pointer;}
+  .kh-woche b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--txt);font:700 17px var(--f-kopf);}
+  .kh-woche .heute{color:var(--akzent-dark);font-weight:600;} .kh-woche .heute b{border:2px solid var(--gruen-voll);color:var(--akzent-dark);}
+  .kh-woche [aria-pressed="true"]{color:var(--txt);font-weight:600;} .kh-woche [aria-pressed="true"] b{border:0;background:var(--ink);color:var(--ink-auf);}
+  .kh-filter{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 8px 0 16px;font-size:15px;line-height:1.3;}
+  .kh-filter>span{flex:1 1 0;min-width:0;overflow-wrap:anywhere;}
+  #khInhalt>.kh-filter{margin:0 -16px;}
+  .kh-kopfreihe{position:relative;padding-left:var(--kh-achse);}
+  .kh-heute{position:absolute;left:0;top:0;bottom:0;width:var(--kh-achse);padding:0;border:0;background:none;color:var(--akzent-dark);font:700 14px var(--f-text);cursor:pointer;}
+  .kh-koepfe,.kh-rollt{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;} .kh-koepfe::-webkit-scrollbar,.kh-rollt::-webkit-scrollbar{display:none;}
+  .kh-reihe{position:relative;display:grid;gap:var(--kh-luecke);width:max-content;padding-right:var(--kh-rand);}
+  .kh-koepfe button,.kh-wtag,.kh-fl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;} .kh-koepfe button,.kh-wtag{min-height:64px;padding:2px 0 4px;border:0;border-radius:16px;background:none;color:var(--txt);font:600 14px/18px var(--f-text);}
+  .kh-koepfe button{cursor:pointer;} .kh-fl{position:sticky;left:4px;right:4px;max-width:100%;} /* breite Spalte: Der Kreis bleibt im Bild, solange die Spalte zu sehen ist */
+  .kh-kreis{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--surface-2);font:700 15px var(--f-kopf);}
+  .kh-koepfe [aria-pressed="true"] .kh-kreis{background:var(--ink);color:var(--ink-auf);}
+  .kh-name{display:flex;max-width:100%;white-space:pre;} .kh-name>span{overflow:hidden;text-overflow:ellipsis;}
+  .kh-wtag{position:relative;gap:0;padding:4px 0;font-weight:400;color:var(--muted);} .kh-wtag b{font:700 17px/22px var(--f-kopf);color:var(--txt);} .kh-wtag.heute>span:nth-child(2){color:var(--akzent-dark);font-weight:700;}
+  .kh-wtag.heute b{padding:0 7px;border-radius:12px;background:var(--gruen-voll);color:var(--auf-gruen);}
+  .kh-satz{margin:12px 0 4px;color:var(--muted);font-size:15px;line-height:1.4;}
+
+  /* Gitter: Stunden und Jetzt-Linie stehen, nur .kh-rollt bewegt sich seitlich */
+  .kh-gitter{position:relative;margin:0 -16px;padding:10px 0 14px;}
+  .kh-stunde{position:absolute;left:10px;right:var(--kh-rand);border-top:1px solid var(--line-soft);pointer-events:none;}
+  .kh-stunde span{position:absolute;top:-10px;left:0;padding-right:6px;background:var(--bg);color:var(--muted);font:600 14px/20px var(--f-kopf);} .kh-stunde.verdeckt span{visibility:hidden;}
+  .kh-jetzt{position:absolute;left:4px;right:var(--kh-rand);height:2px;background:var(--gruen-voll);pointer-events:none;} .kh-jetzt[hidden],.kh-strich[hidden]{display:none;}
+  .kh-jetzt span{position:absolute;left:0;top:-10px;padding:0 3px;border-radius:11px;background:var(--gruen-voll);color:var(--auf-gruen);font:700 14px/22px var(--f-kopf);}
+  .kh-jetzt.nur-uhr{background:none;} .kh-strich{position:absolute;left:0;right:0;height:2px;background:var(--gruen-voll);pointer-events:none;}
+  .kh-weiter .kh-stunde,.kh-weiter .kh-jetzt{right:0;}
+  .kh-rollt{position:relative;margin-left:var(--kh-achse);overflow-y:hidden;}
+  .kh .k-spalte{position:relative;min-width:0;} .kh .k-flaeche{background:none;border-radius:0;cursor:pointer;}
+
+  /* Ein Termin: vorbei weiß mit Rand, läuft grün, kommt grau. Was die Farbe sagt, steht auch als Wort da */
+  .kh .kh-block.k-termin{position:absolute;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:0;margin:0;padding:5px 3px 5px 7px;border:0;outline:none;border-radius:13px 13px 13px 4px;background:var(--surface-2);box-shadow:none;color:var(--txt);font:400 14px/17px var(--f-text);text-align:left;overflow:hidden;cursor:pointer;}
+  .kh .kh-block.k-termin :is(b,span){display:block;flex:none;min-width:0;margin:0 0 -3px;padding:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0;color:inherit;font-size:14px;line-height:inherit;} .kh .kh-block.k-termin b{font-weight:700;} .kh .kh-block.k-termin b::before{display:none;}
+  .kh .kh-block.k-termin .k-zeit{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .kh .kh-block.k-termin .kh-w{position:static;font-size:13px;font-weight:600;} .kh .kh-block.k-termin .still{font-weight:400;} .kh .kh-block.k-termin .umbruch{white-space:normal;overflow-wrap:break-word;hyphens:auto;} .kh .kh-block.k-termin .rot{color:var(--rot);} .kh .kh-block.k-termin .gelb{color:var(--gelb);}
+  .kh .kh-block.k-termin .eng{font-size:13px;letter-spacing:-.025em;}
+  .kh .kh-block.k-termin.knapp{padding-inline:5px 3px;} .kh .kh-block.k-termin.kurz{padding-block:0;justify-content:center;line-height:16px;} .kh .kh-block.k-termin.kurz :is(b,span){margin-bottom:-2px;padding-bottom:2px;}
+  .kh .kh-block.k-termin:is(.vorbei,.aus){outline:1px solid var(--line);outline-offset:-1px;background:var(--bg);color:var(--muted);}
+  .kh .kh-block.k-termin.laeuft:not(.block){background:var(--gruen-voll);color:var(--auf-gruen);} .kh .kh-block.k-termin.laeuft:not(.block) :is(.k-zeit,.kh-w){color:inherit;}
+  .kh .kh-block.k-termin.block{background:var(--bg);outline:1.5px dashed var(--feld);outline-offset:-1.5px;} .kh .kh-block.k-termin.block.vorbei{color:var(--muted);}
+  .kh .kh-block.k-termin.breit{padding-inline:11px;line-height:19px;} .kh .kh-block.k-termin.breit :is(.k-zeit,.kh-w):not(.eng){font-size:15px;} .kh .kh-block.k-termin.breit b:not(.eng){font-size:16px;}
+  .kh .kh-block.k-termin.breit.kurz{line-height:16px;} .kh .kh-block.k-termin.breit.kurz :is(.k-zeit,.kh-w):not(.eng){font-size:14px;} .kh .kh-block.k-termin.breit.kurz b:not(.eng){font-size:15px;} .kh .kh-block.k-termin.breit.kurz:not(.dicht) b{line-height:17px;}
+  .kh .kh-block.k-termin.dicht.dicht{line-height:14px;} .kh .kh-block.k-termin.dicht.dicht.dicht .kh-w{font-size:13px;} .kh .kh-block.k-termin.dicht.dicht.dicht b:not(.eng){font-size:14px;} /* viele Wörter in einem kurzen Termin: Zeilen rücken zusammen */
+  .kh .kh-block.k-termin .kh-zusammen{display:flex;gap:8px;} .kh .kh-block.k-termin .kh-zusammen>span:last-child{flex:0 1 auto;} .kh .kh-block.k-termin .kh-oben{display:flex;gap:3px;} .kh .kh-block.k-termin .kh-oben>span{overflow:visible;}
+  .kh .kh-block.k-termin:active{filter:brightness(.95);}
+  .kh :is(a,button):focus-visible,.kh .kh-block.k-termin:focus-visible,.kh-filterknopf:focus-visible,.kh-mehr :is(button,input):focus-visible{outline:3px solid var(--akzent-dark);outline-offset:-3px;}
+
+  /* Monat und Jahr: über die ganze Breite, damit die Tage groß genug sind */
+  .kh-lang{display:none;}
+  .kh-monat .monat,.kh-jahr .jahr{margin:4px -12px 0;}
+  .kh .m-kopf,.kh .m-raster{gap:4px;} .kh .m-kopf span{padding:4px 0;font-weight:400;text-align:center;}
+  .kh .m-tag{align-items:center;gap:1px;min-width:0;min-height:80px;padding:6px 1px;border:0;border-radius:12px;background:var(--surface);text-align:center;}
+  .kh .j-tag{background:var(--surface);} .kh :is(.m-tag,.j-tag).h1{background:var(--surface-2);} .kh :is(.m-tag,.j-tag).h2{background:var(--flaeche-2);} .kh :is(.m-tag,.j-tag).h3{background:color-mix(in srgb,var(--gold) 34%,var(--surface));} .kh :is(.m-tag,.j-tag).h4{background:color-mix(in srgb,var(--rot) 26%,var(--surface));}
+  .kh .m-nr{font:700 17px/24px var(--f-kopf);} .kh .m-anz,.kh .m-ue{font-size:14px;color:var(--txt);white-space:nowrap;} .kh .m-tag.fremd :is(.m-nr,.m-anz,.m-ue){color:var(--muted);}
+  .kh .jahr{grid-template-columns:repeat(auto-fill,minmax(326px,1fr));gap:20px 16px;}
+  .kh .j-monat{padding:0;border:0;border-radius:0;} .kh .j-titel{display:flex;align-items:center;min-height:44px;margin:0;padding-left:4px;font:700 19px var(--f-kopf);}
+  .kh .j-kopf span{font-size:14px;font-weight:400;color:var(--muted);} .kh .j-tag{min-height:44px;font-size:15px;}
+  @media (min-width:600px){.kh-lang{display:inline;} .kh-knapp{display:none;} .kh .m-tag{padding-inline:4px;}}
 }
 @media screen and (max-width:379px){
   .h-filter button{padding:0 11px;}
+  .h-kalender body[data-bereich="kalender"] .kopf :is(.status,#statusText,#kPlatz){font-size:14px;} .h-kalender .kopf #kPlatz{padding:0 8px;} .h-kalender body[data-bereich="kalender"] #neuLaden{margin-inline:-3px -10px;} /* „Wer hat Platz?“ passt neben „Donnerstag, Stand 09:30“ */
+  .h-kalender{--kh-rand:4px;} /* wie khRand() in buero-handy.js: mehr Platz für die Namen */
   .h-ring em span{display:none;} /* nur die Uhrzeit, sonst stoßen die Schilder aneinander */
 }
 /* Handy flach (quer, bis 900 px breit): schmale Leiste, Symbol neben dem Wort */
@@ -273,6 +364,11 @@
   .h-an .h-leiste{padding-top:0;padding-bottom:env(safe-area-inset-bottom);}
   .h-an .h-leiste a,.h-an .h-leiste button{flex-direction:row;justify-content:center;gap:6px;min-height:48px;}
   .h-an .h-bild{width:44px;height:30px;}
+  /* Kalender: Nur die Köpfe bleiben stehen (--kh-weg setzt khMalen), der Titel und der Stand teilen sich eine Zeile */
+  .kh-zeile{position:static;} .kh-klebt{top:calc(-1*var(--kh-weg,0px));}
+  .h-kalender body[data-bereich="kalender"] .kopf::before{display:none;} .h-kalender body[data-bereich="kalender"] .kopf :is(.status,#neuLaden,.kopf-aktionen){order:1;max-width:none;}
+  .kh-woche{padding-block:0;} .kh-woche button{flex-direction:row;justify-content:center;gap:5px;min-height:44px;} .kh-woche b{width:36px;height:36px;font-size:16px;}
+  .kh-koepfe button{min-height:44px;padding:0;} .kh-fl{flex-direction:row;gap:4px;left:1px;right:1px;} .kh-kreis{width:32px;height:32px;font-size:14px;} .kh-name{flex:0 1 auto;min-width:0;}
   .h-klebt{position:static;} #btfOhne,.h-schueler .h-zeile{scroll-margin-top:8px;}
 }
 
@@ -305,9 +401,18 @@
   .h-gespraech footer .knopf{flex:1 1 0;min-height:48px;border:0;font-weight:700;} .h-gespraech footer .knopf:not(.haupt){background:var(--surface-2);}
   .h-gespraech footer .knopf.haupt{background:var(--gruen-voll,#2f6b47);color:var(--auf-gruen,#fff);}
 }
+/* „Mehr zum Kalender“: Blatt von unten. Ohne „h-an“ und ohne Breite, damit es auch nach dem Drehen stimmt */
+@media screen{
+  .dialog.kh-mehr{width:100vw;max-width:640px;max-height:92dvh;margin:auto auto 0;border-radius:22px 22px 0 0;background:var(--bg);box-shadow:none;}
+  .kh-mehr .dialog-form{max-height:92dvh;} .kh-mehr .dialog-form header{padding:12px 8px 8px 20px;border:0;} .kh-mehr .dialog-form h2{font-size:21px;font-weight:800;} .kh-mehr header .knopf{border:0;background:none;}
+  .kh-mehr .dialog-form footer{display:none;} .kh-mehr .dialog-inhalt{padding:0 0 calc(12px + env(safe-area-inset-bottom));}
+  .kh-mehr .ma-menue{position:static;min-width:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;}
+  .kh-mehr .ma-menue :is(button,label){display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:0 20px;border:0;border-top:1px solid var(--line-soft);border-radius:0;font:600 16px/1.3 var(--f-text);}
+  .kh-mehr input{min-height:44px;padding:0 12px;border:1.5px solid var(--feld);border-radius:22px;background:var(--bg);color:var(--txt);font:400 16px var(--f-text);}
+}
 /* Ausdruck vom Handy aus: nur Text, ohne Knöpfe und Kreise */
 @media print{
-  .h-filter,.h-kreise,.h-oeffner,.h-haken,.h-holen,.h-fuss,.h-kreis,.h-rest summary,.h-suche,.h-klebt{display:none !important;}
+  .h-filter,.h-kreise,.h-oeffner,.h-haken,.h-holen,.h-fuss,.h-kreis,.h-rest summary,.h-suche,.h-klebt,.kh{display:none !important;} /* .kh: Vor dem Drucken setzt buero-handy.js die gewohnte Kalender-Seite ein. Chrome zählt die Blätter schon davor, ohne diese Regel kämen leere Seiten dazu */
   .h-zeile{display:block;width:100%;padding:4pt 0;border:0;border-bottom:.5pt solid #bbb;background:none;color:#111;font:inherit;text-align:left;text-decoration:none;}
   .h-name,.h-satz,.h-rechts,.h-zwei{display:block;} .h-hinweis::before{content:", ";} .h-name{font-weight:700;}
 }
