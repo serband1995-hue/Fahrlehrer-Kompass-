@@ -9762,12 +9762,24 @@ function fokusSetzen(sid,text,meldung){
   const hol=()=>_fsAgg?null:DB.students.find(x=>x.id===sid), s=hol(), konto=_authUser&&_authUser.id; if(!s)return false;
   if(_tabFremd()){ _tabHinweis(); return false; } // ein anderes Fenster speichert: save() täte hier nichts
   const neu=text||"", alt={next:s.next,nextLs:s.nextLs};
-  const setze=(x,o)=>{ ["next","nextLs"].forEach(k=>{ if(o[k]===undefined)delete x[k]; else x[k]=o[k]; }); save(); _fokusNeuZeichnen(sid); };
+  const setze=(x,o)=>{ ["next","nextLs"].forEach(k=>{ if(o[k]===undefined)delete x[k]; else x[k]=o[k]; }); save(); _fokusNeuZeichnen(sid); _fokusRuheBis=performance.now()+600; };
   setze(s,{next:neu,nextLs:neu||undefined});
   toastUndo(meldung,()=>{ const x=hol(); if(!x||!_authUser||_authUser.id!==konto||(x.next||"")!==neu)return; if(_tabFremd()){ _tabHinweis(); return; } setze(x,alt); });
   return true;
 }
-function _fokusNeuZeichnen(sid){ const l=_navStack[_navStack.length-1]; if(l&&l.name==="routeDetail"&&l.args[0]===sid)_akteNeuZeichnen(sid); else if(window.TLS)TLS.auffrischen(); }
+function _fokusNeuZeichnen(sid){ const l=_navStack[_navStack.length-1]; if(l&&l.name==="routeDetail"&&l.args[0]===sid){ _akteNeuZeichnen(sid); return; } if(window.TLS)TLS.auffrischen(); _fokusZeileNeu(sid); }
+// Schülerliste und „Heute“ (Rückgängig von dort aus): nur die eine Zeile tauschen. So bleiben Rollstand, Suche, Filter und offene Gruppen, wie sie sind.
+function _fokusZeileNeu(sid){
+  const s=DB.students.find(x=>x.id===sid); if(!s)return;
+  const karte=[...document.querySelectorAll("#view .s-card")].find(c=>c.dataset.id===sid), sub=karte&&karte.querySelector(".sr-sub");
+  if(sub){ let h; try{ h=_h2Hinweise().find(x=>x.sid===sid); }catch(e){} const z=_slZusatz(s,{[sid]:h}); sub.className="sr-sub "+z.k; sub.textContent=z.text; }
+  const heute=[...document.querySelectorAll("#view .h2-jetzt-mitte[data-h2akte]")].find(m=>m.dataset.h2akte===sid), f=heute&&heute.querySelector(".h2-jetzt-fokus");
+  if(f)f.textContent="Fokus: "+_fokusAnzeige(autoNext(s).text);
+}
+// Nach dem Übernehmen, Entfernen oder Rückgängig rutscht ein anderer Knopf unter den Finger: 600 ms lang zählt kein Tipp (Doppeltipp).
+// Ohne Fokus aus dem Lernstand wird das nie gesetzt.
+let _fokusRuheBis=0;
+document.addEventListener("click",e=>{ if(performance.now()<_fokusRuheBis){ e.stopImmediatePropagation(); e.preventDefault(); } },true);
 
 /* ============================================================
    HELFER

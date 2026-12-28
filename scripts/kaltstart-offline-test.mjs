@@ -119,7 +119,7 @@ try {
   await page.evaluate(() => routeDetail("s4")); await warte(page, 600); await page.tap("#tfKarte button"); await warte(page, 600); await page.tap("#tfLernstand"); await warte(page, 900);
   const t = await page.evaluate(() => document.querySelector("#view").innerText.replace(/\s+/g, " "));
   pruefe("D18a Lernstand ohne Netz: Seite da, „Stand aus dem Handy“, Vorschläge mit Grund", /Stand aus dem Handy/.test(t) && /Zebrastreifen Eingriff am 20\.12\. Ampel Fehler am 20\.12\. Schulterblick fehlt/.test(t), t.slice(0, 300));
-  await page.tap("#tlsNehmen"); await warte(page, 300);
+  await page.tap("#tlsNehmen"); await warte(page, 700);
   pruefe("D18b Übernehmen geht ohne Netz und liegt im Gerät", await page.evaluate(() => { const s = JSON.parse(localStorage.getItem(STORE_KEY)).students.find((x) => x.id === "s4"); return s.next === "Zebrastreifen und Ampel" && /Steht in der Akte/.test(document.querySelector("#view").innerText); }));
   await page.tap("#tlsWeg"); await warte(page, 300); pruefe("D18c Entfernen auch", await page.evaluate(() => !DB.students.find((x) => x.id === "s4").next));
 } catch (e) { pruefe("D18 Lernstand nach dem Kaltstart", false, String(e).slice(0, 300)); }

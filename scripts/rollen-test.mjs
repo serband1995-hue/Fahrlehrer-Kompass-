@@ -425,7 +425,7 @@ for (const R of ROLLEN) {
       }, R.prof.rolle === "super_admin"));
       // Lernstand (Stufe D): solange der Schalter aus ist, nur beim Super-Admin. Für alle anderen bleiben Akte, Fokus und Nachricht genau wie bisher.
       if (R.eigen) await pruefe("R48b", `${P} Lernstand der Testfahrt: ${R.prof.rolle === "super_admin" ? "erreichbar" : "nirgends zu sehen, Fokus und Nachricht wie bisher"}`, () => page.evaluate(async (soll) => {
-        const s = DB.students.find((x) => x.name === "Rollen Muster"); if (!s) return "Schüler fehlt"; const f = [], titel = () => document.getElementById("tbTitle").textContent, vorher = titel(), pause = () => new Promise((o) => setTimeout(o, 300)), alt = s.next;
+        const s = DB.students.find((x) => x.name === "Rollen Muster"); if (!s) return "Schüler fehlt"; const f = [], titel = () => document.getElementById("tbTitle").textContent, vorher = titel(), pause = (ms = 300) => new Promise((o) => setTimeout(o, ms)), alt = s.next;
         try {
           routeTestfahrtStand(s.id); await pause(); if (soll) return titel() === "Lernstand" && document.querySelector(".tls-seite") ? null : "Seite fehlt: " + titel();
           if (titel() !== "Schülerdatei") f.push("Seite „" + titel() + "“ statt der Akte"); if (document.querySelector(".tls-seite,.tls-kurz,#tfLernstand,#fokusWeg")) f.push("Teile des Lernstands sichtbar");
@@ -433,8 +433,11 @@ for (const R of ROLLEN) {
           // Ein älterer Fokus: gleiche Anzeige, kein neuer Knopf, steht weiter in der Nachricht
           s.next = "Muster-Fokus"; routeDetail(s.id); await pause(); if (!/Muster-Fokus/.test(document.querySelector(".akte-blick").innerText) || document.getElementById("fokusWeg")) f.push("Akte mit älterem Fokus verändert");
           const id = stufenFor(s)[0].items[0].id, kopie = JSON.parse(JSON.stringify(s)); kopie.plan.ampeln[id] = "gruen"; kopie.plan.ampelnZeit = { [id]: new Date().toISOString() }; if (!/Muster-Fokus/.test(stundenProtokollText(kopie, todayISO()) || "")) f.push("Nachricht ohne den älteren Fokus");
+          // Ein Fokus aus dem Lernstand (Schalter ging wieder aus): „Entfernen“ bleibt da und wirkt, sonst käme er nie mehr weg
+          if (TF.an()) f.push("Schalter ist an, der Fall prüft nichts"); s.next = s.nextLs = "Muster-Lernstand"; routeDetail(s.id); await pause(); const weg = document.getElementById("fokusWeg");
+          if (!weg || weg.getBoundingClientRect().height < 47.5) f.push("Fokus aus dem Lernstand: „Entfernen“ fehlt"); else { weg.click(); await pause(650); if (DB.students.find((x) => x.id === s.id).next || /Muster-Lernstand/.test(document.querySelector(".akte-blick").innerText) || document.getElementById("fokusWeg")) f.push("„Entfernen“ wirkt nicht"); }
           return f.length ? f.join("; ") : null;
-        } finally { if (alt === undefined) delete s.next; else s.next = alt; if (/Schüler/.test(vorher)) routeHome(); }
+        } finally { delete s.nextLs; { const t = document.getElementById("toast"); clearTimeout(t._t); t._undos = null; t.className = "toast"; t.innerHTML = ""; } if (alt === undefined) delete s.next; else s.next = alt; if (/Schüler/.test(vorher)) routeHome(); }
       }, R.prof.rolle === "super_admin"));
     }
     // K3 (22.11.2026): Menüpunkt „Buchungs-QR fürs Auto“ nur mit eigenem Buchungslink und nur in der eigenen Ansicht

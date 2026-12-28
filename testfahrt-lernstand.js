@@ -12,19 +12,20 @@
   const uid = () => (typeof _authUser !== "undefined" && _authUser ? _authUser.id : null);
   const schueler = (sid) => (DB.students || []).find((x) => x.id === sid);
   const da = () => document.querySelector("#view .tls-seite[data-stand]");
-  const klasse = (s) => TK.klasse(s.form), und = (l) => l.join(" und "), mal = (n) => (n === 1 ? "einmal" : n + " Mal");
+  const klasse = (s) => TK.klasse(s.form), mal = (n) => (n === 1 ? "einmal" : n + " Mal");
   const gross = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const PFEIL = '<svg class="tf-li" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 5.5 16 12 9.5 18.5"/></svg>', AUF = PFEIL.replace("M9.5 5.5 16 12 9.5 18.5", "M6 9.5 12 15.5 18 9.5");
   const lage = (sid) => { const s = schueler(sid); return s ? TL.lernstand(TF.fahrten(sid), klasse(s)) : null; };
 
-  TLS.hat = (sid) => { try { const L = lage(sid); return !!L && L.n > 0; } catch (x) { return false; } };
   // Für die Karte in der Akte. Ein Fehler hier darf die Karte nie aufhalten.
   TLS.kurz = (sid) => { try { const L = lage(sid), v = L ? TL.vorschlaege(L) : []; return v.length ? "Üben: " + TL.fokusText(v) : ""; } catch (x) { return ""; } };
+  // Die Zeile auf der Testfahrt-Seite, unten im obersten Kasten. ueben: auch zeigen, was zu üben ist. Leer, solange es in dieser Klasse keine Fahrt gibt.
+  TLS.zeile = (sid, ueben) => { try { const L = lage(sid), t = ueben ? TLS.kurz(sid) : ""; return L && L.n ? `<button type="button" class="tls-zeile" id="tfLernstand"><span><b>Lernstand</b>${t ? `<span class="tls-kurz">${e(t)}</span>` : ""}</span>${PFEIL}</button>` : ""; } catch (x) { return ""; } };
 
   // Offene Klappen je Konto und Schüler, nur im Arbeitsspeicher. Sonst merkt sich diese Datei nichts.
-  let klappen = new Map(), gemalt = "";
+  let klappen = new Map(), gemalt = "", strecken = ""; // strecken: "neu" = gerade vom Server, "alt" = Abruf ging nicht, "" = noch keine Antwort
   const offen = (sid) => { const k = uid() + "|" + sid; if (!klappen.has(k)) klappen.set(k, new Set()); return klappen.get(k); };
-  TLS.vergessen = () => { klappen = new Map(); gemalt = ""; };
+  TLS.vergessen = () => { klappen = new Map(); gemalt = ""; strecken = ""; };
 
   /* ---------- Teile der Seite ---------- */
   const hinweise = (sid, L) => {
@@ -42,7 +43,7 @@
     const ohne = L.fahrten.slice(-2).filter((a) => a.eingriffeOhne > 0).reverse();
     const text = TL.fokusText(v), steht = String(s.next || ""), gleich = !!text && steht === text;
     return `<section class="tf-kasten tls-ueben"><b>Als Nächstes üben</b>
-      ${ohne.map((a) => { const t = TL.tag(a.beginn); return `<div class="tls-ohne"><span>${a.eingriffeOhne === 1 ? "1 Eingriff" : a.eingriffeOhne + " Eingriffe"} ohne Schild${t ? " am " + t : ""}</span><button type="button" class="tf-textlink" data-fahrt="${e(a.id)}">Fahrt ansehen</button></div>`; }).join("")}
+      ${ohne.map((a) => { const t = TL.tag(a.beginn); const satz = `${a.eingriffeOhne === 1 ? "1 Eingriff" : a.eingriffeOhne + " Eingriffe"} ohne Schild${t ? " am " + t : ""}`; return `<button type="button" class="tls-ohne" data-fahrt="${e(a.id)}" aria-label="${satz}, Fahrt ansehen"><span>${satz.replace("am ", "am\u00a0")}</span>${PFEIL}</button>`; }).join("")}
       ${v.map((x) => { const p = punktVon(x.punkt); return `<div class="tls-punkt"><span class="tls-bild">${bildVon(x)}</span><span class="tls-text"><b>${e(x.name)}</b><span>${e(x.grund.replace(/ am (?=\d)/g, " am\u00a0"))}</span>${p ? `<span>${e(p)}</span>` : ""}</span></div>`; }).join("")}
       ${v.length ? `<span class="tls-satz">${L.n === 1 ? "Aus einer Fahrt" : `Aus ${L.n} Fahrten`}. Du entscheidest.</span>` : ohne.length ? "" : `<span class="tls-satz">${L.bewertet || L.leicht || L.erheblich ? "Gerade fällt nichts auf." : "Noch keine Stelle bewertet."}</span>`}
       ${v.length && !gleich ? `<button type="button" class="tf-voll tls-knopf" id="tlsNehmen" data-text="${e(text)}">Als nächsten Fokus nehmen</button>` : ""}
@@ -57,18 +58,20 @@
     const kurz = (x) => x.k === "sonder" || x.k === "theorie";
     const zeile = (x) => `<div class="tls-${x.art}"><span>${e(x.name)}</span><b>${e(x.wert)}</b></div>`;
     const oben = z.filter((x) => !kurz(x)), unten = z.filter(kurz);
-    return `<section class="tf-kasten tls-fakten"><b>${L.n ? "Fakten der letzten Fahrt" : "Fakten"}</b>${oben.length ? `<div class="tls-lang">${oben.map(zeile).join("")}</div>` : ""}${unten.length ? `<div class="tls-paar">${unten.map(zeile).join("")}</div>` : ""}${L.n ? '<p class="tf-klein">Die Entscheidung triffst du.</p>' : ""}</section>`;
+    return `<section class="tf-kasten tls-fakten"><b>${L.n ? "Letzte Testfahrt" : "Ausbildung"}</b>${oben.length ? `<div class="tls-lang">${oben.map(zeile).join("")}</div>` : ""}${unten.length ? `${oben.length ? '<p class="tls-zwischen">Ausbildung</p>' : ""}<div class="tls-paar">${unten.map(zeile).join("")}</div>` : ""}</section>`;
   }
 
   function streckeHTML(v) {
     if (typeof SK === "undefined" || !window.STR || !STR.aktiv || !STR.aktiv() || !STR.liste_) return "";
-    const r = TL.strecken(v.filter((x) => x.o).map((x) => x.o), STR.liste_(), SK.SCHILDER.map((x) => x.k).filter(TL.istSituation)); if (r.stand === "kein_ziel") return "";
+    const r = TL.strecken(v.filter((x) => x.o).map((x) => x.o), STR.liste_(), SK.SCHILDER.map((x) => x.k).filter(TL.istSituation)); if (r.stand === "kein_ziel" || r.stand === "kein_schild_moeglich") return "";
+    // „Es gibt keine“ stimmt nur mit frischem Stand. Ohne Antwort vom Server steht hier lieber nichts.
+    if (strecken !== "neu" && (r.stand === "keine_strecke" || (strecken === "alt" && r.stand !== "passt"))) return "";
     const namen = (l) => l.map(TK.ortName);
-    const satz = { kein_schild_moeglich: `Für ${und(namen(r.ohneSchild))} gibt es auf Strecken kein Schild.`, keine_strecke: "Keine Strecke gefunden.",
+    const satz = { keine_strecke: "Noch keine Strecke angelegt.",
       keine_schilder: `${r.anzahl === 1 ? "Auf eurer Strecke" : `Auf euren ${r.anzahl} Strecken`} sind noch keine Schilder eingetragen. Mit Schildern steht hier die passende Strecke.`, nichts_passend: `Auf keiner Strecke gibt es: ${namen(r.nichtDabei).join(", ")}.` }[r.stand];
     // Was auf keiner Strecke vorkommt, steht einmal unten und nicht noch einmal bei jeder Strecke
     const knopf = (x) => `<button type="button" class="tls-strecke" data-strecke="${e(x.id)}"><span class="tls-text"><b>${e(x.name)}</b><span>${e(TL.streckenGrund(Object.assign({}, x, { fehlt: x.fehlt.filter((o) => !r.nichtDabei.includes(o)) })))}</span><span>${SK.kmText(x.laenge)}</span></span>${PFEIL}</button>`;
-    return `<section class="tf-kasten tls-strecken"><b>Passende Strecke</b>${satz ? `<span>${e(satz)}</span>${r.stand === "kein_schild_moeglich" ? "" : '<button type="button" class="tf-textlink" id="tlsStrecken">Strecken öffnen</button>'}`
+    return `<section class="tf-kasten tls-strecken"><b>Passende Strecke</b>${satz ? `<span>${e(satz)}</span><button type="button" class="tf-textlink" id="tlsStrecken">Strecken öffnen</button>`
       : `${knopf(r.liste[0])}${r.liste[1] ? `<span class="tls-oder">Oder</span>${knopf(r.liste[1])}` : ""}${r.nichtDabei.length ? `<span class="tls-satz">Auf keiner Strecke: ${e(namen(r.nichtDabei).join(", "))}</span>` : ""}<p class="tf-klein">Nach den Schildern, die ihr eingetragen habt.</p>`}</section>`;
   }
 
@@ -79,8 +82,8 @@
       return !t.length ? gross(mal(s.sicher)) + " sicher" : s.mal === 1 ? "Einmal " + t[0][1] : [`${s.mal} Mal bewertet`].concat(t.map((x) => mal(x[0]) + " " + x[1])).join(", "); };
     const zeichen = (s) => { const l = s.verlauf.slice(-5); return l.length < 2 ? "" : `<span class="tls-verlauf" role="img" aria-label="${e(l.map((x) => (TL.tag(x.beginn) + " " + WORT[x.stand]).trim()).join(", "))}">${l.map((x) => TK.standZeichen(x.stand === "erheblich" ? "fehler" : x.stand, x.stand === "erheblich")).join("")}</span>`; };
     const punkte = L.punkte.filter((p) => punktVon(p.k)).slice(0, 5), t = [];
-    if (L.situationen.length) t.push(klappe("sit", "Alle Situationen", L.situationen.map((s) => `<div class="tls-punkt"><span class="tls-bild tls-klein">${TK.bild({ k: "ort", o: s.o })}</span><span class="tls-text"><b>${e(s.name)}</b><span>${zahlen(s)}</span></span>${zeichen(s)}</div>`).join("")));
-    if (L.bereiche.length) t.push(klappe("fehler", "Häufigste Fehler", punkte.map((p) => `<p>${e(TK.punktText(p.k))}, ${mal(p.n)}</p>`).join("") + `<p class="tls-bereiche">${L.bereiche.map((b) => `<span>${e(TK.name(b.k))} ${mal(b.n)}</span>`).join("")}</p>`));
+    if (L.situationen.length) t.push(klappe("sit", "Alle Situationen", L.situationen.map((s) => `<div class="tls-punkt"><span class="tls-bild tls-klein">${TK.bild({ k: "ort", o: s.o })}</span><span class="tls-text"><b>${e(s.name)}</b><span>${zahlen(s)}</span>${zeichen(s)}</span></div>`).join("")));
+    if (L.bereiche.length) t.push(klappe("fehler", "Häufigste Fehler", punkte.map((p) => `<p>${e(TK.punktText(p.k))}, ${mal(p.n)}</p>`).join("") + `<p class="tls-zwischen">Nach Bereich</p>${L.bereiche.map((b) => `<p class="tls-bereich"><span>${e(TK.name(b.k))}</span><span>${mal(b.n)}</span></p>`).join("")}`));
     return t.length ? `<section class="tf-kasten tls-mehr">${t.join("")}</section>` : "";
   }
 
@@ -116,7 +119,7 @@
   function laden(sid) {
     const u = uid(), seite = da(), gilt = () => uid() === u && seite.isConnected && da() === seite;
     TF.standLaden().then(() => (gilt() && TF.an() ? TF.listeLaden(sid) : false)).then(() => { if (!gilt()) return; if (!TF.an()) routeDetail(sid); else TLS.auffrischen(); }).catch(() => {});
-    if (window.STR && STR.laden) Promise.resolve(STR.laden()).then(() => { if (gilt()) TLS.auffrischen(); }).catch(() => {});
+    if (window.STR && STR.laden) Promise.resolve(STR.laden()).catch(() => false).then((da2) => { if (uid() === u) strecken = da2 ? "neu" : "alt"; if (gilt()) TLS.auffrischen(); }).catch(() => {});
   }
   function nehmen(sid, text) { // text: genau das, was auf dem Schirm stand
     const s = schueler(sid); if (!s || !text || !TF.an()) return;
@@ -128,21 +131,23 @@
   const css = document.createElement("style"); css.id = "tls-css"; css.textContent = `
 .tls-kurz{display:-webkit-box !important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;}
 .tls-seite b{font-weight:600;}
+.tls-zeile:is(.tf-seite *){display:flex;align-items:center;gap:10px;width:calc(100% + 4px);min-height:52px;margin:10px 0 -7px;padding:9px 0;background:none;border:0;border-top:1px solid var(--tf-r);text-align:left;}.tls-zeile>span{flex:1;min-width:0;}.tls-zeile b{display:block;font-size:15px;line-height:1.4;color:var(--tf-g);}.tls-zeile .tls-kurz{-webkit-line-clamp:none;font-size:13.5px;font-weight:500;line-height:1.45;color:var(--tf-t2);}
+.tls-zeile:is(.tf-achtung *){border-top-color:#E0A73E;}.tls-zeile:is(.tf-achtung *) b{color:#2F6B47;}.tls-zeile:is(.tf-achtung *) .tls-kurz,.tls-zeile:is(.tf-achtung *) .tf-li{color:#4A3000;}
 .tls-punkt{display:flex;align-items:center;gap:14px;padding:11px 0;}.tls-punkt+.tls-punkt{border-top:1px solid var(--tf-r);}
 .tls-bild{flex:0 0 42px;height:42px;}.tls-bild svg{display:block;width:100%;height:100%;}.tls-bild.tls-klein{flex-basis:32px;height:32px;}
 .tls-text{flex:1;min-width:0;}.tls-text b,.tls-text span{display:block;overflow-wrap:anywhere;}.tls-text b{font-size:15.5px;line-height:1.35;hyphens:auto;}.tls-text span{font-size:13.5px;line-height:1.45;color:var(--tf-t2);}
-.tls-ueben>.tls-satz,.tls-strecken>.tls-satz{font-size:13.5px;color:var(--tf-t2);}.tls-ueben>.tls-punkt~.tls-satz{padding-top:9px;border-top:1px solid var(--tf-r);}
-.tls-ohne{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 16px;color:var(--tf-rot);font-weight:600;}.tls-seite .tls-ohne .tf-textlink{margin:0;}.tls-ohne:last-child{margin-bottom:-8px;}.tls-ohne+.tls-punkt{border-top:1px solid var(--tf-r);}
+.tls-ueben .tls-text b{font-size:18px;line-height:1.3;}.tls-ueben>.tls-satz,.tls-strecken>.tls-satz{font-size:13.5px;color:var(--tf-t2);}.tls-ueben>.tls-punkt~.tls-satz{padding-top:9px;border-top:1px solid var(--tf-r);}
+.tls-seite .tls-ohne{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 0;background:none;border:0;text-align:left;font-size:15px;line-height:1.4;font-weight:600;color:var(--tf-rot);}.tls-ohne>span{flex:1;min-width:0;}.tls-seite .tls-ohne+.tls-ohne{border-top:1px solid var(--tf-r);}.tls-ohne:last-child{margin-bottom:-8px;}.tls-ohne+.tls-punkt{border-top:1px solid var(--tf-r);}
 .tls-seite .tls-knopf{width:100%;margin-top:12px;}
 .tls-knopf+.tls-akte{padding-top:10px;}.tls-akte{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 16px;margin-bottom:-8px;font-size:14px;line-height:1.4;color:var(--tf-t2);}.tls-akte span{min-width:0;overflow-wrap:anywhere;}.tls-seite .tls-akte .tf-textlink{margin:0;font-size:14.5px;}
 .tls-lang>div,.tls-paar>div{min-width:0;padding:8px 0;}.tls-lang>div{border-bottom:1px solid var(--tf-r);}.tls-fakten div>span{display:block;font-size:13px;line-height:1.4;color:var(--tf-t2);}.tls-fakten div>b{display:block;font-size:15px;font-weight:500;line-height:1.4;overflow-wrap:anywhere;}
-.tls-paar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.2em),1fr));gap:0 16px;}.tls-fakten .tls-ernst>b{font-weight:600;color:var(--tf-rot);}.tls-fakten .tls-fehlt>b{font-weight:700;}.tls-fakten>.tf-klein{margin-top:6px;}
-.tls-seite .tls-strecke{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:9px 0;background:none;border:0;text-align:left;color:var(--tf-t);}.tls-strecke .tf-li,.tls-klappe .tf-li{flex:none;width:19px;height:19px;color:var(--tf-t2);}
+.tls-paar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.2em),1fr));gap:0 16px;}.tls-fakten .tls-ernst>b{font-weight:600;color:var(--tf-rot);}.tls-seite .tls-zwischen{margin:0;padding:12px 0 2px;font-size:13px;font-weight:600;line-height:1.4;color:var(--tf-t2);}.tls-fakten .tls-lang>div:last-child{border-bottom:0;}.tls-fakten .tls-lang+.tls-zwischen{border-top:1px solid var(--tf-r);}
+.tls-seite .tls-strecke{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:9px 0;background:none;border:0;text-align:left;color:var(--tf-t);}.tls-strecke .tf-li,.tls-ohne .tf-li,.tls-zeile .tf-li,.tls-klappe .tf-li{flex:none;width:19px;height:19px;color:var(--tf-t2);}
 .tls-oder{font-size:13px;color:var(--tf-t2);}.tls-strecken>.tf-klein{margin-top:4px;}
 .tls-mehr{padding-top:2px;padding-bottom:2px;}.tls-klappe+.tls-klappe{border-top:1px solid var(--tf-r);}.tls-klappe summary{display:flex;align-items:center;gap:8px;min-height:48px;list-style:none;font-weight:600;color:var(--tf-g);cursor:pointer;}
 .tls-klappe summary::-webkit-details-marker{display:none;}.tls-klappe summary>span{flex:1;min-width:0;}.tls-klappe[open] summary .tf-li{transform:rotate(180deg);}.tls-klappe>div{padding-bottom:8px;}.tls-klappe p{margin:0;padding:6px 0;font-size:14.5px;line-height:1.4;}
-.tls-klappe .tls-punkt{flex-wrap:wrap;gap:4px 12px;padding:9px 0;}.tls-klappe .tls-text{flex:1 1 9em;}.tls-verlauf{flex:none;margin-left:auto;display:flex;gap:4px;}.tls-verlauf svg{display:block;width:20px;height:20px;}
-.tls-klappe .tls-bereiche{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13.5px;color:var(--tf-t2);}`;
+.tls-klappe .tls-punkt{gap:12px;padding:9px 0;}.tls-text .tls-verlauf{display:flex;gap:4px;margin-top:5px;}.tls-verlauf svg{display:block;width:20px;height:20px;}
+.tls-klappe p+.tls-zwischen{margin-top:6px;border-top:1px solid var(--tf-r);}.tls-klappe .tls-bereich{display:flex;flex-wrap:wrap;gap:0 16px;}.tls-bereich>span{min-width:0;overflow-wrap:anywhere;}.tls-bereich>span+span{flex:none;margin-left:auto;color:var(--tf-t2);}`;
   document.head.appendChild(css);
   window.TLS = TLS;
 })();

@@ -76,6 +76,11 @@ L = TL.lernstand([amp("01", X("beo", 1, SB)), amp("02", X("beo", 1, SB)), amp("0
 eq("K18 alter Schulterblick begründet den neuen Fehler nicht", TL.vorschlaege(L).map((v) => [v.grund, v.punkt]), [["Fehler am 05.12.", null]]);
 eq("K18 die Gesamtliste behält ihn", [L.punkte, L.situationen[0].punkte], [[{ k: "schulterblick", n: 2 }], [{ k: "schulterblick", n: 2 }]]);
 L = TL.lernstand([amp("01", X("beo", 1, SB)), amp("02", X("beo", 1, { f: ["spiegel"] })), amp("03", X("beo", 1, SB))], "B"); eq("K18 der häufigste im Fenster", TL.vorschlaege(L)[0].punkt, "schulterblick");
+// K23 Punkte aus einem neueren Katalog verdrängen keinen bekannten. Ohne Katalog (OHNE_KATALOG=1) zählt nur die Häufigkeit.
+L = TL.lernstand([amp("01", X("beo", 1, { f: ["neu_neu", "schulterblick"] })), amp("02", X("beo", 1, { f: ["neu_neu"] }))], "B"); eq("K23 unbekannter Punkt häufiger: der bekannte steht da", TL.vorschlaege(L)[0].punkt, process.env.OHNE_KATALOG ? "neu_neu" : "schulterblick");
+eq("K23 gezählt wird er weiter", L.punkte, [{ k: "neu_neu", n: 2 }, { k: "schulterblick", n: 1 }]);
+eq("K23 nur ein unbekannter", TL.vorschlaege(TL.lernstand([amp("01", X("beo", 1, { f: ["neu_neu"] }))], "B"))[0].punkt, "neu_neu");
+{ const feld = TK.punktFeld; delete TK.punktFeld; try { eq("K23 ohne Katalog läuft der Kern weiter", TL.vorschlaege(L)[0].punkt, "neu_neu"); } finally { if (feld) TK.punktFeld = feld; } }
 // K19 „der letzten“, wenn nicht alle Fahrten gemeint sind
 const g = (t) => amp(t, X("gut", 1)), fe = (t, x) => amp(t, X("tem", 1, x)), leer = (t) => F(t, []);
 const satz = (...l) => V(TL.lernstand(l, "B"))[0][1];

@@ -81,8 +81,9 @@
     return { stufe, von: fenster.length, mit: schlecht.length, treffer: l.length, seit: l[l.length - 1].beginn, sicherDanach: fenster[fenster.length - 1].stand === "sicher" };
   };
 
-  // Der häufigste Fehlerpunkt, aber nur aus den Fahrten, die den Vorschlag begründen
-  TL.punktVon = (s) => { const z = {}; s.verlauf.slice(s.verlauf.length - s.von).filter((v) => v.stand !== "sicher").forEach((v) => dazu(z, v.punkte)); const r = rang(z); return r[0] ? r[0].k : null; };
+  // Der häufigste Fehlerpunkt, aber nur aus den Fahrten, die den Vorschlag begründen. Punkte aus einem neueren Katalog, die dieses Handy
+  // noch nicht kennt, stehen hinten an: Sie haben hier keinen Text. Ohne Katalog zählt nur die Häufigkeit.
+  TL.punktVon = (s) => { const z = {}; s.verlauf.slice(s.verlauf.length - s.von).filter((v) => v.stand !== "sicher").forEach((v) => dazu(z, v.punkte)); const r = rang(z), p = (TK.punktFeld && r.find((x) => TK.punktFeld(x.k))) || r[0]; return p ? p.k : null; };
 
   // Der Satz, warum etwas vorgeschlagen wird. Nur Zählbares. „der letzten“, sobald nicht alle Fahrten gemeint sind; kam die Stelle dazwischen nicht vor, steht auch das da.
   TL.grund = (v) => {
