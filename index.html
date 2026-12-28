@@ -4801,6 +4801,7 @@ function _tabUebernehmen() { try { localStorage.setItem(_TAB_KEY, _TAB_ID); } ca
 // Büro und reine Leitung haben in der App keinen eigenen Stand: dort weder Hinweis noch Neuladen (Prüf-Team W46).
 function _tabOhneStand() { try { return typeof _ohneEigenenStand === "function" && !!_authProfile && _ohneEigenenStand(); } catch (e) { return false; } }
 function _tabHinweis() {
+  if (window.SF && SF.offen()) return; // läge über dem Kopf mit ✕; SF ruft nach dem Beenden noch einmal hier an
   if (!_tabFremd() || _tabOhneStand() || document.getElementById("w46TabHinweis") || !document.body) return;
   const h = document.createElement("div"); h.id = "w46TabHinweis"; h.setAttribute("role", "alert");
   h.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;gap:10px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 10px 6px 14px;background:#92400e;color:#fff;font-size:13px;line-height:1.3;box-shadow:0 2px 8px rgba(0,0,0,.25);";
@@ -4816,7 +4817,7 @@ function _tabWiederDa() {
   if (document.visibilityState !== "visible") return;
   if (!_tabFremd() || _tabOhneStand()) { if (!_tabFremd()) _tabUebernehmen(); return; }
   let inArbeit = false;
-  try { const sh = document.getElementById("sheet"), a = document.activeElement; inArbeit = !!(sh && sh.classList.contains("open")) || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); } catch (e) {}
+  try { const sh = document.getElementById("sheet"), a = document.activeElement; inArbeit = !!(window.SF && SF.offen()) || !!(sh && sh.classList.contains("open")) || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); } catch (e) {}
   if (inArbeit) { _tabHinweis(); return; }
   // v220: Nicht schon vorher übernehmen. Fragt der Browser wegen ungespeicherter Änderungen nach und man bricht ab, bliebe dieses Fenster
   // sonst mit altem Stand und Schreibrecht stehen. So steht dann der Hinweis da, und es speichert nichts.
@@ -6414,8 +6415,8 @@ async function pullBueroNotizen(supa, ids){
 let _notizWarten = null, _notizWartezeit = 5000;
 function zeigeBueroNotizPopup(){
   clearTimeout(_notizWarten); if(!_authUser) return;
-  // Läuft eine Testfahrt oder eine Streckenaufnahme, wartet das Fenster: Es läge sonst mit Schülernamen über der Fahrt.
-  if((typeof TF!=="undefined"&&TF.offen&&TF.offen())||(typeof STR!=="undefined"&&STR.offen&&STR.offen())){ _notizWarten=setTimeout(zeigeBueroNotizPopup,_notizWartezeit); return; }
+  // Läuft eine Testfahrt, eine Streckenaufnahme oder das Nachfahren, wartet das Fenster: Es läge sonst mit Schülernamen über der Fahrt.
+  if((typeof TF!=="undefined"&&TF.offen&&TF.offen())||(typeof STR!=="undefined"&&STR.offen&&STR.offen())||(window.SF&&SF.offen())){ _notizWarten=setTimeout(zeigeBueroNotizPopup,_notizWartezeit); return; }
   if(document.getElementById("bueroNotizPopup")||Date.now()<_notizSpaeterBis) return;
   const offen=[];
   Object.keys(_bueroNotizen).forEach(sid=>_bueroNotizen[sid].forEach(n=>{ if(!n.gelesen) offen.push(n); }));
@@ -9087,7 +9088,7 @@ window.addEventListener("load", () => {
         const ov = document.getElementById("loginOverlay");
         const anmeldungOffen = ov && getComputedStyle(ov).display !== "none" && !ov.classList.contains("hidden");
         // auch nicht unter einem anderen Vollbild (Nutzungsbedingungen, Büro-Nachricht, Bio-Sperre) verstecken
-        const verdeckt = anmeldungOffen || ["agbGate", "bueroNotizPopup", "bioLockOverlay"].some((id) => { const x = document.getElementById(id); return x && getComputedStyle(x).display !== "none"; });
+        const verdeckt = anmeldungOffen || !!(window.SF && SF.offen()) || ["agbGate", "bueroNotizPopup", "bioLockOverlay"].some((id) => { const x = document.getElementById(id); return x && getComputedStyle(x).display !== "none"; });
         if (verdeckt) { if (n < 1800) setTimeout(() => zeige(n + 1), 1000); return; }
         toast(neu && neu.kurz ? neu.kurz : "Kompass wurde aktualisiert ✓");
         try { localStorage.setItem("serband-app-version", APP_VERSION); } catch (e) {}
@@ -9106,7 +9107,7 @@ const STORE_KEY="serband-app-v1";
    Wird in den Einstellungen angezeigt + für den Update-Hinweis genutzt. */
 // K1: voreingestellter Wetter-Ort (früh definiert, weil ensureDB ihn schon beim Start braucht)
 const WETTER_START={city:"Offenbach",lat:50.1006,lon:8.7665};
-const APP_VERSION="2026.12.26.4";
+const APP_VERSION="2026.12.28.1";
 try{const f=document.getElementById("drawerFoot"); if(f)f.textContent="Fahrlehrer-Kompass, Version "+APP_VERSION;}catch(e){}
 // Nutzungsbedingungen & Haftungsausschluss: Text und Version stehen seit v220 nur noch in nutzungsbedingungen.js (für App und Büro).
 // Fehlt die Datei (gesperrt, halb geladen), startet die App trotzdem: _agbNoetig() entscheidet dann ohne Version.
@@ -9829,10 +9830,28 @@ function countUp(el,target,suffix){ el.textContent=Math.round(target)+(suffix||"
 // W45: Läuft gerade ein Rückgängig-Hinweis, kommt eine normale Meldung in ein zweites Feld darüber – sie darf das Rückgängig
 // nicht wegnehmen (vorher: Knopf weg, Absage-Mail ging sofort raus, obwohl „Rückgängig“ noch angeboten war).
 function _undoLaeuft(){ const t=$("#toast"); return !!(t&&t.classList.contains("undo")&&t.classList.contains("show")&&t._undos&&t._undos.length); }
-function toast(m){if(window.KMELD)m=KMELD.inText(m);
+// Beim Nachfahren einer Strecke legt sich keine Meldung über die Fahrt: Alle warten und kommen nach dem Beenden nacheinander
+// (SF ruft _toastNachholen), erst wenn die Büro-Nachricht zu ist. Beginnt dabei eine neue Fahrt, wartet der Rest wieder.
+const _TOAST_MAX=8; var _toastWartet={undo:[],texte:[],uid:null}, _toastTakt=null, _toastGerade=null;
+function _toastMerken(){ const u=_authUser?_authUser.id:null; if(_toastWartet.uid!==u){ _toastWartet={undo:[],texte:[],uid:u}; _toastGerade=null; } return _toastWartet; } // nie die Meldung eines anderen Kontos
+// Zu viele: nur reine Bestätigungen („Kopiert ✓“) fallen weg, nie etwas vom Büro, ein Konflikt oder ein Fehler
+function _toastText(m){ const l=_toastMerken().texte; m=String(m); if(l.includes(m))return; l.push(m); if(l.length>_TOAST_MAX){ const i=l.findIndex(x=>/✓/.test(x)&&!/büro|fahrschul|konflikt|fehl|nicht|kein|ander|geändert|gelöscht|storn|abgesagt/i.test(x)); if(i>=0)l.splice(i,1); } }
+function _toastDauer(m){ return Math.min(6000,Math.max(1900,String(m).length*65)); }
+// Eine andere Meldung oder die Büro-Nachricht kommt dazwischen: Die gerade nachgeholte kommt danach noch einmal
+function _toastZurueck(){ if(!_toastGerade)return; const w=_toastMerken(), g=_toastGerade; _toastGerade=null; if(g&&Date.now()<g.bis)w.texte.unshift(g.text); }
+function _toastNachholen(){
+  clearTimeout(_toastTakt); if(!_authUser||(window.SF&&SF.offen()))return; const w=_toastMerken(), t=$("#toast"), zeigt=x=>!!(x&&x.classList.contains("show"));
+  if(document.getElementById("bueroNotizPopup"))_toastZurueck();
+  else {
+    if(w.undo.length&&!zeigt(t)){ const a=w.undo.shift(); toastUndo(...a); while(!a[3]&&w.undo.length&&!w.undo[0][3])toastUndo(...w.undo.shift()); }
+    if(w.texte.length&&!zeigt(_undoLaeuft()?$("#toastNeben"):t)){ const text=w.texte.shift(); _toastGerade=null; toast(text); _toastGerade={text,bis:Date.now()+_toastDauer(text)-300}; }
+  }
+  if(w.undo.length||w.texte.length||_toastGerade&&Date.now()<_toastGerade.bis)_toastTakt=setTimeout(_toastNachholen,300);
+}
+function toast(m){if(window.SF&&SF.offen()){ _toastText(m); return; } _toastZurueck(); if(window.KMELD)m=KMELD.inText(m);
   if(_undoLaeuft()){ let n=$("#toastNeben"); if(!n){ n=document.createElement("div"); n.id="toastNeben"; n.className="toast neben"; n.setAttribute("role","status"); document.body.appendChild(n); }
-    n.textContent=m; n.classList.add("show"); clearTimeout(n._t); n._t=setTimeout(()=>n.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65))); return; }
-  const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),Math.min(6000,Math.max(1900,String(m).length*65)));}
+    n.textContent=m; n.classList.add("show"); clearTimeout(n._t); n._t=setTimeout(()=>n.classList.remove("show"),_toastDauer(m)); return; }
+  const t=$("#toast");t.textContent=m;t.classList.remove("undo","t-ok","t-info","t-fehler");t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),_toastDauer(m));}
 /* Undo-Toast: zeigt kurz eine Aktion + "Rückgängig"-Link (ca. 5s). onUndo wird bei Klick ausgeführt. */
 // Lädt den aktuellen Stand als Backup-Datei herunter (zusatz landet im Dateinamen).
 function _backupHerunterladen(zusatz){
@@ -9962,7 +9981,7 @@ function theorieBestandenSetzen(s,an,leise){
   }catch(e){}
   if(an){ delete s.wartelisteRaus; if(!s.theoryPassed)s.theoryPassed=new Date().toISOString(); if(!(s.hist||[]).some(h=>h.typ==="theorie"||h.type==="theorie"))logHist(s,"theorie","Theorieprüfung bestanden"); if(stand(s)>=90&&!s.ready&&!s.passed){ s.ready=s.theoryPassed; if(!leise)toast("Theorie bestanden – auf die Praxis-Warteliste gesetzt"); } else if(stand(s)<90&&!s.ready&&!s.passed){ if(!leise)toast("Theorie bestanden – erst ab 90 % kommt er auf die Warteliste"); } if(s.theorieWait)s.theorieWaitBis=new Date().toISOString(); delete s.theorieWait; } else { if(s.ready&&s.ready===s.theoryPassed&&!s.pruefungsreifManuell)delete s.ready; delete s.theoryPassed; delete s.theorieWaitBis; }
 }
-function toastUndo(msg,onUndo,ms,knopf){ if(window.KMELD)msg=KMELD.inText(msg); // W33. knopf: eigene Beschriftung (nur wenn nicht mit einem früheren Hinweis zusammengefasst)
+function toastUndo(msg,onUndo,ms,knopf){ if(window.SF&&SF.offen()){ _toastMerken().undo.push([msg,onUndo,ms,knopf]); return; } _toastZurueck(); if(window.KMELD)msg=KMELD.inText(msg); // W33. knopf: eigene Beschriftung (nur wenn nicht mit einem früheren Hinweis zusammengefasst)
   const t=$("#toast"); ms=ms||_undoMs(); t.classList.remove("t-ok","t-info","t-fehler");
   // Läuft noch ein Rückgängig: zusammenfassen, ein Tipp macht beides rückgängig (neueste zuerst)
   // Hinweise mit eigenem Knopf (z. B. „Meine nehmen“) nie zusammenfassen: ein Tipp darf nur das tun, was dort steht
@@ -20758,6 +20777,7 @@ function _seite2Markieren(name){
     if(document.getElementById("bueroNotizPopup")){ sperre(); return; } // Büro-Nachricht muss bewusst bestätigt werden
     if(sh&&sh.classList.contains("open")){ sheetZurueck(); sperre(); return; } // genau eine Fenster-Ebene
     if(window.TF&&TF.zurueck()){ sperre(); return; } // Prüfungstestfahrt (Vollbild)
+    if(window.SF&&SF.zurueck()){ sperre(); return; } // Strecke nachfahren (Vollbild)
     if(window.STR&&STR.zurueck&&STR.zurueck()){ sperre(); return; } // W35: Strecken-Aufnahme/Speichern (Vollbild)
     if(ap&&ap.classList.contains("open")){ try{closeAdminPanel();}catch(e){} sperre(); return; }
     if(ff&&ff.classList.contains("open")){ try{_fsCloseFilterPanel();}catch(e){} sperre(); return; }
@@ -20802,6 +20822,8 @@ routeDashboard();
 <script src="strecken.js"></script>
 <script src="strecken-gebiet-kern.js"></script>
 <script src="strecken-gebiet.js"></script>
+<script src="strecken-fuehrung-kern.js"></script>
+<script src="strecken-fuehrung.js"></script>
 <script src="kompass-unterschrift.js"></script><!-- Unterschriftfeld (gemeinsam mit Vertrag und Büro) -->
 <script src="testfahrt-kern.js"></script><!-- Prüfungstestfahrt: Rechnen und Schilder -->
 <script src="testfahrt-katalog.js"></script><!-- Prüfungstestfahrt: Fehlerlisten -->
