@@ -28,7 +28,8 @@ let konsole = [];
 page.on("pageerror", (e) => konsole.push(String(e)));
 page.on("dialog", (d) => d.accept().catch(() => {}));
 await page.route(/vendor\/supabase-js|fonts\.(googleapis|gstatic)/, (r) => r.abort());
-await page.clock.install();
+// Feste Zeit, Dienstagvormittag: Mit der echten Uhr sprang der vorgestellte Tag kurz vor Mitternacht mitten im Test um, und der Lauf wurde rot.
+await page.clock.install({ time: new Date("2026-12-15T10:00:00") });
 await page.goto(basis + "index.html");
 await page.waitForTimeout(1200);
 
