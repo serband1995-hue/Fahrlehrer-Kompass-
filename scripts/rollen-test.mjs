@@ -25,7 +25,8 @@
 //  (11) S1 (🗣 Serband 25.12.2026, „Storniert“): gelaufene Stunde mit „Ja“ löschen (R12); Büro-Seite: „Storniert“ mit Wiederherstellen für
 //       Büro, Leitung und Super-Admin, „Endgültig löschen“ nur für Leitung (auch die selbst fährt) und Super-Admin (R49)
 //  (12) Büro am Handy (25.12.2026, weiße Ansicht mit Leiste unten, R53): je Rolle Leiste, „Mehr“ mit jedem Punkt vom PC-Menü, Sperren und
-//       Wechseln nur beim Büro-Konto, Leiste hinter der PIN gesperrt, über Leiste und Plus bis zum gespeicherten Schüler, ihn über Suche und „Mit Hinweis“ finden und die Akte öffnen
+//       Wechseln nur beim Büro-Konto, Leiste hinter der PIN gesperrt, über Leiste und Plus bis zum gespeicherten Schüler, ihn über Suche und „Mit Hinweis“ finden und die Akte öffnen.
+//       Seit 28.12.2026 dazu der Kalender: Tag wählen, in eine freie Stelle tippen oder Kreis und Plus, Termin speichern, mit richtigem Tag, Fahrlehrer und Uhrzeit
 // Die App läuft lokal mit einer Attrappe statt Datenbank (kein Netz, erfundene Namen „Muster“).
 // Aufruf:  NODE_PATH=$(npm root -g) node scripts/rollen-test.mjs        (auch in der GitHub-Prüfung)
 // Gegenprobe: ROLLEN_SEITE=/tmp/alt/index.html … (alter Stand muss bei „Leitung fährt selbst“ durchfallen)
@@ -1089,6 +1090,23 @@ for (const R of ROLLEN) {
       await page.fill('dialog[open] textarea[name="text"]', "Handytest Aufgabe"); await page.tap("dialog[open] footer button[value=ok]", { timeout: 4000 });
       await page.waitForSelector("dialog[open]", { state: "detached", timeout: 5000 }).catch(() => f.push("Fenster bleibt offen")); await warte(page, 500);
       if (!(await page.locator("#ansicht .h-zeile", { hasText: "Handytest Aufgabe" }).count())) f.push("Aufgabe fehlt im Eingang"); return f;
+    });
+    await pruefe("R53", `${P} Kalender: Tag wählen, in eine freie Stelle tippen und über Kreis und Plus: beide Termine gespeichert, mit richtigem Tag, Fahrlehrer und Uhrzeit`, async () => {
+      const f = [], tippe = async (wo) => { await page.tap(wo, { timeout: 4000 }); await warte(page, 700); }, soll = (ist, s, was) => { if (JSON.stringify(ist) !== JSON.stringify(s)) f.push(`${was}: ${JSON.stringify(ist)}`); };
+      const sid = await page.evaluate((n) => window.__FAKE.tabellen.schueler.find((x) => x.name === n).id, name), ids = () => page.evaluate(() => window.__FAKE.tabellen.kalender_termine.map((t) => t.id)), vorher = await ids();
+      const felder = () => page.evaluate(() => ["fahrlehrer_id", "datum", "von", "bis"].map((n) => document.querySelector(`dialog[open] [name="${n}"]`).value));
+      const speichern = async (was) => { // Schüler wählen, speichern: genau eine neue Zeile in der Datenbank
+        const alt = await ids(); await page.selectOption('dialog[open] [name="schueler_id"]', sid); await page.tap("dialog[open] footer button[value=ok]", { timeout: 4000 }); await page.waitForSelector("dialog[open]", { state: "detached", timeout: 5000 }).catch(() => f.push(was + ": Fenster bleibt offen")); await warte(page, 700);
+        return page.evaluate(([alt, sid]) => { const n = window.__FAKE.tabellen.kalender_termine.filter((t) => !alt.includes(t.id)); return n.map((t) => [t.fahrlehrer_id, t.datum, t.von, t.bis, t.art, t.schueler_id === sid, t.fahrschule_id === S.fsId, !!document.querySelector(`.k-flaeche[data-lehrer="${t.fahrlehrer_id}"][data-datum="${t.datum}"] [data-termin="${t.id}"]`)]); }, [alt, sid]); };
+      await tippe(L("kalender")); await tippe('[aria-label="Nächste Woche"]'); await tippe(".kh-woche button:nth-child(4)"); const tag = await page.getAttribute(".kh-woche button:nth-child(4)", "data-khtag"), wann = new Date(tag + "T12:00:00"), tage = Math.round((wann - new Date()) / 86400000);
+      if (wann.getDay() !== 4 || tage < 3 || tage > 11) f.push(`falscher Tag: ${tag}`); soll(await page.textContent("#titel"), wann.toLocaleDateString("de-DE", { day: "numeric", month: "long", ...(wann.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }), "Titel");
+      // Freie Stelle bei Cem um 18:30 Uhr: gemessen an den Stunden-Linien, halb zwischen 18 und 19 Uhr
+      const o = await page.evaluate(() => { const l = (h) => [...document.querySelectorAll(".kh-stunde")].find((e) => e.textContent === h).getBoundingClientRect().top, s = document.querySelector('.k-flaeche[data-lehrer="fl-3"]'), r = document.getElementById("khRollt"); r.scrollLeft += s.getBoundingClientRect().left - r.getBoundingClientRect().left; scrollBy(0, (l("18") + l("19")) / 2 - innerHeight * .65); const b = s.getBoundingClientRect(); return { x: b.left + b.width / 2, y: (l("18") + l("19")) / 2 }; });
+      await warte(page, 400); await page.touchscreen.tap(o.x, o.y); await page.waitForSelector("dialog[open]", { timeout: 4000 }); await warte(page, 300); soll([await page.textContent("dialog[open] h2"), await felder()], ["Termin anlegen", ["fl-3", tag, "18:30", "20:00"]], "Fenster, freie Stelle");
+      soll(await speichern("freie Stelle"), [["fl-3", tag, "18:30", "20:00", "fahrstunde", true, true, true]], "gespeichert, freie Stelle"); soll(await page.textContent("#khInhalt .k-spalte:has([data-lehrer=\"fl-3\"]) .k-termin:last-of-type .k-name"), "Hanno", "Name im Block");
+      await page.evaluate(() => scrollTo(0, 0)); await warte(page, 300); await tippe('[data-khtag]:nth-child(5)'); const tag2 = await page.getAttribute(".kh-woche button:nth-child(5)", "data-khtag"); await tippe('[data-khl="fl-4"]'); soll(await page.$$eval("#khInhalt .k-flaeche", (l) => l.map((x) => x.dataset.lehrer)), ["fl-4"], "Kreis");
+      await tippe(PLUS); const v = await felder(); soll(v.slice(0, 2), ["fl-4", tag2], "Plus übernimmt Fahrlehrer und Tag"); await page.fill('dialog[open] [name="von"]', "19:15"); await page.fill('dialog[open] [name="bis"]', "20:45"); soll(await speichern("Plus"), [["fl-4", tag2, "19:15", "20:45", "fahrstunde", true, true, true]], "gespeichert, Plus");
+      if ((await ids()).length !== vorher.length + 2) f.push("falsche Zahl neuer Termine"); await tippe("[data-khalle]"); return f;
     });
     if (buero) await pruefe("R53", `${P} Schloss oben sperrt sofort, auch die Leiste; mit der PIN geht es weiter`, async () => {
       await page.tap("#kopfWer", { timeout: 4000 }); const f = await gesperrt();

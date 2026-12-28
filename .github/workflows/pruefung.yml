@@ -401,14 +401,14 @@ jobs:
         run: NODE_PATH=$(npm root -g) node scripts/trennung-buero-test.mjs
 
   buero-handy:
-    # Eigener Job (läuft parallel): der Büro-Job ist schon lang. Lokal gut 2 Minuten, dazu die Einrichtung des Browsers; die Grenze lässt reichlich Luft für langsame Rechner.
+    # Eigener Job (läuft parallel): der Büro-Job ist schon lang. Mit dem Kalender (28.12.2026) lokal etwa 8 Minuten, dazu die Einrichtung des Browsers; die Grenze lässt reichlich Luft für langsame Rechner.
     name: Büro am Handy (Browser)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # der Test mischt die Dateien von vor der Handy-Ansicht (v221) mit den heutigen
+          fetch-depth: 0   # der Test mischt die Dateien von früher (v221, v224, v226) mit den heutigen
           filter: blob:none   # nur die Dateien laden, die gebraucht werden (die Handbuch-PDFs machen die Geschichte sehr groß)
       - uses: actions/setup-node@v4
         with:
@@ -417,7 +417,7 @@ jobs:
         run: |
           npm install -g playwright@1.63.0
           npx -y playwright@1.63.0 install --with-deps chromium
-      - name: "Büro am Handy: PC unverändert, immer hell, jede Rolle und Warnung, Aufgaben, Zurück-Taste, Drehen, alte und neue Dateien gemischt"
+      - name: "Büro am Handy: PC unverändert, immer hell, jede Rolle und Warnung, Aufgaben, Schülerliste, Kalender, Zurück-Taste, Drehen, alte und neue Dateien gemischt"
         run: NODE_PATH=$(npm root -g) node scripts/buero-handy-test.mjs
 
   verkehrstafel:

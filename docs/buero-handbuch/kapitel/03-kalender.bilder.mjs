@@ -217,11 +217,13 @@ const LISTE2 = [
     marken: [], ausschnitt: { sel: ".k-art-filter .chips", rand: 8 } },
   
   // ---------- Handy ----------
-  { id: "03-handy-tag", url: KAL, geraet: "handy", marken: [{ sel: "#ansicht .tabs", nr: 1 }, { sel: "#ansicht .k-titel", nr: 2 }] },
+  { id: "03-handy-tag", url: KAL, geraet: "handy", marken: [{ sel: ".kh-woche", nr: 1 }, { sel: '[aria-label="Vorige Woche"]', nr: 2 }, { sel: '[data-khl="fl-1"]', nr: 3 }, { sel: "#kFilterKnopf", nr: 4 }, { sel: "#kMehr", nr: 5 }] },
+  { id: "03-handy-einer", url: KAL + "?lehrer=fl-1", geraet: "handy", marken: [] },
+  { id: "03-handy-mehr", url: KAL, geraet: "handy", vorher: async (page, h) => { await h.klick("#kMehr"); await page.waitForTimeout(400); }, marken: [] },
   { id: "03-handy-woche", url: KAL + "?ansicht=woche", geraet: "handy", marken: [] },
   { id: "03-handy-monat", url: KAL + "?ansicht=monat", geraet: "handy", marken: [] },
   { id: "03-handy-termin", url: KAL, geraet: "handy", hoehe: 915,
-    vorher: async (page, h) => { await h.klick("#kNeuTermin"); }, ausschnitt: { sel: DLG, rand: 4 } },
+    vorher: async (page, h) => { await h.klick(".h-leiste [data-hneu]"); }, ausschnitt: { sel: DLG, rand: 4 } },
 
   // ---------- Wer hat Platz? ----------
   { id: "03-auslastung", url: "#auslastung", geraet: "pc", hoehe: 1000, marken: [{ sel: ".kacheln .kachel >> nth=0", nr: 1 }, { sel: ".kacheln .kachel >> nth=1", nr: 2 }, { sel: ".kacheln .kachel >> nth=2", nr: 3 }, { sel: ".karte .karte-kopf .knopf", nr: 4 }] },

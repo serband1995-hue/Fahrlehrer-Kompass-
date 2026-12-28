@@ -1,5 +1,5 @@
 /* Kompass Büro – Handy-Ansicht „Posteingang“ (bis 900 px Breite, 25.12.2026)
-   Leiste unten, „Heute“ als Eingang, Gespräch zu einer Aufgabe, Schülerliste, „Mehr“ als Seite. Aussehen: buero-handy.css.
+   Leiste unten, „Heute“ als Eingang, Gespräch zu einer Aufgabe, Schülerliste, Kalender, „Mehr“ als Seite. Aussehen: buero-handy.css.
    Lädt vor buero.js und tut beim Laden nichts. Erst buero.js schaltet mit BHandy.start() um (Klasse „h-an“ am <html>).
    Fehlt diese Datei oder die passende buero-handy.css (alter Zwischenspeicher), bleibt am Handy das alte Aufklapp-Menü.
    Hier wird nichts gerechnet und nichts gespeichert: Zahlen, Warnungen, Aufgaben und Fenster kommen aus den vorhandenen Funktionen.
@@ -22,15 +22,19 @@ window.BHandy = (() => {
     holen: sym('<path d="M8 5L4 9l4 4M4 9h10.500a5 5 0 0 1 0 10H9"/>'),
     filter: sym('<path d="M4 6h16M7 12h10M10 18h4"/>'),
     blatt: sym('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8.500h8M8 12h8M8 15.500h5"/>'),
+    zurueck: sym('<path d="M14.500 5.500L8 12l6.500 6.500"/>'), weiter: sym('<path d="M9.500 5.500L16 12l-6.500 6.500"/>'),
+    mehrdazu: sym('<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/></g>'),
     telefon: sym('<path d="M6.500 3.500h3l1.500 4-2 1.500a12 12 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 5.500a2 2 0 0 1 2-2z"/>'),
   };
-  let leiste = null, lupe = null, handy = false, druckt = false, zumSuchen = false, tippDavor = null, neuesBild = 0, warte = 0, anTag = "", P = null, ortSeite = null, ortGlocke = null, pcInstall = "", schuelerCss = false, autosWarten = { stand: null, ab: 0 };
+  let leiste = null, lupe = null, handy = false, druckt = false, druckFest = false, zumSuchen = false, tippDavor = null, neuesBild = 0, warte = 0, anTag = "", P = null, ortSeite = null, ortGlocke = null, pcInstall = "", schuelerCss = false, kalenderCss = false, khFilter = null, autosWarten = { stand: null, ab: 0 };
 
   /* ---------- Umschalten Handy / PC ---------- */
   function start() {
     const html = document.documentElement;
     if (getComputedStyle(html).getPropertyValue("--h-da").trim() !== "1") return; // buero-handy.css fehlt oder ist alt
     schuelerCss = getComputedStyle(html).getPropertyValue("--h-schueler").trim() === "1";
+    // Kalender: nur, wenn auch buero.js neu genug ist. Sonst steht dort weiter die gewohnte Seite, mit allen Knöpfen im Kopf
+    kalenderCss = getComputedStyle(html).getPropertyValue("--h-kalender").trim() === "1" && typeof kHandy === "function" && typeof kTerminInfo === "function";
     html.classList.add("h-an");
     pcInstall = $("installieren").textContent;
     ortSeite = document.querySelector("#app > .seite"); ortGlocke = $("glocke").parentElement;
@@ -38,10 +42,16 @@ window.BHandy = (() => {
     window.addEventListener("click", doppeltipp, true);
     document.addEventListener("close", bildWechsel, true); // ein Fenster ging zu
     window.matchMedia("screen and (max-width:900px)").addEventListener("change", wechsel);
-    window.addEventListener("scroll", () => { gerollt = { w: innerWidth, y: window.scrollY }; }, { passive: true });
+    gerollt = { w: innerWidth, y: 0, m: null }; // auch gedreht, ohne je gerollt zu haben: Der Kalender muss die neue Breite füllen
+    window.addEventListener("scroll", () => { gerollt = { w: innerWidth, y: window.scrollY, m: khMinuteOben() }; }, { passive: true });
     window.addEventListener("resize", stelleHalten);
-    window.addEventListener("beforeprint", () => { druckt = true; });
-    window.addEventListener("afterprint", () => { druckt = false; setTimeout(wechsel, 0); });
+    // Zwischen beforeprint und afterprint zählt die Meldung von matchMedia nicht: Manche Druckwege melden dazwischen kurz „kein Druck“, dann käme die Handy-Ansicht
+    // zurück, ehe die Blätter gezählt sind, und späte Termine fehlten auf dem Papier. Kommt nie ein afterprint, heilt der nächste Tipp
+    window.addEventListener("beforeprint", () => { druckFest = true; drucken(true); });
+    const druckAus = () => { druckFest = false; drucken(false); };
+    window.addEventListener("afterprint", () => { druckAus(); setTimeout(wechsel, 0); });
+    window.matchMedia("print").addEventListener("change", (e) => { if (!druckFest) drucken(e.matches); });
+    window.addEventListener("pointerdown", () => { if (druckFest && !window.matchMedia("print").matches) druckAus(); }, true);
     window.addEventListener("hashchange", () => { // läuft nach dem Zeichnen in buero.js
       const s = zumSuchen && $("sSuche"); zumSuchen = false;
       if (s) s.focus({ preventScroll: true });
@@ -49,6 +59,7 @@ window.BHandy = (() => {
     // Zurück auf der Seite (anderer Tab, Bildschirm war aus): Uhrzeiten der Fahrlehrer stimmen wieder
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && istHandy() && S.geladenAm && document.body.dataset.bereich === "heute" && !document.querySelector("dialog[open]")) zeichne();
+      if (!document.hidden) khUhr();
     });
   }
   // Doppeltipp: Hat der erste Tipp das Bild gewechselt (Gespräch auf oder zu, Zeile weg, andere Seite), träfe der zweite etwas ganz anderes,
@@ -59,7 +70,7 @@ window.BHandy = (() => {
   function doppeltipp(e) {
     if (!e.isTrusted || !e.detail || !istHandy()) return; // Tastatur und Vorlese-Programme bleiben frei
     const ziel = e.target.closest("a,button,summary") || e.target, d = tippDavor;
-    const bild = [[...document.querySelectorAll("dialog[open]")].pop(), document.body.dataset.bereich, $("wer").hidden];
+    const bild = [[...document.querySelectorAll("dialog[open]")].pop(), document.body.dataset.bereich, $("wer").hidden, kh.wechsel];
     if (d && ziel !== d.ziel && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 30) {
       const seit = e.timeStamp - d.zeit;
       if ((seit < 500 && bild.some((x, i) => x !== d.bild[i])) || ($("wer").hidden && neuesBild >= d.zeit && e.timeStamp - neuesBild < 250 && seit < 4000)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
@@ -83,22 +94,30 @@ window.BHandy = (() => {
         if (b === "heute" && filter() !== "alles") filtern("alles");
         window.scrollTo(0, 0);
       } else if (b === "schueler" && a.dataset.hpunkt === b && schuelerSeite()) { e.preventDefault(); slSetzen(SL_LEER); window.scrollTo(0, 0); }
+      else if (b === "kalender" && a.dataset.hpunkt === b && kalenderSeite()) { e.preventDefault(); khHeute(); }
       else if (a.getAttribute("href") === location.hash) window.scrollTo(0, 0);
     });
     lupe = document.createElement("a");
     lupe.className = "knopf klein kopf-ik h-suche"; lupe.href = "#schueler"; lupe.setAttribute("aria-label", "Schüler suchen");
     lupe.innerHTML = SYM.suche;
     lupe.addEventListener("click", () => { zumSuchen = true; });
+    if (kalenderCss && window.Filterleiste) {
+      khFilter = Object.assign(document.createElement("button"), { type: "button", className: "h-filterknopf kh-filterknopf", id: "kFilterKnopf", hidden: true });
+      khFilter.setAttribute("aria-haspopup", "dialog"); khFilter.setAttribute("aria-expanded", "false");
+      khFilter.innerHTML = SYM.filter + '<span class="h-zahl" hidden></span>';
+      khFilter.addEventListener("click", khFiltern);
+      if (window.ResizeObserver) new ResizeObserver(khTitelPassen).observe($("titel"));
+    }
   }
   // Zwei vorhandene Teile wechseln den Platz (ihre Klick-Funktionen bleiben dran), Leiste und Lupe gibt es nur am Handy
   function platz() {
     const an = istHandy();
     if (an === handy) return false;
-    handy = an;
+    handy = an; document.documentElement.classList.toggle("h-kalender", an && kalenderCss); // am PC steht die Klasse nie da
     const app = $("app"), rechts = document.querySelector(".kopf-rechts"), wer = document.querySelector(".wer-kopf");
-    if (an) { rechts.prepend(lupe); rechts.append($("glocke")); app.append(ortSeite, leiste); }
+    if (an) { rechts.prepend(lupe); if (khFilter) lupe.after(khFilter); rechts.append($("glocke")); app.append(ortSeite, leiste); }
     else {
-      lupe.remove(); leiste.remove(); ortGlocke.append($("glocke")); app.prepend(ortSeite);
+      lupe.remove(); if (khFilter) khFilter.remove(); leiste.remove(); $("titel").style.fontSize = ""; ortGlocke.append($("glocke")); app.prepend(ortSeite);
       $("status").removeAttribute("data-tag"); if (wer) wer.removeAttribute("data-kurz");
       ortSeite.querySelectorAll(".h-zusatz").forEach((x) => x.remove());
     }
@@ -108,17 +127,25 @@ window.BHandy = (() => {
   // Drehen: Der Browser hält fest, was ganz oben steht. Das ist die klebende Suche, quer sitzt sie am Seitenanfang, die Stelle wäre weg.
   // „resize“ kommt vor dem Rollen, die Meldung für wechsel() erst danach
   let gerollt = null;
-  function stelleHalten() { if (gerollt && gerollt.w !== innerWidth && istHandy() && schuelerSeite()) { window.scrollTo(0, gerollt.y); gerollt.w = innerWidth; } } // Breite merken: Steht die Seite schon richtig, kommt kein „scroll“
+  function stelleHalten() {
+    if (gerollt && gerollt.w !== innerWidth && document.body.dataset.bereich === "kalender" && kalenderCss) { // Kalender: dieselbe Uhrzeit bleibt oben. Wechselt dabei die Ansicht (900 px), macht wechsel() weiter
+      khHalt = { m: gerollt.m, y: gerollt.y }; gerollt.w = innerWidth;
+      if (handy && istHandy() && kalenderSeite()) { khMalen(); khZuMinute(khHalt); }
+    }
+    if (gerollt && gerollt.w !== innerWidth && istHandy() && schuelerSeite()) { window.scrollTo(0, gerollt.y); gerollt.w = innerWidth; }
+  } // Breite merken: Steht die Seite schon richtig, kommt kein „scroll“
   // Drehen oder Fenster ziehen: Seiten mit Eingaben werden nie neu gezeichnet. Ausnahme: die Übersicht der Akte, dort hängen Knöpfe an der
   // Breite. Angefangener Text bleibt auch da stehen (akteEntwurfOffen in zeichne()), bei offenem Fenster ändert sich nichts
   function wechsel() {
     if (druckt || window.matchMedia("print").matches || !platz() || $("app").hidden) return;
     menueOffen(false); if (!document.querySelector(".fl-blatt[open]")) undoPlatzieren(); // im Filter-Blatt deckte der Hinweis alles zu und ginge mit ihm weg
-    const b = document.body.dataset.bereich, cursor = b === "schueler" && document.activeElement === $("sSuche") ? $("sSuche").selectionStart : null;
+    const b = document.body.dataset.bereich, suchfeld = { schueler: "sSuche", kalender: "kSuche" }[b], cursor = suchfeld && document.activeElement && document.activeElement === $(suchfeld) ? $(suchfeld).selectionStart : null;
+    if (b === "kalender") khSucheJetzt();
     if (b === "schueler" && schuelerSeite()) slAdresse(); // Schülerliste: Suche und Filter stehen in der Adresse, beim Neuzeichnen geht nichts verloren
-    if (S.geladenAm && (["heute", "mehr", "zahlen"].includes(b) || (b === "schueler" && schuelerDa()) || (b === "akte" && document.querySelector("#ansicht .akte-zahl-knoepfe") && !document.querySelector("dialog[open]")))) zeichne(); else zeichneNav();
+    if (S.geladenAm && (["heute", "mehr", "zahlen"].includes(b) || (b === "schueler" && schuelerDa()) || (b === "kalender" && kalenderCss) || (b === "akte" && document.querySelector("#ansicht .akte-zahl-knoepfe") && !document.querySelector("dialog[open]")))) zeichne(); else zeichneNav();
     const st = b === "akte" && document.querySelector("#ansicht .akte-status"), x = st && schuelerVon(akteId()); if (x) st.outerHTML = akteStatus(x); // der Hinweis im Kopf steht nur am Handy, auch in den anderen Reitern
-    if (cursor != null) { const su = $("sSuche"); su.focus({ preventScroll: true }); su.setSelectionRange(cursor, cursor); }
+    if (cursor != null && $(suchfeld)) { const su = $(suchfeld); su.focus({ preventScroll: true }); su.setSelectionRange(cursor, cursor); }
+    if (b === "kalender" && khHalt) { khZuMinute(khHalt); khHalt = null; }
   }
 
   /* ---------- Leiste, Kopf, „Mehr“ ---------- */
@@ -153,6 +180,8 @@ window.BHandy = (() => {
     if (b.id === "aufgaben") queueMicrotask(bildWechsel); // auch dort rückt nach dem Erledigen die nächste Zeile nach. Gemessen wird, wenn die Liste fertig dasteht, nicht davor
     if (b.id === "heute" && S.geladenAm) nachsehen();
     const st = $("status");
+    khKopf(b);
+    if (b.id === "kalender" && kalenderDa()) return;
     if (b.id === "heute") st.dataset.tag = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }) + ","; else st.removeAttribute("data-tag");
     if (b.id === "heute" && P) {
       const n = P.rot.length + P.gelb.length + P.ohne.length;
@@ -247,7 +276,8 @@ window.BHandy = (() => {
   const jahr = () => KR.todayISO().slice(0, 4);
   function kurzDatum(iso) { const s = String(iso || ""), z = s.length > 10 ? new Date(s) : null, d = z && !isNaN(z) ? KR.dateISO(z) : s.slice(0, 10); return d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4) === jahr() ? "" : d.slice(2, 4)}` : ""; }
   function kuerzel(name) { return String(name).split(/[\s@.-]+/).filter(Boolean).map((w) => [...w][0]).slice(0, 2).join("").toUpperCase(); }
-  function vorname(l) { return String(l.name || l.email || "").trim().split(/[\s@]/)[0]; }
+  const LEHRER_VORNE = /^Fahrlehrer(in)?\s+/i; // „Fahrlehrerin Berta“ heißt im Kreis „Berta“
+  function vorname(l) { return String(l.name || l.email || "").trim().replace(LEHRER_VORNE, "").split(/[\s@]/)[0]; }
   // Vorname; bei gleichen Vornamen mit Anfangsbuchstabe des Nachnamens („Anton M.“)
   function lehrerKurz(l) {
     const v = vorname(l), nach = String(l.name || "").trim().split(/\s+/).slice(1).filter((x) => !x.startsWith("(")).pop();
@@ -341,7 +371,7 @@ window.BHandy = (() => {
       const s = t && spanne(t), teil = t ? Math.min(1, Math.max(0.03, (j - s.von) / (s.bis - s.von))) : 0;
       const mit = t ? t.schueler_id && schuelerName(t.schueler_id) ? "mit " + schuelerName(t.schueler_id).split(" ")[0] : ARTEN[t.art] || "Termin" : "";
       const frei = dann ? ["kein Termin", "bis " + uhr(dann.von)] : da ? ["heute", "nichts mehr"] : ["heute", "keine Termine"];
-      return `<a href="#kalender?lehrer=${encodeURIComponent(l.id)}"><span class="h-ring" aria-hidden="true"><svg viewBox="0 0 62 62" width="58" height="58"><circle class="spur" cx="31" cy="31" r="29"/>${t ? `<circle class="lauf" cx="31" cy="31" r="29" stroke-dasharray="${(u * teil).toFixed(1)} ${u.toFixed(1)}"/>` : ""}</svg><b>${esc(kuerzel(l.name || l.email))}</b>${t ? `<em>${t.bis ? "<span>bis </span>" + esc(uhr(t.bis)) : "läuft"}</em>` : ""}</span>
+      return `<a href="#kalender?lehrer=${encodeURIComponent(l.id)}"><span class="h-ring" aria-hidden="true"><svg viewBox="0 0 62 62" width="58" height="58"><circle class="spur" cx="31" cy="31" r="29"/>${t ? `<circle class="lauf" cx="31" cy="31" r="29" stroke-dasharray="${(u * teil).toFixed(1)} ${u.toFixed(1)}"/>` : ""}</svg><b>${esc(lehrerKuerzel(l))}</b>${t ? `<em>${t.bis ? "<span>bis </span>" + esc(uhr(t.bis)) : "läuft"}</em>` : ""}</span>
         <strong>${esc(lehrerKurz(l))}</strong> ${t ? `<span>${esc(mit)}</span>${t.bis ? `<span class="h-vorlesen">, bis ${esc(uhr(t.bis))} Uhr</span>` : ""}` : `<span>${frei[0]}</span> <span>${esc(frei[1])}</span>`}</a>`;
     }).join("")}</nav>`;
   }
@@ -544,6 +574,375 @@ window.BHandy = (() => {
   }
   function slZeigen() { if (schuelerSeite()) { slNachOben(); slMalen(); } }
 
+  /* ---------- Seite „Kalender“ ----------
+     Auswahl (Fahrlehrer, Termine, Arten, Autos), Bereich des Tages, Spalten bei Überschneidung und Monats- und Jahreszahlen rechnet buero.js, dieselben Funktionen
+     wie am PC. Hier steht nur das Aussehen. Das Gerüst (Ansichten, Suchfeld) bleibt stehen, khMalen() füllt den Rest neu: Suche, Stelle und Cursor gehen nicht verloren. */
+  const KH = { px: 1.2, oben: 10, achse: 50, luecke: 4, spalte: 72, halb: 82, tipp: 44, breit: 130, dicht: 14 }; // px = Pixel pro Minute (45 Minuten = 54), halb = je Termin, wenn sich zwei oder mehr eine Spalte teilen, tipp = kleinste Höhe eines Blocks, dicht = Zeile, wenn sonst ein Wort wegfiele
+  const khRand = () => document.documentElement.clientWidth < 380 ? 4 : 10; // wie --kh-rand: Am schmalen Handy zählt jeder Punkt für die Namen
+  const KH_KURZ = { sonder: "Sonder", nacht: "Nacht", schalt: "Schalten", beratung: "Beratung", mpu: "MPU", ersthilfe: "Erste H.", simulator: "Simul." };
+  const KH_AUS = { "nicht erschienen": "fehlte", abgebrochen: "Abbruch" }; // kurz für schmale Blöcke, sonst steht das ganze Wort da
+  const kh = { wechsel: 0, kreis: "", schrift: false, ansicht: "", suche: false, tippt: 0, x: 0, raum: 0, xKopf: 0, uhr: 0, tag: "", neu: true }; // wechsel: zählt, wenn unter dem Finger etwas anderes liegt (Doppeltipp-Schutz)
+  let khHalt = null;
+  const kalenderDa = () => kalenderCss && !druckt;
+  const kalenderSeite = () => document.querySelector("#ansicht>.kh");
+  const khWechsel = () => { kh.wechsel++; bildWechsel(); };
+  const hm = (min) => KR.pad2(Math.floor(min / 60)) + ":" + KR.pad2(min % 60);
+  const lang = (iso, o) => KR.parseISO(iso).toLocaleDateString("de-DE", o);
+  const tagMonat = (iso) => lang(iso, { day: "numeric", month: "long", ...(iso.slice(0, 4) === jahr() ? {} : { year: "numeric" }) });
+  // Breite eines Textes, damit im schmalen Block nie ein Name zerfällt, den eine kleinere Schrift retten kann
+  const messen = (() => { let c = null; return (text, px, dicke) => { c = c || document.createElement("canvas").getContext("2d"); c.font = `${dicke} ${px}px "Plus Jakarta Sans", sans-serif`; return c.measureText(text).width; }; })();
+
+  // Beim allerersten Öffnen ist die Schrift oft noch nicht da, dann wäre mit der falschen gemessen: Sobald sie da ist, einmal neu füllen
+  function khSchrift() {
+    const f = document.fonts, alle = [400, 600, 700].map((g) => `${g} 14px "Plus Jakarta Sans"`), text = "aäşł"; if (!f || kh.schrift || alle.every((x) => f.check(x, text))) return;
+    kh.schrift = true; const neu = () => { if (kHandy() && kalenderSeite()) khMalen(); }; Promise.all(alle.map((x) => f.load(x, text))).then(neu, neu);
+  }
+
+  /* Kopf: Titel, zweite Zeile, Filter-Knopf */
+  function khKopf(b) {
+    const da = b.id === "kalender" && kalenderDa(), st = $("status");
+    if (khFilter) {
+      khFilter.hidden = !da || !S.geladenAm;
+      const n = da && S.geladenAm ? kFilterStand(kAnsicht()).anzahl : 0, z = khFilter.lastElementChild;
+      z.textContent = n || ""; z.hidden = !n; khFilter.setAttribute("aria-label", "Filter" + (n ? `, ${n} aktiv` : ""));
+    }
+    if (!da) { $("titel").style.fontSize = ""; return; }
+    const ansicht = kAnsicht(), tag = kTag(), montag = montagVon(tag), sonntag = KR.addDaysISO(montag, 6), kurz = (iso, ohne) => iso.slice(8) + "." + iso.slice(5, 7) + "." + ([jahr(), ohne].includes(iso.slice(0, 4)) ? "" : iso.slice(0, 4)); // das Jahr steht höchstens einmal da
+    $("titel").textContent = ansicht === "tag" ? tagMonat(tag) : ansicht === "woche" ? `${kurz(montag, sonntag.slice(0, 4))}–${kurz(sonntag)}` : ansicht === "monat" ? lang(tag, { month: "long", year: "numeric" }) : tag.slice(0, 4);
+    const zwei = ansicht === "tag" ? lang(tag, { weekday: "long" }) : ansicht === "woche" ? "Woche " + kWochenNr(montag) : "";
+    if (zwei) st.dataset.tag = zwei + ","; else st.removeAttribute("data-tag");
+    khTitelPassen();
+  }
+  // Der Titel bleibt auf einer Zeile, auch neben Zurück, Filter, Sperren und Glocke: lieber etwas kleiner
+  function khTitelPassen() {
+    const h = $("titel"); if (document.body.dataset.bereich !== "kalender" || !istHandy()) return;
+    h.style.fontSize = ""; let px = parseFloat(getComputedStyle(h).fontSize);
+    while (h.scrollWidth > h.clientWidth + 1 && px > 17) { px -= 1; h.style.fontSize = px + "px"; }
+  }
+
+  /* Gerüst und Klicks */
+  function kalender() {
+    return `<div class="kh"><div class="kh-zeile" id="khZeile"></div>
+      <div class="kh-suche" id="khSuche" hidden><label class="h-suchfeld">${SYM.suche}<input type="search" id="kSuche" placeholder="Schüler suchen" aria-label="Schüler im Kalender suchen" value="${esc(fristenParam("ksuche"))}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label><button type="button" class="kh-text" data-khsuchezu>Schließen</button></div>
+      <div id="khTreffer"></div><p class="h-vorlesen" role="status" id="khStand"></p><div id="khInhalt"></div></div>`;
+  }
+  function kalenderBinden(ziel) {
+    const seite = ziel.querySelector(".kh"), su = seite.querySelector("#kSuche");
+    clearTimeout(kh.tippt); kh.tippt = 0;
+    const spaeter = () => { clearTimeout(kh.tippt); kh.tippt = setTimeout(() => { if (!su.isConnected || document.body.dataset.bereich !== "kalender") { kh.tippt = 0; return; } if (document.querySelector("dialog[open]")) { spaeter(); return; } khSucheJetzt(); khTreffer(); }, 250); };
+    su.addEventListener("input", spaeter);
+    su.addEventListener("blur", () => { if (su.isConnected) khSucheJetzt(); });
+    su.addEventListener("keydown", (e) => { if (e.key === "Enter") { khSucheJetzt(); khTreffer(); su.blur(); } });
+    seite.addEventListener("click", khKlick);
+    if (typeof pkZeigen === "function") pkZeigen(ziel); // Papierkorb und Storniert, wie am PC
+    khMalen(); khSchrift();
+    if (kh.neu) { kh.neu = false; kalenderVonVorn(); } // Start auf dem Kalender
+  }
+  function kalenderNeu(ziel) { // zeichne() in buero.js fragt hier zuerst: Steht die Seite schon da, nur neu füllen
+    if (!ziel.querySelector(":scope>.kh")) return false;
+    if (typeof pkZeigen === "function") pkZeigen(ziel);
+    khMalen(); return true;
+  }
+  function khKlick(e) {
+    if (document.querySelector("dialog[open]")) return;
+    if (e.target.classList.contains("k-flaeche")) { khSucheJetzt(); kFreieStelle(e.target, e.clientY, KH.px); return; }
+    const a = e.target.closest(".kh-ansichten a"); if (a) { khSucheJetzt(); a.href = khAdresse({ ansicht: (a.hash.match(/ansicht=(\w+)/) || ["", ""])[1] }); return; }
+    const b = e.target.closest("button"), d = b && b.dataset; if (!b) return;
+    if (d.termin) { khSucheJetzt(); terminDialog(d.termin); }
+    else if (d.ktag || d.khtag) khZuTag(d.ktag || d.khtag);
+    else if (d.khheute != null) { khZuTag(KR.todayISO()); khZurJetztLinie(); }
+    else if (d.khl) { khWechsel(); setzeFilter("kalender", { lehrer: kGewaehlteLehrer().join() === d.khl ? "" : d.khl }); }
+    else if (d.khalle != null) { kh.kreis = kGewaehlteLehrer()[0]; khWechsel(); setzeFilter("kalender", { lehrer: "" }); }
+    else if (d.khweg != null) { khWechsel(); kFilterZuruecksetzen(); }
+    else if (d.khfiltern != null) khFiltern();
+    else if (d.khsuchezu != null) { kh.suche = false; clearTimeout(kh.tippt); kh.tippt = 0; $("kSuche").value = ""; khWechsel(); setzeFilter("kalender", { ksuche: "" }); }
+    else if (d.ksprung) { khWechsel(); kh.suche = false; location.hash = khAdresse({ ansicht: "", tag: khTagWert(d.ksprung), ksuche: "" }); } // eigene Seite: Zurück führt wieder zum Monat oder zur Suche
+  }
+  // Nur „#kalender“ heißt für buero.js: Er kommt über die Leiste, zeig wieder den zuletzt gemerkten Tag. Führt ein Knopf im Kalender dorthin (heute, Tagesansicht, ohne Filter), darf das nicht gelten
+  function khAdresse(aender) { const h = linkMit("kalender", aender); if (h === "#kalender") buKalenderZuletzt = ""; return h; }
+  // Heute steht ohne Datum in der Adresse: Am nächsten Morgen öffnet „Kalender“ den neuen Tag, nicht den alten
+  const khTagWert = (iso) => iso === KR.todayISO() ? "" : iso;
+  function khZuTag(iso) { khSucheJetzt(); setzeFilter("kalender", { tag: khTagWert(iso) }); }
+  function khHeute() { // „Kalender“ in der Leiste, wenn man schon dort ist: heute, Tagesansicht, Jetzt-Linie. Filter bleiben (sie stehen in der Zeile unter den Kreisen)
+    kh.suche = false; clearTimeout(kh.tippt); kh.tippt = 0; $("kSuche").value = ""; khWechsel();
+    setzeFilter("kalender", { tag: "", ansicht: "", ksuche: "" }); window.scrollTo(0, 0); kalenderVonVorn();
+  }
+  function khFiltern() { khSucheJetzt(); if (!document.querySelector("dialog[open]")) kFilterOeffnen(); }
+  // Angefangene Suche in die Adresse (ersetzt sie). Nie bei offenem Fenster: Das hat einen eigenen Eintrag im Verlauf
+  function khSucheJetzt() {
+    const su = kalenderSeite() && $("kSuche"); if (!su || !kh.tippt || document.querySelector("dialog[open]")) return;
+    clearTimeout(kh.tippt); kh.tippt = 0; if (aktuellerBereich().id !== "kalender") return; // Zurück-Taste gleich nach dem Schreiben: Die Adresse gehört schon der anderen Seite
+    const neu = linkMit("kalender", { ksuche: su.value.trim() }); if (neu === location.hash) return;
+    history.replaceState(null, "", neu); buKalenderZuletzt = neu.split("?")[1] || "";
+  }
+  function khTreffer() {
+    const h = kSuchErgebnis(), z = $("khTreffer"); if (z.innerHTML !== h) z.innerHTML = h;
+  }
+
+  /* Blatt „Mehr“: alles, was am PC im Kopf und im Menü „⋯“ steht */
+  function kalenderMehr() {
+    khSucheJetzt();
+    const da = (id) => { const x = BEREICHE.find((y) => y.id === id); return !!x && (!x.wenn || x.wenn()); }, knopf = (attr, t) => `<button type="button" ${attr}>${t}</button>`;
+    const dlg = oeffneDialog("Mehr zum Kalender", `<div class="ma-menue">${knopf("data-khm=\"suche\"", "Schüler im Kalender suchen")}<label data-entwurf>Zu einem Tag springen</label>${knopf("data-mamenue=\"absagen\"", "Mehrere Termine absagen")}${typeof nbDarf === "function" && nbDarf() ? knopf("data-mamenue=\"angebote\"", "Freie Termine anbieten") : ""}${da("urlaub") ? knopf("data-khm=\"urlaub\"", "Urlaub") : ""}${da("schichtplan") ? knopf("data-khm=\"schichtplan\"", "Schichtplan") : ""}</div>`, () => {}, "Schließen");
+    dlg.classList.add("kh-mehr");
+    // Das Datumsfeld kommt erst jetzt dazu: Sonst bekäme es den Cursor und manche Handys klappen gleich den Kalender auf
+    const datum = Object.assign(document.createElement("input"), { type: "date", id: "kDatum", value: kTag() }); dlg.querySelector("label").append(datum);
+    datum.addEventListener("change", () => { if (datum.value) { const w = datum.value; zuUndDann(dlg, () => khZuTag(w)); } });
+    const wege = { suche: () => { kh.suche = true; khMalen(); window.scrollTo(0, 0); $("kSuche").focus(); }, absagen: () => maOeffnen(null) };
+    dlg.querySelectorAll("button[data-khm],button[data-mamenue]").forEach((b) => b.addEventListener("click", () => { const w = b.dataset.khm || b.dataset.mamenue; zuUndDann(dlg, wege[w] || (() => { location.hash = "#" + w; })); }));
+    dlg.querySelector(".ma-menue button").focus({ preventScroll: true });
+  }
+
+  /* Zeichnen */
+  // Seitliche Stelle merken. Passt gerade alles ins Bild (quer), gibt es keine: Dann gilt nach dem Zurückdrehen weiter die alte
+  function khSeitlich(r) { if (r && r.isConnected && r.clientWidth === kh.raum && r.scrollWidth > r.clientWidth + 1) kh.x = r.scrollLeft; } // raum: Breite beim Zeichnen. Gleich nach dem Drehen steht noch das alte Gitter da, das zählt nicht
+  function khMalen() {
+    const ansicht = kAnsicht(), tag = kTag(), y = window.scrollY, fokus = khFokus();
+    if (kh.ansicht && ansicht !== kh.ansicht) { khWechsel(); kh.x = 0; }
+    kh.ansicht = ansicht; kh.tag = KR.todayISO();
+    const alt = [$("khRollt"), $("khKoepfe")]; khSeitlich(alt[0]); if (alt[1]) kh.xKopf = alt[1].scrollLeft;
+    const schritt = (n) => ansicht === "monat" ? KR.addMonthsISO(tag, n) : ansicht === "jahr" ? KR.addMonthsISO(tag, 12 * n) : KR.addDaysISO(tag, 7 * n), was = { monat: ["r Monat", "r Monat"], jahr: ["s Jahr", "s Jahr"] }[ansicht] || [" Woche", " Woche"];
+    $("khZeile").innerHTML = `<nav class="kh-ansichten" aria-label="Ansicht">${K_ANSICHTEN.map(([id, n]) => `<a href="${linkMit("kalender", { ansicht: id === "tag" ? "" : id })}"${id === ansicht ? ' aria-current="page"' : ""}><span>${n}</span></a>`).join("")}</nav>
+      <button type="button" class="kh-ik" data-ktag="${schritt(-1)}" aria-label="Vorige${was[0]}">${SYM.zurueck}</button><button type="button" class="kh-ik" data-ktag="${schritt(1)}" aria-label="Nächste${was[1]}">${SYM.weiter}</button>
+      <button type="button" class="kh-ik" id="kMehr" aria-haspopup="dialog" aria-label="Mehr zum Kalender">${SYM.mehrdazu}</button>`;
+    const su = $("kSuche"), q = fristenParam("ksuche");
+    if (!kh.tippt && su.value.trim() !== q.trim()) su.value = q;
+    $("khSuche").hidden = !(kh.suche || q); khTreffer();
+    $("khInhalt").innerHTML = ansicht === "tag" ? khTag(tag) : ansicht === "woche" ? khWoche(tag) : ansicht === "monat" ? khMonat(tag) : khJahr(tag);
+    const st = $("khStand"), text = $("titel").textContent; if (st.textContent !== text) st.textContent = text; // Vorlese-Programme sagen den neuen Tag
+    const rollt = $("khRollt"), koepfe = $("khKoepfe");
+    if (rollt) { kh.raum = rollt.clientWidth; rollt.scrollLeft = kh.x; rollt.addEventListener("scroll", () => khSeitlich(rollt), { passive: true }); }
+    if (koepfe) {
+      const zusammen = !koepfe.dataset.eigen; koepfe.scrollLeft = zusammen ? kh.x : kh.xKopf;
+      if (zusammen) { const mit = (a, b) => a.addEventListener("scroll", () => { if (Math.abs(a.scrollLeft - b.scrollLeft) > .5) b.scrollLeft = a.scrollLeft; }, { passive: true }); mit(rollt, koepfe); mit(koepfe, rollt); }
+      else { const g = koepfe.querySelector('[aria-pressed="true"]'); if (g) { const l = g.offsetLeft - koepfe.offsetLeft; if (l < koepfe.scrollLeft || l + g.offsetWidth > koepfe.scrollLeft + koepfe.clientWidth) koepfe.scrollLeft = l - 40; } }
+    }
+    khUhr(true);
+    for (const wo of fokus) { const f = [...kalenderSeite().querySelectorAll(wo)].find((x) => x.checkVisibility()); if (f) { f.focus({ preventScroll: true }); break; } }
+    if (window.scrollY !== y) window.scrollTo(0, y);
+  }
+  // Tastatur und Vorlese-Programm: Derselbe Knopf behält nach dem Neuzeichnen den Fokus. Gibt es ihn nicht mehr („Heute“, „Alle zeigen“), bekommt ihn der Knopf, um den es ging. Immer nur einer aus der Liste, der erste, den es gibt
+  function khFokus() {
+    const a = document.activeElement; if (!a || !a.closest || !a.closest("#khInhalt,#khZeile,#khSuche,#khTreffer") || a.id === "kSuche") return [];
+    const n = ["khtag", "khl", "termin"].find((x) => a.dataset[x]), kreis = a.dataset.khalle != null && kh.kreis;
+    return [a.dataset.ktag ? `[aria-label="${a.getAttribute("aria-label")}"]` : n ? `[data-${n}="${CSS.escape(a.dataset[n])}"]` : a.id ? "#" + a.id : "", kreis && `[data-khl="${CSS.escape(kreis)}"]`, a.dataset.khsuchezu != null && "#kMehr", '[data-khtag][aria-pressed="true"]', ".kh-ansichten [aria-current]"].filter(Boolean);
+  }
+  // Was gerade gefiltert ist, als eine Zeile. Ein einzelner Fahrlehrer steht mit seiner Zahl da
+  function khFilterZeile(ansicht, einer, termine) {
+    const marken = kFilterStand(ansicht).marken, woche = ansicht === "woche", rest = marken.filter((m) => m.id !== "lehrer" && m.id !== "wl");
+    if (!marken.length) return "";
+    const worte = marken.map((m) => {
+      if (m.id === "wl") return m.text.replace("Fahrlehrer: ", "");
+      if (m.id === "lehrer" && einer) return (einer.name || einer.email) + (ansicht === "tag" ? ", " + mz(termine, "Termin", "Termine") : "");
+      return m.text.replace("Fahrlehrer: keiner", "Kein Fahrlehrer").replace("Auto: keins", "kein Auto").replace("Terminart: keine", "keine Terminart").replace(/^(Fahrlehrer|Autos|Terminarten): (\d+ von \d+)$/, "$2 $1").replace(/( von \d+ Fahrlehrer)$/, "$1n").replace(/^(Auto|Terminart): /, "");
+    });
+    const weg = rest.length || (!woche && !einer) ? '<button type="button" class="kh-text" data-khweg>Zurücksetzen</button>' : "";
+    return `<div class="kh-filter"><span>${esc(worte.join(", "))}</span>${woche && !weg ? '<button type="button" class="kh-text" data-khfiltern>Wechseln</button>' : ""}${weg || (einer && !woche ? '<button type="button" class="kh-text" data-khalle>Alle zeigen</button>' : "")}</div>`;
+  }
+  // Ein Satz, wenn nichts zu sehen ist. „Kein Termin“ steht nur da, wenn das auch stimmt
+  function khSatz(ansicht, von, bis, spalten, gezeigt) {
+    const satz = (t) => `<p class="kh-satz">${t}</p>`, wo = ansicht === "tag" ? "An diesem Tag" : ansicht === "woche" ? "In dieser Woche" : "Hier";
+    if (!S.lehrer.some((l) => l.aktiv !== false && (spalten || l.rolle !== "super_admin"))) return satz("Noch kein Fahrlehrer vorhanden. Lege unter „Mehr“, „Fahrlehrer & Büro“ zuerst einen an.");
+    if (!spalten) return satz("Kein Fahrlehrer gewählt. Oben auf „Zurücksetzen“ tippen, dann sind alle wieder da.");
+    if (kArtAktiv().includes(K_ART_KEINE)) return satz("Alle Terminarten sind ausgeblendet. Oben im Filter wieder auswählen.");
+    const autos = S.fahrzeuge.filter((f) => f.aktiv !== false); if (kAutoWahl().length && autos.length && !autos.some((f) => kAutoWahl().includes(f.id))) return satz("Kein Auto gewählt: Es werden keine Termine gezeigt. Oben im Filter wieder auswählen.");
+    const grenze = KR.addDaysISO(KR.dateISO(S.geladenAm), -DATEN_TAGE);
+    if (bis < grenze) return satz(`So weit zurück lädt das Büro keine Termine, nur ab dem ${tagMonat(grenze)}. Ältere Stunden stehen in der Akte des Schülers.`);
+    if (von < grenze && ansicht !== "jahr") return satz(`Termine sind erst ab dem ${tagMonat(grenze)} geladen.`);
+    if (gezeigt || ansicht === "monat" || ansicht === "jahr") return "";
+    if (S.ladeFehlerGemeldet) return satz(`${wo} ist nichts zu sehen. Gerade ohne Verbindung, das ist der Stand von ${S.geladenAm.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr.`);
+    if (kFilterStand(ansicht).anzahl) return satz(`${wo} gibt es mit diesem Filter keinen Termin.`);
+    // ohne Uhrzeit, ohne Fahrlehrer oder bei einem abgeschalteten: Der Kalender zeigt sie nicht, auch am PC. Der Satz nennt nur, was wirklich zutrifft
+    const weg = ansicht === "tag" ? kTermineAm(von) : [], bei = (t) => S.lehrer.find((l) => l.id === t.fahrlehrer_id), n = weg.length;
+    const grund = [weg.some((t) => !t.von) && "keine Uhrzeit", weg.some((t) => !bei(t)) && "keinen Fahrlehrer", weg.some((t) => bei(t) && bei(t).aktiv === false) && "einen Fahrlehrer, der nicht mehr aktiv ist"].filter(Boolean).join(" oder ");
+    return satz(n && grund ? `${wo} ${n === 1 ? "hat 1 Termin" : `haben ${n} Termine`} ${grund}, deshalb ${n === 1 ? "steht er" : "stehen sie"} hier nicht.` : `${wo} steht kein Termin im Kalender.`);
+  }
+  // Was gefiltert ist, steht unter den Kreisen: So bleiben sie beim Tippen stehen, und der zweite Tipp an derselben Stelle zeigt wieder alle
+  function khTag(tag) {
+    const gewaehlt = kGewaehlteLehrer(), termine = kTermineAm(tag), heute = KR.todayISO(), montag = montagVon(tag);
+    // Wie bei den Kreisen auf „Heute“: Der Super-Admin steht nur da, wenn er an dem Tag etwas hat oder gewählt ist
+    const ohneLeere = (l) => l.filter((x) => x.rolle !== "super_admin" || S.termine.some((t) => t.datum === tag && t.fahrlehrer_id === x.id));
+    const lehrer = gewaehlt.length ? kLehrerListe() : ohneLeere(kLehrerListe()), einer = gewaehlt.length && lehrer.length === 1 ? lehrer[0] : null;
+    khBereich(termine, tag === heute);
+    const spalten = lehrer.map((l) => ({ lehrer: l.id, datum: tag, termine: termine.filter((t) => t.fahrlehrer_id === l.id && t.von) })), zahl = (s) => s.termine.filter((t) => t.art !== "block").length;
+    const m = khMasse(spalten, !!einer), kreise = einer ? ohneLeere(S.lehrer.filter((l) => l.aktiv !== false)) : lehrer; if (einer && !kreise.includes(einer)) kreise.push(einer);
+    const kopf = kreise.map((l) => {
+      const s = spalten.find((x) => x.lehrer === l.id), an = !!einer && l === einer, name = l.name || l.email || "", teile = lehrerKurz(l).match(/^(.*?)( \S\.)?$/);
+      return `<button type="button" data-khl="${esc(l.id)}" aria-pressed="${an}" aria-label="${esc(an ? `${name}, alle Fahrlehrer zeigen` : `${name}${s ? ", " + mz(zahl(s), "Termin", "Termine") : ""}, nur diesen Kalender zeigen`)}"><span class="kh-fl"><span class="kh-kreis">${esc(lehrerKuerzel(l))}</span><span class="kh-name"><span>${esc(teile[1])}</span>${esc(teile[2] || "")}</span></span></button>`;
+    }).join("");
+    const streifen = Array.from({ length: 7 }, (_, i) => { const d = KR.addDaysISO(montag, i); return `<button type="button" data-khtag="${d}"${d === heute ? ' class="heute"' : ""} aria-pressed="${d === tag}" aria-label="${esc(lang(d, { weekday: "long", day: "numeric", month: "long" }))}${d === heute ? ", heute" : ""}">${WOCHENTAGE_KURZ[i]}<b>${Number(d.slice(8))}</b></button>`; }).join("");
+    return `<div class="kh-klebt"><div class="kh-woche" role="group" aria-label="Tag wählen">${streifen}</div>
+        ${khKoepfe(kopf, einer ? khMasse(kreise.map(() => ({ termine: [] })), false).breiten : m.breiten, !!einer, tag !== heute)}${khFilterZeile("tag", einer, einer ? zahl(spalten[0]) : 0)}</div>
+      ${khSatz("tag", tag, tag, lehrer.length, spalten.some((s) => s.termine.length))}${khGitter(spalten, m, tag === heute, !!einer)}`;
+  }
+  function khWoche(tag) {
+    const wer = kWocheLehrer(), montag = montagVon(tag), sonntag = KR.addDaysISO(montag, 6), heute = KR.todayISO(), termine = kTermineWoche(wer, montag);
+    const l = wer && wer.rolle === "super_admin" && !termine.length && !S.lehrer.some((x) => x.aktiv !== false && x.rolle !== "super_admin") ? null : wer; // wie am Tag: noch kein Fahrlehrer da
+    khBereich(termine, heute >= montag && heute <= sonntag);
+    const spalten = l ? Array.from({ length: 7 }, (_, i) => { const d = KR.addDaysISO(montag, i); return { lehrer: l.id, datum: d, termine: termine.filter((t) => t.datum === d && t.von) }; }) : [], m = khMasse(spalten, false);
+    const kopf = spalten.map((s, i) => `<div class="kh-wtag${s.datum === heute ? " heute" : ""}"><span class="h-vorlesen">${esc(lang(s.datum, { weekday: "long", day: "numeric", month: "long" }))}</span><span aria-hidden="true">${WOCHENTAGE_KURZ[i]}</span><b aria-hidden="true">${Number(s.datum.slice(8))}</b><span>${mz(s.termine.filter((t) => t.art !== "block").length, "Termin", "Termine")}</span></div>`).join("");
+    return `<div class="kh-klebt">${khFilterZeile("woche", l, 0)}${khKoepfe(kopf, m.breiten, false, !(heute >= montag && heute <= sonntag))}</div>${khSatz("woche", montag, sonntag, spalten.length, termine.some((t) => t.von))}${khGitter(spalten, m, false, false)}`;
+  }
+  // Köpfe stehen über ihren Spalten. Links daneben, über den Uhrzeiten, ist Platz für „Heute“
+  function khKoepfe(kopf, breiten, eigen, heuteKnopf) {
+    if (!kopf) return "";
+    return `<div class="kh-kopfreihe">${heuteKnopf ? '<button type="button" class="kh-heute" data-khheute>Heute</button>' : ""}<div class="kh-koepfe" id="khKoepfe"${eigen ? " data-eigen" : ""}><div class="kh-reihe" style="grid-template-columns:${breiten.map((b) => b.toFixed(2) + "px").join(" ")}">${kopf}</div></div></div>`;
+  }
+  // Bereich des Tages wie am PC. Über Mitternacht zählt bis 24 Uhr, ohne Ende 45 Minuten
+  // Ist heute dabei, gehört auch die jetzige Stunde dazu, sonst fehlte früh und spät die Jetzt-Linie. Von 0 bis 5 Uhr nicht: Das wären nur leere Stunden
+  const KH_FRUEH = 300;
+  function khBereich(termine, heuteDabei) { const j = KR.hm2min(agJetztUhr()); kBereichSetzen(termine.filter((t) => t.von).map((t) => { const s = spanne(t); return { von: hm(s.von), bis: hm(Math.min(s.bis, 1440)) }; }).concat(heuteDabei && j >= KH_FRUEH ? { von: hm(j), bis: hm(j + 1) } : [])); }
+  // Nebeneinander: Überschneidungen (Regel vom PC, KR.spaltenLayout) und kurze Termine, deren Block (mindestens 44 px) sonst in den nächsten ragt
+  function khLayout(termine) {
+    if (!kfDa()) return new Map();
+    return KR.spaltenLayout(termine.map((t) => { const s = spanne(t); return { id: t.id, von: hm(s.von), bis: hm(Math.max(s.bis, s.von + Math.ceil(KH.tipp / KH.px))) }; }));
+  }
+  // Breite je Spalte. Passen alle, füllen sie die Breite. Sonst rollt nur das Gitter seitlich, und die letzte Spalte schaut deutlich angeschnitten hervor
+  function khMasse(spalten, einer) {
+    const da = document.documentElement.clientWidth - KH.achse, frei = da - khRand(), n = spalten.length || 1;
+    const lays = spalten.map((s) => khLayout(s.termine)), noetig = lays.map((l) => { const x = Math.max(1, ...[...l.values()].map((v) => v.spalten)); return x > 1 ? x * KH.halb : 0; });
+    if (einer || n === 1) return { lays, breiten: [Math.max(frei, noetig[0] || 0)] };
+    let g = 0; for (let i = 0; i < 4; i++) { const fest = noetig.filter((b) => b > g), rest = n - fest.length; g = rest ? (frei - (n - 1) * KH.luecke - fest.reduce((a, b) => a + b, 0)) / rest : KH.spalte; }
+    const breiten = (x) => noetig.map((b) => Math.max(x, b)), summe = (l) => l.reduce((a, b) => a + b + KH.luecke, -KH.luecke);
+    if (g >= KH.spalte - .1 && summe(breiten(g)) <= frei + .5) return { lays, breiten: breiten(g) };
+    for (let x = KH.spalte; x <= 120; x += .5) { let links = 0; for (const b of breiten(x)) { if (links + b > da) { const t = (da - links) / b; if (t >= .3 && t <= .7) return { lays, breiten: breiten(x), rollt: true }; break; } links += b + KH.luecke; } }
+    return { lays, breiten: breiten(KH.spalte + 12), rollt: true };
+  }
+  function khGitter(spalten, m, jetzt, einer) {
+    if (!spalten.length) return "";
+    const h = (K_ENDE - K_START) * KH.px, heute = KR.todayISO(), std = [];
+    for (let x = K_START; x <= K_ENDE; x += 60) std.push(`<div class="kh-stunde" data-khmin="${x}" style="top:${(KH.oben + (x - K_START) * KH.px).toFixed(1)}px"><span>${KR.pad2(x / 60)}</span></div>`);
+    let unten = h;
+    const inhalt = spalten.map((s, i) => {
+      const l = s.termine.slice().sort((a, b) => uhr(a.von).localeCompare(uhr(b.von)) || uhr(a.bis).localeCompare(uhr(b.bis)));
+      return `<div class="k-spalte${s.datum === heute ? " heute" : ""}"><div class="k-flaeche" data-lehrer="${esc(s.lehrer)}" data-datum="${esc(s.datum)}" style="height:${h}px">${!jetzt && s.datum === heute ? '<i class="kh-strich" data-khjetzt></i>' : ""}${l.map((t) => { const b = khBlock(t, m.lays[i].get(t.id), m.breiten[i], einer); unten = Math.max(unten, b.unten); return b.html; }).join("")}</div></div>`;
+    }).join("");
+    const linie = jetzt || spalten.some((s) => s.datum === heute) ? `<div class="kh-jetzt${jetzt ? "" : " nur-uhr"}" data-khjetzt><span></span></div>` : "";
+    return `<div class="kh-gitter${m.rollt ? " kh-weiter" : ""}">${std.join("")}${linie}<div class="kh-rollt" id="khRollt"><div class="kh-reihe" style="grid-template-columns:${m.breiten.map((b) => b.toFixed(2) + "px").join(" ")};height:${Math.ceil(unten)}px">${inhalt}</div></div></div>`;
+  }
+  // Lage eines Blocks: aus = findet nicht statt, sonst vorbei, laeuft, kommt
+  function khLage(t, s) {
+    const heute = KR.todayISO(), j = KR.hm2min(agJetztUhr());
+    if (FAELLT_AUS.includes(terminStatus(t))) return "aus";
+    return t.datum < heute ? "vorbei" : t.datum > heute ? "kommt" : s.bis <= j ? "vorbei" : s.von <= j ? "laeuft" : "kommt";
+  }
+  /* Ein Termin. Alles, was die Farbe sagt, steht auch als Wort da, das Wichtigste zuerst: ausgefallen, Prüfung, Überschneidung, Zahlung, andere Art, Notiz.
+     Schmal (unter 130 px): Vorname, Nachname, Uhrzeit, kurze Wörter. Breit: ganze Uhrzeit, Auto und ganze Wörter. Reicht die Höhe nicht, entfällt zuerst die Uhrzeit (die Stelle zeigt sie),
+     dann steht der Name auf einer Zeile, dann rücken die Zeilen zusammen, dann steht für die Überschneidung das Zeichen ⇄ vom PC neben dem Namen. Kein Wort fällt still weg: „+1“ sagt, dass noch eins fehlt. */
+  function khBlock(t, lay, spalte, einer) {
+    const s = spanne(t), i = kTerminInfo(t), sperre = t.art === "block", n = lay ? lay.spalten : 1, w = (spalte - (n - 1) * 3) / n, h = Math.max((s.bis - s.von) * KH.px - 2, KH.tipp), oben = (s.von - K_START) * KH.px;
+    const art = ARTEN[t.art] || t.art || "Termin", note = sperre && i.name !== art ? i.name : "", name = sperre ? "Blockiert" : i.name || art, aus = FAELLT_AUS.includes(terminStatus(t)) ? terminStatus(t) : "", auto = terminAutoName(t);
+    const zeit = t.bis ? `${uhr(t.von)} bis ${uhr(t.bis)}` : `ab ${uhr(t.von)}`, zeigArt = !sperre && name !== art && (einer || t.art !== "fahrstunde"), breit = w >= KH.breit, lage = khLage(t, s);
+    const laut = [zeit, name, note, name !== art && !sperre && art, aus, lage === "laeuft" && "läuft gerade", auto, i.gesperrt && "Zahlung ausstehend", i.kf && "Überschneidung", lehrerText(t.fahrlehrer_id)].filter(Boolean).join(", ");
+    const kurz = h < 60, platz = Math.floor((h - (kurz ? 3 : 10)) / (kurz ? 16 : breit ? 19 : 17)), enge = Math.floor((h - 1) / KH.dicht), innen = w - (breit ? 22 : w < 80 ? 8 : 10) - (sperre ? 2 : 0), person = !sperre && !!(schuelerName(t.schueler_id) || t.interessent_name);
+    const px = breit ? kurz ? { b: 15, w: 14 } : { b: 16, w: 15 } : { b: 14, w: 13 };
+    // Jedes Wort: [Fassungen von lang nach kurz, Klasse]
+    const artWort = [[...(breit ? [art] : []), KH_KURZ[t.art] || art], ""], pruefung = t.art === "pruefung";
+    const worte = [aus && [[...(breit ? [aus] : []), KH_AUS[aus] || aus], ""], zeigArt && pruefung && artWort, i.kf && [[...(breit ? ["Überschneidung"] : []), "Konflikt"], "gelb kf-zeichen kf-ecke"],
+      i.gesperrt && [[...(breit ? ["Zahlung ausstehend", "Zahlung offen"] : []), "unbezahlt"], "rot"], zeigArt && !pruefung && artWort, note && [[note], platz > 4 ? "still umbruch" : "still"]].filter(Boolean);
+    const span = (c, x) => `<span class="${c}">${x}</span>`, wort = ([x, c]) => span("kh-w" + (c ? " " + c : ""), esc(x)), zeile = (l) => l.length > 1 ? span("kh-zusammen", l.map(wort).join("")) : wort(l[0]);
+    const zeitHtml = (x) => span("k-zeit" + (messen(x, px.w === 13 ? 14 : px.w, 400) > innen ? " eng" : ""), esc(x));
+    const namen = (zwei, raum = innen) => khName(name, person, raum, zwei, px.b), nameHtml = (l) => l.map(([x, eng]) => `<b class="k-name${eng ? " eng" : ""}">${esc(x)}</b>`).join("");
+    // Wörter auf höchstens max Zeilen: jedes für sich, sonst kurze nebeneinander. null = passt nicht
+    const reihen = (l, max, g = px.w) => {
+      const b = (x) => messen(x, g, 600), aufJeEine = l.map(([f, c]) => [[f.find((x) => b(x) <= innen) || f[f.length - 1], c]]); if (l.length <= max) return aufJeEine;
+      const aus = []; let frei = 0; for (const [f, c] of l) { const x = f[f.length - 1], m = b(x); if (aus.length && m + 8 <= frei) { aus[aus.length - 1].push([x, c]); frei -= m + 8; } else { aus.push([[x, c]]); frei = innen - m; } }
+      return aus.length <= max ? aus : null;
+    };
+    // Versuche von schön nach eng, der erste gilt, in den alles passt. w = Zeilen mit Wörtern oder null
+    const bau = (kopf, w) => w ? kopf + w.map(zeile).join("") : "", eine = namen(false), versuche = [];
+    if (breit) {
+      const beides = auto && messen(`${zeit}, ${auto}`, px.w, 400) <= innen ? `${zeit}, ${auto}` : "", mitte = zeitHtml(beides || zeit), zwei = namen(true);
+      if (messen(name, px.b, 700) > innen && zwei.length > 1 && platz >= 3 + worte.length) versuche.push(() => bau(nameHtml(zwei) + mitte, reihen(worte, platz - 3)));
+      if (auto && !beides && platz >= 3 + worte.length) versuche.push(() => bau(nameHtml(eine) + mitte + zeitHtml(auto), reihen(worte, platz - 3)));
+      versuche.push(() => bau(nameHtml(eine) + mitte, reihen(worte, platz - 2)));
+      versuche.push(() => { // wenig Höhe: Uhrzeit und Wörter nebeneinander
+        const l = worte.map(([f, c]) => [f[f.length - 1], c]), z = [zeit, uhr(t.von)].find((x) => messen(x, px.w, 400) + l.reduce((a, [y]) => a + messen(y, px.w, 600) + 8, 0) <= innen);
+        return z ? nameHtml(eine) + span("kh-zusammen", zeitHtml(z) + l.map(wort).join("")) : "";
+      });
+    } else for (const l of [namen(true), eine]) versuche.push(() => { const w = reihen(worte, platz - l.length); return bau(nameHtml(l) + (w && l.length + w.length < platz ? zeitHtml(uhr(t.von)) : ""), w); });
+    versuche.push(() => bau(nameHtml(eine), reihen(worte, platz - 1)));
+    const locker = versuche.length, neben = (x, c, l) => bau(span("kh-oben", nameHtml(namen(false, innen - 4 - messen(x, 13, 600))) + wort([x, c])), reihen(l, enge - 1, 13));
+    versuche.push(() => bau(nameHtml(eine), reihen(worte, enge - 1, 13)));
+    if (i.kf) versuche.push(() => neben("⇄", "gelb", worte.filter((x) => !/kf-ecke/.test(x[1]))));
+    for (let k = worte.length - 1; k > 0; k--) versuche.push(() => neben("+" + (worte.length - k), "", worte.slice(0, k)));
+    let r = "", v = 0; while (!r && v < versuche.length) r = versuche[v++]();
+    const dicht = v > locker;
+    const lage2 = n > 1 ? `left:${(lay.spalte * (w + 3)).toFixed(1)}px;width:${w.toFixed(1)}px` : "left:0;right:0";
+    return { unten: oben + h, html: `<button type="button" class="k-termin kh-block ${lage}${sperre ? " block" : ""}${i.gesperrt ? " gesperrt" : ""}${i.kf ? " kf-ueber" : ""}${n > 1 ? " k-schmal" : ""}${breit ? " breit" : w < 80 ? " knapp" : ""}${kurz ? " kurz" : ""}${dicht ? " dicht" : ""}" data-termin="${esc(t.id)}"${i.gesperrt ? " data-zahlung-hinweis" : ""} style="top:${oben.toFixed(1)}px;height:${h.toFixed(1)}px;${lage2}" aria-label="${esc(laut)}">${r}</button>` };
+  }
+  // Name in höchstens zwei Zeilen: Vorname, Nachname. Ist nur eine frei: „Paul P.“. Passt ein Teil nicht, wird er erst enger (13 px), dann abgekürzt („Zimmerm.“), nie mitten im Wort mit drei Punkten.
+  // Ganz steht er im Vorlese-Text und im Termin. Notizen brechen am Wort um. Ergebnis: [[Text, eng], …]
+  function khName(name, person, innen, zwei, px) {
+    const eng = (x) => messen(x, px, 700) > innen, passt = (x) => messen(x, 13, 700) - x.length * .325 <= innen, fertig = (l) => l.map((x) => [x, eng(x)]), w = name.trim().split(/\s+/);
+    const kuerze = (x) => { if (!person || passt(x)) return x; let k = x; while (k.length > 3 && !passt(k + ".")) k = k.slice(0, -1).replace(/[^\p{L}]+$/u, ""); return k + "."; };
+    if (w.length < 2) return fertig([kuerze(name)]);
+    if (!person) { let a = w[0], k = 1; while (k < w.length && passt(a + " " + w[k])) a += " " + w[k++]; return fertig(zwei && k < w.length ? [a, w.slice(k).join(" ")] : [zwei ? a : name]); }
+    const nach = w[w.length - 1], alle = w.slice(0, -1).join(" "), vor = passt(alle) ? alle : passt(w[0]) ? w[0] : kuerze(w[0].split("-")[0]);
+    if (zwei) return fertig([vor, kuerze(nach)]);
+    return fertig([passt(name) ? name : passt(`${vor} ${nach[0]}.`) ? `${vor} ${nach[0]}.` : vor]);
+  }
+  function lehrerKuerzel(l) { return kuerzel(String(l.name || l.email || "").replace(LEHRER_VORNE, "")); }
+  /* Monat und Jahr: dieselben Tage, Zahlen und Farben wie am PC (kalenderMonat, kalenderJahr in buero.js), nur ohne den Kopf vom PC */
+  function khAusPc(html, wo) { const t = document.createElement("template"); t.innerHTML = html; return t.content.querySelector(wo); }
+  function khOben(ansicht, von, bis) {
+    const l = kLehrerListe(), heute = KR.todayISO(), drin = heute >= von && heute <= bis, zeile = khFilterZeile(ansicht, kGewaehlteLehrer().length && l.length === 1 ? l[0] : null, 0);
+    return zeile + (drin ? "" : `<div class="kh-filter"><span>Heute ist der ${tagMonat(heute)}.</span><button type="button" class="kh-text" data-khheute>Zu heute</button></div>`) + khSatz(ansicht, von, bis, l.length, 1);
+  }
+  function khMonat(tag) {
+    const m = khAusPc(kalenderMonat(tag), ".monat"), von = tag.slice(0, 8) + "01", bis = KR.addDaysISO(KR.addMonthsISO(von, 1), -1), doppelt = (k, g) => `<span class="kh-knapp">${k}</span><span class="kh-lang">${g}</span>`;
+    m.querySelectorAll(".m-tag").forEach((b) => {
+      const a = b.querySelector(".m-anz"), u = b.querySelector(".m-ue"); if (!a) return;
+      const n = parseInt(a.textContent, 10), ue = parseFloat(u.textContent), g = mz(n, "Termin", "Termine");
+      a.innerHTML = doppelt(n, g); u.innerHTML = doppelt(Math.round(ue) + " UE", ueText(ue) + " UE");
+      b.setAttribute("aria-label", `${lang(b.dataset.ksprung, { weekday: "long", day: "numeric", month: "long" })}, ${g}, ${ueText(ue)} UE`);
+    });
+    return `${khOben("monat", von, bis)}<div class="kh-monat">${m.outerHTML}<p class="h-erklaert"><span class="kh-knapp">Unter jedem Tag: Zahl der Termine und die UE, gerundet. </span>Je voller der Tag, desto kräftiger die Farbe. Tippe auf einen Tag, um ihn zu öffnen.</p></div>`;
+  }
+  function khJahr(tag) {
+    const j = tag.slice(0, 4), grenze = KR.addDaysISO(KR.dateISO(S.geladenAm), -DATEN_TAGE);
+    return `${khOben("jahr", j + "-01-01", j + "-12-31")}<div class="kh-jahr"><p class="h-erklaert">Je voller der Tag, desto kräftiger die Farbe. Tippe auf einen Tag oder auf den Namen des Monats, um ihn zu öffnen.${grenze > j + "-01-01" ? ` Termine sind ab dem ${tagMonat(grenze)} geladen.` : ""}</p>${khAusPc(kalenderJahr(tag), ".jahr").outerHTML}</div>`;
+  }
+
+  /* Uhr: Linie, Uhrzeit und „läuft“ wandern jede Minute mit, ohne die Seite neu zu zeichnen. Nach Mitternacht kommt der neue Tag */
+  function khUhr(gerade) {
+    clearTimeout(kh.uhr); if (!istHandy() || !kalenderSeite()) return;
+    kh.uhr = setTimeout(khUhr, 60000 - (Date.now() % 60000) + 50);
+    if (gerade !== true && KR.todayISO() !== kh.tag) { if (document.querySelector("dialog[open]") || kh.tippt) return; zeichne(); return; }
+    const jetzt = agJetztUhr(), j = KR.hm2min(jetzt), oben = (j - K_START) * KH.px, da = j >= K_START && j <= K_ENDE, linien = document.querySelectorAll("[data-khjetzt]");
+    if (!da && gerade !== true && linien.length && j >= KH_FRUEH && !document.querySelector("dialog[open]") && !kh.tippt) { zeichne(); return; } // die Uhr läuft über den Rand des Kalenders: eine Stunde mehr
+    linien.forEach((x) => { x.hidden = !da; x.style.top = (oben + (x.classList.contains("kh-strich") ? 0 : KH.oben) - 1).toFixed(1) + "px"; const u = x.querySelector("span"); if (u) u.textContent = uhr(jetzt); });
+    document.querySelectorAll(".kh-stunde").forEach((x) => { x.classList.toggle("verdeckt", da && linien.length > 0 && Math.abs(Number(x.dataset.khmin) - j) * KH.px < 21); });
+    if (gerade !== true) document.querySelectorAll("#khInhalt .k-termin").forEach((b) => { const t = S.termine.find((x) => x.id === b.dataset.termin); if (!t) return; const l = khLage(t, spanne(t)); if (!b.classList.contains(l)) { b.classList.remove("vorbei", "laeuft", "kommt"); b.classList.add(l); } });
+  }
+  // Neue Seite (nicht Zurück): seitlich von vorn, bei heute zur Jetzt-Linie, in der Woche zum gewählten Tag
+  function kalenderVonVorn() {
+    if (!kalenderSeite()) return;
+    const r = $("khRollt"), k = $("khKoepfe"), tag = kTag(); kh.neu = false; kh.x = 0;
+    if (r && kAnsicht() === "woche") { const s = r.querySelector(`.k-flaeche[data-datum="${tag}"]`); if (s) kh.x = Math.max(0, s.parentElement.offsetLeft - 28); } // der Tag davor schaut ein Stück hervor
+    if (r) { r.scrollLeft = kh.x; if (k && !k.dataset.eigen) k.scrollLeft = kh.x; kh.x = r.scrollLeft; }
+    khZurJetztLinie();
+  }
+  const khKlebtHoch = () => { const k = document.querySelector(".kh-klebt"); return k && getComputedStyle(k).position === "sticky" ? k.offsetHeight + $("khZeile").offsetHeight : 0; };
+  function khZurJetztLinie() { // rollt nur, wenn die Linie nicht schon gut zu sehen ist
+    const j = document.querySelector(".kh-jetzt:not([hidden])"); if (!j || !$("khSuche").hidden) return; // eine offene Suche bleibt oben stehen
+    const y = j.getBoundingClientRect().top, unten = leiste.getBoundingClientRect().top, k = khKlebtHoch();
+    if (y > unten - 120) window.scrollTo(0, window.scrollY + y - k - (unten - k) * .3);
+  }
+  // Drehen: Welche Uhrzeit steht oben im Bild? Geht für beide Fassungen (Handy und PC), null = noch über dem Kalender
+  function khOrt() { const g = document.querySelector("#ansicht .kh-gitter"), a = g ? null : document.querySelector("#ansicht .kalender .k-achse"); return g ? { oben: g.getBoundingClientRect().top + KH.oben, px: KH.px, rand: khKlebtHoch() } : a ? { oben: a.getBoundingClientRect().top, px: K_PX, rand: 0 } : null; }
+  function khMinuteOben() { if (document.body.dataset.bereich !== "kalender") return null; const o = khOrt(); return o && o.oben < o.rand - 1 ? K_START + (o.rand - o.oben) / o.px : null; }
+  function khZuMinute(halt) { const o = halt.m == null ? null : khOrt(); window.scrollTo(0, o ? window.scrollY + o.oben + (halt.m - K_START) * o.px - o.rand : halt.y); }
+  // Drucken: Auf Papier kommt die gewohnte Kalender-Seite, danach steht die Handy-Ansicht wieder an derselben Stelle
+  let druckStelle = 0;
+  function drucken(an) {
+    if (druckt === an) return;
+    const da = handy && kalenderCss && S.geladenAm && document.body.dataset.bereich === "kalender";
+    if (da && an) { khSucheJetzt(); druckStelle = gerollt ? gerollt.y : window.scrollY; } // zuletzt gemeldete Stelle: Im Druck ist der Kalender schon ausgeblendet, der Browser steht dann oben
+    druckt = an; if (!da) return;
+    zeichne(); if (!an) window.scrollTo(0, druckStelle);
+  }
+
   /* ---------- Gespräch zu einer Aufgabe (ein Büro-Fenster in voller Größe) ---------- */
   function fakten(x) { // höchstens zwei: nächste Prüfung, Termin heute
     const h = KR.todayISO(), l = [], bei = (id) => " " + beiLehrer(id);
@@ -583,12 +982,13 @@ window.BHandy = (() => {
     be.addEventListener("click", () => bearbeiteAufgabe(id, zuUndNeu)); // liegt über dem Gespräch, beim Speichern gehen beide zu
     dlg.querySelector(".h-weg").addEventListener("click", async (e) => { e.target.disabled = true; if (!(await loescheAufgabe(id, zuUndNeu))) e.target.disabled = false; });
     const akte = dlg.querySelector("[data-hakte]");
-    if (akte) akte.addEventListener("click", () => {
-      // Das Schließen geht im Verlauf einen Schritt zurück. Erst danach weiter, sonst führt „Zurück“ aus der Akte ins Leere (wie buero-vertrag.js).
-      let weg = false; const hin = () => { if (weg) return; weg = true; window.removeEventListener("popstate", hin); location.hash = akteLink(x.id); };
-      window.addEventListener("popstate", hin); setTimeout(hin, 700);
-      dlg.close();
-    });
+    if (akte) akte.addEventListener("click", () => zuUndDann(dlg, () => { location.hash = akteLink(x.id); }));
   }
-  return { start, an: () => handy, autoFristen: () => fristenAutos().length, nav, kopf, heute, heuteBinden, schuelerDa, schueler, schuelerBinden, schuelerNeu, schuelerDruck };
+  // Das Schließen geht im Verlauf einen Schritt zurück. Erst danach weiter, sonst führt „Zurück“ von dort ins Leere (wie buero-vertrag.js).
+  function zuUndDann(dlg, fn) {
+    let weg = false; const hin = () => { if (weg) return; weg = true; window.removeEventListener("popstate", hin); fn(); };
+    window.addEventListener("popstate", hin); setTimeout(hin, 700);
+    dlg.close();
+  }
+  return { start, an: () => handy, autoFristen: () => fristenAutos().length, nav, kopf, heute, heuteBinden, schuelerDa, schueler, schuelerBinden, schuelerNeu, schuelerDruck, kalenderDa, kalender, kalenderBinden, kalenderNeu, kalenderVonVorn, kalenderMehr };
 })();

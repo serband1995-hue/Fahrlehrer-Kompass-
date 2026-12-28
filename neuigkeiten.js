@@ -4,6 +4,12 @@
    "kurz" (höchstens ~60 Zeichen) erscheint nach dem Update einmal als kleiner Hinweis (verschwindet von selbst, kein Knopf).
    Einfache Worte, keine Fachwörter, keine Schülerdaten. */
 window.KOMPASS_NEU = [
+  { version: "2026.12.28.9", datum: "2026-12-28", kurz: "Büro am Handy: neuer Kalender.",
+    punkte: ["Büro am Handy: Der Kalender zeigt den ganzen Tag, jeden Fahrlehrer in einer Spalte. Was gerade läuft, ist grün, was vorbei ist, ist weiß. Eine Linie zeigt die Uhrzeit und wandert mit.",
+             "Oben tippst du auf einen Tag der Woche. Tippst du auf den Kreis eines Fahrlehrers, siehst du nur ihn, mit Auto und ganzer Uhrzeit. Noch ein Tipp, und alle sind wieder da.",
+             "Prüfung, Sonderfahrt, „unbezahlt“, ausgefallene Termine und Überschneidungen („Konflikt“) erkennst du jetzt am Wort im Termin, nicht nur an der Farbe.",
+             "Tag, Woche, Monat und Jahr wechselst du mit einem Tipp. Die Schülersuche, der Sprung zu einem Datum, „Mehrere Termine absagen“, Urlaub und Schichtplan stehen unter den drei Punkten.",
+             "Tippst du unten noch einmal auf „Kalender“, bist du wieder bei heute. Am PC und auf dem Ausdruck bleibt alles wie bisher."] },
   { version: "2026.12.26.4", datum: "2026-12-26", kurz: "Büro am Handy: neue Schüler-Liste mit Hinweisen.",
     punkte: ["Büro am Handy: Die Schüler stehen jetzt als klare Liste da. Rechts siehst du, was bei jemandem dringend ist, zum Beispiel „Antrag abgelaufen“. Ein Tipp öffnet die Akte, dort steht der Hinweis noch einmal oben.",
              "Oben suchst du nach Name oder Telefon. „Mit Hinweis“ zeigt nur Schüler, bei denen etwas zu tun ist, das Dringende zuerst. Der runde Knopf daneben filtert nach Warteliste, Archiv, Fahrlehrer, Klasse und Notizen.",

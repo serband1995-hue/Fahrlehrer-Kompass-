@@ -53,9 +53,17 @@ async function oeffne({ breite = 1440, hoehe = 900, hash = "#kalender", dunkel =
   await page.goto(basis + "buero.html" + hash); await warte(page, 900);
   return { page, ctx, konsole };
 }
-const kopfHoehe = (page) => page.evaluate(() => { const v = document.querySelector("#ansicht"), i = v.querySelector(".kalender,.monat,.jahr"); return i ? Math.round(i.getBoundingClientRect().top - v.getBoundingClientRect().top) : 9999; });
+const kopfHoehe = (page) => page.evaluate(() => { const v = document.querySelector("#ansicht"), i = v.querySelector(".kalender,.kh-gitter,.monat,.jahr"); return i ? Math.round(i.getBoundingClientRect().top - v.getBoundingClientRect().top) : 9999; });
 // Filterzeile: alle sichtbaren Teile auf einer Höhe, nichts ragt heraus
 const zeileEinzeilig = (page) => page.evaluate(() => {
+  // Bis 900 px (seit v229): die Filter stehen als ein Satz in „.kh-filter“, daneben „Zurücksetzen“. Alles auf einer Höhe, nichts ragt heraus
+  const hz = document.querySelector(".kh .kh-filter");
+  if (innerWidth <= 900) {
+    if (!hz) return "keine Filterzeile"; const r = hz.getBoundingClientRect(), k = [...hz.children].map((e) => e.getBoundingClientRect()), m = k.map((b) => Math.round(b.top + b.height / 2));
+    if (r.height > 72) return "Zeile " + Math.round(r.height) + " px hoch"; if (m.some((x) => Math.abs(x - m[0]) > 2)) return "Teile auf verschiedenen Höhen " + m.join(",");
+    if (hz.querySelector("span").scrollWidth > hz.querySelector("span").clientWidth + 1) return "Text abgeschnitten"; if (![...hz.querySelectorAll("button")].some((b) => b.textContent === "Zurücksetzen")) return "„Zurücksetzen“ fehlt";
+    return k.some((b) => b.left < r.left - 1 || b.right > r.right + 1) ? "ragt heraus" : null;
+  }
   const z = document.querySelector("[data-fl-zeile]"); if (!z) return "keine Filterzeile";
   const r = z.getBoundingClientRect();
   // Handy (≤ 600 px): die Suche steht darüber, Filter/Marken/Zurücksetzen bilden die eine Zeile
@@ -107,7 +115,8 @@ for (const dunkel of [false, true]) for (const [name, b, h, grenze] of GROESSEN)
   }
   await page.evaluate(() => setzeFilter("kalender", { ansicht: "" })); await warte(page, 250);
   const marken = await page.evaluate(() => ({ alle: document.querySelectorAll(".fl-marke").length, sicht: [...document.querySelectorAll(".fl-marke")].filter((e) => e.offsetParent).length, mehr: (document.querySelector(".fl-mehr-li:not([hidden]) .fl-mehr") || {}).textContent || "" }));
-  pruefe(marken.alle === 3 && (marken.sicht === 3 || marken.mehr === "+" + (3 - marken.sicht)) && (b > 600 || marken.sicht >= 1), `K2 ${N}: 3 Marken, ${marken.sicht} sichtbar${marken.mehr ? ", Rest als " + marken.mehr : ""}`);
+  if (b <= 900) { const satz = await page.evaluate(() => document.querySelector(".kh-filter span").textContent); pruefe(/^3 von \d+ Fahrlehrern, .+, 2 von 12 Terminarten$/.test(satz), `K2 ${N}: die Zeile nennt alle drei Filter („${satz}“)`); } // Handy (seit v229): Worte statt Marken
+  else pruefe(marken.alle === 3 && (marken.sicht === 3 || marken.mehr === "+" + (3 - marken.sicht)) && (b > 600 || marken.sicht >= 1), `K2 ${N}: 3 Marken, ${marken.sicht} sichtbar${marken.mehr ? ", Rest als " + marken.mehr : ""}`);
   const knopf = await page.evaluate(() => { const k = document.querySelector("#kFilterKnopf"); return k && k.getAttribute("aria-label"); });
   pruefe(knopf === "Filter, 3 aktiv", `K2 ${N}: Knopf nennt die Zahl („${knopf}“)`);
   if (FOTOS && /PC$|360 hoch|Tablet quer/.test(name)) await page.screenshot({ path: join(FOTOS, `nachher-${name.replace(/\s+/g, "-").toLowerCase()}${dunkel ? "-dunkel" : ""}-zu.png`) });
