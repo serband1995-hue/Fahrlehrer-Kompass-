@@ -140,18 +140,6 @@ jobs:
         run: |
           NODE_PATH=$(npm root -g) node scripts/anmeldung-formular-test.mjs
           NODE_PATH=$(npm root -g) node scripts/anmeldung-buero-test.mjs
-      - name: "Strecken per GPS (W35: Aufnahme mit simulierten Positionen, Speichern, Maps-Link, Rechte)"
-        run: NODE_PATH=$(npm root -g) node scripts/strecken-test.mjs && NODE_PATH=$(npm root -g) node scripts/app-notiz-test.mjs
-      - name: "Gebietskarte und Schild nachtragen (Rechnen und Bildschirm)"
-        run: |
-          node scripts/strecken-gebiet-kern-test.mjs
-          NODE_PATH=$(npm root -g) node scripts/strecken-gebiet-test.mjs
-      - name: "Strecke nachfahren (Rechnen und Bildschirm, Standort bleibt im Handy)"
-        run: |
-          node scripts/strecken-fuehrung-kern-test.mjs
-          NODE_PATH=$(npm root -g) node scripts/strecken-fuehrung-test.mjs
-      - name: "Fahrstunden-Modus und „Nach der Stunde“"
-        run: FAHR_SCHNELL=1 NODE_PATH=$(npm root -g) node scripts/fahrstunde-test.mjs # ohne F4b: heute-test startet fast alle Tests noch einmal
       - name: "Verkauf ohne Provision (Büro, keine Provision ans Büro)"
         run: NODE_PATH=$(npm root -g) node scripts/verkauf-test.mjs
       - name: "Zugang-Test (Fahrlehrer bearbeiten und löschen, Rechte je Rolle)"
@@ -199,10 +187,10 @@ jobs:
       - name: "Zurück auf jeder Seite (K10, App und Büro)"
         run: NODE_PATH=$(npm root -g) node scripts/zurueck-test.mjs
 
-  # Zweiter Teil des Rollen-Jobs (23.12.2026): mit den Tests aus Runde 3 dauerte er auf GitHub über 40 Minuten und wurde im
-  # letzten Test abgebrochen, obwohl alles grün war. Beide Teile laufen gleichzeitig, kein Test ist weggefallen.
-  rollen2:
-    name: Rollen und Zugänge, Teil 2 (Browser)
+  # Strecken und Prüfungstestfahrt (28.12.2026): aus den beiden Rollen-Jobs herausgenommen. Mit „Strecke nachfahren“ kam der erste
+  # über 40 Minuten und wurde im letzten Test abgebrochen, obwohl alles grün war. Kein Test ist weggefallen.
+  strecken:
+    name: Strecken und Prüfungstestfahrt (Browser)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -214,6 +202,18 @@ jobs:
         run: |
           npm install -g playwright@1.63.0
           npx -y playwright@1.63.0 install --with-deps chromium
+      - name: "Strecken per GPS (W35: Aufnahme mit simulierten Positionen, Speichern, Maps-Link, Rechte)"
+        run: NODE_PATH=$(npm root -g) node scripts/strecken-test.mjs && NODE_PATH=$(npm root -g) node scripts/app-notiz-test.mjs
+      - name: "Gebietskarte und Schild nachtragen (Rechnen und Bildschirm)"
+        run: |
+          node scripts/strecken-gebiet-kern-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/strecken-gebiet-test.mjs
+      - name: "Strecke nachfahren (Rechnen und Bildschirm, Standort bleibt im Handy)"
+        run: |
+          node scripts/strecken-fuehrung-kern-test.mjs
+          NODE_PATH=$(npm root -g) node scripts/strecken-fuehrung-test.mjs
+      - name: "Fahrstunden-Modus und „Nach der Stunde“"
+        run: FAHR_SCHNELL=1 NODE_PATH=$(npm root -g) node scripts/fahrstunde-test.mjs # ohne F4b: heute-test startet fast alle Tests noch einmal
       - name: "Prüfungstestfahrt (Schilderwald, Straße, Nachweis, ohne Internet, Rechte, Größen)"
         run: NODE_PATH=$(npm root -g) node scripts/pruefungstestfahrt-test.mjs
       - name: "Prüfungstestfahrt mit GPS (Orte je Stelle, Linie nur im Handy, Löschen, Lücken)"
@@ -231,6 +231,22 @@ jobs:
           NODE_PATH=/tmp/w15-pg/node_modules:$(npm root -g) node scripts/testfahrt-app-server-test.mjs
       - name: "Prüfungsreife im Büro (Akte, Bestätigung der Leitung, Zurückziehen, Druckblatt, Nachweise ohne Akte, je Rolle)"
         run: NODE_PATH=$(npm root -g) node scripts/pruefungsreife-test.mjs
+
+  # Zweiter Teil des Rollen-Jobs (23.12.2026): mit den Tests aus Runde 3 dauerte er auf GitHub über 40 Minuten und wurde im
+  # letzten Test abgebrochen, obwohl alles grün war. Beide Teile laufen gleichzeitig, kein Test ist weggefallen.
+  rollen2:
+    name: Rollen und Zugänge, Teil 2 (Browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright mit Chromium
+        run: |
+          npm install -g playwright@1.63.0
+          npx -y playwright@1.63.0 install --with-deps chromium
       - name: "Zahlung ausstehend (K8, App und Büro: Knöpfe, Sperre für neue Termine, alte Datenbank)"
         run: NODE_PATH=$(npm root -g) node scripts/zahlung-test.mjs
       - name: "Ausbildungsvertrag im Büro (R4 C): Angaben, Preise, Druck, Unterschrift, leeres Formular, Briefkopf"
